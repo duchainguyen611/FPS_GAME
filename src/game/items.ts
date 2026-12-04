@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { moveCharacter, type AABB } from '../world/collision';
+import type { WeaponState } from './character';
+import { merged, weaponParts } from './meshes';
+
+export interface GroundItem {
+  id: number;
+  w: WeaponState;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  grounded: boolean;
+  mesh: THREE.Mesh;
+  /** Ai vừa vứt (không tự nhặt lại ngay). */
+  droppedBy: number;
+  droppedAt: number;
+}
+
+let nextId = 1;
+
+/** Súng nằm dưới đất: rơi có trọng lực, ai cũng nhặt được. */
+export class GroundItems {
+  list: GroundItem[] = [];
+
+  constructor(private scene: THREE.Scene) {}
+
+  drop(w: WeaponState, from: THREE.Vector3, vel: THREE.Vector3, byId: number, time: number): GroundItem {
+    const mesh = merged(weaponParts(w.def.id));
+    mesh.rotation.set(0, Math.random() * Math.PI * 2, Math.PI / 2 * (w.def.kind === 'bomb' ? 0 : 1));
+    this.scene.add(mesh);
+    const it: GroundItem = { id: nextId++, w, pos: from.clone(), vel: vel.clone(), grounded: false, mesh, droppedBy: byId, droppedAt: time };
+    mesh.position.copy(it.pos);
+    this.list.push(it);
+    return it;
+  }
+
+  remove(it: GroundItem) {
+    const i = this.list.indexOf(it);
+    if (i >= 0) this.list.splice(i, 1);
+    this.scene.remove(it.mesh);
+    it.mesh.geometry.dispose();
+  }
+
+  clear() { for (const it of [...this.list]) this.remove(it); }
+
+  update(dt: number, boxes: AABB[]) {
+    for (const it of this.list) {
+      if (it.grounded && it.vel.lengthSq() < 1e-4) continue;
+      it.vel.y -= 20 * dt;
+      if (it.grounded) { it.vel.x *= Math.max(0, 1 - dt * 6); it.vel.z *= Math.max(0, 1 - dt * 6); }
+      it.grounded = moveCharacter(boxes, it.pos, it.vel, dt, 0.15, 0.12, false);
+      if (it.grounded && Math.hypot(it.vel.x, it.vel.z) < 0.05) it.vel.set(0, 0, 0);
+      it.mesh.position.set(it.pos.x, it.pos.y + 0.06, it.pos.z);
+    }
+  }
+
+  /** Món gần nhất trong bán kính r (theo mặt phẳng ngang). */
+  nearest(x: number, y: number, z: number, r: number, filter: (it: GroundItem) => boolean = () => true): GroundItem | null {
+    let best: GroundItem | null = null, bestD = r;
+    for (const it of this.list) {
+      if (Math.abs(it.pos.y - y) > 1.6 || !filter(it)) continue;
+      const d = Math.hypot(it.pos.x - x, it.pos.z - z);
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+}

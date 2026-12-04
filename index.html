@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Điểm Nóng — FPS 5v5</title>
+  <meta name="description" content="Điểm Nóng: game bắn súng chiến thuật 5 đấu 5 chạy ngay trên trình duyệt. Đặt bom, gỡ bom trên bản đồ phố chợ Việt Nam, đấu cùng và đấu với 9 bot AI." />
+  <meta name="theme-color" content="#1a1208" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1208'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23ff9d3b' stroke-width='5'/%3E%3Cpath d='M32 6v14M32 44v14M6 32h14M44 32h14' stroke='%23ff9d3b' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23ff3b2f'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="loading" class="overlay"><div class="loading-box"><h1>ĐIỂM NÓNG</h1><p id="loading-text">Đang dựng khu phố…</p><div class="loading-bar"><i></i></div></div></div>
+  <div id="game"></div>
+  <div id="fps" class="hidden"></div>
+
+  <div id="hud" class="hidden">
+    <div id="crosshair"><i class="l"></i><i class="r"></i><i class="t"></i><i class="b"></i><i class="dot"></i></div>
+    <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    <div id="dmgdirs"></div>
+    <div id="flash-red"></div>
+    <div id="scope"><div class="lens"></div><i class="h"></i><i class="v"></i></div>
+    <div id="flash-white"></div>
+
+    <div id="topbar">
+      <div class="team-col" id="row-blue"></div>
+      <div class="score blue" id="score-blue">0</div>
+      <div id="timer-box"><div id="timer">1:55</div><div id="round-label">Vòng 1</div></div>
+      <div class="score orange" id="score-orange">0</div>
+      <div class="team-col" id="row-orange"></div>
+    </div>
+
+    <canvas id="radar" width="200" height="200"></canvas>
+    <div id="zone-name"></div>
+    <div id="killfeed"></div>
+    <div id="radio"></div>
+    <div id="mvp"></div>
+
+    <div id="vitals">
+      <div class="vital"><span class="ico">✚</span><span id="hp">100</span></div>
+      <div class="vital"><span class="ico">⛨</span><span id="ap">100</span></div>
+    </div>
+    <div id="weaponbox">
+      <div id="inventory"></div>
+      <div id="wname">Đại Bàng</div>
+      <div><span id="mag">30</span><span id="reserve"> / 90</span></div>
+      <div id="money-row"><span id="money">$800</span><span id="money-gain"></span></div>
+      <div id="side-label"></div>
+    </div>
+
+    <div id="progress" class="hidden"><div id="progress-label"></div><div class="bar"><div id="progress-fill"></div></div></div>
+    <div id="hint"></div>
+    <div id="buy-hint"></div>
+
+    <div id="center-msg"></div>
+    <div id="spectate"></div>
+
+    <div id="scoreboard" class="hidden">
+      <table>
+        <thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Máu</th><th>Tiền</th></tr></thead>
+        <tbody id="sb-body"></tbody>
+      </table>
+    </div>
+    <div id="buymenu" class="hidden">
+      <div class="bm-head"><b>MUA ĐỒ</b><span id="bm-money"></span><span id="bm-time"></span></div>
+      <div class="bm-cols" id="bm-cols"></div>
+      <div class="bm-foot"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><span>Di chuột để chọn, click để mua · <kbd>B</kbd> đóng</span></div>
+      <div id="bm-info"></div>
+    </div>
+    <div id="vcursor" class="hidden"></div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>ĐIỂM NÓNG</h1>
+      <p class="sub">FPS chiến thuật 5v5 · Bản đồ Phố Chợ · Phiên bản 1.0 · Đặt bom / Gỡ bom</p>
+      <div class="row"><label>Phe</label>
+        <div class="seg" data-key="side">
+          <button data-v="attack">Tấn công</button><button data-v="defend">Phòng thủ</button><button data-v="random">Ngẫu nhiên</button>
+        </div>
+      </div>
+      <div class="row"><label>Độ khó AI</label>
+        <div class="seg" data-key="difficulty">
+          <button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button>
+        </div>
+      </div>
+      <button id="play" class="primary">VÀO TRẬN</button>
+      <button id="open-settings" class="secondary">⚙ Cài đặt</button>
+      <div class="help">
+        <b>WASD</b> di chuyển · <b>Chuột</b> ngắm · <b>Chuột trái</b> bắn · <b>Space</b> nhảy · <b>Ctrl/C</b> ngồi · <b>Shift</b> đi chậm<br />
+        <b>R</b> nạp đạn · <b>1/2/3/4/5</b> súng chính/súng lục/dao/lựu/bom · <b>Q</b> đổi nhanh · <b>Chuột phải</b> ống ngắm / bắn loạt / ném nhẹ<br />
+        <b>B</b> mua đồ · <b>E</b> (giữ) đặt bom, gỡ bom, nhặt súng · <b>G</b> vứt vũ khí · <b>Tab</b> bảng điểm · <b>Esc</b> tạm dừng
+      </div>
+      <p class="note">Phe Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phe Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đội nào thắng 7 vòng trước sẽ thắng trận; đổi phe sau vòng 6.</p>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel small">
+      <h2>Tạm dừng</h2>
+      <button id="resume" class="primary">Tiếp tục</button>
+      <button id="pause-settings">⚙ Cài đặt</button>
+      <button id="quit">Về màn hình chính</button>
+    </div>
+  </div>
+
+  <div id="settings" class="overlay hidden">
+    <div class="panel">
+      <h2>Cài đặt</h2>
+      <h3 class="group">Điều khiển</h3>
+      <div class="row"><label>Độ nhạy chuột <b id="sens-v"></b></label><input id="sens" type="range" min="0.3" max="5" step="0.05" /></div>
+      <div class="row"><label>Góc nhìn (FOV) <b id="fov-v"></b></label><input id="fov" type="range" min="65" max="100" step="1" /></div>
+      <h3 class="group">Tâm ngắm</h3>
+      <div class="row"><label>Màu</label>
+        <div class="seg" data-key="chColor">
+          <button data-v="green">Xanh lá</button><button data-v="white">Trắng</button><button data-v="yellow">Vàng</button><button data-v="cyan">Lam</button><button data-v="red">Đỏ</button>
+        </div>
+      </div>
+      <div class="row"><label>Cỡ <span id="ch-preview"><i class="l"></i><i class="r"></i><i class="t"></i><i class="b"></i><i class="dot"></i></span></label>
+        <div class="seg" data-key="chSize">
+          <button data-v="small">Nhỏ</button><button data-v="normal">Vừa</button><button data-v="large">Lớn</button>
+        </div>
+      </div>
+      <h3 class="group">Hình ảnh</h3>
+      <div class="row"><label>Chất lượng</label>
+        <div class="seg" data-key="quality">
+          <button data-v="low">Thấp</button><button data-v="medium">Trung bình</button><button data-v="high">Cao</button>
+        </div>
+      </div>
+      <div class="row"><label>Hạt khi trúng người</label>
+        <div class="seg" data-key="hitFx"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
+      </div>
+      <div class="row"><label>Bộ đếm FPS <small>(F3)</small></label>
+        <div class="seg" data-key="showFps"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
+      </div>
+      <h3 class="group">Âm thanh</h3>
+      <div class="row"><label>Âm lượng <b id="vol-v"></b></label><input id="vol" type="range" min="0" max="1" step="0.05" /></div>
+      <div class="row"><label>Giọng báo</label>
+        <div class="seg" data-key="voice"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
+      </div>
+      <div class="row"><label>Tiếng phố</label>
+        <div class="seg" data-key="ambient"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
+      </div>
+      <button id="close-settings" class="primary">XONG</button>
+    </div>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <div class="panel">
+      <h2 id="end-title"></h2>
+      <div id="end-score"></div>
+      <div id="end-rounds"></div>
+      <table id="end-table"></table>
+      <button id="again" class="primary">Về màn hình chính</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

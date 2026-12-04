@@ -1,0 +1,74 @@
+import type { Vector3 } from 'three';
+import type { Character, Team } from '../game/character';
+import type { GroundItem } from '../game/items';
+import type { GrenadeId, Slot } from '../game/weapons';
+import type { AABB } from '../world/collision';
+import type { MapData } from '../world/mapData';
+import type { NavGrid } from '../world/nav';
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export interface SoundEvent { pos: Vector3; radius: number; team: Team; sourceId: number; time: number; kind: 'shot' | 'step' }
+
+export type SiteId = 'A' | 'B';
+
+/** Những gì cả hai đội biết về quả bom. */
+export interface BombView {
+  state: 'none' | 'carried' | 'dropped' | 'planted';
+  carrier: Character | null;
+  pos: Vector3;
+  site: SiteId | null;
+  defuser: Character | null;
+}
+
+export interface BotWorld {
+  time: number;
+  boxes: AABB[];
+  nav: NavGrid;
+  map: MapData;
+  chars: Character[];
+  sounds: SoundEvent[];
+  phase: 'freeze' | 'live' | 'end';
+  roundElapsed: number;
+  /** Giây còn lại của vòng / của bom. */
+  timeLeft: number;
+  bombTimeLeft: number;
+  bomb: BombView;
+  items: GroundItem[];
+  tryFire(c: Character, press: boolean): void;
+  startReload(c: Character): void;
+  switchWeapon(c: Character, slot: Slot): void;
+  /** Bắt đầu đặt bom / gỡ bom (giữ yên tại chỗ). */
+  startAction(c: Character, kind: 'plant' | 'defuse'): boolean;
+  cancelAction(c: Character): void;
+  pickupItem(c: Character, item: GroundItem): boolean;
+  /** Ném quả lựu đang cầm theo hướng nhìn hiện tại, lực 0..1. */
+  throwFor(c: Character, strength: number): void;
+  /** Lựu chớp đang bay (để bot quay mặt đi khi đồng đội ném). */
+  flashesInAir(): { pos: Vector3; owner: Character; age: number; type: GrenadeId }[];
+  smokeBlocks(a: Vector3, b: Vector3): boolean;
+  inFire(x: number, y: number, z: number): boolean;
+  inBombsite(x: number, z: number): SiteId | null;
+}
+
+export interface DiffParams {
+  react: [number, number];  // giây
+  aimSpeed: number;         // hệ số bám mục tiêu (1/s)
+  initialError: number;     // độ lệch ban đầu (độ)
+  errorDecay: number;       // tốc độ chỉnh tâm (1/s)
+  jitter: number;           // rung tay (độ)
+  headChance: number;
+  recoilComp: number;       // 0..1
+  counterStrafe: number;    // xác suất dừng lại để bắn
+  fireTolerance: number;    // độ dễ dãi khi bóp cò
+  maxTurn: number;          // độ/giây
+  vision: number;           // tầm nhìn (m)
+  utility: number;          // mức dùng lựu đạn 0..1
+  throwErr: number;         // sai số khi ném lựu (độ)
+}
+
+export const DIFFICULTY: Record<Difficulty, DiffParams> = {
+  easy: { react: [0.6, 0.8], aimSpeed: 5, initialError: 10, errorDecay: 1.8, jitter: 1.3, headChance: 0.08, recoilComp: 0, counterStrafe: 0.35, fireTolerance: 2.6, maxTurn: 300, vision: 55, utility: 0.2, throwErr: 5 },
+  normal: { react: [0.35, 0.5], aimSpeed: 8, initialError: 7, errorDecay: 3.2, jitter: 0.6, headChance: 0.35, recoilComp: 0.55, counterStrafe: 0.75, fireTolerance: 1.8, maxTurn: 450, vision: 75, utility: 0.6, throwErr: 2 },
+  hard: { react: [0.2, 0.3], aimSpeed: 13, initialError: 4, errorDecay: 5.5, jitter: 0.25, headChance: 0.75, recoilComp: 0.9, counterStrafe: 0.95, fireTolerance: 1.3, maxTurn: 650, vision: 90, utility: 1, throwErr: 0.5 },
+};

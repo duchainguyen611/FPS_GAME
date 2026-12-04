@@ -1,0 +1,120 @@
+import type { Side, Team } from './character';
+
+export type Phase = 'freeze' | 'live' | 'end' | 'over';
+export type RoundReason = 'elimination' | 'time' | 'bomb' | 'defuse';
+
+export const RULES = {
+  roundsToWin: 7,
+  halfRounds: 6,
+  freezeTime: 15,     // thời gian mua đồ đứng yên
+  buyTime: 20,        // còn được mua thêm bao lâu sau khi vào vòng
+  roundTime: 115,     // 1:55
+  bombTime: 40,
+  plantTime: 3,
+  defuseTime: 10,
+  defuseKitTime: 5,
+  endTime: 5,
+};
+
+export interface RoundEnd { winner: Team; reason: RoundReason; winnerSide: Side; bombPlanted: boolean }
+
+/** Luật trận: vòng, đồng hồ, bom, tỉ số, đổi phe, chuỗi thua (logic thuần, kiểm thử được). */
+export class Match {
+  round = 1;
+  score: Record<Team, number> = { blue: 0, orange: 0 };
+  phase: Phase = 'freeze';
+  timeLeft = RULES.freezeTime;
+  roundElapsed = 0;
+  sideOf: Record<Team, Side>;
+  lastRound: RoundEnd | null = null;
+  matchWinner: Team | null = null;
+  history: RoundEnd[] = [];
+  bombPlanted = false;
+  bombTimeLeft = 0;
+  /** Số vòng thua liên tiếp của mỗi đội (tính tiền thua). */
+  lossStreak: Record<Team, number> = { blue: 0, orange: 0 };
+
+  constructor(blueSide: Side) {
+    this.sideOf = { blue: blueSide, orange: blueSide === 'attack' ? 'defend' : 'attack' };
+  }
+
+  teamOnSide(side: Side): Team { return this.sideOf.blue === side ? 'blue' : 'orange'; }
+
+  /** Vòng súng lục: vòng đầu mỗi hiệp. */
+  get pistolRound() { return this.round === 1 || this.round === RULES.halfRounds + 1; }
+
+  /** Còn trong thời gian mua đồ không. */
+  get canBuy() { return this.phase === 'freeze' || (this.phase === 'live' && this.roundElapsed < RULES.buyTime); }
+
+  /**
+   * Tiến đồng hồ. alive = số người còn sống của mỗi đội.
+   * Trả về sự kiện: 'live', 'roundEnd', 'nextRound', 'sidesSwitched', 'matchOver'.
+   */
+  tick(dt: number, alive: Record<Team, number>): string[] {
+    const ev: string[] = [];
+    if (this.phase === 'over') return ev;
+    this.timeLeft -= dt;
+    if (this.phase === 'live') {
+      this.roundElapsed += dt;
+      const att = this.teamOnSide('attack'), def = this.teamOnSide('defend');
+      if (this.bombPlanted) {
+        // Bom đã đặt: phe Tấn công chết hết vẫn chưa thắng — Phòng thủ phải gỡ bom
+        this.bombTimeLeft -= dt;
+        if (this.bombTimeLeft <= 0) this.endRound(att, 'bomb', ev);
+        else if (alive[def] === 0) this.endRound(att, 'elimination', ev);
+      } else if (alive[att] === 0) this.endRound(def, 'elimination', ev);
+      else if (alive[def] === 0) this.endRound(att, 'elimination', ev);
+      else if (this.timeLeft <= 0) this.endRound(def, 'time', ev);
+    } else if (this.phase === 'freeze' && this.timeLeft <= 0) {
+      this.phase = 'live';
+      this.timeLeft = RULES.roundTime;
+      this.roundElapsed = 0;
+      ev.push('live');
+    } else if (this.phase === 'end' && this.timeLeft <= 0) {
+      if (this.matchWinner) { this.phase = 'over'; ev.push('matchOver'); }
+      else {
+        if (this.round === RULES.halfRounds) {
+          this.sideOf = { blue: this.sideOf.orange, orange: this.sideOf.blue };
+          this.lossStreak = { blue: 0, orange: 0 };
+          ev.push('sidesSwitched');
+        }
+        this.round++;
+        this.phase = 'freeze';
+        this.timeLeft = RULES.freezeTime;
+        this.roundElapsed = 0;
+        this.bombPlanted = false;
+        this.bombTimeLeft = 0;
+        ev.push('nextRound');
+      }
+    }
+    return ev;
+  }
+
+  /** Bom vừa được đặt xong. */
+  plant(): boolean {
+    if (this.phase !== 'live' || this.bombPlanted) return false;
+    this.bombPlanted = true;
+    this.bombTimeLeft = RULES.bombTime;
+    return true;
+  }
+
+  /** Phe Phòng thủ gỡ bom xong. */
+  defuse(ev: string[] = []): boolean {
+    if (this.phase !== 'live' || !this.bombPlanted) return false;
+    this.endRound(this.teamOnSide('defend'), 'defuse', ev);
+    return true;
+  }
+
+  endRound(winner: Team, reason: RoundReason, ev: string[]) {
+    const loser: Team = winner === 'blue' ? 'orange' : 'blue';
+    this.score[winner]++;
+    this.lossStreak[winner] = 0;
+    this.lossStreak[loser]++;
+    this.lastRound = { winner, reason, winnerSide: this.sideOf[winner], bombPlanted: this.bombPlanted };
+    this.history.push(this.lastRound);
+    this.phase = 'end';
+    this.timeLeft = RULES.endTime;
+    if (this.score[winner] >= RULES.roundsToWin) this.matchWinner = winner;
+    ev.push('roundEnd');
+  }
+}

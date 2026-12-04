@@ -1,0 +1,333 @@
+import { Vector3 } from 'three';
+import { clamp, lerp } from '../core/math';
+import { moveCharacter, type AABB } from '../world/collision';
+import type { HitGroup } from './damage';
+import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type Slot, type WeaponDef, type WeaponId } from './weapons';
+
+export type Team = 'blue' | 'orange';
+export type Side = 'attack' | 'defend';
+
+export const TEAM_NAME: Record<Team, string> = { blue: 'Đội Xanh', orange: 'Đội Cam' };
+
+export interface WeaponState { def: WeaponDef; mag: number; reserve: number }
+
+export const RADIUS = 0.4;
+export const STAND_H = 1.8;
+export const CROUCH_H = 1.3;
+const GRAVITY = 20;
+const JUMP_V = 7;
+const FRICTION = 5.2;
+const STOP_SPEED = 1.9;
+const ACCEL = 5.5;
+const AIR_ACCEL = 12;
+const AIR_WISH_CAP = 0.8;
+
+export interface HitBox { group: HitGroup; box: AABB }
+
+/** Hành động giữ phím: đặt bom / gỡ bom. */
+export interface Action { kind: 'plant' | 'defuse'; start: number; end: number }
+
+let nextId = 1;
+
+export const newWeapon = (id: WeaponId): WeaponState => ({ def: WEAPONS[id], mag: WEAPONS[id].mag, reserve: WEAPONS[id].reserve });
+
+/** Nhân vật dùng chung cho người chơi và bot — chỉ khác nguồn điều khiển. */
+export class Character {
+  readonly id = nextId++;
+  pos = new Vector3();
+  prevPos = new Vector3();
+  vel = new Vector3();
+  yaw = 0;
+  pitch = 0;
+  health = 100;
+  armor = 0;
+  helmet = false;
+  alive = true;
+  onGround = true;
+  crouchAmt = 0;
+  /** Vai trò trong đội (bot), hiện ở bảng điểm của đội mình. */
+  roleName = '';
+  wantCrouch = false;
+  walking = false;
+  slots: Partial<Record<Slot, WeaponState>> = {};
+  current: Slot = 'secondary';
+  lastSlot: Slot = 'knife';
+  /** Lựu đang mang (theo thứ tự mua). */
+  grenades: GrenadeId[] = [];
+  kit = false;
+  money = 800;
+  /** Chỉ số giật (số phát đã bắn liên tục, giảm dần khi ngừng bắn). */
+  recoil = 0;
+  lastShotTime = -10;
+  nextFire = 0;
+  reloadEnd = 0;
+  drawEnd = 0;
+  semiReady = true;
+  /** Ống ngắm: 0 = không ngắm, 1–2 = nấc phóng. */
+  scope = 0;
+  rescopeAt = 0;
+  rescopeLevel = 0;
+  burstMode = false;
+  burstLeft = 0;
+  burstNext = 0;
+  /** Lựu: đã rút chốt, chờ thả chuột để ném (1 = ném xa, 0.5 = vừa, 0.25 = lăn). */
+  pinPulled = false;
+  throwStrength = 1;
+  blindUntil = 0;
+  blindDur = 0;
+  action: Action | null = null;
+  kills = 0;
+  deaths = 0;
+  assists = 0;
+  /** Thống kê cả trận: tổng sát thương gây ra, số lần hạ bằng phát vào đầu, số lần MVP, số hạ trong vòng này. */
+  damageDealt = 0;
+  headshots = 0;
+  mvps = 0;
+  roundKills = 0;
+  damageThisRound = new Map<number, number>();
+  footTimer = 0;
+  deathTime = 0;
+  lastHurtTime = -10;
+  lastHurtFrom = new Vector3();
+  side: Side = 'attack';
+
+  constructor(public name: string, public team: Team, public isPlayer: boolean) {}
+
+  get weapon(): WeaponState { return this.slots[this.current] ?? this.slots.knife!; }
+  get hasBomb() { return !!this.slots.bomb; }
+
+  height() { return lerp(STAND_H, CROUCH_H, this.crouchAmt); }
+  eyeHeight() { return this.height() - 0.15; }
+  eye(out = new Vector3()) { return out.set(this.pos.x, this.pos.y + this.eyeHeight(), this.pos.z); }
+
+  hSpeed() { return Math.hypot(this.vel.x, this.vel.z); }
+
+  maxSpeed() {
+    const d = this.weapon.def;
+    let s = d.speed;
+    if (this.scope > 0 && d.scope) s *= d.scope.speedMul;
+    if (this.walking) s *= 0.52;
+    if (this.crouchAmt > 0.5) s *= 0.34;
+    return s;
+  }
+
+  isReloading(time: number) { return time < this.reloadEnd; }
+  isBlind(time: number) { return time < this.blindUntil; }
+
+  /** Độ tản hiện tại (độ). */
+  inaccuracy(): number {
+    const d = this.weapon.def;
+    let inacc = lerp(d.spreadStand, d.spreadCrouch, this.crouchAmt);
+    if (d.scope && this.scope > 0) inacc = d.scope.spread;
+    const moveFrac = clamp((this.hSpeed() - d.speed * 0.34) / (d.speed * 0.66), 0, 1);
+    inacc += d.spreadMove * moveFrac;
+    if (!this.onGround) inacc += d.spreadAir;
+    inacc += d.spreadPerShot * Math.min(this.recoil, 12);
+    if (this.burstMode && d.burst) inacc += 0.6;
+    return inacc;
+  }
+
+  /**
+   * Chuẩn bị đầu vòng. keep = còn sống từ vòng trước (giữ súng, giáp, lựu).
+   * Người chết hoặc đầu hiệp chỉ còn súng lục mặc định + dao.
+   */
+  prepareRound(side: Side, keep: boolean) {
+    this.side = side;
+    this.health = 100;
+    this.alive = true;
+    this.vel.set(0, 0, 0);
+    this.crouchAmt = 0;
+    this.wantCrouch = false;
+    this.walking = false;
+    this.recoil = 0;
+    this.reloadEnd = 0;
+    this.drawEnd = 0;
+    this.nextFire = 0;
+    this.scope = 0;
+    this.rescopeLevel = 0;
+    this.burstLeft = 0;
+    this.pinPulled = false;
+    this.blindUntil = 0;
+    this.action = null;
+    this.damageThisRound.clear();
+    this.roundKills = 0;
+    delete this.slots.bomb;
+    if (!keep) {
+      this.armor = 0;
+      this.helmet = false;
+      this.kit = false;
+      this.grenades = [];
+      this.slots = { secondary: newWeapon(DEFAULT_PISTOL[side]), knife: newWeapon('dao') };
+    } else {
+      // Người sống sót giữ súng; đạn dự trữ được bù đầy
+      for (const s of ['primary', 'secondary'] as Slot[]) {
+        const w = this.slots[s];
+        if (w) { w.mag = w.def.mag; w.reserve = w.def.reserve; }
+      }
+      if (side === 'attack') this.kit = false;
+    }
+    this.slots.knife ??= newWeapon('dao');
+    this.refreshGrenadeSlot();
+    this.current = this.slots.primary ? 'primary' : this.slots.secondary ? 'secondary' : 'knife';
+    this.lastSlot = this.current === 'primary' && this.slots.secondary ? 'secondary' : 'knife';
+  }
+
+  /** Ô lựu luôn trỏ tới loại lựu đang chọn (hoặc bị xóa nếu hết lựu). */
+  refreshGrenadeSlot(prefer?: GrenadeId) {
+    if (!this.grenades.length) { delete this.slots.grenade; return; }
+    const cur = this.slots.grenade?.def.id as GrenadeId | undefined;
+    const pick = prefer && this.grenades.includes(prefer) ? prefer
+      : cur && this.grenades.includes(cur) ? cur
+        : GRENADES.find((g) => this.grenades.includes(g))!;
+    this.slots.grenade = newWeapon(pick);
+  }
+
+  /** Bấm phím 4 nhiều lần: xoay vòng các loại lựu đang có. */
+  cycleGrenade() {
+    const have = GRENADES.filter((g) => this.grenades.includes(g));
+    if (have.length < 2 || !this.slots.grenade) return;
+    const i = have.indexOf(this.slots.grenade.def.id as GrenadeId);
+    this.slots.grenade = newWeapon(have[(i + 1) % have.length]);
+  }
+
+  /** Vũ khí tốt nhất còn lại (khi súng đang cầm bị vứt/ném). */
+  bestSlot(): Slot {
+    return this.slots.primary ? 'primary' : this.slots.secondary ? 'secondary' : 'knife';
+  }
+
+  switchTo(slot: Slot, time: number) {
+    if (!this.slots[slot] || slot === this.current) return;
+    if (this.action) return;
+    this.lastSlot = this.current;
+    this.current = slot;
+    this.reloadEnd = 0;
+    this.recoil = 0;
+    this.scope = 0;
+    this.rescopeLevel = 0;
+    this.burstLeft = 0;
+    this.pinPulled = false;
+    this.drawEnd = time + this.weapon.def.drawTime;
+    this.nextFire = Math.max(this.nextFire, this.drawEnd);
+  }
+
+  startReload(time: number): boolean {
+    const w = this.weapon;
+    if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
+    if (w.mag >= w.def.mag || w.reserve <= 0 || this.isReloading(time)) return false;
+    this.scope = 0;
+    this.rescopeLevel = 0;
+    this.reloadEnd = time + w.def.reloadTime + (w.def.shellReload ? 0.3 : 0);
+    return true;
+  }
+
+  /** Cập nhật hẹn giờ vũ khí; trả về true khi vừa nạp xong. */
+  tickWeapon(time: number, dt: number, firing: boolean): boolean {
+    let finished = false;
+    if (this.reloadEnd > 0 && time >= this.reloadEnd) {
+      const w = this.weapon;
+      if (w.def.shellReload) {
+        // Nạp từng viên — bắn được ngay giữa chừng
+        if (w.mag < w.def.mag && w.reserve > 0) { w.mag++; w.reserve--; }
+        if (w.mag < w.def.mag && w.reserve > 0 && !firing) this.reloadEnd = time + w.def.reloadTime;
+        else { this.reloadEnd = 0; finished = true; }
+      } else {
+        const take = Math.min(w.def.mag - w.mag, w.reserve);
+        w.mag += take;
+        w.reserve -= take;
+        this.reloadEnd = 0;
+        finished = true;
+      }
+    }
+    // Súng nạp từng viên: bóp cò thì dừng nạp
+    if (firing && this.reloadEnd > 0 && this.weapon.def.shellReload && this.weapon.mag > 0) this.reloadEnd = 0;
+    // Hồi giật khi không bắn
+    const interval = 60 / this.weapon.def.rpm;
+    if (!firing || time - this.lastShotTime > interval * 1.6) {
+      if (time - this.lastShotTime > interval * 1.1) this.recoil = Math.max(0, this.recoil - dt * 11);
+    }
+    // Ngắm lại sau khi kéo khóa nòng
+    if (this.rescopeLevel > 0 && time >= this.rescopeAt && !this.isReloading(time)) {
+      if (this.weapon.def.scope) this.scope = this.rescopeLevel;
+      this.rescopeLevel = 0;
+    }
+    return finished;
+  }
+
+  canFire(time: number) {
+    const w = this.weapon;
+    const k = w.def.kind;
+    if (!this.alive || this.action || time < this.nextFire || time < this.drawEnd) return false;
+    if (k === 'knife' || k === 'grenade') return true;
+    if (k === 'bomb') return false;
+    if (this.isReloading(time) && !(w.def.shellReload && w.mag > 0)) return false;
+    return w.mag > 0;
+  }
+
+  /** Di chuyển kiểu CS: ma sát + gia tốc. wish là vector hướng muốn đi (độ dài 0..1). */
+  move(wishX: number, wishZ: number, jump: boolean, dt: number, boxes: AABB[]) {
+    if (this.action) { wishX = 0; wishZ = 0; jump = false; }
+    // Ngồi
+    const targetCrouch = this.wantCrouch ? 1 : 0;
+    if (targetCrouch < this.crouchAmt) {
+      // Đứng dậy chỉ khi trên đầu trống
+      const h = STAND_H;
+      let free = true;
+      for (const b of boxes) {
+        if (this.pos.x + RADIUS > b.minX && this.pos.x - RADIUS < b.maxX && this.pos.z + RADIUS > b.minZ && this.pos.z - RADIUS < b.maxZ && this.pos.y + h > b.minY && this.pos.y + this.height() <= b.minY + 0.01) { free = false; break; }
+      }
+      if (free) this.crouchAmt = Math.max(0, this.crouchAmt - dt * 8);
+    } else if (targetCrouch > this.crouchAmt) this.crouchAmt = Math.min(1, this.crouchAmt + dt * 8);
+
+    const wishLen = Math.hypot(wishX, wishZ);
+    let wdx = 0, wdz = 0;
+    if (wishLen > 1e-4) { wdx = wishX / wishLen; wdz = wishZ / wishLen; }
+    const wishSpeed = this.maxSpeed() * Math.min(1, wishLen);
+
+    if (this.onGround) {
+      const speed = this.hSpeed();
+      if (speed > 0) {
+        const control = Math.max(speed, STOP_SPEED);
+        const drop = control * FRICTION * dt;
+        const ns = Math.max(0, speed - drop) / speed;
+        this.vel.x *= ns; this.vel.z *= ns;
+      }
+      this.accelerate(wdx, wdz, wishSpeed, ACCEL, dt);
+      if (jump && this.crouchAmt < 0.5) { this.vel.y = JUMP_V; this.onGround = false; }
+    } else {
+      this.accelerate(wdx, wdz, Math.min(wishSpeed, AIR_WISH_CAP), AIR_ACCEL, dt);
+    }
+    // Không vượt tốc độ tối đa trên mặt đất
+    if (this.onGround) {
+      const sp = this.hSpeed(), mx = this.maxSpeed();
+      if (sp > mx) { this.vel.x *= mx / sp; this.vel.z *= mx / sp; }
+    }
+    this.vel.y -= GRAVITY * dt;
+    this.onGround = moveCharacter(boxes, this.pos, this.vel, dt, RADIUS, this.height(), this.onGround);
+  }
+
+  private accelerate(dx: number, dz: number, wishSpeed: number, accel: number, dt: number) {
+    if (wishSpeed <= 0) return;
+    const cur = this.vel.x * dx + this.vel.z * dz;
+    const add = wishSpeed - cur;
+    if (add <= 0) return;
+    const acc = Math.min(accel * dt * Math.max(wishSpeed, 4), add);
+    this.vel.x += acc * dx;
+    this.vel.z += acc * dz;
+  }
+
+  /** Các hộp trúng đạn theo vùng (đầu, ngực, bụng, chân). */
+  hitboxes(): HitBox[] {
+    const s = this.height() / STAND_H;
+    const { x, y, z } = this.pos;
+    const box = (group: HitGroup, y0: number, y1: number, hw: number): HitBox => ({
+      group,
+      box: { minX: x - hw, maxX: x + hw, minZ: z - hw, maxZ: z + hw, minY: y + y0 * s, maxY: y + y1 * s, kind: 'crate' },
+    });
+    return [
+      box('head', 1.5, 1.78, 0.14),
+      box('chest', 1.08, 1.5, 0.23),
+      box('stomach', 0.82, 1.08, 0.21),
+      box('legs', 0, 0.82, 0.2),
+    ];
+  }
+}

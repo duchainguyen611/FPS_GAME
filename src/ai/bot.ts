@@ -1,0 +1,983 @@
+import { Vector3 } from 'three';
+import { clamp, DEG, gauss, pitchTo, rand, wrapAngle, yawTo } from '../core/math';
+import type { Character } from '../game/character';
+import type { GroundItem } from '../game/items';
+import { patternAt, type GrenadeId } from '../game/weapons';
+import { lineOfSight } from '../world/collision';
+import type { P } from '../world/mapData';
+import type { TeamBrain } from './teamBrain';
+import { DIFFICULTY, type BotWorld, type Difficulty, type DiffParams } from './types';
+import { solveThrow, THROW, type ThrowSolution } from './utility';
+
+type State = 'idle' | 'move' | 'hold' | 'engage' | 'search' | 'plant' | 'defuse' | 'throw';
+
+/** Vai trò trong đội: mở đường, yểm trợ (khói/chớp), bắn tỉa, đánh lén (đi đường vòng), linh hoạt. */
+export type Role = 'entry' | 'support' | 'sniper' | 'lurker' | 'flex';
+
+export const ROLE_NAME: Record<Role, string> = { entry: 'mở đường', support: 'yểm trợ', sniper: 'bắn tỉa', lurker: 'đánh lén', flex: 'linh hoạt' };
+
+/** Một lần ném lựu: chờ tới khi ném được từ chỗ đang đứng thì dừng lại, ngắm, ném. */
+interface ThrowJob {
+  type: GrenadeId;
+  target: Vector3;
+  until: number;
+  say?: string;
+  sol: ThrowSolution | null;
+  still: boolean;     // đã tính lại khi đứng yên
+  nextTry: number;
+}
+
+export interface Traits {
+  aggression: number; // liều lĩnh
+  patience: number;   // kiên nhẫn
+  aim: number;        // tay ngắm
+}
+
+const _eye = new Vector3();
+/** Tối đa 1 lần tính đường ném mỗi tick (cả 9 bot) để không bị khựng hình. */
+let lastSolveTick = -1;
+const _tp = new Vector3();
+
+/**
+ * Tầng cá nhân của bot: nhìn (nón 100° + tia dò), nghe, nhớ, tìm đường,
+ * ngắm không hoàn hảo, phản xạ dao động, dừng lại để bắn, bắn theo loạt.
+ */
+export class Bot {
+  state: State = 'idle';
+  d: DiffParams;
+  traits: Traits;
+  private path: P[] = [];
+  private pathIdx = 0;
+  private pathGoal: P | null = null;
+  private lastRepath = -10;
+  private nextThink = 0;
+  private stage = 0; // 0: đi theo route, 1: tới đích, 2: đi săn
+  private routeIdx = 0;
+  private arrivedAt = 0;
+
+  target: Character | null = null;
+  private targetSeenAt = 0;
+  private lastSeenPos = new Vector3();
+  private reactAt = 0;
+  private aimHead = false;
+  private errYaw = 0;
+  private errPitch = 0;
+  private jitYaw = 0;
+  private jitPitch = 0;
+  private stopToShoot = false;
+  private burst = 0;
+  private burstMax = 30;
+  private burstPauseUntil = 0;
+  private strafeDir = 1;
+  private strafeUntil = 0;
+  private crouchSpray = false;
+  private anchored = false;
+
+  private lookYaw = 0;
+  private lookPitch = 0;
+  private attention: Vector3 | null = null;
+  private attentionUntil = 0;
+  private lastSoundCheck = 0;
+  private holdLooks: number[] = [];
+  private holdLookIdx = 0;
+  private nextHoldLook = 0;
+  private stuckTime = 0;
+  private jumpNext = false;
+  private fetchItem: GroundItem | null = null;
+  private nextItemScan = 0;
+  private quietSince = 0;
+  private sneak = false;
+
+  role: Role = 'flex';
+  /** Đã tới điểm tập kết, chờ cả đội ập vào. */
+  atStaging = false;
+  private goJitter = 0;
+  private jobs: ThrowJob[] = [];
+  private nextNade = 0;
+  private dodgeUntil = 0;
+  private dodgeFrom = new Vector3();
+  private fakeDefuse = 0;  // 0: chưa, 1: đang giả gỡ, 2: xong
+  private fakeEnd = 0;
+  private resumeAt = 0;
+  private retakeFlash = false;
+  private retakeSmoke = false;
+  private postPlantNade = false;
+  private peekNext = 0;
+  private peekUntil = 0;
+  private peekDir = 1;
+
+  constructor(public c: Character, difficulty: Difficulty, public brain: TeamBrain) {
+    this.d = DIFFICULTY[difficulty];
+    this.traits = { aggression: Math.random(), patience: Math.random(), aim: Math.random() };
+  }
+
+  setDifficulty(difficulty: Difficulty) { this.d = DIFFICULTY[difficulty]; }
+
+  newRound() {
+    this.state = 'idle';
+    this.target = null;
+    this.path = [];
+    this.pathGoal = null;
+    this.stage = 0;
+    this.routeIdx = 0;
+    this.attention = null;
+    this.holdLooks = [];
+    this.burst = 0;
+    this.nextThink = 0;
+    this.lookYaw = this.c.yaw;
+    this.lookPitch = 0;
+    this.fetchItem = null;
+    this.nextItemScan = 0;
+    this.atStaging = false;
+    this.goJitter = Math.random() * 0.6;
+    this.jobs = [];
+    this.nextNade = 0;
+    this.dodgeUntil = 0;
+    this.fakeDefuse = 0;
+    this.resumeAt = 0;
+    this.retakeFlash = false;
+    this.retakeSmoke = false;
+    this.postPlantNade = false;
+  }
+
+  // ───────────────────────── Lựu đạn ─────────────────────────
+
+  /** Còn quả lựu loại này chưa được giao ném. */
+  hasNade(type: GrenadeId) {
+    return this.c.grenades.filter((g) => g === type).length > this.jobs.filter((j) => j.type === type).length;
+  }
+
+  get busyThrowing() { return this.jobs.length > 0; }
+
+  /** Nhận việc ném lựu tới target (trước thời điểm until). */
+  queueThrow(type: GrenadeId, target: Vector3, until: number, say?: string): boolean {
+    if (!this.hasNade(type) || this.jobs.length >= 2) return false;
+    this.jobs.push({ type, target: target.clone(), until, say, sol: null, still: false, nextTry: 0 });
+    return true;
+  }
+
+  /** Tính cách ném từ chỗ đứng hiện tại, cộng sai số tay theo độ khó. */
+  private solveJob(w: BotWorld, job: ThrowJob): ThrowSolution | null {
+    const c = this.c;
+    c.eye(_eye);
+    const sol = solveThrow(w.boxes, { x: _eye.x, y: c.pos.y + 1.65, z: _eye.z }, job.target, job.type);
+    if (!sol) return null;
+    const e = this.d.throwErr * (1.3 - this.traits.aim * 0.6) * DEG;
+    sol.yaw += gauss() * e;
+    sol.pitch += gauss() * e * 0.7;
+    sol.strength = clamp(sol.strength * (1 + gauss() * this.d.throwErr * 0.01), 0, 1);
+    return sol;
+  }
+
+  /** Xử lý việc ném lựu. Trả về true nếu bot đang bận ném (bỏ qua kế hoạch). */
+  private thinkThrow(w: BotWorld): boolean {
+    const c = this.c, t = w.time;
+    while (this.jobs.length && (t > this.jobs[0].until || !c.grenades.includes(this.jobs[0].type))) this.jobs.shift();
+    const job = this.jobs[0];
+    if (!job || c.action) return false;
+    if (this.state === 'engage') { job.sol = null; job.still = false; return false; }
+    if (!job.sol) {
+      if (t < job.nextTry || lastSolveTick === t) return false;
+      lastSolveTick = t;
+      job.nextTry = t + 0.7;
+      job.sol = this.solveJob(w, job);
+      if (!job.sol) return false;
+    }
+    // Đứng lại rồi tính lại cho chuẩn
+    if (!job.still && c.hSpeed() < 0.4 && lastSolveTick !== t) {
+      lastSolveTick = t;
+      job.still = true;
+      job.sol = this.solveJob(w, job);
+      if (!job.sol) { job.still = false; return false; }
+    }
+    this.state = 'throw';
+    if (c.current !== 'grenade' || c.slots.grenade?.def.id !== job.type) {
+      const holding = c.current === 'grenade';
+      c.refreshGrenadeSlot(job.type);
+      if (holding) c.drawEnd = Math.max(c.drawEnd, t + 0.3);
+      else w.switchWeapon(c, 'grenade');
+    }
+    return true;
+  }
+
+  private updateThrow(w: BotWorld) {
+    const c = this.c, t = w.time;
+    const job = this.jobs[0];
+    if (!job || !job.sol || !job.still) return;
+    if (c.current !== 'grenade' || c.slots.grenade?.def.id !== job.type || t < c.drawEnd || c.hSpeed() > 0.5) return;
+    const ey = Math.abs(wrapAngle(job.sol.yaw - c.yaw));
+    const ep = Math.abs(job.sol.pitch - THROW.pitchBias - c.pitch);
+    if (ey > 1.2 * DEG || ep > 1.2 * DEG) return;
+    w.throwFor(c, job.sol.strength);
+    this.jobs.shift();
+    if (job.say) this.brain.say(c, job.say);
+    this.state = 'move';
+    this.nextNade = t + 2;
+  }
+
+  /** Bỏ giao tranh, rút về theo kế hoạch mới (không đuổi theo địch vừa thấy). */
+  retreat() {
+    if (this.state === 'engage' || this.state === 'search') this.state = 'move';
+    this.target = null;
+    this.jobs = [];
+  }
+
+  /** Đồng đội vừa ngã: lao tới chỗ kẻ bắn để đổi mạng. */
+  trade(w: BotWorld, pos: Vector3): boolean {
+    if (this.state === 'engage' || this.c.action || this.jobs.length) return false;
+    this.state = 'search';
+    this.lastSeenPos.copy(pos);
+    this.setPath(w, { x: pos.x, z: pos.z });
+    return true;
+  }
+
+  onNewAssignment() {
+    this.stage = 0;
+    this.routeIdx = 0;
+    this.path = [];
+    this.pathGoal = null;
+    this.holdLooks = [];
+    this.atStaging = false;
+    if (this.state === 'hold' || this.state === 'plant' || this.state === 'defuse') this.state = 'move';
+  }
+
+  update(w: BotWorld, dt: number) {
+    const c = this.c;
+    if (!c.alive) return;
+    if (w.phase === 'freeze') {
+      c.move(0, 0, false, dt, w.boxes);
+      return;
+    }
+    if (w.time >= this.nextThink) {
+      this.nextThink = w.time + 0.1 + Math.random() * 0.02;
+      this.think(w);
+    }
+    this.updateAim(w, dt);
+    this.updateFire(w);
+    this.updateMove(w, dt);
+  }
+
+  // ───────────────────────── Nhận thức ─────────────────────────
+
+  private canSee(w: BotWorld, e: Character): boolean {
+    const c = this.c;
+    // Bị lóa: không thấy gì (trừ khi sắp hết lóa)
+    if (c.blindUntil - w.time > 0.4) return false;
+    c.eye(_eye);
+    const dx = e.pos.x - c.pos.x, dz = e.pos.z - c.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > this.d.vision) return false;
+    if (dist > 2.5) {
+      const ang = Math.abs(wrapAngle(yawTo(dx, dz) - c.yaw));
+      if (ang > 50 * DEG) return false; // nón nhìn ~100°
+    }
+    // Kiểm tra đầu, ngực, chân
+    const h = e.height();
+    for (const fy of [h - 0.12, h * 0.65, h * 0.3]) {
+      _tp.set(e.pos.x, e.pos.y + fy, e.pos.z);
+      if (lineOfSight(w.boxes, _eye, _tp) && !w.smokeBlocks(_eye, _tp)) return true;
+    }
+    return false;
+  }
+
+  private think(w: BotWorld) {
+    const c = this.c;
+    const t = w.time;
+
+    // 1. Nhìn
+    let best: Character | null = null, bestD = Infinity;
+    for (const e of w.chars) {
+      if (!e.alive || e.team === c.team) continue;
+      if (!this.canSee(w, e)) continue;
+      this.brain.report(e, e.pos, t);
+      const dd = e.pos.distanceTo(c.pos) * (e === this.target ? 0.7 : 1);
+      if (dd < bestD) { bestD = dd; best = e; }
+    }
+    if (best) {
+      if (best !== this.target) { this.acquire(w, best); this.brain.spot(c, best); }
+      this.targetSeenAt = t;
+      this.lastSeenPos.copy(best.pos);
+      this.quietSince = t;
+      if (c.action) {
+        // Đang gỡ bom gần xong và địch còn xa thì liều gỡ tiếp
+        const a = c.action;
+        const frac = (t - a.start) / (a.end - a.start);
+        const dist = best.pos.distanceTo(c.pos);
+        if (!(a.kind === 'defuse' && (frac > 0.75 || w.bombTimeLeft < a.end - t + 1.5) && dist > 8)) w.cancelAction(c);
+      }
+      if (!c.action) this.state = 'engage';
+    } else if (this.target) {
+      if (!this.target.alive) { this.target = null; this.state = 'move'; }
+      else if (t - this.targetSeenAt > 0.6) {
+        // Mất dấu → đi tìm (liều thì đuổi, thận trọng thì canh; máu thấp thì nấp chờ)
+        this.target = null;
+        const lowHp = c.health < 35 && this.traits.aggression < 0.85;
+        if (!lowHp && (this.traits.aggression > 0.35 || this.brain.side === 'attack')) {
+          this.state = 'search';
+          this.setPath(w, { x: this.lastSeenPos.x, z: this.lastSeenPos.z });
+          // Chớp trước khi ló vào góc địch vừa khuất
+          const d = c.pos.distanceTo(this.lastSeenPos);
+          if (d > 7 && d < 22 && this.hasNade('luuChop') && Math.random() < this.d.utility * 0.45) {
+            this.queueThrow('luuChop', _tp.set(this.lastSeenPos.x, this.lastSeenPos.y + 2, this.lastSeenPos.z), t + 2.5, 'Chớp!');
+          }
+        } else {
+          this.state = this.stage >= 1 ? 'hold' : 'move';
+          this.attention = this.lastSeenPos.clone();
+          this.attentionUntil = t + 3 + this.traits.patience * 4;
+        }
+      }
+    }
+
+    // 2. Nghe
+    if (this.state !== 'engage') {
+      for (const s of w.sounds) {
+        if (s.time <= this.lastSoundCheck || s.team === c.team) continue;
+        const dist = s.pos.distanceTo(c.pos);
+        if (dist > s.radius) continue;
+        const guess = s.pos.clone().add(new Vector3(gauss() * dist * 0.08, 0, gauss() * dist * 0.08));
+        this.attention = guess;
+        this.attentionUntil = t + 2.5 + this.traits.patience * 3;
+        const enemy = w.chars.find((ch) => ch.id === s.sourceId);
+        if (enemy) this.brain.report(enemy, guess, t - 0.5);
+        // Liều lĩnh + gần → chủ động đi tìm
+        if (s.kind === 'shot' && dist < 28 && this.traits.aggression > 0.55 && this.state !== 'search') {
+          this.state = 'search';
+          this.lastSeenPos.copy(guess);
+          this.setPath(w, { x: guess.x, z: guess.z });
+        }
+      }
+    }
+    this.lastSoundCheck = t;
+
+    // 3. Trí nhớ chung của đội: đồng đội vừa thấy địch gần đây → chĩa tâm sẵn
+    if (this.state !== 'engage' && (!this.attention || t > this.attentionUntil)) {
+      const m = this.brain.freshest(c.pos, t, 2.5, 35);
+      if (m) { this.attention = m.clone(); this.attentionUntil = t + 1.5; }
+    }
+
+    // 3b. Đồng đội ném chớp sắp nổ gần đây → quay mặt đi
+    for (const f of w.flashesInAir()) {
+      if (f.owner.team !== c.team || f.age < 0.9 || f.pos.distanceTo(c.pos) > 35) continue;
+      this.dodgeUntil = t + 0.9;
+      this.dodgeFrom.copy(f.pos);
+    }
+
+    // 3c. Tự ném lựu vào chỗ địch vừa được báo mà không thấy
+    if (!this.jobs.length && this.state !== 'engage' && !c.action && t >= this.nextNade) {
+      this.nextNade = t + 1;
+      const m = this.brain.freshest(c.pos, t, 1.5, 28);
+      if (m && m.distanceTo(c.pos) > 9 && Math.random() < this.d.utility * 0.2) {
+        const type: GrenadeId | null = this.hasNade('luuNo') ? 'luuNo' : this.brain.side === 'defend' && this.hasNade('luuChay') ? 'luuChay' : null;
+        if (type) this.queueThrow(type, m, t + 2.5, type === 'luuNo' ? 'Ném lựu!' : 'Ném lửa!');
+      }
+    }
+
+    // Giả vờ gỡ bom: gỡ một chút rồi bỏ để dụ địch ló ra
+    if (c.action && this.fakeDefuse === 1 && t >= this.fakeEnd) {
+      w.cancelAction(c);
+      this.fakeDefuse = 2;
+      this.resumeAt = t + rand(1.2, 2.2);
+      const m = this.brain.freshest(c.pos, t, 10, 30);
+      if (m) { this.attention = m.clone(); this.attentionUntil = this.resumeAt; }
+    }
+
+    // 3d. Đang có việc ném lựu
+    if (this.thinkThrow(w)) return;
+    if (this.state === 'throw') this.state = 'move';
+
+    // 4. Nạp đạn / đổi súng
+    const wpn = c.weapon;
+    const isGun = wpn.def.slot === 'primary' || wpn.def.slot === 'secondary';
+    if (c.action) {
+      // đang đặt/gỡ bom: không đổi súng
+    } else if (isGun && !c.isReloading(t)) {
+      if (wpn.mag === 0) {
+        if (this.state === 'engage' && this.target && this.target.pos.distanceTo(c.pos) < 18 && c.current === 'primary' && (c.slots.secondary?.mag ?? 0) > 0) {
+          w.switchWeapon(c, 'secondary');
+        } else if (wpn.reserve > 0) w.startReload(c);
+        else if (c.current === 'primary' && c.slots.secondary) w.switchWeapon(c, 'secondary');
+        else w.switchWeapon(c, 'knife');
+      } else if (this.state !== 'engage' && t - this.targetSeenAt > 1.5 && wpn.mag < wpn.def.mag * 0.45 && wpn.reserve > 0) {
+        w.startReload(c);
+      }
+    } else if (!isGun && c.current !== 'knife') {
+      w.switchWeapon(c, c.bestSlot());
+    }
+    const prim = c.slots.primary;
+    if (!c.action && this.state !== 'engage' && c.current !== 'primary' && prim && (prim.mag > 0 || prim.reserve > 0) && !c.isReloading(t)) {
+      w.switchWeapon(c, 'primary');
+    } else if (!c.action && this.state !== 'engage' && c.current === 'knife' && c.slots.secondary && (c.slots.secondary.mag > 0 || c.slots.secondary.reserve > 0)) {
+      w.switchWeapon(c, 'secondary');
+    }
+    // Súng bắn tỉa: ngắm ống khi giao tranh hoặc đứng canh, bỏ ống khi di chuyển
+    if (c.weapon.def.scope && !c.isReloading(t) && t >= c.drawEnd) {
+      const want = (this.state === 'engage' && this.target && this.target.pos.distanceTo(c.pos) > 5) || this.state === 'hold' ? 1 : 0;
+      if (c.rescopeLevel === 0) c.scope = want;
+      else if (!want) c.rescopeLevel = 0;
+    }
+
+    // 4b. Nhặt súng tốt hơn nằm gần đó
+    if (!c.action && this.state !== 'engage' && t >= this.nextItemScan) {
+      this.nextItemScan = t + 1;
+      if (!this.fetchItem || !w.items.includes(this.fetchItem)) this.fetchItem = this.findBetterItem(w);
+    }
+
+    // 5. Kế hoạch
+    this.sneak = false;
+    if (c.action) { this.state = c.action.kind; return; }
+    if (this.state === 'plant' || this.state === 'defuse') this.state = 'move';
+    if (this.state === 'idle') this.state = 'move';
+    if (this.fetchItem && this.state !== 'engage' && this.state !== 'search') {
+      const it = this.fetchItem;
+      if (!w.items.includes(it)) this.fetchItem = null;
+      else if (Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z) < 1.3) { w.pickupItem(c, it); this.fetchItem = null; this.pathGoal = null; }
+      else {
+        if (!this.pathGoal || Math.hypot(this.pathGoal.x - it.pos.x, this.pathGoal.z - it.pos.z) > 0.8) this.setPath(w, { x: it.pos.x, z: it.pos.z });
+        this.state = 'move';
+        return;
+      }
+    }
+    if (this.state === 'search') {
+      if (c.pos.distanceTo(this.lastSeenPos) < 2.5 || !this.path.length) {
+        this.state = this.stage >= 1 ? 'hold' : 'move';
+        this.pathGoal = null;
+      }
+    }
+    if (this.state === 'move' || this.state === 'hold') this.followPlan(w);
+  }
+
+  /** Súng nằm gần (≤ 10 m) tốt hơn súng đang có. */
+  private findBetterItem(w: BotWorld): GroundItem | null {
+    const c = this.c;
+    const a = this.brain.assignments.get(c.id);
+    if (a?.plant || a?.defuse || a?.kind === 'fetchBomb') return null;
+    const myPrice = c.slots.primary?.def.price ?? 0;
+    let best: GroundItem | null = null, bestScore = 0;
+    for (const it of w.items) {
+      const def = it.w.def;
+      if (def.slot !== 'primary' && !(def.slot === 'secondary' && !c.slots.secondary)) continue;
+      if (it.w.mag + it.w.reserve === 0) continue;
+      const d = Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z);
+      if (d > 10 || Math.abs(it.pos.y - c.pos.y) > 1.5) continue;
+      const gain = def.slot === 'primary' ? def.price - myPrice : 300;
+      if (gain < 400) continue;
+      const score = gain - d * 40;
+      if (score > bestScore) { bestScore = score; best = it; }
+    }
+    return best;
+  }
+
+  private acquire(w: BotWorld, e: Character) {
+    const c = this.c;
+    this.target = e;
+    const dx = e.pos.x - c.pos.x, dz = e.pos.z - c.pos.z;
+    const off = Math.abs(wrapAngle(yawTo(dx, dz) - c.yaw));
+    const behind = off > 35 * DEG;
+    // Đứng canh với tâm đặt sẵn đúng hướng địch ló ra → phản xạ nhanh và chuẩn hơn hẳn
+    const prepared = !behind && off < 28 * DEG && c.hSpeed() < 1.5 && (this.state === 'hold' || this.state === 'idle');
+    // Đang canh góc thì đứng yên bắn (không lắc người → đạn chuẩn), người kiên nhẫn còn ngồi xuống
+    this.anchored = prepared && c.weapon.def.kind !== 'knife' && c.weapon.def.kind !== 'shotgun';
+    let react = rand(this.d.react[0], this.d.react[1]) * (1 + gauss() * 0.12);
+    if (behind) react += 0.12;
+    if (c.hSpeed() > 3) react += 0.1;
+    if (prepared) react *= 0.72;
+    if (w.time - c.lastHurtTime < 0.3) react += 0.08;
+    // Đã biết trước hướng địch → nhanh hơn chút
+    if (this.attention && this.attention.distanceTo(e.pos) < 6) react *= 0.8;
+    this.reactAt = w.time + Math.max(0.12, react);
+    const scale = 1.25 - this.traits.aim * 0.5;
+    const dist = Math.hypot(dx, dz);
+    const distScale = clamp(0.7 + dist / 40, 0.7, 1.8);
+    const sign = () => (Math.random() < 0.5 ? -1 : 1);
+    const prep = prepared ? 0.55 : 1;
+    this.errYaw = sign() * this.d.initialError * scale * distScale * prep * rand(0.4, 1) * DEG;
+    this.errPitch = sign() * this.d.initialError * 0.5 * scale * distScale * prep * rand(0.3, 1) * DEG;
+    this.aimHead = Math.random() < this.d.headChance;
+    this.stopToShoot = Math.random() < this.d.counterStrafe;
+    this.crouchSpray = Math.random() < 0.2 * this.traits.patience;
+    this.burst = 0;
+  }
+
+  // ───────────────────────── Kế hoạch ─────────────────────────
+
+  private followPlan(w: BotWorld) {
+    const c = this.c;
+    const a = this.brain.assignments.get(c.id);
+    if (!a) return;
+    const t = w.time;
+
+    // Đi nhặt bom rơi
+    if (a.kind === 'fetchBomb') {
+      this.state = 'move';
+      if (!this.pathGoal || Math.hypot(this.pathGoal.x - a.goal.x, this.pathGoal.z - a.goal.z) > 0.5 || (!this.path.length && t - this.lastRepath > 1)) this.setPath(w, a.goal);
+      return;
+    }
+    // Rút lui giữ súng
+    if (a.kind === 'save') {
+      if (!this.reached(a.goal, 2)) { this.state = 'move'; if (this.pathGoal !== a.goal) this.setPath(w, a.goal); }
+      else { this.state = 'hold'; this.ensureHoldLooks(w, a.goal); }
+      return;
+    }
+    // Phòng thủ chiếm lại khu bom và gỡ
+    if (a.kind === 'retake') {
+      const bomb = w.bomb.pos;
+      // Chờ ở điểm tập trung cho tới khi cả nhóm cùng vào
+      const rg = this.brain.retakeGoAt;
+      const goDelay = a.defuse ? 0.8 : this.role === 'entry' ? 0 : 0.3 + this.goJitter;
+      if (a.wait && a.route.length && (rg === null || t < rg + goDelay)) {
+        const st = a.route[0];
+        this.atStaging = this.reached(st, 2.5);
+        if (!this.atStaging) { this.state = 'move'; if (this.pathGoal !== st) this.setPath(w, st); return; }
+        this.state = 'hold';
+        if (!this.holdLooks.length) { this.holdLooks = [yawTo(bomb.x - st.x, bomb.z - st.z)]; this.holdLookIdx = 0; this.nextHoldLook = t + 99; }
+        return;
+      }
+      if (this.atStaging) { this.atStaging = false; this.holdLooks = []; }
+      const dB = Math.hypot(bomb.x - c.pos.x, bomb.z - c.pos.z);
+      const known = this.brain.freshest(bomb, t, 12, 25);
+      // Chớp vào khu trước khi ập vào gỡ
+      if (!this.retakeFlash && dB > 8 && dB < 24 && w.bomb.state === 'planted') {
+        this.retakeFlash = true;
+        if (known && this.hasNade('luuChop') && Math.random() < this.d.utility) this.queueThrow('luuChop', _tp.set(bomb.x, bomb.y + 2.5, bomb.z), t + 4, 'Chớp vào bom!');
+      }
+      if (a.defuse && w.bomb.state === 'planted') {
+        const d = dB;
+        // Khói lên bom rồi gỡ trong khói
+        if (!this.retakeSmoke && d < 16 && d > 3) {
+          this.retakeSmoke = true;
+          if (known && this.hasNade('luuKhoi') && w.bombTimeLeft > (c.kit ? 9 : 14) && Math.random() < this.d.utility) this.queueThrow('luuKhoi', bomb, t + 3, 'Khói bom, mình gỡ!');
+        }
+        if (d < 1.2) {
+          this.state = 'hold';
+          if (t < this.resumeAt) return;
+          // Chỉ gỡ khi xung quanh yên một lúc (hoặc không còn thời gian)
+          const need = c.kit ? 5 : 10;
+          const calm = t - this.quietSince > 1.2 || w.bombTimeLeft < need + 2;
+          if (calm && !w.bomb.defuser) {
+            if (this.fakeDefuse === 0) {
+              // Biết địch đang canh gần bom và còn dư giờ → giả vờ gỡ để dụ địch ló ra
+              if (known && w.bombTimeLeft > need + 5 && Math.random() < 0.3 + this.traits.patience * 0.4) {
+                if (w.startAction(c, 'defuse')) { this.fakeDefuse = 1; this.fakeEnd = t + rand(0.5, 1); this.brain.say(c, 'Giả gỡ bom, ló ra đi…'); }
+                return;
+              }
+              this.fakeDefuse = 2;
+            }
+            if (w.startAction(c, 'defuse')) this.brain.say(c, 'Đang gỡ bom, yểm trợ!');
+          }
+          return;
+        }
+        this.state = 'move';
+        if (!this.pathGoal || Math.hypot(this.pathGoal.x - bomb.x, this.pathGoal.z - bomb.z) > 0.5 || (!this.path.length && t - this.lastRepath > 1)) this.setPath(w, { x: bomb.x, z: bomb.z });
+        // Gần bom: đi chậm cho khỏi lộ tiếng
+        this.sneak = d < 12 && this.traits.patience > 0.4;
+        return;
+      }
+      if (!this.reached(a.goal, 2.2)) { this.state = 'move'; if (this.pathGoal !== a.goal) this.setPath(w, a.goal); }
+      else { this.state = 'hold'; this.ensureHoldLooks(w, a.goal); }
+      return;
+    }
+    // Tấn công sau khi đặt bom: đứng canh, nghe tiếng gỡ bom thì lao ra
+    if (a.kind === 'postPlant') {
+      const bomb = w.bomb.pos;
+      if (w.bomb.defuser && bomb.distanceTo(c.pos) < 30) {
+        if (!this.postPlantNade) {
+          this.postPlantNade = true;
+          const type: GrenadeId | null = this.hasNade('luuChay') ? 'luuChay' : this.hasNade('luuNo') ? 'luuNo' : null;
+          if (type && Math.random() < 0.4 + this.d.utility * 0.6) { this.queueThrow(type, bomb, t + 3, type === 'luuChay' ? 'Đốt bom!' : 'Ném lựu vào bom!'); this.thinkThrow(w); return; }
+        }
+        this.state = 'search';
+        this.lastSeenPos.copy(bomb);
+        this.setPath(w, { x: bomb.x, z: bomb.z });
+        return;
+      }
+      if (!this.reached(a.goal, 2.2)) { this.state = 'move'; if (this.pathGoal !== a.goal) this.setPath(w, a.goal); }
+      else { this.state = 'hold'; this.ensureHoldLooks(w, a.goal); }
+      return;
+    }
+    // Người mang bom đã tới khu: đặt bom khi yên
+    if (a.plant && c.hasBomb && this.stage >= 1) {
+      const site = w.inBombsite(c.pos.x, c.pos.z);
+      if (site) {
+        this.state = 'hold';
+        if ((t - this.quietSince > 1 || w.timeLeft < 15) && w.startAction(c, 'plant')) this.brain.say(c, 'Đang đặt bom!');
+        return;
+      }
+      // Lệch khỏi vùng đặt bom → đi thẳng vào tâm khu
+      this.stage = 0;
+      this.routeIdx = a.route.length;
+      a.goal = pick2(w.map.plantSpots[a.site === 'mid' ? 'A' : a.site]);
+    }
+
+    // Đi theo yểm trợ người chơi
+    if (a.followPlayer) {
+      const pl = w.chars.find((ch) => ch.isPlayer && ch.team === c.team && ch.alive);
+      if (pl && w.roundElapsed < 45 && pl.pos.distanceTo(c.pos) > 5) {
+        const back = { x: pl.pos.x + Math.sin(pl.yaw) * 3 + rand(-1, 1), z: pl.pos.z + Math.cos(pl.yaw) * 3 + rand(-1, 1) };
+        if (!this.pathGoal || Math.hypot(this.pathGoal.x - back.x, this.pathGoal.z - back.z) > 4) this.setPath(w, back);
+        this.state = 'move';
+        return;
+      }
+    }
+
+    if (this.stage === 0) {
+      // Tấn công giả: đi về khu giả trước, tới giờ thì quay sang khu thật
+      if (a.fakeSite && w.roundElapsed < this.brain.fakeSwitchAt) {
+        const fr = w.map.routes[a.fakeSite][0];
+        const g = fr[Math.min(1, fr.length - 1)];
+        if (!this.pathGoal || this.pathGoal !== g) this.setPath(w, g);
+        if (this.reached(g, 3)) { this.state = 'hold'; this.ensureHoldLooks(w, g); }
+        return;
+      }
+      // Đánh lén: đi chậm không tiếng
+      this.sneak = !!a.lurk && w.roundElapsed < 70;
+      // Tới điểm tập kết: chờ cả đội rồi mới ập vào
+      if (a.wait && a.route.length && this.routeIdx >= a.route.length && !this.mayGo(w, a)) {
+        const st = a.route[a.route.length - 1];
+        this.atStaging = true;
+        if (!this.reached(st, 2.5)) { this.state = 'move'; if (this.pathGoal !== st) this.setPath(w, st); return; }
+        this.state = 'hold';
+        if (!this.holdLooks.length) {
+          const sc = w.map.siteCenters[a.site === 'mid' ? 'A' : a.site];
+          const base = yawTo(sc.x - st.x, sc.z - st.z);
+          this.holdLooks = [base, base + rand(-0.35, 0.35)];
+          this.holdLookIdx = 0;
+          this.nextHoldLook = t + 2;
+        }
+        return;
+      }
+      const wp = this.routeIdx < a.route.length ? a.route[this.routeIdx] : a.goal;
+      if (this.pathGoal !== wp) { this.setPath(w, wp); if (this.atStaging) this.holdLooks = []; }
+      this.atStaging = false;
+      this.state = 'move';
+      if (this.reached(wp, 2.2) || (this.path.length === 0 && t - this.lastRepath > 1)) {
+        if (this.routeIdx < a.route.length) this.routeIdx++;
+        else { this.stage = 1; this.arrivedAt = t; this.state = 'hold'; this.ensureHoldLooks(w, a.goal); }
+      }
+    } else if (this.stage === 1) {
+      this.state = 'hold';
+      this.ensureHoldLooks(w, a.goal);
+      // Phe tấn công: giữ khu một lúc rồi đi săn
+      const waitFor = this.brain.advantage >= 2 ? 3 : 8 + this.traits.patience * 15;
+      if (a.kind === 'attack' && !a.plant && t - this.arrivedAt > waitFor) this.stage = 2;
+      // Phe phòng thủ liều lĩnh: cuối vòng có thể đi tìm địch đã biết
+      // (hoặc đang hơn người thì chủ động dồn lên)
+      if (a.kind === 'hold' && ((this.traits.aggression > 0.8 && w.roundElapsed > 60) || (this.brain.advantage >= 2 && this.traits.aggression > 0.4 && w.roundElapsed > 30))) {
+        const m = this.brain.freshest(c.pos, t, 8, 40);
+        if (m) { this.state = 'search'; this.lastSeenPos.copy(m); this.setPath(w, { x: m.x, z: m.z }); }
+      }
+    } else {
+      // Đi săn: tới vị trí địch đã biết, nếu không thì đi về các điểm giữ của địch
+      this.state = 'move';
+      if (!this.path.length || !this.pathGoal || this.reached(this.pathGoal, 2.5)) {
+        const m = this.brain.freshest(c.pos, t, 15);
+        if (m) this.setPath(w, { x: m.x, z: m.z });
+        else {
+          const all = [...w.map.holds.A, ...w.map.holds.B, ...w.map.holds.mid, ...w.map.spawns.defend];
+          const g = all[Math.floor(Math.random() * all.length)];
+          this.setPath(w, g);
+        }
+      }
+    }
+  }
+
+  /** Đã tới lượt mình ập vào khu chưa (mở đường đi trước, yểm trợ và người mang bom theo sau). */
+  private mayGo(w: BotWorld, a: { plant?: boolean; lurk?: boolean }) {
+    const go = this.brain.goAt;
+    if (go === null) return false;
+    const delay = a.lurk ? 0 : this.role === 'entry' ? 0 : a.plant ? 1.4 : this.role === 'support' ? (this.jobs.length ? 99 : 1) : 0.6 + this.goJitter;
+    return w.time >= go + delay;
+  }
+
+  private reached(p: P, r: number) { return Math.hypot(this.c.pos.x - p.x, this.c.pos.z - p.z) < r; }
+
+  private setPath(w: BotWorld, goal: P) {
+    this.pathGoal = goal;
+    this.lastRepath = w.time;
+    this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z) ?? [];
+    this.pathIdx = 0;
+  }
+
+  /** Các hướng cần canh khi đứng giữ: theo đường địch có thể tới. */
+  private ensureHoldLooks(w: BotWorld, at: P) {
+    if (this.holdLooks.length) return;
+    const kind = this.brain.assignments.get(this.c.id)?.kind;
+    // Phòng thủ: canh đúng các lối phe Tấn công đi vào (điểm trên các tuyến đường trong tầm 45 m)
+    const entries: P[] = [];
+    if (this.brain.side === 'defend' && kind !== 'retake' && kind !== 'save') {
+      for (const site of ['A', 'B'] as const) for (const route of w.map.routes[site]) {
+        const near = route.filter((q) => Math.hypot(q.x - at.x, q.z - at.z) < 45);
+        if (near.length) entries.push(near[near.length - 1]);
+      }
+      if (!entries.length) entries.push(w.map.spawns.attack[0]);
+    }
+    const targets: P[] = kind === 'postPlant'
+      ? [w.map.spawns.defend[0], { x: 0, z: 0 }, w.map.siteCenters.A, w.map.siteCenters.B, w.map.spawns.attack[0]]
+      : entries.length
+        ? entries
+        : this.brain.side === 'defend'
+          ? [w.map.spawns.attack[0], w.map.siteCenters.A, w.map.siteCenters.B, { x: 0, z: 0 }]
+          : [w.map.spawns.defend[0], { x: 0, z: -10 }];
+    for (const tgt of targets) {
+      if (Math.hypot(tgt.x - at.x, tgt.z - at.z) < 12) continue;
+      const path = w.nav.findPath(at.x, at.z, tgt.x, tgt.z);
+      if (!path || !path.length) continue;
+      // Điểm cách ~7 m dọc đường đi — chính là góc khuất địch sẽ ló ra
+      let px = at.x, pz = at.z, acc = 0, q = path[0];
+      for (const n of path) {
+        const seg = Math.hypot(n.x - px, n.z - pz);
+        q = n;
+        if (acc + seg > 7) { const k = (7 - acc) / seg; q = { x: px + (n.x - px) * k, z: pz + (n.z - pz) * k }; break; }
+        acc += seg; px = n.x; pz = n.z;
+      }
+      const yaw = yawTo(q.x - at.x, q.z - at.z);
+      if (!this.holdLooks.some((y) => Math.abs(wrapAngle(y - yaw)) < 15 * DEG)) this.holdLooks.push(yaw);
+    }
+    // Ngẫu nhiên lối canh đầu tiên (mỗi người một kiểu)
+    if (this.holdLooks.length > 1 && Math.random() < 0.5) this.holdLooks.reverse();
+    if (!this.holdLooks.length) this.holdLooks.push(this.c.yaw);
+    this.holdLookIdx = 0;
+    this.nextHoldLook = w.time + 2 + this.traits.patience * 5;
+  }
+
+  // ───────────────────────── Ngắm ─────────────────────────
+
+  private aimPoint(e: Character, out: Vector3) {
+    const h = e.height();
+    return out.set(e.pos.x, e.pos.y + (this.aimHead ? h - 0.14 : h * 0.68), e.pos.z);
+  }
+
+  private updateAim(w: BotWorld, dt: number) {
+    const c = this.c;
+    const t = w.time;
+    c.eye(_eye);
+    let wantYaw = this.lookYaw, wantPitch = this.lookPitch;
+    let speed = this.d.aimSpeed * 0.6;
+
+    // Rung tay: bước ngẫu nhiên êm
+    const j = this.d.jitter * DEG;
+    this.jitYaw += (gauss() * j - this.jitYaw) * Math.min(1, dt * 4);
+    this.jitPitch += (gauss() * j * 0.6 - this.jitPitch) * Math.min(1, dt * 4);
+
+    const job = this.jobs[0];
+    if (this.state === 'throw' && job?.sol) {
+      wantYaw = job.sol.yaw;
+      wantPitch = job.sol.pitch - THROW.pitchBias;
+      speed = this.d.aimSpeed;
+    } else if (t < this.dodgeUntil && this.state !== 'engage') {
+      // Quay lưng lại quả chớp của đồng đội
+      wantYaw = yawTo(c.pos.x - this.dodgeFrom.x, c.pos.z - this.dodgeFrom.z);
+      wantPitch = 0;
+      speed = this.d.aimSpeed;
+    } else if (this.state === 'engage' && this.target && t >= this.reactAt) {
+      const e = this.target;
+      this.aimPoint(e, _tp);
+      // Bám theo vị trí cuối cùng thấy nếu vừa khuất
+      if (t - this.targetSeenAt > 0.15) _tp.set(this.lastSeenPos.x, this.lastSeenPos.y + e.height() * 0.8, this.lastSeenPos.z);
+      const dx = _tp.x - _eye.x, dy = _tp.y - _eye.y, dz = _tp.z - _eye.z;
+      // Chỉnh tâm dần (hụt/lố rồi kéo lại)
+      const decay = Math.exp(-this.d.errorDecay * (0.6 + this.traits.aim * 0.8) * dt);
+      this.errYaw *= decay;
+      this.errPitch *= decay;
+      // Ghìm giật: bù một phần mẫu giật
+      const [ry, rp] = patternAt(c.weapon.def, c.recoil);
+      wantYaw = yawTo(dx, dz) + this.errYaw + this.jitYaw + ry * DEG * this.d.recoilComp;
+      wantPitch = pitchTo(dx, dy, dz) + this.errPitch + this.jitPitch - rp * DEG * this.d.recoilComp;
+      speed = this.d.aimSpeed;
+    } else if (this.state === 'engage' && this.target) {
+      // Chưa phản xạ kịp: vẫn nhìn như cũ
+    } else if (this.state === 'search') {
+      const dx = this.lastSeenPos.x - _eye.x, dz = this.lastSeenPos.z - _eye.z;
+      wantYaw = yawTo(dx, dz);
+      wantPitch = pitchTo(dx, this.lastSeenPos.y + 1.5 - _eye.y, dz);
+    } else if (this.attention && t < this.attentionUntil) {
+      const dx = this.attention.x - _eye.x, dz = this.attention.z - _eye.z;
+      wantYaw = yawTo(dx, dz);
+      wantPitch = clamp(pitchTo(dx, this.attention.y + 1.5 - _eye.y, dz), -0.3, 0.3);
+    } else if (this.state === 'hold' && this.holdLooks.length) {
+      if (t > this.nextHoldLook) {
+        this.holdLookIdx = (this.holdLookIdx + 1) % this.holdLooks.length;
+        // Hướng chính (lối địch tới) được canh lâu gấp đôi
+        this.nextHoldLook = t + (2.5 + this.traits.patience * 6 + Math.random() * 2) * (this.holdLookIdx === 0 ? 2 : 0.7);
+      }
+      wantYaw = this.holdLooks[this.holdLookIdx];
+      wantPitch = 0;
+    } else if (this.path.length && this.pathIdx < this.path.length) {
+      // Di chuyển: tâm ngang tầm đầu, hướng về phía trước đường đi
+      const n = this.path[Math.min(this.path.length - 1, this.pathIdx + (this.pathIdx + 1 < this.path.length && this.reached(this.path[this.pathIdx], 4) ? 1 : 0))];
+      const dx = n.x - c.pos.x, dz = n.z - c.pos.z;
+      if (Math.hypot(dx, dz) > 0.5) wantYaw = yawTo(dx, dz);
+      wantPitch = 0;
+    }
+    this.lookYaw = wantYaw;
+    this.lookPitch = wantPitch;
+
+    const dyaw = wrapAngle(wantYaw - c.yaw);
+    const dpitch = wantPitch - c.pitch;
+    const k = 1 - Math.exp(-speed * dt);
+    const maxStep = this.d.maxTurn * DEG * dt;
+    c.yaw = wrapAngle(c.yaw + clamp(dyaw * k, -maxStep, maxStep));
+    c.pitch = clamp(c.pitch + clamp(dpitch * k, -maxStep, maxStep), -1.4, 1.4);
+  }
+
+  // ───────────────────────── Bắn ─────────────────────────
+
+  private updateFire(w: BotWorld) {
+    const c = this.c;
+    const t = w.time;
+    if (this.state === 'throw') { this.updateThrow(w); return; }
+    const e = this.target;
+    if (this.state !== 'engage' || !e || !e.alive || t < this.reactAt || t - this.targetSeenAt > 0.25) {
+      if (this.burst > 0 && t - c.lastShotTime > 0.3) this.burst = 0;
+      return;
+    }
+    if (t < this.burstPauseUntil) return;
+    c.eye(_eye);
+    this.aimPoint(e, _tp);
+    const dist = _eye.distanceTo(_tp);
+    const dx = _tp.x - _eye.x, dy = _tp.y - _eye.y, dz = _tp.z - _eye.z;
+    const [ry, rp] = patternAt(c.weapon.def, c.recoil);
+    // Hướng đạn thật = tâm + giật
+    const shotYaw = c.yaw - ry * DEG, shotPitch = c.pitch + rp * DEG;
+    const errY = Math.abs(wrapAngle(yawTo(dx, dz) - shotYaw));
+    const errP = Math.abs(pitchTo(dx, dy, dz) - shotPitch);
+    const size = this.aimHead ? 0.14 : 0.28;
+    const tol = Math.atan(size / Math.max(1, dist)) * this.d.fireTolerance + 0.004;
+    if (errY > tol * 1.6 || errP > tol * 2) return;
+
+    const kind = c.weapon.def.kind;
+    // Súng bắn tỉa: phải đứng yên và ngắm ống
+    if (kind === 'sniper' && (c.hSpeed() > 1.2 || (c.scope === 0 && dist > 5))) return;
+    // Dừng lại rồi mới bắn (súng trường)
+    if (this.stopToShoot && kind === 'rifle' && c.hSpeed() > c.weapon.def.speed * 0.36 && dist > 6) return;
+    // Súng săn ở xa: phí đạn
+    if (kind === 'shotgun' && dist > 22) return;
+
+    // Loạt bắn: xa thì từng phát, gần thì xả
+    if (this.burst === 0) {
+      this.burstMax = dist > 28 ? 1 + Math.floor(Math.random() * 2) : dist > 14 ? 3 + Math.floor(Math.random() * 3) : 30;
+      if (this.d.recoilComp < 0.3 && dist > 14) this.burstMax += 3; // bot dễ xả bừa
+    }
+    if (c.weapon.def.automatic) {
+      if (c.canFire(t)) {
+        w.tryFire(c, true);
+        this.burst++;
+      }
+    } else if (c.canFire(t) && t - c.lastShotTime > 60 / c.weapon.def.rpm * rand(1.2, 1.8)) {
+      w.tryFire(c, true);
+      this.burst++;
+    }
+    if (this.burst >= this.burstMax) {
+      this.burst = 0;
+      this.burstPauseUntil = t + (dist > 28 ? rand(0.3, 0.55) : rand(0.2, 0.35));
+    }
+  }
+
+  // ───────────────────────── Di chuyển ─────────────────────────
+
+  private updateMove(w: BotWorld, dt: number) {
+    const c = this.c;
+    const t = w.time;
+    let wx = 0, wz = 0;
+    c.walking = this.sneak && this.state === 'move';
+    c.wantCrouch = false;
+    if (c.action) {
+      c.wantCrouch = true;
+      c.move(0, 0, false, dt, w.boxes);
+      return;
+    }
+    if (this.state === 'throw') {
+      c.move(0, 0, false, dt, w.boxes);
+      return;
+    }
+
+    if (this.state === 'engage' && this.target && t >= this.reactAt - 0.1) {
+      const e = this.target;
+      const dx = e.pos.x - c.pos.x, dz = e.pos.z - c.pos.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const shooting = t - c.lastShotTime < 0.25;
+      const kind = c.weapon.def.kind;
+      if (this.anchored && dist > 5) {
+        if (this.traits.patience > 0.55 && dist > 10) c.wantCrouch = true;
+      } else if (kind === 'sniper') {
+        // Bắn tỉa: đứng yên, thỉnh thoảng lùi lại sau khi bắn
+        if (t - c.lastShotTime < 0.6 && t - c.lastShotTime > 0.1 && this.traits.patience < 0.5) { wx = -dx / dist * 0.6; wz = -dz / dist * 0.6; }
+      } else if (kind === 'shotgun' && dist > 10) {
+        wx = dx / dist; wz = dz / dist; // áp sát
+      } else if (shooting && this.stopToShoot) {
+        // Khựng lại để bắn chuẩn
+        if (this.crouchSpray && dist > 12) c.wantCrouch = true;
+      } else {
+        // Lắc trái/phải (peek) quanh vị trí, liều thì áp sát
+        if (t > this.strafeUntil) {
+          this.strafeDir = Math.random() < 0.5 ? -1 : 1;
+          this.strafeUntil = t + rand(0.35, 0.9);
+        }
+        const px = -dz / dist, pz = dx / dist;
+        wx = px * this.strafeDir;
+        wz = pz * this.strafeDir;
+        if (this.traits.aggression > 0.6 && dist > 15) { wx += dx / dist * 0.8; wz += dz / dist * 0.8; }
+        if (c.weapon.def.kind === 'knife') { wx = dx / dist; wz = dz / dist; }
+        if (!w.nav.isFree(c.pos.x + wx * 0.8, c.pos.z + wz * 0.8)) { this.strafeDir *= -1; wx = -wx; wz = -wz; }
+      }
+    } else if (this.state === 'engage') {
+      // đang phản xạ: giữ nguyên quán tính
+    } else if (c.isReloading(t) && t - this.targetSeenAt < 4 && this.state !== 'hold') {
+      // Nạp đạn: lùi về chỗ khuất, tránh xa chỗ địch vừa thấy
+      const dx = c.pos.x - this.lastSeenPos.x, dz = c.pos.z - this.lastSeenPos.z;
+      const l = Math.hypot(dx, dz) || 1;
+      if (l < 30 && w.nav.isFree(c.pos.x + dx / l, c.pos.z + dz / l)) { wx = dx / l; wz = dz / l; c.walking = false; }
+    } else if (this.state !== 'hold' && this.path.length) {
+      while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], 0.7)) this.pathIdx++;
+      if (this.pathIdx < this.path.length) {
+        const n = this.path[this.pathIdx];
+        wx = n.x - c.pos.x; wz = n.z - c.pos.z;
+        const l = Math.hypot(wx, wz) || 1;
+        wx /= l; wz /= l;
+        // Gần chỗ có địch → đi chậm cho khỏi phát tiếng
+        if (this.state === 'search' && this.traits.patience > 0.6 && c.pos.distanceTo(this.lastSeenPos) < 15) c.walking = true;
+      } else this.path = [];
+    } else if (this.state === 'hold' && this.pathGoal) {
+      const g = this.pathGoal;
+      const d = Math.hypot(g.x - c.pos.x, g.z - c.pos.z);
+      if (d > 0.8 && this.path.length && this.pathIdx < this.path.length) {
+        while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], 0.7)) this.pathIdx++;
+        const n = this.path[Math.min(this.pathIdx, this.path.length - 1)];
+        wx = n.x - c.pos.x; wz = n.z - c.pos.z;
+        const l = Math.hypot(wx, wz) || 1;
+        wx /= l; wz /= l;
+      } else if (this.attention && t < this.attentionUntil && this.traits.aggression > 0.45 && c.weapon.def.kind !== 'sniper') {
+        // Ló góc: bước ngang ra nhìn một chút rồi rút lại
+        if (t > this.peekNext) {
+          this.peekNext = t + rand(1.4, 2.8);
+          this.peekUntil = t + rand(0.22, 0.35);
+          this.peekDir = Math.random() < 0.5 ? -1 : 1;
+        }
+        const out = t < this.peekUntil ? 1 : t < this.peekUntil + 0.25 ? -1 : 0;
+        if (out) {
+          const px = Math.cos(c.yaw) * this.peekDir * out, pz = -Math.sin(c.yaw) * this.peekDir * out;
+          if (w.nav.isFree(c.pos.x + px * 1.2, c.pos.z + pz * 1.2)) { wx = px; wz = pz; }
+        }
+      }
+    }
+
+    // Không bước vào vùng lửa (đang đứng trong lửa thì đi tiếp cho ra)
+    if ((wx || wz) && !w.inFire(c.pos.x, c.pos.y, c.pos.z) && w.inFire(c.pos.x + wx * 1.3, c.pos.y, c.pos.z + wz * 1.3)) { wx = 0; wz = 0; }
+
+    // Kẹt → nhảy và tìm đường lại
+    const wishing = Math.hypot(wx, wz) > 0.1;
+    if (wishing && c.hSpeed() < 0.6 && c.onGround) {
+      this.stuckTime += dt;
+      if (this.stuckTime > 0.8) {
+        this.jumpNext = true;
+        this.stuckTime = 0;
+        if (this.pathGoal && t - this.lastRepath > 1.5) this.setPath(w, this.pathGoal);
+        else { const tx = wx; wx = -wz; wz = tx; }
+      }
+    } else this.stuckTime = Math.max(0, this.stuckTime - dt);
+
+    c.move(wx, wz, this.jumpNext, dt, w.boxes);
+    this.jumpNext = false;
+  }
+}
+
+function pick2<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }

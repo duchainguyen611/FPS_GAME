@@ -1,0 +1,333 @@
+import { wrapAngle } from '../core/math';
+import type { Character, Team } from '../game/character';
+import { TEAM_NAME } from '../game/character';
+import { RULES, type Match } from '../game/match';
+import { GRENADES, WEAPONS } from '../game/weapons';
+import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
+
+const $ = (id: string) => document.getElementById(id)!;
+
+/** HUD bằng HTML đặt chồng lên canvas. */
+export class Hud {
+  private root = $('hud');
+  private crosshair = $('crosshair');
+  private hitmarker = $('hitmarker');
+  private hitTimer = 0;
+  private flashRed = $('flash-red');
+  private centerMsg = $('center-msg');
+  private centerTimer = 0;
+  private killfeed = $('killfeed');
+  private radar = $('radar') as HTMLCanvasElement;
+  private rctx = this.radar.getContext('2d')!;
+  private radarBg: HTMLCanvasElement;
+  private dmgdirs = $('dmgdirs');
+  private dirs: { el: HTMLElement; fromX: number; fromZ: number; time: number }[] = [];
+  private portraits = new Map<number, HTMLElement>();
+  private moneyGainTimer = 0;
+  private flashWhite = $('flash-white');
+  private last: Record<string, string> = {};
+
+  constructor(private map: MapData) {
+    this.radarBg = this.buildRadarBg();
+  }
+
+  show(v: boolean) { this.root.classList.toggle('hidden', !v); }
+
+  private set(id: string, text: string) {
+    if (this.last[id] === text) return;
+    this.last[id] = text;
+    $(id).textContent = text;
+  }
+
+  buildPortraits(chars: Character[]) {
+    this.portraits.clear();
+    for (const team of ['blue', 'orange'] as Team[]) {
+      const row = $(`row-${team}`);
+      row.innerHTML = '';
+      const list = chars.filter((c) => c.team === team);
+      if (team === 'blue') list.reverse();
+      for (const c of list) {
+        const el = document.createElement('div');
+        el.className = `portrait ${team}${c.isPlayer ? ' me' : ''}`;
+        el.innerHTML = `<span>${c.name.slice(0, 4)}</span><div class="hpbar"></div>`;
+        row.appendChild(el);
+        this.portraits.set(c.id, el);
+      }
+    }
+  }
+
+  updateTop(match: Match, chars: Character[], myTeam: Team) {
+    this.set('score-blue', String(match.score.blue));
+    this.set('score-orange', String(match.score.orange));
+    const timer = $('timer');
+    const planted = match.bombPlanted && match.phase === 'live';
+    if (planted) {
+      // Bom đã đặt: đồng hồ đổi thành biểu tượng bom nhấp nháy, càng gần nổ càng nhanh
+      this.set('timer', '💣');
+      const blink = Math.max(0.12, Math.min(1, match.bombTimeLeft / 20));
+      const v = `${blink.toFixed(2)}s`;
+      if (this.last.blink !== v) { this.last.blink = v; timer.style.setProperty('--blink', v); }
+    } else {
+      const tl = Math.max(0, Math.ceil(match.timeLeft));
+      this.set('timer', match.phase === 'over' ? '—' : `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`);
+    }
+    timer.classList.toggle('bomb', planted);
+    timer.classList.toggle('warn', !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
+    this.set('round-label', match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
+    for (const c of chars) {
+      const el = this.portraits.get(c.id);
+      if (!el) continue;
+      el.classList.toggle('dead', !c.alive);
+      el.classList.toggle('bomb', c.alive && c.hasBomb && c.team === myTeam);
+      (el.lastElementChild as HTMLElement).style.width = `${c.alive ? c.health : 0}%`;
+    }
+  }
+
+  moneyGain(amount: number) {
+    if (amount <= 0) return;
+    const el = $('money-gain');
+    el.textContent = `+$${amount}`;
+    el.classList.add('show');
+    this.moneyGainTimer = 3;
+  }
+
+  progress(label: string | null, frac = 0) {
+    $('progress').classList.toggle('hidden', !label);
+    if (!label) return;
+    this.set('progress-label', label);
+    ($('progress-fill') as HTMLElement).style.width = `${Math.round(Math.min(1, frac) * 100)}%`;
+  }
+
+  hint(text: string) { this.set('hint', text); }
+  buyHint(text: string) { this.set('buy-hint', text); }
+
+  /** Lóa mắt (0..1) và ống ngắm. */
+  flash(opacity: number) {
+    const v = opacity < 0.01 ? '0' : opacity.toFixed(2);
+    if (this.last.flash !== v) { this.last.flash = v; this.flashWhite.style.opacity = v; }
+  }
+  scope(on: boolean) { $('scope').classList.toggle('on', on); }
+
+  updateVitals(c: Character, time: number, sideLabel: string) {
+    this.set('hp', String(Math.max(0, Math.ceil(c.health))));
+    $('hp').classList.toggle('low', c.health <= 25);
+    this.set('ap', String(Math.ceil(c.armor)));
+    const w = c.weapon;
+    this.set('wname', w.def.name + (c.isReloading(time) ? ' · đang nạp…' : ''));
+    const gun = w.def.slot === 'primary' || w.def.slot === 'secondary';
+    if (!gun) { this.set('mag', '—'); this.set('reserve', ''); }
+    else { this.set('mag', String(w.mag)); this.set('reserve', ` / ${w.reserve}`); }
+    $('mag').classList.toggle('low', gun && w.mag <= Math.ceil(w.def.mag * 0.2));
+    this.set('side-label', sideLabel);
+    this.set('money', `$${c.money}`);
+    // Lựu, bom, bộ gỡ bom đang mang
+    const cur = c.current === 'grenade' ? c.slots.grenade?.def.id : null;
+    let inv = '';
+    for (const g of GRENADES) {
+      const n = c.grenades.filter((x) => x === g).length;
+      if (n) inv += `<span class="${cur === g ? 'on' : ''}">${WEAPONS[g].name}${n > 1 ? ' ×' + n : ''}</span>`;
+    }
+    if (c.kit) inv += '<span>Bộ gỡ bom</span>';
+    if (c.hasBomb) inv += `<span class="bomb">Bom${c.current === 'bomb' ? ' ◀' : ''}</span>`;
+    if (w.def.burst && c.burstMode) inv += '<span class="on">Bắn loạt</span>';
+    if (this.last.inv !== inv) { this.last.inv = inv; $('inventory').innerHTML = inv; }
+  }
+
+  /** Tâm ngắm co giãn theo độ chính xác (inaccuracy tính bằng độ, fov dọc độ). */
+  setCrosshair(inaccDeg: number, fovDeg: number, visible: boolean) {
+    this.crosshair.style.display = visible ? '' : 'none';
+    const px = (Math.tan((inaccDeg * Math.PI) / 180) / Math.tan((fovDeg * Math.PI) / 360)) * (window.innerHeight / 2);
+    const gap = Math.round(4 + Math.min(60, px));
+    this.crosshair.style.setProperty('--gap', `${gap}px`);
+  }
+
+  hit(head: boolean, kill: boolean) {
+    this.hitmarker.classList.add('show');
+    this.hitmarker.classList.toggle('head', head || kill);
+    this.hitTimer = kill ? 0.35 : 0.15;
+  }
+
+  hurt(fromX: number, fromZ: number, time: number) {
+    this.flashRed.style.transition = 'none';
+    this.flashRed.style.opacity = '1';
+    requestAnimationFrame(() => { this.flashRed.style.transition = 'opacity 0.6s'; this.flashRed.style.opacity = '0'; });
+    const el = document.createElement('div');
+    el.className = 'dmgdir';
+    this.dmgdirs.appendChild(el);
+    this.dirs.push({ el, fromX, fromZ, time });
+  }
+
+  message(html: string, dur = 2.5) {
+    this.centerMsg.innerHTML = html;
+    this.centerMsg.classList.add('show');
+    this.centerTimer = dur;
+  }
+
+  kill(killer: Character | null, victim: Character, weapon: string, head: boolean, involvesPlayer: boolean) {
+    const el = document.createElement('div');
+    el.className = 'kf' + (involvesPlayer ? ' mine' : '');
+    el.innerHTML = (killer ? `<span class="${killer.team}">${killer.name}</span>` : '') +
+      `<span class="w">[${weapon}]</span>${head ? '<span class="hs">◎</span>' : ''}<span class="${victim.team}">${victim.name}</span>`;
+    this.killfeed.appendChild(el);
+    while (this.killfeed.children.length > 6) this.killfeed.firstElementChild!.remove();
+    setTimeout(() => el.remove(), 7000);
+  }
+
+  clearFeed() { this.killfeed.innerHTML = ''; $('radio').innerHTML = ''; }
+
+  /** Bộ đàm: đồng đội AI báo vị trí địch, ném lựu, ập vào khu… */
+  radio(name: string, text: string) {
+    const box = $('radio');
+    const el = document.createElement('div');
+    el.className = 'rd';
+    el.innerHTML = `<b>${name}:</b> ${text}`;
+    box.appendChild(el);
+    while (box.children.length > 5) box.firstElementChild!.remove();
+    setTimeout(() => el.remove(), 6000);
+  }
+
+  setSpectate(text: string) { this.set('spectate', text); }
+
+  setZone(text: string) { this.set('zone-name', text); }
+
+  scoreboard(show: boolean, chars: Character[], match: Match, myTeam: Team) {
+    $('scoreboard').classList.toggle('hidden', !show);
+    if (!show) return;
+    const html = this.tableRows(chars, match, true, myTeam);
+    if (this.last.sb !== html) { this.last.sb = html; $('sb-body').innerHTML = html; }
+  }
+
+  tableRows(chars: Character[], match: Match, live: boolean, myTeam: Team | null = null) {
+    let html = '';
+    for (const team of ['blue', 'orange'] as Team[]) {
+      html += `<tr class="sep"><td colspan="5" style="color:#aaa;font-size:12px">${TEAM_NAME[team]} · ${match.sideOf[team] === 'attack' ? 'Tấn công' : 'Phòng thủ'} · ${match.score[team]}</td></tr>`;
+      const list = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+      for (const c of list) {
+        const money = live && team === myTeam ? `$${c.money}` : '';
+        html += `<tr class="${team}${c.alive || !live ? '' : ' dead'}${c.isPlayer ? ' me' : ''}"><td>${c.name}${live && c.hasBomb && team === myTeam ? ' 💣' : ''}${live && team === myTeam && c.roleName ? ` <small class="role">${c.roleName}</small>` : ''}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${live ? (c.alive ? Math.ceil(c.health) : '✖') : ''}</td><td>${money}</td></tr>`;
+      }
+    }
+    return html;
+  }
+
+  /** MVP của vòng (hiện dưới thông báo thắng vòng). */
+  mvp(name: string, kills: number, team: Team) {
+    const el = $('mvp');
+    el.innerHTML = `★ MVP vòng: <b class="${team}">${name}</b> · ${kills} hạ`;
+    el.classList.add('show');
+    clearTimeout(this.mvpTimer);
+    this.mvpTimer = window.setTimeout(() => el.classList.remove('show'), 4200);
+  }
+  private mvpTimer = 0;
+
+  /** Bảng thống kê cuối trận. */
+  statsTable(chars: Character[], match: Match, rounds: number) {
+    const n = Math.max(1, rounds);
+    let html = '<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th title="Sát thương trung bình mỗi vòng">ST/vòng</th><th title="Tỉ lệ hạ bằng phát vào đầu">% đầu</th><th>MVP</th></tr></thead><tbody>';
+    const best = [...chars].sort((a, b) => b.kills * 2 + b.damageDealt / 50 + b.mvps * 3 - (a.kills * 2 + a.damageDealt / 50 + a.mvps * 3))[0];
+    for (const team of ['blue', 'orange'] as Team[]) {
+      html += `<tr class="sep"><td colspan="7" style="color:#aaa;font-size:12px">${TEAM_NAME[team]} · ${match.score[team]}</td></tr>`;
+      for (const c of chars.filter((x) => x.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) {
+        const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
+        html += `<tr class="${team}${c.isPlayer ? ' me' : ''}"><td>${c.name}${c === best ? ' <span class="star" title="Xuất sắc nhất trận">★</span>' : ''}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt / n)}</td><td>${hs}%</td><td>${c.mvps || ''}</td></tr>`;
+      }
+    }
+    return html + '</tbody>';
+  }
+
+  /** Dòng lịch sử từng vòng: màu đội thắng + biểu tượng cách thắng. */
+  roundHistory(log: { winner: Team; reason: string }[]) {
+    const icon: Record<string, string> = { elimination: '☠', bomb: '💥', defuse: '✂', time: '⏱' };
+    const title: Record<string, string> = { elimination: 'Hạ hết đối thủ', bomb: 'Bom nổ', defuse: 'Gỡ bom', time: 'Hết giờ' };
+    return log.map((r, i) => `<span class="rh ${r.winner}" title="Vòng ${i + 1}: ${TEAM_NAME[r.winner]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds ? '<span class="rh-sep"></span>' : ''}`).join('');
+  }
+
+  private buildRadarBg() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 400;
+    const g = c.getContext('2d')!;
+    const s = 400 / MAP_SIZE;
+    g.fillStyle = 'rgba(70,70,70,0.9)';
+    g.fillRect(0, 0, 400, 400);
+    g.fillStyle = 'rgba(160,155,145,0.85)';
+    const cell = 400 / this.map.grid.length;
+    this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+    g.fillStyle = 'rgba(60,60,60,0.9)';
+    for (const b of this.map.boxes) if (b.kind !== 'wall' && b.maxY > 0.5) g.fillRect((b.minX - ORIGIN) * s, (b.minZ - ORIGIN) * s, (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
+    g.fillStyle = 'rgba(255,70,50,0.9)';
+    g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const k of ['A', 'B'] as const) {
+      const p = this.map.siteCenters[k];
+      g.fillText(k, (p.x - ORIGIN) * s, (p.z - ORIGIN) * s);
+    }
+    return c;
+  }
+
+  /** Radar xoay theo hướng nhìn: hiện đồng đội và địch vừa bị phát hiện. */
+  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null) {
+    const g = this.rctx;
+    const W = this.radar.width, R = W / 2;
+    const scale = 1.5; // px radar / m
+    g.clearRect(0, 0, W, W);
+    g.save();
+    g.beginPath(); g.arc(R, R, R - 2, 0, Math.PI * 2); g.clip();
+    g.translate(R, R);
+    g.rotate(viewYaw);
+    const mx = (me.pos.x - ORIGIN) * (400 / MAP_SIZE), mz = (me.pos.z - ORIGIN) * (400 / MAP_SIZE);
+    g.scale(scale / (400 / MAP_SIZE), scale / (400 / MAP_SIZE));
+    g.drawImage(this.radarBg, -mx, -mz);
+    g.restore();
+    g.save();
+    g.translate(R, R);
+    for (const c of chars) {
+      if (c === me) continue;
+      const isAlly = c.team === me.team;
+      if (!isAlly && (!c.alive || !spotted(c))) continue;
+      const dx = (c.pos.x - me.pos.x) * scale, dz = (c.pos.z - me.pos.z) * scale;
+      const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
+      const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
+      const d = Math.hypot(rx, rz);
+      const k = d > R - 8 ? (R - 8) / d : 1;
+      if (!c.alive) {
+        g.strokeStyle = isAlly ? '#6c9dff' : '#ff9a4d'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(rx * k - 4, rz * k - 4); g.lineTo(rx * k + 4, rz * k + 4); g.moveTo(rx * k + 4, rz * k - 4); g.lineTo(rx * k - 4, rz * k + 4); g.stroke();
+        continue;
+      }
+      g.fillStyle = c.team === 'blue' ? '#3f7dff' : '#ff7a1f';
+      g.beginPath(); g.arc(rx * k, rz * k, 5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = isAlly ? '#fff' : '#ff3030'; g.lineWidth = 1.5; g.stroke();
+    }
+    // Bom (rơi hoặc đã đặt)
+    if (bomb) {
+      const dx = (bomb.x - me.pos.x) * scale, dz = (bomb.z - me.pos.z) * scale;
+      const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
+      let rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
+      const d = Math.hypot(rx, rz);
+      if (d > R - 8) { rx *= (R - 8) / d; rz *= (R - 8) / d; }
+      const on = !bomb.planted || Math.floor(performance.now() / 300) % 2 === 0;
+      g.fillStyle = on ? '#ff2b2b' : '#7a1010';
+      g.fillRect(rx - 5, rz - 4, 10, 8);
+      g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(rx - 5, rz - 4, 10, 8);
+    }
+    // Bản thân: mũi tên
+    g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill();
+    g.restore();
+  }
+
+  update(dt: number, me: Character | null, viewYaw: number) {
+    if (this.hitTimer > 0) { this.hitTimer -= dt; if (this.hitTimer <= 0) this.hitmarker.classList.remove('show'); }
+    if (this.moneyGainTimer > 0) { this.moneyGainTimer -= dt; if (this.moneyGainTimer <= 0) $('money-gain').classList.remove('show'); }
+    if (this.centerTimer > 0) { this.centerTimer -= dt; if (this.centerTimer <= 0) this.centerMsg.classList.remove('show'); }
+    const now = performance.now() / 1000;
+    this.dirs = this.dirs.filter((d) => {
+      const age = now - d.time;
+      if (age > 1.6 || !me) { d.el.remove(); return false; }
+      const ang = Math.atan2(-(d.fromX - me.pos.x), -(d.fromZ - me.pos.z));
+      const rel = wrapAngle(ang - viewYaw);
+      d.el.style.transform = `rotate(${-rel}rad)`;
+      d.el.style.opacity = String(1 - age / 1.6);
+      return true;
+    });
+  }
+}
