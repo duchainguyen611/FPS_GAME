@@ -17,14 +17,15 @@ import { buildMapMeshes } from '../world/mapBuilder';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, TEAM_NAME, type Purchase, type Side, type Team } from './character';
 import { CharacterModel } from './characterModel';
+import { appearanceOf } from './appearance';
 import { computeDamage, type HitGroup } from './damage';
-import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, roundIncome, type Buyer, type BuyId } from './economy';
+import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
 import { Effects } from './effects';
 import { GRENADE_RULES, Grenades } from './grenades';
 import { GroundItems, type GroundItem } from './items';
 import { Match, RULES } from './match';
 import { bombParts, merged } from './meshes';
-import { PLANT_DIGITS, ViewModel } from './viewmodel';
+import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
 import { DEFAULT_PISTOL, patternAt, WEAPONS, type GrenadeId, type Slot, type WeaponDef } from './weapons';
 
 export interface Settings {
@@ -40,12 +41,26 @@ export interface Settings {
   showFps: 'on' | 'off';
   voice: 'on' | 'off';
   ambient: 'on' | 'off';
+  /** Bắn trúng đồng đội (nửa sát thương, hạ đồng đội bị phạt tiền). */
+  ff: 'on' | 'off';
+  chThick: '1' | '2' | '3';
+  chGap: 'tight' | 'normal' | 'wide';
+  chDot: 'on' | 'off';
+  chOutline: 'on' | 'off';
+  chDynamic: 'on' | 'off';
+  vmX: 'center' | 'normal' | 'right';
+  vmZ: 'near' | 'normal' | 'far';
+  vmBob: 'normal' | 'low' | 'off';
+  music: 'on' | 'off';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   side: 'random', difficulty: 'normal', sensitivity: 1.8, volume: 0.7, quality: 'medium',
-  fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', voice: 'on', ambient: 'on',
+  fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', voice: 'on', ambient: 'on', ff: 'off',
+  chThick: '2', chGap: 'normal', chDot: 'on', chOutline: 'on', chDynamic: 'on',
+  vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on',
 };
+const CH_GAP: Record<Settings['chGap'], number> = { tight: 2, normal: 4, wide: 8 };
 const CH_COLOR: Record<Settings['chColor'], string> = { green: '#4dff7a', white: '#ffffff', yellow: '#ffe14d', cyan: '#4de1ff', red: '#ff4d4d' };
 const CH_SIZE: Record<Settings['chSize'], [number, number]> = { small: [5, 2], normal: [8, 2], large: [12, 3] };
 
@@ -59,6 +74,9 @@ const _dir = new THREE.Vector3();
 const _eye = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
+const _occ = new THREE.Vector3();
+/** Tiền phạt khi hạ đồng đội. */
+const TEAMKILL_PENALTY = 300;
 const _w = new THREE.Vector3();
 
 export class Game implements BotWorld {
@@ -131,6 +149,14 @@ export class Game implements BotWorld {
   private buysThisRound: BuyId[] = [];
   private lastBuys: BuyId[] = [];
   private pickupLock = false;
+  /** Thời điểm bom rời tay khi người chơi đang vung tay ném (0 = không ném). */
+  private bombThrowAt = 0;
+  /** Lúc người chơi bắt đầu rút chốt lựu. */
+  private pinAt = 0;
+  /** Đòn đâm dao của người chơi: trúng lúc lưỡi thọc tới (0 = không có). */
+  private stabAt = 0;
+  private roundPlanter = '';
+  private roundDefuser = '';
   onMatchEnd: () => void = () => {};
   onPauseChange: (p: boolean) => void = () => {};
 
@@ -140,7 +166,7 @@ export class Game implements BotWorld {
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Bóng đổ vẽ lại theo nhịp riêng (mức Trung bình: 30 lần/giây) — đỡ tải cho card đồ họa
     this.renderer.shadowMap.autoUpdate = false;
@@ -155,8 +181,8 @@ export class Game implements BotWorld {
     // Ánh nắng chiều vàng ấm
     this.scene.background = new THREE.Color(0xf3d6a6);
     this.scene.fog = new THREE.Fog(0xf0d3a8, 70, 220);
-    this.scene.add(new THREE.HemisphereLight(0xfff0d6, 0x6b5a44, 0.9));
-    this.sun = new THREE.DirectionalLight(0xffd9a0, 2.4);
+    this.scene.add(new THREE.HemisphereLight(0xfff0d6, 0x6b5a44, 0.8));
+    this.sun = new THREE.DirectionalLight(0xffe8c8, 1.4);
     this.sun.position.set(-50, 70, 35);
     this.sun.shadow.camera.left = -75; this.sun.shadow.camera.right = 75;
     this.sun.shadow.camera.top = 75; this.sun.shadow.camera.bottom = -75;
@@ -204,9 +230,16 @@ export class Game implements BotWorld {
     };
     this.buyMenu.onRequest = (id) => { if (this.canPlayerBuy()) this.requestBuy(id); };
     this.buyMenu.onRebuy = () => this.rebuy();
+    this.buyMenu.onQuick = (k) => this.quickBuy(k);
     this.effects = new Effects(this.scene);
-    this.viewmodel = new ViewModel(this.vmCamera, 0x2b4a7c);
+    this.viewmodel = new ViewModel(this.vmCamera, 0x2a3752); // tay áo theo đồng phục Đội Xanh
     this.ground = new GroundItems(this.scene);
+    this.ground.onLand = (it, fall) => {
+      if (fall < 1.5) return;
+      const loud = Math.min(1, fall / 7);
+      if (it.w.def.kind === 'bomb') this.audio.bombLand(it.pos, loud);
+      else this.audio.click(it.pos, 900);
+    };
     this.grenades = new Grenades(this.scene, {
       detonate: (type, pos, owner, fizzled) => this.onDetonate(type, pos, owner, fizzled),
       bounce: (pos) => { if (pos.distanceTo(this.camera.position) < 30) this.audio.bounce(pos); },
@@ -223,6 +256,7 @@ export class Game implements BotWorld {
     this.scene.add(this.bombMesh);
 
     this.menuCamera();
+    this.audio.occluder = (pos) => this.occlusionAt(pos);
     this.applySettings();
     this.prewarm();
     window.addEventListener('resize', () => this.resize());
@@ -275,6 +309,16 @@ export class Game implements BotWorld {
     this.camera.updateMatrixWorld();
   }
 
+  /** Nguồn âm bị che: sau tường → bí và nhỏ; khác tầng (chênh > 2,5 m) → bí thêm. */
+  private occlusionAt(pos: THREE.Vector3) {
+    if (!this.running) return 0;
+    const ear = this.camera.position;
+    _occ.set(pos.x, pos.y + 0.5, pos.z);
+    let occ = lineOfSight(this.boxes, ear, _occ) ? 0 : 0.7;
+    if (Math.abs(_occ.y - ear.y) > 2.5) occ += 0.35;
+    return Math.min(1, occ);
+  }
+
   applySettings() {
     const st = this.settings;
     // Tâm ngắm
@@ -282,10 +326,24 @@ export class Game implements BotWorld {
       const el = document.getElementById(id);
       if (!el) continue;
       el.style.setProperty('--ch-color', CH_COLOR[st.chColor] ?? CH_COLOR.green);
-      const [len, w] = CH_SIZE[st.chSize] ?? CH_SIZE.normal;
+      const [len] = CH_SIZE[st.chSize] ?? CH_SIZE.normal;
       el.style.setProperty('--ch-len', `${len}px`);
-      el.style.setProperty('--ch-w', `${w}px`);
+      el.style.setProperty('--ch-w', `${Number(st.chThick) || 2}px`);
+      el.classList.toggle('nodot', st.chDot === 'off');
+      el.classList.toggle('nooutline', st.chOutline === 'off');
+      if (id === 'ch-preview') el.style.setProperty('--gap', `${(CH_GAP[st.chGap] ?? 4) + 1}px`);
     }
+    this.hud.chGap = CH_GAP[st.chGap] ?? 4;
+    this.hud.chDynamic = st.chDynamic !== 'off';
+    // Tay súng
+    this.viewmodel.offset.set(
+      { center: -0.06, normal: 0, right: 0.04 }[st.vmX] ?? 0,
+      { near: 0.01, normal: 0, far: -0.015 }[st.vmZ] ?? 0,
+      { near: 0.05, normal: 0, far: -0.07 }[st.vmZ] ?? 0,
+    );
+    this.viewmodel.bobScale = { normal: 1, low: 0.4, off: 0 }[st.vmBob] ?? 1;
+    this.audio.musicOn = st.music !== 'off';
+    if (!this.audio.musicOn) this.audio.stopBuyMusic();
     if (!this.running) { this.camera.fov = st.fov; this.camera.updateProjectionMatrix(); }
     this.fpsEl.classList.toggle('hidden', st.showFps !== 'on');
     this.audio.voiceOn = st.voice === 'on';
@@ -355,7 +413,7 @@ export class Game implements BotWorld {
     for (const c of this.chars) {
       c.money = ECON.start;
       c.alive = false; // vòng đầu: ai cũng nhận đồ mặc định
-      const m = new CharacterModel(c.team);
+      const m = new CharacterModel(c.team, appearanceOf(c.name));
       this.models.set(c.id, m);
       this.scene.add(m.root);
     }
@@ -419,6 +477,10 @@ export class Game implements BotWorld {
       this.brains[team].buyRound(teamBots, m, (c, id, payer) => this.buy(c, id, false, payer ?? c));
     }
     this.specIdx = 0;
+    this.roundPlanter = this.roundDefuser = '';
+    this.audio.resume().then(() => { if (this.running && !this.paused && this.match.phase === 'freeze') this.audio.startBuyMusic(); });
+    this.hud.damageReport(null, this.chars);
+    this.hud.roundSummary('');
     const mySide = m.sideOf[this.player.team];
     const goal = mySide === 'attack' ? 'Tấn công — đặt bom ở khu A hoặc B' : 'Phòng thủ — giữ hai khu bom, gỡ bom nếu bị đặt';
     const carrierNote = mySide === 'attack' ? '<br>Bom nằm dưới đất ở chỗ xuất phát: đi qua để nhặt · vào khu A/B, giữ E để đặt' : '';
@@ -430,6 +492,7 @@ export class Game implements BotWorld {
     for (const e of ev) {
       if (e === 'live') {
         this.phase = 'live';
+        this.audio.stopBuyMusic();
         this.audio.beep(880, 0.25, 0.15);
       } else if (e === 'roundEnd') {
         this.phase = 'end';
@@ -447,15 +510,28 @@ export class Game implements BotWorld {
         // MVP của vòng: người đội thắng hạ nhiều nhất (bằng nhau thì xét sát thương)
         const mvp = this.chars.filter((c) => c.team === r.winner).sort((a, b) => b.roundKills - a.roundKills || b.damageDealt - a.damageDealt)[0];
         if (mvp && mvp.roundKills > 0) { mvp.mvps++; this.hud.mvp(mvp.name, mvp.roundKills, mvp.team); }
+        this.audio.stinger(mvp?.isPlayer && mvp.roundKills > 0 ? 'mvp' : mine ? 'win' : 'lose');
         this.roundLog.push({ winner: r.winner, reason: r.reason });
         // Tiền cuối vòng
+        let myIncome = 0;
         for (const t of ['blue', 'orange'] as Team[]) {
           const won = r.winner === t;
           const income = roundIncome(won, r.reason, m.lossStreak[t], m.sideOf[t], r.bombPlanted);
           for (const c of this.chars) if (c.team === t) c.money = addMoney(c.money, income);
-          if (t === this.player.team) this.hud.moneyGain(income);
+          if (t === this.player.team) { this.hud.moneyGain(income); myIncome = income; }
           this.brains[t].roundResult(won);
         }
+        // Tóm tắt: đặt / gỡ bom, tiền thưởng đội mình, chuỗi thua
+        const lines: string[] = [];
+        const bombLine = [this.roundPlanter && `Bom đặt bởi <span class="who">${this.roundPlanter}</span>`, this.roundDefuser && `gỡ bởi <span class="who">${this.roundDefuser}</span>`].filter(Boolean).join(' · ');
+        if (bombLine) lines.push(bombLine);
+        if (mine) lines.push(`Đội bạn nhận <b>+$${myIncome}</b>`);
+        else {
+          const streak = m.lossStreak[this.player.team];
+          lines.push(`Đội bạn nhận <b>+$${myIncome}</b> · <span class="bad">thua liên tiếp ${streak}</span> · thua tiếp vòng sau sẽ nhận $${lossBonus(streak + 1)}`);
+        }
+        this.hud.roundSummary(lines.join('<br>'));
+        if (this.player.alive) this.hud.damageReport(this.player, this.chars, 6);
       } else if (e === 'overtime') {
         this.resetEconomy = RULES.otMoney;
         this.hud.message(`Hiệp phụ!<small>Hòa ${this.match.score.blue}–${this.match.score.orange} · mỗi người $${RULES.otMoney.toLocaleString('vi-VN')} · hơn 2 vòng trước sẽ thắng</small>`, 4);
@@ -487,16 +563,24 @@ export class Game implements BotWorld {
     document.getElementById('end-rounds')!.innerHTML = this.hud.roundHistory(this.roundLog);
     setTimeout(() => this.announce(won ? 'Victory! Your team wins the match!' : 'Defeat. The enemy team wins the match.'), 2500);
     this.audio.stopAmbient();
+    this.audio.stopBuyMusic();
     this.onMatchEnd();
   }
 
   setPaused(p: boolean) {
     this.paused = p;
+    // Tạm dừng: im hẳn (không còn nhạc mua đồ, tiếng bíp bom...); tiếp tục thì bật lại
+    if (p) { this.audio.stopBuyMusic(); this.audio.pause(); }
+    else {
+      this.audio.resume().then(() => { if (this.running && !this.paused && this.match.phase === 'freeze') this.audio.startBuyMusic(); });
+    }
     this.onPauseChange(p);
   }
 
   quit() {
     this.audio.stopAmbient();
+    this.audio.stopBuyMusic();
+    this.audio.pause();
     this.running = false;
     this.paused = false;
     this.hud.show(false);
@@ -615,8 +699,21 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
           else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.footstep(c.pos, c.team === this.player.team ? 0.5 : 1);
         }
       } else c.footTimer = 0.25;
+      // Tiếp đất sau khi nhảy / rơi: có tiếng (cả khi đang đi bộ), địch nghe được
+      if (c.landImpact > 0) {
+        const loud = clamp((c.landImpact - 3) / 7, 0.25, 1);
+        c.landImpact = 0;
+        this.sounds.push({ pos: c.pos.clone(), radius: 10 + 10 * loud, team: c.team, sourceId: c.id, time: t, kind: 'step' });
+        if (c.isPlayer) this.audio.land(null, loud * 0.6);
+        else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.land(c.pos, loud);
+      }
     }
 
+    this.updateBombThrow();
+    if (this.stabAt && this.time >= this.stabAt) {
+      this.stabAt = 0;
+      if (this.player.alive && this.player.weapon.def.kind === 'knife') this.melee(this.player, true);
+    }
     this.ground.update(dt, this.boxes);
     this.autoPickup();
     if (this.bomb.state === 'dropped' && this.bombItem) this.bomb.pos.copy(this.bombItem.pos);
@@ -689,6 +786,9 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     if (inp.wasPressed('KeyQ')) this.switchWeapon(p, p.slots[p.lastSlot] ? p.lastSlot : p.bestSlot());
     if (inp.wasPressed('KeyR')) this.startReload(p);
     if (inp.wasPressed('KeyG')) this.dropCurrent(p);
+    if (inp.wasPressed('KeyF') && !p.isReloading(t)) this.viewmodel.inspect();
+    if (inp.wasPressed('F1')) this.quickBuy('full');
+    if (inp.wasPressed('F2')) this.quickBuy('light');
     if (inp.wasPressed('KeyZ') || inp.wasPressed('KeyX')) this.playerPing();
 
     // E: gỡ bom > đặt bom > nhặt súng
@@ -700,12 +800,14 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       }
       if (!this.pickupLock) {
         if (p.side === 'defend' && this.canDefuse(p)) this.startAction(p, 'defuse');
-        else if (p.hasBomb && this.canPlant(p)) this.startAction(p, 'plant');
+        else if (p.hasBomb && !this.bombThrowAt && this.canPlant(p)) this.startAction(p, 'plant');
       }
     }
 
     const def = p.weapon.def;
     // Chuột phải: ống ngắm / bắn loạt
+    // Dao: chuột phải = đâm mạnh (chậm, sát thương lớn)
+    if (def.kind === 'knife' && inp.wasRightClicked() && p.canFire(t) && this.match.phase !== 'freeze') this.startStab(p);
     if (inp.wasRightClicked()) {
       if (def.scope && t >= p.drawEnd && !p.isReloading(t)) {
         p.scope = (p.scope + 1) % (def.scope.fov.length + 1);
@@ -719,15 +821,20 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
 
     if (def.kind === 'grenade') {
       // Rút chốt khi bấm, ném khi thả: trái = ném xa, phải = ném gần, cả hai = vừa
-      if (!p.pinPulled && (inp.mouseLeft || inp.mouseRight) && p.canFire(t)) p.pinPulled = true;
+      // Phải rút chốt xong (PIN_TIME) mới ném: thả sớm thì lựu bay ngay khi rút xong
+      if (!p.pinPulled && (inp.mouseLeft || inp.mouseRight) && p.canFire(t)) {
+        p.pinPulled = true;
+        this.pinAt = t;
+        this.audio.pinPull();
+      }
       if (p.pinPulled) {
         if (inp.mouseLeft && inp.mouseRight) p.throwStrength = 0.6;
         else if (inp.mouseLeft) p.throwStrength = 1;
         else if (inp.mouseRight) p.throwStrength = 0.35;
-        else this.throwGrenade(p);
+        else if (t - this.pinAt >= PIN_TIME) this.throwGrenade(p);
       }
     } else if (def.kind === 'bomb') {
-      if (inp.mouseLeft && !p.action && this.canPlant(p)) this.startAction(p, 'plant');
+      if (inp.mouseLeft && !p.action && !this.bombThrowAt && this.canPlant(p)) this.startAction(p, 'plant');
     } else if (def.automatic ? inp.mouseLeft : inp.wasClicked()) {
       if (p.weapon.mag === 0 && def.kind !== 'knife') {
         if (inp.wasClicked()) { this.audio.beep(1400, 0.03, 0.08); this.startReload(p); }
@@ -777,6 +884,17 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     return g ? { p: g } : null;
   }
   sellable(c: Character, id: BuyId) { return !!this.purchaseOf(c, id); }
+
+  /** Kiểm tra mua như lúc mua thật: đổi súng cùng ô đã mua trong vòng thì tính cả tiền được hoàn. */
+  private checkFor(c: Character, id: BuyId) {
+    const b = this.buyerOf(c);
+    if (isWeaponBuy(id) && WEAPONS[id].kind !== 'grenade') {
+      const old = c.slots[WEAPONS[id].slot as 'primary' | 'secondary'];
+      const swap = old?.bought?.round === this.match.round ? old.bought : undefined;
+      if (swap && swap.payer === c) b.money += swap.cost;
+    }
+    return checkBuy(id, b);
+  }
 
   private refund(pc: Purchase) {
     pc.payer.money = addMoney(pc.payer.money, pc.cost);
@@ -836,7 +954,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     b.money = payer.money + (swap && swap.payer === payer ? swap.cost : 0);
     const chk = checkBuy(id, b);
     if (!chk.ok) {
-      if (isPlayer) { this.audio.beep(220, 0.08, 0.1); this.hud.message(`<small>${chk.reason}</small>`, 1.2); }
+      if (isPlayer) { this.audio.buyDenied(); this.hud.message(`<small>${chk.reason}</small>`, 1.2); }
       return false;
     }
     if (swap) this.refund(swap);
@@ -867,7 +985,12 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       }
     }
     if (isPlayer && payer === c) this.buysThisRound.push(id);
-    if (isPlayer || payer.isPlayer) this.audio.cash();
+    if (isPlayer || payer.isPlayer) {
+      const kind = id === 'vest' || id === 'vestHelmet' ? 'gear' : id === 'kit' ? 'kit'
+        : WEAPONS[id as keyof typeof WEAPONS].kind === 'grenade' ? 'grenade'
+        : WEAPONS[id as keyof typeof WEAPONS].slot === 'secondary' ? 'pistol' : 'gun';
+      this.audio.buySound(kind);
+    }
     return true;
   }
 
@@ -948,6 +1071,32 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
   }
 
   /** Mua lại như vòng trước. */
+  /**
+   * Mua nhanh. full: súng chính tốt nhất mà vẫn đủ tiền mua giáp + mũ, rồi giáp, bộ gỡ bom (phòng thủ),
+   * lựu khói, chớp, nổ. light: giáp (+ mũ nếu đủ) và lựu chớp, lựu khói.
+   */
+  private quickBuy(kind: 'full' | 'light') {
+    if (!this.canPlayerBuy()) return;
+    const p = this.player;
+    const bought: string[] = [];
+    const tryBuy = (id: BuyId) => { if (this.checkFor(p, id).ok && this.buy(p, id, true)) bought.push(this.itemName(id)); };
+    const armorCost = () => (this.checkFor(p, 'vestHelmet').ok ? this.checkFor(p, 'vestHelmet').cost : 0);
+    if (kind === 'full' && !p.slots.primary) {
+      const side = p.side;
+      const pool = BUY_ITEMS.filter((i) => (i.group === 'rifle' || i.group === 'smg') && (i.side === 'both' || i.side === side) && !WEAPONS[i.id as keyof typeof WEAPONS].scope)
+        .sort((a, b) => (a.group === b.group ? 0 : a.group === 'rifle' ? -1 : 1) || WEAPONS[b.id as keyof typeof WEAPONS].price - WEAPONS[a.id as keyof typeof WEAPONS].price);
+      const pick = pool.find((i) => this.checkFor(p, i.id).ok && p.money >= this.checkFor(p, i.id).cost + armorCost())
+        ?? pool.find((i) => this.checkFor(p, i.id).ok);
+      if (pick) tryBuy(pick.id);
+    }
+    if (this.checkFor(p, 'vestHelmet').ok) tryBuy('vestHelmet'); else tryBuy('vest');
+    if (kind === 'full' && p.side === 'defend') tryBuy('kit');
+    const nades: BuyId[] = kind === 'full' ? ['luuKhoi', 'luuChop', 'luuNo'] : ['luuChop', 'luuKhoi'];
+    for (const id of nades) tryBuy(id);
+    this.hud.message(bought.length ? `<small>Mua nhanh: ${bought.join(' · ')}</small>` : '<small>Không đủ tiền mua thêm</small>', 1.8);
+    if (!bought.length) this.audio.buyDenied();
+  }
+
   private rebuy() {
     if (!this.canPlayerBuy()) return;
     for (const id of this.lastBuys) {
@@ -1041,6 +1190,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     c.drawEnd = this.time + c.weapon.def.drawTime;
     c.money = addMoney(c.money, ECON.plantPersonal);
     if (c.isPlayer) this.hud.moneyGain(ECON.plantPersonal);
+    this.roundPlanter = c.isPlayer ? 'Bạn' : c.name;
     this.bomb = { state: 'planted', carrier: null, pos: new THREE.Vector3(c.pos.x, c.pos.y, c.pos.z), site: this.inBombsite(c.pos.x, c.pos.z), defuser: null };
     this.bombMesh.position.copy(this.bomb.pos);
     this.bombMesh.rotation.y = c.yaw;
@@ -1059,6 +1209,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     if (!this.match.defuse(ev)) return;
     c.money = addMoney(c.money, ECON.defusePersonal);
     if (c.isPlayer) this.hud.moneyGain(ECON.defusePersonal);
+    this.roundDefuser = c.isPlayer ? 'Bạn' : c.name;
     this.bomb.state = 'none';
     this.bombLed.visible = false;
     this.audio.click(null, 900);
@@ -1104,12 +1255,13 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
 
   // ───────────────────────── Đồ dưới đất ─────────────────────────
 
-  private dropItem(c: Character, slot: Slot, speed: number) {
+  private dropItem(c: Character, slot: Slot, speed: number, aim = false) {
     const w = c.slots[slot];
     if (!w) return null;
     delete c.slots[slot];
     c.eye(_eye);
-    dirFromAngles(c.yaw, Math.min(c.pitch, 0.2) + 0.15, _dir);
+    // aim: ném theo hướng nhìn (lên cao được), không thì thả hơi chếch lên trước mặt
+    dirFromAngles(c.yaw, aim ? clamp(c.pitch, -0.6, 0.7) + 0.12 : Math.min(c.pitch, 0.2) + 0.15, _dir);
     const vel = _v.copy(_dir).multiplyScalar(speed).add(_w.set(c.vel.x, 0, c.vel.z));
     const it = this.ground.drop(w, _eye.clone().addScaledVector(_dir, 0.4).setY(c.pos.y + Math.min(1.3, c.eyeHeight() - 0.2)), vel, c.id, this.time);
     if (w.def.kind === 'bomb') {
@@ -1127,7 +1279,24 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
   dropCurrent(c: Character) {
     const s = c.current;
     if (s !== 'primary' && s !== 'secondary' && s !== 'bomb') return;
-    this.dropItem(c, s, 4.5);
+    if (s === 'bomb' && c.isPlayer) {
+      // Ném bom: vung tay trước, bom rời tay ở giữa động tác
+      if (this.bombThrowAt || c.action || this.time < c.drawEnd) return;
+      this.bombThrowAt = this.time + ViewModel.BOMB_THROW_TIME * 0.5;
+      this.viewmodel.throwBomb();
+      this.audio.whoosh();
+      return;
+    }
+    this.dropItem(c, s, s === 'bomb' ? 7 : 4.5, s === 'bomb');
+  }
+
+  /** Gọi mỗi tick: thả bom khi động tác ném của người chơi tới lúc rời tay. */
+  private updateBombThrow() {
+    if (!this.bombThrowAt || this.time < this.bombThrowAt) return;
+    this.bombThrowAt = 0;
+    const p = this.player;
+    if (!p.alive || !p.hasBomb || p.current !== 'bomb') return;
+    if (this.dropItem(p, 'bomb', 7.5, true)) this.hud.message('<small>Đã ném bom</small>', 1.2);
   }
 
   /** Súng/bom có thể nhặt bằng phím E (trong tầm, phía trước). */
@@ -1209,7 +1378,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const speed = 4 + 15 * c.throwStrength;
     const vel = _v.copy(_dir).multiplyScalar(speed).addScaledVector(c.vel, 0.9);
     this.grenades.throw(c, type, _eye.clone().addScaledVector(_dir, 0.35), vel);
-    if (c.isPlayer) this.viewmodel.onShot();
+    if (c.isPlayer) { this.viewmodel.throwGrenade(type); this.audio.whoosh(); }
     this.audio.click(c.isPlayer ? null : c.pos, 600);
     this.sounds.push({ pos: c.pos.clone(), radius: 12, team: c.team, sourceId: c.id, time: this.time, kind: 'step' });
     c.lastShotTime = this.time;
@@ -1382,8 +1551,9 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const tr = traceBullet(this.boxes, eye, dir, def.range, def.penetration);
     let maxT = tr.stopT;
     let victim: Character | null = null, group: HitGroup = 'chest';
+    const ff = this.settings.ff === 'on';
     for (const o of this.chars) {
-      if (!o.alive || o === c || o.team === c.team) continue;
+      if (!o.alive || o === c || (o.team === c.team && !ff)) continue;
       // Loại nhanh theo khoảng cách tới tia
       _v.copy(o.pos).sub(eye);
       const along = _v.dot(dir);
@@ -1412,19 +1582,32 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     return end;
   }
 
-  private melee(c: Character) {
+  /** Bắt đầu đòn đâm: động tác kéo về rồi thọc tới, sát thương tính lúc lưỡi đâm ra. */
+  private startStab(c: Character) {
     const t = this.time;
-    c.nextFire = t + 60 / c.weapon.def.rpm;
+    c.nextFire = t + KNIFE_HEAVY_TIME + 0.15;
     c.lastShotTime = t;
-    if (c.isPlayer) this.viewmodel.onShot();
+    this.viewmodel.knifeSwing(true);
+    this.stabAt = t + KNIFE_HEAVY_TIME * 0.4;
+  }
+
+  /** heavy = đòn đâm (chuột phải): 65 trước mặt / 180 sau lưng, tầm ngắn hơn. Chém thường: 40 / 90. */
+  private melee(c: Character, heavy = false) {
+    const t = this.time;
+    if (!heavy) {
+      c.nextFire = t + 60 / c.weapon.def.rpm;
+      c.lastShotTime = t;
+      if (c.isPlayer) this.viewmodel.knifeSwing(false);
+    }
     this.audio.shot('knife', c.isPlayer ? null : c.pos);
     dirFromAngles(c.yaw, c.pitch, _dir);
     c.eye(_eye);
-    let best: Character | null = null, bestT = c.weapon.def.range, grp: HitGroup = 'chest';
+    let best: Character | null = null, bestT = heavy ? 1.5 : c.weapon.def.range, grp: HitGroup = 'chest';
     const wall = raycastWorld(this.boxes, _eye, _dir, bestT);
     if (wall) bestT = wall.t;
+    const ff = this.settings.ff === 'on';
     for (const o of this.chars) {
-      if (!o.alive || o.team === c.team) continue;
+      if (!o.alive || o === c || (o.team === c.team && !ff)) continue;
       for (const hb of o.hitboxes()) {
         // Hộp nới rộng cho dễ chém
         const b = { ...hb.box, minX: hb.box.minX - 0.15, maxX: hb.box.maxX + 0.15, minZ: hb.box.minZ - 0.15, maxZ: hb.box.maxZ + 0.15 };
@@ -1436,15 +1619,37 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       // Đâm sau lưng gây sát thương lớn
       const back = Math.cos(best.yaw - c.yaw) > 0.5;
       const def = c.weapon.def;
-      this.applyDamage(c, best, def, back ? 90 : def.damage, def.armorPen, grp, bestT);
+      const dmg = heavy ? (back ? 180 : 65) : (back ? 90 : def.damage);
+      this.applyDamage(c, best, def, dmg, def.armorPen, grp, bestT);
+    } else if (wall) {
+      // Chém vào tường: để lại vết dao
+      _v.copy(_eye).addScaledVector(_dir, wall.t);
+      _n.set(wall.nx, wall.ny, wall.nz);
+      const kind = wall.box?.kind ?? 'floor';
+      this.effects.slash(_v, _n, kind, heavy);
+      if (_v.distanceTo(this.camera.position) < 25) this.audio.knifeWall(c.isPlayer ? null : _v, kind === 'car' || kind === 'truck' || kind === 'moto');
     }
   }
 
   /** Gây sát thương; raw = bỏ qua vùng trúng và giáp (lửa). */
   private applyDamage(att: Character, vic: Character, def: WeaponDef, base: number, armorPen: number, group: HitGroup, dist: number, raw = false) {
     if (!vic.alive) return;
+    if (att !== vic && att.team === vic.team && !raw) base *= 0.5; // bắn trúng đồng đội: nửa sát thương
     const r = raw ? { health: Math.floor(base), armor: 0 }
       : computeDamage({ base, armorPen, rangeMod: def.rangeMod, distance: dist, group, armor: vic.armor, helmet: vic.helmet });
+    const dealt = Math.min(r.health, Math.max(0, vic.health));
+    if (att !== vic && dealt > 0) {
+      const g = att.dmgGiven.get(vic.id) ?? { dmg: 0, hits: 0 };
+      g.dmg += dealt; g.hits++; att.dmgGiven.set(vic.id, g);
+      const tk = vic.dmgTaken.get(att.id) ?? { dmg: 0, hits: 0 };
+      tk.dmg += dealt; tk.hits++; vic.dmgTaken.set(att.id, tk);
+    }
+    // Trúng đạn thì khựng lại (chậm đi rồi hồi dần) — không chạy thoát được khi đang bị bắn
+    if (!raw && dealt > 0) {
+      const tg = 0.35 + 0.35 * Math.min(1, dealt / 45);
+      vic.tag = Math.max(vic.tag, tg);
+      if (vic.onGround) { vic.vel.x *= 1 - tg * 0.7; vic.vel.z *= 1 - tg * 0.7; }
+    }
     vic.health -= r.health;
     vic.armor = Math.max(0, vic.armor - r.armor);
     if (vic.armor === 0) vic.helmet = false;
@@ -1471,25 +1676,41 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     if (vic.hasBomb) this.dropItem(vic, 'bomb', 1);
     if (vic.slots.primary) this.dropItem(vic, 'primary', 1.5);
     else if (vic.slots.secondary) this.dropItem(vic, 'secondary', 1.5);
+    let assister: Character | null = null;
     if (att && att !== vic && att.team !== vic.team) {
       att.kills++;
       att.roundKills++;
       if (head) att.headshots++;
       att.money = addMoney(att.money, def.killReward);
       if (att.isPlayer) this.hud.moneyGain(def.killReward);
+      // Biểu tượng hạ gục: của mình, hoặc của người đang được xem khi mình đã chết
+      if (att.isPlayer || this.isSpectating(att)) {
+        this.hud.killBanner(att.roundKills, head);
+        this.audio.killSound(att.roundKills, head);
+      }
+      let best = 0;
       for (const [id, dmg] of vic.damageThisRound) {
         if (id === att.id || dmg < 40) continue;
         const a = this.chars.find((c) => c.id === id);
-        if (a && a.team !== vic.team) a.assists++;
+        if (a && a.team !== vic.team) {
+          a.assists++;
+          // Bảng hạ gục ghi người hỗ trợ gây nhiều sát thương nhất
+          if (dmg > best) { best = dmg; assister = a; }
+        }
       }
       this.brains[att.team].forget(vic.id);
       // Đồng đội nạn nhân biết vị trí kẻ vừa hạ → đổi mạng
       this.brains[vic.team].report(att, att.pos, this.time);
       this.brains[vic.team].onDeath(this, this.bots.filter((b) => b.c.team === vic.team), vic, att);
     }
-    this.hud.kill(att && att !== vic ? att : null, vic, def.name, head, !!att?.isPlayer || vic.isPlayer);
+    if (att && att !== vic && att.team === vic.team) {
+      att.money = Math.max(0, att.money - TEAMKILL_PENALTY);
+      if (att.isPlayer) this.hud.message(`<span style="color:#ff6b5b">Bạn đã hạ đồng đội</span><small>Phạt -$${TEAMKILL_PENALTY}</small>`, 2.5);
+    }
+    this.hud.kill(att && att !== vic ? att : null, vic, def.name, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister);
     if (vic.isPlayer) {
       this.buyMenu.show(false);
+      this.hud.damageReport(vic, this.chars);
       this.hud.message(att && att !== vic ? `Bạn đã bị hạ<small>bởi ${att.name} · ${def.name}${head ? ' · trúng đầu' : ''}</small>` : `Bạn đã bị hạ<small>${def.name}</small>`, 3);
     }
   }
@@ -1500,10 +1721,39 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     if (this.player.alive || this.match.phase === 'over') return this.player;
     // Chờ 1,5 giây xem xác mình rồi chuyển sang đồng đội
     if (this.time - this.player.deathTime < 1.5) return this.player;
-    let pool = this.chars.filter((c) => c.alive && c.team === this.player.team);
-    if (!pool.length) pool = this.chars.filter((c) => c.alive);
-    if (!pool.length) return this.player;
+    // Đội mình thua (hoặc hết người): camera thứ ba nhìn xuống chỗ mình nằm xuống
+    if (this.teamLost()) return this.player;
+    const pool = this.chars.filter((c) => c.alive && c.team === this.player.team);
     return pool[this.specIdx % pool.length];
+  }
+
+  /** Đội người chơi đã thua vòng này, hoặc không còn ai sống. */
+  private teamLost() {
+    const m = this.match, team = this.player.team;
+    if (m.phase === 'end' && m.lastRound && m.lastRound.winner !== team) return true;
+    return !this.chars.some((c) => c.alive && c.team === team);
+  }
+
+  /** Camera thứ ba khi đội thua: bay lên cao, xoay chậm quanh xác người chơi, nhìn xuống. */
+  private deathCam = { active: false, angle: 0, pos: new THREE.Vector3() };
+  private updateDeathCam(p: Character, dt: number) {
+    const dc = this.deathCam;
+    const body = _w.set(p.pos.x, p.pos.y + 0.3, p.pos.z);
+    if (!dc.active) {
+      dc.active = true;
+      dc.angle = p.yaw;
+      dc.pos.copy(this.camera.position);
+    }
+    dc.angle += dt * 0.18;
+    // Hướng từ xác lên chỗ đặt camera (chếch 50°), lùi lại nếu vướng tường/mái
+    _dir.set(Math.sin(dc.angle) * 0.64, 0.77, Math.cos(dc.angle) * 0.64);
+    const want = 7.5;
+    const hit = raycastWorld(this.boxes, body, _dir, want);
+    const dist = hit ? Math.max(1.2, hit.t - 0.4) : want;
+    _v.copy(body).addScaledVector(_dir, dist);
+    dc.pos.lerp(_v, Math.min(1, dt * 2.2));
+    this.camera.position.copy(dc.pos);
+    this.camera.lookAt(body);
   }
 
   private isSpectating(c: Character) {
@@ -1536,7 +1786,10 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
         this.camera.position.x += Math.sin(p.yaw) * 2.5;
         this.camera.position.z += Math.cos(p.yaw) * 2.5;
         this.camera.rotation.set(-0.6, p.yaw, 0);
+        if (this.time - p.deathTime >= 1.5 && this.teamLost()) this.updateDeathCam(p, dt);
+        else this.deathCam.active = false;
       } else {
+        this.deathCam.active = false;
         this.camera.position.y += eyeH;
         const [ry, rp] = patternAt(view.weapon.def, view.recoil);
         // Camera theo nửa độ giật (như CS: đạn đi xa hơn tâm khi xả)
@@ -1571,7 +1824,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       const k = view.weapon.def.kind;
       this.hud.setCrosshair(view.inaccuracy(), this.camera.fov, view.alive && !scoped && k !== 'knife' && k !== 'sniper' && k !== 'bomb' && !this.buyMenu.open);
       this.hud.scope(scoped);
-      this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người` : '');
+      this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người` : this.deathCam.active ? 'Đội bạn đã thua vòng này' : '');
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');
       this.hud.scoreboard(this.input.isDown('Tab'), this.chars, this.match, p.team);
@@ -1588,7 +1841,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.hints(p);
       const buyLeft = this.match.phase === 'freeze' ? this.match.timeLeft + RULES.buyTime : RULES.buyTime - this.match.roundElapsed;
       this.hud.buyHint(this.canPlayerBuy() && !this.buyMenu.open ? `B: mua đồ · còn ${Math.ceil(buyLeft)} giây` : '');
-      if (this.buyMenu.open) this.buyMenu.refresh(this.buyerOf(p), buyLeft, (id) => p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id, (id) => this.purchaseOf(p, id)?.p.cost ?? 0);
+      if (this.buyMenu.open) this.buyMenu.refresh(this.buyerOf(p), buyLeft, (id) => p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id, (id) => this.purchaseOf(p, id)?.p.cost ?? 0, (id) => this.checkFor(p, id));
       // Lóa mắt
       const blindLeft = view.blindUntil - this.time;
       this.hud.flash(blindLeft > 0 ? Math.min(1, blindLeft / Math.min(1.5, view.blindDur)) * (view.blindDur > 1 ? 1 : 0.7) : 0);

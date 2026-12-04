@@ -65,7 +65,7 @@ export class PostFX {
     this.vmPass.clear = false;
     this.vmPass.clearDepth = true;
     this.composer.addPass(this.vmPass);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 0.95);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -76,7 +76,7 @@ export class PostFX {
     this.enabled = q !== 'low';
     this.bloom.enabled = true;
     // Mức Trung bình: bloom nhẹ hơn, không hạt nhiễu
-    this.bloom.strength = q === 'high' ? 0.5 : 0.38;
+    this.bloom.strength = q === 'high' ? 0.32 : 0.25;
     this.grade.uniforms.grain.value = q === 'high' ? 0.018 : 0;
     // Khử răng cưa đa mẫu (mức Cao 4 mẫu, Trung bình 2 mẫu)
     const samples = q === 'high' ? 4 : 2;
@@ -249,7 +249,7 @@ export function skyMaterial(sunDir: THREE.Vector3) {
         vec3 col = h > 0.12 ? mix(mid, top, clamp((h - 0.12) / 0.6, 0.0, 1.0)) : mix(low, mid, clamp((h + 0.1) / 0.22, 0.0, 1.0));
         float sd = max(dot(d, sunDir), 0.0);
         // Quầng mặt trời: lõi sáng (bloom bắt được) + tán rộng ấm
-        col += sunCol * (pow(sd, 900.0) * 6.0 + pow(sd, 60.0) * 0.45 + pow(sd, 6.0) * 0.18);
+        col += sunCol * (pow(sd, 900.0) * 2.4 + pow(sd, 60.0) * 0.22 + pow(sd, 6.0) * 0.1);
         // Mây: chiếu lên mặt phẳng cao, mỏng dần về chân trời
         if (h > 0.02) {
           vec2 uv = d.xz / (h + 0.18) * 1.6 + vec2(time * 0.004, time * 0.0015);

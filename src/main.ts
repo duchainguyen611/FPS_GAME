@@ -97,8 +97,16 @@ $('again').addEventListener('click', () => {
   menu.classList.remove('hidden');
 });
 
-// F3: bật/tắt bộ đếm FPS
+// F3: bật/tắt bộ đếm FPS · F11: phóng to / thu nhỏ (toàn màn hình)
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'F11') {
+    e.preventDefault();
+    const wasLocked = game.input.locked;
+    game.input.toggleFullscreen().then(() => {
+      if (wasLocked && !game.input.locked && game.running && !game.paused) game.input.lock();
+    });
+    return;
+  }
   if (e.code === 'F3') {
     e.preventDefault();
     settings.showFps = settings.showFps === 'on' ? 'off' : 'on';

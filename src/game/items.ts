@@ -13,6 +13,8 @@ export interface GroundItem {
   /** Ai vừa vứt (không tự nhặt lại ngay). */
   droppedBy: number;
   droppedAt: number;
+  /** Tốc độ lộn vòng khi đang bay (rad/s). */
+  spin: number;
 }
 
 let nextId = 1;
@@ -20,6 +22,8 @@ let nextId = 1;
 /** Súng nằm dưới đất: rơi có trọng lực, ai cũng nhặt được. */
 export class GroundItems {
   list: GroundItem[] = [];
+  /** Gọi khi một món rơi chạm đất (speed: tốc độ rơi lúc chạm). */
+  onLand: (it: GroundItem, speed: number) => void = () => {};
 
   constructor(private scene: THREE.Scene) {}
 
@@ -27,7 +31,7 @@ export class GroundItems {
     const mesh = merged(weaponParts(w.def.id));
     mesh.rotation.set(0, Math.random() * Math.PI * 2, Math.PI / 2 * (w.def.kind === 'bomb' ? 0 : 1));
     this.scene.add(mesh);
-    const it: GroundItem = { id: nextId++, w, pos: from.clone(), vel: vel.clone(), grounded: false, mesh, droppedBy: byId, droppedAt: time };
+    const it: GroundItem = { id: nextId++, w, pos: from.clone(), vel: vel.clone(), grounded: false, mesh, droppedBy: byId, droppedAt: time, spin: Math.min(14, vel.length() * 1.6) * (Math.random() < 0.5 ? -1 : 1) };
     mesh.position.copy(it.pos);
     this.list.push(it);
     return it;
@@ -47,7 +51,12 @@ export class GroundItems {
       if (it.grounded && it.vel.lengthSq() < 1e-4) continue;
       it.vel.y -= 20 * dt;
       if (it.grounded) { it.vel.x *= Math.max(0, 1 - dt * 6); it.vel.z *= Math.max(0, 1 - dt * 6); }
+      const was = it.grounded, fall = -it.vel.y;
       it.grounded = moveCharacter(boxes, it.pos, it.vel, dt, 0.15, 0.12, false);
+      if (it.grounded && !was) this.onLand(it, fall);
+      // Lộn vòng khi bay, chạm đất thì nằm phẳng lại
+      if (!it.grounded) it.mesh.rotation.x += it.spin * dt;
+      else it.mesh.rotation.x *= Math.max(0, 1 - dt * 14);
       if (it.grounded && Math.hypot(it.vel.x, it.vel.z) < 0.05) it.vel.set(0, 0, 0);
       it.mesh.position.set(it.pos.x, it.pos.y + 0.06, it.pos.z);
     }

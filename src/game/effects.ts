@@ -16,12 +16,42 @@ export const IMPACT: Record<string, ImpactStyle> = {
   moto: { color: 0xffd27a, count: 6, speed: 6, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 },
 };
 
+/** Vết dao: vài đường khía sẫm, mép sáng (vữa/gỗ lộ ra), hai đầu thon nhọn. */
+function slashTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d')!;
+  const line = (y0: number, y1: number, w: number, color: string) => {
+    x.strokeStyle = color; x.lineCap = 'round';
+    // Vẽ nhiều đoạn ngắn để nét dày ở giữa, thon ở hai đầu
+    const N = 40;
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N, t1 = (i + 1) / N, tm = (t0 + t1) / 2;
+      x.lineWidth = Math.max(0.5, w * Math.sin(tm * Math.PI));
+      x.beginPath();
+      x.moveTo(12 + t0 * 232, y0 + (y1 - y0) * t0 + Math.sin(t0 * 3) * 2);
+      x.lineTo(12 + t1 * 232, y0 + (y1 - y0) * t1 + Math.sin(t1 * 3) * 2);
+      x.stroke();
+    }
+  };
+  line(30, 26, 9, 'rgba(235,225,205,0.55)');
+  line(32, 28, 5, 'rgba(25,20,15,0.95)');
+  line(41, 39, 4, 'rgba(235,225,205,0.4)');
+  line(42, 40, 2.2, 'rgba(25,20,15,0.85)');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** Vết đạn, tia lửa/mảnh vụn, đường đạn, lửa đầu nòng (gom pool để không tạo rác). */
 export class Effects {
   /** Vết đạn: 1 InstancedMesh = 1 lệnh vẽ cho cả 150 vết. */
   private decals: THREE.InstancedMesh;
   private readonly D = 150;
   private decalIdx = 0;
+  /** Vết chém dao (tối đa 40). */
+  private slashes: THREE.InstancedMesh;
+  private slashIdx = 0;
   private dummy = new THREE.Object3D();
   private particles: THREE.InstancedMesh;
   private pPos: Float32Array;
@@ -50,6 +80,11 @@ export class Effects {
     this.decals.frustumCulled = false;
     this.decals.count = 0;
     scene.add(this.decals);
+    const sMat = new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+    this.slashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), sMat, 40);
+    this.slashes.frustumCulled = false;
+    this.slashes.count = 0;
+    scene.add(this.slashes);
     this.particles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), this.P);
     this.particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.particles.frustumCulled = false;
@@ -103,6 +138,22 @@ export class Effects {
     if (st.spark) this.burst(p, n, st.spark, 3, st.speed * 1.4, 0.015, 0.15, 6);
   }
 
+  /** Dao chém vào tường: vết khía (nhẹ = vệt dài chéo, đâm = vết ngắn sâu) + vụn vật liệu. */
+  slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) {
+    const i = this.slashIdx++ % 40;
+    const d = this.dummy;
+    d.position.copy(p).addScaledVector(n, 0.012);
+    d.lookAt(this.v.copy(d.position).add(n));
+    d.rotateZ(heavy ? (Math.random() - 0.5) * 0.6 + Math.PI / 2 : -0.35 + (Math.random() - 0.5) * 0.4);
+    d.scale.set(heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, 1);
+    d.updateMatrix();
+    this.slashes.setMatrixAt(i, d.matrix);
+    this.slashes.count = Math.min(40, Math.max(this.slashes.count, i + 1));
+    this.slashes.instanceMatrix.needsUpdate = true;
+    d.scale.set(1, 1, 1);
+    this.impact(p, n, kind, false);
+  }
+
   burst(p: THREE.Vector3, n: THREE.Vector3, color: number, count: number, speed: number, size: number, life = 0.45, gravity = 12) {
     for (let k = 0; k < count; k++) {
       const i = this.pIdx++ % this.P;
@@ -141,7 +192,7 @@ export class Effects {
     this.lightLife = 0.05;
   }
 
-  clearDecals() { this.decals.count = 0; this.decalIdx = 0; }
+  clearDecals() { this.decals.count = 0; this.decalIdx = 0; this.slashes.count = 0; this.slashIdx = 0; }
 
   update(dt: number) {
     let any = false;

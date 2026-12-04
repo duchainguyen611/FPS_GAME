@@ -35,6 +35,8 @@
     <div id="killfeed"></div>
     <div id="radio"></div>
     <div id="mvp"></div>
+    <div id="round-summary"></div>
+    <div id="dmgreport"></div>
 
     <div id="vitals">
       <div class="vital"><span class="ico">✚</span><span id="hp">100</span></div>
@@ -53,19 +55,25 @@
     <div id="buy-hint"></div>
 
     <div id="center-msg"></div>
+    <div id="killbanner"></div>
     <div id="spectate"></div>
 
     <div id="scoreboard" class="hidden">
       <table>
-        <thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Máu</th><th>Tiền</th></tr></thead>
+        <thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Máu</th><th>Tiền</th><th>Vũ khí</th></tr></thead>
         <tbody id="sb-body"></tbody>
       </table>
     </div>
     <div id="buymenu" class="hidden">
       <div class="bm-head"><b>MUA ĐỒ</b><span id="bm-money"></span><span id="bm-time"></span></div>
-      <div class="bm-cols" id="bm-cols"></div>
-      <div class="bm-foot"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><span>Click: mua · click lại món vừa mua: bán · đổi súng tự hoàn tiền · chuột phải: nhờ đồng đội mua · <kbd>B</kbd> đóng</span></div>
-      <div id="bm-info"></div>
+      <div class="bm-body">
+        <div class="bm-left">
+          <div class="bm-cols bm-guns" id="bm-guns"></div>
+          <div class="bm-cols bm-extra" id="bm-extra"></div>
+        </div>
+        <div id="bm-info"></div>
+      </div>
+      <div class="bm-foot"><span class="bm-quickrow"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><button class="bm-quick" data-quick="full">Mua đủ bộ <kbd>F1</kbd></button><button class="bm-quick" data-quick="light">Giáp + lựu <kbd>F2</kbd></button></span><span>Click: mua · click lại món vừa mua: bán · đổi súng tự hoàn tiền · chuột phải: nhờ đồng đội mua · <kbd>B</kbd> đóng</span></div>
     </div>
     <div id="vcursor" class="hidden"></div>
   </div>
@@ -89,7 +97,7 @@
       <div class="help">
         <b>WASD</b> di chuyển · <b>Chuột</b> ngắm · <b>Chuột trái</b> bắn · <b>Space</b> nhảy · <b>Ctrl/C</b> ngồi · <b>Shift</b> đi chậm<br />
         <b>R</b> nạp đạn · <b>1/2/3/4/5</b> súng chính/súng lục/dao/lựu/bom · <b>Q</b> đổi nhanh · <b>Chuột phải</b> ống ngắm / bắn loạt / ném nhẹ<br />
-        <b>B</b> mua đồ · <b>E</b> (giữ) đặt bom, gỡ bom, nhặt súng · <b>G</b> vứt vũ khí · <b>Z</b> ping · <b>Tab</b> bảng điểm · <b>Esc</b> tạm dừng
+        <b>B</b> mua đồ · <b>E</b> (giữ) đặt bom, gỡ bom, nhặt súng · <b>G</b> vứt vũ khí · <b>Z</b> ping · <b>Tab</b> bảng điểm · <b>F</b> xem súng · <b>F1/F2</b> mua nhanh · <b>F11</b> toàn màn hình · <b>Esc</b> tạm dừng
       </div>
       <p class="note">Phe Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phe Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đội nào thắng 13 vòng trước sẽ thắng trận; đổi phe sau vòng 12. Hòa 12–12 thì đá hiệp phụ: hai đội đổi phe sau mỗi vòng, đội nào hơn 2 vòng trước sẽ thắng.</p>
     </div>
@@ -121,6 +129,35 @@
           <button data-v="small">Nhỏ</button><button data-v="normal">Vừa</button><button data-v="large">Lớn</button>
         </div>
       </div>
+      <div class="row"><label>Độ dày</label>
+        <div class="seg" data-key="chThick"><button data-v="1">Mảnh</button><button data-v="2">Vừa</button><button data-v="3">Dày</button></div>
+      </div>
+      <div class="row"><label>Khoảng hở giữa</label>
+        <div class="seg" data-key="chGap"><button data-v="tight">Hẹp</button><button data-v="normal">Vừa</button><button data-v="wide">Rộng</button></div>
+      </div>
+      <div class="row"><label>Chấm giữa</label>
+        <div class="seg" data-key="chDot"><button data-v="on">Có</button><button data-v="off">Không</button></div>
+      </div>
+      <div class="row"><label>Viền đen</label>
+        <div class="seg" data-key="chOutline"><button data-v="on">Có</button><button data-v="off">Không</button></div>
+      </div>
+      <div class="row"><label>Nở ra khi chạy / bắn</label>
+        <div class="seg" data-key="chDynamic"><button data-v="on">Có</button><button data-v="off">Đứng yên</button></div>
+      </div>
+      <h3 class="group">Tay súng</h3>
+      <div class="row"><label>Vị trí ngang</label>
+        <div class="seg" data-key="vmX"><button data-v="center">Gần giữa</button><button data-v="normal">Vừa</button><button data-v="right">Sát phải</button></div>
+      </div>
+      <div class="row"><label>Khoảng cách</label>
+        <div class="seg" data-key="vmZ"><button data-v="near">Gần</button><button data-v="normal">Vừa</button><button data-v="far">Xa (gọn)</button></div>
+      </div>
+      <div class="row"><label>Lắc tay khi chạy</label>
+        <div class="seg" data-key="vmBob"><button data-v="normal">Bình thường</button><button data-v="low">Ít</button><button data-v="off">Không</button></div>
+      </div>
+      <h3 class="group">Luật chơi</h3>
+      <div class="row"><label>Bắn trúng đồng đội <small>(nửa sát thương, hạ đồng đội -$300)</small></label>
+        <div class="seg" data-key="ff"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
+      </div>
       <h3 class="group">Hình ảnh</h3>
       <div class="row"><label>Chất lượng</label>
         <div class="seg" data-key="quality">
@@ -137,6 +174,9 @@
       <div class="row"><label>Âm lượng <b id="vol-v"></b></label><input id="vol" type="range" min="0" max="1" step="0.05" /></div>
       <div class="row"><label>Giọng báo</label>
         <div class="seg" data-key="voice"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
+      </div>
+      <div class="row"><label>Nhạc (mua đồ, cuối vòng, MVP)</label>
+        <div class="seg" data-key="music"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>
       </div>
       <div class="row"><label>Tiếng phố</label>
         <div class="seg" data-key="ambient"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div>

@@ -7,13 +7,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bombParts, merged, weaponParts, type Part } from './meshes';
 import type { WeaponId } from './weapons';
 
-/** Màu theo đội: áo chính, quần, đồ trang bị, màu nhận diện (băng tay, sọc mũ). */
-const LOOK: Record<Team, { shirt: number; pants: number; gear: number; accent: number }> = {
-  blue: { shirt: 0x2b4a7c, pants: 0x434b58, gear: 0x232a33, accent: 0x2f7bff },
-  orange: { shirt: 0x8c6c42, pants: 0x6b604d, gear: 0x463f33, accent: 0xff7414 },
-};
-const SKINS = [0xc99a74, 0xb5835c, 0xd8ab84, 0x9c6e4c];
-const BLACK = 0x18191b, BOOT = 0x2a2520, SOLE = 0x121212;
+import { TEAM_LOOK as LOOK, type Appearance } from './appearance';
+const BLACK = 0x18191b, BOOT = 0x2a2520, SOLE = 0x121212, KNEE = 0x6f747b;
+const MASK = 0x1c1d20, LENS = 0x7d93a0, SHEMAGH = 0x8d8a68, SHEMAGH_D = 0x5e5c45;
 
 /** Vật liệu nhân vật: PBR nhám như vải, màu theo đỉnh → mỗi phần cơ thể 1 lệnh vẽ. */
 export const CHAR_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
@@ -81,33 +77,45 @@ export class CharacterModel {
   private deathT = 0;
   private deathSide = 1;
 
-  constructor(team: Team) {
+  constructor(team: Team, look: Appearance) {
     const L = LOOK[team];
-    const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
+    const skin = look.skin;
 
     // Chân: đùi, gối bảo hộ, ống quyển, giày (gốc ở hông)
-    const leg = (holster: boolean) => {
+    const operator = team === 'blue';
+    const leg = (holster: boolean, side: number) => {
       const b = new Body()
         .box(L.pants, 0.17, 0.42, 0.19, 0, -0.2, 0)
         .box(L.pants, 0.15, 0.36, 0.17, 0, -0.6, 0.005)
-        .box(L.gear, 0.135, 0.12, 0.05, 0, -0.43, -0.095)
+        // Đệm gối: vỏ cứng xám + đai
+        .box(KNEE, 0.14, 0.13, 0.06, 0, -0.43, -0.098)
+        .box(BLACK, 0.16, 0.03, 0.18, 0, -0.43, 0.005)
         .box(BOOT, 0.16, 0.13, 0.27, 0, -0.75, -0.04)
         .box(SOLE, 0.165, 0.035, 0.28, 0, -0.81, -0.04)
         .box(L.pants, 0.18, 0.07, 0.2, 0, -0.005, 0);
-      if (holster) b.box(L.gear, 0.06, 0.2, 0.13, 0.11, -0.2, 0.01).box(BLACK, 0.04, 0.08, 0.06, 0.12, -0.08, 0.02);
+      if (operator) {
+        // Dây đai đùi (đai treo) ô liu
+        b.box(L.gear, 0.182, 0.035, 0.2, 0, -0.08, 0).box(L.gear, 0.182, 0.035, 0.2, 0, -0.28, 0)
+          .box(L.gear, 0.035, 0.24, 0.02, side * 0.05, -0.17, -0.1);
+        if (holster) b.box(L.gear, 0.07, 0.17, 0.12, 0.12, -0.2, 0.0).box(L.gear, 0.05, 0.07, 0.06, 0.13, -0.08, 0.02);
+      } else if (holster) {
+        // Bao súng đùi treo thấp + 2 dây quấn đùi
+        b.box(L.gear, 0.07, 0.22, 0.13, 0.115, -0.22, 0.01).box(BLACK, 0.045, 0.08, 0.06, 0.125, -0.08, 0.02)
+          .box(L.gear, 0.182, 0.03, 0.2, 0, -0.17, 0).box(L.gear, 0.182, 0.03, 0.2, 0, -0.3, 0);
+      }
       return b.mesh();
     };
     this.legL.position.set(-0.1, 0.82, 0);
     this.legR.position.set(0.1, 0.82, 0);
-    this.legL.add(leg(false));
-    this.legR.add(leg(true));
+    this.legL.add(leg(false, -1));
+    this.legR.add(leg(true, 1));
 
     this.upper.position.set(0, 0.84, 0);
     const up = new Body()
       // Thân: bụng, ngực, thắt lưng, cổ áo
       .box(L.shirt, 0.36, 0.26, 0.21, 0, 0.19, 0)
       .box(L.shirt, 0.43, 0.3, 0.24, 0, 0.44, 0)
-      .box(BLACK, 0.38, 0.06, 0.23, 0, 0.05, 0)
+      .box(team === 'orange' ? L.gear : BLACK, 0.38, 0.06, 0.23, 0, 0.05, 0)
       .box(0x8a7a5a, 0.05, 0.045, 0.02, 0, 0.05, -0.118)
       .box(L.shirt, 0.17, 0.05, 0.17, 0, 0.6, 0)
       // Cổ + đầu (mặt, mũi, tai, mắt)
@@ -121,32 +129,24 @@ export class CharacterModel {
     // Tay: vai → khuỷu → bàn tay trên súng (tay phải ở cò, tay trái đỡ ốp)
     const shR: [number, number, number] = [0.23, 0.56, -0.01], elR: [number, number, number] = [0.25, 0.38, -0.2], haR: [number, number, number] = [0.07, 0.45, -0.32];
     const shL: [number, number, number] = [-0.23, 0.56, -0.01], elL: [number, number, number] = [-0.17, 0.4, -0.36], haL: [number, number, number] = [0.02, 0.49, -0.58];
-    up.limb(L.shirt, shR, elR, 0.11, 0.11).limb(L.shirt, elR, haR, 0.095, 0.095, -0.05)
-      .limb(L.shirt, shL, elL, 0.11, 0.11).limb(L.shirt, elL, haL, 0.095, 0.095, -0.05)
+    const fore = team === 'orange' ? skin : L.shirt;
+    up.limb(L.shirt, shR, elR, 0.11, 0.11).limb(fore, elR, haR, 0.085, 0.085, -0.05)
+      .limb(L.shirt, shL, elL, 0.11, 0.11).limb(fore, elL, haL, 0.085, 0.085, -0.05);
+    if (team === 'orange') {
+      // Vòng tay áo xắn lên ở khuỷu
+      up.box(L.shirt, 0.125, 0.125, 0.07, elR[0], elR[1], elR[2]).box(L.shirt, 0.125, 0.125, 0.07, elL[0], elL[1], elL[2]);
+    } else {
+      // Túi nhỏ trên bắp tay
+      up.box(L.gear, 0.03, 0.07, 0.07, shR[0] + 0.07, shR[1] - 0.1, shR[2] - 0.06).box(L.gear, 0.03, 0.07, 0.07, shL[0] - 0.07, shL[1] - 0.1, shL[2] - 0.06);
+    }
+    up
       // Băng tay màu đội (nhận diện từ xa)
       .limb(L.accent, [shR[0], shR[1] - 0.06, shR[2] - 0.03], [shR[0] + 0.005, shR[1] - 0.1, shR[2] - 0.07], 0.12, 0.12)
       .limb(L.accent, [shL[0], shL[1] - 0.06, shL[2] - 0.05], [shL[0] + 0.01, shL[1] - 0.1, shL[2] - 0.1], 0.12, 0.12)
       // Găng tay
       .box(BLACK, 0.08, 0.09, 0.1, haR[0], haR[1], haR[2])
       .box(BLACK, 0.08, 0.08, 0.1, haL[0], haL[1], haL[2]);
-    if (team === 'blue') {
-      // Mũ lưỡi trai + tai nghe liên lạc + kính râm
-      up.box(L.gear, 0.22, 0.08, 0.235, 0, 0.92, 0.005)
-        .box(L.gear, 0.19, 0.018, 0.11, 0, 0.885, -0.16, -0.12)
-        .box(L.accent, 0.225, 0.02, 0.24, 0, 0.885, 0.005)
-        .box(BLACK, 0.035, 0.08, 0.08, -0.115, 0.8, 0.01)
-        .box(BLACK, 0.035, 0.08, 0.08, 0.115, 0.8, 0.01)
-        .box(BLACK, 0.24, 0.025, 0.04, 0, 0.885, 0.01)
-        .box(0x0e0e10, 0.18, 0.035, 0.015, 0, 0.82, -0.116);
-    } else {
-      // Mũ cối + sọc màu đội + kính bảo hộ + khăn che nửa mặt
-      up.box(L.gear, 0.27, 0.13, 0.28, 0, 0.95, 0.005)
-        .box(L.gear, 0.29, 0.035, 0.3, 0, 0.895, 0.005)
-        .box(L.accent, 0.04, 0.135, 0.285, 0, 0.955, 0.005)
-        .box(0x6a7a7f, 0.17, 0.045, 0.02, 0, 0.91, -0.14)
-        .box(BLACK, 0.205, 0.1, 0.225, 0, 0.725, -0.002)
-        .box(BLACK, 0.11, 0.06, 0.11, 0, 0.66, 0);
-    }
+    CharacterModel.dressHead(up, look, L);
     this.upper.add(up.mesh());
     // Áo giáp chịu lực (chỉ hiện khi có giáp): tấm trước/sau, đai hông, túi băng đạn, dây vai, bộ đàm
     const vest = new Body()
@@ -157,6 +157,10 @@ export class CharacterModel {
       .box(L.gear, 0.07, 0.04, 0.29, 0.14, 0.6, 0);
     for (const x of [-0.12, 0, 0.12]) vest.box(L.gear, 0.1, 0.12, 0.06, x, 0.33, -0.185).box(BLACK, 0.06, 0.03, 0.05, x, 0.4, -0.185);
     vest.box(BLACK, 0.06, 0.13, 0.05, 0.16, 0.5, -0.17).box(BLACK, 0.01, 0.1, 0.01, 0.17, 0.62, -0.17);
+    // Túi phụ hai bên sườn + túi phẳng phía trên ngực + nắp túi đạn sẫm
+    vest.box(L.gear, 0.06, 0.14, 0.12, -0.235, 0.36, -0.02).box(L.gear, 0.06, 0.14, 0.12, 0.235, 0.36, -0.02)
+      .box(L.gear, 0.26, 0.08, 0.04, 0, 0.52, -0.175);
+    for (const x of [-0.12, 0, 0.12]) vest.box(0x3c4229, 0.1, 0.025, 0.065, x, 0.39, -0.186);
     this.vest = vest.mesh();
     this.upper.add(this.vest);
     this.gun = new THREE.Group();
@@ -172,6 +176,68 @@ export class CharacterModel {
 
     this.body.add(this.legL, this.legR, this.upper);
     this.root.add(this.body);
+  }
+
+  /** Tóc, mũ, phụ kiện mặt theo ngoại hình riêng (đầu: tâm y 0,79, đỉnh 0,91, mặt hướng -z). */
+  private static dressHead(up: Body, a: Appearance, L: { gear: number; accent: number }) {
+    const h = a.hair;
+    const covered = a.head === 'helmet' || a.head === 'beanie' || a.head === 'hood' || a.face === 'shemagh';
+    // Tóc
+    if (!covered) {
+      if (a.hairStyle === 'short' || a.hairStyle === 'long' || a.hairStyle === 'bun') {
+        up.box(h, 0.21, 0.05, 0.23, 0, 0.925, 0.005).box(h, 0.21, 0.12, 0.035, 0, 0.86, 0.11);
+      }
+      if (a.hairStyle === 'buzz') up.box(h, 0.205, 0.022, 0.225, 0, 0.918, 0.002);
+      if (a.hairStyle === 'mohawk') up.box(h, 0.05, 0.08, 0.22, 0, 0.95, 0.01);
+      if (a.hairStyle === 'bun') up.box(h, 0.08, 0.075, 0.08, 0, 0.955, 0.1);
+    }
+    if (a.hairStyle === 'long') up.box(h, 0.21, 0.24, 0.05, 0, 0.79, 0.105).box(h, 0.025, 0.16, 0.12, -0.105, 0.82, 0.045).box(h, 0.025, 0.16, 0.12, 0.105, 0.82, 0.045);
+    // Mũ trùm kín đầu (balaclava)
+    if (a.head === 'hood') up.box(MASK, 0.214, 0.25, 0.236, 0, 0.795, 0.004).box(MASK, 0.12, 0.08, 0.12, 0, 0.66, 0);
+    // Mặt nạ phòng độc: ốp cao su che mặt, 2 mắt kính tròn, hộp lọc phía trước, đai sau đầu
+    if (a.face === 'gasmask') {
+      up.box(MASK, 0.2, 0.2, 0.07, 0, 0.775, -0.095)
+        .box(MASK, 0.215, 0.035, 0.235, 0, 0.84, 0.004).box(MASK, 0.215, 0.03, 0.235, 0, 0.74, 0.004)
+        .box(LENS, 0.065, 0.065, 0.02, -0.048, 0.825, -0.135).box(LENS, 0.065, 0.065, 0.02, 0.048, 0.825, -0.135)
+        .box(0x0c0d0f, 0.075, 0.075, 0.012, -0.048, 0.825, -0.128).box(0x0c0d0f, 0.075, 0.075, 0.012, 0.048, 0.825, -0.128)
+        .box(0x2c2d31, 0.08, 0.08, 0.07, 0, 0.72, -0.15)
+        .box(0x3c3e44, 0.065, 0.02, 0.065, 0, 0.72, -0.19)
+        .box(0x2c2d31, 0.05, 0.05, 0.06, -0.08, 0.72, -0.11, 0, 0.6, 0);
+    }
+    // Khăn quấn kiểu sa mạc: quấn đầu + che từ mũi xuống cổ, kèm kính râm
+    if (a.face === 'shemagh') {
+      up.box(SHEMAGH, 0.218, 0.075, 0.238, 0, 0.9, 0.004)
+        .box(SHEMAGH_D, 0.22, 0.012, 0.24, 0, 0.885, 0.004)
+        .box(SHEMAGH, 0.216, 0.13, 0.236, 0, 0.715, -0.002)
+        .box(SHEMAGH_D, 0.218, 0.012, 0.238, 0, 0.74, -0.002).box(SHEMAGH_D, 0.218, 0.012, 0.238, 0, 0.7, -0.002)
+        .box(SHEMAGH, 0.17, 0.08, 0.17, 0, 0.64, 0)
+        .box(SHEMAGH, 0.06, 0.12, 0.04, 0.03, 0.85, 0.13, 0.2, 0, 0.3)
+        .box(0x0e0e10, 0.18, 0.035, 0.015, 0, 0.83, -0.116);
+    }
+    // Phụ kiện mặt
+    if (a.face === 'shades') up.box(0x0e0e10, 0.18, 0.035, 0.015, 0, 0.835, -0.116);
+    if (a.face === 'goggles') up.box(0x6a7a7f, 0.17, 0.05, 0.025, 0, 0.84, -0.12).box(L.gear, 0.215, 0.02, 0.23, 0, 0.84, 0.005);
+    if (a.face === 'mask') up.box(BLACK, 0.205, 0.1, 0.225, 0, 0.725, -0.002).box(BLACK, 0.11, 0.06, 0.11, 0, 0.66, 0);
+    if (a.face === 'beard') up.box(h, 0.19, 0.08, 0.06, 0, 0.705, -0.09).box(h, 0.1, 0.016, 0.012, 0, 0.75, -0.118);
+    // Mũ
+    if (a.head === 'cap') {
+      up.box(L.gear, 0.22, 0.08, 0.235, 0, 0.92, 0.005)
+        .box(L.gear, 0.19, 0.018, 0.11, 0, 0.885, -0.16, -0.12)
+        .box(L.accent, 0.225, 0.02, 0.24, 0, 0.885, 0.005);
+    }
+    if (a.head === 'helmet') {
+      up.box(L.gear, 0.27, 0.13, 0.28, 0, 0.95, 0.005)
+        .box(L.gear, 0.29, 0.035, 0.3, 0, 0.895, 0.005)
+        .box(L.accent, 0.04, 0.135, 0.285, 0, 0.955, 0.005);
+    }
+    if (a.head === 'beanie') up.box(L.gear, 0.22, 0.1, 0.235, 0, 0.93, 0.005).box(L.accent, 0.226, 0.035, 0.241, 0, 0.89, 0.005);
+    if (a.head === 'bandana') up.box(L.accent, 0.215, 0.04, 0.235, 0, 0.895, 0.005).box(L.accent, 0.05, 0.09, 0.02, 0.03, 0.85, 0.125, 0, 0, 0.3);
+    if (a.head === 'headset') {
+      up.box(BLACK, 0.035, 0.08, 0.08, -0.115, 0.8, 0.01)
+        .box(BLACK, 0.035, 0.08, 0.08, 0.115, 0.8, 0.01)
+        .box(BLACK, 0.24, 0.02, 0.04, 0, 0.935, 0.01)
+        .box(BLACK, 0.012, 0.012, 0.1, -0.1, 0.75, -0.07, 0, -0.5, 0);
+    }
   }
 
   update(c: Character, alpha: number, dt: number, time = 0) {

@@ -4,6 +4,7 @@ import { TEAM_NAME } from '../game/character';
 import { RULES, type Match } from '../game/match';
 import { GRENADES, WEAPONS } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
+import { avatarSvg } from '../game/appearance';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -49,7 +50,8 @@ export class Hud {
       for (const c of list) {
         const el = document.createElement('div');
         el.className = `portrait ${team}${c.isPlayer ? ' me' : ''}`;
-        el.innerHTML = `<span>${c.name.slice(0, 4)}</span><div class="hpbar"></div>`;
+        el.title = c.name;
+        el.innerHTML = `${avatarSvg(c.name, team)}<span class="pname">${c.isPlayer ? 'Bạn' : c.name}</span><div class="hpbar"></div>`;
         row.appendChild(el);
         this.portraits.set(c.id, el);
       }
@@ -134,10 +136,14 @@ export class Hud {
   }
 
   /** Tâm ngắm co giãn theo độ chính xác (inaccuracy tính bằng độ, fov dọc độ). */
+  /** Cài đặt tâm ngắm: khoảng hở gốc (px) và có nở ra theo độ tản hay không. */
+  chGap = 4;
+  chDynamic = true;
+
   setCrosshair(inaccDeg: number, fovDeg: number, visible: boolean) {
     this.crosshair.style.display = visible ? '' : 'none';
     const px = (Math.tan((inaccDeg * Math.PI) / 180) / Math.tan((fovDeg * Math.PI) / 360)) * (window.innerHeight / 2);
-    const gap = Math.round(4 + Math.min(60, px));
+    const gap = Math.round(this.chGap + (this.chDynamic ? Math.min(60, px) : 0));
     this.crosshair.style.setProperty('--gap', `${gap}px`);
   }
 
@@ -163,10 +169,11 @@ export class Hud {
     this.centerTimer = dur;
   }
 
-  kill(killer: Character | null, victim: Character, weapon: string, head: boolean, involvesPlayer: boolean) {
+  kill(killer: Character | null, victim: Character, weapon: string, head: boolean, involvesPlayer: boolean, assister: Character | null = null) {
     const el = document.createElement('div');
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
     el.innerHTML = (killer ? `<span class="${killer.team}">${killer.name}</span>` : '') +
+      (killer && assister ? `<span class="as"> + </span><span class="${assister.team}">${assister.name}</span>` : '') +
       `<span class="w">[${weapon}]</span>${head ? '<span class="hs">◎</span>' : ''}<span class="${victim.team}">${victim.name}</span>`;
     this.killfeed.appendChild(el);
     while (this.killfeed.children.length > 6) this.killfeed.firstElementChild!.remove();
@@ -197,17 +204,39 @@ export class Hud {
     if (this.last.sb !== html) { this.last.sb = html; $('sb-body').innerHTML = html; }
   }
 
+  /**
+   * Bảng Tab: đội mình thấy tiền hiện tại + súng của nhau; đội địch chỉ thấy
+   * tiền lúc vào vòng (trước khi mua), không biết họ mua gì và còn bao nhiêu.
+   */
   tableRows(chars: Character[], match: Match, live: boolean, myTeam: Team | null = null) {
     let html = '';
     for (const team of ['blue', 'orange'] as Team[]) {
-      html += `<tr class="sep"><td colspan="5" style="color:#aaa;font-size:12px">${TEAM_NAME[team]} · ${match.sideOf[team] === 'attack' ? 'Tấn công' : 'Phòng thủ'} · ${match.score[team]}</td></tr>`;
       const list = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+      const own = team === myTeam;
+      const cash = (c: Character) => (own ? c.money : c.roundStartMoney);
+      const total = list.reduce((n, c) => n + cash(c), 0);
+      html += `<tr class="sep"><td colspan="6"><span class="${team}">${TEAM_NAME[team]}</span> · ${match.sideOf[team] === 'attack' ? 'Tấn công' : 'Phòng thủ'} · ${match.score[team]}<span class="sb-total">${own ? 'Tổng tiền' : 'Tiền đầu vòng'} <b>$${total}</b></span></td></tr>`;
       for (const c of list) {
-        const money = live && team === myTeam ? `$${c.money}` : '';
-        html += `<tr class="${team}${c.alive || !live ? '' : ' dead'}${c.isPlayer ? ' me' : ''}"><td>${c.name}${live && c.hasBomb && team === myTeam ? ' 💣' : ''}${live && team === myTeam && c.roleName ? ` <small class="role">${c.roleName}</small>` : ''}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${live ? (c.alive ? Math.ceil(c.health) : '✖') : ''}</td><td>${money}</td></tr>`;
+        const mine = live && team === myTeam;
+        html += `<tr class="${team}${c.alive || !live ? '' : ' dead'}${c.isPlayer ? ' me' : ''}"><td>${c.name}${mine && c.hasBomb ? ' 💣' : ''}${mine && c.roleName ? ` <small class="role">${c.roleName}</small>` : ''}</td>`
+          + `<td>${c.kills}</td><td>${c.deaths}</td><td>${live ? (c.alive ? Math.ceil(c.health) : '✖') : ''}</td>`
+          + `<td class="sb-money">$${cash(c)}</td><td class="sb-gear">${mine && c.alive ? this.loadout(c) : ''}</td></tr>`;
       }
     }
     return html;
+  }
+
+  /** Súng chính · súng lục · giáp/mũ · bộ gỡ bom · số lựu. */
+  private loadout(c: Character) {
+    const p = c.slots.primary?.def.name, s = c.slots.secondary?.def.name;
+    let h = p ? `<b>${p}</b>` : '';
+    if (s) h += `${p ? ' · ' : ''}<span class="sec">${s}</span>`;
+    const tags: string[] = [];
+    if (c.armor > 0) tags.push(c.helmet ? 'Giáp+Mũ' : 'Giáp');
+    if (c.kit) tags.push('Gỡ bom');
+    if (c.grenades.length) tags.push(`${c.grenades.length} lựu`);
+    if (tags.length) h += ` <small>${tags.join(' · ')}</small>`;
+    return h;
   }
 
   /** MVP của vòng (hiện dưới thông báo thắng vòng). */
@@ -219,6 +248,79 @@ export class Hud {
     this.mvpTimer = window.setTimeout(() => el.classList.remove('show'), 4200);
   }
   private mvpTimer = 0;
+
+  /**
+   * Biểu tượng hạ gục trước mặt (dưới tâm ngắm): n = số mạng trong vòng.
+   * Càng nhiều mạng huy hiệu càng lớn, nhiều cánh và đổi màu bạc → xanh → vàng → cam → đỏ.
+   */
+  killBanner(n: number, head: boolean) {
+    const el = $('killbanner');
+    const k = Math.max(1, Math.min(5, n));
+    const TITLE = ['', 'HẠ GỤC', 'HẠ ĐÔI', 'HẠ BA', 'HẠ BỐN', 'ACE'];
+    const COLOR = ['', '#e8edf2', '#7fd4ff', '#ffd25a', '#ff9a3c', '#ff4a3a'];
+    const c = COLOR[k];
+    // Cánh hai bên: mỗi mạng thêm một cặp vạch chéo
+    let wings = '';
+    for (let i = 0; i < k; i++) {
+      // Vạch chéo hình mũi tên chĩa ra ngoài, xa dần khỏi huy hiệu
+      const x = 56 - i * 11, h = 28 - i * 3;
+      wings += `<path d="M${x} ${60 - h} L${x - 9} 60 L${x} ${60 + h}" />`;
+      wings += `<path d="M${200 - x} ${60 - h} L${209 - x} 60 L${200 - x} ${60 + h}" />`;
+    }
+    const pips = Array.from({ length: 5 }, (_, i) =>
+      `<rect x="${71 + i * 12}" y="112" width="7" height="7" transform="rotate(45 ${74.5 + i * 12} 115.5)" fill="${i < k ? c : 'rgba(255,255,255,0.18)'}"/>`).join('');
+    el.innerHTML = `
+      <svg viewBox="0 0 200 130" width="200" height="130">
+        <defs>
+          <linearGradient id="kb-g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="${c}" stop-opacity="0.55"/>
+            <stop offset="1" stop-color="#101216" stop-opacity="0.85"/>
+          </linearGradient>
+        </defs>
+        <g class="kb-wings" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="miter">${wings}</g>
+        <polygon class="kb-hex" points="100,18 136,39 136,81 100,102 64,81 64,39" fill="url(#kb-g)" stroke="${c}" stroke-width="3.5"/>
+        <polygon points="100,28 127,44 127,76 100,92 73,76 73,44" fill="none" stroke="${c}" stroke-opacity="0.35" stroke-width="1.5"/>
+        ${head ? `<g stroke="#ff4a3a" stroke-width="2.5"><circle cx="100" cy="60" r="27" fill="none" stroke-dasharray="6 5"/></g>` : ''}
+        <text x="100" y="74" text-anchor="middle" font-size="40" font-weight="900" fill="#fff">${k === 5 ? '★' : k}</text>
+        ${pips}
+      </svg>
+      <div class="kb-title" style="color:${c}">${TITLE[k]}${head ? '<small>TRÚNG ĐẦU</small>' : ''}</div>`;
+    el.classList.remove('show');
+    void el.offsetWidth; // chạy lại hoạt ảnh
+    el.classList.add('show');
+    el.classList.toggle('big', k >= 4);
+    clearTimeout(this.killTimer);
+    this.killTimer = window.setTimeout(() => el.classList.remove('show'), k >= 5 ? 2600 : 1800);
+  }
+  private killTimer = 0;
+
+  /** Tóm tắt cuối vòng: ai đặt / gỡ bom, tiền thưởng, chuỗi thua. */
+  roundSummary(html: string, dur = 5.5) {
+    const el = $('round-summary');
+    el.innerHTML = html;
+    el.classList.toggle('show', !!html);
+    clearTimeout(this.sumTimer);
+    if (html) this.sumTimer = window.setTimeout(() => el.classList.remove('show'), dur * 1000);
+  }
+  private sumTimer = 0;
+
+  /** Bảng sát thương trong vòng (hiện khi chết / cuối vòng); p = null để ẩn. */
+  damageReport(p: Character | null, chars: Character[], dur = 8) {
+    const el = $('dmgreport');
+    clearTimeout(this.dmgTimer);
+    if (!p) { el.classList.remove('show'); return; }
+    const rows = chars.filter((c) => c !== p && (p.dmgGiven.has(c.id) || p.dmgTaken.has(c.id))).map((c) => {
+      const g = p.dmgGiven.get(c.id), t = p.dmgTaken.get(c.id);
+      const cell = (x: { dmg: number; hits: number } | undefined, cls: string, label: string) =>
+        `<td class="${cls}">${x ? `${label} <b>${x.dmg}</b> <small>(${x.hits} phát)</small>` : '<small>—</small>'}</td>`;
+      return `<tr><td class="${c.team}${c.alive ? '' : ' dead'}">${c.isPlayer ? 'Bạn' : c.name}</td>${cell(g, 'given', 'Gây')}${cell(t, 'taken', 'Nhận')}</tr>`;
+    });
+    if (!rows.length) { el.classList.remove('show'); return; }
+    el.innerHTML = `<h4>SÁT THƯƠNG TRONG VÒNG</h4><table>${rows.join('')}</table>`;
+    el.classList.add('show');
+    this.dmgTimer = window.setTimeout(() => el.classList.remove('show'), dur * 1000);
+  }
+  private dmgTimer = 0;
 
   /** Bảng thống kê cuối trận. */
   statsTable(chars: Character[], match: Match, rounds: number) {

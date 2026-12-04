@@ -30,6 +30,10 @@ export class Audio3D {
     }
   }
 
+  /** Tạm dừng / về menu: ngắt hẳn mọi âm thanh đang chạy (nhạc, tiếng bíp bom, tiếng phố). */
+  pause() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
+  resume(): Promise<void> { this.ensure(); return this.ctx?.resume() ?? Promise.resolve(); }
+
   setVolume(v: number) {
     this.volume = v;
     if (this.ctx) this.master.gain.value = v;
@@ -56,10 +60,116 @@ export class Audio3D {
   private out(pos: Vector3 | null, refDist: number): AudioNode {
     if (!pos) return this.master;
     const p = this.panners[this.pannerIdx++ % this.panners.length];
-    const t = this.ctx!.currentTime;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
     p.refDistance = refDist;
     p.positionX.setValueAtTime(pos.x, t); p.positionY.setValueAtTime(pos.y, t); p.positionZ.setValueAtTime(pos.z, t);
+    // Bị tường / sàn che: tiếng bí (cắt âm cao) và nhỏ hơn
+    const occ = this.occluder(pos);
+    if (occ > 0.01) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 4200 - 3500 * occ;
+      const g = ctx.createGain();
+      g.gain.value = 1 - 0.5 * occ;
+      f.connect(g).connect(p);
+      return f;
+    }
     return p;
+  }
+
+  /** Mức bị che của một nguồn âm (0 = nghe trực tiếp, 1 = sau tường + khác tầng); game gán vào. */
+  occluder: (pos: Vector3) => number = () => 0;
+
+  // ───────────── Nhạc (tự soạn bằng bộ tổng hợp) ─────────────
+  musicOn = true;
+  private buyMusic: { timer: number; gain: GainNode } | null = null;
+
+  /** Nốt nhạc có bao âm êm (attack ngắn, tắt dần). */
+  private note(dest: AudioNode, t: number, freq: number, dur: number, gain: number, type: OscillatorType = 'triangle') {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  /** Nhạc cuối vòng: thắng (đi lên, trưởng), thua (đi xuống, thứ), MVP (đoạn kèn dài hơn). */
+  stinger(kind: 'win' | 'lose' | 'mvp') {
+    if (!this.ctx || !this.musicOn) return;
+    const t = this.ctx.currentTime + 0.05, m = this.master;
+    const seq: [number, number, number][] = kind === 'win'
+      ? [[0, 523.3, 0.25], [0.12, 659.3, 0.25], [0.24, 784, 0.3], [0.38, 1046.5, 0.7]]
+      : kind === 'lose'
+        ? [[0, 440, 0.35], [0.2, 392, 0.35], [0.4, 349.2, 0.4], [0.62, 261.6, 0.9]]
+        : [[0, 392, 0.2], [0.14, 523.3, 0.2], [0.28, 659.3, 0.2], [0.42, 784, 0.35], [0.7, 659.3, 0.18], [0.84, 784, 0.18], [0.98, 1046.5, 0.9], [0.98, 784, 0.9], [0.98, 659.3, 0.9]];
+    for (const [dt, f, d] of seq) {
+      this.note(m, t + dt, f, d, kind === 'lose' ? 0.07 : 0.09, 'triangle');
+      this.note(m, t + dt, f * 2, d * 0.6, 0.02, 'sine');
+    }
+    // Bè trầm
+    const root = kind === 'lose' ? 87.3 : 130.8;
+    this.note(m, t, root, kind === 'mvp' ? 1.9 : 1.1, 0.12, 'sine');
+    if (kind !== 'lose') this.note(m, t + (kind === 'mvp' ? 0.98 : 0.38), root * 1.5, 0.9, 0.08, 'sine');
+  }
+
+  /** Nhạc lúc mua đồ: nhịp trống trầm + bè đệm hồi hộp, lặp tới khi vào trận. */
+  startBuyMusic() {
+    this.stopBuyMusic();
+    if (!this.ctx || !this.musicOn || this.ctx.state !== 'running') return;
+    const ctx = this.ctx;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    gain.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + 1.5);
+    gain.connect(this.master);
+    const bass = [73.4, 73.4, 82.4, 65.4];
+    let step = 0;
+    const beat = 0.5;
+    const tick = () => {
+      if (!this.buyMusic) return;
+      // Âm thanh đang bị ngắt (tạm dừng): không xếp nốt, tránh dồn cục khi bật lại
+      if (ctx.state !== 'running') { this.buyMusic.timer = window.setTimeout(tick, 250); return; }
+      const t = ctx.currentTime + 0.05;
+      for (let i = 0; i < 4; i++) {
+        const tt = t + i * beat;
+        this.note(gain, tt, bass[(step >> 2) % bass.length], 0.42, 0.18, 'sine');      // trống trầm
+        this.noiseBurst(gain, tt + beat / 2, 0.04, 7000, 2, 0.05);                       // tiếng hi-hat
+        if (i === 0) this.note(gain, tt, bass[(step >> 2) % bass.length] * 4, beat * 3.8, 0.025, 'sawtooth'); // bè đệm
+        step++;
+      }
+      this.buyMusic.timer = window.setTimeout(tick, beat * 4 * 1000);
+    };
+    this.buyMusic = { timer: 0, gain };
+    tick();
+  }
+
+  stopBuyMusic() {
+    if (!this.buyMusic) return;
+    clearTimeout(this.buyMusic.timer);
+    const g = this.buyMusic.gain;
+    if (this.ctx) {
+      g.gain.cancelScheduledValues(this.ctx.currentTime);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), this.ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.6);
+      setTimeout(() => g.disconnect(), 800);
+    }
+    this.buyMusic = null;
+  }
+
+  /** Tiếp đất sau khi nhảy / rơi: tiếng "bịch" (loud 0..1). */
+  land(pos: Vector3 | null, loud: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const d = this.out(pos, 2.5);
+    this.tone(d, t, 0.1, 95, 50, 0.45 * loud, 'sine');
+    this.noiseBurst(d, t, 0.08, 500, 1.2, 0.5 * loud, 'lowpass');
+    this.noiseBurst(d, t + 0.02, 0.05, 1600, 2, 0.2 * loud);
   }
 
   private noiseBurst(dest: AudioNode, t: number, dur: number, freq: number, q: number, gain: number, type: BiquadFilterType = 'bandpass') {
@@ -181,6 +291,98 @@ export class Audio3D {
     const t = this.ctx.currentTime;
     this.tone(this.master, t, 0.08, 1500, 1500, 0.15, 'triangle');
     this.tone(this.master, t + 0.07, 0.12, 2000, 2000, 0.15, 'triangle');
+  }
+
+  /**
+   * Tiếng mua đồ kiểu game bắn súng chiến thuật: súng = tiếng lên khóa nòng "cạch-cạch",
+   * giáp = tiếng khóa dán sột soạt, lựu đạn = kim loại leng keng, bộ gỡ bom = 2 tiếng tách.
+   */
+  buySound(kind: 'gun' | 'pistol' | 'gear' | 'grenade' | 'kit') {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const m = this.master;
+    if (kind === 'gun' || kind === 'pistol') {
+      const big = kind === 'gun';
+      // Cú đặt súng (trầm) + 2 tiếng kim loại: kéo khóa nòng về rồi thả
+      this.tone(m, t, 0.09, big ? 150 : 190, 60, big ? 0.45 : 0.3, 'sine');
+      this.noiseBurst(m, t, 0.05, big ? 1800 : 2400, 3, 0.45);
+      this.noiseBurst(m, t + 0.11, 0.035, big ? 3200 : 3800, 5, 0.5);
+      this.tone(m, t + 0.11, 0.05, big ? 2100 : 2600, big ? 1700 : 2200, 0.08, 'square');
+      this.noiseBurst(m, t + 0.2, 0.06, big ? 2600 : 3000, 4, 0.55);
+      this.tone(m, t + 0.2, 0.06, 110, 60, 0.25, 'sine');
+    } else if (kind === 'gear') {
+      // Khóa dán áo giáp: nhiều tiếng xoạt ngắn liên tiếp + tiếng vải
+      for (let i = 0; i < 7; i++) this.noiseBurst(m, t + i * 0.028, 0.03, 2500 + Math.random() * 2500, 1.2, 0.28);
+      this.noiseBurst(m, t + 0.22, 0.12, 900, 0.8, 0.25, 'lowpass');
+      this.tone(m, t + 0.22, 0.08, 120, 70, 0.25, 'sine');
+    } else if (kind === 'grenade') {
+      this.tone(m, t, 0.18, 2650, 2600, 0.12, 'triangle');
+      this.tone(m, t, 0.14, 3980, 3950, 0.07, 'triangle');
+      this.noiseBurst(m, t, 0.03, 5000, 3, 0.3);
+      this.tone(m, t + 0.09, 0.15, 3100, 3050, 0.08, 'triangle');
+      this.noiseBurst(m, t + 0.09, 0.03, 6000, 3, 0.2);
+    } else {
+      this.noiseBurst(m, t, 0.03, 3500, 4, 0.4);
+      this.noiseBurst(m, t + 0.08, 0.03, 4200, 4, 0.4);
+      this.tone(m, t, 0.06, 140, 80, 0.2, 'sine');
+    }
+  }
+
+  /** Không mua được (thiếu tiền, hết lượt…): 2 tiếng bíp trầm. */
+  buyDenied() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(this.master, t, 0.07, 200, 200, 0.12, 'square');
+    this.tone(this.master, t + 0.1, 0.1, 160, 160, 0.12, 'square');
+  }
+
+  /** Dao chạm tường: tiếng kim loại cào "xoẹt" + cộc. */
+  knifeWall(pos: Vector3 | null, metal: boolean) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const d = this.out(pos, 2);
+    this.noiseBurst(d, t, 0.05, 900, 1.5, 0.45);
+    this.noiseBurst(d, t, 0.16, 5200, 2, 0.25);
+    this.tone(d, t, 0.12, metal ? 3100 : 2400, metal ? 2900 : 2200, metal ? 0.1 : 0.05, 'triangle');
+  }
+
+  /** Tiếng hạ gục: hợp âm ngắn, mỗi mạng cao thêm một bậc; trúng đầu thêm tiếng "keng". */
+  killSound(n: number, head: boolean) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const base = 520 * Math.pow(2, (Math.min(5, n) - 1) * 2 / 12);
+    this.tone(this.master, t, 0.09, base * 0.5, base * 0.5, 0.22, 'sine');
+    this.tone(this.master, t, 0.25, base, base, 0.12, 'triangle');
+    this.tone(this.master, t + 0.06, 0.32, base * 1.5, base * 1.5, 0.1, 'triangle');
+    if (n >= 3) this.tone(this.master, t + 0.12, 0.4, base * 2, base * 2, 0.08, 'triangle');
+    if (head) this.tone(this.master, t, 0.3, 3800, 3600, 0.06, 'sine');
+  }
+
+  /** Rút chốt lựu: tiếng kim loại "tách" + "ting". */
+  pinPull() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t + 0.1, 0.03, 4500, 4, 0.35);
+    this.tone(this.master, t + 0.12, 0.22, 3400, 3300, 0.07, 'triangle');
+    this.tone(this.master, t + 0.12, 0.16, 5100, 5000, 0.035, 'triangle');
+  }
+
+  /** Tiếng vung tay ném (gió vụt). */
+  whoosh() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 0.18, 900, 0.7, 0.3);
+    this.noiseBurst(this.master, t + 0.05, 0.14, 1600, 0.9, 0.2);
+  }
+
+  /** Bom rơi chạm đất: tiếng bịch trầm + nhựa lạch cạch. */
+  bombLand(pos: Vector3 | null, loud = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const d = this.out(pos, 3);
+    this.tone(d, t, 0.12, 120, 55, 0.5 * loud, 'sine');
+    this.noiseBurst(d, t, 0.06, 700, 1.5, 0.45 * loud);
+    this.noiseBurst(d, t + 0.07, 0.04, 2200, 3, 0.25 * loud);
   }
 
   footstep(pos: Vector3 | null, loud: number) {

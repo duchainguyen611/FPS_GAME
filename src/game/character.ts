@@ -52,6 +52,13 @@ export class Character {
   roleName = '';
   wantCrouch = false;
   walking = false;
+  /** Bị bắn trúng thì khựng lại: phần tốc độ bị mất (0..1), hồi dần trong ~0,4 giây. */
+  tag = 0;
+  /** Vừa tiếp đất: tốc độ rơi lúc chạm (m/s), game đọc rồi đặt lại 0. */
+  landImpact = 0;
+  /** Bảng sát thương trong vòng: đã gây cho / đã nhận từ từng người (theo id). */
+  dmgGiven = new Map<number, { dmg: number; hits: number }>();
+  dmgTaken = new Map<number, { dmg: number; hits: number }>();
   slots: Partial<Record<Slot, WeaponState>> = {};
   current: Slot = 'secondary';
   lastSlot: Slot = 'knife';
@@ -91,6 +98,8 @@ export class Character {
   headshots = 0;
   mvps = 0;
   roundKills = 0;
+  /** Tiền lúc vào vòng (trước khi mua): đội địch chỉ thấy được con số này. */
+  roundStartMoney = 0;
   damageThisRound = new Map<number, number>();
   footTimer = 0;
   deathTime = 0;
@@ -115,7 +124,7 @@ export class Character {
     if (this.scope > 0 && d.scope) s *= d.scope.speedMul;
     if (this.walking) s *= 0.52;
     if (this.crouchAmt > 0.5) s *= 0.34;
-    return s;
+    return s * (1 - this.tag);
   }
 
   isReloading(time: number) { return time < this.reloadEnd; }
@@ -158,6 +167,11 @@ export class Character {
     this.action = null;
     this.damageThisRound.clear();
     this.roundKills = 0;
+    this.roundStartMoney = this.money;
+    this.tag = 0;
+    this.landImpact = 0;
+    this.dmgGiven.clear();
+    this.dmgTaken.clear();
     delete this.slots.bomb;
     if (!keep) {
       this.armor = 0;
@@ -273,6 +287,7 @@ export class Character {
   /** Di chuyển kiểu CS: ma sát + gia tốc. wish là vector hướng muốn đi (độ dài 0..1). */
   move(wishX: number, wishZ: number, jump: boolean, dt: number, boxes: AABB[]) {
     if (this.action) { wishX = 0; wishZ = 0; jump = false; }
+    this.tag = Math.max(0, this.tag - dt * 1.8);
     // Ngồi
     const targetCrouch = this.wantCrouch ? 1 : 0;
     if (targetCrouch < this.crouchAmt) {
@@ -309,7 +324,9 @@ export class Character {
       if (sp > mx) { this.vel.x *= mx / sp; this.vel.z *= mx / sp; }
     }
     this.vel.y -= GRAVITY * dt;
+    const wasGround = this.onGround, fall = -this.vel.y;
     this.onGround = moveCharacter(boxes, this.pos, this.vel, dt, RADIUS, this.height(), this.onGround);
+    if (!wasGround && this.onGround && fall > 3) this.landImpact = fall;
   }
 
   private accelerate(dx: number, dz: number, wishSpeed: number, accel: number, dt: number) {

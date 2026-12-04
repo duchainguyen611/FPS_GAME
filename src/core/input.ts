@@ -16,6 +16,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (['Tab', 'Space', 'ControlLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code) && this.locked) e.preventDefault();
       if (e.code === 'Escape' && this.locked) document.exitPointerLock();
+      if (e.code === 'F1' || e.code === 'F2') e.preventDefault(); // mua nhanh, không mở trợ giúp / đổi tên
       if (this.locked && (e.ctrlKey || e.metaKey) && e.code !== 'ControlLeft') e.preventDefault();
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
@@ -54,6 +55,18 @@ export class Input {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
       await (navigator as any).keyboard?.lock?.();
     } catch { /* trình duyệt không hỗ trợ */ }
+  }
+
+  /** F11: bật/tắt toàn màn hình. */
+  async toggleFullscreen() {
+    if (document.fullscreenElement) {
+      try {
+        (navigator as any).keyboard?.unlock?.();
+        await document.exitFullscreen();
+      } catch { /* bỏ qua */ }
+    } else {
+      await this.enterFullscreen();
+    }
   }
 
   /** Khóa chuột, ưu tiên chuyển động thô (không tăng tốc chuột của Windows, mượt hơn). */
