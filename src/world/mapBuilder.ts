@@ -23,17 +23,70 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 }
 
-/** Mặt tiền nhà ống: 1 ô = 4 m ngang × 3 m cao (1 tầng). */
+/** Mặt tiền nhà ống: 1 ô = 4 m ngang × 3 m cao (1 tầng). Vẽ ở 512×384 cho cận cảnh sắc nét. */
+function facadeDraw(g: CanvasRenderingContext2D, rough: boolean) {
+  const S = 4;
+  g.save();
+  g.scale(S, S);
+  // Vữa trát: nền + vệt loang nhẹ (màu tường lấy từ vật liệu, ảnh chỉ là độ sáng)
+  g.fillStyle = rough ? '#e0e0e0' : '#ffffff'; g.fillRect(0, 0, 128, 96);
+  if (!rough) {
+    for (let i = 0; i < 260; i++) {
+      const x = hash(i, 1) * 128, y = hash(i, 2) * 96, r = 1 + hash(i, 3) * 6;
+      g.fillStyle = `rgba(${hash(i, 4) < 0.5 ? '120,110,95' : '255,255,255'},${0.03 + hash(i, 5) * 0.05})`;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // Gờ sàn giữa các tầng
+  g.fillStyle = rough ? '#d0d0d0' : '#dcdcdc'; g.fillRect(0, 86, 128, 10);
+  g.fillStyle = rough ? '#d0d0d0' : '#c4c4c4'; g.fillRect(0, 86, 128, 1.2);
+  g.fillStyle = rough ? '#d0d0d0' : '#f4f4f4'; g.fillRect(0, 95, 128, 1);
+  // Bóng đổ dưới bậu cửa và quanh khung (giả chiều sâu)
+  if (!rough) { g.fillStyle = 'rgba(60,50,40,0.25)'; g.fillRect(28, 20, 72, 50); }
+  // Khung cửa sổ
+  g.fillStyle = rough ? '#a0a0a0' : '#5a4636'; g.fillRect(30, 22, 68, 46);
+  // Kính: phản chiếu bầu trời (trên sáng xanh, dưới tối ấm) — nhẵn bóng trong roughness map
+  for (const x0 of [34, 66]) {
+    if (rough) { g.fillStyle = '#1c1c1c'; g.fillRect(x0, 26, 28, 38); continue; }
+    const gr = g.createLinearGradient(x0, 26, x0 + 10, 64);
+    gr.addColorStop(0, '#9fb4c4'); gr.addColorStop(0.45, '#56697a'); gr.addColorStop(1, '#2a2f36');
+    g.fillStyle = gr; g.fillRect(x0, 26, 28, 38);
+    // Vệt phản chiếu chéo
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.beginPath(); g.moveTo(x0 + 4, 26); g.lineTo(x0 + 12, 26); g.lineTo(x0 + 2, 50); g.lineTo(x0, 50); g.lineTo(x0, 34); g.fill();
+    // Song cửa
+    g.fillStyle = '#4a3a2c'; g.fillRect(x0 + 13, 26, 1.5, 38); g.fillRect(x0, 44, 28, 1.5);
+  }
+  // Bậu cửa
+  g.fillStyle = rough ? '#c8c8c8' : '#eeeeee'; g.fillRect(27, 66, 74, 3);
+  if (!rough) { g.fillStyle = 'rgba(40,30,20,0.35)'; g.fillRect(27, 69, 74, 1.5); }
+  // Lan can ban công sắt
+  g.fillStyle = rough ? '#707070' : '#262a2e';
+  for (let x = 28; x <= 100; x += 4) g.fillRect(x, 68, 1.2, 14);
+  g.fillRect(26, 67, 76, 2.2); g.fillRect(26, 80, 76, 1.6);
+  // Vệt ố dưới bậu cửa
+  if (!rough) {
+    for (let i = 0; i < 6; i++) {
+      const x = 30 + hash(i, 9) * 68;
+      const gr = g.createLinearGradient(0, 82, 0, 82 + 4 + hash(i, 8) * 8);
+      gr.addColorStop(0, 'rgba(70,60,45,0.22)'); gr.addColorStop(1, 'rgba(70,60,45,0)');
+      g.fillStyle = gr; g.fillRect(x, 82, 1 + hash(i, 7) * 2, 12);
+    }
+  }
+  g.restore();
+}
 function facadeTexture() {
-  const t = canvasTex(128, 96, (g) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 96);
-    g.fillStyle = '#e6e6e6'; g.fillRect(0, 88, 128, 8);
-    g.fillStyle = '#3d4650'; g.fillRect(30, 22, 68, 46);
-    g.fillStyle = '#5d6a75'; g.fillRect(34, 26, 28, 38); g.fillRect(66, 26, 28, 38);
-    g.fillStyle = '#2a2f36'; for (let x = 28; x <= 100; x += 8) g.fillRect(x, 68, 2, 14);
-    g.fillRect(26, 66, 76, 3); g.fillRect(26, 80, 76, 2);
-  });
+  const t = canvasTex(512, 384, (g) => facadeDraw(g, false));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function facadeRoughness() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 384;
+  facadeDraw(c.getContext('2d')!, true);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -185,9 +238,12 @@ function boxGeoWorldUV(w: number, h: number, d: number, uScale: number, vScale: 
 
 /** Vật liệu theo màu dùng chung → gộp được thành ít lệnh vẽ. */
 const lamCache = new Map<number, THREE.MeshLambertMaterial>();
-function lam(color: number) {
+function lam(color: number, roughness?: number, metalness?: number) {
   let m = lamCache.get(color);
   if (!m) { m = new THREE.MeshLambertMaterial({ color }); lamCache.set(color, m); }
+  // Thông số PBR dùng khi nâng vật liệu (sơn xe bóng, kính nhẵn)
+  if (roughness !== undefined) m.userData.roughness = roughness;
+  if (metalness !== undefined) m.userData.metalness = metalness;
   return m;
 }
 
@@ -208,7 +264,13 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   const crateTex = crateTexture();
   const crateMat = new THREE.MeshLambertMaterial({ map: crateTex });
   const plankMat = new THREE.MeshLambertMaterial({ map: plankTexture() });
-  const wallMats = WALL_COLORS.map((color) => new THREE.MeshLambertMaterial({ color, map: facade, vertexColors: true }));
+  const facadeRough = facadeRoughness();
+  const wallMats = WALL_COLORS.map((color) => {
+    const m = new THREE.MeshLambertMaterial({ color, map: facade, vertexColors: true });
+    // Khi đổi sang PBR: kính nhẵn bóng, vữa nhám (đọc kênh G của roughness map)
+    m.userData.roughness = 1; m.userData.roughnessMap = facadeRough;
+    return m;
+  });
   /** Tường tối dần xuống chân (ánh sáng nướng sẵn theo độ cao). */
   const shadeByHeight = (geo: THREE.BufferGeometry, h: number) => {
     const pos = geo.attributes.position;
@@ -247,11 +309,11 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
       const col = colors[Math.floor(hash(b.minX, b.maxZ) * colors.length)];
       const along = d > w; // xe đỗ dọc theo Z
       const bodyH = h * 0.55;
-      const body = add(new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, d), lam(col)));
+      const body = add(new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, d), lam(col, 0.32, 0.35)));
       body.position.set(center.x, 0.25 + bodyH / 2, center.z);
-      const cab = add(new THREE.Mesh(new THREE.BoxGeometry(along ? w * 0.9 : w * 0.55, h - bodyH - 0.25, along ? d * 0.55 : d * 0.9), lam(0x3a4652)));
+      const cab = add(new THREE.Mesh(new THREE.BoxGeometry(along ? w * 0.9 : w * 0.55, h - bodyH - 0.25, along ? d * 0.55 : d * 0.9), lam(0x3a4652, 0.08, 0.2)));
       cab.position.set(center.x, 0.25 + bodyH + (h - bodyH - 0.25) / 2, center.z);
-      const wheelMat = lam(0x1a1a1a);
+      const wheelMat = lam(0x1a1a1a, 0.85);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         const wh = add(new THREE.Mesh(new THREE.BoxGeometry(along ? 0.2 : 0.6, 0.5, along ? 0.6 : 0.2), wheelMat));
         wh.position.set(center.x + sx * (w / 2 - (along ? 0.05 : 0.6)), 0.25, center.z + sz * (d / 2 - (along ? 0.6 : 0.05)));
@@ -371,7 +433,7 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   }))!;
   const acGeo = vcGeo(acParts), potGeo = vcGeo(potParts), foamGeo = vcGeo(foamParts), lampGeo = vcGeo(lampParts);
   const glowPts: number[] = [];
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2a0).multiplyScalar(3) }); // HDR: bloom bắt sáng
   const bulbGeo = new THREE.BoxGeometry(0.2, 0.06, 0.16);
   const nearBox = (x: number, z: number, r: number) => map.boxes.some((b) => b.kind !== 'wall' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r);
   const inSite = (x: number, z: number) => (['A', 'B'] as const).some((s) => Math.hypot(map.siteCenters[s].x - x, map.siteCenters[s].z - z) < 6);

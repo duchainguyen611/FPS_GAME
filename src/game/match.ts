@@ -4,8 +4,11 @@ export type Phase = 'freeze' | 'live' | 'end' | 'over';
 export type RoundReason = 'elimination' | 'time' | 'bomb' | 'defuse';
 
 export const RULES = {
-  roundsToWin: 7,
-  halfRounds: 6,
+  roundsToWin: 13,
+  halfRounds: 12,
+  /** Hiệp phụ (khi hòa 12–12): hai đội đổi phe sau mỗi vòng, phải thắng cách 2 vòng. */
+  otHalfRounds: 1,
+  otMoney: 10000,
   freezeTime: 15,     // thời gian mua đồ đứng yên
   buyTime: 20,        // còn được mua thêm bao lâu sau khi vào vòng
   roundTime: 115,     // 1:55
@@ -43,12 +46,28 @@ export class Match {
   /** Vòng súng lục: vòng đầu mỗi hiệp. */
   get pistolRound() { return this.round === 1 || this.round === RULES.halfRounds + 1; }
 
+  /** Đang đá hiệp phụ (sau vòng 24 khi hòa 12–12). */
+  get overtime() { return this.round > RULES.halfRounds * 2; }
+
+  /** Tỉ số a (đội mình) – b (đối thủ) đã đủ thắng trận chưa. */
+  static wins(a: number, b: number) {
+    const R = RULES.roundsToWin;
+    // Giờ chính: 13 vòng khi đối thủ chưa tới 12. Hòa 12–12 → hiệp phụ: cần ≥ 14 và hơn 2 vòng.
+    return (a >= R && b <= R - 2) || (a >= R + 1 && a - b >= 2);
+  }
+
+  /** Thắng thêm 1 vòng nữa là đội này thắng trận. */
+  isMatchPoint(team: Team) {
+    const other: Team = team === 'blue' ? 'orange' : 'blue';
+    return Match.wins(this.score[team] + 1, this.score[other]);
+  }
+
   /** Còn trong thời gian mua đồ không. */
   get canBuy() { return this.phase === 'freeze' || (this.phase === 'live' && this.roundElapsed < RULES.buyTime); }
 
   /**
    * Tiến đồng hồ. alive = số người còn sống của mỗi đội.
-   * Trả về sự kiện: 'live', 'roundEnd', 'nextRound', 'sidesSwitched', 'matchOver'.
+   * Trả về sự kiện: 'live', 'roundEnd', 'nextRound', 'sidesSwitched', 'overtime', 'matchOver'.
    */
   tick(dt: number, alive: Record<Team, number>): string[] {
     const ev: string[] = [];
@@ -73,7 +92,12 @@ export class Match {
     } else if (this.phase === 'end' && this.timeLeft <= 0) {
       if (this.matchWinner) { this.phase = 'over'; ev.push('matchOver'); }
       else {
-        if (this.round === RULES.halfRounds) {
+        const H = RULES.halfRounds, ot = this.round - H * 2;
+        if (ot === 0) {
+          // Hết 24 vòng hòa 12–12 → vào hiệp phụ (giữ phe, tiền đặt lại)
+          this.lossStreak = { blue: 0, orange: 0 };
+          ev.push('overtime');
+        } else if (this.round === H || (ot > 0 && ot % RULES.otHalfRounds === 0)) {
           this.sideOf = { blue: this.sideOf.orange, orange: this.sideOf.blue };
           this.lossStreak = { blue: 0, orange: 0 };
           ev.push('sidesSwitched');
@@ -114,7 +138,7 @@ export class Match {
     this.history.push(this.lastRound);
     this.phase = 'end';
     this.timeLeft = RULES.endTime;
-    if (this.score[winner] >= RULES.roundsToWin) this.matchWinner = winner;
+    if (Match.wins(this.score[winner], this.score[loser])) this.matchWinner = winner;
     ev.push('roundEnd');
   }
 }

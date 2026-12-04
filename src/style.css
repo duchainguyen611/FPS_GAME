@@ -62,6 +62,17 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 #radio { position: absolute; top: 240px; left: 12px; width: 300px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .rd { background: rgba(0,0,0,0.5); border-left: 3px solid #6c9dff; padding: 3px 8px; font-size: 13px; color: #e8e8e8; animation: rdIn 0.2s ease-out; }
 .rd b { color: #9cc0ff; font-weight: 600; }
+.rd.me { border-left-color: #ffd27a; }
+.rd.me b { color: #ffd27a; }
+#pings { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ping { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; margin: -11px 0 0 -40px; width: 80px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.ping i { width: 16px; height: 16px; transform: rotate(45deg); border: 2px solid #fff; background: rgba(255,210,122,0.85); box-shadow: 0 0 8px rgba(255,210,122,0.9); animation: pingPop 0.35s ease-out; }
+.ping span { margin-top: 4px; color: #ffd27a; white-space: nowrap; }
+.ping em { font-style: normal; color: #ddd; font-size: 11px; }
+.ping.enemy i { background: rgba(255,60,50,0.9); box-shadow: 0 0 10px rgba(255,60,50,0.95); }
+.ping.enemy span { color: #ff6a5a; }
+.ping.edge span { display: none; }
+@keyframes pingPop { from { transform: rotate(45deg) scale(2.4); opacity: 0; } to { transform: rotate(45deg) scale(1); opacity: 1; } }
 @keyframes rdIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 #killfeed { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .kf { background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 4px; font-size: 14px; white-space: nowrap; }
@@ -121,17 +132,18 @@ tr.sep td { height: 8px; }
 #buy-hint { position: absolute; left: 20px; bottom: 70px; font-size: 14px; color: #ffd27a; }
 .portrait.bomb::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ff2b2b; box-shadow: 0 0 4px #f00; }
 
-#buymenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, 94vw); background: rgba(12,12,14,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px 18px 12px; z-index: 5; pointer-events: auto; cursor: default; text-shadow: none; }
+#buymenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1280px, 97vw); max-height: 94vh; overflow-y: auto; background: rgba(12,12,14,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 16px 18px 12px; z-index: 5; pointer-events: auto; cursor: default; text-shadow: none; }
 .bm-head { display: flex; gap: 24px; align-items: baseline; margin-bottom: 12px; }
 .bm-head b { font-size: 20px; letter-spacing: 3px; color: #ffb347; }
 #bm-money { font-size: 20px; font-weight: 800; color: #7dff8a; }
 #bm-time { color: #aaa; font-size: 13px; margin-left: auto; }
-.bm-cols { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.bm-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .bm-col h3 { font-size: 12px; text-transform: uppercase; color: #999; letter-spacing: 1px; margin-bottom: 6px; font-weight: 600; }
-.bm-item { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 8px 10px; background: #23242a; border: 1px solid #34353c; border-radius: 6px; color: #eee; font-family: inherit; font-size: 14px; cursor: pointer; }
+.bm-item { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 6px 8px; background: #23242a; border: 1px solid #34353c; border-radius: 6px; color: #eee; font-family: inherit; font-size: 13px; cursor: pointer; }
 .bm-item .pr { float: right; color: #7dff8a; font-weight: 700; }
 .bm-item.no { opacity: 0.35; }
 .bm-item.own { border-color: #ff9d3b; }
+.bm-item.sell .pr { color: #ffb347; }
 .bm-item.hover, .bm-item:hover { background: #33343c; border-color: #ff9d3b; }
 .bm-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; color: #aaa; }
 #bm-rebuy { padding: 8px 14px; background: #2f3a2a; color: #dfffd0; border: 1px solid #4a6a3a; border-radius: 6px; cursor: pointer; font-family: inherit; }

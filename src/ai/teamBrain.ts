@@ -45,6 +45,7 @@ export class TeamBrain {
   private followDecided = false;
   private lastPlanCheck = 0;
   rotatedTo: SiteId | null = null;
+  private rotatedAt = 0;
   private rushed = false;
   private planted = false;
   private saving = false;
@@ -59,10 +60,16 @@ export class TeamBrain {
   advantage = 0;
   private nadeCooldown = 0;
   private midRotated = false;
+  /** Phòng thủ: số lần phe địch đánh vào mỗi khu ở các vòng trước (để đoán và dồn người). */
+  private enemyHits: Record<SiteId, number> = { A: 0, B: 0 };
+  /** Khu địch đánh vào trong vòng này (ghi lại cuối vòng). */
+  private hitSite: SiteId | null = null;
+  private antiExecCd = 0;
+  private delayCd = 0;
   private lastSay = new Map<string, number>();
   private lastSpot = new Map<string, number>();
   /** Bot nói qua bộ đàm (chỉ hiện với đội của người chơi). */
-  onSay: (c: Character, text: string) => void = () => {};
+  onSay: (c: Character, text: string, pingAt?: Vector3) => void = () => {};
 
   constructor(public team: Team, private map: MapData) {}
 
@@ -80,7 +87,7 @@ export class TeamBrain {
     const now = performance.now();
     if (now - (this.lastSpot.get(name) ?? -1e9) < 5000) return;
     this.lastSpot.set(name, now);
-    this.onSay(c, `Địch ở ${name}!`);
+    this.onSay(c, `Địch ở ${name}!`, e.pos);
   }
 
   placeName(x: number, z: number): string {
@@ -124,10 +131,12 @@ export class TeamBrain {
     this.executeAt = null;
     this.goAt = null;
     this.retakeGoAt = null;
-    this.fellBack = { A: false, B: false };
     this.advantage = 0;
     this.nadeCooldown = 0;
     this.midRotated = false;
+    this.hitSite = null;
+    this.antiExecCd = 0;
+    this.delayCd = 0;
     this.assignRoles(bots, side);
     if (side === 'attack') {
       // Khu nào vòng trước thành công thì hay được chọn lại
@@ -137,8 +146,16 @@ export class TeamBrain {
       this.fakeSwitchAt = rand(18, 28);
       this.assignAttack(bots, player);
     } else {
-      const order: (SiteId | 'mid')[] = ['A', 'B', 'A', 'B', 'mid'];
+      // Đọc thói quen địch: khu nào bị đánh nhiều gấp đôi khu kia → dồn 3 người về đó (thỉnh thoảng
+      // vẫn chia đều để địch không đoán được)
+      const { A: hA, B: hB } = this.enemyHits;
+      let stack: SiteId | null = null;
+      if (hA + hB >= 3 && Math.random() < 0.7) stack = hA >= hB * 2 ? 'A' : hB >= hA * 2 ? 'B' : null;
+      const order: (SiteId | 'mid')[] = stack
+        ? [stack, stack === 'A' ? 'B' : 'A', stack, 'mid', stack]
+        : ['A', 'B', 'A', 'B', 'mid'];
       const slots = order.slice(0, bots.length);
+      if (stack && bots[0]) this.say(bots[0].c, `Họ hay đánh ${stack}, dồn người giữ ${stack}!`);
       // Bắn tỉa giữ B (khu đánh xa), các vai còn lại chia đều
       const ordered = [...bots].sort((a, b) => (b.role === 'sniper' ? 1 : 0) - (a.role === 'sniper' ? 1 : 0));
       if (ordered[0]?.role === 'sniper' && slots.includes('B')) { slots.splice(slots.indexOf('B'), 1); slots.unshift('B'); }
@@ -154,66 +171,156 @@ export class TeamBrain {
     }
   }
 
+  /** Điểm tập kết của phe Tấn công ngay trước một khu (điểm cuối mỗi đường vào). */
+  private stagings(s: SiteId): P[] {
+    return this.map.routes[s].map((r) => r[r.length - 1]);
+  }
+
+  /** Chọn người ném: còn loại lựu cần, không đang đấu súng / bận ném, đứng trong tầm ném. */
+  private thrower(cands: Bot[], types: GrenadeId[], target: P, maxD = 38): { b: Bot; type: GrenadeId } | null {
+    const list = cands.filter((b) => b.c.alive && b.state !== 'engage' && !b.busyThrowing)
+      .map((b) => ({ b, d: Math.hypot(b.c.pos.x - target.x, b.c.pos.z - target.z) }))
+      .filter((x) => x.d < maxD && x.d > 6)
+      .sort((a, b) => a.d - b.d);
+    for (const { b } of list) {
+      const type = types.find((g) => b.hasNade(g));
+      if (type) return { b, type };
+    }
+    return null;
+  }
+
   // ───────────────────────── Mua đồ ─────────────────────────
 
   /**
-   * Mua đồ theo tiền cả đội: đa số đủ tiền súng trường thì mua hết,
-   * không thì cả đội cùng tiết kiệm (hoặc mua liều khi thua liên tiếp / sắp thua trận).
+   * Mua đồ theo tiền cả đội:
+   * - Đa số đủ tiền súng trường → cả đội mua đủ; ai giàu thì mua súng giúp đồng đội nghèo.
+   * - Không đủ → cả đội tiết kiệm (hoặc mua liều khi thua liên tiếp / sắp thua trận).
+   * - Người còn sống từ vòng trước giữ nguyên súng tốt, chỉ mua những thứ còn thiếu
+   *   (vá giáp, mũ, lựu còn thiếu theo vai, bộ gỡ bom) — không mua lại súng.
+   * - Luôn chừa tiền mua giáp trước khi chọn súng.
    */
-  buyRound(bots: Bot[], match: Match, buy: (c: Character, id: BuyId) => boolean) {
+  buyRound(bots: Bot[], match: Match, buy: (c: Character, id: BuyId, payer?: Character) => boolean) {
     const side = this.side;
     const members = bots.map((b) => b.c);
     if (!members.length) return;
     const rifle: BuyId = side === 'attack' ? 'daiBang' : 'kimUng';
-    const fullCost = WEAPONS[rifle].price + 1000;
+    const riflePrice = WEAPONS[rifle as 'daiBang'].price;
+    const fullCost = riflePrice + 1000;
+    const price = (id: BuyId) => WEAPONS[id as keyof typeof WEAPONS].price;
+    /** Chọn ngẫu nhiên theo trọng số trong các món mua được mà vẫn còn lại `keep` tiền. */
+    const choose = (c: Character, opts: [BuyId, number][], keep = 0): boolean => {
+      const ok = opts.filter(([id]) => c.money - keep >= price(id));
+      let r = Math.random() * ok.reduce((s, [, w]) => s + w, 0);
+      for (const [id, w] of ok) { if ((r -= w) <= 0) return buy(c, id); }
+      return false;
+    };
+    const rifles: [BuyId, number][] = side === 'attack'
+      ? [['daiBang', 6], ['chimCat', 1], ['soiXam', 1]]
+      : [['kimUng', 6], ['haiAu', 1], ['caoLua', 1]];
+    const cheapRifles: [BuyId, number][] = side === 'attack' ? [['soiXam', 1]] : [['caoLua', 1]];
+    const mids: [BuyId, number][] = [
+      ['chimSe', 3], ['buaTa', 1], ['chuotChui', 1], ['cuMeo', 1], ['baoTo', 0.5], ['teGiac', 0.3],
+      ...(side === 'attack' ? [['ongBap', 3], ['riuChien', 1]] as [BuyId, number][] : [['canhCam', 3], ['tamSet', 1]] as [BuyId, number][]),
+    ];
+    const pistols: [BuyId, number][] = [['hoMang', 3], ['chichChoe', 2], ['tacKe', 1], side === 'attack' ? ['boCap', 1] : ['chuonChuon', 1]];
+    const hasGood = (c: Character) => !!c.slots.primary && c.slots.primary.def.price >= 2000;
+    /** Tiền cần chừa để có giáp đầy (0 nếu giáp còn nguyên). */
+    const armorNeed = (c: Character) => (c.armor >= 100 ? 0 : 650);
+    /** Giáp: đã có mũ thì chỉ vá giáp; chưa có mũ thì mua cả bộ nếu đủ tiền, không thì giáp thường. */
+    const armor = (c: Character, helmet = true) => {
+      if (c.armor >= 100 && (c.helmet || !helmet)) return;
+      if (c.helmet || !helmet) { buy(c, 'vest'); return; }
+      if (!buy(c, 'vestHelmet')) buy(c, 'vest');
+    };
+    /** Còn cầm súng lục mặc định mà dư tiền → đổi súng lục tốt hơn. */
+    const pistolUpgrade = (c: Character, keep: number) => {
+      if ((c.slots.secondary?.def.price ?? 0) > 200) return;
+      if (Math.random() < 0.6) choose(c, pistols, keep);
+    };
+    const botOf = (c: Character) => bots.find((b) => b.c === c)!;
+    const say = (text: string) => { const c = members.find((m) => m.alive) ?? members[0]; this.say(c, text); };
 
     if (match.pistolRound) {
       for (const c of members) {
         const r = Math.random();
         if (r < 0.45) buy(c, 'vest');
-        else if (r < 0.7) buy(c, 'hoMang');
+        else if (r < 0.7) choose(c, pistols);
         else if (r < 0.85 && side === 'defend') buy(c, 'kit');
+        else this.buyNades(botOf(c), buy, 1);
       }
       return;
     }
 
-    const ready = members.filter((c) => (c.slots.primary && c.slots.primary.def.price >= 2000) || c.money >= fullCost).length;
+    const kept = members.filter(hasGood);
+    const ready = members.filter((c) => hasGood(c) || c.money >= fullCost).length;
     const avg = members.reduce((s, c) => s + c.money, 0) / members.length;
     const enemy: Team = this.team === 'blue' ? 'orange' : 'blue';
-    const desperate = match.lossStreak[this.team] >= 3 || match.score[enemy] === RULES.roundsToWin - 1 || match.round === RULES.halfRounds;
+    const desperate = match.lossStreak[this.team] >= 3 || match.isMatchPoint(enemy) || match.round === RULES.halfRounds;
     const mode = ready >= Math.ceil(members.length * 0.6) ? 'full' : avg >= 1800 && desperate ? 'force' : 'eco';
 
-    // Bot có tay ngắm tốt nhất được ưu tiên cầm súng bắn tỉa
-    const sniper = [...bots].sort((a, b) => b.traits.aim - a.traits.aim)[0]?.c;
-    let kits = 0;
-    for (const c of members) {
-      const hasGood = !!c.slots.primary && c.slots.primary.def.price >= 2000;
-      if (mode === 'full') {
-        if (!hasGood) {
-          if (c === sniper && c.money >= WEAPONS.dieuHau.price + 1000 && Math.random() < 0.6) buy(c, 'dieuHau');
-          else if (c.money >= WEAPONS[rifle as 'daiBang'].price) buy(c, rifle);
-          else if (c.money >= 1250 + 650) buy(c, Math.random() < 0.7 ? 'chimSe' : 'buaTa');
-        }
-        if (!buy(c, 'vestHelmet')) buy(c, 'vest');
-        if (side === 'defend' && kits < 2 && buy(c, 'kit')) kits++;
-        this.buyNades(bots.find((b) => b.c === c)!, buy, 4);
-      } else if (mode === 'force') {
-        if (!c.slots.primary) {
-          if (c.money >= 1250 + 650) buy(c, Math.random() < 0.65 ? 'chimSe' : 'buaTa');
-          else buy(c, 'hoMang');
-        }
-        buy(c, 'vest');
-        this.buyNades(bots.find((b) => b.c === c)!, buy, 1);
-      } else {
-        // Tiết kiệm: chỉ người còn dư nhiều mới sắm chút ít
-        if (c.slots.primary) { if (!buy(c, 'vestHelmet')) buy(c, 'vest'); }
-        else if (c.money >= 3200 && Math.random() < 0.4) buy(c, 'hoMang');
+    if (mode === 'full') {
+      // Bot có tay ngắm tốt nhất được ưu tiên cầm súng bắn tỉa
+      const sniper = [...bots].sort((a, b) => b.traits.aim - a.traits.aim)[0]?.c;
+      // 1. Tự mua súng chính (người giữ súng từ vòng trước thì bỏ qua), luôn chừa tiền giáp
+      for (const c of members) {
+        if (hasGood(c)) continue;
+        const keep = armorNeed(c);
+        const r = Math.random();
+        if (c === sniper && c.money >= WEAPONS.dieuHau.price + keep + 300 && r < 0.6) buy(c, r < 0.08 ? (side === 'attack' ? 'quaDen' : 'kenKen') : 'dieuHau');
+        else if (c.money >= riflePrice + 650 + keep && r > 0.97) buy(c, 'voiRung');
+        else if (c.money >= riflePrice + keep) choose(c, rifles, keep);
       }
+      // 2. Đồng đội giàu mua súng trường giúp người còn thiếu (sau khi đã lo đủ cho mình)
+      for (const c of members) {
+        if (hasGood(c)) continue;
+        const payer = members
+          .filter((m) => m !== c && hasGood(m) && m.money >= riflePrice + armorNeed(m) + 300)
+          .sort((x, y) => y.money - x.money)[0];
+        if (payer && buy(c, rifle, payer)) this.say(payer, `Mua súng cho ${c.name} rồi đó!`);
+      }
+      // 3. Ai vẫn chưa có súng tốt thì mua súng rẻ hơn (vẫn chừa tiền giáp)
+      for (const c of members) {
+        if (hasGood(c)) continue;
+        const keep = armorNeed(c);
+        if (c.money >= 2050 + keep && Math.random() < 0.6) choose(c, cheapRifles, keep);
+        else if (c.money >= 1700 + keep && Math.random() < 0.25) buy(c, 'enBac');
+        else if (c.money >= 1250 + keep && !c.slots.primary) choose(c, mids, keep);
+      }
+      // 4. Đồ còn thiếu: giáp/mũ, bộ gỡ bom (đội giữ 2 bộ), lựu theo vai, súng lục nếu dư nhiều
+      let kits = members.filter((c) => c.kit).length;
+      for (const c of members) {
+        armor(c);
+        if (side === 'defend' && kits < 2 && !c.kit && buy(c, 'kit')) kits++;
+        this.buyNades(botOf(c), buy, 4);
+        if (c.money >= 1500) pistolUpgrade(c, 800);
+      }
+      say(kept.length ? `Mua đủ! ${kept.length} người giữ súng vòng trước, chỉ mua thêm đồ thiếu.` : 'Cả đội mua đủ súng, giáp, lựu!');
+    } else if (mode === 'force') {
+      for (const c of members) {
+        if (!c.slots.primary) {
+          const keep = armorNeed(c);
+          if (c.money >= 2050 + keep && Math.random() < 0.4) choose(c, cheapRifles, keep);
+          else if (c.money >= 1250 + keep) choose(c, mids, keep);
+          else choose(c, pistols, Math.min(keep, Math.max(0, c.money - 700)));
+        }
+        armor(c, hasGood(c));
+        this.buyNades(botOf(c), buy, 1);
+      }
+      say('Thua nhiều quá, vòng này mua liều!');
+    } else {
+      for (const c of members) {
+        if (hasGood(c)) {
+          // Còn giữ súng tốt: không phí súng — vá giáp và 1 quả chớp nếu đủ
+          armor(c, c.money >= 2500);
+          if (c.money >= 1500) this.buyNades(botOf(c), buy, 1);
+        } else if (c.money >= 3200 && Math.random() < 0.4) choose(c, pistols, 2500);
+      }
+      say(kept.length ? 'Tiết kiệm vòng này, ai còn súng thì giữ súng chơi.' : 'Tiết kiệm vòng này, giữ tiền cho vòng sau!');
     }
   }
 
   /** Mua lựu theo vai trò (tối đa max quả). */
-  private buyNades(b: Bot, buy: (c: Character, id: BuyId) => boolean, max: number) {
+  private buyNades(b: Bot, buy: (c: Character, id: BuyId, payer?: Character) => boolean, max: number) {
     const fire: BuyId = 'luuChay';
     const lists: Record<Role, BuyId[]> = {
       support: ['luuKhoi', 'luuChop', fire, 'luuChop'],
@@ -238,6 +345,7 @@ export class TeamBrain {
     const fakeSite: SiteId = site === 'A' ? 'B' : 'A';
     // Cả đội đi chung một đường (để tập kết và ập vào cùng lúc), người đánh lén đi đường còn lại
     const main = Math.floor(Math.random() * routes.length);
+    this.mainRoute = main;
     bots.forEach((b, i) => {
       const lurk = !direct && b.role === 'lurker' && !b.c.hasBomb && routes.length > 1;
       const route = direct ? [] : routes[lurk ? (main + 1) % routes.length : main];
@@ -262,6 +370,13 @@ export class TeamBrain {
     });
   }
 
+  /** Đường đi chung của đội tấn công vòng này (các điểm, lệch nhẹ). */
+  private mainRoute = 0;
+  private teamRoute(): P[] {
+    const routes = this.map.routes[this.plan];
+    return (routes[this.mainRoute % routes.length] ?? []).map((q) => ({ x: q.x + rand(-1, 1), z: q.z + rand(-1, 1) }));
+  }
+
   report(enemy: Character, pos: Vector3, time: number) {
     const m = this.memory.get(enemy.id);
     if (m) { m.pos.copy(pos); m.time = time; }
@@ -269,6 +384,33 @@ export class TeamBrain {
   }
 
   forget(id: number) { this.memory.delete(id); }
+
+  /**
+   * Khu đang bị phe Tấn công đánh vào, theo thông tin đội đang có:
+   * - thấy địch ngay trong khu (≤ 26 m tính từ tâm khu), hoặc
+   * - thấy từ 2 địch trở lên trên đường dẫn vào khu (≤ 42 m), hoặc
+   * - nghe địch nổ súng trong khu.
+   * Hai khu cùng có tin thì chọn khu có nhiều tin hơn.
+   */
+  siteUnderAttack(w: BotWorld, time: number): SiteId | null {
+    const score: Record<SiteId, number> = { A: 0, B: 0 };
+    const near: Record<SiteId, number> = { A: 0, B: 0 };
+    const cA = this.map.siteCenters.A, cB = this.map.siteCenters.B;
+    for (const m of this.memory.values()) {
+      if (time - m.time > 6) continue;
+      const dA = Math.hypot(m.pos.x - cA.x, m.pos.z - cA.z), dB = Math.hypot(m.pos.x - cB.x, m.pos.z - cB.z);
+      const s: SiteId = dA < dB ? 'A' : 'B', d = Math.min(dA, dB);
+      if (d < 26) score[s] += 2;
+      else if (d < 42) near[s]++;
+    }
+    for (const s of ['A', 'B'] as SiteId[]) {
+      if (near[s] >= 2) score[s] += near[s];
+      const c0 = this.map.siteCenters[s];
+      if (w.sounds.some((snd) => snd.kind === 'shot' && snd.team !== this.team && time - snd.time < 1.5 && Math.hypot(snd.pos.x - c0.x, snd.pos.z - c0.z) < 28)) score[s] += 2;
+    }
+    if (score.A === 0 && score.B === 0) return null;
+    return score.A >= score.B ? 'A' : 'B';
+  }
 
   /** Vị trí địch mới biết gần nhất (trong maxAge giây). */
   freshest(from: Vector3, time: number, maxAge: number, maxDist = Infinity): Vector3 | null {
@@ -327,8 +469,13 @@ export class TeamBrain {
         const b = alive.find((x) => x.c === carrier);
         if (b) {
           this.carrierId = carrier.id;
-          this.assignments.set(carrier.id, { kind: 'attack', site: this.plan, route: [], goal: pick(this.map.plantSpots[this.plan]), plant: true });
+          const prev = this.assignments.get(carrier.id);
+          // Chưa ập khu: đi theo đường chung của đội, chờ ở điểm tập kết như mọi người
+          const keepRoute = this.executeAt === null && !this.rushed;
+          const route = keepRoute ? (prev?.kind === 'attack' && prev.route.length ? prev.route : this.teamRoute()) : [];
+          this.assignments.set(carrier.id, { kind: 'attack', site: this.plan, route, goal: pick(this.map.plantSpots[this.plan]), plant: true, wait: keepRoute && route.length > 0 });
           b.onNewAssignment();
+          if (keepRoute) this.say(carrier, 'Bom đây, mình mang!');
         }
       }
       // Cả nhóm đã tập kết (hoặc chờ quá lâu) → ập vào cùng lúc
@@ -357,24 +504,6 @@ export class TeamBrain {
     }
 
     if (this.side === 'defend' && !this.planted) {
-      // Bị ập đông người (địch hơn từ 2 người) → người giữ khu lùi về chờ đồng đội rồi cùng chiếm lại
-      for (const s of ['A', 'B'] as SiteId[]) {
-        if (this.fellBack[s]) continue;
-        const c0 = this.map.siteCenters[s];
-        let enemies = 0;
-        for (const m of this.memory.values()) if (time - m.time < 4 && Math.hypot(m.pos.x - c0.x, m.pos.z - c0.z) < 24) enemies++;
-        const holders = alive.filter((b) => Math.hypot(b.c.pos.x - c0.x, b.c.pos.z - c0.z) < 26);
-        if (enemies < 3 || enemies < holders.length + 2 || !holders.length) continue;
-        this.fellBack[s] = true;
-        const fb = this.fallbackPoint(w, s);
-        for (const b of holders) {
-          if (b.state === 'engage' && b.c.health > 60 && Math.random() < 0.4) continue; // đang đấu súng thì có khi đánh tiếp
-          this.assignments.set(b.c.id, { kind: 'hold', site: s, route: [], goal: { x: fb.x + rand(-1.5, 1.5), z: fb.z + rand(-1.5, 1.5) } });
-          b.onNewAssignment();
-          b.retreat();
-          this.say(b.c, `Đông quá, lùi khỏi ${s} chờ đồng đội!`);
-        }
-      }
       // Nghe tiếng súng ở một khu → người giữ giữa sang hỗ trợ
       if (!this.midRotated && !this.rotatedTo) {
         for (const s of ['A', 'B'] as SiteId[]) {
@@ -413,29 +542,30 @@ export class TeamBrain {
       }
     }
 
-    if (this.side === 'defend' && !this.planted && !this.rotatedTo) {
-      // Thấy nhiều địch dồn về một khu → xoay quân
-      const count: Record<SiteId, number> = { A: 0, B: 0 };
-      for (const m of this.memory.values()) {
-        if (time - m.time > 8) continue;
-        // Gần khu hơn khu kia và trong 42 m (đang đi trên đường dẫn vào khu)
-        const dA = Math.hypot(m.pos.x - this.map.siteCenters.A.x, m.pos.z - this.map.siteCenters.A.z);
-        const dB = Math.hypot(m.pos.x - this.map.siteCenters.B.x, m.pos.z - this.map.siteCenters.B.z);
-        if (dA < 42 && dA < dB) count.A++;
-        else if (dB < 42 && dB < dA) count.B++;
-      }
-      const hot: SiteId | null = count.A >= 2 ? 'A' : count.B >= 2 ? 'B' : null;
-      if (hot) {
+    if (this.side === 'defend' && !this.planted) this.defendTactics(w, alive);
+
+    if (this.side === 'defend' && !this.planted) {
+      // Có tin địch đánh vào một khu → MỌI người phòng thủ không ở khu đó lập tức kéo về
+      const hot = this.siteUnderAttack(w, time);
+      // Đổi khu khi tin mới chỉ sang khu kia (địch giả vờ đánh một khu rồi chuyển) — tối đa mỗi 6 giây
+      if (hot && hot !== this.rotatedTo && (!this.rotatedTo || time - this.rotatedAt > 6)) {
         this.rotatedTo = hot;
-        if (alive[0]) this.say(alive[0].c, `Địch dồn ${hot}, xoay sang ${hot}!`);
-        const other: SiteId = hot === 'A' ? 'B' : 'A';
-        const movers = alive.filter((b) => this.assignments.get(b.c.id)?.site === 'mid');
-        const fromOther = alive.filter((b) => this.assignments.get(b.c.id)?.site === other);
-        if (fromOther.length > 1) movers.push(fromOther[0]);
-        for (const b of movers) {
-          const g = pick(this.map.holds[hot]);
-          this.assignments.set(b.c.id, { kind: 'hold', site: hot, route: [], goal: { x: g.x + rand(-1.5, 1.5), z: g.z + rand(-1.5, 1.5) } });
+        this.rotatedAt = time;
+        this.hitSite = hot;
+        const caller = alive.find((b) => this.assignments.get(b.c.id)?.site === hot) ?? alive[0];
+        if (caller) this.say(caller.c, `Địch đánh ${hot}! Tất cả về ${hot}!`);
+      }
+      // Kiểm tra lại mỗi nhịp: ai chưa về khu đang giao tranh thì giao lệnh về ngay.
+      // Người đang đấu súng thì đánh xong mới đi (bỏ chạy giữa trận đấu súng là chết).
+      const to = this.rotatedTo;
+      if (to) {
+        for (const b of alive) {
+          const a = this.assignments.get(b.c.id);
+          if (a?.site === to || b.state === 'engage') continue;
+          const g = pick(this.map.holds[to]);
+          this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: { x: g.x + rand(-1.5, 1.5), z: g.z + rand(-1.5, 1.5) } });
           b.onNewAssignment();
+          if (a?.site && a.site !== 'mid') this.say(b.c, `Rời ${a.site}, sang ${to}!`);
         }
       }
     }
@@ -488,14 +618,58 @@ export class TeamBrain {
     }
   }
 
-  private fellBack: Record<SiteId, boolean> = { A: false, B: false };
+  /**
+   * Phòng thủ xử lý theo tình huống (chạy 2 lần/giây, trước khi bom đặt):
+   * - Chống ập khu: địch tụ ở điểm tập kết trước khu (thấy hoặc nghe tiếng chân) → ném lửa / lựu nổ vào.
+   * - Câu giờ: khu đang bị đánh mà người giữ ít hơn địch → khói / lửa chặn lối vào, chờ đồng đội xoay tới.
+   */
+  private defendTactics(w: BotWorld, alive: Bot[]) {
+    const time = w.time, elapsed = w.roundElapsed;
+    const util = alive[0]?.d.utility ?? 0;
 
-  /** Điểm lùi về khi bỏ khu: trên đường từ chỗ xuất phát Phòng thủ tới khu, cách tâm khu ~20 m. */
-  private fallbackPoint(w: BotWorld, s: SiteId): P {
-    const sp = this.map.spawns.defend[2], c0 = this.map.siteCenters[s];
-    const path = w.nav.findPath(sp.x, sp.z, c0.x, c0.z) ?? [];
-    for (let i = path.length - 1; i >= 0; i--) if (Math.hypot(path[i].x - c0.x, path[i].z - c0.z) >= 20) return path[i];
-    return { x: (sp.x + c0.x) / 2, z: (sp.z + c0.z) / 2 };
+    // Chống ập khu
+    if (time >= this.antiExecCd && elapsed < 100) {
+      for (const s of ['A', 'B'] as SiteId[]) {
+        for (const st of this.stagings(s)) {
+          let seen = 0;
+          for (const m of this.memory.values()) if (time - m.time < 3 && Math.hypot(m.pos.x - st.x, m.pos.z - st.z) < 9) seen++;
+          // Tiếng chân địch mà người phòng thủ nghe được
+          const steps = new Set<number>();
+          for (const snd of w.sounds) {
+            if (snd.kind !== 'step' || snd.team === this.team || time - snd.time > 1.5) continue;
+            if (Math.hypot(snd.pos.x - st.x, snd.pos.z - st.z) > 9) continue;
+            if (alive.some((b) => b.c.pos.distanceTo(snd.pos) < snd.radius)) steps.add(snd.sourceId);
+          }
+          if (Math.max(seen, steps.size) < 2) continue;
+          if (Math.random() > util) { this.antiExecCd = time + 3; continue; }
+          const t = this.thrower(alive, ['luuChay', 'luuNo'], st);
+          if (t && t.b.queueThrow(t.type, new Vector3(st.x, 0, st.z), time + 3, `Địch tụ trước ${s}! ${NADE_SAY[t.type]}!`)) {
+            this.antiExecCd = time + 8;
+            this.hitSite ??= s;
+            return;
+          }
+        }
+      }
+    }
+
+    // Câu giờ khi khu bị đánh mà ít người hơn
+    const hot = this.rotatedTo;
+    if (hot && time >= this.delayCd) {
+      const c0 = this.map.siteCenters[hot];
+      const seen = [...this.memory.values()].filter((m) => time - m.time < 4 && Math.hypot(m.pos.x - c0.x, m.pos.z - c0.z) < 40);
+      const holders = alive.filter((b) => Math.hypot(b.c.pos.x - c0.x, b.c.pos.z - c0.z) < 26);
+      if (seen.length && seen.length > holders.length) {
+        const cx = seen.reduce((s, m) => s + m.pos.x, 0) / seen.length, cz = seen.reduce((s, m) => s + m.pos.z, 0) / seen.length;
+        // Địch còn ở ngoài khu → chặn lối vào gần chúng nhất
+        if (Math.hypot(cx - c0.x, cz - c0.z) > 8) {
+          const st = [...this.stagings(hot)].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
+          const t = this.thrower([...holders, ...alive], ['luuKhoi', 'luuChay'], st);
+          if (t && Math.random() < util + 0.2 && t.b.queueThrow(t.type, new Vector3(st.x, 0, st.z), time + 3, `${NADE_SAY[t.type]} chặn lối ${hot}, chờ anh em tới!`)) this.delayCd = time + 10;
+          else this.delayCd = time + 2;
+        }
+      }
+    }
+
   }
 
   /** Bắt đầu ập vào khu: giao lựu theo bản đồ (khói chặn lối, lửa đốt góc, chớp), mở đường xông vào khi chớp nổ. */
@@ -508,8 +682,18 @@ export class TeamBrain {
     const spots = shuffle([...this.map.utility[site]]).sort((a, b) => (a.type === 'luuChop' ? 1 : 0) - (b.type === 'luuChop' ? 1 : 0));
     const crew = alive.filter((b) => { const a = this.assignments.get(b.c.id); return a?.kind === 'attack' && !a.lurk && !a.followPlayer; })
       .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
+    const crewOf = () => crew;
+    // Dọn góc: chỗ đã thấy người phòng thủ đứng trong khu → ném lửa / lựu nổ vào trước khi ập
+    const c0 = this.map.siteCenters[site];
+    const known = [...this.memory.values()].filter((m) => time - m.time < 12 && Math.hypot(m.pos.x - c0.x, m.pos.z - c0.z) < 22).slice(0, 2);
+    for (const m of known) {
+      if (Math.random() > util + 0.2) continue;
+      const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], m.pos);
+      if (t) t.b.queueThrow(t.type, new Vector3(m.pos.x, 0, m.pos.z), time + 8, `${NADE_SAY[t.type]} vào chỗ địch núp ${this.placeName(m.pos.x, m.pos.z)}!`);
+    }
     for (const sp of spots) {
-      if (Math.random() > util) continue;
+      // Lựu theo bài: độ khó càng cao càng ném đủ (Thường ~90%, Khó 100%, Dễ ~50%)
+      if (Math.random() > Math.min(1, util + 0.3)) continue;
       const target = new Vector3(sp.at.x, sp.y, sp.at.z);
       for (const b of crew) {
         if (sp.type === 'luuChop' && b.role === 'entry') continue; // người mở đường không tự chớp mình
@@ -540,6 +724,7 @@ export class TeamBrain {
   onBombPlanted(w: BotWorld, bots: Bot[]) {
     this.planted = true;
     const site = w.bomb.site ?? 'A';
+    this.hitSite = site;
     const bomb = w.bomb.pos;
     const alive = bots.filter((b) => b.c.alive);
     if (this.side === 'attack') {
@@ -573,7 +758,12 @@ export class TeamBrain {
   }
 
   roundResult(won: boolean) {
-    if (this.side !== 'attack') return;
+    if (this.side === 'defend') {
+      // Nhớ khu địch đánh (cũ dần theo thời gian để bắt kịp khi địch đổi lối)
+      this.enemyHits.A *= 0.85; this.enemyHits.B *= 0.85;
+      if (this.hitSite) this.enemyHits[this.hitSite] += 1;
+      return;
+    }
     if (won) this.successes[this.plan] += 1;
     else this.successes[this.plan] = Math.max(0.5, this.successes[this.plan] * 0.7);
   }

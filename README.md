@@ -60,7 +60,9 @@ Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối n�
 - **Chiếm lại khu**: Phòng thủ gom về một điểm cách bom ~14 m, đủ người mới cùng vào; người gỡ bom có thể **giả vờ gỡ** rồi bỏ để dụ địch ló ra.
 - **Hành vi người thật**: đứng canh với tâm đặt sẵn thì phản xạ nhanh và chuẩn hơn hẳn (chạy vào góc bị canh là thua); ló góc ra vào khi nghe động; nạp đạn thì lùi khỏi tầm địch; máu thấp thì nấp chờ thay vì đuổi; đồng đội ngã thì 1–2 người gần nhất lao tới **đổi mạng**; còn 1 chọi 3 lúc sắp hết giờ thì **rút giữ súng**; hơn người thì dồn lên sớm.
 - **Xoay quân theo tin**: nghe tiếng súng hoặc tiếng khói bung ở một khu thì người giữ giữa sang hỗ trợ; thấy từ 2 địch dồn về một khu thì xoay thêm người.
-- **Bộ đàm**: đồng đội báo "Địch ở Hẻm!", "Vào B! Vào B!", "Ném khói lối Phòng thủ sang A!", "Đang gỡ bom, yểm trợ!"… ở góc trái màn hình.
+- **Bộ đàm**: đồng đội báo "Địch ở Hẻm!", "Vào B! Vào B!", "Ném khói lối Phòng thủ sang A!", "Đang gỡ bom, yểm trợ!"… ở góc trái màn hình, kèm **giọng tiếng Anh** (Web Speech, mỗi đồng đội một giọng riêng; tắt cùng mục "giọng báo" trong Cài đặt). Bot thấy địch thì tự ping vị trí đó (dấu đỏ).
+- **Ping (Z hoặc X)**: đánh dấu chỗ đang nhìn — có địch gần tâm ngắm thì ping đỏ "Enemy spotted, …!" (bot đồng đội biết vị trí địch đó), không thì ping vàng "Watch …!". Dấu hiện trên màn hình (kèm khoảng cách) và trên radar 4 giây; đồng đội AI hay đáp lại "Copy that!", "On my way!".
+- **Mua đồ kiểu đổi thoải mái**: trong thời gian mua, đổi sang súng khác thì súng vừa mua được hoàn tiền, click lại món vừa mua để bán; chuột phải vào súng để nhờ đồng đội giàu nhất (đủ tiền) mua giúp.
 - **Bản đồ**: thêm bảng quảng cáo gỗ giữa Vườn hoa để chặn tầm nhìn thẳng giữa hai chỗ xuất phát; điểm tập kết ở Hẻm dời sát cửa B.
 
 ### Giai đoạn 3

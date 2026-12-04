@@ -2,13 +2,69 @@ import * as THREE from 'three';
 import { lerp } from '../core/math';
 import type { Character, Team } from './character';
 import { STAND_H } from './character';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bombParts, merged, weaponParts, type Part } from './meshes';
 import type { WeaponId } from './weapons';
 
-const TEAM_COLOR: Record<Team, number> = { blue: 0x2f7bff, orange: 0xff7414 };
-const TEAM_DARK: Record<Team, number> = { blue: 0x16357a, orange: 0x8a3708 };
+/** Màu theo đội: áo chính, quần, đồ trang bị, màu nhận diện (băng tay, sọc mũ). */
+const LOOK: Record<Team, { shirt: number; pants: number; gear: number; accent: number }> = {
+  blue: { shirt: 0x2b4a7c, pants: 0x434b58, gear: 0x232a33, accent: 0x2f7bff },
+  orange: { shirt: 0x8c6c42, pants: 0x6b604d, gear: 0x463f33, accent: 0xff7414 },
+};
+const SKINS = [0xc99a74, 0xb5835c, 0xd8ab84, 0x9c6e4c];
+const BLACK = 0x18191b, BOOT = 0x2a2520, SOLE = 0x121212;
 
-/** Nhân vật low-poly: đội Xanh đội mũ lưỡi trai, đội Cam đội mũ bảo hiểm. */
+/** Vật liệu nhân vật: PBR nhám như vải, màu theo đỉnh → mỗi phần cơ thể 1 lệnh vẽ. */
+export const CHAR_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const rbCache = new Map<string, THREE.BufferGeometry>();
+
+/** Gom các khối bo cạnh (có thể xoay) thành 1 mesh màu theo đỉnh. */
+class Body {
+  private geos: THREE.BufferGeometry[] = [];
+  private col = new THREE.Color();
+  box(color: number, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+    _m.compose(_a.set(x, y, z), _q.setFromEuler(new THREE.Euler(rx, ry, rz)), _b.set(1, 1, 1));
+    return this.add(color, w, h, d, _m);
+  }
+  /** Khối nối 2 điểm (cánh tay, cẳng tay): trục dài theo đoạn a→b. */
+  limb(color: number, a: [number, number, number], b: [number, number, number], w: number, h: number, extra = 0.02) {
+    _a.set(...a); _b.set(...b);
+    const len = _a.distanceTo(_b) + extra;
+    const dir = _b.clone().sub(_a).normalize();
+    _q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    // Giữ mặt trên của khối hướng lên trên (không xoắn)
+    const mid = _a.clone().add(_b).multiplyScalar(0.5);
+    _m.compose(mid, _q, new THREE.Vector3(1, 1, 1));
+    return this.add(color, w, h, len, _m);
+  }
+  private add(color: number, w: number, h: number, d: number, m: THREE.Matrix4) {
+    const key = `${w.toFixed(3)},${h.toFixed(3)},${d.toFixed(3)}`;
+    let base = rbCache.get(key);
+    if (!base) {
+      // Chỉ bo cạnh các khối lớn (đầu, thân, tay chân); chi tiết nhỏ dùng hộp thường cho nhẹ
+      base = Math.min(w, h, d) >= 0.08 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.3) : new THREE.BoxGeometry(w, h, d).toNonIndexed();
+      base.deleteAttribute('uv');
+      rbCache.set(key, base);
+    }
+    const g = base.clone().applyMatrix4(m);
+    this.col.set(color);
+    const n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = this.col.r; arr[i * 3 + 1] = this.col.g; arr[i * 3 + 2] = this.col.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    this.geos.push(g);
+    return this;
+  }
+  mesh() {
+    const m = new THREE.Mesh(mergeGeometries(this.geos)!, CHAR_MAT);
+    m.castShadow = true;
+    return m;
+  }
+}
+
+/** Nhân vật tỉ lệ người: đội Xanh mũ lưỡi trai + tai nghe, đội Cam mũ cối + khăn che mặt. */
 export class CharacterModel {
   root = new THREE.Group();
   private body = new THREE.Group();
@@ -26,30 +82,82 @@ export class CharacterModel {
   private deathSide = 1;
 
   constructor(team: Team) {
-    const col = TEAM_COLOR[team], dark = TEAM_DARK[team];
-    const skin = 0xd9a77a, pants = 0x3a3d42, boots = 0x222222;
+    const L = LOOK[team];
+    const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
 
-    this.legL.position.set(-0.11, 0.82, 0);
-    this.legR.position.set(0.11, 0.82, 0);
-    const leg: Part[] = [[pants, 0.17, 0.72, 0.2, 0, -0.38, 0], [boots, 0.19, 0.12, 0.28, 0, -0.76, -0.03]];
-    this.legL.add(merged(leg));
-    this.legR.add(merged(leg));
+    // Chân: đùi, gối bảo hộ, ống quyển, giày (gốc ở hông)
+    const leg = (holster: boolean) => {
+      const b = new Body()
+        .box(L.pants, 0.17, 0.42, 0.19, 0, -0.2, 0)
+        .box(L.pants, 0.15, 0.36, 0.17, 0, -0.6, 0.005)
+        .box(L.gear, 0.135, 0.12, 0.05, 0, -0.43, -0.095)
+        .box(BOOT, 0.16, 0.13, 0.27, 0, -0.75, -0.04)
+        .box(SOLE, 0.165, 0.035, 0.28, 0, -0.81, -0.04)
+        .box(L.pants, 0.18, 0.07, 0.2, 0, -0.005, 0);
+      if (holster) b.box(L.gear, 0.06, 0.2, 0.13, 0.11, -0.2, 0.01).box(BLACK, 0.04, 0.08, 0.06, 0.12, -0.08, 0.02);
+      return b.mesh();
+    };
+    this.legL.position.set(-0.1, 0.82, 0);
+    this.legR.position.set(0.1, 0.82, 0);
+    this.legL.add(leg(false));
+    this.legR.add(leg(true));
 
     this.upper.position.set(0, 0.84, 0);
-    // Đội Xanh: mũ lưỡi trai; đội Cam: mũ bảo hiểm
-    const headgear: Part[] = team === 'blue'
-      ? [[col, 0.27, 0.09, 0.27, 0, 0.96, 0], [col, 0.25, 0.025, 0.14, 0, 0.92, -0.18]]
-      : [[col, 0.31, 0.15, 0.31, 0, 0.97, 0], [dark, 0.32, 0.04, 0.32, 0, 0.9, 0]];
-    this.upper.add(merged([
-      [col, 0.46, 0.66, 0.27, 0, 0.33, 0],          // áo
-      [skin, 0.24, 0.26, 0.24, 0, 0.8, 0],          // đầu
-      [0x1b1b1b, 0.18, 0.04, 0.02, 0, 0.82, -0.125], // mắt
-      [col, 0.11, 0.11, 0.42, -0.2, 0.5, -0.16],    // tay chĩa súng về trước (-Z)
-      [col, 0.11, 0.11, 0.42, 0.2, 0.5, -0.16],
-      [skin, 0.1, 0.1, 0.1, 0.08, 0.48, -0.42],
-      ...headgear,
-    ]));
-    this.vest = merged([[dark, 0.5, 0.42, 0.31, 0, 0.4, 0]]);
+    const up = new Body()
+      // Thân: bụng, ngực, thắt lưng, cổ áo
+      .box(L.shirt, 0.36, 0.26, 0.21, 0, 0.19, 0)
+      .box(L.shirt, 0.43, 0.3, 0.24, 0, 0.44, 0)
+      .box(BLACK, 0.38, 0.06, 0.23, 0, 0.05, 0)
+      .box(0x8a7a5a, 0.05, 0.045, 0.02, 0, 0.05, -0.118)
+      .box(L.shirt, 0.17, 0.05, 0.17, 0, 0.6, 0)
+      // Cổ + đầu (mặt, mũi, tai, mắt)
+      .box(skin, 0.1, 0.09, 0.1, 0, 0.65, 0)
+      .box(skin, 0.2, 0.24, 0.22, 0, 0.79, 0)
+      .box(skin, 0.16, 0.06, 0.18, 0, 0.68, -0.015)
+      .box(skin, 0.035, 0.05, 0.035, 0, 0.785, -0.118)
+      .box(skin, 0.03, 0.06, 0.05, -0.105, 0.79, 0.01)
+      .box(skin, 0.03, 0.06, 0.05, 0.105, 0.79, 0.01)
+      .box(0x2a2018, 0.17, 0.02, 0.012, 0, 0.84, -0.112);
+    // Tay: vai → khuỷu → bàn tay trên súng (tay phải ở cò, tay trái đỡ ốp)
+    const shR: [number, number, number] = [0.23, 0.56, -0.01], elR: [number, number, number] = [0.25, 0.38, -0.2], haR: [number, number, number] = [0.07, 0.45, -0.32];
+    const shL: [number, number, number] = [-0.23, 0.56, -0.01], elL: [number, number, number] = [-0.17, 0.4, -0.36], haL: [number, number, number] = [0.02, 0.49, -0.58];
+    up.limb(L.shirt, shR, elR, 0.11, 0.11).limb(L.shirt, elR, haR, 0.095, 0.095, -0.05)
+      .limb(L.shirt, shL, elL, 0.11, 0.11).limb(L.shirt, elL, haL, 0.095, 0.095, -0.05)
+      // Băng tay màu đội (nhận diện từ xa)
+      .limb(L.accent, [shR[0], shR[1] - 0.06, shR[2] - 0.03], [shR[0] + 0.005, shR[1] - 0.1, shR[2] - 0.07], 0.12, 0.12)
+      .limb(L.accent, [shL[0], shL[1] - 0.06, shL[2] - 0.05], [shL[0] + 0.01, shL[1] - 0.1, shL[2] - 0.1], 0.12, 0.12)
+      // Găng tay
+      .box(BLACK, 0.08, 0.09, 0.1, haR[0], haR[1], haR[2])
+      .box(BLACK, 0.08, 0.08, 0.1, haL[0], haL[1], haL[2]);
+    if (team === 'blue') {
+      // Mũ lưỡi trai + tai nghe liên lạc + kính râm
+      up.box(L.gear, 0.22, 0.08, 0.235, 0, 0.92, 0.005)
+        .box(L.gear, 0.19, 0.018, 0.11, 0, 0.885, -0.16, -0.12)
+        .box(L.accent, 0.225, 0.02, 0.24, 0, 0.885, 0.005)
+        .box(BLACK, 0.035, 0.08, 0.08, -0.115, 0.8, 0.01)
+        .box(BLACK, 0.035, 0.08, 0.08, 0.115, 0.8, 0.01)
+        .box(BLACK, 0.24, 0.025, 0.04, 0, 0.885, 0.01)
+        .box(0x0e0e10, 0.18, 0.035, 0.015, 0, 0.82, -0.116);
+    } else {
+      // Mũ cối + sọc màu đội + kính bảo hộ + khăn che nửa mặt
+      up.box(L.gear, 0.27, 0.13, 0.28, 0, 0.95, 0.005)
+        .box(L.gear, 0.29, 0.035, 0.3, 0, 0.895, 0.005)
+        .box(L.accent, 0.04, 0.135, 0.285, 0, 0.955, 0.005)
+        .box(0x6a7a7f, 0.17, 0.045, 0.02, 0, 0.91, -0.14)
+        .box(BLACK, 0.205, 0.1, 0.225, 0, 0.725, -0.002)
+        .box(BLACK, 0.11, 0.06, 0.11, 0, 0.66, 0);
+    }
+    this.upper.add(up.mesh());
+    // Áo giáp chịu lực (chỉ hiện khi có giáp): tấm trước/sau, đai hông, túi băng đạn, dây vai, bộ đàm
+    const vest = new Body()
+      .box(L.gear, 0.4, 0.32, 0.06, 0, 0.42, -0.135)
+      .box(L.gear, 0.4, 0.34, 0.06, 0, 0.42, 0.135)
+      .box(L.gear, 0.44, 0.13, 0.29, 0, 0.27, 0)
+      .box(L.gear, 0.07, 0.04, 0.29, -0.14, 0.6, 0)
+      .box(L.gear, 0.07, 0.04, 0.29, 0.14, 0.6, 0);
+    for (const x of [-0.12, 0, 0.12]) vest.box(L.gear, 0.1, 0.12, 0.06, x, 0.33, -0.185).box(BLACK, 0.06, 0.03, 0.05, x, 0.4, -0.185);
+    vest.box(BLACK, 0.06, 0.13, 0.05, 0.16, 0.5, -0.17).box(BLACK, 0.01, 0.1, 0.01, 0.17, 0.62, -0.17);
+    this.vest = vest.mesh();
     this.upper.add(this.vest);
     this.gun = new THREE.Group();
     this.gun.position.set(0.06, 0.52, -0.4);

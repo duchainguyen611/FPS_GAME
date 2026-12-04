@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bulletHoleTexture, muzzleFlashTexture } from './graphics';
 
 /** Kiểu hạt khi đạn trúng từng loại vật liệu. */
 interface ImpactStyle { color: number; count: number; speed: number; size: number; life: number; gravity: number; decal: boolean; spark?: number }
@@ -43,8 +44,8 @@ export class Effects {
   private col = new THREE.Color();
 
   constructor(scene: THREE.Scene) {
-    const dGeo = new THREE.PlaneGeometry(0.09, 0.09);
-    const dMat = new THREE.MeshBasicMaterial({ color: 0x1a1612, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+    const dGeo = new THREE.PlaneGeometry(0.14, 0.14);
+    const dMat = new THREE.MeshBasicMaterial({ map: bulletHoleTexture(), transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
     this.decals = new THREE.InstancedMesh(dGeo, dMat, this.D);
     this.decals.frustumCulled = false;
     this.decals.count = 0;
@@ -63,7 +64,7 @@ export class Effects {
     }
     scene.add(this.particles);
 
-    const tMat = new THREE.LineBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.6 });
+    const tMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(2.5), transparent: true, opacity: 0.6 });
     for (let i = 0; i < 40; i++) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -73,9 +74,9 @@ export class Effects {
       scene.add(line);
       this.tracers.push({ line, life: 0 });
     }
-    const fMat = new THREE.MeshBasicMaterial({ color: 0xffcf6a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const fMat = new THREE.MeshBasicMaterial({ map: muzzleFlashTexture(), color: new THREE.Color(1, 0.9, 0.75).multiplyScalar(3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 12; i++) {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.35), fMat);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), fMat);
       mesh.visible = false;
       scene.add(mesh);
       this.flashes.push({ mesh, life: 0 });

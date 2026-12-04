@@ -33,19 +33,42 @@ export const addMoney = (money: number, amount: number) => Math.max(0, Math.min(
 // ─────────────────────────── Mua đồ ───────────────────────────
 
 export type BuyId = WeaponId | 'vest' | 'vestHelmet' | 'kit';
-export type BuyGroup = 'pistol' | 'mid' | 'rifle' | 'gear' | 'grenade';
+export type BuyGroup = 'pistol' | 'smg' | 'heavy' | 'rifle' | 'sniper' | 'gear' | 'grenade';
 
 export interface BuyItem { id: BuyId; name: string; group: BuyGroup; side: 'both' | 'attack' | 'defend' }
 
+const gun = (id: WeaponId, group: BuyGroup, side: BuyItem['side']): BuyItem => ({ id, name: WEAPONS[id].name, group, side });
+
 export const BUY_ITEMS: BuyItem[] = [
-  { id: 'ongVoVe', name: 'Ong Vò Vẽ', group: 'pistol', side: 'attack' },
-  { id: 'sonCa', name: 'Sơn Ca', group: 'pistol', side: 'defend' },
-  { id: 'hoMang', name: 'Hổ Mang', group: 'pistol', side: 'both' },
-  { id: 'chimSe', name: 'Chim Sẻ', group: 'mid', side: 'both' },
-  { id: 'buaTa', name: 'Búa Tạ', group: 'mid', side: 'both' },
-  { id: 'daiBang', name: 'Đại Bàng', group: 'rifle', side: 'attack' },
-  { id: 'kimUng', name: 'Kim Ưng', group: 'rifle', side: 'defend' },
-  { id: 'dieuHau', name: 'Diều Hâu', group: 'rifle', side: 'both' },
+  gun('ongVoVe', 'pistol', 'attack'),
+  gun('sonCa', 'pistol', 'defend'),
+  gun('chichChoe', 'pistol', 'both'),
+  gun('boCap', 'pistol', 'attack'),
+  gun('chuonChuon', 'pistol', 'defend'),
+  gun('tacKe', 'pistol', 'both'),
+  gun('hoMang', 'pistol', 'both'),
+  gun('ongBap', 'smg', 'attack'),
+  gun('canhCam', 'smg', 'defend'),
+  gun('chimSe', 'smg', 'both'),
+  gun('chuotChui', 'smg', 'both'),
+  gun('cuMeo', 'smg', 'both'),
+  gun('baoDom', 'smg', 'both'),
+  gun('buaTa', 'heavy', 'both'),
+  gun('riuChien', 'heavy', 'attack'),
+  gun('tamSet', 'heavy', 'defend'),
+  gun('baoTo', 'heavy', 'both'),
+  gun('teGiac', 'heavy', 'both'),
+  gun('voiRung', 'heavy', 'both'),
+  gun('soiXam', 'rifle', 'attack'),
+  gun('caoLua', 'rifle', 'defend'),
+  gun('daiBang', 'rifle', 'attack'),
+  gun('kimUng', 'rifle', 'defend'),
+  gun('chimCat', 'rifle', 'attack'),
+  gun('haiAu', 'rifle', 'defend'),
+  gun('enBac', 'sniper', 'both'),
+  gun('dieuHau', 'sniper', 'both'),
+  gun('quaDen', 'sniper', 'attack'),
+  gun('kenKen', 'sniper', 'defend'),
   { id: 'vest', name: 'Giáp thân', group: 'gear', side: 'both' },
   { id: 'vestHelmet', name: 'Giáp + mũ', group: 'gear', side: 'both' },
   { id: 'kit', name: 'Bộ gỡ bom', group: 'gear', side: 'defend' },
@@ -90,8 +113,8 @@ export function checkBuy(id: BuyId, b: Buyer): BuyCheck {
     if (b.grenades.filter((x) => x === g).length >= GRENADE_LIMIT[g]) return { ok: false, cost, reason: 'Đã đủ loại lựu này' };
     if (b.grenades.length >= GRENADE_MAX) return { ok: false, cost, reason: 'Đã mang tối đa 4 lựu' };
   }
-  if ((item.group === 'mid' || item.group === 'rifle') && b.primaryId === id) return { ok: false, cost, reason: 'Đang cầm súng này' };
-  if (item.group === 'pistol' && b.secondaryId === id) return { ok: false, cost, reason: 'Đang cầm súng này' };
+  if (isWeaponBuy(id) && WEAPONS[id].slot === 'primary' && b.primaryId === id) return { ok: false, cost, reason: 'Đang cầm súng này' };
+  if (isWeaponBuy(id) && WEAPONS[id].slot === 'secondary' && b.secondaryId === id) return { ok: false, cost, reason: 'Đang cầm súng này' };
   if (b.money < cost) return { ok: false, cost, reason: 'Không đủ tiền' };
   return { ok: true, cost };
 }

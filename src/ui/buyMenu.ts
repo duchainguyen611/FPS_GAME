@@ -2,7 +2,7 @@ import { BUY_ITEMS, checkBuy, costOf, type BuyGroup, type BuyId, type Buyer } fr
 
 const $ = (id: string) => document.getElementById(id)!;
 
-const GROUP_TITLE: Record<BuyGroup, string> = { pistol: 'Súng lục', mid: 'Hạng trung', rifle: 'Súng trường', gear: 'Trang bị', grenade: 'Lựu đạn' };
+const GROUP_TITLE: Record<BuyGroup, string> = { pistol: 'Súng lục', smg: 'Tiểu liên', heavy: 'Hạng nặng', rifle: 'Súng trường', sniper: 'Bắn tỉa', gear: 'Trang bị', grenade: 'Lựu đạn' };
 const DESC: Partial<Record<BuyId, string>> = {
   ongVoVe: '20 viên, bắn nhanh · chuột phải: bắn loạt 3 viên',
   sonCa: '12 viên, chính xác, có ống giảm thanh',
@@ -12,6 +12,27 @@ const DESC: Partial<Record<BuyId, string>> = {
   daiBang: '30 viên, giật mạnh · 1 phát vào đầu là hạ kể cả có mũ',
   kimUng: '30 viên, giật nhẹ, chính xác',
   dieuHau: 'Bắn tỉa: 1 phát vào thân là hạ · chuột phải: ống ngắm · thưởng hạ địch 100',
+  chichChoe: '13 viên, xuyên giáp khá, rẻ',
+  boCap: '30 viên, bắn nhanh, nhiều đạn',
+  chuonChuon: '20 viên, xuyên giáp rất tốt',
+  tacKe: 'Súng lục tự động 12 viên · thưởng hạ địch 100',
+  ongBap: 'Tiểu liên rẻ, chạy bắn vẫn trúng · thưởng 600',
+  canhCam: 'Tiểu liên bắn rất nhanh, chính xác khi di chuyển · thưởng 600',
+  chuotChui: 'Băng 64 viên, sát thương thấp · thưởng 600',
+  cuMeo: 'Tiểu liên giảm thanh, địch khó nghe thấy · thưởng 600',
+  baoDom: 'Băng 50 viên, bắn rất nhanh, xuyên giáp tốt · thưởng 300',
+  riuChien: '8 viên chì, cực mạnh ở cự ly rất gần · thưởng 900',
+  tamSet: '5 viên đạn, chùm chụm hơn · thưởng 900',
+  baoTo: 'Súng săn bán tự động, bắn liên tục · thưởng 900',
+  teGiac: 'Súng máy rẻ, băng 150 viên, khó kiểm soát',
+  voiRung: 'Súng máy băng 100 viên, sát thương cao, chạy chậm',
+  soiXam: 'Súng trường rẻ, băng 35 viên',
+  caoLua: 'Súng trường rẻ, 25 viên · chuột phải: bắn loạt 3 viên',
+  chimCat: 'Súng trường có ống ngắm, xuyên giáp 100% · chuột phải: ngắm',
+  haiAu: 'Súng trường có ống ngắm, giật nhẹ · chuột phải: ngắm',
+  enBac: 'Bắn tỉa nhẹ, 1 phát vào đầu là hạ, nhảy vẫn chính xác',
+  quaDen: 'Bắn tỉa bán tự động 20 viên, chạy rất chậm',
+  kenKen: 'Bắn tỉa bán tự động 20 viên, chạy rất chậm',
   vest: 'Giảm sát thương vào thân',
   vestHelmet: 'Giáp thân + mũ chặn phát vào đầu của súng lục thường',
   kit: 'Gỡ bom trong 5 giây thay vì 10',
@@ -34,6 +55,8 @@ export class BuyMenu {
   private buttons = new Map<BuyId, HTMLButtonElement>();
   private hovered: HTMLElement | null = null;
   onBuy: (id: BuyId) => void = () => {};
+  /** Chuột phải: nhờ đồng đội mua giúp. */
+  onRequest: (id: BuyId) => void = () => {};
   onRebuy: () => void = () => {};
 
   constructor() {
@@ -48,6 +71,7 @@ export class BuyMenu {
         b.dataset.id = it.id;
         b.innerHTML = `${it.name}<span class="pr"></span>`;
         b.addEventListener('click', (e) => { e.stopPropagation(); this.onBuy(it.id); });
+        b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); this.onRequest(it.id); });
         b.addEventListener('mouseenter', () => this.info(it.id));
         col.appendChild(b);
         this.buttons.set(it.id, b);
@@ -85,13 +109,14 @@ export class BuyMenu {
   }
 
   /** Click bằng con trỏ ảo. */
-  clickVirtual() {
+  clickVirtual(right = false) {
     if (!this.hovered) return;
-    if (this.hovered.id === 'bm-rebuy') this.onRebuy();
-    else if (this.hovered.dataset.id) this.onBuy(this.hovered.dataset.id as BuyId);
+    if (this.hovered.id === 'bm-rebuy') { if (!right) this.onRebuy(); }
+    else if (this.hovered.dataset.id) (right ? this.onRequest : this.onBuy)(this.hovered.dataset.id as BuyId);
   }
 
-  refresh(b: Buyer, timeLeft: number, owned: (id: BuyId) => boolean) {
+  /** refund(id) > 0: món mua trong vòng này, click lần nữa để bán lại. */
+  refresh(b: Buyer, timeLeft: number, owned: (id: BuyId) => boolean, refund: (id: BuyId) => number = () => 0) {
     $('bm-money').textContent = `$${b.money}`;
     $('bm-time').textContent = `Còn ${Math.max(0, Math.ceil(timeLeft))} giây để mua`;
     for (const it of BUY_ITEMS) {
@@ -99,10 +124,12 @@ export class BuyMenu {
       const sideOk = it.side === 'both' || it.side === b.side;
       btn.style.display = sideOk ? '' : 'none';
       if (!sideOk) continue;
+      const back = refund(it.id);
       const chk = checkBuy(it.id, b);
-      btn.classList.toggle('no', !chk.ok);
-      btn.classList.toggle('own', owned(it.id));
-      (btn.lastElementChild as HTMLElement).textContent = `$${costOf(it.id, b)}`;
+      btn.classList.toggle('no', !chk.ok && !back);
+      btn.classList.toggle('own', owned(it.id) || back > 0);
+      btn.classList.toggle('sell', back > 0);
+      (btn.lastElementChild as HTMLElement).textContent = back > 0 ? `Bán +$${back}` : `$${costOf(it.id, b)}`;
     }
   }
 }

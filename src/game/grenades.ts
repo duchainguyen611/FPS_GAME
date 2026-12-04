@@ -30,7 +30,7 @@ export interface GrenadeEvents {
   fireSound(pos: THREE.Vector3): void;
 }
 
-const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+const puffGeo = new THREE.IcosahedronGeometry(1, 3); // tròn mịn → khói mềm
 const flameGeo = new THREE.ConeGeometry(0.35, 1, 5);
 flameGeo.translate(0, 0.5, 0);
 const flameMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -203,14 +203,15 @@ export class Grenades {
   }
 
   private spawnSmoke(pos: THREE.Vector3, time: number) {
-    const N = 22;
-    const mat = new THREE.MeshLambertMaterial({ color: 0xb9bcbf, flatShading: true, transparent: false });
+    const N = 34;
+    const mat = new THREE.MeshLambertMaterial({ color: 0xc4c6c8, transparent: false });
     const mesh = new THREE.InstancedMesh(puffGeo, mat, N);
     mesh.frustumCulled = false;
     const puffs: { o: THREE.Vector3; s: number }[] = [];
     for (let i = 0; i < N; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 2.6;
-      puffs.push({ o: new THREE.Vector3(Math.cos(a) * r, 0.4 + Math.random() * 2.6, Math.sin(a) * r), s: 1.2 + Math.random() * 0.8 });
+      puffs.push({ o: new THREE.Vector3(Math.cos(a) * r, 0.4 + Math.random() * 2.6, Math.sin(a) * r), s: 1.0 + Math.random() * 0.9 });
+      mesh.setColorAt(i, _c.setScalar(0.82 + Math.random() * 0.18));
     }
     this.scene.add(mesh);
     this.smokes.push({ pos: new THREE.Vector3(pos.x, Math.max(0, pos.y - R), pos.z), start: time, end: time + GRENADE_RULES.smokeDuration, mesh, mat, puffs });

@@ -5,7 +5,8 @@ import type { WeaponId } from './weapons';
 /** [màu, rộng, cao, sâu, x, y, z] */
 export type Part = [number, number, number, number, number, number, number];
 
-export const SHARED_VC = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** Súng, bom, đồ dưới đất: PBR bán kim loại (thép xám có ánh phản chiếu môi trường). */
+export const SHARED_VC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
 
 /** Gộp nhiều khối màu thành 1 mesh (màu theo đỉnh) → 1 lệnh vẽ. */
 export function merged(parts: Part[], material: THREE.Material = SHARED_VC): THREE.Mesh {
@@ -26,11 +27,108 @@ export function merged(parts: Part[], material: THREE.Material = SHARED_VC): THR
 }
 
 const METAL = 0x2b2b2b, DARK = 0x1c1d20, WOOD = 0x6b4426, OLIVE = 0x4f5a34;
+const TAN = 0x8a7a5a, SAND = 0xb59a6a, GREY = 0x6c7076, STEEL = 0x9a9ea4, GREEN = 0x3d4a3a;
+
+/** Hình dáng tham số cho các súng dựng tự động (không cần vẽ tay từng khẩu). */
+export interface GunLook {
+  body: number;          // màu thân
+  furn?: number;         // màu báng / tay cầm
+  len: number;           // chiều dài thân (m)
+  barrel: number;        // chiều dài nòng lộ ra
+  thick?: number;        // độ dày thân
+  mag?: 'box' | 'curved' | 'long' | 'drum' | 'top' | 'tube' | 'none';
+  stock?: boolean;
+  scope?: boolean;
+  supp?: boolean;
+  bipod?: boolean;
+}
+
+export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
+  soiXam: { body: METAL, furn: TAN, len: 0.58, barrel: 0.2, mag: 'curved', stock: true },
+  caoLua: { body: GREY, furn: DARK, len: 0.5, barrel: 0.2, mag: 'box', stock: true },
+  chimCat: { body: SAND, furn: SAND, len: 0.6, barrel: 0.22, mag: 'curved', stock: true, scope: true },
+  haiAu: { body: DARK, furn: GREY, len: 0.6, barrel: 0.24, mag: 'box', stock: true, scope: true },
+  canhCam: { body: DARK, furn: DARK, len: 0.32, barrel: 0.1, mag: 'long', stock: true },
+  ongBap: { body: METAL, furn: DARK, len: 0.26, barrel: 0.08, mag: 'long' },
+  chuotChui: { body: METAL, furn: WOOD, len: 0.42, barrel: 0.12, mag: 'tube', stock: true },
+  cuMeo: { body: DARK, furn: DARK, len: 0.38, barrel: 0.06, mag: 'curved', stock: true, supp: true },
+  baoDom: { body: GREEN, furn: DARK, len: 0.46, barrel: 0.06, thick: 0.13, mag: 'top' },
+  riuChien: { body: METAL, furn: WOOD, len: 0.46, barrel: 0.32, mag: 'tube', stock: true },
+  tamSet: { body: DARK, furn: DARK, len: 0.44, barrel: 0.3, mag: 'tube', stock: true },
+  baoTo: { body: GREY, furn: DARK, len: 0.5, barrel: 0.3, mag: 'tube', stock: true },
+  voiRung: { body: METAL, furn: DARK, len: 0.66, barrel: 0.3, thick: 0.13, mag: 'drum', stock: true, bipod: true },
+  teGiac: { body: OLIVE, furn: DARK, len: 0.62, barrel: 0.28, thick: 0.12, mag: 'drum', stock: true, bipod: true },
+  enBac: { body: GREY, furn: DARK, len: 0.6, barrel: 0.34, mag: 'box', stock: true, scope: true },
+  quaDen: { body: TAN, furn: DARK, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
+  kenKen: { body: DARK, furn: GREY, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
+  chichChoe: { body: METAL, furn: DARK, len: 0.24, barrel: 0, mag: 'none' },
+  tacKe: { body: GREY, furn: DARK, len: 0.24, barrel: 0.03, mag: 'none' },
+  boCap: { body: STEEL, furn: DARK, len: 0.25, barrel: 0, mag: 'none' },
+  chuonChuon: { body: DARK, furn: SAND, len: 0.25, barrel: 0, mag: 'none' },
+};
+
+/** Dựng các khối của súng từ GunLook. Trả về các khối và vị trí đầu nòng (z). */
+export function lookParts(L: GunLook): { parts: Part[]; muzzleZ: number } {
+  const furn = L.furn ?? DARK, t = L.thick ?? (L.len < 0.3 ? 0.1 : 0.11);
+  const back = L.len < 0.3 ? 0.04 : 0.15;
+  const front = back - L.len;
+  const parts: Part[] = [[L.body, L.len < 0.3 ? 0.06 : 0.07, t, L.len, 0, 0.02 - (L.len < 0.3 ? 0 : 0.02), back - L.len / 2]];
+  let end = front;
+  if (L.barrel > 0) { parts.push([METAL, 0.03, 0.03, L.barrel, 0, 0.02, front - L.barrel / 2]); end = front - L.barrel; }
+  if (L.supp) { parts.push([DARK, 0.045, 0.045, 0.18, 0, 0.02, end - 0.09]); end -= 0.18; }
+  const mz = back - Math.min(0.3, L.len * 0.45);
+  switch (L.mag) {
+    case 'box': parts.push([DARK, 0.05, 0.12, 0.07, 0, -0.1, mz]); break;
+    case 'curved': parts.push([furn === WOOD ? METAL : DARK, 0.05, 0.16, 0.07, 0, -0.12, mz - 0.02]); break;
+    case 'long': parts.push([DARK, 0.04, 0.2, 0.05, 0, -0.12, back - 0.06]); break;
+    case 'drum': parts.push([DARK, 0.1, 0.14, 0.14, 0, -0.13, mz]); break;
+    case 'top': parts.push([0x3b3b3b, 0.06, 0.04, L.len * 0.7, 0, 0.09, back - L.len * 0.45]); break;
+    case 'tube': parts.push([METAL, 0.035, 0.035, L.len * 0.7 + L.barrel * 0.6, 0, -0.05, front + L.len * 0.25 - L.barrel * 0.3]); break;
+    default: break;
+  }
+  // Tay cầm, ốp tay (súng dài), báng
+  parts.push([furn, 0.045, 0.13, 0.06, 0, -0.09, back - 0.04]);
+  if (L.len >= 0.3) parts.push([furn, 0.075, 0.08, Math.min(0.24, L.len * 0.4), 0, -0.01, front + Math.min(0.14, L.len * 0.25)]);
+  if (L.stock) parts.push([furn, 0.06, 0.11, 0.24, 0, -0.03, back + 0.12]);
+  if (L.scope) {
+    parts.push([DARK, 0.055, 0.055, 0.28, 0, 0.11, back - L.len * 0.4]);
+    parts.push([DARK, 0.07, 0.07, 0.04, 0, 0.11, back - L.len * 0.4 - 0.15]);
+  }
+  if (L.bipod) parts.push([METAL, 0.08, 0.02, 0.03, 0, -0.06, front + 0.05]);
+  // Chi tiết nhỏ: vòng cò, cò, khe đẩy vỏ, tay kéo khóa nòng, thước ngắm, ray, đầu nòng
+  const top = 0.02 + t / 2 - (L.len < 0.3 ? 0 : 0.02);
+  parts.push([DARK, 0.012, 0.012, 0.075, 0, -0.075, back - 0.115]);
+  parts.push([DARK, 0.012, 0.04, 0.012, 0, -0.055, back - 0.15]);
+  parts.push([METAL, 0.008, 0.03, 0.012, 0, -0.05, back - 0.1]);
+  parts.push([0x0c0c0c, 0.072, 0.028, 0.07, 0.003, top - 0.03, back - Math.min(0.18, L.len * 0.35)]);
+  if (L.len >= 0.3) {
+    parts.push([METAL, 0.02, 0.018, 0.03, 0.045, top - 0.02, back - 0.06]);
+    if (!L.scope && L.mag !== 'top') {
+      parts.push([DARK, 0.04, 0.012, L.len * 0.55, 0, top + 0.006, back - L.len * 0.42]);
+      for (let i = 0; i < 6; i++) parts.push([METAL, 0.042, 0.008, 0.012, 0, top + 0.014, back - L.len * 0.18 - i * L.len * 0.09]);
+      parts.push([DARK, 0.03, 0.04, 0.03, 0, top + 0.02, back - 0.03]);
+      parts.push([DARK, 0.01, 0.05, 0.012, 0, top + 0.022, front + 0.03]);
+    }
+  } else {
+    parts.push([DARK, 0.03, 0.015, 0.015, 0, top + 0.007, back - 0.01]);
+    parts.push([DARK, 0.008, 0.015, 0.01, 0, top + 0.007, front + 0.015]);
+    parts.push([0x111111, 0.062, 0.006, L.len * 0.8, 0, top - 0.035, back - L.len * 0.5]);
+  }
+  if (L.barrel > 0.08 && !L.supp) {
+    parts.push([DARK, 0.042, 0.042, 0.05, 0, 0.02, end - 0.025]);
+    parts.push([0x0a0a0a, 0.044, 0.01, 0.03, 0, 0.02, end - 0.025]);
+    end -= 0.05;
+  }
+  if (L.stock) parts.push([0x111111, 0.062, 0.12, 0.02, 0, -0.03, back + 0.24]);
+  return { parts, muzzleZ: end };
+}
 
 export const GRENADE_COLOR: Record<string, number> = { luuNo: 0x4c5a2a, luuKhoi: 0x8d9299, luuChop: 0xd8dde3, luuChay: 0x7a4a1f };
 
 /** Hình súng góc nhìn thứ ba / nằm dưới đất. Nòng hướng về -Z, gốc ở tay cầm. */
 export function weaponParts(id: WeaponId): Part[] {
+  const look = GUN_LOOK[id];
+  if (look) return lookParts(look).parts;
   switch (id) {
     case 'daiBang': return [[METAL, 0.07, 0.11, 0.62, 0, 0, -0.12], [WOOD, 0.075, 0.08, 0.22, 0, 0, -0.34], [WOOD, 0.06, 0.1, 0.22, 0, -0.02, 0.27], [METAL, 0.05, 0.16, 0.07, 0, -0.12, -0.14], [METAL, 0.03, 0.03, 0.22, 0, 0.02, -0.52]];
     case 'kimUng': return [[DARK, 0.07, 0.11, 0.6, 0, 0, -0.1], [DARK, 0.06, 0.09, 0.2, 0, -0.01, 0.28], [DARK, 0.05, 0.16, 0.07, 0, -0.12, -0.12], [METAL, 0.03, 0.03, 0.26, 0, 0.02, -0.52], [DARK, 0.03, 0.05, 0.14, 0, 0.08, -0.05]];

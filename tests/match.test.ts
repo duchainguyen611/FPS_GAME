@@ -7,6 +7,12 @@ const run = (m: Match, seconds: number, alive = { blue: 5, orange: 5 }) => {
   return ev;
 };
 
+/** Chơi 1 vòng: vào vòng rồi đội winner hạ hết đối thủ. */
+const playRound = (m: Match, winner: 'blue' | 'orange') => {
+  run(m, RULES.freezeTime + 0.2);
+  m.tick(0.1, winner === 'blue' ? { blue: 5, orange: 0 } : { blue: 0, orange: 5 });
+};
+
 describe('luật trận', () => {
   it('hết thời gian mua đồ thì vào vòng', () => {
     const m = new Match('attack');
@@ -25,25 +31,62 @@ describe('luật trận', () => {
     run(m, RULES.freezeTime + RULES.roundTime + 0.5);
     expect(m.lastRound).toMatchObject({ winner: 'blue', reason: 'time' });
   });
-  it('đổi phe sau vòng 6 và thắng ở 7 vòng; chuỗi thua về 0 khi đổi phe', () => {
+  it('đổi phe sau vòng 12 và thắng ở 13 vòng; chuỗi thua về 0 khi đổi phe', () => {
     const m = new Match('attack');
     let switched = false;
-    for (let r = 0; r < 13 && !m.matchWinner; r++) {
-      run(m, RULES.freezeTime + 0.2);
-      m.tick(0.1, { blue: 5, orange: 0 });  // Xanh luôn thắng
+    for (let r = 0; r < 30 && !m.matchWinner; r++) {
+      playRound(m, 'blue');
       const ev = run(m, RULES.endTime + 0.2);
       if (ev.includes('sidesSwitched')) {
         switched = true;
-        expect(m.round).toBe(7);
+        expect(m.round).toBe(13);
         expect(m.sideOf.blue).toBe('defend');
         expect(m.lossStreak).toEqual({ blue: 0, orange: 0 });
         expect(m.pistolRound).toBe(true);
       }
     }
     expect(switched).toBe(true);
-    expect(m.score.blue).toBe(7);
+    expect(m.score.blue).toBe(13);
     expect(m.matchWinner).toBe('blue');
     expect(m.phase).toBe('over');
+  });
+
+  it('13–11 thắng ngay; 13–12 chưa thắng', () => {
+    expect(Match.wins(13, 11)).toBe(true);
+    expect(Match.wins(13, 12)).toBe(false);
+    expect(Match.wins(14, 12)).toBe(true);
+    expect(Match.wins(14, 13)).toBe(false);
+    expect(Match.wins(16, 14)).toBe(true);
+  });
+
+  it('hòa 12–12 → hiệp phụ, đổi phe sau mỗi vòng, hơn 2 vòng mới thắng', () => {
+    const m = new Match('attack');
+    // 24 vòng hòa 12–12 (hai đội thắng xen kẽ)
+    const events: string[] = [];
+    for (let r = 0; r < 24; r++) {
+      playRound(m, r % 2 ? 'blue' : 'orange');
+      events.push(...run(m, RULES.endTime + 0.2));
+    }
+    expect(m.score).toEqual({ blue: 12, orange: 12 });
+    expect(m.matchWinner).toBeNull();
+    expect(events).toContain('overtime');
+    expect(m.round).toBe(25);
+    expect(m.overtime).toBe(true);
+    expect(m.pistolRound).toBe(false);
+    const side25 = m.sideOf.blue;
+    // Hiệp phụ: 13–12, 13–13, 14–13 (chưa ai hơn 2) — phe đổi sau mỗi vòng
+    let side = side25;
+    for (const w of ['blue', 'orange', 'blue'] as const) {
+      playRound(m, w);
+      expect(m.matchWinner).toBeNull();
+      events.push(...run(m, RULES.endTime + 0.2));
+      expect(m.sideOf.blue).not.toBe(side);
+      side = m.sideOf.blue;
+    }
+    expect(m.round).toBe(28);
+    playRound(m, 'blue'); // 15–13
+    expect(m.matchWinner).toBe('blue');
+    expect(m.isMatchPoint('orange')).toBe(false);
   });
 });
 

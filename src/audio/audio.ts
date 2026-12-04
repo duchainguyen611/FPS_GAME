@@ -239,7 +239,11 @@ export class Audio3D {
         return;
       }
     } catch { /* bỏ qua */ }
-    // Không có giọng tiếng Việt: chuông bộ đàm 2 nốt
+    this.chime();
+  }
+
+  /** Chuông báo 2 nốt (khi máy không đọc được giọng). */
+  chime() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.tone(this.master, t, 0.14, 880, 880, 0.18, 'triangle');

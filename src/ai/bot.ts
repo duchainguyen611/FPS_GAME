@@ -9,6 +9,9 @@ import type { TeamBrain } from './teamBrain';
 import { DIFFICULTY, type BotWorld, type Difficulty, type DiffParams } from './types';
 import { solveThrow, THROW, type ThrowSolution } from './utility';
 
+/** Thời gian tối thiểu bot chờ sau khi thấy người chơi rồi mới được bắn (giây). */
+export const PLAYER_REACT_MIN = 0.5;
+
 type State = 'idle' | 'move' | 'hold' | 'engage' | 'search' | 'plant' | 'defuse' | 'throw';
 
 /** Vai trò trong đội: mở đường, yểm trợ (khói/chớp), bắn tỉa, đánh lén (đi đường vòng), linh hoạt. */
@@ -484,7 +487,8 @@ export class Bot {
     if (w.time - c.lastHurtTime < 0.3) react += 0.08;
     // Đã biết trước hướng địch → nhanh hơn chút
     if (this.attention && this.attention.distanceTo(e.pos) < 6) react *= 0.8;
-    this.reactAt = w.time + Math.max(0.12, react);
+    // Địch là người chơi: luôn chờ tối thiểu 0,5 giây rồi mới bắn (mọi độ khó) — cho người chơi kịp phản ứng
+    this.reactAt = w.time + Math.max(e.isPlayer ? PLAYER_REACT_MIN : 0.12, react);
     const scale = 1.25 - this.traits.aim * 0.5;
     const dist = Math.hypot(dx, dz);
     const distScale = clamp(0.7 + dist / 40, 0.7, 1.8);

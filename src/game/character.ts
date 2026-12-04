@@ -9,7 +9,10 @@ export type Side = 'attack' | 'defend';
 
 export const TEAM_NAME: Record<Team, string> = { blue: 'Đội Xanh', orange: 'Đội Cam' };
 
-export interface WeaponState { def: WeaponDef; mag: number; reserve: number }
+/** Món mua trong vòng: còn trong thời gian mua thì bán lại / đổi được, hoàn tiền cho người trả. */
+export interface Purchase { id: string; cost: number; payer: Character; round: number }
+
+export interface WeaponState { def: WeaponDef; mag: number; reserve: number; bought?: Purchase }
 
 export const RADIUS = 0.4;
 export const STAND_H = 1.8;
@@ -56,6 +59,8 @@ export class Character {
   grenades: GrenadeId[] = [];
   kit = false;
   money = 800;
+  /** Giáp / bộ gỡ bom mua trong vòng này (để bán lại). */
+  gearBuys: Purchase[] = [];
   /** Chỉ số giật (số phát đã bắn liên tục, giảm dần khi ngừng bắn). */
   recoil = 0;
   lastShotTime = -10;
@@ -76,6 +81,8 @@ export class Character {
   blindUntil = 0;
   blindDur = 0;
   action: Action | null = null;
+  /** Chữ số mã vừa gõ khi đặt bom (để phát tiếng bíp mỗi chữ số). */
+  plantDigit = -1;
   kills = 0;
   deaths = 0;
   assists = 0;

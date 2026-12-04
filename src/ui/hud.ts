@@ -176,10 +176,10 @@ export class Hud {
   clearFeed() { this.killfeed.innerHTML = ''; $('radio').innerHTML = ''; }
 
   /** Bộ đàm: đồng đội AI báo vị trí địch, ném lựu, ập vào khu… */
-  radio(name: string, text: string) {
+  radio(name: string, text: string, mine = false) {
     const box = $('radio');
     const el = document.createElement('div');
-    el.className = 'rd';
+    el.className = mine ? 'rd me' : 'rd';
     el.innerHTML = `<b>${name}:</b> ${text}`;
     box.appendChild(el);
     while (box.children.length > 5) box.firstElementChild!.remove();
@@ -239,7 +239,7 @@ export class Hud {
   roundHistory(log: { winner: Team; reason: string }[]) {
     const icon: Record<string, string> = { elimination: '☠', bomb: '💥', defuse: '✂', time: '⏱' };
     const title: Record<string, string> = { elimination: 'Hạ hết đối thủ', bomb: 'Bom nổ', defuse: 'Gỡ bom', time: 'Hết giờ' };
-    return log.map((r, i) => `<span class="rh ${r.winner}" title="Vòng ${i + 1}: ${TEAM_NAME[r.winner]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds ? '<span class="rh-sep"></span>' : ''}`).join('');
+    return log.map((r, i) => `<span class="rh ${r.winner}" title="Vòng ${i + 1}: ${TEAM_NAME[r.winner]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds || (i + 1 >= RULES.halfRounds * 2 && (i + 1 - RULES.halfRounds * 2) % RULES.otHalfRounds === 0) ? '<span class="rh-sep"></span>' : ''}`).join('');
   }
 
   private buildRadarBg() {
@@ -264,7 +264,7 @@ export class Hud {
   }
 
   /** Radar xoay theo hướng nhìn: hiện đồng đội và địch vừa bị phát hiện. */
-  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null) {
+  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null, pings: { pos: { x: number; z: number }; kind: string }[] = []) {
     const g = this.rctx;
     const W = this.radar.width, R = W / 2;
     const scale = 1.5; // px radar / m
@@ -308,6 +308,18 @@ export class Hud {
       g.fillStyle = on ? '#ff2b2b' : '#7a1010';
       g.fillRect(rx - 5, rz - 4, 10, 8);
       g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(rx - 5, rz - 4, 10, 8);
+    }
+    // Dấu ping của đội: hình thoi nhấp nháy
+    for (const pg of pings) {
+      const dx = (pg.pos.x - me.pos.x) * scale, dz = (pg.pos.z - me.pos.z) * scale;
+      const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
+      let rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
+      const d = Math.hypot(rx, rz);
+      if (d > R - 8) { rx *= (R - 8) / d; rz *= (R - 8) / d; }
+      const s = 6 + Math.sin(performance.now() / 120) * 1.5;
+      g.fillStyle = pg.kind === 'enemy' ? '#ff3c32' : '#ffd27a';
+      g.strokeStyle = '#000'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(rx, rz - s); g.lineTo(rx + s, rz); g.lineTo(rx, rz + s); g.lineTo(rx - s, rz); g.closePath(); g.fill(); g.stroke();
     }
     // Bản thân: mũi tên
     g.fillStyle = '#fff';
