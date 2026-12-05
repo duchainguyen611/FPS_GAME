@@ -60,6 +60,14 @@ let settingsFrom: HTMLElement | null = null;
 const openSettings = (from: HTMLElement) => { settingsFrom = from; from.classList.add('hidden'); settingsEl.classList.remove('hidden'); };
 $('open-settings').addEventListener('click', () => openSettings($('menu')));
 $('pause-settings').addEventListener('click', () => openSettings($('pause')));
+
+// Thoát game: chỉ có khi chạy trong launcher (trình duyệt không cho trang tự đóng tab).
+// Đóng cửa sổ game thì launcher hiện lại.
+if (navigator.userAgent.includes('Electron/')) {
+  const exit = $('exit-game');
+  exit.classList.remove('hidden');
+  exit.addEventListener('click', () => window.close());
+}
 $('close-settings').addEventListener('click', () => {
   settingsEl.classList.add('hidden');
   settingsFrom?.classList.remove('hidden');

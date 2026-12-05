@@ -43,9 +43,18 @@
     </div>
     <div class="actions">
       <button id="btn-retry" class="ghost hidden">Thử lại</button>
-      <button id="btn-play" class="play" disabled>CHƠI</button>
+      <button id="btn-main" class="play" disabled>CHƠI</button>
     </div>
   </footer>
+
+  <!-- Màn hình cập nhật launcher (che phần dưới thanh tiêu đề) -->
+  <div class="splash hidden" id="splash">
+    <img src="icon.png" alt="" />
+    <p class="splash-title">ĐIỂM NÓNG</p>
+    <p id="splash-text">Đang kiểm tra bản cập nhật launcher…</p>
+    <div class="progress indeterminate" id="splash-progress"><i id="splash-fill"></i></div>
+    <p class="sub" id="splash-sub">&nbsp;</p>
+  </div>
 
   <script src="renderer.js"></script>
 </body>

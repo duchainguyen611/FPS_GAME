@@ -1,5 +1,7 @@
 // Launcher Điểm Nóng: người chơi chỉ tải launcher một lần. Mỗi lần mở, launcher đọc manifest.json
-// trên máy chủ, tải những file game đã đổi về máy, rồi mở game từ bản trên máy (chơi được cả khi mất mạng).
+// trên máy chủ; có bản game mới thì hiện nút CẬP NHẬT, bấm vào mới tải những file đã đổi về máy.
+// Game chạy từ bản trên máy (chơi được cả khi mất mạng).
+// Bản cài bằng bộ cài còn tự cập nhật chính launcher từ mục Releases trên GitHub (ngay khi mở).
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -21,7 +23,7 @@ let launcherWin = null;
 let gameWin = null;
 let busy = false;
 /** Trạng thái gửi cho giao diện launcher. */
-let state = { phase: 'checking', local: null, remote: null, done: 0, total: 0, error: '' };
+let state = { phase: 'checking', local: null, remote: null, done: 0, total: 0, error: '', selfVersion: '' };
 
 function setState(patch) {
   state = { ...state, ...patch };
@@ -64,21 +66,28 @@ async function fileMatches(p, f) {
   } catch { return false; }
 }
 
-/** Tải bản mới vào thư mục tạm; file nào giống bản đang có thì chép lại, không tải. Xong hết mới đổi sang bản mới. */
-async function install(remote) {
-  await fsp.rm(STAGING, { recursive: true, force: true });
-  await fsp.mkdir(STAGING, { recursive: true });
+/** So bản trên máy với bản trên máy chủ: những file phải tải và tổng dung lượng. */
+async function planUpdate(remote) {
   const need = [];
   for (const f of remote.files) {
-    const cur = path.join(CURRENT, ...f.path.split('/'));
+    if (!(await fileMatches(path.join(CURRENT, ...f.path.split('/')), f))) need.push(f);
+  }
+  return { need, bytes: need.reduce((sum, f) => sum + f.size, 0) };
+}
+
+/** Tải bản mới vào thư mục tạm; file không đổi thì chép từ bản đang có. Xong hết mới đổi sang bản mới. */
+async function install(remote, need) {
+  await fsp.rm(STAGING, { recursive: true, force: true });
+  await fsp.mkdir(STAGING, { recursive: true });
+  const needSet = new Set(need.map((f) => f.path));
+  for (const f of remote.files) {
     const dst = path.join(STAGING, ...f.path.split('/'));
     await fsp.mkdir(path.dirname(dst), { recursive: true });
-    if (await fileMatches(cur, f)) await fsp.copyFile(cur, dst);
-    else need.push(f);
+    if (!needSet.has(f.path)) await fsp.copyFile(path.join(CURRENT, ...f.path.split('/')), dst);
   }
-  const total = need.reduce((s, f) => s + f.size, 0);
+  const total = need.reduce((sum, f) => sum + f.size, 0);
   let done = 0;
-  setState({ phase: 'downloading', done, total });
+  setState({ phase: 'downloading', done, total, error: '' });
   for (const f of need) {
     const res = await fetch(FEED + f.path.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store', signal: AbortSignal.timeout(120000) });
     if (!res.ok || !res.body) throw new Error(`Không tải được ${f.path} (lỗi ${res.status})`);
@@ -103,26 +112,50 @@ async function install(remote) {
   await fsp.rm(OLD, { recursive: true, force: true });
 }
 
-async function checkAndUpdate() {
+const errText = (e) => (e?.name === 'TimeoutError' ? 'Hết thời gian chờ máy chủ'
+  : e?.message === 'fetch failed' ? 'Không kết nối được máy chủ cập nhật'
+  : (e?.message || String(e)));
+
+/** Bản game đang chờ người chơi bấm "Cập nhật". */
+let pending = null;
+
+/** Kiểm tra bản game mới. Không tự tải: có bản mới thì hiện nút CẬP NHẬT (chưa có game: CÀI ĐẶT). */
+async function checkGame() {
   if (busy) return;
   busy = true;
+  pending = null;
   const local = readLocal();
   setState({ phase: 'checking', local, error: '', done: 0, total: 0 });
   try {
     const remote = await fetchManifest();
-    setState({ remote });
-    if (!local || local.build !== remote.build) {
-      await install(remote);
-      setState({ local: readLocal() });
+    if (local && local.build === remote.build) {
+      setState({ phase: 'ready', remote });
+    } else {
+      const plan = await planUpdate(remote);
+      pending = { remote, need: plan.need };
+      setState({ phase: 'update-available', remote, total: plan.bytes });
     }
-    setState({ phase: 'ready' });
+  } catch (e) {
+    // Có sẵn bản trên máy thì vẫn cho chơi
+    setState({ phase: readLocal() ? 'offline' : 'error', local: readLocal(), error: errText(e) });
+  } finally {
+    busy = false;
+  }
+}
+
+/** Người chơi bấm CẬP NHẬT / CÀI ĐẶT. */
+async function updateGame() {
+  if (busy || !pending) return;
+  busy = true;
+  const { remote, need } = pending;
+  try {
+    await install(remote, need);
+    pending = null;
+    setState({ phase: 'ready', local: readLocal() });
   } catch (e) {
     await fsp.rm(STAGING, { recursive: true, force: true }).catch(() => {});
-    const msg = e?.name === 'TimeoutError' ? 'Hết thời gian chờ máy chủ'
-      : e?.message === 'fetch failed' ? 'Không kết nối được máy chủ cập nhật'
-      : (e?.message || String(e));
-    // Có sẵn bản trên máy thì vẫn cho chơi
-    setState({ phase: readLocal() ? 'offline' : 'error', local: readLocal(), error: msg });
+    // Lỗi giữa chừng: bản cũ vẫn nguyên, cho bấm cập nhật lại
+    setState({ phase: 'update-available', total: need.reduce((sum, f) => sum + f.size, 0), error: errText(e) });
   } finally {
     busy = false;
   }
@@ -130,7 +163,7 @@ async function checkAndUpdate() {
 
 function playGame() {
   if (gameWin) { gameWin.focus(); return; }
-  if (busy || !readLocal()) return;
+  if (busy || !readLocal() || (state.phase !== 'ready' && state.phase !== 'offline')) return;
   gameWin = new BrowserWindow({
     width: 1280,
     height: 720,
@@ -148,11 +181,45 @@ function playGame() {
   gameWin.webContents.on('will-navigate', (e) => e.preventDefault());
   gameWin.on('closed', () => {
     gameWin = null;
-    if (launcherWin) { launcherWin.show(); launcherWin.focus(); setState({ phase: state.phase === 'playing' ? 'ready' : state.phase }); }
-    checkAndUpdate(); // quay lại launcher: xem có bản mới trong lúc chơi không
+    if (launcherWin) { launcherWin.show(); launcherWin.focus(); }
+    checkGame(); // quay lại launcher: xem có bản game mới trong lúc chơi không
   });
   setState({ phase: 'playing' });
   gameWin.loadFile(path.join(CURRENT, ...entryOf(readLocal()).split('/')));
+}
+
+// ───────── Tự cập nhật launcher (như Riot Client) ─────────
+// Mở launcher → kiểm tra bản launcher mới trước tiên; có thì tải, cài đè rồi tự mở lại, xong mới tới phần game.
+// Chỉ bản cài bằng bộ cài (có file gỡ cài đặt cạnh exe) mới tự cài đè được; bản giải nén từ zip thì bỏ qua.
+function loadUpdater() {
+  if (!app.isPackaged) return null;
+  try {
+    if (!fs.readdirSync(path.dirname(process.execPath)).some((f) => /^Uninstall .*\.exe$/i.test(f))) return null;
+    const u = require('electron-updater').autoUpdater;
+    u.autoDownload = false;
+    u.autoInstallOnAppQuit = false;
+    u.disableDifferentialDownload = true; // tên file cố định giữa các bản → luôn tải nguyên bộ cài
+    return u;
+  } catch { return null; }
+}
+
+/** true = đang cập nhật launcher (sắp khởi động lại), false = không có bản mới / lỗi → vào launcher như thường. */
+async function selfUpdateFirst() {
+  const u = loadUpdater();
+  if (!u) return false;
+  setState({ phase: 'self-checking' });
+  try {
+    const r = await Promise.race([u.checkForUpdates(), new Promise((res) => setTimeout(() => res(null), 10000))]);
+    if (!r || !r.isUpdateAvailable) return false;
+    setState({ phase: 'self-updating', selfVersion: r.updateInfo.version, done: 0, total: 0 });
+    u.on('download-progress', (p) => setState({ done: p.transferred, total: p.total }));
+    await u.downloadUpdate();
+    setState({ phase: 'self-restarting' });
+    setTimeout(() => u.quitAndInstall(true, true), 800);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function createLauncher() {
@@ -177,7 +244,8 @@ function createLauncher() {
 }
 
 ipcMain.on('play', () => playGame());
-ipcMain.on('retry', () => checkAndUpdate());
+ipcMain.on('update', () => updateGame());
+ipcMain.on('retry', () => checkGame());
 ipcMain.on('minimize', () => launcherWin?.minimize());
 ipcMain.on('close', () => launcherWin?.close());
 
@@ -185,8 +253,9 @@ app.on('second-instance', () => {
   const w = gameWin || launcherWin;
   if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
 });
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   createLauncher();
-  checkAndUpdate();
+  if (await selfUpdateFirst()) return;
+  checkGame();
 });
 app.on('window-all-closed', () => app.quit());

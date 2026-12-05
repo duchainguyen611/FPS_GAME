@@ -1,7 +1,7 @@
 {
   "name": "diem-nong",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,13 +12,14 @@
     "launcher:build": "electron-builder --win"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "playwright": "^1.65.2",
+    "three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
@@ -49,6 +50,10 @@
       "createDesktopShortcut": true,
       "shortcutName": "Điểm Nóng",
       "artifactName": "DiemNong-Launcher-Setup.${ext}"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/duchainguyen611/FPS_GAME/releases/latest/download"
     }
   }
 }

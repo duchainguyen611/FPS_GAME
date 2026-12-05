@@ -20,9 +20,9 @@ Khi đẩy code lên nhánh `main`, GitHub Pages (`https://duchainguyen611.githu
 
 - `/`: trang giới thiệu, nút **Tải launcher cho Windows** trỏ tới bản launcher mới nhất trong mục Releases.
 - `/play/`: game chạy trên trình duyệt.
-- `/manifest.json`: danh sách file + mã băm của bản game. Launcher đọc file này mỗi lần mở, chỉ tải những file đã đổi rồi chạy game trên máy (mất mạng vẫn chơi được).
+- `/manifest.json`: danh sách file + mã băm của bản game. Launcher đọc file này mỗi lần mở; có bản game mới thì hiện nút **CẬP NHẬT**, người chơi bấm mới tải (chỉ những file đã đổi). Game chạy từ bản trên máy, mất mạng vẫn chơi được.
 
-Cập nhật game: chỉ cần đẩy lên `main`. Launcher (thư mục [launcher/](launcher/)) được workflow [launcher.yml](.github/workflows/launcher.yml) đóng gói trên máy Windows của GitHub mỗi khi thư mục đó thay đổi (hoặc bấm tay trong tab Actions); muốn tạo bản launcher mới riêng thì tăng `version` trong `package.json`. Đóng gói trên máy: `npm run launcher:build` (ra `release/`).
+Cập nhật game: chỉ cần đẩy lên `main`. Launcher cài bằng bộ cài cũng tự cập nhật: mỗi lần workflow đóng gói launcher chạy ra một bản `1.1.<số lần chạy>` kèm `latest.yml`, launcher đã cài (bằng bộ cài) kiểm tra ngay lúc mở, có bản mới thì tự tải, cài đè rồi mở lại trước khi vào màn hình chính. Launcher (thư mục [launcher/](launcher/)) được workflow [launcher.yml](.github/workflows/launcher.yml) đóng gói trên máy Windows của GitHub mỗi khi thư mục đó thay đổi (hoặc bấm tay trong tab Actions). Đóng gói trên máy: `npm run launcher:build` (ra `release/`).
 
 ## Xuất bản lên web
 

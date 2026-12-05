@@ -1,7 +1,8 @@
 # Đóng gói launcher cho Windows (bộ cài + bản zip) và đăng lên Releases của repo.
 # Trang tải về trên GitHub Pages trỏ nút "Tải launcher" tới bản mới nhất ở đây.
-# Tự chạy khi đẩy lên main có sửa thư mục launcher/ (cập nhật game thì không cần đóng gói lại),
-# hoặc bấm tay trong tab Actions → "Đóng gói launcher" → Run workflow.
+# Tự chạy khi đẩy lên main có sửa thư mục launcher/ hoặc package.json (cập nhật game thì không cần
+# đóng gói lại), hoặc bấm tay trong tab Actions → "Đóng gói launcher" → Run workflow.
+# Mỗi lần chạy là một số bản mới (1.1.<số lần chạy>): launcher đã cài thấy bản mới sẽ tự tải và cài đè.
 name: Đóng gói launcher
 
 on:
@@ -9,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'launcher/**'
+      - 'package.json'
       - '.github/workflows/launcher.yml'
   workflow_dispatch:
 
@@ -29,12 +31,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx electron-builder --win nsis zip --publish never
       - id: ver
         shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          v="1.1.${{ github.run_number }}"
+          npm pkg set version="$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      # Ra bộ cài + zip + latest.yml (thông tin bản mới cho launcher đã cài tự cập nhật)
+      - run: npx electron-builder --win nsis zip --publish never
+      - shell: bash
+        run: ls -la release
       # Tên file cố định (không kèm số bản) để link .../releases/latest/download/<tên> luôn trỏ đúng bản mới nhất.
-      # Cùng số bản thì ghi đè file của bản đó; tăng "version" trong package.json để tạo bản launcher mới.
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: launcher-v${{ steps.ver.outputs.version }}
@@ -42,7 +49,9 @@ jobs:
           make_latest: true
           body: |
             Tải **DiemNong-Launcher-Setup.exe** để cài, hoặc **DiemNong-Launcher.zip** để giải nén rồi chạy `Diem Nong.exe`.
-            Launcher tự tải và cập nhật game mỗi lần mở.
+            Launcher tự cập nhật game mỗi lần mở; bản cài bằng bộ cài còn tự cập nhật chính launcher.
+          fail_on_unmatched_files: true
           files: |
             release/DiemNong-Launcher-Setup.exe
             release/DiemNong-Launcher.zip
+            release/latest.yml

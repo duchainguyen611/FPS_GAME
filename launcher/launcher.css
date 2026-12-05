@@ -85,3 +85,11 @@ button { font-family: inherit; }
 .ghost { height: 58px; padding: 0 20px; border-radius: 8px; border: 1px solid #3a3530; background: #201c18; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
 .ghost:hover { background: #2a2520; }
 button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Màn hình cập nhật launcher */
+.splash { position: fixed; inset: 36px 0 0 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(ellipse 60% 70% at 50% 45%, rgba(255, 140, 40, 0.16), transparent 70%), var(--bg); }
+.splash img { width: 72px; height: 72px; margin-bottom: 8px; }
+.splash-title { font-size: 30px; font-weight: 900; letter-spacing: 6px; color: var(--gold); text-shadow: 0 2px 0 #7a3c00; margin-bottom: 18px; }
+#splash-text { font-size: 15px; font-weight: 600; }
+.splash .progress { width: 360px; }
+.play.update:not(:disabled) { background: linear-gradient(#ffd166, #f0a020); }
