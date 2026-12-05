@@ -1,4 +1,5 @@
 import { gauss } from '../core/math';
+import { BANDIT } from './config';
 import type { P } from '../world/mapData';
 import type { SiteId } from './types';
 
@@ -11,15 +12,15 @@ import type { SiteId } from './types';
  * - Nhớ điểm đứng giữ nào bên Thủ hạ được nhiều / chết nhiều, góc nào bên Công hay bị bắn chết.
  */
 
-export type AttackStyle = 'default' | 'fake' | 'fast' | 'slow';
+export type AttackStyle = 'default' | 'fake' | 'fast' | 'slow' | 'split';
 export type AttackPlay = `${SiteId}-${AttackStyle}`;
 export type DefendPlay = 'balanced' | 'stackA' | 'stackB' | 'aggro' | 'passive';
 
-export const ATTACK_PLAYS: AttackPlay[] = ['A-default', 'A-fake', 'A-fast', 'A-slow', 'B-default', 'B-fake', 'B-fast', 'B-slow'];
+export const ATTACK_PLAYS: AttackPlay[] = ['A-default', 'A-fake', 'A-fast', 'A-slow', 'A-split', 'B-default', 'B-fake', 'B-fast', 'B-slow', 'B-split'];
 export const DEFEND_PLAYS: DefendPlay[] = ['balanced', 'stackA', 'stackB', 'aggro', 'passive'];
 
 export const PLAY_NAME: Record<AttackStyle | DefendPlay, string> = {
-  default: 'đánh thường', fake: 'giả đánh khu kia', fast: 'ập nhanh', slow: 'đánh chậm, có người lẻn',
+  default: 'đánh thường', fake: 'giả đánh khu kia', fast: 'ập nhanh', slow: 'đánh chậm, có người lẻn', split: 'chia hai mũi, vào cùng lúc',
   balanced: 'chia đều', stackA: 'dồn A', stackB: 'dồn B', aggro: 'ra sớm bắt góc', passive: 'giữ chắc, lùi sớm',
 };
 
@@ -92,11 +93,25 @@ export class Learner {
     return sampleBeta(a, b);
   }
 
-  /** Chọn lối chơi; prior: điểm cộng thêm theo suy luận sẵn có (vd. thói quen địch). */
+  /** Các vòng gần đây trong trận (lối đã chọn, thắng hay không) — chống bị đoán bài. */
+  private history: { attack: { play: string; won: boolean }[]; defend: { play: string; won: boolean }[] } = { attack: [], defend: [] };
+
+  /**
+   * Chọn lối chơi (Thompson sampling); prior: điểm cộng thêm theo suy luận sẵn có (vd. thói quen địch).
+   * - Không dùng một lối quá BANDIT.maxRepeat vòng liên tiếp, trừ khi lối đó thắng cả các vòng ấy.
+   * - Thua BANDIT.lossStreak vòng liên tiếp cùng một lối → tạm trừ điểm lối đó.
+   */
   choose<T extends string>(kind: 'attack' | 'defend', plays: T[], prior: Partial<Record<T, number>> = {}): T {
+    const h = this.history[kind];
+    const tail = (n: number) => h.slice(-n);
+    const rep = tail(BANDIT.maxRepeat);
+    const banned = rep.length === BANDIT.maxRepeat && rep.every((r) => r.play === rep[0].play) && !rep.every((r) => r.won) ? rep[0].play : null;
+    const ls = tail(BANDIT.lossStreak);
+    const cold = ls.length === BANDIT.lossStreak && ls.every((r) => r.play === ls[0].play && !r.won) ? ls[0].play : null;
     let best = plays[0], bs = -Infinity;
     for (const p of plays) {
-      const s = this.score(kind, p) + (prior[p] ?? 0);
+      if (p === banned && plays.length > 1) continue;
+      const s = this.score(kind, p) + (prior[p] ?? 0) - (p === cold ? BANDIT.lossPenalty : 0);
       if (s > bs) { bs = s; best = p; }
     }
     return best;
@@ -111,13 +126,15 @@ export class Learner {
   }
 
   /** Ghi kết quả vòng: reward 0..1, weight: độ tin của vòng (vòng tiết kiệm thua thì ít ý nghĩa). */
-  record(kind: 'attack' | 'defend', play: string, reward: number, weight: number) {
+  record(kind: 'attack' | 'defend', play: string, reward: number, weight: number, won?: boolean) {
     const s = load();
     for (const st of Object.values(s[kind])) { st.w *= DECAY; st.n *= DECAY; }
     const g = s[kind][play] ??= { w: 0, n: 0 };
     g.w += reward * weight; g.n += weight;
     const m = this.match[kind][play] ??= { w: 0, n: 0 };
     m.w += reward * weight; m.n += weight;
+    this.history[kind].push({ play, won: won ?? reward >= 0.999 });
+    if (this.history[kind].length > 8) this.history[kind].shift();
     s.rounds++;
     save();
   }
@@ -160,4 +177,13 @@ export class Learner {
     }
     return best;
   }
+}
+
+/**
+ * Điểm thưởng của một vòng (§10.1): thắng 1,0 + 0,3 × (số địch hạ − số đồng đội chết)/5
+ * + 0,2 nếu đặt được bom (Công) / gỡ được bom (Thủ); kẹp trong 0..1.
+ */
+export function roundReward(won: boolean, enemyDead: number, allyDead: number, objective: boolean): number {
+  const r = (won ? 1 : 0) + 0.3 * (enemyDead - allyDead) / 5 + (objective ? 0.2 : 0);
+  return Math.min(1, Math.max(0, r));
 }

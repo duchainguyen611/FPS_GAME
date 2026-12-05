@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { PostFX, detailStatic, skyMaterial, viewModelEnvironment } from './graphics';
 import { Bot } from '../ai/bot';
 import { TeamBrain } from '../ai/teamBrain';
+import { SOUND } from '../ai/config';
+import { footstepRadius, hear } from '../ai/perception/hearing';
+import { tacticalMapFor } from '../ai/world/tacticalMap';
 import { solveThrow } from '../ai/utility';
 import type { BombView, BotWorld, Difficulty, SiteId, SoundEvent } from '../ai/types';
 import { Audio3D } from '../audio/audio';
@@ -399,6 +402,8 @@ export class Game implements BotWorld {
     if (side === 'random') side = Math.random() < 0.5 ? 'attack' : 'defend';
     this.match = new Match(side);
     this.brains = { blue: new TeamBrain('blue', this.map), orange: new TeamBrain('orange', this.map) };
+    // Bản đồ chiến thuật (góc nguy hiểm, thời gian chạy) tính sẵn một lần, không để khựng giữa trận
+    tacticalMapFor(this.map, this.nav);
     for (const t of ['blue', 'orange'] as Team[]) {
       this.brains[t].onSay = (c, text, pingAt) => {
         if (c.team !== this.player.team || c.isPlayer || !c.alive) return;
@@ -532,7 +537,8 @@ export class Game implements BotWorld {
           for (const c of this.chars) if (c.team === t) c.money = addMoney(c.money, income);
           if (t === this.player.team) { this.hud.moneyGain(income); myIncome = income; }
           const enemies = this.chars.filter((c) => c.team !== t);
-          this.brains[t].roundResult(won, { enemyDead: enemies.filter((c) => !c.alive).length, enemyTotal: enemies.length, planted: !!r.bombPlanted });
+          const allies = this.chars.filter((c) => c.team === t);
+          this.brains[t].roundResult(won, { enemyDead: enemies.filter((c) => !c.alive).length, enemyTotal: enemies.length, planted: !!r.bombPlanted, allyDead: allies.filter((c) => !c.alive).length, defused: r.reason === 'defuse' });
         }
         // Tóm tắt: đặt / gỡ bom, tiền thưởng đội mình, chuỗi thua
         const lines: string[] = [];
@@ -703,11 +709,11 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       const firing = c.isPlayer ? this.input.mouseLeft && !this.buyMenu.open : t - c.lastShotTime < 0.2;
       c.tickWeapon(t, dt, firing);
       // Tiếng bước chân
-      if (c.onGround && c.hSpeed() > 3 && !c.walking && c.crouchAmt < 0.5) {
+      if (footstepRadius({ onGround: c.onGround, speed: c.hSpeed(), walking: c.walking, crouch: c.crouchAmt }) > 0) {
         c.footTimer += dt;
         if (c.footTimer > 0.36) {
           c.footTimer = 0;
-          this.sounds.push({ pos: c.pos.clone(), radius: 22, team: c.team, sourceId: c.id, time: t, kind: 'step' });
+          this.sounds.push({ pos: c.pos.clone(), radius: SOUND.step, team: c.team, sourceId: c.id, time: t, kind: 'step' });
           if (c.isPlayer) this.audio.footstep(null, 0.35);
           else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.footstep(c.pos, c.team === this.player.team ? 0.5 : 1);
         }
@@ -716,7 +722,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       if (c.landImpact > 0) {
         const loud = clamp((c.landImpact - 3) / 7, 0.25, 1);
         c.landImpact = 0;
-        this.sounds.push({ pos: c.pos.clone(), radius: 10 + 10 * loud, team: c.team, sourceId: c.id, time: t, kind: 'step' });
+        this.sounds.push({ pos: c.pos.clone(), radius: SOUND.land * (0.5 + 0.5 * loud), team: c.team, sourceId: c.id, time: t, kind: 'land' });
         if (c.isPlayer) this.audio.land(null, loud * 0.6);
         else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.land(c.pos, loud);
       }
@@ -745,7 +751,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.brains[team].update(this, teamBots, this.player.team === team ? this.player : null);
     }
     // Địch bị đồng đội nhìn thấy → hiện trên radar
-    for (const [id, m] of this.brains[this.player.team].memory) if (t - m.time < 0.3) this.spotted.set(id, t);
+    for (const [id, seenAt] of this.brains[this.player.team].sighted) if (t - seenAt < 0.3) this.spotted.set(id, t);
     this.sounds = this.sounds.filter((s) => t - s.time < 0.6);
     this.input.endTick();
   }
@@ -1145,6 +1151,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       c.action = { kind, start: t, end: t + RULES.plantTime };
       c.plantDigit = -1;
       this.audio.click(c.isPlayer ? null : c.pos, 1500);
+      // Tiếng đặt bom: phe Phòng thủ gần đó nghe thấy
+      this.sounds.push({ pos: c.pos.clone(), radius: SOUND.plant, team: c.team, sourceId: c.id, time: t, kind: 'plant' });
     } else {
       if (!this.canDefuse(c)) return false;
       c.scope = 0;
@@ -1152,7 +1160,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.bomb.defuser = c;
       this.audio.click(c.isPlayer ? null : c.pos, 1100);
       // Tiếng gỡ bom: phe Tấn công gần đó nghe thấy
-      this.sounds.push({ pos: c.pos.clone(), radius: 18, team: c.team, sourceId: c.id, time: t, kind: 'step' });
+      this.sounds.push({ pos: c.pos.clone(), radius: SOUND.defuse, team: c.team, sourceId: c.id, time: t, kind: 'defuse' });
     }
     c.vel.x = c.vel.z = 0;
     return true;
@@ -1393,7 +1401,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     this.grenades.throw(c, type, _eye.clone().addScaledVector(_dir, 0.35), vel);
     if (c.isPlayer || this.isSpectating(c)) { this.viewmodel.throwGrenade(type); this.audio.whoosh(); }
     this.audio.click(c.isPlayer ? null : c.pos, 600);
-    this.sounds.push({ pos: c.pos.clone(), radius: 12, team: c.team, sourceId: c.id, time: this.time, kind: 'step' });
+    this.sounds.push({ pos: c.pos.clone(), radius: SOUND.pin, team: c.team, sourceId: c.id, time: this.time, kind: 'pin' });
     c.lastShotTime = this.time;
     c.nextFire = this.time + 0.6;
     if (c.grenades.length) {
@@ -1421,7 +1429,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.audio.explosion(pos, false);
       const d0 = pos.distanceTo(this.camera.position);
       if (d0 < 20) this.shake = Math.max(this.shake, 0.6 * (1 - d0 / 20));
-      this.sounds.push({ pos: pos.clone(), radius: 60, team: owner.team, sourceId: owner.id, time: t, kind: 'shot' });
+      this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
       const src = _w.set(pos.x, pos.y + 0.3, pos.z);
       for (const c of this.chars) {
         if (!c.alive || (c.team === owner.team && c !== owner)) continue;
@@ -1435,7 +1443,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.effects.burst(pos, _n, 0xffffff, 18, 6, 0.06);
       this.effects.muzzleFlash(pos, this.camera);
       this.audio.flashbang(pos);
-      this.sounds.push({ pos: pos.clone(), radius: 40, team: owner.team, sourceId: owner.id, time: t, kind: 'shot' });
+      this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
       const src = _w.set(pos.x, pos.y + 0.15, pos.z);
       for (const c of this.chars) {
         if (!c.alive) continue;
@@ -1453,10 +1461,10 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       }
     } else if (type === 'luuKhoi') {
       // Tiếng khói bung: phe kia nghe thấy → biết sắp bị ập vào khu này
-      this.sounds.push({ pos: pos.clone(), radius: 35, team: owner.team, sourceId: owner.id, time: t, kind: 'shot' });
+      this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
     } else if (type === 'luuChay') {
       this.effects.burst(pos, _n, 0xff8a1a, fizzled ? 8 : 20, 4, 0.07);
-      this.sounds.push({ pos: pos.clone(), radius: 30, team: owner.team, sourceId: owner.id, time: t, kind: 'shot' });
+      this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
     }
   }
 
@@ -1474,6 +1482,12 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
   }
 
   smokeBlocks(a: THREE.Vector3, b: THREE.Vector3) { return this.grenades.smokeBlocks(a, b, this.time); }
+
+  /** Vị trí kẻ bắn mà nạn nhân đoán được: đúng hướng ±15°, khoảng cách ±25% (không gian lận). */
+  private guessFrom(vic: Character, att: Character): THREE.Vector3 {
+    const g = hear([], { x: vic.pos.x, y: vic.pos.y + 1.6, z: vic.pos.z }, att.pos, Infinity);
+    return g ? new THREE.Vector3(g.pos.x, att.pos.y, g.pos.z) : att.pos.clone();
+  }
   inFire(x: number, y: number, z: number) { return !!this.grenades.fireAt(x, y, z); }
 
   // ───────────────────────── Bắn súng ─────────────────────────
@@ -1483,7 +1497,10 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
   }
 
   startReload(c: Character) {
-    if (c.startReload(this.time)) this.audio.reload(c.isPlayer ? null : c.pos);
+    if (c.startReload(this.time)) {
+      this.audio.reload(c.isPlayer ? null : c.pos);
+      this.sounds.push({ pos: c.pos.clone(), radius: SOUND.reload, team: c.team, sourceId: c.id, time: this.time, kind: 'reload' });
+    }
   }
 
   tryFire(c: Character, _press: boolean) {
@@ -1562,7 +1579,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       if (!this.isSpectating(c) && def.sound !== 'silenced') this.effects.muzzleFlash(muzzle, this.camera);
       this.audio.shot(def.sound, this.isSpectating(c) ? null : muzzle);
     }
-    this.sounds.push({ pos: c.pos.clone(), radius: def.soundRadius, team: c.team, sourceId: c.id, time: t, kind: 'shot' });
+    this.sounds.push({ pos: c.pos.clone(), radius: def.sound === 'silenced' ? SOUND.silenced : def.soundRadius, team: c.team, sourceId: c.id, time: t, kind: 'shot' });
   }
 
   /** Một đường đạn (có xuyên vật mỏng). Trả về điểm cuối để vẽ vệt đạn. */
@@ -1676,8 +1693,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     vic.lastHurtFrom.copy(att.pos);
     vic.damageThisRound.set(att.id, (vic.damageThisRound.get(att.id) ?? 0) + r.health);
     if (att.team !== vic.team) att.damageDealt += Math.min(r.health, Math.max(0, vic.health + r.health));
-    // Nạn nhân biết hướng bị bắn
-    if (att.team !== vic.team) this.brains[vic.team].report(att, att.pos, this.time - 0.3);
+    // Nạn nhân chỉ biết HƯỚNG bị bắn (sai số như nghe), không biết chính xác vị trí kẻ bắn
+    if (att.team !== vic.team && att !== vic) this.brains[vic.team].report(att, this.guessFrom(vic, att), this.time, 'hurt');
     const killed = vic.health <= 0;
     if (att.isPlayer && att !== vic) { this.hud.hit(group === 'head', killed); this.audio.hit(group === 'head'); }
     if (vic.isPlayer) { this.hud.hurt(att.pos.x, att.pos.z, performance.now() / 1000); this.audio.hurt(); }
@@ -1718,10 +1735,11 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
         }
       }
       this.brains[att.team].forget(vic.id);
-      // Đồng đội nạn nhân biết vị trí kẻ vừa hạ → đổi mạng
-      this.brains[vic.team].report(att, att.pos, this.time);
-      this.brains[vic.team].onDeath(this, this.bots.filter((b) => b.c.team === vic.team), vic, att);
-      this.brains[att.team].onKill(att);
+      // Đồng đội nạn nhân biết HƯỚNG kẻ vừa hạ (người ngã báo lại) → đổi mạng
+      const guess = this.guessFrom(vic, att);
+      this.brains[vic.team].report(att, guess, this.time, 'hurt');
+      this.brains[vic.team].onDeath(this, this.bots.filter((b) => b.c.team === vic.team), vic, att, guess);
+      this.brains[att.team].onKill(att, this);
     }
     if (att && att !== vic && att.team === vic.team) {
       att.money = Math.max(0, att.money - TEAMKILL_PENALTY);

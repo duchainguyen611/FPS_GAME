@@ -5,10 +5,11 @@ import type { GrenadeId, Slot } from '../game/weapons';
 import type { AABB } from '../world/collision';
 import type { MapData } from '../world/mapData';
 import type { NavGrid } from '../world/nav';
+import type { SoundKind } from './perception/hearing';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
-export interface SoundEvent { pos: Vector3; radius: number; team: Team; sourceId: number; time: number; kind: 'shot' | 'step' }
+export interface SoundEvent { pos: Vector3; radius: number; team: Team; sourceId: number; time: number; kind: SoundKind }
 
 export type SiteId = 'A' | 'B';
 

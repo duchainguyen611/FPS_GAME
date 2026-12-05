@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build && node scripts/make-manifest.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "sim": "node scripts/sim-browser.mjs",
     "launcher": "electron .",
     "launcher:build": "electron-builder --win"
   },

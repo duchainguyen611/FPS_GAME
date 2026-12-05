@@ -21,6 +21,8 @@ if (!gl2) {
 await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; });
 $('loading-text').textContent = 'Đang dựng khu phố…';
 const game = new Game($('game'), settings);
+// Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
+if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
 // Đã dựng xong cảnh và biên dịch shader → bỏ màn hình chờ
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('hidden')));
 // Máy cảm ứng không có chuột: báo trước
