@@ -61,13 +61,34 @@ const openSettings = (from: HTMLElement) => { settingsFrom = from; from.classLis
 $('open-settings').addEventListener('click', () => openSettings($('menu')));
 $('pause-settings').addEventListener('click', () => openSettings($('pause')));
 
-// Thoát game: chỉ có khi chạy trong launcher (trình duyệt không cho trang tự đóng tab).
-// Đóng cửa sổ game thì launcher hiện lại.
-if (navigator.userAgent.includes('Electron/')) {
+// Thoát game: chỉ có khi chạy trong launcher hoặc bản đã cài như ứng dụng (PWA) — trình duyệt
+// không cho trang tự đóng tab thường. Trong launcher, đóng cửa sổ game thì launcher hiện lại.
+const inLauncher = navigator.userAgent.includes('Electron/');
+const installedApp = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+if (inLauncher || installedApp) {
   const exit = $('exit-game');
   exit.classList.remove('hidden');
   exit.addEventListener('click', () => window.close());
 }
+
+// PWA: cài game như ứng dụng (icon riêng, cửa sổ riêng, chơi được khi mất mạng, không cần file .exe)
+if (!inLauncher && location.protocol.startsWith('http') && !import.meta.env.DEV && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* không có service worker thì vẫn chơi online */ });
+}
+let installPrompt: (Event & { prompt(): Promise<unknown> }) | null = null;
+const installBtn = $('install-app');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // tự hiện nút cài trong menu thay cho thanh gợi ý của trình duyệt
+  installPrompt = e as typeof installPrompt;
+  if (!inLauncher && !installedApp) installBtn.classList.remove('hidden');
+});
+installBtn.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  await installPrompt.prompt();
+  installPrompt = null;
+  installBtn.classList.add('hidden');
+});
+window.addEventListener('appinstalled', () => installBtn.classList.add('hidden'));
 $('close-settings').addEventListener('click', () => {
   settingsEl.classList.add('hidden');
   settingsFrom?.classList.remove('hidden');

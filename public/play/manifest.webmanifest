@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Điểm Nóng — FPS 5v5",
+  "short_name": "Điểm Nóng",
+  "description": "Game bắn súng chiến thuật 5 đấu 5: đặt bom, gỡ bom trên phố chợ Việt Nam, đấu cùng và đấu với 9 bot AI.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0b0d12",
+  "theme_color": "#1a1208",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
