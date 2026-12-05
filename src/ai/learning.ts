@@ -33,6 +33,8 @@ interface Store {
   holds: Record<string, { k: number; d: number }>;
   /** Chỗ người Thủ đứng bắn chết người Công, theo khu. */
   danger: Record<SiteId, P[]>;
+  /** Tuyến đường của Công (khoá "A0"): số vòng đi (n) và số vòng có người chết trước khi ập khu (d). */
+  routes?: Record<string, { n: number; d: number }>;
   rounds: number;
 }
 
@@ -82,6 +84,7 @@ function sampleBeta(a: number, b: number) {
 /** Bộ học của một đội trong một trận. */
 export class Learner {
   private match: { attack: Record<string, Stat>; defend: Record<string, Stat> } = { attack: {}, defend: {} };
+  private matchRoutes: Record<string, { n: number; d: number }> = {};
   private matchHolds: Record<string, { k: number; d: number }> = {};
   private matchDanger: Record<SiteId, P[]> = { A: [], B: [] };
 
@@ -155,6 +158,31 @@ export class Learner {
     const m = this.matchHolds[key] ?? { k: 0, d: 0 };
     const k = 1 + g.k * W_GLOBAL + m.k * W_MATCH, d = 1 + g.d * W_GLOBAL + m.d * W_MATCH;
     return sampleBeta(k, d);
+  }
+
+  // ─── Tuyến đường của Công ───
+
+  /** Kết thúc một vòng đi tuyến `idx` tới khu `site`: có người chết trước khi ập khu không. */
+  routeResult(site: SiteId, idx: number, died: boolean) {
+    const key = `${site}${idx}`;
+    const s = load();
+    const g = ((s.routes ??= {})[key] ??= { n: 0, d: 0 });
+    const m = (this.matchRoutes[key] ??= { n: 0, d: 0 });
+    g.n++; m.n++;
+    if (died) { g.d++; m.d++; }
+    save();
+  }
+  /** Chọn tuyến: lấy mẫu Thompson theo tỉ lệ đi an toàn tới điểm tập kết. */
+  pickRoute(site: SiteId, count: number): number {
+    let best = 0, bs = -1;
+    for (let i = 0; i < count; i++) {
+      const key = `${site}${i}`;
+      const g = load().routes?.[key] ?? { n: 0, d: 0 }, m = this.matchRoutes[key] ?? { n: 0, d: 0 };
+      const safe = 1 + (g.n - g.d) * W_GLOBAL + (m.n - m.d) * W_MATCH, bad = 1 + g.d * W_GLOBAL + m.d * W_MATCH;
+      const v = sampleBeta(safe, bad);
+      if (v > bs) { bs = v; best = i; }
+    }
+    return best;
   }
 
   // ─── Góc nguy hiểm của Công ───

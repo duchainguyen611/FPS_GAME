@@ -170,6 +170,8 @@ export const LINEUPS = {
   flashMinBlind: 1,
   /** Lựu cháy: chờ tối đa từng này giây để xem có gây sát thương không. */
   mollyWindow: 7.5,
+  /** Ném theo điểm ném: sai số tay chỉ còn từng này phần (ngắm theo mốc như người đã thuộc). */
+  handErrScale: 0.3,
   /** Thời gian rút chốt + vung tay tới lúc lựu rời tay (giây, §8.3). */
   throwTime: 1.1,
   /** Khói cần thêm từng này giây để nở che kín. */

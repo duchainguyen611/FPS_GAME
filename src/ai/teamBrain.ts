@@ -223,6 +223,8 @@ export class TeamBrain {
     this.executeAt = null;
     this.goAt = null;
     this.retakeGoAt = null;
+    this.routeSite = null;
+    this.routeDied = false;
     this.advantage = 0;
     this.nadeCooldown = 0;
     this.midRotated = false;
@@ -588,8 +590,9 @@ export class TeamBrain {
     const fakeSite: SiteId = site === 'A' ? 'B' : 'A';
     // Cả đội đi chung một đường (để tập kết và ập vào cùng lúc), người đánh lén đi đường còn lại.
     // Chia quân (split): 2 người một mũi, 3 người mũi kia (người mang bom ở mũi đông), vào cùng lúc.
-    const main = Math.floor(Math.random() * routes.length);
-    this.mainRoute = main;
+    // Tuyến chính: đã học tuyến nào hay mất người trước khi ập khu thì ít chọn (§10)
+    const main = direct ? this.mainRoute % routes.length : this.learner.pickRoute(site, routes.length);
+    if (!direct) { this.mainRoute = main; this.routeSite = site; }
     const split = this.attackStyle === 'split' && !direct && routes.length > 1;
     const splitGroup = new Map<number, number>();
     if (split) {
@@ -624,6 +627,9 @@ export class TeamBrain {
 
   /** Đường đi chung của đội tấn công vòng này (các điểm, lệch nhẹ). */
   private mainRoute = 0;
+  /** Khu của tuyến chính vòng này (null: chưa giao tuyến) và có người chết trên đường trước khi ập khu chưa. */
+  private routeSite: SiteId | null = null;
+  private routeDied = false;
   private teamRoute(): P[] {
     const routes = this.map.routes[this.plan];
     return (routes[this.mainRoute % routes.length] ?? []).map((q) => ({ x: q.x + rand(-1, 1), z: q.z + rand(-1, 1) }));
@@ -1095,6 +1101,8 @@ export class TeamBrain {
       const a = this.assignments.get(victim.id);
       if (a?.holdKey && Math.hypot(victim.pos.x - a.goal.x, victim.pos.z - a.goal.z) < 6) this.learner.holdDeath(a.holdKey);
     } else if (this.side === 'attack' && !this.planted) {
+      const va = this.assignments.get(victim.id);
+      if (this.executeAt === null && va?.kind === 'attack' && !va.lurk) this.routeDied = true;
       for (const s of ['A', 'B'] as SiteId[]) {
         const c0 = this.map.siteCenters[s];
         if (Math.hypot(killer.pos.x - c0.x, killer.pos.z - c0.z) < 30) { this.learner.danger(s, { x: killer.pos.x, z: killer.pos.z }); break; }
@@ -1163,6 +1171,7 @@ export class TeamBrain {
     const reward = roundReward(won, info.enemyDead, info.allyDead ?? 0, objective);
     const weight = { full: 1, pistol: 0.8, force: 0.7, eco: 0.35 }[this.buyMode];
     this.learner.record(this.side, this.play, reward, weight, won);
+    if (this.side === 'attack' && this.routeSite) this.learner.routeResult(this.routeSite, this.mainRoute, this.routeDied);
     if (this.side === 'defend') {
       // Nhớ khu địch đánh (cũ dần theo thời gian để bắt kịp khi địch đổi lối)
       this.enemyHits.A *= 0.85; this.enemyHits.B *= 0.85;

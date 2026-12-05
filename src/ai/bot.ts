@@ -240,14 +240,17 @@ export class Bot {
     c.eye(_eye);
     const l = job.lineup;
     // Đứng đúng chỗ của điểm ném: dùng thông số sẵn (vẫn có sai số tay)
-    const sol = l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) <= LINEUPS.standTol
+    const atLineup = !!l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) <= LINEUPS.standTol;
+    const sol = l && atLineup
       ? { yaw: l.yaw, pitch: l.pitch, strength: l.strength, land: { ...l.land }, err: 0, time: l.flightTime }
       : solveThrow(w.boxes, { x: _eye.x, y: c.pos.y + 1.65, z: _eye.z }, job.target, job.type);
     if (!sol) return null;
-    const e = this.d.throwErr * (1.3 - this.traits.aim * 0.6) * DEG;
+    // Ném theo điểm ném đã thuộc (ngắm theo mốc) chuẩn hơn hẳn ném ước lượng
+    const k = atLineup ? LINEUPS.handErrScale : 1;
+    const e = this.d.throwErr * (1.3 - this.traits.aim * 0.6) * DEG * k;
     sol.yaw += gauss() * e;
     sol.pitch += gauss() * e * 0.7;
-    sol.strength = clamp(sol.strength * (1 + gauss() * this.d.throwErr * 0.01), 0, 1);
+    sol.strength = clamp(sol.strength * (1 + gauss() * this.d.throwErr * 0.01 * k), 0, 1);
     return sol;
   }
 

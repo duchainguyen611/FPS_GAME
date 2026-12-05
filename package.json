@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "node scripts/sim-browser.mjs",
+    "sim:par": "node scripts/sim-par.mjs",
     "gen:lineups": "node scripts/gen-lineups.mjs",
     "launcher": "electron .",
     "launcher:build": "electron-builder --win"

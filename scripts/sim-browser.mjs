@@ -18,9 +18,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}\n${e.stack}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
-  await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => !!window.__game, null, { timeout: 30000 });
-  await page.click('#play');
+  await page.goto(url, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
+  await page.click('#play', { timeout: 120000 });
   await page.waitForTimeout(300);
 
   const out = await page.evaluate(async (rounds) => {
@@ -56,9 +56,12 @@ try {
     wrap(BotP, 'update'); wrap(TeamP, 'update');
     // Điểm ném sinh sẵn: số lần ném, tỉ lệ thành công theo loại
     const lu = { thrown: 0, byType: {} };
+    const lineupWatch = new Map(), lineupDrops = {}, lineupDropLog = [];
     const lt = TeamP.lineupThrown, fl = TeamP.finishLineup;
-    TeamP.lineupThrown = function (c, l, t) { lu.thrown++; return lt.call(this, c, l, t); };
-    TeamP.finishLineup = function (l, ok) { const b = (lu.byType[l.type] ??= { n: 0, ok: 0 }); b.n++; if (ok) b.ok++; return fl.call(this, l, ok); };
+    const ql = BotP.queueLineup;
+    BotP.queueLineup = function (...a) { const r = ql.apply(this, a); if (r) lu.queued = (lu.queued ?? 0) + 1; return r; };
+    TeamP.lineupThrown = function (c, l, t) { for (const [b, v] of lineupWatch) if (b.c === c && v.purpose === l.purpose) v.thrown = true; lu.thrown++; if (l.site === 'mid') lu.mid = (lu.mid ?? 0) + 1; return lt.call(this, c, l, t); };
+    TeamP.finishLineup = function (l, ok) { const k = l.site === 'mid' ? 'khóiGiữa' : l.type; const b = (lu.byType[k] ??= { n: 0, ok: 0 }); b.n++; if (ok) b.ok++; return fl.call(this, l, ok); };
     // Phản xạ thực tế: thời điểm phát hiện → được bắn
     const reacts = [];
     const acq = BotP.acquire;
@@ -75,7 +78,7 @@ try {
       const ab = attackBrain();
       if (vic.team === ab.team && ab.executeAt === null && !g.match.bombPlanted && att && att !== vic) {
         const vb = g.bots.find((x) => x.c === vic), kb = g.bots.find((x) => x.c === att);
-        const key = `${vb ? vb.state + (vb.atStaging ? '@tậpkết' : '') : '?'} ← ${kb ? kb.brain.assignments.get(att.id)?.kind + (kb.stage ? '/st' + kb.stage : '') : '?'}`;
+        const key = `${ab.placeName(vic.pos.x, vic.pos.z)} ← ${kb ? kb.brain.placeName(att.pos.x, att.pos.z) : '?'}${vb?.atStaging ? ' (tập kết)' : ''}`;
         preExec[key] = (preExec[key] ?? 0) + 1;
         preExecDist.push(att.pos.distanceTo(vic.pos));
       }
@@ -118,6 +121,21 @@ try {
           carrierNote = `mang bom: ${b ? b.state + '/' + (b.brain.assignments.get(car.id)?.kind ?? '?') + ' stage ' + b.stage : '?'}${site ? ' trong khu ' + site : ''}`;
         } else if (g.bomb?.state === 'dropped') carrierNote = 'bom rơi';
       }
+      // Theo dõi việc ném theo kho bị bỏ dở: lúc việc biến mất mà chưa ném
+      for (const b of g.bots) {
+        const cur = b.jobs[0]?.lineup ? b.jobs[0] : null;
+        const prev = lineupWatch.get(b);
+        if (prev && prev.job !== cur && !prev.thrown) {
+          const l = prev.job.lineup;
+          const why = !b.c.alive ? 'chết' : g.time > prev.job.until ? 'hết hạn' : !prev.job.lineup ? 'bỏ điểm ném' : !b.c.grenades.includes(prev.job.type) ? 'mất lựu' : 'khác';
+          lineupDrops[why] = (lineupDrops[why] ?? 0) + 1;
+          if (lineupDropLog.length < 25) lineupDropLog.push(`${l?.purpose ?? prev.purpose} ${why} cách ${prev.dist.toFixed(1)}m trạng thái ${prev.state}`);
+        }
+        if (cur && (!prev || prev.job !== cur)) lineupWatch.set(b, { job: cur, purpose: cur.lineup.purpose, thrown: false, dist: 0, state: '' });
+        else if (!cur) lineupWatch.delete(b);
+        const wv = lineupWatch.get(b);
+        if (wv && cur?.lineup) { wv.dist = Math.hypot(b.c.pos.x - cur.lineup.from.x, b.c.pos.z - cur.lineup.from.z); wv.state = b.state; }
+      }
       if (ticks % 30 === 0) for (const b of g.bots) if (b.c.alive && b.state === 'move') { st.moveSamples++; if (b.angleAim) st.angleAims++; }
       const sc = `${g.match.score.blue}-${g.match.score.orange}`;
       if (sc !== lastScore) {
@@ -142,7 +160,8 @@ try {
     ai.sort((a, b) => a - b);
     reacts.sort((a, b) => a - b);
     return {
-      log, results, plays: st.plays, carrierLog, preExec, preExecDist: preExecDist.sort((a, b) => a - b).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 10)) === 0).map((x) => x.toFixed(0)),
+      log, results, plays: st.plays, carrierLog, lineupDropLog, preExec, preExecDist: preExecDist.sort((a, b) => a - b).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 10)) === 0).map((x) => x.toFixed(0)),
+      counts: { rounds: results.length, planted: st.plantedRounds, attackWins: st.attackWins ?? 0, ...why, carrierDeaths, carrierEarly, lineupThrown: lu.thrown, lineupQueued: lu.queued ?? 0 },
       metrics: {
         rounds: results.length,
         plantRate: results.length ? st.plantedRounds / results.length : 0,
@@ -159,7 +178,8 @@ try {
         headshotKillRate: st.kills ? st.headshots / st.kills : 0,
         meanReactionMs: reacts.length ? 1000 * reacts.reduce((s, x) => s + x, 0) / reacts.length : 0,
         angleCheckShare: st.moveSamples ? st.angleAims / st.moveSamples : 0,
-        lineupThrows: lu.thrown,
+        lineupThrows: `${lu.thrown} (giữa ${lu.mid ?? 0}), giao ${lu.queued ?? 0}`,
+        lineupDrops: JSON.stringify(lineupDrops) + '\n    ' + lineupDropLog.join('\n    '),
         lineupSuccess: Object.entries(lu.byType).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(', '),
         aiAvgMs: ai.reduce((s, x) => s + x, 0) / ai.length,
         aiP99Ms: ai[Math.floor(ai.length * 0.99)],
@@ -168,6 +188,7 @@ try {
     };
   }, rounds);
 
+  if (process.argv.includes('--json')) console.log('SIMJSON ' + JSON.stringify({ metrics: out.metrics, preExec: out.preExec, counts: out.counts, lineups: out.metrics.lineupSuccess }));
   if (!quiet) console.log(out.log.join('\n'));
   console.log('\nLỐI CHƠI\n' + out.plays.join('\n'));
   console.log('\nKẾT QUẢ\n' + out.results.join('\n'));
