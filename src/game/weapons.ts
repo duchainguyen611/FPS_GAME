@@ -213,7 +213,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     mag: 7, reserve: 32, reloadTime: 0.45, shellReload: true, drawTime: 1.0, speed: 5.5,
     spreadStand: 1.7, spreadCrouch: 1.5, spreadMove: 2.6, spreadAir: 6, spreadPerShot: 0.3,
     pellets: 6, pelletSpread: 3.4,
-    pattern: makePattern(7, 1.6, 0.4, 0.1), range: 55, killReward: 900, sound: 'shotgun', soundRadius: 65,
+    pattern: makePattern(7, 1.6, 0.4, 0.1), range: 55, killReward: 600, sound: 'shotgun', soundRadius: 65,
   },
   voiRung: {
     id: 'voiRung', name: 'Voi Rừng', slot: 'primary', kind: 'rifle', price: 5200, buySide: 'both',
@@ -230,7 +230,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     pattern: makePattern(150, 0.4, 2.3, 1.7), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
   },
   boTot: {
-    id: 'boTot', name: 'Bò Tót', slot: 'primary', kind: 'rifle', price: 3200, buySide: 'both',
+    id: 'boTot', name: 'Bò Tót', slot: 'primary', kind: 'rifle', price: 5800, buySide: 'both',
     damage: 38, armorPen: 0.79, rangeMod: 0.97, penetration: 2.5, rpm: 900, automatic: true,
     mag: 100, reserve: 200, reloadTime: 5.0, drawTime: 1.25, speed: 4.75,
     spreadStand: 0.6, spreadCrouch: 0.42, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.1,
@@ -306,7 +306,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 31, armorPen: 0.776, rangeMod: 0.85, penetration: 1, rpm: 500, automatic: true,
     mag: 12, reserve: 12, reloadTime: 2.8, drawTime: 0.6, speed: 6.0,
     spreadStand: 0.6, spreadCrouch: 0.5, spreadMove: 2.5, spreadAir: 6, spreadPerShot: 0.32,
-    pattern: makePattern(12, 0.6, 0.9, 0.4), range: 110, killReward: 100, sound: 'pistol', soundRadius: 55,
+    pattern: makePattern(12, 0.6, 0.9, 0.4), range: 110, killReward: 300, sound: 'pistol', soundRadius: 55,
   },
   boCap: {
     id: 'boCap', name: 'Bọ Cạp', slot: 'secondary', kind: 'pistol', price: 400, buySide: 'attack',

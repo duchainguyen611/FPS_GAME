@@ -7,6 +7,7 @@ import { RULES } from '../game/match';
 import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { ROLE_NAME, type Bot, type Role } from './bot';
+import { ATTACK_PLAYS, DEFEND_PLAYS, Learner, PLAY_NAME, type AttackPlay, type AttackStyle, type DefendPlay } from './learning';
 import type { BotWorld, SiteId } from './types';
 
 export type { SiteId };
@@ -28,6 +29,15 @@ export interface Assignment {
   wait?: boolean;
   /** Đánh lén: đi đường vòng, chậm, không tiếng. */
   lurk?: boolean;
+  /** Phòng thủ: đứng canh cạnh người chơi (cùng phe), che hướng người chơi không nhìn. */
+  guardPlayer?: boolean;
+  /** Phòng thủ: khoá điểm đứng (vd. "A:2") để học chỗ nào hay hạ được / hay chết. */
+  holdKey?: string;
+  /** Phòng thủ: ra sớm bắt góc ở điểm này trên đường địch tới, nhìn về phía lookAt. */
+  early?: P;
+  earlyLook?: P;
+  /** Đứng ở điểm ra sớm tới giây thứ mấy của vòng thì lùi về goal. */
+  earlyUntil?: number;
 }
 
 const NADE_SAY: Record<GrenadeId, string> = { luuKhoi: 'Ném khói', luuChop: 'Chớp', luuNo: 'Ném lựu', luuChay: 'Ném lửa' };
@@ -40,7 +50,16 @@ export class TeamBrain {
   plan: SiteId = 'A';
   fake = false;
   fakeSwitchAt = 25;
-  successes: Record<SiteId, number> = { A: 1, B: 1 };
+  /** Bộ tự học: chọn lối chơi theo kinh nghiệm thắng thua. */
+  learner = new Learner();
+  /** Lối chơi vòng này. */
+  play: AttackPlay | DefendPlay = 'A-default';
+  attackStyle: AttackStyle = 'default';
+  /** Thủ chọn lối giữ chắc: bot lùi sớm hơn khi bị dồn. */
+  cautious = false;
+  /** Thủ chọn lối ra sớm: bot ít lùi hơn. */
+  aggro = false;
+  private buyMode: 'pistol' | 'full' | 'force' | 'eco' = 'full';
   assignments = new Map<number, Assignment>();
   private followDecided = false;
   private lastPlanCheck = 0;
@@ -99,7 +118,7 @@ export class TeamBrain {
   }
 
   /** Chia vai trò: tay ngắm tốt nhất bắn tỉa, liều nhất mở đường, kiên nhẫn nhất yểm trợ, (tấn công) đôi khi 1 người đánh lén. */
-  private assignRoles(bots: Bot[], side: Side) {
+  private assignRoles(bots: Bot[], side: Side, lurk: boolean | null = null) {
     for (const b of bots) b.role = 'flex';
     if (!bots.length) return;
     const free = [...bots];
@@ -111,7 +130,7 @@ export class TeamBrain {
     if (bots.length >= 3) { const s = take((b) => b.traits.aim); if (s) s.role = 'sniper'; }
     const e = take((b) => b.traits.aggression); if (e) e.role = 'entry';
     const sp = take((b) => b.traits.patience); if (sp) sp.role = 'support';
-    if (side === 'attack' && bots.length >= 4 && Math.random() < 0.45) {
+    if (side === 'attack' && bots.length >= 4 && (lurk ?? Math.random() < 0.45)) {
       const l = take((b) => b.traits.patience * 0.6 + (1 - b.traits.aggression) * 0.4); if (l) l.role = 'lurker';
     }
     for (const b of bots) b.c.roleName = ROLE_NAME[b.role];
@@ -137,38 +156,107 @@ export class TeamBrain {
     this.hitSite = null;
     this.antiExecCd = 0;
     this.delayCd = 0;
-    this.assignRoles(bots, side);
+    this.cautious = false;
+    this.aggro = false;
     if (side === 'attack') {
-      // Khu nào vòng trước thành công thì hay được chọn lại
-      const wA = this.successes.A, wB = this.successes.B;
-      this.plan = Math.random() * (wA + wB) < wA ? 'A' : 'B';
-      this.fake = Math.random() < 0.25;
+      // Tự học: chọn khu + lối đánh theo kinh nghiệm thắng thua (vẫn thử lối khác)
+      const play = this.learner.choose<AttackPlay>('attack', ATTACK_PLAYS);
+      this.play = play;
+      const [site, style] = play.split('-') as [SiteId, AttackStyle];
+      this.plan = site;
+      this.attackStyle = style;
+      this.fake = style === 'fake';
       this.fakeSwitchAt = rand(18, 28);
+      this.assignRoles(bots, side, style === 'slow' ? true : style === 'fast' ? false : null);
+      this.announcePlay(bots, 'attack', play, `${site} — ${PLAY_NAME[style]}`);
       this.assignAttack(bots, player);
     } else {
+      this.assignRoles(bots, side);
       // Đọc thói quen địch: khu nào bị đánh nhiều gấp đôi khu kia → dồn 3 người về đó (thỉnh thoảng
       // vẫn chia đều để địch không đoán được)
       const { A: hA, B: hB } = this.enemyHits;
-      let stack: SiteId | null = null;
-      if (hA + hB >= 3 && Math.random() < 0.7) stack = hA >= hB * 2 ? 'A' : hB >= hA * 2 ? 'B' : null;
+      const habit: SiteId | null = hA + hB >= 3 ? (hA >= hB * 2 ? 'A' : hB >= hA * 2 ? 'B' : null) : null;
+      // Tự học: chọn cách xếp người; thói quen địch trong trận này được cộng điểm thêm
+      const play = this.learner.choose<DefendPlay>('defend', DEFEND_PLAYS, habit ? { [`stack${habit}`]: 0.15 } as Partial<Record<DefendPlay, number>> : {});
+      this.play = play;
+      this.cautious = play === 'passive';
+      this.aggro = play === 'aggro';
+      const stack: SiteId | null = play === 'stackA' ? 'A' : play === 'stackB' ? 'B' : null;
+      this.announcePlay(bots, 'defend', play, PLAY_NAME[play]);
       const order: (SiteId | 'mid')[] = stack
         ? [stack, stack === 'A' ? 'B' : 'A', stack, 'mid', stack]
         : ['A', 'B', 'A', 'B', 'mid'];
       const slots = order.slice(0, bots.length);
-      if (stack && bots[0]) this.say(bots[0].c, `Họ hay đánh ${stack}, dồn người giữ ${stack}!`);
+      if (stack && stack === habit && bots[0]) this.say(bots[0].c, `Họ hay đánh ${stack}, dồn người giữ ${stack}!`);
       // Bắn tỉa giữ B (khu đánh xa), các vai còn lại chia đều
       const ordered = [...bots].sort((a, b) => (b.role === 'sniper' ? 1 : 0) - (a.role === 'sniper' ? 1 : 0));
       if (ordered[0]?.role === 'sniper' && slots.includes('B')) { slots.splice(slots.indexOf('B'), 1); slots.unshift('B'); }
       const used: Record<string, number> = {};
+      // Điểm đứng: chỗ nào từng hạ được nhiều / ít chết được ưu tiên (có nhiễu nên mỗi vòng vẫn khác)
+      const lists = { A: this.rankHolds('A'), B: this.rankHolds('B'), mid: this.rankHolds('mid') };
+      let early = 0;
+      const maxEarly = this.aggro ? 2 : this.cautious ? 0 : 1;
+      const earlyChance = this.aggro ? 0.9 : 0.4;
       ordered.forEach((b, i) => {
         const site = slots[i];
         const k = used[site] = (used[site] ?? -1) + 1;
-        const list = this.map.holds[site];
-        const base = list[k % list.length];
+        const list = lists[site];
+        const { p: base, key } = list[k % list.length];
         const goal = { x: base.x + rand(-0.8, 0.8), z: base.z + rand(-0.8, 0.8) };
-        this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal });
+        const a: Assignment = { kind: 'hold', site, route: [], goal, holdKey: key };
+        // Người liều lĩnh có thể ra sớm bắt góc trên đường địch tới, đầu vòng rồi lùi về
+        if (early < maxEarly && site !== 'mid' && b.role !== 'sniper' && b.traits.aggression > (this.aggro ? 0.3 : 0.55) && Math.random() < earlyChance) {
+          const spot = this.earlySpot(site);
+          if (spot) { early++; a.early = spot.at; a.earlyLook = spot.look; a.earlyUntil = rand(14, 24); }
+        }
+        this.assignments.set(b.c.id, a);
       });
+      // Người chơi cùng phe Thủ: một bot đi theo đứng canh cùng (che sườn, che lưng)
+      if (player && player.alive && player.team === this.team && Math.random() < 0.6) {
+        const g = [...bots].filter((b) => b.role !== 'sniper' && !this.assignments.get(b.c.id)?.early)
+          .sort((a, b) => (b.role === 'support' ? 1 : 0) - (a.role === 'support' ? 1 : 0))[0];
+        const a = g && this.assignments.get(g.c.id);
+        if (a) { a.guardPlayer = true; this.say(g.c, 'Mình đi canh cùng bạn, che sườn cho!'); }
+      }
+      for (const b of bots) { const a = this.assignments.get(b.c.id); if (a?.early) this.say(b.c, `Mình ra sớm bắt ${this.placeName(a.early.x, a.early.z)}.`); }
     }
+  }
+
+  /** Bot nói lối chơi đội chọn vòng này (kèm tỉ lệ thắng đã học nếu có). */
+  private announcePlay(bots: Bot[], kind: 'attack' | 'defend', play: string, name: string) {
+    const c = bots[0]?.c;
+    if (!c) return;
+    const r = this.learner.rate(kind, play);
+    this.say(c, r === null ? `Vòng này thử: ${name}.` : `Vòng này: ${name} (từng thắng ${Math.round(r * 100)}%).`);
+  }
+
+  /** Các điểm giữ của một khu, xếp theo điểm đã học (cao trước). */
+  private rankHolds(site: SiteId | 'mid') {
+    return this.map.holds[site].map((p, i) => ({ p, key: `${site}:${i}`, s: this.learner.holdScore(`${site}:${i}`) }))
+      .sort((a, b) => b.s - a.s);
+  }
+
+  /** Chọn một điểm giữ tốt của khu (tránh chỗ gần `avoid`). */
+  pickHold(site: SiteId | 'mid', avoid?: P): { p: P; key: string } | null {
+    const list = this.rankHolds(site).filter((h) => !avoid || Math.hypot(h.p.x - avoid.x, h.p.z - avoid.z) > 3);
+    // Lấy ngẫu nhiên trong 2 chỗ tốt nhất
+    const h = list[Math.random() < 0.65 ? 0 : Math.min(1, list.length - 1)];
+    return h ? { p: { x: h.p.x + rand(-0.8, 0.8), z: h.p.z + rand(-0.8, 0.8) }, key: h.key } : null;
+  }
+
+  /** Điểm ra sớm: trên một đường địch tới khu, cách tâm khu 14–28 m (chọn điểm xa nhất). */
+  private earlySpot(site: SiteId): { at: P; look: P } | null {
+    const c0 = this.map.siteCenters[site];
+    const route = pick(this.map.routes[site]);
+    let bi = -1, bd = 0;
+    route.forEach((q, i) => {
+      const d = Math.hypot(q.x - c0.x, q.z - c0.z);
+      if (d >= 14 && d <= 28 && d > bd) { bd = d; bi = i; }
+    });
+    if (bi < 0) return null;
+    const at = route[bi];
+    const look = bi > 0 ? route[bi - 1] : this.map.spawns.attack[0];
+    return { at: { x: at.x + rand(-0.5, 0.5), z: at.z + rand(-0.5, 0.5) }, look };
   }
 
   /** Điểm tập kết của phe Tấn công ngay trước một khu (điểm cuối mỗi đường vào). */
@@ -241,6 +329,7 @@ export class TeamBrain {
     const say = (text: string) => { const c = members.find((m) => m.alive) ?? members[0]; this.say(c, text); };
 
     if (match.pistolRound) {
+      this.buyMode = 'pistol';
       for (const c of members) {
         const r = Math.random();
         if (r < 0.45) buy(c, 'vest');
@@ -257,6 +346,7 @@ export class TeamBrain {
     const enemy: Team = this.team === 'blue' ? 'orange' : 'blue';
     const desperate = match.lossStreak[this.team] >= 3 || match.isMatchPoint(enemy) || match.round === RULES.halfRounds;
     const mode = ready >= Math.ceil(members.length * 0.6) ? 'full' : avg >= 1800 && desperate ? 'force' : 'eco';
+    this.buyMode = mode;
 
     if (mode === 'full') {
       // Bot có tay ngắm tốt nhất được ưu tiên cầm súng bắn tỉa
@@ -413,6 +503,11 @@ export class TeamBrain {
     return score.A >= score.B ? 'A' : 'B';
   }
 
+  /** Bot đang đi canh cùng người chơi còn sống (không bị điều đi khu khác). */
+  private guarding(b: Bot, player: Character | null) {
+    return !!this.assignments.get(b.c.id)?.guardPlayer && !!player && player.alive && player.team === this.team;
+  }
+
   /** Vị trí địch mới biết gần nhất (trong maxAge giây). */
   freshest(from: Vector3, time: number, maxAge: number, maxDist = Infinity): Vector3 | null {
     let best: Vector3 | null = null, bestD = maxDist;
@@ -446,6 +541,9 @@ export class TeamBrain {
           this.followDecided = true;
           this.plan = site;
           this.fake = false;
+          // Đổi theo người chơi: ghi điểm cho lối thật sự đã đánh
+          this.attackStyle = this.attackStyle === 'fake' ? 'default' : this.attackStyle;
+          this.play = `${site}-${this.attackStyle}`;
           // 1–2 đồng đội gần nhất đi theo yểm trợ
           const near = [...alive].filter((b) => !b.c.hasBomb).sort((a, b) => a.c.pos.distanceTo(player.pos) - b.c.pos.distanceTo(player.pos)).slice(0, 2).map((b) => b.c.id);
           this.assignAttack(alive, player, near);
@@ -483,7 +581,10 @@ export class TeamBrain {
       if (this.executeAt === null && !this.saving) {
         const group = alive.filter((b) => { const a = this.assignments.get(b.c.id); return a?.kind === 'attack' && a.wait && !a.lurk; });
         const ready = group.filter((b) => b.atStaging).length;
-        if (group.length && (ready >= Math.ceil(group.length * 0.6) || elapsed > 55 || w.timeLeft < 48)) this.startExecute(w, alive);
+        // Ập nhanh: chỉ cần 1/3 đội tới là vào; đánh chậm: chờ lâu hơn
+        const need = this.attackStyle === 'fast' ? 0.34 : 0.6;
+        const maxWait = this.attackStyle === 'fast' ? 28 : this.attackStyle === 'slow' ? 70 : 55;
+        if (group.length && (ready >= Math.ceil(group.length * need) || elapsed > maxWait || w.timeLeft < 48)) this.startExecute(w, alive);
       }
       // Sắp hết giờ mà chưa đặt bom → cả đội dồn vào khu
       if (!this.rushed && !this.saving && w.timeLeft < 38) {
@@ -512,9 +613,9 @@ export class TeamBrain {
           const hot = w.sounds.some((snd) => snd.kind === 'shot' && snd.team !== this.team && time - snd.time < 1 && Math.hypot(snd.pos.x - c0.x, snd.pos.z - c0.z) < 28);
           if (!hot) continue;
           this.midRotated = true;
-          for (const b of alive.filter((x) => this.assignments.get(x.c.id)?.site === 'mid')) {
-            const g = pick(this.map.holds[s]);
-            this.assignments.set(b.c.id, { kind: 'hold', site: s, route: [], goal: { x: g.x + rand(-1.5, 1.5), z: g.z + rand(-1.5, 1.5) } });
+          for (const b of alive.filter((x) => this.assignments.get(x.c.id)?.site === 'mid' && !this.guarding(x, player))) {
+            const h = this.pickHold(s)!;
+            this.assignments.set(b.c.id, { kind: 'hold', site: s, route: [], goal: h.p, holdKey: h.key });
             b.onNewAssignment();
             this.say(b.c, `Có súng ở ${s}, mình sang!`);
           }
@@ -562,9 +663,9 @@ export class TeamBrain {
       if (to) {
         for (const b of alive) {
           const a = this.assignments.get(b.c.id);
-          if (a?.site === to || b.state === 'engage') continue;
-          const g = pick(this.map.holds[to]);
-          this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: { x: g.x + rand(-1.5, 1.5), z: g.z + rand(-1.5, 1.5) } });
+          if (a?.site === to || b.state === 'engage' || this.guarding(b, player)) continue;
+          const h = this.pickHold(to)!;
+          this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: h.p, holdKey: h.key });
           b.onNewAssignment();
           if (a?.site && a.site !== 'mid') this.say(b.c, `Rời ${a.site}, sang ${to}!`);
         }
@@ -692,6 +793,12 @@ export class TeamBrain {
       const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], m.pos);
       if (t) t.b.queueThrow(t.type, new Vector3(m.pos.x, 0, m.pos.z), time + 8, `${NADE_SAY[t.type]} vào chỗ địch núp ${this.placeName(m.pos.x, m.pos.z)}!`);
     }
+    // Đã học: góc hay bị bắn chết ở khu này → đốt / nổ trước khi vào
+    const hs = known.length ? null : this.learner.hotspot(site);
+    if (hs && Math.random() < util + 0.3) {
+      const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], hs);
+      if (t) t.b.queueThrow(t.type, new Vector3(hs.x, 0, hs.z), time + 8, `Góc ${this.placeName(hs.x, hs.z)} hay có người núp, ${NADE_SAY[t.type].toLowerCase()} trước!`);
+    }
     for (const sp of spots) {
       // Lựu theo bài: độ khó càng cao càng ném đủ (Thường ~90%, Khó 100%, Dễ ~50%)
       if (Math.random() > Math.min(1, util + 0.3)) continue;
@@ -713,6 +820,16 @@ export class TeamBrain {
   /** Đồng đội vừa ngã: 1–2 người gần nhất lao tới đổi mạng. */
   onDeath(w: BotWorld, bots: Bot[], victim: Character, killer: Character | null) {
     if (!killer || killer.team === this.team) return;
+    // Học: Thủ chết ở điểm giữ nào; Công bị bắn chết từ góc nào gần khu
+    if (this.side === 'defend' && !this.planted) {
+      const a = this.assignments.get(victim.id);
+      if (a?.holdKey && Math.hypot(victim.pos.x - a.goal.x, victim.pos.z - a.goal.z) < 6) this.learner.holdDeath(a.holdKey);
+    } else if (this.side === 'attack' && !this.planted) {
+      for (const s of ['A', 'B'] as SiteId[]) {
+        const c0 = this.map.siteCenters[s];
+        if (Math.hypot(killer.pos.x - c0.x, killer.pos.z - c0.z) < 30) { this.learner.danger(s, { x: killer.pos.x, z: killer.pos.z }); break; }
+      }
+    }
     const near = bots.filter((b) => b.c.alive && b.c !== victim && b.c.pos.distanceTo(victim.pos) < 25 && b.traits.aggression > 0.25)
       .sort((a, b) => a.c.pos.distanceTo(victim.pos) - b.c.pos.distanceTo(victim.pos)).slice(0, 2);
     let said = false;
@@ -758,14 +875,26 @@ export class TeamBrain {
     }
   }
 
-  roundResult(won: boolean) {
+  /** Đồng đội vừa hạ một địch: Thủ ghi điểm cho chỗ đứng đó. */
+  onKill(killer: Character) {
+    if (this.side !== 'defend' || this.planted) return;
+    const a = this.assignments.get(killer.id);
+    if (a?.holdKey && Math.hypot(killer.pos.x - a.goal.x, killer.pos.z - a.goal.z) < 6) this.learner.holdKill(a.holdKey);
+  }
+
+  /**
+   * Cuối vòng: chấm điểm lối chơi đã chọn. Thắng = 1; thua vẫn được chút điểm nếu hạ được nhiều
+   * (và Công đặt được bom). Vòng tiết kiệm / mua liều ít ý nghĩa hơn nên học nhẹ tay.
+   */
+  roundResult(won: boolean, info: { enemyDead: number; enemyTotal: number; planted: boolean } = { enemyDead: 0, enemyTotal: 1, planted: false }) {
+    const reward = won ? 1 : Math.min(0.45, 0.35 * info.enemyDead / Math.max(1, info.enemyTotal) + (this.side === 'attack' && info.planted ? 0.15 : 0));
+    const weight = { full: 1, pistol: 0.8, force: 0.7, eco: 0.35 }[this.buyMode];
+    this.learner.record(this.side, this.play, reward, weight);
     if (this.side === 'defend') {
       // Nhớ khu địch đánh (cũ dần theo thời gian để bắt kịp khi địch đổi lối)
       this.enemyHits.A *= 0.85; this.enemyHits.B *= 0.85;
       if (this.hitSite) this.enemyHits[this.hitSite] += 1;
       return;
     }
-    if (won) this.successes[this.plan] += 1;
-    else this.successes[this.plan] = Math.max(0.5, this.successes[this.plan] * 0.7);
   }
 }

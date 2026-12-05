@@ -519,7 +519,8 @@ export class Game implements BotWorld {
           const income = roundIncome(won, r.reason, m.lossStreak[t], m.sideOf[t], r.bombPlanted);
           for (const c of this.chars) if (c.team === t) c.money = addMoney(c.money, income);
           if (t === this.player.team) { this.hud.moneyGain(income); myIncome = income; }
-          this.brains[t].roundResult(won);
+          const enemies = this.chars.filter((c) => c.team !== t);
+          this.brains[t].roundResult(won, { enemyDead: enemies.filter((c) => !c.alive).length, enemyTotal: enemies.length, planted: !!r.bombPlanted });
         }
         // Tóm tắt: đặt / gỡ bom, tiền thưởng đội mình, chuỗi thua
         const lines: string[] = [];
@@ -528,7 +529,7 @@ export class Game implements BotWorld {
         if (mine) lines.push(`Đội bạn nhận <b>+$${myIncome}</b>`);
         else {
           const streak = m.lossStreak[this.player.team];
-          lines.push(`Đội bạn nhận <b>+$${myIncome}</b> · <span class="bad">thua liên tiếp ${streak}</span> · thua tiếp vòng sau sẽ nhận $${lossBonus(streak + 1)}`);
+          lines.push(`Đội bạn nhận <b>+$${myIncome}</b> · <span class="bad">bậc tiền thua ${streak}/5</span> · thua tiếp vòng sau sẽ nhận $${lossBonus(streak + 1)}`);
         }
         this.hud.roundSummary(lines.join('<br>'));
         if (this.player.alive) this.hud.damageReport(this.player, this.chars, 6);
@@ -1708,6 +1709,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       // Đồng đội nạn nhân biết vị trí kẻ vừa hạ → đổi mạng
       this.brains[vic.team].report(att, att.pos, this.time);
       this.brains[vic.team].onDeath(this, this.bots.filter((b) => b.c.team === vic.team), vic, att);
+      this.brains[att.team].onKill(att);
     }
     if (att && att !== vic && att.team === vic.team) {
       att.money = Math.max(0, att.money - TEAMKILL_PENALTY);
@@ -1830,8 +1832,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.hud.updateTop(this.match, this.chars, p.team);
       this.hud.updateVitals(view, this.time, view === p ? sideLabel : `Đang xem: ${view.name}`);
       const k = view.weapon.def.kind;
-      // Súng ngắm cũng có tâm khi chưa bật ống (khoảng hở của tâm cho thấy độ tản)
-      this.hud.setCrosshair(view.inaccuracy(), this.camera.fov, view.alive && !lens && k !== 'knife' && k !== 'bomb' && !this.buyMenu.open);
+      // Súng ngắm cũng có tâm khi chưa bật ống (khoảng hở của tâm cho thấy độ tản); dao cũng có tâm
+      this.hud.setCrosshair(view.inaccuracy(), this.camera.fov, view.alive && !lens && k !== 'bomb' && !this.buyMenu.open);
       this.hud.scope(lens);
       this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người` : this.deathCam.active ? 'Đội bạn đã thua vòng này' : '');
       const z = zoneAt(this.map, view.pos.x, view.pos.z);

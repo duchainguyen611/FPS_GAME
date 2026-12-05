@@ -1,0 +1,163 @@
+import { gauss } from '../core/math';
+import type { P } from '../world/mapData';
+import type { SiteId } from './types';
+
+/**
+ * Bot tự học qua từng vòng (kiểu "máy đánh bạc nhiều tay" — multi-armed bandit):
+ * - Mỗi vòng đội chọn một lối đánh (Công) / cách xếp người (Thủ), thắng thua cho điểm lối đó.
+ * - Chọn bằng lấy mẫu Thompson: lối hay thắng được chọn nhiều hơn nhưng vẫn thử lối khác.
+ * - Hai lớp trí nhớ: kinh nghiệm lâu dài (lưu máy, dùng chung mọi trận, phai dần) và
+ *   kinh nghiệm trong trận (riêng từng đội, nặng ký hơn: bắt bài đối thủ đang gặp).
+ * - Nhớ điểm đứng giữ nào bên Thủ hạ được nhiều / chết nhiều, góc nào bên Công hay bị bắn chết.
+ */
+
+export type AttackStyle = 'default' | 'fake' | 'fast' | 'slow';
+export type AttackPlay = `${SiteId}-${AttackStyle}`;
+export type DefendPlay = 'balanced' | 'stackA' | 'stackB' | 'aggro' | 'passive';
+
+export const ATTACK_PLAYS: AttackPlay[] = ['A-default', 'A-fake', 'A-fast', 'A-slow', 'B-default', 'B-fake', 'B-fast', 'B-slow'];
+export const DEFEND_PLAYS: DefendPlay[] = ['balanced', 'stackA', 'stackB', 'aggro', 'passive'];
+
+export const PLAY_NAME: Record<AttackStyle | DefendPlay, string> = {
+  default: 'đánh thường', fake: 'giả đánh khu kia', fast: 'ập nhanh', slow: 'đánh chậm, có người lẻn',
+  balanced: 'chia đều', stackA: 'dồn A', stackB: 'dồn B', aggro: 'ra sớm bắt góc', passive: 'giữ chắc, lùi sớm',
+};
+
+interface Stat { w: number; n: number }
+interface Store {
+  v: 1;
+  attack: Record<string, Stat>;
+  defend: Record<string, Stat>;
+  /** Điểm giữ của Thủ: hạ được (k) / bị hạ (d). Khoá "A:3". */
+  holds: Record<string, { k: number; d: number }>;
+  /** Chỗ người Thủ đứng bắn chết người Công, theo khu. */
+  danger: Record<SiteId, P[]>;
+  rounds: number;
+}
+
+const KEY = 'diemNong.botLearning.v1';
+/** Trí nhớ lâu dài phai dần để theo kịp lối chơi mới. */
+const DECAY = 0.97;
+/** Trọng số: kinh nghiệm lâu dài / trong trận. */
+const W_GLOBAL = 0.5, W_MATCH = 1.6;
+const DANGER_MAX = 24;
+
+function empty(): Store { return { v: 1, attack: {}, defend: {}, holds: {}, danger: { A: [], B: [] }, rounds: 0 }; }
+
+let store: Store | null = null;
+function load(): Store {
+  if (store) return store;
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    store = s && s.v === 1 ? { ...empty(), ...s } : empty();
+  } catch { store = empty(); }
+  return store!;
+}
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function save() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try { localStorage.setItem(KEY, JSON.stringify(load())); } catch { /* hết chỗ / chế độ riêng tư */ }
+  }, 500);
+}
+
+/** Xoá toàn bộ kinh nghiệm bot đã học. */
+export function resetLearning() {
+  store = empty();
+  try { localStorage.removeItem(KEY); } catch { /* bỏ qua */ }
+}
+
+/** Số vòng bot đã học (để hiện cho người chơi). */
+export function learnedRounds() { return load().rounds; }
+
+/** Lấy mẫu gần đúng từ phân phối Beta(a, b) (đủ dùng để chọn lối chơi). */
+function sampleBeta(a: number, b: number) {
+  const m = a / (a + b);
+  const sd = Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1)));
+  return m + gauss() * sd;
+}
+
+/** Bộ học của một đội trong một trận. */
+export class Learner {
+  private match: { attack: Record<string, Stat>; defend: Record<string, Stat> } = { attack: {}, defend: {} };
+  private matchHolds: Record<string, { k: number; d: number }> = {};
+  private matchDanger: Record<SiteId, P[]> = { A: [], B: [] };
+
+  private score(kind: 'attack' | 'defend', play: string) {
+    const g = load()[kind][play] ?? { w: 0, n: 0 };
+    const m = this.match[kind][play] ?? { w: 0, n: 0 };
+    const a = 1 + g.w * W_GLOBAL + m.w * W_MATCH;
+    const b = 1 + (g.n - g.w) * W_GLOBAL + (m.n - m.w) * W_MATCH;
+    return sampleBeta(a, b);
+  }
+
+  /** Chọn lối chơi; prior: điểm cộng thêm theo suy luận sẵn có (vd. thói quen địch). */
+  choose<T extends string>(kind: 'attack' | 'defend', plays: T[], prior: Partial<Record<T, number>> = {}): T {
+    let best = plays[0], bs = -Infinity;
+    for (const p of plays) {
+      const s = this.score(kind, p) + (prior[p] ?? 0);
+      if (s > bs) { bs = s; best = p; }
+    }
+    return best;
+  }
+
+  /** Tỉ lệ thắng ước tính của một lối (để bot nói lý do chọn). */
+  rate(kind: 'attack' | 'defend', play: string) {
+    const g = load()[kind][play] ?? { w: 0, n: 0 };
+    const m = this.match[kind][play] ?? { w: 0, n: 0 };
+    const n = g.n * W_GLOBAL + m.n * W_MATCH;
+    return n < 1.5 ? null : (g.w * W_GLOBAL + m.w * W_MATCH) / n;
+  }
+
+  /** Ghi kết quả vòng: reward 0..1, weight: độ tin của vòng (vòng tiết kiệm thua thì ít ý nghĩa). */
+  record(kind: 'attack' | 'defend', play: string, reward: number, weight: number) {
+    const s = load();
+    for (const st of Object.values(s[kind])) { st.w *= DECAY; st.n *= DECAY; }
+    const g = s[kind][play] ??= { w: 0, n: 0 };
+    g.w += reward * weight; g.n += weight;
+    const m = this.match[kind][play] ??= { w: 0, n: 0 };
+    m.w += reward * weight; m.n += weight;
+    s.rounds++;
+    save();
+  }
+
+  // ─── Điểm đứng giữ của Thủ ───
+
+  holdKill(key: string) { this.bumpHold(key, 'k'); }
+  holdDeath(key: string) { this.bumpHold(key, 'd'); }
+  private bumpHold(key: string, f: 'k' | 'd') {
+    const s = load();
+    (s.holds[key] ??= { k: 0, d: 0 })[f] += 1;
+    (this.matchHolds[key] ??= { k: 0, d: 0 })[f] += 1;
+    save();
+  }
+  /** Điểm của một chỗ đứng (cao = hay hạ được, ít chết). Có nhiễu để vẫn thử chỗ khác. */
+  holdScore(key: string) {
+    const g = load().holds[key] ?? { k: 0, d: 0 };
+    const m = this.matchHolds[key] ?? { k: 0, d: 0 };
+    const k = 1 + g.k * W_GLOBAL + m.k * W_MATCH, d = 1 + g.d * W_GLOBAL + m.d * W_MATCH;
+    return sampleBeta(k, d);
+  }
+
+  // ─── Góc nguy hiểm của Công ───
+
+  danger(site: SiteId, at: P) {
+    const s = load();
+    for (const list of [s.danger[site], this.matchDanger[site]]) {
+      list.push({ x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10 });
+      if (list.length > DANGER_MAX) list.shift();
+    }
+    save();
+  }
+  /** Góc người Công hay bị bắn chết nhất ở một khu (≥ 2 lần trong bán kính 4 m), null nếu chưa rõ. */
+  hotspot(site: SiteId): P | null {
+    const pts = [...this.matchDanger[site], ...this.matchDanger[site], ...load().danger[site]];
+    let best: P | null = null, bn = 1;
+    for (const p of pts) {
+      const n = pts.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 4).length;
+      if (n > bn) { bn = n; best = p; }
+    }
+    return best;
+  }
+}

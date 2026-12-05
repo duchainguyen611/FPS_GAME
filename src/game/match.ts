@@ -35,6 +35,7 @@ export class Match {
   bombPlanted = false;
   bombTimeLeft = 0;
   /** Số vòng thua liên tiếp của mỗi đội (tính tiền thua). */
+  /** Bậc tiền thua (0–5): thua +1, thắng −1 (kiểu CS:GO), về 0 khi đổi phe / hiệp phụ. */
   lossStreak: Record<Team, number> = { blue: 0, orange: 0 };
 
   constructor(blueSide: Side) {
@@ -132,8 +133,9 @@ export class Match {
   endRound(winner: Team, reason: RoundReason, ev: string[]) {
     const loser: Team = winner === 'blue' ? 'orange' : 'blue';
     this.score[winner]++;
-    this.lossStreak[winner] = 0;
-    this.lossStreak[loser]++;
+    // Như CS:GO: thắng chỉ hạ bậc tiền thua 1 nấc (không về 0); bậc cao nhất là 5 ($3400)
+    this.lossStreak[winner] = Math.max(0, this.lossStreak[winner] - 1);
+    this.lossStreak[loser] = Math.min(5, this.lossStreak[loser] + 1);
     this.lastRound = { winner, reason, winnerSide: this.sideOf[winner], bombPlanted: this.bombPlanted };
     this.history.push(this.lastRound);
     this.phase = 'end';

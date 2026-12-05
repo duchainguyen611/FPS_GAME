@@ -129,15 +129,21 @@ describe('đặt bom / gỡ bom', () => {
     run(m, RULES.freezeTime + 0.2);
     expect(m.defuse()).toBe(false);
   });
-  it('chuỗi thua tăng dần, thắng thì về 0', () => {
+  it('bậc tiền thua: thua +1 (tối đa 5), thắng chỉ −1 như CS:GO', () => {
     const m = live();
-    m.tick(0.1, { blue: 0, orange: 5 });
+    const next = (blueWins: boolean) => {
+      m.tick(0.1, blueWins ? { blue: 5, orange: 0 } : { blue: 0, orange: 5 });
+      run(m, RULES.endTime + RULES.freezeTime + 0.4);
+    };
+    next(false);
     expect(m.lossStreak.blue).toBe(1);
-    run(m, RULES.endTime + RULES.freezeTime + 0.4);
-    m.tick(0.1, { blue: 0, orange: 5 });
+    next(false);
     expect(m.lossStreak.blue).toBe(2);
-    run(m, RULES.endTime + RULES.freezeTime + 0.4);
-    m.tick(0.1, { blue: 5, orange: 0 });
-    expect(m.lossStreak).toEqual({ blue: 0, orange: 1 });
+    next(true);
+    expect(m.lossStreak).toEqual({ blue: 1, orange: 1 });
+    for (let i = 0; i < 6; i++) next(false);
+    expect(m.lossStreak.blue).toBe(5);
+    next(true);
+    expect(m.lossStreak.blue).toBe(4); // thua tiếp vẫn nhận lại $3400
   });
 });
