@@ -291,8 +291,8 @@ export class TeamBrain {
     const side = this.side;
     const members = bots.map((b) => b.c);
     if (!members.length) return;
-    const rifle: BuyId = side === 'attack' ? 'daiBang' : 'kimUng';
-    const riflePrice = WEAPONS[rifle as 'daiBang'].price;
+    const rifle: BuyId = side === 'attack' ? 'ak47' : 'm4a4';
+    const riflePrice = WEAPONS[rifle as 'ak47'].price;
     const fullCost = riflePrice + 1000;
     const price = (id: BuyId) => WEAPONS[id as keyof typeof WEAPONS].price;
     /** Chọn ngẫu nhiên theo trọng số trong các món mua được mà vẫn còn lại `keep` tiền. */
@@ -303,14 +303,14 @@ export class TeamBrain {
       return false;
     };
     const rifles: [BuyId, number][] = side === 'attack'
-      ? [['daiBang', 6], ['chimCat', 1], ['soiXam', 1]]
-      : [['kimUng', 6], ['haiAu', 1], ['caoLua', 1]];
-    const cheapRifles: [BuyId, number][] = side === 'attack' ? [['soiXam', 1]] : [['caoLua', 1]];
+      ? [['ak47', 6], ['sg553', 1], ['galil', 1]]
+      : [['m4a4', 4], ['m4a1s', 3], ['aug', 1], ['famas', 1]];
+    const cheapRifles: [BuyId, number][] = side === 'attack' ? [['galil', 1]] : [['famas', 1]];
     const mids: [BuyId, number][] = [
-      ['chimSe', 3], ['buaTa', 1], ['chuotChui', 1], ['cuMeo', 1], ['baoTo', 0.5], ['teGiac', 0.3],
-      ...(side === 'attack' ? [['ongBap', 3], ['riuChien', 1]] as [BuyId, number][] : [['canhCam', 3], ['tamSet', 1]] as [BuyId, number][]),
+      ['mp7', 3], ['nova', 1], ['bizon', 1], ['mp5sd', 1], ['xm1014', 0.5], ['negev', 0.3], ['ump45', 1],
+      ...(side === 'attack' ? [['mac10', 3], ['sawedoff', 1]] as [BuyId, number][] : [['mp9', 3], ['mag7', 1]] as [BuyId, number][]),
     ];
-    const pistols: [BuyId, number][] = [['hoMang', 3], ['chichChoe', 2], ['tacKe', 1], side === 'attack' ? ['boCap', 1] : ['chuonChuon', 1]];
+    const pistols: [BuyId, number][] = [['deagle', 3], ['p250', 2], ['cz75', 1], ['r8', 0.5], ['dual_berettas', 0.5], side === 'attack' ? ['tec9', 1.5] : ['five_seven', 1.5]];
     const hasGood = (c: Character) => !!c.slots.primary && c.slots.primary.def.price >= 2000;
     /** Tiền cần chừa để có giáp đầy (0 nếu giáp còn nguyên). */
     const armorNeed = (c: Character) => (c.armor >= 100 ? 0 : 650);
@@ -356,9 +356,8 @@ export class TeamBrain {
         if (hasGood(c)) continue;
         const keep = armorNeed(c);
         const r = Math.random();
-        if (c === sniper && c.money >= WEAPONS.dieuHau.price + keep + 300 && r < 0.6) buy(c, r < 0.08 ? (side === 'attack' ? 'quaDen' : 'kenKen') : 'dieuHau');
-        else if (c.money >= riflePrice + 650 + keep && r > 0.97) buy(c, 'voiRung');
-        else if (c.money >= WEAPONS.boTot.price + keep && r > 0.93) buy(c, 'boTot');
+        if (c === sniper && c.money >= WEAPONS.awp.price + keep + 300 && r < 0.6) buy(c, r < 0.08 ? (side === 'attack' ? 'g3sg1' : 'scar20') : 'awp');
+        else if (c.money >= riflePrice + 650 + keep && r > 0.97) buy(c, 'm249');
         else if (c.money >= riflePrice + keep) choose(c, rifles, keep);
       }
       // 2. Đồng đội giàu mua súng trường giúp người còn thiếu (sau khi đã lo đủ cho mình)
@@ -374,7 +373,7 @@ export class TeamBrain {
         if (hasGood(c)) continue;
         const keep = armorNeed(c);
         if (c.money >= 2050 + keep && Math.random() < 0.6) choose(c, cheapRifles, keep);
-        else if (c.money >= 1700 + keep && Math.random() < 0.25) buy(c, 'enBac');
+        else if (c.money >= 1700 + keep && Math.random() < 0.25) buy(c, 'ssg08');
         else if (c.money >= 1250 + keep && !c.slots.primary) choose(c, mids, keep);
       }
       // 4. Đồ còn thiếu: giáp/mũ, bộ gỡ bom (đội giữ 2 bộ), lựu theo vai, súng lục nếu dư nhiều

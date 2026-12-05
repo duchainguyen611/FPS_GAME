@@ -24,14 +24,14 @@ const PRESET: Record<string, Appearance> = {
   // Đội Xanh
   'Bạn': { skin: SKIN.fair, hair: HAIR.black, hairStyle: 'short', head: 'headset', face: 'none' },
   'Tuấn': { skin: SKIN.tan, hair: HAIR.black, hairStyle: 'buzz', head: 'hood', face: 'gasmask' },
-  'Linh': { skin: SKIN.light, hair: HAIR.dark, hairStyle: 'long', head: 'cap', face: 'shades' },
+  'Cường': { skin: SKIN.light, hair: HAIR.dark, hairStyle: 'short', head: 'cap', face: 'shades' },
   'Hải': { skin: SKIN.brown, hair: HAIR.dark, hairStyle: 'short', head: 'beanie', face: 'beard' },
   'Minh': { skin: SKIN.dark, hair: HAIR.black, hairStyle: 'buzz', head: 'helmet', face: 'gasmask' },
   // Đội Cam
   'Phong': { skin: SKIN.tan, hair: HAIR.black, hairStyle: 'buzz', head: 'none', face: 'shemagh' },
   'Quân': { skin: SKIN.brown, hair: HAIR.brown, hairStyle: 'short', head: 'cap', face: 'beard' },
   'Sơn': { skin: SKIN.dark, hair: HAIR.grey, hairStyle: 'bald', head: 'bandana', face: 'shades' },
-  'Vy': { skin: SKIN.light, hair: HAIR.auburn, hairStyle: 'bun', head: 'headset', face: 'none' },
+  'An': { skin: SKIN.light, hair: HAIR.auburn, hairStyle: 'bun', head: 'headset', face: 'none' },
   'Khoa': { skin: SKIN.fair, hair: HAIR.brown, hairStyle: 'short', head: 'none', face: 'shemagh' },
 };
 

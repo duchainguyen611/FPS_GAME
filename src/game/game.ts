@@ -15,8 +15,10 @@ import { lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB 
 import { buildMapData, inRect, zoneAt, type MapData } from '../world/mapData';
 import { buildMapMeshes } from '../world/mapBuilder';
 import { NavGrid } from '../world/nav';
-import { Character, newWeapon, TEAM_NAME, type Purchase, type Side, type Team } from './character';
+import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
+import { hasCharacterModels } from './assets';
 import { CharacterModel } from './characterModel';
+import { GlbCharacterModel } from './glbCharacter';
 import { appearanceOf } from './appearance';
 import { computeDamage, type HitGroup } from './damage';
 import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
@@ -24,7 +26,7 @@ import { Effects } from './effects';
 import { GRENADE_RULES, Grenades } from './grenades';
 import { GroundItems, type GroundItem } from './items';
 import { Match, RULES } from './match';
-import { bombParts, merged } from './meshes';
+import { weaponObject } from './meshes';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
 import { currentRpm, DEFAULT_PISTOL, patternAt, WEAPONS, type GrenadeId, type Slot, type WeaponDef } from './weapons';
 
@@ -65,7 +67,7 @@ const CH_COLOR: Record<Settings['chColor'], string> = { green: '#4dff7a', white:
 const CH_SIZE: Record<Settings['chSize'], [number, number]> = { small: [5, 2], normal: [8, 2], large: [12, 3] };
 
 const STEP = 1 / 60;
-const NAMES: Record<Team, string[]> = { blue: ['Tuấn', 'Linh', 'Hải', 'Minh'], orange: ['Phong', 'Quân', 'Sơn', 'Vy', 'Khoa'] };
+const NAMES: Record<Team, string[]> = { blue: ['Tuấn', 'Cường', 'Hải', 'Minh'], orange: ['Phong', 'Quân', 'Sơn', 'An', 'Khoa'] };
 const TEAM_HIT: Record<Team, number> = { blue: 0x3f7dff, orange: 0xff7a1f };
 const BOMB_DAMAGE = 500;
 const BOMB_SIGMA = 13;
@@ -106,7 +108,7 @@ export class Game implements BotWorld {
   player!: Character;
   bots: Bot[] = [];
   brains: Record<Team, TeamBrain>;
-  models = new Map<number, CharacterModel>();
+  models = new Map<number, CharacterModel | GlbCharacterModel>();
   match!: Match;
   sounds: SoundEvent[] = [];
   time = 0;
@@ -114,7 +116,7 @@ export class Game implements BotWorld {
   roundElapsed = 0;
   bomb: BombView = { state: 'none', carrier: null, pos: new THREE.Vector3(), site: null, defuser: null };
   private bombItem: GroundItem | null = null;
-  private bombMesh: THREE.Mesh;
+  private bombMesh: THREE.Object3D;
   private bombLed: THREE.Mesh;
   private nextBeep = 0;
   private ledOff = 0;
@@ -138,7 +140,9 @@ export class Game implements BotWorld {
   private postfx!: PostFX;
   private skyMat: THREE.ShaderMaterial | null = null;
   private sky: THREE.Object3D | null = null;
-  private roundLog: { winner: Team; reason: string }[] = [];
+  private roundLog: { winner: Team; reason: string; winnerSide: Side }[] = [];
+  /** Phe của đội người chơi lúc dựng ảnh đại diện (đổi phe → dựng lại: cảnh sát ↔ kẻ trộm). */
+  private portraitSide: Side | null = null;
   private fpsEl = document.getElementById('fps')!;
   private fpsFrames = 0;
   private fpsWorst = 0;
@@ -248,9 +252,12 @@ export class Game implements BotWorld {
     });
     this.brains = { blue: new TeamBrain('blue', this.map), orange: new TeamBrain('orange', this.map) };
 
-    this.bombMesh = merged(bombParts());
+    this.bombMesh = weaponObject('bom');
     this.bombLed = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(4) }));
     this.bombLed.position.set(0.1, 0.17, -0.04);
+    // Bom .glb: đèn nháy đặt đúng chỗ đèn LED của mô hình
+    const led = this.bombMesh.getObjectByName('LED');
+    if (led) { this.bombLed.position.copy(led.position); this.bombLed.scale.setScalar(0.35); }
     this.bombMesh.add(this.bombLed);
     this.bombMesh.visible = false;
     this.scene.add(this.bombMesh);
@@ -280,7 +287,7 @@ export class Game implements BotWorld {
     }
     const dummy = new Character('', 'blue', false);
     this.grenades.prewarm(dummy);
-    const it = this.ground.drop(newWeapon('daiBang'), new THREE.Vector3(0, -200, 0), new THREE.Vector3(), 0, 0);
+    const it = this.ground.drop(newWeapon('ak47'), new THREE.Vector3(0, -200, 0), new THREE.Vector3(), 0, 0);
     this.bombMesh.visible = true;
     this.viewmodel.prebuild(Object.keys(WEAPONS) as (keyof typeof WEAPONS)[]);
     _n.set(0, 1, 0);
@@ -413,11 +420,12 @@ export class Game implements BotWorld {
     for (const c of this.chars) {
       c.money = ECON.start;
       c.alive = false; // vòng đầu: ai cũng nhận đồ mặc định
-      const m = new CharacterModel(c.team, appearanceOf(c.name));
+      // Mô hình .glb có khung xương + hoạt ảnh; không tải được thì dùng nhân vật dựng bằng khối
+      const m = hasCharacterModels() ? new GlbCharacterModel(c.id) : new CharacterModel(c.team, appearanceOf(c.name));
       this.models.set(c.id, m);
       this.scene.add(m.root);
     }
-    this.hud.buildPortraits(this.chars);
+    this.portraitSide = null;
     this.hud.clearFeed();
     this.pings.clear();
     this.hud.show(true);
@@ -476,6 +484,10 @@ export class Game implements BotWorld {
       // Bot mua đồ theo tiền của cả đội
       this.brains[team].buyRound(teamBots, m, (c, id, payer) => this.buy(c, id, false, payer ?? c));
     }
+    if (m.sideOf[this.player.team] !== this.portraitSide) {
+      this.portraitSide = m.sideOf[this.player.team];
+      this.hud.buildPortraits(this.chars);
+    }
     this.specIdx = 0;
     this.roundPlanter = this.roundDefuser = '';
     this.audio.resume().then(() => { if (this.running && !this.paused && this.match.phase === 'freeze') this.audio.startBuyMusic(); });
@@ -501,7 +513,7 @@ export class Game implements BotWorld {
         this.cancelAllActions();
         const mine = r.winner === this.player.team;
         const reason = { time: 'Hết giờ', elimination: 'Hạ hết đối thủ', bomb: 'Bom đã nổ', defuse: 'Bom đã được gỡ' }[r.reason];
-        this.hud.message(`<span style="color:${r.winner === 'blue' ? '#6c9dff' : '#ff9a4d'}">${TEAM_NAME[r.winner]} thắng vòng</span><small>${reason} · ${m.score.blue} – ${m.score.orange}</small>`, 4.5);
+        this.hud.message(`<span style="color:${r.winner === 'blue' ? '#6c9dff' : '#ff9a4d'}">${SIDE_NAME[r.winnerSide]} thắng vòng</span><small>${reason} · ${m.score.blue} – ${m.score.orange}</small>`, 4.5);
         const winSide = m.sideOf[r.winner] === 'attack' ? 'Attackers win!' : 'Defenders win!';
         const lead = { bomb: 'The bomb has exploded. ', defuse: 'The bomb has been defused. ', elimination: '', time: '' }[r.reason];
         // Bom nổ: chờ tiếng nổ dứt rồi mới báo
@@ -511,7 +523,7 @@ export class Game implements BotWorld {
         const mvp = this.chars.filter((c) => c.team === r.winner).sort((a, b) => b.roundKills - a.roundKills || b.damageDealt - a.damageDealt)[0];
         if (mvp && mvp.roundKills > 0) { mvp.mvps++; this.hud.mvp(mvp.name, mvp.roundKills, mvp.team); }
         this.audio.stinger(mvp?.isPlayer && mvp.roundKills > 0 ? 'mvp' : mine ? 'win' : 'lose');
-        this.roundLog.push({ winner: r.winner, reason: r.reason });
+        this.roundLog.push({ winner: r.winner, reason: r.reason, winnerSide: r.winnerSide });
         // Tiền cuối vòng
         let myIncome = 0;
         for (const t of ['blue', 'orange'] as Team[]) {
@@ -1718,7 +1730,13 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     this.hud.kill(att && att !== vic ? att : null, vic, def.name, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister);
     if (vic.isPlayer) {
       this.buyMenu.show(false);
-      this.hud.damageReport(vic, this.chars);
+      // Giữ bảng sát thương tới hết vòng (đầu vòng sau mới ẩn)
+      this.hud.damageReport(vic, this.chars, 0);
+    } else if (!this.player.alive) {
+      // Đã nằm xuống: cập nhật bảng khi có người khác ngã (gạch tên)
+      this.hud.damageReport(this.player, this.chars, 0);
+    }
+    if (vic.isPlayer) {
       this.hud.message(att && att !== vic ? `Bạn đã bị hạ<small>bởi ${att.name} · ${def.name}${head ? ' · trúng đầu' : ''}</small>` : `Bạn đã bị hạ<small>${def.name}</small>`, 3);
     }
   }

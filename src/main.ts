@@ -1,3 +1,4 @@
+import { loadAssets } from './game/assets';
 import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
 
 const KEY = 'diem-nong-settings';
@@ -16,6 +17,9 @@ if (!gl2) {
   $('loading-text').innerHTML = 'Trình duyệt này không hỗ trợ WebGL 2.<br>Hãy dùng Chrome, Edge hoặc Firefox bản mới và bật tăng tốc phần cứng.';
   throw new Error('WebGL 2 không khả dụng');
 }
+// Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
+await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; });
+$('loading-text').textContent = 'Đang dựng khu phố…';
 const game = new Game($('game'), settings);
 // Đã dựng xong cảnh và biên dịch shader → bỏ màn hình chờ
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('hidden')));

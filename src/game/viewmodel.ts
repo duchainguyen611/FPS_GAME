@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp } from '../core/math';
+import { fpModel, weaponFile, outfitOf, type Outfit } from './assets';
 import { muzzleFlashTexture } from './graphics';
 import type { Character } from './character';
 import { GRENADE_COLOR, GUN_LOOK, lookParts } from './meshes';
@@ -49,7 +50,35 @@ const SKIN = 0xc99a74, GLOVE = 0x26282b, GLOVE_PAD = 0x3a3d40, CUFF = 0x1d2a3f, 
 interface BombRig { finger: THREE.Object3D; leds: THREE.Mesh[]; screen: THREE.Mesh; rest: THREE.Vector3 }
 /** Lựu đạn trên tay: quả lựu (ẩn khi rời tay), khoen chốt và tay trái giật chốt. */
 interface GrenadeRig { nade: THREE.Group; ring: THREE.Object3D; ringRest: THREE.Vector3; hand: THREE.Group; handRest: THREE.Vector3 }
-interface VmGun { g: THREE.Group; muzzle: THREE.Vector3; kick: number; bomb?: BombRig; nade?: GrenadeRig }
+/**
+ * Tay + vũ khí .glb (fp/<police|thief>/<vũ khí>.glb): hoạt ảnh đứng / đi / chạy chạy nền, rút súng / bắn /
+ * nạp đạn / xem súng / chém / rút chốt / ném chạy một lần đè lên. Hoạt ảnh làm khớp sẵn cho từng khẩu
+ * (tay trái tới đúng ốp tay, băng đạn theo tay khi nạp) nên chỉ việc chọn và trộn.
+ */
+interface GlbRig {
+  mixer: THREE.AnimationMixer;
+  kind: 'gun' | 'knife' | 'grenade';
+  clips: Map<string, THREE.AnimationClip>;
+  idle: THREE.AnimationAction | null; walk: THREE.AnimationAction | null; run: THREE.AnimationAction | null;
+  one: THREE.AnimationAction | null; oneName: string | null; oneW: number;
+  /** Động tác vừa bị thay (đang mờ dần) để chuyển động tác này sang động tác kia không bị giật. */
+  prev: THREE.AnimationAction | null; prevW: number;
+  /** Trọng số đi / chạy đã làm mượt (tốc độ đổi theo bước vật lý, đổi đột ngột khi bấm Shift). */
+  wWalk: number; wRun: number;
+  firePending: boolean;
+  /** Súng chính / khẩu tay trái (súng đôi) và đầu nòng; leftShot: phát vừa bắn là của tay trái. */
+  gun: THREE.Object3D; gunL: THREE.Object3D | null; leftShot: boolean;
+  muzzle: THREE.Object3D; sight: THREE.Object3D | null;
+  /** Súng săn nạp từng viên: mở (ReloadStart) → nhét từng viên (ReloadShell lặp) → đóng (ReloadEnd). */
+  shell: 'none' | 'start' | 'loop' | 'end';
+  /** Dao: lần chém nhẹ sau dùng động tác Slash2 (xen kẽ hai đường chém). */
+  slashAlt: boolean;
+  extras: Record<string, unknown>;
+}
+interface VmGun { g: THREE.Group; muzzle: THREE.Vector3; kick: number; bomb?: BombRig; nade?: GrenadeRig; glb?: GlbRig }
+const _v = new THREE.Vector3();
+/** Động tác một lần chạy cho hết (không bị cắt khi không còn lý do giữ). */
+const FINISH = new Set(['Fire', 'FireLeft', 'ReloadEnd', 'Slash', 'Slash2', 'Stab', 'Throw', 'Lob']);
 
 /** Thời gian rút chốt lựu (giây): phải rút xong mới ném được. */
 export const PIN_TIME = 0.28;
@@ -100,6 +129,9 @@ export class ViewModel {
   /** Xem súng (phím F): tiến độ 0..1, -1 = không xem. */
   private inspectT = -1;
   static readonly INSPECT_TIME = 2.6;
+  /** Đội của tay .glb đang dựng (đổi đội → dựng lại tay đúng màu áo). */
+  /** Phe của tay .glb đang dựng (cảnh sát / ăn trộm; đổi phe → dựng lại tay đúng trang phục). */
+  private outfit: Outfit = 'thief';
   static readonly BOMB_THROW_TIME = 0.28;
 
   constructor(camera: THREE.Camera, private sleeve: number) {
@@ -141,7 +173,158 @@ export class ViewModel {
     box(CUFF, 0.115, 0.115, 0.05, 0.02, -0.11, 0.105, g);
   }
 
+  /** Tay + vũ khí từ mô hình .glb của phe đang chơi (mọi vũ khí trừ bom; khi đã tải được). */
+  private buildGlb(id: WeaponId): VmGun | null {
+    const def = WEAPONS[id];
+    if (def.slot === 'bomb') return null;
+    const a = fpModel(this.outfit, id);
+    if (!a || !a.animations.some((c) => c.name === 'Idle')) return null;
+    const g = new THREE.Group();
+    g.add(a.scene);
+    const mixer = new THREE.AnimationMixer(a.scene);
+    const clips = new Map(a.animations.map((c) => [c.name, c]));
+    const loop = (n: string) => {
+      const c = clips.get(n);
+      if (!c) return null;
+      const act = mixer.clipAction(c);
+      act.play();
+      act.setEffectiveWeight(n === 'Idle' ? 1 : 0);
+      return act;
+    };
+    const file = weaponFile(id);
+    const gun = a.scene.getObjectByName('Weapon_' + file) ?? a.scene;
+    this.root.add(g);
+    const kick = def.slot === 'knife' || def.slot === 'grenade' ? 0 : ({ shotgun: 1.6, sniper: 1.8, smg: 0.6, pistol: 1.0 }[def.kind as string] ?? 0.8);
+    return {
+      g, muzzle: new THREE.Vector3(), kick,
+      glb: {
+        mixer, kind: def.slot === 'knife' ? 'knife' : def.slot === 'grenade' ? 'grenade' : 'gun',
+        clips, idle: loop('Idle'), walk: loop('Walk'), run: loop('Run'),
+        one: null, oneName: null, oneW: 0, prev: null, prevW: 0, wWalk: 0, wRun: 0, firePending: false,
+        gun, gunL: a.scene.getObjectByName('Weapon_' + file + '_L') ?? null, leftShot: false,
+        muzzle: gun.getObjectByName('Muzzle') ?? gun.getObjectByName('Tip') ?? gun, sight: gun.getObjectByName('Sight') ?? null,
+        shell: 'none', slashAlt: false, extras: a.extras,
+      },
+    };
+  }
+
+  /** Thời điểm (giây trong clip) ghi trong extras, ví dụ release_time.Throw. */
+  private static mark(r: GlbRig, key: string, clip?: string): number | null {
+    const v = r.extras[key];
+    if (typeof v === 'number') return v;
+    if (clip && v && typeof v === 'object' && typeof (v as Record<string, unknown>)[clip] === 'number') return (v as Record<string, number>)[clip];
+    return null;
+  }
+
+  /** Chọn và trộn hoạt ảnh tay .glb theo trạng thái nhân vật. */
+  private animateGlb(r: GlbRig, c: Character, def: (typeof WEAPONS)[WeaponId], dt: number, time: number, throwing: boolean) {
+    // Dao: tiến độ nhát chém / đâm
+    const ka = this.knifeAnim;
+    if (ka) {
+      ka.t = Math.min(1, ka.t + dt / (ka.heavy ? KNIFE_HEAVY_TIME : KNIFE_LIGHT_TIME));
+      if (ka.t >= 1) this.knifeAnim = null;
+    }
+    const swing = this.knifeNew;
+    this.knifeNew = false;
+    const shot = r.firePending || swing;
+    r.firePending = false;
+    const busy = (n: string) => r.oneName === n && !!r.one && !r.one.paused;
+    // Hoạt ảnh một lần đang cần: tên, thời lượng mong muốn (co giãn clip cho khớp), điểm bắt đầu, lặp
+    let want: string | null = null, dur = 0, from = -1, repeat = false;
+    if (r.kind === 'grenade') {
+      if (throwing) { want = this.nadeLob ? 'Lob' : 'Throw'; }
+      else if (time < c.drawEnd) { want = 'Draw'; dur = def.drawTime; from = time - (c.drawEnd - def.drawTime); }
+      else if (c.pinPulled) {
+        // Rút chốt: co giãn để khoen rời đúng lúc game cho ném (PIN_TIME), rồi giữ dáng sẵn sàng
+        want = 'PullPin';
+        const clip = r.clips.get('PullPin');
+        const pin = ViewModel.mark(r, 'pin_pull_time');
+        if (clip) dur = PIN_TIME * clip.duration / (pin ?? clip.duration);
+      }
+    } else if (time < c.drawEnd) { want = 'Draw'; dur = def.drawTime; from = time - (c.drawEnd - def.drawTime); }
+    else if (r.kind === 'knife') {
+      if (swing && ka) {
+        if (!ka.heavy) r.slashAlt = !r.slashAlt;
+        want = ka.heavy ? 'Stab' : r.slashAlt && r.clips.has('Slash2') ? 'Slash2' : 'Slash';
+        dur = ka.heavy ? KNIFE_HEAVY_TIME : KNIFE_LIGHT_TIME;
+      } else if (this.inspectT >= 0) { want = 'Inspect'; dur = ViewModel.INSPECT_TIME; }
+    } else if (shot) {
+      r.shell = 'none';
+      want = r.clips.has('FireLeft') && (r.leftShot = !r.leftShot) ? 'FireLeft' : 'Fire';
+    } else if (c.isReloading(time) && def.shellReload && r.clips.has('ReloadShell')) {
+      // Súng săn: mở nạp (phần 0,3 s thêm vào lần nạp đầu) → nhét từng viên
+      if (r.shell === 'none' || r.shell === 'end') r.shell = 'start';
+      if (r.shell === 'start' && !busy('ReloadStart') && r.oneName === 'ReloadStart') r.shell = 'loop';
+      if (r.shell === 'start') { want = 'ReloadStart'; dur = 0.3; }
+      else { want = 'ReloadShell'; dur = def.reloadTime; repeat = true; }
+    } else if (c.isReloading(time)) { want = 'Reload'; dur = def.reloadTime; from = time - (c.reloadEnd - def.reloadTime); }
+    else if (r.shell === 'start' || r.shell === 'loop') { r.shell = 'end'; want = 'ReloadEnd'; }
+    else if (this.inspectT >= 0) { want = 'Inspect'; dur = ViewModel.INSPECT_TIME; }
+    // Động tác bắn / chém / đóng nạp / ném đang dở: cho chạy hết
+    if (!want && r.oneName && FINISH.has(r.oneName) && busy(r.oneName)) want = r.oneName;
+    if (r.shell === 'end' && want !== 'ReloadEnd') r.shell = 'none';
+    if (want && !r.clips.has(want)) want = null;
+    const restart = want !== r.oneName || ((want === 'Fire' || want === 'FireLeft') && shot) || ((want === 'Slash' || want === 'Slash2' || want === 'Stab') && swing);
+    if (want && restart) {
+      const clip = r.clips.get(want)!;
+      const act = r.mixer.clipAction(clip);
+      if (r.one && r.one !== act) {
+        // Động tác cũ mờ dần thay vì tắt phụt (tắt ngay thì tay nhảy sang dáng mới trong 1 khung)
+        r.prev?.stop();
+        r.prev = r.one;
+        r.prevW = r.oneW;
+        r.oneW = 0;
+      }
+      act.reset();
+      act.setLoop(repeat ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      act.clampWhenFinished = !repeat;
+      act.timeScale = dur > 0 ? clip.duration / dur : 1;
+      if (from >= 0) act.time = clamp(from * act.timeScale, 0, clip.duration);
+      if (want === 'Throw' || want === 'Lob') {
+        // Lựu đã rời tay trong game: vào động tác ngay trước lúc buông (quả lựu tự ẩn đúng lúc buông)
+        const rel = ViewModel.mark(r, 'release_time', want) ?? clip.duration * 0.4;
+        act.time = Math.max(0, rel - 0.08);
+      }
+      act.play();
+      r.one = act;
+      // Rút súng / ném: vào thẳng động tác (súng và tay cùng từ dưới lên, không lơ lửng ở dáng cầm)
+      if (want === 'Draw' || want === 'Throw' || want === 'Lob') { r.oneW = 1; r.prev?.stop(); r.prev = null; r.prevW = 0; }
+    }
+    r.oneName = want;
+    // Mọi chuyển đổi đều trộn mượt trong ~0,1 s
+    r.oneW = want ? Math.min(1, r.oneW + dt * 12) : Math.max(0, r.oneW - dt * 8);
+    if (!want && r.one && r.oneW <= 0) { r.one.stop(); r.one = null; }
+    if (r.prev) {
+      r.prevW = Math.max(0, Math.min(r.prevW - dt * 12, 1 - r.oneW));
+      if (r.prevW <= 0) { r.prev.stop(); r.prev = null; }
+    }
+    const sp = c.onGround ? c.hSpeed() : 0;
+    const k = Math.min(1, dt * 8);
+    r.wRun += (clamp((sp - 3.2) / 1.6, 0, 1) - r.wRun) * k;
+    r.wWalk += (clamp(sp / 1.2, 0, 1) * (1 - r.wRun) - r.wWalk) * k;
+    const base = Math.max(0, 1 - r.oneW - r.prevW);
+    r.idle?.setEffectiveWeight(Math.max(0, 1 - r.wRun - r.wWalk) * base);
+    r.walk?.setEffectiveWeight(r.wWalk * base);
+    r.run?.setEffectiveWeight(r.wRun * base);
+    if (r.walk) r.walk.timeScale = Math.max(0.5, sp / 2.6);
+    r.prev?.setEffectiveWeight(r.prevW);
+    r.one?.setEffectiveWeight(r.oneW);
+    r.mixer.update(dt);
+  }
+
+  /** Đầu nòng (toạ độ thế giới) của phát vừa bắn: súng đôi lấy khẩu tay trái khi bắn tay trái. */
+  private static muzzleOf(r: GlbRig, out: THREE.Vector3) {
+    r.muzzle.getWorldPosition(out);
+    if (r.leftShot && r.gunL) {
+      r.gun.worldToLocal(out);
+      r.gunL.localToWorld(out);
+    }
+    return out;
+  }
+
   private build(id: WeaponId): VmGun {
+    const glb = this.buildGlb(id);
+    if (glb) return glb;
     const g = new THREE.Group();
     let muzzle = new THREE.Vector3(0, 0.02, -0.66), kick = 2.6;
     const look = GUN_LOOK[id];
@@ -164,7 +347,7 @@ export class ViewModel {
       return { g, muzzle: muzzle.add(g.position), kick };
     }
     switch (id) {
-      case 'daiBang':
+      case 'ak47':
         box(METAL, 0.06, 0.09, 0.55, 0, 0, -0.1, g);
         box(METAL, 0.028, 0.028, 0.3, 0, 0.02, -0.5, g);
         box(WOOD, 0.065, 0.07, 0.22, 0, -0.005, -0.3, g);
@@ -174,7 +357,7 @@ export class ViewModel {
         this.longArms(g, -0.32);
         g.position.set(0.2, -0.2, -0.56);
         break;
-      case 'kimUng':
+      case 'm4a4':
         box(DARK, 0.06, 0.09, 0.55, 0, 0, -0.1, g);
         box(METAL, 0.026, 0.026, 0.34, 0, 0.02, -0.52, g);
         box(DARK, 0.066, 0.075, 0.24, 0, -0.005, -0.3, g);
@@ -186,7 +369,7 @@ export class ViewModel {
         muzzle = new THREE.Vector3(0, 0.02, -0.7);
         kick = 2.2;
         break;
-      case 'chimSe':
+      case 'mp7':
         box(DARK, 0.055, 0.085, 0.34, 0, 0, -0.06, g);
         box(METAL, 0.026, 0.026, 0.12, 0, 0.015, -0.28, g);
         box(DARK, 0.04, 0.2, 0.05, 0, -0.13, -0.07, g);
@@ -196,7 +379,7 @@ export class ViewModel {
         muzzle = new THREE.Vector3(0, 0.015, -0.36);
         kick = 1.8;
         break;
-      case 'buaTa':
+      case 'nova':
         box(METAL, 0.06, 0.08, 0.5, 0, 0, -0.14, g);
         box(METAL, 0.035, 0.035, 0.36, 0, -0.045, -0.4, g);
         box(WOOD, 0.07, 0.07, 0.18, 0, -0.04, -0.3, g);
@@ -206,7 +389,7 @@ export class ViewModel {
         muzzle = new THREE.Vector3(0, 0.0, -0.62);
         kick = 5;
         break;
-      case 'dieuHau':
+      case 'awp':
         box(OLIVE, 0.07, 0.1, 0.6, 0, 0, -0.08, g);
         box(METAL, 0.03, 0.03, 0.44, 0, 0.015, -0.6, g);
         box(DARK, 0.055, 0.055, 0.3, 0, 0.09, -0.08, g);
@@ -218,7 +401,7 @@ export class ViewModel {
         muzzle = new THREE.Vector3(0, 0.015, -0.84);
         kick = 5.5;
         break;
-      case 'hoMang':
+      case 'deagle':
         box(0x9a9ea4, 0.055, 0.085, 0.24, 0, 0, -0.09, g);
         box(DARK, 0.045, 0.11, 0.06, 0, -0.08, -0.01, g).rotation.x = 0.2;
         this.pistolArm(g);
@@ -226,14 +409,14 @@ export class ViewModel {
         muzzle = new THREE.Vector3(0, 0.01, -0.23);
         kick = 5;
         break;
-      case 'ongVoVe':
-      case 'sonCa':
+      case 'glock18':
+      case 'usp_s':
         box(METAL, 0.045, 0.07, 0.2, 0, 0, -0.08, g);
         box(METAL, 0.04, 0.1, 0.05, 0, -0.07, -0.01, g).rotation.x = 0.2;
-        if (id === 'sonCa') box(DARK, 0.036, 0.036, 0.14, 0, 0.012, -0.25, g);
+        if (id === 'usp_s') box(DARK, 0.036, 0.036, 0.14, 0, 0.012, -0.25, g);
         this.pistolArm(g);
         g.position.set(0.16, -0.17, -0.5);
-        muzzle = new THREE.Vector3(0, 0.01, id === 'sonCa' ? -0.33 : -0.2);
+        muzzle = new THREE.Vector3(0, 0.01, id === 'usp_s' ? -0.33 : -0.2);
         kick = 2.6;
         break;
       case 'dao': {
@@ -384,14 +567,27 @@ export class ViewModel {
   }
 
   /** Dao: chuột trái = chém ngang, chuột phải = kéo về rồi đâm mạnh. */
-  knifeSwing(heavy: boolean) { this.knifeAnim = { heavy, t: 0 }; }
+  knifeSwing(heavy: boolean) { this.knifeAnim = { heavy, t: 0 }; this.knifeNew = true; }
+  /** Vừa có nhát chém / đâm mới (tay .glb chạy lại động tác từ đầu). */
+  private knifeNew = false;
 
   /** Lựu vừa rời tay: chạy động tác vung tay với quả lựu đó (dù ô lựu đã đổi). */
   throwGrenade(id: WeaponId) {
     this.nadeThrow = 0;
     this.nadeThrowId = id;
     this.pinAnim = -1;
+    // Tay .glb: giữ quả lựu này tới hết động tác ném (từ ngay trước lúc buông tới cuối clip)
+    const r = this.guns.get(id)?.glb;
+    const clip = r?.clips.get(this.nadeLob ? 'Lob' : 'Throw');
+    this.nadeThrowDur = GRENADE_THROW_TIME;
+    if (r && clip) {
+      const rel = ViewModel.mark(r, 'release_time', clip.name) ?? clip.duration * 0.4;
+      this.nadeThrowDur = Math.max(0.2, clip.duration - Math.max(0, rel - 0.08));
+    }
   }
+  /** Thời lượng hiển thị động tác ném hiện tại; ném thấp tay (chuột phải) dùng động tác Lob. */
+  private nadeThrowDur = GRENADE_THROW_TIME;
+  private nadeLob = false;
 
   /** Bắt đầu động tác ném bom: vung ra sau rồi quăng tới trước. */
   throwBomb() { this.bombThrow = 0; }
@@ -402,6 +598,7 @@ export class ViewModel {
   onShot() {
     this.inspectT = -1;
     const v = this.shown ? this.guns.get(this.shown) : null;
+    if (v?.glb) v.glb.firePending = true;
     this.kickVel += v?.kick ?? 2.6;
     this.flashTime = 0.05;
     this.flash.rotation.z = Math.random() * Math.PI;
@@ -507,10 +704,17 @@ export class ViewModel {
 
   update(c: Character, dt: number, time: number, mouseDX: number, mouseDY: number) {
     if (this.nadeThrow >= 0) {
-      this.nadeThrow += dt / GRENADE_THROW_TIME;
+      this.nadeThrow += dt / this.nadeThrowDur;
       if (this.nadeThrow >= 1) { this.nadeThrow = -1; this.nadeThrowId = null; }
     }
     const throwing = this.nadeThrow >= 0 && !!this.nadeThrowId;
+    // Tay .glb theo trang phục phe của người đang xem (cảnh sát / ăn trộm): đổi phe thì dựng lại
+    const outfit = outfitOf(c.side);
+    if (outfit !== this.outfit) {
+      this.outfit = outfit;
+      for (const [id, g] of this.guns) if (id !== 'bom') { this.root.remove(g.g); this.guns.delete(id); if (this.shown === id) this.shown = null; }
+    }
+    if (c.pinPulled) this.nadeLob = c.throwStrength < 0.6;
     const def = throwing ? WEAPONS[this.nadeThrowId!] : c.weapon.def;
     if (this.shown !== def.id) {
       this.inspectT = -1;
@@ -532,15 +736,16 @@ export class ViewModel {
     // Lắc khi chạy
     const sp = c.onGround ? c.hSpeed() : 0;
     this.bob += dt * sp * 1.7;
-    const bobAmt = clamp(sp / 5.5, 0, 1) * this.bobScale;
+    // Tay .glb đã có hoạt ảnh đi / chạy: chỉ giữ chút lắc theo cài đặt
+    const bobAmt = clamp(sp / 5.5, 0, 1) * this.bobScale * (v.glb ? 0.25 : 1);
     // Lắc theo chuột
     this.swayX += (clamp(-mouseDX * 0.0006, -0.04, 0.04) - this.swayX) * Math.min(1, dt * 10);
     this.swayY += (clamp(mouseDY * 0.0006, -0.04, 0.04) - this.swayY) * Math.min(1, dt * 10);
 
     // Rút súng / nạp đạn / đặt bom: hạ súng xuống
     let lower = 0;
-    if (time < c.drawEnd && !throwing) lower = clamp((c.drawEnd - time) / def.drawTime, 0, 1);
-    if (c.isReloading(time)) {
+    if (time < c.drawEnd && !throwing && !v.glb) lower = clamp((c.drawEnd - time) / def.drawTime, 0, 1);
+    if (c.isReloading(time) && !v.glb) {
       const t = def.shellReload ? 0.5 : 1 - (c.reloadEnd - time) / def.reloadTime;
       lower = Math.sin(clamp(t, 0, 1) * Math.PI) * 0.7;
     }
@@ -568,6 +773,8 @@ export class ViewModel {
         const env = Math.min(ease(clamp(p / 0.16, 0, 1)), 1 - ease(clamp((p - 0.82) / 0.18, 0, 1)));
         const mid = clamp((p - 0.16) / 0.66, 0, 1);
         const sw = Math.sin(mid * Math.PI);
+        if (v.glb) { if (this.inspectT >= 1) this.inspectT = -1; }   // tay .glb: dùng hoạt ảnh Inspect
+        else {
         this.root.position.x += env * -0.1;
         this.root.position.y += env * (0.05 + 0.01 * sw);
         this.root.position.z += env * 0.05;
@@ -576,6 +783,7 @@ export class ViewModel {
         this.root.rotation.x += env * (0.12 - 0.18 * sw);
         if (kind === 'knife') this.root.rotation.x += env * Math.sin(mid * Math.PI * 2) * 0.7;
         if (this.inspectT >= 1) this.inspectT = -1;
+        }
       }
     }
     if (this.bombThrow >= 0) {
@@ -596,12 +804,25 @@ export class ViewModel {
     }
     if (v.nade) this.animateGrenade(v.nade, c, dt, throwing);
     this.swing = Math.max(0, this.swing - dt * 5);
-    if (kind === 'knife') this.animateKnife(v.g, dt);
+    if (kind === 'knife') { if (!v.glb) this.animateKnife(v.g, dt); }
     else this.knifeAnim = null;
     // Lửa đầu nòng
     this.flashTime -= dt;
     const gun = def.slot === 'primary' || def.slot === 'secondary';
     this.flash.visible = this.flashTime > 0 && gun && def.sound !== 'silenced';
+    if (v.glb) {
+      this.animateGlb(v.glb, c, def, dt, time, throwing);
+      // Ngắm thước (súng máy): dời tay để điểm ngắm Sight của súng nằm đúng giữa màn hình
+      if (this.ads > 0.001 && v.glb.sight) {
+        this.root.updateMatrixWorld(true);
+        const s = this.root.worldToLocal(v.glb.sight.getWorldPosition(_v));
+        const k = this.ads;
+        this.root.position.x += (-s.x - this.root.position.x) * k;
+        this.root.position.y += (-s.y - this.root.position.y) * k;
+      }
+      this.root.updateMatrixWorld(true);
+      v.muzzle.copy(this.root.worldToLocal(ViewModel.muzzleOf(v.glb, _v)));
+    }
     this.flash.position.copy(v.muzzle);
   }
 }

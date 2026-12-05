@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { moveCharacter, type AABB } from '../world/collision';
 import type { WeaponState } from './character';
-import { merged, weaponParts } from './meshes';
+import { weaponObject } from './meshes';
 
 export interface GroundItem {
   id: number;
@@ -9,7 +9,7 @@ export interface GroundItem {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   grounded: boolean;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   /** Ai vừa vứt (không tự nhặt lại ngay). */
   droppedBy: number;
   droppedAt: number;
@@ -28,7 +28,7 @@ export class GroundItems {
   constructor(private scene: THREE.Scene) {}
 
   drop(w: WeaponState, from: THREE.Vector3, vel: THREE.Vector3, byId: number, time: number): GroundItem {
-    const mesh = merged(weaponParts(w.def.id));
+    const mesh = weaponObject(w.def.id);
     mesh.rotation.set(0, Math.random() * Math.PI * 2, Math.PI / 2 * (w.def.kind === 'bomb' ? 0 : 1));
     this.scene.add(mesh);
     const it: GroundItem = { id: nextId++, w, pos: from.clone(), vel: vel.clone(), grounded: false, mesh, droppedBy: byId, droppedAt: time, spin: Math.min(14, vel.length() * 1.6) * (Math.random() < 0.5 ? -1 : 1) };
@@ -41,7 +41,8 @@ export class GroundItems {
     const i = this.list.indexOf(it);
     if (i >= 0) this.list.splice(i, 1);
     this.scene.remove(it.mesh);
-    it.mesh.geometry.dispose();
+    // Mô hình .glb dùng chung hình khối giữa các bản sao: chỉ giải phóng khối tự dựng riêng
+    if ((it.mesh as THREE.Mesh).isMesh) (it.mesh as THREE.Mesh).geometry.dispose();
   }
 
   clear() { for (const it of [...this.list]) this.remove(it); }

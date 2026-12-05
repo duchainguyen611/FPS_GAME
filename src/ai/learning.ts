@@ -35,7 +35,7 @@ interface Store {
   rounds: number;
 }
 
-const KEY = 'diemNong.botLearning.v1';
+const KEY = 'diemNong.botLearning.v2';
 /** Trí nhớ lâu dài phai dần để theo kịp lối chơi mới. */
 const DECAY = 0.97;
 /** Trọng số: kinh nghiệm lâu dài / trong trận. */

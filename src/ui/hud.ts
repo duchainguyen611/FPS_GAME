@@ -1,6 +1,8 @@
 import { wrapAngle } from '../core/math';
-import type { Character, Team } from '../game/character';
-import { TEAM_NAME } from '../game/character';
+import type { Character, Side, Team } from '../game/character';
+import { SIDE_NAME } from '../game/character';
+import { outfitOf } from '../game/assets';
+import { portraitUrl } from '../game/portraits';
 import { RULES, type Match } from '../game/match';
 import { GRENADES, WEAPONS } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
@@ -51,7 +53,8 @@ export class Hud {
         const el = document.createElement('div');
         el.className = `portrait ${team}${c.isPlayer ? ' me' : ''}`;
         el.title = c.name;
-        el.innerHTML = `${avatarSvg(c.name, team)}<span class="pname">${c.isPlayer ? 'Bạn' : c.name}</span><div class="hpbar"></div>`;
+        const img = portraitUrl(outfitOf(c.side), c.id);
+        el.innerHTML = `${img ? `<img class="ava" src="${img}" width="34" height="40" alt="">` : avatarSvg(c.name, team)}<span class="pname">${c.isPlayer ? 'Bạn' : c.name}</span><div class="hpbar"></div>`;
         row.appendChild(el);
         this.portraits.set(c.id, el);
       }
@@ -215,7 +218,7 @@ export class Hud {
       const own = team === myTeam;
       const cash = (c: Character) => (own ? c.money : c.roundStartMoney);
       const total = list.reduce((n, c) => n + cash(c), 0);
-      html += `<tr class="sep"><td colspan="6"><span class="${team}">${TEAM_NAME[team]}</span> · ${match.sideOf[team] === 'attack' ? 'Tấn công' : 'Phòng thủ'} · ${match.score[team]}<span class="sb-total">${own ? 'Tổng tiền' : 'Tiền đầu vòng'} <b>$${total}</b></span></td></tr>`;
+      html += `<tr class="sep"><td colspan="6"><span class="${team}">${SIDE_NAME[match.sideOf[team]]}</span> · ${match.sideOf[team] === 'attack' ? 'Tấn công' : 'Phòng thủ'} · ${match.score[team]}<span class="sb-total">${own ? 'Tổng tiền' : 'Tiền đầu vòng'} <b>$${total}</b></span></td></tr>`;
       for (const c of list) {
         const mine = live && team === myTeam;
         html += `<tr class="${team}${c.alive || !live ? '' : ' dead'}${c.isPlayer ? ' me' : ''}"><td>${c.name}${mine && c.hasBomb ? ' 💣' : ''}${mine && c.roleName ? ` <small class="role">${c.roleName}</small>` : ''}</td>`
@@ -304,7 +307,7 @@ export class Hud {
   }
   private sumTimer = 0;
 
-  /** Bảng sát thương trong vòng (hiện khi chết / cuối vòng); p = null để ẩn. */
+  /** Bảng sát thương trong vòng (hiện khi chết / cuối vòng); p = null để ẩn; dur = 0: giữ tới khi ẩn. */
   damageReport(p: Character | null, chars: Character[], dur = 8) {
     const el = $('dmgreport');
     clearTimeout(this.dmgTimer);
@@ -318,7 +321,7 @@ export class Hud {
     if (!rows.length) { el.classList.remove('show'); return; }
     el.innerHTML = `<h4>SÁT THƯƠNG TRONG VÒNG</h4><table>${rows.join('')}</table>`;
     el.classList.add('show');
-    this.dmgTimer = window.setTimeout(() => el.classList.remove('show'), dur * 1000);
+    if (dur > 0) this.dmgTimer = window.setTimeout(() => el.classList.remove('show'), dur * 1000);
   }
   private dmgTimer = 0;
 
@@ -328,7 +331,7 @@ export class Hud {
     let html = '<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th title="Sát thương trung bình mỗi vòng">ST/vòng</th><th title="Tỉ lệ hạ bằng phát vào đầu">% đầu</th><th>MVP</th></tr></thead><tbody>';
     const best = [...chars].sort((a, b) => b.kills * 2 + b.damageDealt / 50 + b.mvps * 3 - (a.kills * 2 + a.damageDealt / 50 + a.mvps * 3))[0];
     for (const team of ['blue', 'orange'] as Team[]) {
-      html += `<tr class="sep"><td colspan="7" style="color:#aaa;font-size:12px">${TEAM_NAME[team]} · ${match.score[team]}</td></tr>`;
+      html += `<tr class="sep"><td colspan="7" style="color:#aaa;font-size:12px">${SIDE_NAME[match.sideOf[team]]}${team === chars.find((c) => c.isPlayer)?.team ? ' (đội bạn)' : ''} · ${match.score[team]}</td></tr>`;
       for (const c of chars.filter((x) => x.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) {
         const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
         html += `<tr class="${team}${c.isPlayer ? ' me' : ''}"><td>${c.name}${c === best ? ' <span class="star" title="Xuất sắc nhất trận">★</span>' : ''}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt / n)}</td><td>${hs}%</td><td>${c.mvps || ''}</td></tr>`;
@@ -338,10 +341,10 @@ export class Hud {
   }
 
   /** Dòng lịch sử từng vòng: màu đội thắng + biểu tượng cách thắng. */
-  roundHistory(log: { winner: Team; reason: string }[]) {
+  roundHistory(log: { winner: Team; reason: string; winnerSide: Side }[]) {
     const icon: Record<string, string> = { elimination: '☠', bomb: '💥', defuse: '✂', time: '⏱' };
     const title: Record<string, string> = { elimination: 'Hạ hết đối thủ', bomb: 'Bom nổ', defuse: 'Gỡ bom', time: 'Hết giờ' };
-    return log.map((r, i) => `<span class="rh ${r.winner}" title="Vòng ${i + 1}: ${TEAM_NAME[r.winner]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds || (i + 1 >= RULES.halfRounds * 2 && (i + 1 - RULES.halfRounds * 2) % RULES.otHalfRounds === 0) ? '<span class="rh-sep"></span>' : ''}`).join('');
+    return log.map((r, i) => `<span class="rh ${r.winner}" title="Vòng ${i + 1}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds || (i + 1 >= RULES.halfRounds * 2 && (i + 1 - RULES.halfRounds * 2) % RULES.otHalfRounds === 0) ? '<span class="rh-sep"></span>' : ''}`).join('');
   }
 
   private buildRadarBg() {

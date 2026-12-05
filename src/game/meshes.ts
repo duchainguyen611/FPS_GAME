@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { weaponModel } from './assets';
 import type { WeaponId } from './weapons';
 
 /** [màu, rộng, cao, sâu, x, y, z] */
@@ -7,6 +8,11 @@ export type Part = [number, number, number, number, number, number, number];
 
 /** Súng, bom, đồ dưới đất: PBR bán kim loại (thép xám có ánh phản chiếu môi trường). */
 export const SHARED_VC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
+
+/** Mô hình vũ khí để đặt trong cảnh (rơi dưới đất, lựu đang bay, bom): .glb nếu có, không thì dựng bằng khối. */
+export function weaponObject(id: WeaponId): THREE.Object3D {
+  return weaponModel(id) ?? merged(weaponParts(id));
+}
 
 /** Gộp nhiều khối màu thành 1 mesh (màu theo đỉnh) → 1 lệnh vẽ. */
 export function merged(parts: Part[], material: THREE.Material = SHARED_VC): THREE.Mesh {
@@ -47,28 +53,32 @@ export interface GunLook {
 }
 
 export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
-  soiXam: { body: METAL, furn: TAN, len: 0.58, barrel: 0.2, mag: 'curved', stock: true },
-  caoLua: { body: GREY, furn: DARK, len: 0.5, barrel: 0.2, mag: 'box', stock: true },
-  chimCat: { body: SAND, furn: SAND, len: 0.6, barrel: 0.22, mag: 'curved', stock: true, scope: true },
-  haiAu: { body: DARK, furn: GREY, len: 0.6, barrel: 0.24, mag: 'box', stock: true, scope: true },
-  canhCam: { body: DARK, furn: DARK, len: 0.32, barrel: 0.1, mag: 'long', stock: true },
-  ongBap: { body: METAL, furn: DARK, len: 0.26, barrel: 0.08, mag: 'long' },
-  chuotChui: { body: METAL, furn: WOOD, len: 0.42, barrel: 0.12, mag: 'tube', stock: true },
-  cuMeo: { body: DARK, furn: DARK, len: 0.38, barrel: 0.06, mag: 'curved', stock: true, supp: true },
-  baoDom: { body: GREEN, furn: DARK, len: 0.46, barrel: 0.06, thick: 0.13, mag: 'top' },
-  riuChien: { body: METAL, furn: WOOD, len: 0.46, barrel: 0.32, mag: 'tube', stock: true },
-  tamSet: { body: DARK, furn: DARK, len: 0.44, barrel: 0.3, mag: 'tube', stock: true },
-  baoTo: { body: GREY, furn: DARK, len: 0.5, barrel: 0.3, mag: 'tube', stock: true },
-  voiRung: { body: METAL, furn: DARK, len: 0.66, barrel: 0.3, thick: 0.13, mag: 'drum', stock: true, bipod: true },
-  teGiac: { body: OLIVE, furn: DARK, len: 0.62, barrel: 0.28, thick: 0.12, mag: 'drum', stock: true, bipod: true },
-  boTot: { body: SAND, furn: DARK, len: 0.64, barrel: 0.32, thick: 0.14, mag: 'belt', stock: true, bipod: true, shroud: true, handle: true },
-  enBac: { body: GREY, furn: DARK, len: 0.6, barrel: 0.34, mag: 'box', stock: true, scope: true },
-  quaDen: { body: TAN, furn: DARK, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
-  kenKen: { body: DARK, furn: GREY, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
-  chichChoe: { body: METAL, furn: DARK, len: 0.24, barrel: 0, mag: 'none' },
-  tacKe: { body: GREY, furn: DARK, len: 0.24, barrel: 0.03, mag: 'none' },
-  boCap: { body: STEEL, furn: DARK, len: 0.25, barrel: 0, mag: 'none' },
-  chuonChuon: { body: DARK, furn: SAND, len: 0.25, barrel: 0, mag: 'none' },
+  m4a1s: { body: DARK, furn: DARK, len: 0.6, barrel: 0.2, mag: 'box', stock: true, supp: true },
+  ump45: { body: DARK, furn: DARK, len: 0.4, barrel: 0.08, mag: 'box', stock: true },
+  p2000: { body: METAL, furn: DARK, len: 0.22, barrel: 0, mag: 'none' },
+  tec9: { body: METAL, furn: DARK, len: 0.28, barrel: 0.04, mag: 'long' },
+  r8: { body: GREY, furn: WOOD, len: 0.28, barrel: 0.06, mag: 'none' },
+  galil: { body: METAL, furn: TAN, len: 0.58, barrel: 0.2, mag: 'curved', stock: true },
+  famas: { body: GREY, furn: DARK, len: 0.5, barrel: 0.2, mag: 'box', stock: true },
+  sg553: { body: SAND, furn: SAND, len: 0.6, barrel: 0.22, mag: 'curved', stock: true, scope: true },
+  aug: { body: DARK, furn: GREY, len: 0.6, barrel: 0.24, mag: 'box', stock: true, scope: true },
+  mp9: { body: DARK, furn: DARK, len: 0.32, barrel: 0.1, mag: 'long', stock: true },
+  mac10: { body: METAL, furn: DARK, len: 0.26, barrel: 0.08, mag: 'long' },
+  bizon: { body: METAL, furn: WOOD, len: 0.42, barrel: 0.12, mag: 'tube', stock: true },
+  mp5sd: { body: DARK, furn: DARK, len: 0.38, barrel: 0.06, mag: 'curved', stock: true, supp: true },
+  p90: { body: GREEN, furn: DARK, len: 0.46, barrel: 0.06, thick: 0.13, mag: 'top' },
+  sawedoff: { body: METAL, furn: WOOD, len: 0.46, barrel: 0.32, mag: 'tube', stock: true },
+  mag7: { body: DARK, furn: DARK, len: 0.44, barrel: 0.3, mag: 'tube', stock: true },
+  xm1014: { body: GREY, furn: DARK, len: 0.5, barrel: 0.3, mag: 'tube', stock: true },
+  m249: { body: METAL, furn: DARK, len: 0.66, barrel: 0.3, thick: 0.13, mag: 'drum', stock: true, bipod: true },
+  negev: { body: OLIVE, furn: DARK, len: 0.62, barrel: 0.28, thick: 0.12, mag: 'drum', stock: true, bipod: true },
+  ssg08: { body: GREY, furn: DARK, len: 0.6, barrel: 0.34, mag: 'box', stock: true, scope: true },
+  g3sg1: { body: TAN, furn: DARK, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
+  scar20: { body: DARK, furn: GREY, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
+  p250: { body: METAL, furn: DARK, len: 0.24, barrel: 0, mag: 'none' },
+  cz75: { body: GREY, furn: DARK, len: 0.24, barrel: 0.03, mag: 'none' },
+  dual_berettas: { body: STEEL, furn: DARK, len: 0.25, barrel: 0, mag: 'none' },
+  five_seven: { body: DARK, furn: SAND, len: 0.25, barrel: 0, mag: 'none' },
 };
 
 /** Dựng các khối của súng từ GunLook. Trả về các khối và vị trí đầu nòng (z). */
@@ -151,14 +161,14 @@ export function weaponParts(id: WeaponId): Part[] {
   const look = GUN_LOOK[id];
   if (look) return lookParts(look).parts;
   switch (id) {
-    case 'daiBang': return [[METAL, 0.07, 0.11, 0.62, 0, 0, -0.12], [WOOD, 0.075, 0.08, 0.22, 0, 0, -0.34], [WOOD, 0.06, 0.1, 0.22, 0, -0.02, 0.27], [METAL, 0.05, 0.16, 0.07, 0, -0.12, -0.14], [METAL, 0.03, 0.03, 0.22, 0, 0.02, -0.52]];
-    case 'kimUng': return [[DARK, 0.07, 0.11, 0.6, 0, 0, -0.1], [DARK, 0.06, 0.09, 0.2, 0, -0.01, 0.28], [DARK, 0.05, 0.16, 0.07, 0, -0.12, -0.12], [METAL, 0.03, 0.03, 0.26, 0, 0.02, -0.52], [DARK, 0.03, 0.05, 0.14, 0, 0.08, -0.05]];
-    case 'chimSe': return [[DARK, 0.06, 0.1, 0.36, 0, 0, -0.06], [DARK, 0.04, 0.18, 0.05, 0, -0.12, -0.08], [METAL, 0.03, 0.03, 0.12, 0, 0.01, -0.3], [DARK, 0.03, 0.05, 0.16, 0, 0, 0.18]];
-    case 'buaTa': return [[METAL, 0.07, 0.09, 0.5, 0, 0, -0.18], [WOOD, 0.08, 0.08, 0.2, 0, -0.04, -0.3], [WOOD, 0.06, 0.12, 0.26, 0, -0.03, 0.26], [METAL, 0.04, 0.04, 0.3, 0, -0.05, -0.42]];
-    case 'dieuHau': return [[OLIVE, 0.08, 0.11, 0.62, 0, 0, -0.08], [METAL, 0.035, 0.035, 0.42, 0, 0.02, -0.6], [DARK, 0.06, 0.06, 0.3, 0, 0.1, -0.08], [OLIVE, 0.07, 0.14, 0.24, 0, -0.03, 0.32], [DARK, 0.045, 0.12, 0.06, 0, -0.1, -0.06]];
-    case 'hoMang': return [[0x9a9ea4, 0.07, 0.11, 0.3, 0, 0.02, -0.1], [DARK, 0.05, 0.13, 0.07, 0, -0.08, 0.02]];
-    case 'ongVoVe': return [[METAL, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [DARK, 0.05, 0.12, 0.06, 0, -0.07, 0.02]];
-    case 'sonCa': return [[METAL, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [DARK, 0.05, 0.12, 0.06, 0, -0.07, 0.02], [DARK, 0.045, 0.045, 0.16, 0, 0.04, -0.28]];
+    case 'ak47': return [[METAL, 0.07, 0.11, 0.62, 0, 0, -0.12], [WOOD, 0.075, 0.08, 0.22, 0, 0, -0.34], [WOOD, 0.06, 0.1, 0.22, 0, -0.02, 0.27], [METAL, 0.05, 0.16, 0.07, 0, -0.12, -0.14], [METAL, 0.03, 0.03, 0.22, 0, 0.02, -0.52]];
+    case 'm4a4': return [[DARK, 0.07, 0.11, 0.6, 0, 0, -0.1], [DARK, 0.06, 0.09, 0.2, 0, -0.01, 0.28], [DARK, 0.05, 0.16, 0.07, 0, -0.12, -0.12], [METAL, 0.03, 0.03, 0.26, 0, 0.02, -0.52], [DARK, 0.03, 0.05, 0.14, 0, 0.08, -0.05]];
+    case 'mp7': return [[DARK, 0.06, 0.1, 0.36, 0, 0, -0.06], [DARK, 0.04, 0.18, 0.05, 0, -0.12, -0.08], [METAL, 0.03, 0.03, 0.12, 0, 0.01, -0.3], [DARK, 0.03, 0.05, 0.16, 0, 0, 0.18]];
+    case 'nova': return [[METAL, 0.07, 0.09, 0.5, 0, 0, -0.18], [WOOD, 0.08, 0.08, 0.2, 0, -0.04, -0.3], [WOOD, 0.06, 0.12, 0.26, 0, -0.03, 0.26], [METAL, 0.04, 0.04, 0.3, 0, -0.05, -0.42]];
+    case 'awp': return [[OLIVE, 0.08, 0.11, 0.62, 0, 0, -0.08], [METAL, 0.035, 0.035, 0.42, 0, 0.02, -0.6], [DARK, 0.06, 0.06, 0.3, 0, 0.1, -0.08], [OLIVE, 0.07, 0.14, 0.24, 0, -0.03, 0.32], [DARK, 0.045, 0.12, 0.06, 0, -0.1, -0.06]];
+    case 'deagle': return [[0x9a9ea4, 0.07, 0.11, 0.3, 0, 0.02, -0.1], [DARK, 0.05, 0.13, 0.07, 0, -0.08, 0.02]];
+    case 'glock18': return [[METAL, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [DARK, 0.05, 0.12, 0.06, 0, -0.07, 0.02]];
+    case 'usp_s': return [[METAL, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [DARK, 0.05, 0.12, 0.06, 0, -0.07, 0.02], [DARK, 0.045, 0.045, 0.16, 0, 0.04, -0.28]];
     case 'dao': return [[0xb8bcc2, 0.02, 0.05, 0.28, 0, 0.02, -0.1], [DARK, 0.03, 0.04, 0.1, 0, 0, 0.06]];
     case 'bom': return bombParts();
     default: {

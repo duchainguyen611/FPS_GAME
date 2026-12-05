@@ -6,6 +6,8 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   build: {
+    // ES2022: cho phép await ở cấp ngoài cùng (chờ tải mô hình .glb trước khi vào game)
+    target: 'es2022',
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: {

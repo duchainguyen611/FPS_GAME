@@ -8,7 +8,7 @@ const eyeAt = (p: { x: number; z: number }) => ({ x: p.x, y: 1.65, z: p.z });
 
 describe('bot tính đường ném lựu', () => {
   it('ném khói qua chỗ trống rơi đúng chỗ', () => {
-    const eye = { x: 0, y: 1.65, z: 30 };
+    const eye = { x: 2.5, y: 1.65, z: 34 };
     const target = { x: 0, y: 0, z: 18 }; // giữa bản đồ, khoảng trống
     const s = solveThrow(map.boxes, eye, target, 'luuKhoi');
     expect(s).not.toBeNull();
@@ -16,7 +16,7 @@ describe('bot tính đường ném lựu', () => {
   });
 
   it('mô phỏng khớp với kết quả trả về', () => {
-    const eye = { x: 0, y: 1.65, z: 30 };
+    const eye = { x: 2.5, y: 1.65, z: 34 };
     const s = solveThrow(map.boxes, eye, { x: 2, y: 0, z: 15 }, 'luuNo')!;
     expect(s).not.toBeNull();
     const cp = Math.cos(s.pitch);

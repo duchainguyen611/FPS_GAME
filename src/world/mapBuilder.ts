@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData } from './mapData';
+import pho from './phoCho.json';
 import type { AABB } from './collision';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
@@ -247,7 +249,34 @@ function lam(color: number, roughness?: number, metalness?: number) {
   return m;
 }
 
+/**
+ * Map từ map_pho_cho.glb: phần hình (Visual) thêm thẳng vào cảnh, ẩn hộp va chạm và điểm đánh dấu.
+ * Vật cản game tự thêm (bảng quảng cáo gỗ) vẽ thành tấm ván.
+ */
+function buildGlbMap(map: MapData, scene: THREE.Scene, glb: THREE.Object3D) {
+  const group = new THREE.Group();
+  scene.add(group);
+  for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
+  glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
+  group.add(glb);
+  const ids = new Set(pho.colliders.map((_, i) => i));
+  const plank = new THREE.MeshLambertMaterial({ map: plankTexture() });
+  map.boxes.forEach((b, i) => {
+    if (ids.has(i) || b.kind !== 'wood') return;
+    const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
+    const m = new THREE.Mesh(boxGeoWorldUV(w, h, d, 1, 1), plank);
+    m.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  });
+  buildBackdrop(scene);
+  return group;
+}
+
 export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
+  const glb = mapModel();
+  if (glb) return buildGlbMap(map, scene, glb.scene);
+  // Không tải được .glb: dựng phố bằng code từ lưới và hộp va chạm như cũ
   const group = new THREE.Group();
   scene.add(group);
 

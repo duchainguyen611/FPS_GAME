@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AABB, Vec3 } from '../world/collision';
 import type { Character } from './character';
-import { merged, weaponParts } from './meshes';
+import { weaponObject } from './meshes';
 import type { GrenadeId } from './weapons';
 
 export const GRENADE_RULES = {
@@ -19,7 +19,7 @@ export const GRENADE_RULES = {
 
 const R = 0.06;
 
-export interface Projectile { type: GrenadeId; owner: Character; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Mesh; age: number; done: boolean }
+export interface Projectile { type: GrenadeId; owner: Character; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D; age: number; done: boolean }
 export interface SmokeCloud { pos: THREE.Vector3; start: number; end: number; mesh: THREE.InstancedMesh; mat: THREE.MeshLambertMaterial; puffs: { o: THREE.Vector3; s: number }[] }
 export interface FireArea { pos: THREE.Vector3; start: number; end: number; owner: Character; mesh: THREE.InstancedMesh; seeds: { x: number; z: number; s: number; p: number }[]; nextSound: number }
 
@@ -133,7 +133,7 @@ export class Grenades {
   constructor(private scene: THREE.Scene, private ev: GrenadeEvents) {}
 
   throw(owner: Character, type: GrenadeId, origin: THREE.Vector3, vel: THREE.Vector3) {
-    const mesh = merged(weaponParts(type));
+    const mesh = weaponObject(type);
     mesh.position.copy(origin);
     this.scene.add(mesh);
     this.projectiles.push({ type, owner, pos: origin.clone(), vel: vel.clone(), mesh, age: 0, done: false });

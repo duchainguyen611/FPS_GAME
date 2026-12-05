@@ -2,7 +2,7 @@ import { lineOfSight } from '../src/world/collision';
 import { describe, expect, it } from 'vitest';
 import { buildMapData, inRect } from '../src/world/mapData';
 import { NavGrid } from '../src/world/nav';
-import { blockedAt } from '../src/world/collision';
+import { PENETRABLE, blockedAt } from '../src/world/collision';
 
 const map = buildMapData();
 const nav = new NavGrid(map.boxes);
@@ -52,8 +52,8 @@ describe('bản đồ Phố Chợ', () => {
     for (const s of map.spawns.attack) expect(inRect(map.buyZones.attack, s.x, s.z)).toBe(true);
     for (const s of map.spawns.defend) expect(inRect(map.buyZones.defend, s.x, s.z)).toBe(true);
   });
-  it('có ván gỗ mỏng (đạn xuyên được)', () => {
-    expect(map.boxes.filter((b) => b.kind === 'wood').length).toBeGreaterThanOrEqual(5);
+  it('có vật cản mỏng đạn xuyên được (ván gỗ, sạp, thùng)', () => {
+    expect(map.boxes.filter((b) => PENETRABLE[b.kind]).length).toBeGreaterThanOrEqual(5);
   });
 
   it('không nhìn thẳng được từ chỗ xuất phát bên này sang bên kia', () => {

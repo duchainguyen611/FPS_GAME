@@ -1,0 +1,1638 @@
+{
+ "source": "map_pho_cho.glb",
+ "navGrid": {
+  "cell_size": 4,
+  "origin_xz": [
+   -60,
+   -60
+  ],
+  "rows": [
+   "##############################",
+   "##############################",
+   "###########DDDDDDDD###########",
+   "####.......DDDDDDDD.......####",
+   "####...#######..#######...####",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#mmmmmmmmmm###..###xxxxxxxxxx#",
+   "#rrrr##....pppppppp....###h###",
+   "#rrrr##....pppppppp....###h###",
+   "#rrrr######pppppppp#######h###",
+   "#rrrr######pppppppp#####hhh###",
+   "#rrrr######pppppppp#####h#####",
+   "#rrrr######pppppppp#####h#####",
+   "#rrrr#########..########h#####",
+   "#rrrr#########..########hhh###",
+   "#rrrr#########..##########h###",
+   "#rrrr#########..##########h###",
+   "#rrrr#########..##########h###",
+   "#rrrr#########..##########h###",
+   "#rrrr#########..##########h###",
+   "#rrrr######TTTTTTTT#######h###",
+   "#..........TTTTTTTT........###",
+   "#..........TTTTTTTT........###",
+   "###########TTTTTTTT###########",
+   "##############################"
+  ],
+  "legend": {
+   "#": "building",
+   ".": "street",
+   "r": "main road",
+   "h": "alley",
+   "m": "site A market",
+   "x": "site B crossroads",
+   "p": "park",
+   "D": "defender spawn",
+   "T": "attacker spawn"
+  }
+ },
+ "colliders": [
+  {
+   "name": "col_building_000",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -60,
+    0,
+    -60
+   ],
+   "max": [
+    60,
+    20,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_001",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -60,
+    0,
+    -52
+   ],
+   "max": [
+    -16,
+    20,
+    -48
+   ]
+  },
+  {
+   "name": "col_building_002",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -52
+   ],
+   "max": [
+    60,
+    20,
+    -48
+   ]
+  },
+  {
+   "name": "col_building_003",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -60,
+    0,
+    -48
+   ],
+   "max": [
+    -44,
+    20,
+    -40
+   ]
+  },
+  {
+   "name": "col_building_004",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -48
+   ],
+   "max": [
+    60,
+    20,
+    -40
+   ]
+  },
+  {
+   "name": "col_building_005",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -32,
+    0,
+    -44
+   ],
+   "max": [
+    -4,
+    20,
+    -40
+   ]
+  },
+  {
+   "name": "col_building_006",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -44
+   ],
+   "max": [
+    32,
+    20,
+    -40
+   ]
+  },
+  {
+   "name": "col_building_007",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -60,
+    0,
+    -40
+   ],
+   "max": [
+    -56,
+    20,
+    60
+   ]
+  },
+  {
+   "name": "col_building_008",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -16,
+    0,
+    -40
+   ],
+   "max": [
+    -4,
+    20,
+    -12
+   ]
+  },
+  {
+   "name": "col_building_009",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -40
+   ],
+   "max": [
+    16,
+    20,
+    -12
+   ]
+  },
+  {
+   "name": "col_building_010",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    56,
+    0,
+    -40
+   ],
+   "max": [
+    60,
+    20,
+    60
+   ]
+  },
+  {
+   "name": "col_building_011",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -40,
+    0,
+    -12
+   ],
+   "max": [
+    -32,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_012",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    32,
+    0,
+    -12
+   ],
+   "max": [
+    44,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "col_building_013",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -12
+   ],
+   "max": [
+    56,
+    20,
+    60
+   ]
+  },
+  {
+   "name": "col_building_014",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -32,
+    0,
+    -4
+   ],
+   "max": [
+    -16,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_015",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -4
+   ],
+   "max": [
+    32,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_016",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    32,
+    0,
+    0
+   ],
+   "max": [
+    36,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_017",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    4
+   ],
+   "max": [
+    48,
+    20,
+    16
+   ]
+  },
+  {
+   "name": "col_building_018",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -16,
+    0,
+    12
+   ],
+   "max": [
+    -4,
+    20,
+    40
+   ]
+  },
+  {
+   "name": "col_building_019",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    12
+   ],
+   "max": [
+    16,
+    20,
+    40
+   ]
+  },
+  {
+   "name": "col_building_020",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    20
+   ],
+   "max": [
+    44,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_021",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -56,
+    0,
+    52
+   ],
+   "max": [
+    -16,
+    20,
+    60
+   ]
+  },
+  {
+   "name": "col_building_022",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    52
+   ],
+   "max": [
+    48,
+    20,
+    60
+   ]
+  },
+  {
+   "name": "col_building_023",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -16,
+    0,
+    56
+   ],
+   "max": [
+    16,
+    20,
+    60
+   ]
+  },
+  {
+   "name": "col_stall_024",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -49.8,
+    0,
+    -34.25
+   ],
+   "max": [
+    -47.2,
+    1,
+    -32.75
+   ]
+  },
+  {
+   "name": "col_stall_025",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -49.25,
+    0,
+    -27.8
+   ],
+   "max": [
+    -47.75,
+    1,
+    -25.2
+   ]
+  },
+  {
+   "name": "col_stall_026",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -49.8,
+    0,
+    -20.25
+   ],
+   "max": [
+    -47.2,
+    1,
+    -18.75
+   ]
+  },
+  {
+   "name": "col_stall_027",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -41.75,
+    0,
+    -34.8
+   ],
+   "max": [
+    -40.25,
+    1,
+    -32.2
+   ]
+  },
+  {
+   "name": "col_stall_028",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -41.75,
+    0,
+    -20.8
+   ],
+   "max": [
+    -40.25,
+    1,
+    -18.2
+   ]
+  },
+  {
+   "name": "col_stall_029",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -34.8,
+    0,
+    -34.25
+   ],
+   "max": [
+    -32.2,
+    1,
+    -32.75
+   ]
+  },
+  {
+   "name": "col_stall_030",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -34.8,
+    0,
+    -20.25
+   ],
+   "max": [
+    -32.2,
+    1,
+    -18.75
+   ]
+  },
+  {
+   "name": "col_stall_031",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -26.75,
+    0,
+    -34.8
+   ],
+   "max": [
+    -25.25,
+    1,
+    -32.2
+   ]
+  },
+  {
+   "name": "col_stall_032",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -27.3,
+    0,
+    -27.25
+   ],
+   "max": [
+    -24.7,
+    1,
+    -25.75
+   ]
+  },
+  {
+   "name": "col_stall_033",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -26.75,
+    0,
+    -20.8
+   ],
+   "max": [
+    -25.25,
+    1,
+    -18.2
+   ]
+  },
+  {
+   "name": "col_gate_034",
+   "type": "gate",
+   "penetrable": false,
+   "min": [
+    -43.9,
+    0,
+    -40.3
+   ],
+   "max": [
+    -43.3,
+    5.2,
+    -39.7
+   ]
+  },
+  {
+   "name": "col_gate_035",
+   "type": "gate",
+   "penetrable": false,
+   "min": [
+    -32.7,
+    0,
+    -40.3
+   ],
+   "max": [
+    -32.1,
+    5.2,
+    -39.7
+   ]
+  },
+  {
+   "name": "col_crates_036",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -53.6,
+    0,
+    -38.6
+   ],
+   "max": [
+    -52.4,
+    1.6,
+    -37.4
+   ]
+  },
+  {
+   "name": "col_crates_037",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -20.7,
+    0,
+    -39.1
+   ],
+   "max": [
+    -18.3,
+    1.2,
+    -37.9
+   ]
+  },
+  {
+   "name": "col_crates_038",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -19.6,
+    0,
+    -15.1
+   ],
+   "max": [
+    -18.4,
+    2,
+    -13.9
+   ]
+  },
+  {
+   "name": "col_crates_039",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -54.6,
+    0,
+    -16.2
+   ],
+   "max": [
+    -53.4,
+    1.2,
+    -13.8
+   ]
+  },
+  {
+   "name": "col_vehicle_040",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    22.85,
+    0,
+    -31.15
+   ],
+   "max": [
+    29.15,
+    2.8,
+    -28.85
+   ]
+  },
+  {
+   "name": "col_vehicle_041",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    42.372,
+    0,
+    -23.345
+   ],
+   "max": [
+    45.628,
+    1.6,
+    -18.655
+   ]
+  },
+  {
+   "name": "col_barrier_042",
+   "type": "barrier",
+   "penetrable": false,
+   "min": [
+    32,
+    -0.005,
+    -17.3
+   ],
+   "max": [
+    34,
+    0.845,
+    -16.7
+   ]
+  },
+  {
+   "name": "col_barrier_043",
+   "type": "barrier",
+   "penetrable": false,
+   "min": [
+    34.2,
+    -0.005,
+    -17.3
+   ],
+   "max": [
+    36.2,
+    0.845,
+    -16.7
+   ]
+  },
+  {
+   "name": "col_barrier_044",
+   "type": "barrier",
+   "penetrable": false,
+   "min": [
+    46.7,
+    -0.005,
+    -37
+   ],
+   "max": [
+    47.3,
+    0.845,
+    -35
+   ]
+  },
+  {
+   "name": "col_crates_045",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    50.9,
+    0,
+    -15.1
+   ],
+   "max": [
+    52.1,
+    1.2,
+    -13.9
+   ]
+  },
+  {
+   "name": "col_crates_046",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    18.8,
+    0,
+    -39.1
+   ],
+   "max": [
+    21.2,
+    1.6,
+    -37.9
+   ]
+  },
+  {
+   "name": "col_kiosk_047",
+   "type": "kiosk",
+   "penetrable": false,
+   "min": [
+    50.8,
+    0,
+    -38
+   ],
+   "max": [
+    53.2,
+    2.6,
+    -36
+   ]
+  },
+  {
+   "name": "col_pole_048",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    30.375,
+    0,
+    -16.125
+   ],
+   "max": [
+    30.625,
+    4.2,
+    -15.875
+   ]
+  },
+  {
+   "name": "col_tree_049",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    -11.25,
+    0,
+    -8.75
+   ],
+   "max": [
+    -10.75,
+    4.068,
+    -8.25
+   ]
+  },
+  {
+   "name": "col_tree_050",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    11.25,
+    0,
+    -9.25
+   ],
+   "max": [
+    11.75,
+    3.649,
+    -8.75
+   ]
+  },
+  {
+   "name": "col_tree_051",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    -10.75,
+    0,
+    8.75
+   ],
+   "max": [
+    -10.25,
+    3.831,
+    9.25
+   ]
+  },
+  {
+   "name": "col_tree_052",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    9.75,
+    0,
+    8.25
+   ],
+   "max": [
+    10.25,
+    3.781,
+    8.75
+   ]
+  },
+  {
+   "name": "col_tree_053",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    -13.75,
+    0,
+    0.25
+   ],
+   "max": [
+    -13.25,
+    4.089,
+    0.75
+   ]
+  },
+  {
+   "name": "col_tree_054",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    13.25,
+    0,
+    -0.75
+   ],
+   "max": [
+    13.75,
+    3.513,
+    -0.25
+   ]
+  },
+  {
+   "name": "col_fountain_055",
+   "type": "fountain",
+   "penetrable": false,
+   "min": [
+    -2.1,
+    0,
+    -2.1
+   ],
+   "max": [
+    2.1,
+    1.2,
+    2.1
+   ]
+  },
+  {
+   "name": "col_planter_056",
+   "type": "planter",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -5.9
+   ],
+   "max": [
+    -4,
+    0.7,
+    -5.1
+   ]
+  },
+  {
+   "name": "col_planter_057",
+   "type": "planter",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    5.1
+   ],
+   "max": [
+    8,
+    0.7,
+    5.9
+   ]
+  },
+  {
+   "name": "col_planter_058",
+   "type": "planter",
+   "penetrable": false,
+   "min": [
+    5.6,
+    0,
+    -7.5
+   ],
+   "max": [
+    6.4,
+    0.7,
+    -3.5
+   ]
+  },
+  {
+   "name": "col_planter_059",
+   "type": "planter",
+   "penetrable": false,
+   "min": [
+    -6.4,
+    0,
+    3.5
+   ],
+   "max": [
+    -5.6,
+    0.7,
+    7.5
+   ]
+  },
+  {
+   "name": "col_pole_060",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -55.475,
+    0,
+    -8.175
+   ],
+   "max": [
+    -55.125,
+    8,
+    -7.825
+   ]
+  },
+  {
+   "name": "col_pole_061",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -55.475,
+    0,
+    2.825
+   ],
+   "max": [
+    -55.125,
+    8,
+    3.175
+   ]
+  },
+  {
+   "name": "col_pole_062",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -55.475,
+    0,
+    13.825
+   ],
+   "max": [
+    -55.125,
+    8,
+    14.175
+   ]
+  },
+  {
+   "name": "col_pole_063",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -55.475,
+    0,
+    24.825
+   ],
+   "max": [
+    -55.125,
+    8,
+    25.175
+   ]
+  },
+  {
+   "name": "col_pole_064",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -55.475,
+    0,
+    35.825
+   ],
+   "max": [
+    -55.125,
+    8,
+    36.175
+   ]
+  },
+  {
+   "name": "col_vehicle_065",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -50.95,
+    0,
+    3.85
+   ],
+   "max": [
+    -49.05,
+    1.6,
+    8.15
+   ]
+  },
+  {
+   "name": "col_vehicle_066",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -46.95,
+    0,
+    27.85
+   ],
+   "max": [
+    -45.05,
+    1.6,
+    32.15
+   ]
+  },
+  {
+   "name": "col_crates_067",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -54.1,
+    0,
+    18.8
+   ],
+   "max": [
+    -52.9,
+    1.2,
+    21.2
+   ]
+  },
+  {
+   "name": "col_crates_068",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -41.6,
+    0,
+    -9.6
+   ],
+   "max": [
+    -40.4,
+    1.6,
+    -8.4
+   ]
+  },
+  {
+   "name": "col_crates_069",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    36.5,
+    0,
+    9.4
+   ],
+   "max": [
+    37.7,
+    1.2,
+    10.6
+   ]
+  },
+  {
+   "name": "col_crates_070",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -26.6,
+    0,
+    -11.1
+   ],
+   "max": [
+    -25.4,
+    1.6,
+    -9.9
+   ]
+  },
+  {
+   "name": "col_crates_071",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    25.4,
+    0,
+    -6.6
+   ],
+   "max": [
+    26.6,
+    1.2,
+    -5.4
+   ]
+  },
+  {
+   "name": "col_crates_072",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -1.1,
+    0,
+    -26.6
+   ],
+   "max": [
+    0.1,
+    1.2,
+    -25.4
+   ]
+  },
+  {
+   "name": "col_crates_073",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    0.1,
+    0,
+    25.4
+   ],
+   "max": [
+    1.3,
+    1.6,
+    26.6
+   ]
+  },
+  {
+   "name": "col_pole_074",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -53.46,
+    0,
+    -9.86
+   ],
+   "max": [
+    -53.34,
+    2.7,
+    -9.74
+   ]
+  },
+  {
+   "name": "col_pole_075",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    44.54,
+    0,
+    47.54
+   ],
+   "max": [
+    44.66,
+    2.7,
+    47.66
+   ]
+  },
+  {
+   "name": "col_pole_076",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -29.66,
+    0,
+    -47.26
+   ],
+   "max": [
+    -29.54,
+    2.7,
+    -47.14
+   ]
+  },
+  {
+   "name": "col_pole_077",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -3.66,
+    0,
+    -41.76
+   ],
+   "max": [
+    -3.54,
+    2.7,
+    -41.64
+   ]
+  },
+  {
+   "name": "col_pole_078",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    35.34,
+    0,
+    -44.86
+   ],
+   "max": [
+    35.46,
+    2.7,
+    -44.74
+   ]
+  },
+  {
+   "name": "col_pole_079",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -15.46,
+    0,
+    -7.46
+   ],
+   "max": [
+    -15.34,
+    2.7,
+    -7.34
+   ]
+  },
+  {
+   "name": "col_pole_080",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    19.14,
+    0,
+    -8.66
+   ],
+   "max": [
+    19.26,
+    2.7,
+    -8.54
+   ]
+  },
+  {
+   "name": "col_pole_081",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    3.54,
+    0,
+    36.94
+   ],
+   "max": [
+    3.66,
+    2.7,
+    37.06
+   ]
+  },
+  {
+   "name": "col_cart_082",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -6.28,
+    0,
+    49.432
+   ],
+   "max": [
+    -4.72,
+    1.6,
+    50.568
+   ]
+  },
+  {
+   "name": "col_cart_083",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -50.4,
+    0,
+    13.3
+   ],
+   "max": [
+    -49.6,
+    1.6,
+    14.7
+   ]
+  },
+  {
+   "name": "col_cart_084",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -13.115,
+    0,
+    3.205
+   ],
+   "max": [
+    -11.885,
+    1.6,
+    4.795
+   ]
+  },
+  {
+   "name": "col_boundary_085",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    -61,
+    0,
+    -61
+   ],
+   "max": [
+    61,
+    20,
+    -60
+   ]
+  },
+  {
+   "name": "col_boundary_086",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    -61,
+    0,
+    60
+   ],
+   "max": [
+    61,
+    20,
+    61
+   ]
+  },
+  {
+   "name": "col_boundary_087",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    -61,
+    0,
+    -61
+   ],
+   "max": [
+    -60,
+    20,
+    61
+   ]
+  },
+  {
+   "name": "col_boundary_088",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    60,
+    0,
+    -61
+   ],
+   "max": [
+    61,
+    20,
+    61
+   ]
+  }
+ ],
+ "markers": {
+  "spawn_T_1": {
+   "x": -6,
+   "y": 0,
+   "z": 48,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_CT_1": {
+   "x": -6,
+   "y": 0,
+   "z": -48.5,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_T_2": {
+   "x": -3,
+   "y": 0,
+   "z": 50.5,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_CT_2": {
+   "x": -3,
+   "y": 0,
+   "z": -50.5,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_T_3": {
+   "x": 0,
+   "y": 0,
+   "z": 48,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_CT_3": {
+   "x": 0,
+   "y": 0,
+   "z": -48.5,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_T_4": {
+   "x": 3,
+   "y": 0,
+   "z": 50.5,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_CT_4": {
+   "x": 3,
+   "y": 0,
+   "z": -50.5,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_T_5": {
+   "x": 6,
+   "y": 0,
+   "z": 48,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_CT_5": {
+   "x": 6,
+   "y": 0,
+   "z": -48.5,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "bomb_spawn": {
+   "x": 0,
+   "y": 0.1,
+   "z": 46,
+   "fx": 0,
+   "fz": 1,
+   "extras": {}
+  },
+  "site_A": {
+   "x": -36,
+   "y": 0,
+   "z": -26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     40,
+     6,
+     28
+    ],
+    "label": "Khu A - Cho"
+   }
+  },
+  "site_B": {
+   "x": 36,
+   "y": 0,
+   "z": -26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     40,
+     6,
+     28
+    ],
+    "label": "Khu B - Nga tu"
+   }
+  },
+  "buyzone_T": {
+   "x": 0,
+   "y": 0,
+   "z": 48,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     32,
+     6,
+     16
+    ]
+   }
+  },
+  "buyzone_CT": {
+   "x": 0,
+   "y": 0,
+   "z": -48,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     32,
+     6,
+     8
+    ]
+   }
+  },
+  "callout_Cho": {
+   "x": -36,
+   "y": 0,
+   "z": -26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cho"
+   }
+  },
+  "callout_Cong_cho": {
+   "x": -38,
+   "y": 0,
+   "z": -40,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cong cho"
+   }
+  },
+  "callout_Nga_tu": {
+   "x": 36,
+   "y": 0,
+   "z": -26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Nga tu"
+   }
+  },
+  "callout_Cong_vien": {
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cong vien"
+   }
+  },
+  "callout_Duong_lon": {
+   "x": -48,
+   "y": 0,
+   "z": 18,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Duong lon"
+   }
+  },
+  "callout_Hem_nho": {
+   "x": 42,
+   "y": 0,
+   "z": 10,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Hem nho"
+   }
+  },
+  "callout_Noi_A": {
+   "x": -24,
+   "y": 0,
+   "z": -8,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Noi A"
+   }
+  },
+  "callout_Noi_B": {
+   "x": 26,
+   "y": 0,
+   "z": -8,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Noi B"
+   }
+  }
+ }
+}

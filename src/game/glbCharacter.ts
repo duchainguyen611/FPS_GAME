@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+import { characterModel, outfitOf, weaponInfo, weaponModel, type Outfit } from './assets';
+import type { Character } from './character';
+import { WEAPONS, type WeaponId } from './weapons';
+
+/** Xương thân trên (tay, súng, đầu); còn lại (gốc, hông, chân) là thân dưới. */
+const UPPER = new Set(['Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'UpperArm_R', 'LowerArm_L', 'LowerArm_R', 'Hand_L', 'Hand_R', 'WeaponSocket', 'WeaponSocket_L']);
+
+/** Tách clip thành 2 nửa (thân trên / thân dưới) để chạy chồng: chân chạy trong khi tay bắn hoặc nạp đạn. */
+const splitCache = new Map<THREE.AnimationClip[], Map<string, { up: THREE.AnimationClip; low: THREE.AnimationClip; full: THREE.AnimationClip }>>();
+function clipsOf(anims: THREE.AnimationClip[]) {
+  let m = splitCache.get(anims);
+  if (!m) {
+    m = new Map();
+    for (const c of anims) {
+      const isUp = (t: THREE.KeyframeTrack) => UPPER.has(t.name.split('.')[0]);
+      m.set(c.name, {
+        full: c,
+        up: new THREE.AnimationClip(c.name + '_up', c.duration, c.tracks.filter(isUp)),
+        low: new THREE.AnimationClip(c.name + '_low', c.duration, c.tracks.filter((t) => !isUp(t))),
+      });
+    }
+    splitCache.set(anims, m);
+  }
+  return m;
+}
+
+/** Kiểu cầm (tên hậu tố hoạt ảnh) của vũ khí: đọc extras.tp_hold, thiếu thì suy theo loại súng. */
+const HOLDS = new Set(['Pistol', 'Dual', 'SMG', 'Rifle', 'Sniper', 'Shotgun', 'MG', 'Knife', 'Grenade']);
+const holdCache = new Map<WeaponId, string>();
+function holdOf(id: WeaponId): string {
+  let h = holdCache.get(id);
+  if (!h) {
+    const t = weaponInfo(id).tp_hold;
+    const d = WEAPONS[id];
+    h = t && HOLDS.has(t) ? t
+      : ({ pistol: 'Pistol', smg: 'SMG', shotgun: 'Shotgun', sniper: 'Sniper', knife: 'Knife', grenade: 'Grenade', bomb: 'Grenade' } as Record<string, string>)[d.kind] ?? 'Rifle';
+    holdCache.set(id, h);
+  }
+  return h;
+}
+
+const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
+const FADE = 0.15;
+
+/**
+ * Nhân vật .glb: cảnh sát (Phòng thủ) hoặc ăn trộm (Tấn công), mỗi người một trong 5 bộ đồ của phe.
+ * Hoạt ảnh lấy từ tp_animations.glb theo kiểu cầm của vũ khí (đứng / đi / chạy / ngồi / nhảy / bắn /
+ * nạp đạn / chém / ném / chết / đặt bom). Súng gắn vào xương WeaponSocket (súng đôi: thêm WeaponSocket_L).
+ * Đổi phe giữa trận → tự đổi sang bộ đồ của phe mới.
+ * Cùng giao diện với CharacterModel (root, update, muzzleWorld).
+ */
+export class GlbCharacterModel {
+  root = new THREE.Group();
+  private outfit: Outfit | null = null;
+  private body: THREE.Object3D | null = null;
+  private mixer!: THREE.AnimationMixer;
+  private clips!: ReturnType<typeof clipsOf>;
+  private actions = new Map<string, THREE.AnimationAction>();
+  private low: THREE.AnimationAction | null = null;
+  private up: THREE.AnimationAction | null = null;
+  private socket!: THREE.Object3D;
+  private socketL: THREE.Object3D | null = null;
+  private chest: THREE.Object3D | null = null;
+  private guns = new Map<WeaponId, { g: THREE.Object3D; left: THREE.Object3D | null }>();
+  private shownGun: WeaponId | null = null;
+  private backpack: THREE.Object3D | null = null;
+  private fallback = new THREE.Object3D();
+  private dead = false;
+  private leftShot = false;
+  private lastShot = -10;
+
+  /** `variant`: chọn bộ đồ (thường là id nhân vật, để mỗi người một kiểu và giữ nguyên cả trận). */
+  constructor(private variant: number) {}
+
+  /** Dựng (lại) thân nhân vật theo trang phục của phe. */
+  private dress(outfit: Outfit) {
+    const m = characterModel(outfit, this.variant);
+    if (!m) return;
+    if (this.body) { this.mixer.stopAllAction(); this.root.remove(this.body); }
+    this.outfit = outfit;
+    // Mô hình quay mặt về +Z, nhân vật trong game nhìn về −Z khi yaw = 0 → xoay nửa vòng
+    m.scene.rotation.y = Math.PI;
+    this.body = m.scene;
+    this.root.add(m.scene);
+    this.mixer = new THREE.AnimationMixer(m.scene);
+    this.clips = clipsOf(m.animations);
+    this.actions.clear();
+    this.low = this.up = null;
+    this.dead = false;
+    this.socket = m.scene.getObjectByName('WeaponSocket') ?? m.scene;
+    this.socketL = m.scene.getObjectByName('WeaponSocket_L') ?? null;
+    this.chest = m.scene.getObjectByName('Chest') ?? null;
+    this.guns.clear();
+    this.shownGun = null;
+    // Bom đeo sau lưng người mang (mặt sau ngực là −Z của mô hình)
+    this.backpack = weaponModel('bom');
+    if (this.backpack && this.chest) {
+      this.backpack.position.set(0, 0.06, -0.19);
+      this.backpack.rotation.set(-Math.PI / 2, 0, 0);
+      this.chest.add(this.backpack);
+    }
+    this.fallback.position.set(0, 1.4, 0.6);
+    m.scene.add(this.fallback);
+  }
+
+  private action(name: string, part: 'up' | 'low' | 'full'): THREE.AnimationAction | null {
+    const key = name + ':' + part;
+    let a = this.actions.get(key);
+    if (!a) {
+      const c = this.clips.get(name);
+      if (!c) return null;
+      a = this.mixer.clipAction(c[part]);
+      this.actions.set(key, a);
+    }
+    return a;
+  }
+
+  /** Chuyển hoạt ảnh một lớp (thân trên hoặc thân dưới) có chuyển tiếp mượt. */
+  private play(layer: 'up' | 'low', name: string, part: 'up' | 'low' | 'full', once = false, timeScale = 1) {
+    const a = this.action(name, part);
+    const cur = layer === 'up' ? this.up : this.low;
+    if (!a) return;
+    a.timeScale = timeScale;
+    if (a === cur) return;
+    a.reset();
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    a.clampWhenFinished = once;
+    a.fadeIn(FADE).play();
+    cur?.fadeOut(FADE);
+    if (layer === 'up') this.up = a; else this.low = a;
+  }
+
+  update(c: Character, alpha: number, dt: number, time = 0) {
+    const outfit = outfitOf(c.side);
+    if (outfit !== this.outfit) this.dress(outfit);
+    if (!this.body) { this.root.visible = false; return; }
+    this.root.visible = true;
+    this.root.position.lerpVectors(c.prevPos, c.pos, alpha);
+    this.root.rotation.y = c.yaw;
+    const def = c.weapon.def;
+    this.showGun(def.id);
+    if (this.backpack) this.backpack.visible = c.hasBomb && def.kind !== 'bomb';
+    const hold = holdOf(def.id);
+
+    if (!c.alive) {
+      // Chết: cả người ngã (hoạt ảnh chạy một lần rồi nằm yên)
+      if (!this.dead) {
+        this.dead = true;
+        this.play('low', 'Death', 'full', true);
+        this.up?.fadeOut(FADE);
+        this.up = null;
+      }
+      this.mixer.update(dt);
+      return;
+    }
+    if (this.dead) {
+      this.dead = false;
+      this.low?.stop(); this.low = null;
+    }
+
+    if (c.action) {
+      // Đặt / gỡ bom: quỳ xuống (cả người)
+      this.play('low', 'Plant', 'full', true);
+      this.up?.fadeOut(FADE);
+      this.up = null;
+    } else {
+      const sp = c.hSpeed();
+      const crouch = c.crouchAmt > 0.5;
+      let loco: string;
+      let rate = 1;
+      if (!c.onGround) loco = 'Jump';
+      else if (crouch) { loco = sp > 0.3 ? 'CrouchWalk' : 'CrouchIdle'; rate = sp > 0.3 ? Math.max(0.6, sp / 2) : 1; }
+      else if (sp > 3.6) { loco = 'Run'; rate = sp / 5.2; }
+      else if (sp > 0.3) { loco = 'Walk'; rate = Math.max(0.6, sp / 2.6); }
+      else loco = 'Idle';
+      this.play('low', `${loco}_${hold}`, 'low', loco === 'Jump', rate);
+      // Thân trên: nạp đạn / bắn / chém / ném chồng lên dáng di chuyển
+      const since = time - c.lastShotTime;
+      const newShot = c.lastShotTime !== this.lastShot;
+      this.lastShot = c.lastShotTime;
+      // Động tác "bắn" của từng kiểu cầm
+      let fire: string | null = null, fireDur = 0;
+      if (hold === 'Knife') { fire = c.nextFire - c.lastShotTime > 0.8 ? 'Stab_Knife' : 'Slash_Knife'; fireDur = 0.5; }
+      else if (hold === 'Grenade') { fire = c.throwStrength < 0.6 ? 'Lob_Grenade' : 'Throw_Grenade'; fireDur = 0.6; }
+      else if (def.kind !== 'bomb') {
+        if (newShot && hold === 'Dual') this.leftShot = !this.leftShot;
+        fire = hold === 'Dual' && this.leftShot ? 'FireL_Dual' : `Fire_${hold}`;
+        fireDur = 0.15;
+      }
+      if (c.isReloading(time)) {
+        const name = `Reload_${hold}`;
+        // Súng săn nạp từng viên: lặp động tác nhét đạn; còn lại co giãn cho khớp thời gian nạp
+        const dur = this.clips.get(name)?.full.duration ?? 1;
+        if (def.shellReload) this.play('up', name, 'up', false, dur / def.reloadTime);
+        else this.play('up', name, 'up', true, dur / def.reloadTime);
+      } else if (fire && since < fireDur) {
+        const a = this.action(fire, 'up');
+        if (a && a === this.up && newShot) a.reset();   // bắn liên tục: chạy lại động tác giật
+        this.play('up', fire, 'up', true);
+      } else {
+        this.play('up', `${loco === 'Jump' ? 'Idle' : loco}_${hold}`, 'up', false, rate);
+      }
+    }
+    this.mixer.update(dt);
+    // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
+    if (this.chest && !c.action) this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, -c.pitch * 0.7));
+  }
+
+  private showGun(id: WeaponId) {
+    if (this.shownGun === id) return;
+    if (this.shownGun) {
+      const o = this.guns.get(this.shownGun)!;
+      o.g.visible = false;
+      if (o.left) o.left.visible = false;
+    }
+    let o = this.guns.get(id);
+    if (!o) {
+      const g = weaponModel(id) ?? new THREE.Object3D();
+      // Súng đôi: khẩu bên trái (node LeftGun) chuyển sang tay trái
+      let left = g.getObjectByName('LeftGun') ?? null;
+      if (left && this.socketL) {
+        left.removeFromParent();
+        left.position.set(0, 0, 0);
+        this.socketL.add(left);
+      } else left = null;
+      o = { g, left };
+      this.guns.set(id, o);
+      this.socket.add(g);
+    }
+    o.g.visible = true;
+    if (o.left) o.left.visible = true;
+    this.shownGun = id;
+  }
+
+  muzzleWorld(out: THREE.Vector3) {
+    this.root.updateMatrixWorld(true);
+    const o = this.shownGun ? this.guns.get(this.shownGun) : null;
+    const g = o && this.leftShot && o.left ? o.left : o?.g;
+    const m = g?.getObjectByName('Muzzle') ?? g ?? this.fallback;
+    return m.getWorldPosition(out);
+  }
+}

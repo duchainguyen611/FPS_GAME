@@ -1,10 +1,10 @@
 ﻿/** Bảng thông số vũ khí — chỉnh cân bằng ở đây, không cần sửa code. */
 export type GunId =
-  | 'daiBang' | 'kimUng' | 'soiXam' | 'caoLua' | 'chimCat' | 'haiAu'
-  | 'chimSe' | 'canhCam' | 'ongBap' | 'chuotChui' | 'cuMeo' | 'baoDom'
-  | 'buaTa' | 'riuChien' | 'tamSet' | 'baoTo' | 'voiRung' | 'teGiac' | 'boTot'
-  | 'dieuHau' | 'enBac' | 'quaDen' | 'kenKen'
-  | 'ongVoVe' | 'sonCa' | 'hoMang' | 'chichChoe' | 'tacKe' | 'boCap' | 'chuonChuon';
+  | 'ak47' | 'm4a4' | 'm4a1s' | 'galil' | 'famas' | 'sg553' | 'aug'
+  | 'mp7' | 'mp9' | 'mac10' | 'bizon' | 'mp5sd' | 'ump45' | 'p90'
+  | 'nova' | 'sawedoff' | 'mag7' | 'xm1014' | 'm249' | 'negev'
+  | 'awp' | 'ssg08' | 'g3sg1' | 'scar20'
+  | 'glock18' | 'usp_s' | 'p2000' | 'p250' | 'tec9' | 'five_seven' | 'cz75' | 'deagle' | 'r8' | 'dual_berettas';
 export type GrenadeId = 'luuNo' | 'luuKhoi' | 'luuChop' | 'luuChay';
 export type WeaponId = GunId | GrenadeId | 'dao' | 'bom';
 export type Slot = 'primary' | 'secondary' | 'knife' | 'grenade' | 'bomb';
@@ -94,45 +94,52 @@ function grenade(id: GrenadeId, name: string, price: number): WeaponDef {
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   // ─── Súng trường ───
-  daiBang: {
-    id: 'daiBang', name: 'Đại Bàng', slot: 'primary', kind: 'rifle', price: 2700, buySide: 'attack',
+  ak47: {
+    id: 'ak47', name: 'Cọp Vằn', slot: 'primary', kind: 'rifle', price: 2700, buySide: 'attack',
     damage: 36, armorPen: 0.775, rangeMod: 0.98, penetration: 2, rpm: 600, automatic: true,
     mag: 30, reserve: 90, reloadTime: 2.45, drawTime: 1.0, speed: 5.45,
     spreadStand: 0.28, spreadCrouch: 0.18, spreadMove: 5.5, spreadAir: 9, spreadPerShot: 0.11,
     pattern: makePattern(30, 0.62, 1.9, 0.0), range: 200, killReward: 300, sound: 'rifle', soundRadius: 70,
   },
-  kimUng: {
-    id: 'kimUng', name: 'Kim Ưng', slot: 'primary', kind: 'rifle', price: 3100, buySide: 'defend',
+  m4a4: {
+    id: 'm4a4', name: 'Gấu Ngựa', slot: 'primary', kind: 'rifle', price: 3100, buySide: 'defend',
     damage: 33, armorPen: 0.7, rangeMod: 0.97, penetration: 2, rpm: 666, automatic: true,
     mag: 30, reserve: 90, reloadTime: 3.05, drawTime: 1.0, speed: 5.65,
     spreadStand: 0.22, spreadCrouch: 0.14, spreadMove: 4.8, spreadAir: 8.5, spreadPerShot: 0.08,
     pattern: makePattern(30, 0.48, 1.3, 1.2), range: 200, killReward: 300, sound: 'rifle2', soundRadius: 70,
   },
-  soiXam: {
-    id: 'soiXam', name: 'Sói Xám', slot: 'primary', kind: 'rifle', price: 1800, buySide: 'attack',
+  m4a1s: {
+    id: 'm4a1s', name: 'Mèo Rừng', slot: 'primary', kind: 'rifle', price: 2900, buySide: 'defend',
+    damage: 38, armorPen: 0.7, rangeMod: 0.99, penetration: 2, rpm: 600, automatic: true,
+    mag: 20, reserve: 60, reloadTime: 3.1, drawTime: 1.0, speed: 5.65,
+    spreadStand: 0.18, spreadCrouch: 0.12, spreadMove: 4.6, spreadAir: 8.5, spreadPerShot: 0.07,
+    pattern: makePattern(20, 0.42, 1.0, 0.8), range: 200, killReward: 300, sound: 'silenced', soundRadius: 25,
+  },
+  galil: {
+    id: 'galil', name: 'Sói Xám', slot: 'primary', kind: 'rifle', price: 1800, buySide: 'attack',
     damage: 30, armorPen: 0.775, rangeMod: 0.98, penetration: 2, rpm: 666, automatic: true,
     mag: 35, reserve: 90, reloadTime: 3.0, drawTime: 1.0, speed: 5.5,
     spreadStand: 0.32, spreadCrouch: 0.22, spreadMove: 5.6, spreadAir: 9, spreadPerShot: 0.12,
     pattern: makePattern(35, 0.5, 1.6, 2.2), range: 200, killReward: 300, sound: 'rifle', soundRadius: 70,
   },
-  caoLua: {
-    id: 'caoLua', name: 'Cáo Lửa', slot: 'primary', kind: 'rifle', price: 2050, buySide: 'defend',
+  famas: {
+    id: 'famas', name: 'Cáo Lửa', slot: 'primary', kind: 'rifle', price: 2050, buySide: 'defend',
     damage: 30, armorPen: 0.7, rangeMod: 0.96, penetration: 2, rpm: 666, automatic: true,
     mag: 25, reserve: 90, reloadTime: 3.3, drawTime: 1.0, speed: 5.55,
     spreadStand: 0.3, spreadCrouch: 0.2, spreadMove: 5.2, spreadAir: 9, spreadPerShot: 0.12,
     burst: true,
     pattern: makePattern(25, 0.5, 1.5, 0.4), range: 200, killReward: 300, sound: 'rifle2', soundRadius: 70,
   },
-  chimCat: {
-    id: 'chimCat', name: 'Chim Cắt', slot: 'primary', kind: 'rifle', price: 3000, buySide: 'attack',
+  sg553: {
+    id: 'sg553', name: 'Chim Cắt', slot: 'primary', kind: 'rifle', price: 3000, buySide: 'attack',
     damage: 30, armorPen: 1.0, rangeMod: 0.98, penetration: 2, rpm: 666, automatic: true,
     mag: 30, reserve: 90, reloadTime: 2.8, drawTime: 1.0, speed: 5.3,
     spreadStand: 0.25, spreadCrouch: 0.16, spreadMove: 5.4, spreadAir: 9, spreadPerShot: 0.1,
     scope: { fov: [45], spread: 0.1, speedMul: 0.8, keep: true },
     pattern: makePattern(30, 0.5, 1.4, 1.0), range: 220, killReward: 300, sound: 'rifle', soundRadius: 70,
   },
-  haiAu: {
-    id: 'haiAu', name: 'Hải Âu', slot: 'primary', kind: 'rifle', price: 3300, buySide: 'defend',
+  aug: {
+    id: 'aug', name: 'Ó Biển', slot: 'primary', kind: 'rifle', price: 3300, buySide: 'defend',
     damage: 28, armorPen: 0.9, rangeMod: 0.98, penetration: 2, rpm: 600, automatic: true,
     mag: 30, reserve: 90, reloadTime: 3.8, drawTime: 1.0, speed: 5.5,
     spreadStand: 0.22, spreadCrouch: 0.14, spreadMove: 5.0, spreadAir: 9, spreadPerShot: 0.09,
@@ -140,131 +147,131 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     pattern: makePattern(30, 0.45, 1.2, 2.8), range: 220, killReward: 300, sound: 'rifle2', soundRadius: 70,
   },
   // ─── Tiểu liên ───
-  chimSe: {
-    id: 'chimSe', name: 'Chim Sẻ', slot: 'primary', kind: 'smg', price: 1250, buySide: 'both',
+  mp7: {
+    id: 'mp7', name: 'Chim Sẻ', slot: 'primary', kind: 'smg', price: 1250, buySide: 'both',
     damage: 26, armorPen: 0.6, rangeMod: 0.87, penetration: 1, rpm: 857, automatic: true,
     mag: 30, reserve: 120, reloadTime: 2.1, drawTime: 1.0, speed: 6.1,
     spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 2.2, spreadAir: 7, spreadPerShot: 0.16,
     pattern: makePattern(30, 0.42, 1.5, 0.7), range: 150, killReward: 600, sound: 'smg', soundRadius: 60,
   },
-  canhCam: {
-    id: 'canhCam', name: 'Cánh Cam', slot: 'primary', kind: 'smg', price: 1250, buySide: 'defend',
+  mp9: {
+    id: 'mp9', name: 'Cánh Cam', slot: 'primary', kind: 'smg', price: 1250, buySide: 'defend',
     damage: 26, armorPen: 0.6, rangeMod: 0.87, penetration: 1, rpm: 857, automatic: true,
     mag: 30, reserve: 120, reloadTime: 2.1, drawTime: 1.0, speed: 6.0,
     spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 1.9, spreadAir: 7, spreadPerShot: 0.17,
     pattern: makePattern(30, 0.45, 1.4, 1.9), range: 150, killReward: 600, sound: 'smg', soundRadius: 60,
   },
-  ongBap: {
-    id: 'ongBap', name: 'Ong Bắp Cày', slot: 'primary', kind: 'smg', price: 1050, buySide: 'attack',
+  mac10: {
+    id: 'mac10', name: 'Ong Bắp Cày', slot: 'primary', kind: 'smg', price: 1050, buySide: 'attack',
     damage: 29, armorPen: 0.575, rangeMod: 0.8, penetration: 1, rpm: 800, automatic: true,
     mag: 30, reserve: 100, reloadTime: 2.6, drawTime: 1.0, speed: 6.1,
     spreadStand: 0.7, spreadCrouch: 0.6, spreadMove: 1.6, spreadAir: 7, spreadPerShot: 0.2,
     pattern: makePattern(30, 0.5, 1.8, 0.3), range: 130, killReward: 600, sound: 'smg', soundRadius: 60,
   },
-  chuotChui: {
-    id: 'chuotChui', name: 'Chuột Chũi', slot: 'primary', kind: 'smg', price: 1400, buySide: 'both',
+  bizon: {
+    id: 'bizon', name: 'Chuột Chũi', slot: 'primary', kind: 'smg', price: 1400, buySide: 'both',
     damage: 27, armorPen: 0.575, rangeMod: 0.8, penetration: 1, rpm: 750, automatic: true,
     mag: 64, reserve: 120, reloadTime: 2.4, drawTime: 1.0, speed: 6.1,
     spreadStand: 0.65, spreadCrouch: 0.55, spreadMove: 2.0, spreadAir: 7, spreadPerShot: 0.12,
     pattern: makePattern(64, 0.3, 1.2, 2.6), range: 130, killReward: 600, sound: 'smg', soundRadius: 60,
   },
-  cuMeo: {
-    id: 'cuMeo', name: 'Cú Mèo', slot: 'primary', kind: 'smg', price: 1500, buySide: 'both',
+  mp5sd: {
+    id: 'mp5sd', name: 'Dơi Muỗi', slot: 'primary', kind: 'smg', price: 1500, buySide: 'both',
     damage: 29, armorPen: 0.65, rangeMod: 0.85, penetration: 1, rpm: 666, automatic: true,
     mag: 30, reserve: 120, reloadTime: 2.9, drawTime: 1.0, speed: 6.1,
     spreadStand: 0.45, spreadCrouch: 0.37, spreadMove: 2.0, spreadAir: 7, spreadPerShot: 0.13,
     pattern: makePattern(30, 0.38, 1.1, 1.5), range: 150, killReward: 600, sound: 'silenced', soundRadius: 22,
   },
-  baoDom: {
-    id: 'baoDom', name: 'Báo Đốm', slot: 'primary', kind: 'smg', price: 2350, buySide: 'both',
+  ump45: {
+    id: 'ump45', name: 'Cà Cuống', slot: 'primary', kind: 'smg', price: 1200, buySide: 'both',
+    damage: 35, armorPen: 0.65, rangeMod: 0.75, penetration: 1, rpm: 666, automatic: true,
+    mag: 25, reserve: 100, reloadTime: 3.5, drawTime: 1.0, speed: 5.9,
+    spreadStand: 0.6, spreadCrouch: 0.5, spreadMove: 2.4, spreadAir: 7, spreadPerShot: 0.2,
+    pattern: makePattern(25, 0.5, 1.6, 2.6), range: 150, killReward: 600, sound: 'smg', soundRadius: 60,
+  },
+  p90: {
+    id: 'p90', name: 'Nhím Rừng', slot: 'primary', kind: 'smg', price: 2350, buySide: 'both',
     damage: 26, armorPen: 0.69, rangeMod: 0.86, penetration: 1, rpm: 857, automatic: true,
     mag: 50, reserve: 100, reloadTime: 3.3, drawTime: 1.0, speed: 5.9,
     spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 2.4, spreadAir: 7, spreadPerShot: 0.13,
     pattern: makePattern(50, 0.36, 1.3, 0.8), range: 150, killReward: 300, sound: 'smg', soundRadius: 60,
   },
   // ─── Hạng nặng ───
-  buaTa: {
-    id: 'buaTa', name: 'Búa Tạ', slot: 'primary', kind: 'shotgun', price: 1100, buySide: 'both',
+  nova: {
+    id: 'nova', name: 'Búa Tạ', slot: 'primary', kind: 'shotgun', price: 1100, buySide: 'both',
     damage: 26, armorPen: 0.6, rangeMod: 0.7, penetration: 1, rpm: 68, automatic: false,
     mag: 8, reserve: 32, reloadTime: 0.5, shellReload: true, drawTime: 1.0, speed: 5.59,
     spreadStand: 1.6, spreadCrouch: 1.4, spreadMove: 2.5, spreadAir: 6, spreadPerShot: 0,
     pellets: 9, pelletSpread: 3.2,
     pattern: makePattern(8, 2.4, 0.3, 0.2), range: 60, killReward: 900, sound: 'shotgun', soundRadius: 65,
   },
-  riuChien: {
-    id: 'riuChien', name: 'Rìu Chiến', slot: 'primary', kind: 'shotgun', price: 1300, buySide: 'attack',
+  sawedoff: {
+    id: 'sawedoff', name: 'Cuốc Chim', slot: 'primary', kind: 'shotgun', price: 1300, buySide: 'attack',
     damage: 32, armorPen: 0.75, rangeMod: 0.45, penetration: 1, rpm: 70, automatic: false,
     mag: 7, reserve: 32, reloadTime: 0.55, shellReload: true, drawTime: 1.0, speed: 5.6,
     spreadStand: 2.0, spreadCrouch: 1.8, spreadMove: 2.8, spreadAir: 6, spreadPerShot: 0,
     pellets: 8, pelletSpread: 4.0,
     pattern: makePattern(7, 2.6, 0.3, 0.5), range: 40, killReward: 900, sound: 'shotgun', soundRadius: 65,
   },
-  tamSet: {
-    id: 'tamSet', name: 'Tầm Sét', slot: 'primary', kind: 'shotgun', price: 1300, buySide: 'defend',
+  mag7: {
+    id: 'mag7', name: 'Sấm Sét', slot: 'primary', kind: 'shotgun', price: 1300, buySide: 'defend',
     damage: 30, armorPen: 0.75, rangeMod: 0.6, penetration: 1, rpm: 70, automatic: false,
-    mag: 5, reserve: 32, reloadTime: 0.5, shellReload: true, drawTime: 1.0, speed: 5.6,
+    mag: 5, reserve: 32, reloadTime: 2.5, drawTime: 1.0, speed: 5.6,
     spreadStand: 1.6, spreadCrouch: 1.4, spreadMove: 2.5, spreadAir: 6, spreadPerShot: 0,
     pellets: 8, pelletSpread: 3.6,
     pattern: makePattern(5, 2.4, 0.3, 1.2), range: 50, killReward: 900, sound: 'shotgun', soundRadius: 65,
   },
-  baoTo: {
-    id: 'baoTo', name: 'Bão Tố', slot: 'primary', kind: 'shotgun', price: 2000, buySide: 'both',
+  xm1014: {
+    id: 'xm1014', name: 'Gió Lốc', slot: 'primary', kind: 'shotgun', price: 2000, buySide: 'both',
     damage: 20, armorPen: 0.8, rangeMod: 0.7, penetration: 1, rpm: 240, automatic: false,
     mag: 7, reserve: 32, reloadTime: 0.45, shellReload: true, drawTime: 1.0, speed: 5.5,
     spreadStand: 1.7, spreadCrouch: 1.5, spreadMove: 2.6, spreadAir: 6, spreadPerShot: 0.3,
     pellets: 6, pelletSpread: 3.4,
     pattern: makePattern(7, 1.6, 0.4, 0.1), range: 55, killReward: 600, sound: 'shotgun', soundRadius: 65,
   },
-  voiRung: {
-    id: 'voiRung', name: 'Voi Rừng', slot: 'primary', kind: 'rifle', price: 5200, buySide: 'both',
+  m249: {
+    id: 'm249', name: 'Voi Rừng', slot: 'primary', kind: 'rifle', price: 5200, buySide: 'both',
     damage: 33, armorPen: 0.8, rangeMod: 0.97, penetration: 2, rpm: 750, automatic: true,
     mag: 100, reserve: 200, reloadTime: 5.7, drawTime: 1.2, speed: 4.9,
     spreadStand: 0.65, spreadCrouch: 0.45, spreadMove: 6, spreadAir: 10, spreadPerShot: 0.11,
     pattern: makePattern(100, 0.42, 2.0, 0.6), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
   },
-  teGiac: {
-    id: 'teGiac', name: 'Tê Giác', slot: 'primary', kind: 'rifle', price: 1700, buySide: 'both',
-    damage: 32, armorPen: 0.75, rangeMod: 0.97, penetration: 2, rpm: 600, automatic: true,
-    mag: 150, reserve: 200, reloadTime: 5.0, drawTime: 1.2, speed: 5.2,
-    spreadStand: 0.9, spreadCrouch: 0.7, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.13,
+  negev: {
+    id: 'negev', name: 'Bò Tót', slot: 'primary', kind: 'rifle', price: 2000, buySide: 'both',
+    damage: 32, armorPen: 0.75, rangeMod: 0.97, penetration: 2, rpm: 800, automatic: true,
+    mag: 150, reserve: 200, reloadTime: 5.0, drawTime: 1.2, speed: 5.0,
+    spreadStand: 0.8, spreadCrouch: 0.6, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.12,
+    spinUp: { rpmStart: 450, time: 1.0 },
+    scope: { fov: [62], spread: 0.35, speedMul: 0.76, keep: true, sight: 'iron' },
     pattern: makePattern(150, 0.4, 2.3, 1.7), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
   },
-  boTot: {
-    id: 'boTot', name: 'Bò Tót', slot: 'primary', kind: 'rifle', price: 5800, buySide: 'both',
-    damage: 38, armorPen: 0.79, rangeMod: 0.97, penetration: 2.5, rpm: 900, automatic: true,
-    mag: 100, reserve: 200, reloadTime: 5.0, drawTime: 1.25, speed: 4.75,
-    spreadStand: 0.6, spreadCrouch: 0.42, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.1,
-    spinUp: { rpmStart: 540, time: 1.0 },
-    scope: { fov: [62], spread: 0.3, speedMul: 0.76, keep: true, sight: 'iron' },
-    pattern: makePattern(100, 0.36, 2.2, 1.1), range: 200, killReward: 300, sound: 'heavy', soundRadius: 85,
-  },
   // ─── Bắn tỉa ───
-  dieuHau: {
-    id: 'dieuHau', name: 'Diều Hâu', slot: 'primary', kind: 'sniper', price: 4750, buySide: 'both',
+  awp: {
+    id: 'awp', name: 'Diều Hâu', slot: 'primary', kind: 'sniper', price: 4750, buySide: 'both',
     damage: 115, armorPen: 0.975, rangeMod: 0.99, penetration: 2.5, rpm: 41, automatic: false,
     mag: 5, reserve: 30, reloadTime: 3.7, drawTime: 1.15, speed: 5.08,
     spreadStand: 4.5, spreadCrouch: 3.5, spreadMove: 11, spreadAir: 15, spreadPerShot: 0,
     scope: { fov: [32, 9], spread: 0.02, speedMul: 0.5 },
     pattern: makePattern(5, 2.6, 0.2, 0), range: 300, killReward: 100, sound: 'sniper', soundRadius: 85,
   },
-  enBac: {
-    id: 'enBac', name: 'Én Bạc', slot: 'primary', kind: 'sniper', price: 1700, buySide: 'both',
+  ssg08: {
+    id: 'ssg08', name: 'Én Bạc', slot: 'primary', kind: 'sniper', price: 1700, buySide: 'both',
     damage: 88, armorPen: 0.85, rangeMod: 0.98, penetration: 2.5, rpm: 48, automatic: false,
     mag: 10, reserve: 90, reloadTime: 2.9, drawTime: 1.0, speed: 5.9,
     spreadStand: 2.2, spreadCrouch: 1.8, spreadMove: 6, spreadAir: 3, spreadPerShot: 0,
     scope: { fov: [40, 15], spread: 0.03, speedMul: 0.9 },
     pattern: makePattern(10, 1.6, 0.2, 0), range: 300, killReward: 300, sound: 'sniper', soundRadius: 80,
   },
-  quaDen: {
-    id: 'quaDen', name: 'Quạ Đen', slot: 'primary', kind: 'sniper', price: 5000, buySide: 'attack',
+  g3sg1: {
+    id: 'g3sg1', name: 'Quạ Đen', slot: 'primary', kind: 'sniper', price: 5000, buySide: 'attack',
     damage: 80, armorPen: 0.825, rangeMod: 0.98, penetration: 2.5, rpm: 240, automatic: false,
     mag: 20, reserve: 90, reloadTime: 3.1, drawTime: 1.2, speed: 4.6,
     spreadStand: 3, spreadCrouch: 2.4, spreadMove: 9, spreadAir: 14, spreadPerShot: 0.4,
     scope: { fov: [40, 15], spread: 0.05, speedMul: 0.5, keep: true },
     pattern: makePattern(20, 1.3, 0.5, 0.3), range: 300, killReward: 300, sound: 'sniper', soundRadius: 85,
   },
-  kenKen: {
-    id: 'kenKen', name: 'Kền Kền', slot: 'primary', kind: 'sniper', price: 5000, buySide: 'defend',
+  scar20: {
+    id: 'scar20', name: 'Kền Kền', slot: 'primary', kind: 'sniper', price: 5000, buySide: 'defend',
     damage: 79, armorPen: 0.825, rangeMod: 0.98, penetration: 2.5, rpm: 240, automatic: false,
     mag: 20, reserve: 90, reloadTime: 3.1, drawTime: 1.2, speed: 4.6,
     spreadStand: 3, spreadCrouch: 2.4, spreadMove: 9, spreadAir: 14, spreadPerShot: 0.4,
@@ -272,51 +279,72 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     pattern: makePattern(20, 1.3, 0.5, 2.1), range: 300, killReward: 300, sound: 'sniper', soundRadius: 85,
   },
   // ─── Súng lục ───
-  ongVoVe: {
-    id: 'ongVoVe', name: 'Ong Vò Vẽ', slot: 'secondary', kind: 'pistol', price: 200, buySide: 'attack',
+  glock18: {
+    id: 'glock18', name: 'Chào Mào', slot: 'secondary', kind: 'pistol', price: 200, buySide: 'attack',
     damage: 30, armorPen: 0.47, rangeMod: 0.85, penetration: 1, rpm: 400, automatic: false,
     mag: 20, reserve: 120, reloadTime: 2.2, drawTime: 0.6, speed: 6.1,
     spreadStand: 0.45, spreadCrouch: 0.38, spreadMove: 2.2, spreadAir: 6, spreadPerShot: 0.35,
     burst: true,
     pattern: makePattern(20, 0.55, 0.4, 0.5), range: 120, killReward: 300, sound: 'pistol', soundRadius: 55,
   },
-  sonCa: {
-    id: 'sonCa', name: 'Sơn Ca', slot: 'secondary', kind: 'pistol', price: 200, buySide: 'defend',
+  usp_s: {
+    id: 'usp_s', name: 'Cú Mèo', slot: 'secondary', kind: 'pistol', price: 200, buySide: 'defend',
     damage: 35, armorPen: 0.505, rangeMod: 0.91, penetration: 1, rpm: 352, automatic: false,
     mag: 12, reserve: 24, reloadTime: 2.2, drawTime: 0.6, speed: 6.1,
     spreadStand: 0.32, spreadCrouch: 0.26, spreadMove: 2.0, spreadAir: 6, spreadPerShot: 0.4,
     pattern: makePattern(12, 0.7, 0.4, 2.0), range: 120, killReward: 300, sound: 'silenced', soundRadius: 20,
   },
-  hoMang: {
-    id: 'hoMang', name: 'Hổ Mang', slot: 'secondary', kind: 'pistol', price: 700, buySide: 'both',
+  p2000: {
+    id: 'p2000', name: 'Sáo Sậu', slot: 'secondary', kind: 'pistol', price: 200, buySide: 'defend',
+    damage: 35, armorPen: 0.505, rangeMod: 0.91, penetration: 1, rpm: 352, automatic: false,
+    mag: 13, reserve: 52, reloadTime: 2.2, drawTime: 0.6, speed: 6.1,
+    spreadStand: 0.34, spreadCrouch: 0.28, spreadMove: 2.1, spreadAir: 6, spreadPerShot: 0.42,
+    pattern: makePattern(13, 0.7, 0.5, 2.6), range: 120, killReward: 300, sound: 'pistol', soundRadius: 55,
+  },
+  deagle: {
+    id: 'deagle', name: 'Bọ Cạp', slot: 'secondary', kind: 'pistol', price: 700, buySide: 'both',
     damage: 63, armorPen: 0.932, rangeMod: 0.81, penetration: 2, rpm: 267, automatic: false,
     mag: 7, reserve: 35, reloadTime: 2.2, drawTime: 0.7, speed: 5.84,
     spreadStand: 0.42, spreadCrouch: 0.32, spreadMove: 4.6, spreadAir: 9, spreadPerShot: 1.4,
     pattern: makePattern(7, 2.0, 0.7, 0.3), range: 150, killReward: 300, sound: 'heavy', soundRadius: 65,
   },
-  chichChoe: {
-    id: 'chichChoe', name: 'Chích Chòe', slot: 'secondary', kind: 'pistol', price: 300, buySide: 'both',
+  r8: {
+    id: 'r8', name: 'Cối Xay', slot: 'secondary', kind: 'pistol', price: 600, buySide: 'both',
+    damage: 86, armorPen: 0.932, rangeMod: 0.94, penetration: 2, rpm: 120, automatic: false,
+    mag: 8, reserve: 8, reloadTime: 2.3, drawTime: 0.7, speed: 5.5,
+    spreadStand: 0.5, spreadCrouch: 0.4, spreadMove: 4.8, spreadAir: 9, spreadPerShot: 2.0,
+    pattern: makePattern(8, 2.4, 0.8, 0.9), range: 150, killReward: 300, sound: 'heavy', soundRadius: 65,
+  },
+  p250: {
+    id: 'p250', name: 'Chích Bông', slot: 'secondary', kind: 'pistol', price: 300, buySide: 'both',
     damage: 38, armorPen: 0.64, rangeMod: 0.85, penetration: 1, rpm: 400, automatic: false,
     mag: 13, reserve: 26, reloadTime: 2.2, drawTime: 0.6, speed: 6.0,
     spreadStand: 0.4, spreadCrouch: 0.33, spreadMove: 2.3, spreadAir: 6, spreadPerShot: 0.5,
     pattern: makePattern(13, 0.75, 0.5, 1.1), range: 120, killReward: 300, sound: 'pistol', soundRadius: 55,
   },
-  tacKe: {
-    id: 'tacKe', name: 'Tắc Kè', slot: 'secondary', kind: 'pistol', price: 500, buySide: 'both',
+  tec9: {
+    id: 'tec9', name: 'Ong Ruồi', slot: 'secondary', kind: 'pistol', price: 500, buySide: 'attack',
+    damage: 33, armorPen: 0.905, rangeMod: 0.83, penetration: 1, rpm: 500, automatic: false,
+    mag: 18, reserve: 90, reloadTime: 2.5, drawTime: 0.6, speed: 6.0,
+    spreadStand: 0.42, spreadCrouch: 0.35, spreadMove: 1.9, spreadAir: 6, spreadPerShot: 0.45,
+    pattern: makePattern(18, 0.6, 0.6, 1.5), range: 120, killReward: 300, sound: 'pistol', soundRadius: 55,
+  },
+  cz75: {
+    id: 'cz75', name: 'Tắc Kè', slot: 'secondary', kind: 'pistol', price: 500, buySide: 'both',
     damage: 31, armorPen: 0.776, rangeMod: 0.85, penetration: 1, rpm: 500, automatic: true,
     mag: 12, reserve: 12, reloadTime: 2.8, drawTime: 0.6, speed: 6.0,
     spreadStand: 0.6, spreadCrouch: 0.5, spreadMove: 2.5, spreadAir: 6, spreadPerShot: 0.32,
     pattern: makePattern(12, 0.6, 0.9, 0.4), range: 110, killReward: 300, sound: 'pistol', soundRadius: 55,
   },
-  boCap: {
-    id: 'boCap', name: 'Bọ Cạp', slot: 'secondary', kind: 'pistol', price: 400, buySide: 'attack',
+  dual_berettas: {
+    id: 'dual_berettas', name: 'Bọ Ngựa', slot: 'secondary', kind: 'pistol', price: 400, buySide: 'both',
     damage: 38, armorPen: 0.575, rangeMod: 0.79, penetration: 1, rpm: 500, automatic: false,
     mag: 30, reserve: 120, reloadTime: 3.8, drawTime: 0.6, speed: 6.0,
     spreadStand: 0.5, spreadCrouch: 0.42, spreadMove: 2.4, spreadAir: 6, spreadPerShot: 0.45,
     pattern: makePattern(30, 0.6, 0.7, 0.9), range: 110, killReward: 300, sound: 'pistol', soundRadius: 55,
   },
-  chuonChuon: {
-    id: 'chuonChuon', name: 'Chuồn Chuồn', slot: 'secondary', kind: 'pistol', price: 500, buySide: 'defend',
+  five_seven: {
+    id: 'five_seven', name: 'Chuồn Chuồn', slot: 'secondary', kind: 'pistol', price: 500, buySide: 'defend',
     damage: 32, armorPen: 0.912, rangeMod: 0.81, penetration: 1, rpm: 400, automatic: false,
     mag: 20, reserve: 100, reloadTime: 2.2, drawTime: 0.6, speed: 6.0,
     spreadStand: 0.38, spreadCrouch: 0.3, spreadMove: 2.1, spreadAir: 6, spreadPerShot: 0.42,
@@ -355,7 +383,7 @@ export const GRENADES: GrenadeId[] = ['luuNo', 'luuChop', 'luuKhoi', 'luuChay'];
 export const GRENADE_LIMIT: Record<GrenadeId, number> = { luuNo: 1, luuKhoi: 1, luuChop: 2, luuChay: 1 };
 export const GRENADE_MAX = 4;
 /** Súng lục mặc định theo phe. */
-export const DEFAULT_PISTOL = { attack: 'ongVoVe', defend: 'sonCa' } as const;
+export const DEFAULT_PISTOL = { attack: 'glock18', defend: 'usp_s' } as const;
 
 /** Giá theo phe (lựu cháy của phe Phòng thủ đắt hơn). */
 export function priceOf(id: WeaponId, side: 'attack' | 'defend'): number {

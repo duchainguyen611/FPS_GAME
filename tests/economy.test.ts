@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addMoney, checkBuy, costOf, ECON, lossBonus, roundIncome, type Buyer } from '../src/game/economy';
 
 const buyer = (o: Partial<Buyer> = {}): Buyer => ({
-  money: 16000, side: 'attack', armor: 0, helmet: false, kit: false, grenades: [], primaryId: null, secondaryId: 'ongVoVe', ...o,
+  money: 16000, side: 'attack', armor: 0, helmet: false, kit: false, grenades: [], primaryId: null, secondaryId: 'glock18', ...o,
 });
 
 describe('kinh tế', () => {
@@ -26,14 +26,14 @@ describe('kinh tế', () => {
 
 describe('mua đồ', () => {
   it('súng theo phe', () => {
-    expect(checkBuy('daiBang', buyer()).ok).toBe(true);
-    expect(checkBuy('kimUng', buyer()).ok).toBe(false);
-    expect(checkBuy('kimUng', buyer({ side: 'defend' })).ok).toBe(true);
+    expect(checkBuy('ak47', buyer()).ok).toBe(true);
+    expect(checkBuy('m4a4', buyer()).ok).toBe(false);
+    expect(checkBuy('m4a4', buyer({ side: 'defend' })).ok).toBe(true);
     expect(checkBuy('kit', buyer()).ok).toBe(false);
     expect(checkBuy('kit', buyer({ side: 'defend' })).ok).toBe(true);
   });
   it('không đủ tiền thì không mua được', () => {
-    const r = checkBuy('dieuHau', buyer({ money: 4700 }));
+    const r = checkBuy('awp', buyer({ money: 4700 }));
     expect(r.ok).toBe(false);
     expect(r.cost).toBe(4750);
   });

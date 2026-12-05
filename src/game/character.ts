@@ -7,7 +7,8 @@ import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type Slot, type Weap
 export type Team = 'blue' | 'orange';
 export type Side = 'attack' | 'defend';
 
-export const TEAM_NAME: Record<Team, string> = { blue: 'Đội Xanh', orange: 'Đội Cam' };
+/** Tên đội theo phe đang chơi: phe Tấn công luôn là kẻ trộm, phe Phòng thủ luôn là cảnh sát. */
+export const SIDE_NAME: Record<Side, string> = { attack: 'Kẻ trộm', defend: 'Cảnh sát' };
 
 /** Món mua trong vòng: còn trong thời gian mua thì bán lại / đổi được, hoàn tiền cho người trả. */
 export interface Purchase { id: string; cost: number; payer: Character; round: number }
