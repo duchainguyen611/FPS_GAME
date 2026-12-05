@@ -137,4 +137,19 @@ export const BANDIT = {
 };
 
 /** Tần số các lớp (Hz) (§2). */
+/** Người mang bom (phe Tấn công). */
+export const CARRIER = {
+  /** Phải yên (không thấy địch) bao lâu mới đặt bom, giây. */
+  quiet: 0.6,
+  /** Như trên khi đội đang hơn người. */
+  quietAhead: 0.35,
+  /** Hệ số tăng độ dễ rút lui của người mang bom (giữ bom sống quan trọng hơn đọ súng). */
+  retreatBias: 1.6,
+  /** Người mang bom đứng lùi sau điểm tập kết bao nhiêu mét. */
+  stagingBack: 6,
+  /** Đọ súng xa hơn tầm này (m) mà không có đồng đội trong escortRange thì người mang bom tránh mặt. */
+  avoidRange: 20,
+  escortRange: 12,
+};
+
 export const TICK = { team: 2, brain: 10 };

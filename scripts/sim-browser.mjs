@@ -26,11 +26,19 @@ try {
   const out = await page.evaluate(async (rounds) => {
     const g = window.__game;
     g.running = false;
-    // Người chơi thật được một bot điều khiển (đủ 5 đấu 5, cả hai đội đều là bot)
+    // Người chơi thật được một bot điều khiển (đủ 5 đấu 5, cả hai đội đều là bot).
+    // Chạy lại sau mỗi trận mới (startMatch tạo lại bot và não đội).
     const BotClass = g.bots[0].constructor;
-    g.playerControl = () => {};
-    g.player.isPlayer = false;
-    g.bots.push(new BotClass(g.player, g.settings.difficulty, g.brains[g.player.team]));
+    const log = [];
+    const at = () => `${g.match.round}|${g.match.roundElapsed.toFixed(1).padStart(5)}s`;
+    const setup = () => {
+      g.running = false;
+      g.playerControl = () => {};
+      g.player.isPlayer = false;
+      g.bots.push(new BotClass(g.player, g.settings.difficulty, g.brains[g.player.team]));
+      for (const t of ['blue', 'orange']) g.brains[t].onSay = (c, text) => log.push(`${at()} [${t}] ${c.name}: ${text}`);
+    };
+    setup();
     // Tỉ lệ trúng đầu tính theo phát trúng (không tính lựu / lửa)
     const hits = { all: 0, head: 0 };
     const ad = g.applyDamage.bind(g);
@@ -38,9 +46,6 @@ try {
       if (att !== vic && att.team !== vic.team && def.slot !== 'grenade') { hits.all++; if (group === 'head') hits.head++; }
       return ad(att, vic, def, base, pen, group, ...rest);
     };
-    const log = [];
-    const at = () => `${g.match.round}|${g.match.roundElapsed.toFixed(1).padStart(5)}s`;
-    for (const t of ['blue', 'orange']) g.brains[t].onSay = (c, text) => log.push(`${at()} [${t}] ${c.name}: ${text}`);
     const origKill = g.hud.kill.bind(g.hud);
     g.hud.kill = (k, v, w, head, ...rest) => { log.push(`${at()} KILL ${k?.name ?? '?'} → ${v.name} (${w}${head ? ', đầu' : ''})`); return origKill(k, v, w, head, ...rest); };
 
@@ -54,13 +59,43 @@ try {
     const acq = BotP.acquire;
     BotP.acquire = function (w, e) { acq.call(this, w, e); reacts.push(this.reactAt - w.time); };
 
+    // Vì sao vòng kết thúc mà chưa đặt bom
+    const why = { attackElim: 0, defendBeforeExec: 0, defendAfterExec: 0, carrierDied: 0, time: 0 };
+    let execAt = null, carrierDead = false, carrierNote = '';
+    const execTimes = [];
+    const killFn = g.kill.bind(g);
+    let carrierEarly = 0, carrierDeaths = 0; const carrierLog = []; const preExec = {}; const preExecDist = [];
+    g.kill = (att, vic, ...rest) => {
+      // Phe Tấn công chết trước khi ập khu: đang làm gì, ai bắn
+      const ab = attackBrain();
+      if (vic.team === ab.team && ab.executeAt === null && !g.match.bombPlanted && att && att !== vic) {
+        const vb = g.bots.find((x) => x.c === vic), kb = g.bots.find((x) => x.c === att);
+        const key = `${vb ? vb.state + (vb.atStaging ? '@tậpkết' : '') : '?'} ← ${kb ? kb.brain.assignments.get(att.id)?.kind + (kb.stage ? '/st' + kb.stage : '') : '?'}`;
+        preExec[key] = (preExec[key] ?? 0) + 1;
+        preExecDist.push(att.pos.distanceTo(vic.pos));
+      }
+      if (vic.hasBomb && !g.match.bombPlanted) {
+        carrierDead = true; carrierDeaths++;
+        // Người mang bom chết trong khi còn ≥ 3 đồng đội sống: không được bảo vệ (đi đầu / đi lẻ)
+        if (g.chars.filter((c) => c.alive && c.team === vic.team && c !== vic).length >= 3) carrierEarly++;
+        const b = g.bots.find((x) => x.c === vic);
+        const mates = g.chars.filter((c) => c.alive && c.team === vic.team && c !== vic).map((c) => c.pos.distanceTo(vic.pos));
+        const site = g.inBombsite(vic.pos.x, vic.pos.z);
+        carrierLog.push(`${g.match.round}|${g.match.roundElapsed.toFixed(0)}s ${b ? b.state + ' st' + b.stage : '?'}${site ? ' khu ' + site : ''} exec=${attackBrain().executeAt !== null} kẻ bắn ${att ? att.pos.distanceTo(vic.pos).toFixed(0) : '?'}m, đồng đội gần nhất ${mates.length ? Math.min(...mates).toFixed(0) : '-'}m, ${mates.filter((d) => d < 10).length} người <10m`);
+      }
+      return killFn(att, vic, ...rest);
+    };
+    const attackBrain = () => (g.brains.blue.side === 'attack' ? g.brains.blue : g.brains.orange);
     const ai = [];
     const results = [];
     const st = { moveSamples: 0, angleAims: 0, headshots: 0, kills: 0, plantedRounds: 0, plays: [] };
-    const start = g.match.round;
     let lastScore = '';
     let ticks = 0;
-    while (g.match.round < start + rounds && g.match.phase !== 'over' && ticks < 60 * 60 * 3 * rounds) {
+    let played = 0;
+    let endAt = 0;
+    while (played < rounds && ticks < 60 * 60 * 3 * rounds) {
+      if (g.match.phase === 'over') { g.startMatch(); setup(); lastScore = ''; }
+      if (g.match.phase === 'live' && execAt === null && attackBrain().executeAt !== null) { execAt = g.match.roundElapsed; execTimes.push(execAt); }
       if (g.match.phase === 'live' && g.match.roundElapsed < 1 / 30) st.plays.push(`${g.match.round}: ${g.brains.blue.side}=${g.brains.blue.play} / ${g.brains.orange.side}=${g.brains.orange.play}`);
       cur = 0;
       g.running = true;
@@ -68,12 +103,33 @@ try {
       g.running = false;
       ai.push(cur);
       ticks++;
+      if (g.match.phase === 'live') {
+        endAt = g.match.roundElapsed;
+        // Vị trí người mang bom lúc gần cuối vòng (để biết vì sao chưa đặt)
+        const car = g.bomb?.carrier ?? g.chars.find((c) => c.alive && c.hasBomb);
+        if (car) {
+          const b = g.bots.find((x) => x.c === car);
+          const site = g.inBombsite?.(car.pos.x, car.pos.z);
+          carrierNote = `mang bom: ${b ? b.state + '/' + (b.brain.assignments.get(car.id)?.kind ?? '?') + ' stage ' + b.stage : '?'}${site ? ' trong khu ' + site : ''}`;
+        } else if (g.bomb?.state === 'dropped') carrierNote = 'bom rơi';
+      }
       if (ticks % 30 === 0) for (const b of g.bots) if (b.c.alive && b.state === 'move') { st.moveSamples++; if (b.angleAim) st.angleAims++; }
       const sc = `${g.match.score.blue}-${g.match.score.orange}`;
       if (sc !== lastScore) {
         lastScore = sc;
         const r = g.match.lastRound;
-        if (r) { results.push(`Vòng ${g.match.round}: ${r.winnerSide === 'attack' ? 'Tấn công' : 'Phòng thủ'} thắng (${r.reason}), bom ${r.bombPlanted ? 'ĐÃ đặt' : 'chưa đặt'} — ${sc}`); if (r.bombPlanted) st.plantedRounds++; }
+        if (r && sc !== '0-0') {
+          played++;
+          results.push(`Vòng ${g.match.round}: ${r.winnerSide === 'attack' ? 'Tấn công' : 'Phòng thủ'} thắng (${r.reason}), bom ${r.bombPlanted ? 'ĐÃ đặt' : 'chưa đặt'}, ập khu ${execAt === null ? '—' : execAt.toFixed(0) + 's'}, hết vòng ${endAt.toFixed(0)}s${carrierDead ? ', người mang bom chết' : ''}${!r.bombPlanted && carrierNote ? ' [' + carrierNote + ']' : ''} — ${sc}`);
+          if (r.bombPlanted) st.plantedRounds++;
+          else if (r.reason === 'time') why.time++;
+          else if (r.winnerSide === 'attack') why.attackElim++;
+          else if (carrierDead) why.carrierDied++;
+          else if (execAt === null) why.defendBeforeExec++;
+          else why.defendAfterExec++;
+          if (r.winnerSide === 'attack') st.attackWins = (st.attackWins ?? 0) + 1;
+        }
+        execAt = null; carrierDead = false; carrierNote = '';
       }
       if (ticks % 600 === 0) await new Promise((r) => setTimeout(r, 0));
     }
@@ -81,10 +137,19 @@ try {
     ai.sort((a, b) => a - b);
     reacts.sort((a, b) => a - b);
     return {
-      log, results, plays: st.plays,
+      log, results, plays: st.plays, carrierLog, preExec, preExecDist: preExecDist.sort((a, b) => a - b).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 10)) === 0).map((x) => x.toFixed(0)),
       metrics: {
         rounds: results.length,
         plantRate: results.length ? st.plantedRounds / results.length : 0,
+        attackWinRate: results.length ? (st.attackWins ?? 0) / results.length : 0,
+        noPlantAttackElim: why.attackElim,
+        noPlantCarrierDied: why.carrierDied,
+        noPlantBeforeExec: why.defendBeforeExec,
+        noPlantAfterExec: why.defendAfterExec,
+        noPlantTime: why.time,
+        carrierDeaths: carrierDeaths,
+        carrierDiedEarly: carrierEarly,
+        meanExecuteAt: execTimes.length ? execTimes.reduce((a, b) => a + b, 0) / execTimes.length : 0,
         headshotHitRate: hits.all ? hits.head / hits.all : 0,
         headshotKillRate: st.kills ? st.headshots / st.kills : 0,
         meanReactionMs: reacts.length ? 1000 * reacts.reduce((s, x) => s + x, 0) / reacts.length : 0,
@@ -99,8 +164,10 @@ try {
   if (!quiet) console.log(out.log.join('\n'));
   console.log('\nLỐI CHƠI\n' + out.plays.join('\n'));
   console.log('\nKẾT QUẢ\n' + out.results.join('\n'));
+  console.log('\nNGƯỜI MANG BOM CHẾT\n' + out.carrierLog.join('\n'));
+  console.log('\nTẤN CÔNG CHẾT TRƯỚC KHI ẬP KHU (việc của nạn nhân ← vai của kẻ bắn)', out.preExec, '\n  khoảng cách (thập phân vị):', out.preExecDist.join(' '));
   console.log('\nCHỈ SỐ');
-  for (const [k, v] of Object.entries(out.metrics)) console.log(`  ${k.padEnd(16)} ${typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(3)) : v}`);
+  for (const [k, v] of Object.entries(out.metrics)) console.log(`  ${k.padEnd(20)} ${typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(3)) : v}`);
 } finally {
   console.log(`\nLỖI (${errors.length})${errors.length ? '\n' + [...new Set(errors)].slice(0, 10).join('\n') : ''}`);
   await browser.close();

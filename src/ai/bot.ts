@@ -4,7 +4,7 @@ import type { Character } from '../game/character';
 import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import type { P } from '../world/mapData';
-import { RETREAT, VISION } from './config';
+import { CARRIER, RETREAT, VISION } from './config';
 import { awarenessRate, sampleReaction } from './perception/awareness';
 import { hear } from './perception/hearing';
 import { seeEnemy, type SightResult } from './perception/vision';
@@ -306,9 +306,13 @@ export class Bot {
     this.jobs = [];
   }
 
+  /** Đang mang bom bên Tấn công: chơi phía sau, không đi đầu, không đuổi theo địch (bom quý hơn một mạng). */
+  private carrierStage: { from: P; at: P } | null = null;
+  get isCarrier() { return this.brain.side === 'attack' && this.c.hasBomb; }
+
   /** Đồng đội vừa ngã: lao tới chỗ kẻ bắn để đổi mạng. */
   trade(w: BotWorld, pos: Vector3): boolean {
-    if (this.state === 'engage' || this.c.action || this.jobs.length || this.fallingBack(w.time)) return false;
+    if (this.state === 'engage' || this.c.action || this.jobs.length || this.fallingBack(w.time) || this.isCarrier) return false;
     this.state = 'search';
     this.lastSeenPos.copy(pos);
     this.setPath(w, { x: pos.x, z: pos.z });
@@ -425,7 +429,7 @@ export class Bot {
         const lowHp = c.health < 35 && this.traits.aggression < 0.85;
         // Phòng thủ vừa lộ vị trí: phần lớn sẽ đổi chỗ thay vì đứng nguyên góc cũ
         if (this.brain.side === 'defend' && this.traits.patience < 0.8) { this.exposed = true; this.repositionAt = Math.min(this.repositionAt, t + rand(1.2, 2.8)); }
-        if (!lowHp && !this.fallingBack(t) && (this.traits.aggression > 0.35 || this.brain.side === 'attack')) {
+        if (!lowHp && !this.fallingBack(t) && !this.isCarrier && (this.traits.aggression > 0.35 || this.brain.side === 'attack')) {
           this.state = 'search';
           this.setPath(w, { x: this.lastSeenPos.x, z: this.lastSeenPos.z });
           // Chớp trước khi ló vào góc địch vừa khuất
@@ -456,7 +460,7 @@ export class Bot {
       const enemy = w.chars.find((ch) => ch.id === s.sourceId);
       if (enemy) this.brain.report(enemy, guess, t, 'heard');
       // Liều lĩnh + gần → chủ động đi tìm
-      if (s.kind === 'shot' && dist < 28 && this.traits.aggression > 0.55 && this.state !== 'search' && !this.fallingBack(t)) {
+      if (s.kind === 'shot' && dist < 28 && this.traits.aggression > 0.55 && this.state !== 'search' && !this.fallingBack(t) && !this.isCarrier) {
         this.state = 'search';
         this.lastSeenPos.copy(guess);
         this.setPath(w, { x: guess.x, z: guess.z });
@@ -719,11 +723,14 @@ export class Bot {
       return;
     }
     // Người mang bom đã tới khu: đặt bom khi yên
-    if (a.plant && c.hasBomb && this.stage >= 1) {
-      const site = w.inBombsite(c.pos.x, c.pos.z);
-      if (site) {
+    // (kể cả khi chưa tới điểm đặt định sẵn: đã đứng trong vùng đặt bom thì đặt luôn, đừng đi tiếp vào chỗ nguy hiểm)
+    const inSite = a.plant && c.hasBomb ? w.inBombsite(c.pos.x, c.pos.z) : null;
+    if (a.plant && c.hasBomb && (this.stage >= 1 || inSite)) {
+      if (inSite) {
         this.state = 'hold';
-        if ((t - this.quietSince > 1 || w.timeLeft < 15) && w.startAction(c, 'plant')) this.brain.say(c, 'Planting, cover me!');
+        // Yên ≥ 1 giây (đang hơn người thì 0,6 giây) mới đặt
+        const quiet = this.brain.advantage >= 1 ? CARRIER.quietAhead : CARRIER.quiet;
+        if ((t - this.quietSince > quiet || w.timeLeft < 15) && w.startAction(c, 'plant')) this.brain.say(c, 'Planting, cover me!');
         return;
       }
       // Lệch khỏi vùng đặt bom → đi thẳng vào tâm khu
@@ -758,7 +765,7 @@ export class Bot {
       this.sneak = !!a.lurk && w.roundElapsed < 70;
       // Tới điểm tập kết: chờ cả đội rồi mới ập vào
       if (a.wait && a.route.length && this.routeIdx >= a.route.length && !this.mayGo(w, a)) {
-        const st = a.route[a.route.length - 1];
+        const st = this.stagingPoint(a);
         this.atStaging = true;
         if (!this.reached(st, 2.5)) { this.state = 'move'; if (this.pathGoal !== st) this.setPath(w, st); return; }
         this.state = 'hold';
@@ -775,6 +782,10 @@ export class Bot {
       if (this.pathGoal !== wp) { this.setPath(w, wp); if (this.atStaging) this.holdLooks = []; }
       this.atStaging = false;
       this.state = 'move';
+      // Người mang bom đi sau: còn đồng đội đang tới ở phía sau mình thì đi chậm cho họ vượt lên
+      // (đã ập khu mà đội đang hơn người thì chạy thẳng vào đặt, không chờ)
+      const hurry = this.brain.goAt !== null && this.brain.advantage >= 1;
+      if (this.isCarrier && a.kind === 'attack' && !hurry && this.trailing(w, wp)) this.sneak = true;
       if (this.reached(wp, 2.2) || (this.path.length === 0 && t - this.lastRepath > 1)) {
         if (this.routeIdx < a.route.length) this.routeIdx++;
         else {
@@ -946,8 +957,11 @@ export class Bot {
     // Máu thấp đang đấu súng: chỉ đánh tiếp nếu địch cũng yếu (biết qua sát thương mình đã gây)
     const lowHp = this.state === 'engage' && !!tg && c.health < RETREAT.lowHp && (c.dmgGiven.get(tg.id)?.dmg ?? 0) < 50;
     // Lối giữ chắc (Thủ đã học): lùi sớm hơn; lối ra sớm: lì hơn
-    const bias = this.brain.cautious ? 1.15 : this.brain.aggro ? 0.85 : 1;
-    if (engagedClose || (R >= retreatThreshold(this.traits.aggression) * bias && !lowHp)) return;
+    const bias = (this.brain.cautious ? 1.15 : this.brain.aggro ? 0.85 : 1) * (this.isCarrier ? CARRIER.retreatBias : 1);
+    // Người mang bom đi một mình mà bị đọ súng tầm xa → tránh mặt, không đổi bom lấy một mạng
+    const exposedCarrier = this.isCarrier && this.state === 'engage' && !!tg && tg.pos.distanceTo(c.pos) > CARRIER.avoidRange
+      && !w.inBombsite(c.pos.x, c.pos.z) && !allies.some((u) => Math.hypot(u.x - c.pos.x, u.z - c.pos.z) < CARRIER.escortRange);
+    if (!exposedCarrier && (engagedClose || (R >= retreatThreshold(this.traits.aggression) * bias && !lowHp))) return;
     const goal = this.fallbackPoint(w, cx, cz);
     if (!goal) return;
     this.fallbacks++;
@@ -962,7 +976,7 @@ export class Bot {
     const k = Math.min(d * 0.6, 7) / d;
     const smoked = this.hasNade('luuKhoi') && this.queueThrow('luuKhoi', _tp.set(c.pos.x + dx * k, c.pos.y, c.pos.z + dz * k), t + 1.6, undefined, true);
     const n = enemies.length;
-    const msg = lowHp ? "I'm low, falling back!" : n >= 2 ? `Too many (${n})! ${smoked ? 'Smoking, ' : ''}falling back, need help!` : `Bad odds, ${smoked ? 'smoking and ' : ''}falling back!`;
+    const msg = exposedCarrier ? 'Bomb is under fire, backing off!' : lowHp ? "I'm low, falling back!" : n >= 2 ? `Too many (${n})! ${smoked ? 'Smoking, ' : ''}falling back, need help!` : `Bad odds, ${smoked ? 'smoking and ' : ''}falling back!`;
     this.brain.say(c, msg);
   }
 
@@ -1053,6 +1067,32 @@ export class Bot {
     const a = this.brain.assignments.get(c.id);
     const hurry = a?.kind === 'fetchBomb' || a?.kind === 'retake' || (this.brain.side === 'attack' && (this.brain.attackStyle === 'fast' || this.brain.goAt !== null)) || w.timeLeft < 35;
     if (this.angleAim?.slice && !hurry && this.traits.patience > 0.25) this.sneak = true;
+  }
+
+  /** Có đồng đội cùng đi (không phải người đánh lén) đang ở xa đích hơn mình ≥ 4 m và còn di chuyển. */
+  /** Điểm tập kết. Người mang bom đứng lùi về sau vài mét để đồng đội đỡ đạn trước. */
+  private stagingPoint(a: Assignment): P {
+    const r = a.route, last = r[r.length - 1];
+    if (!this.isCarrier || r.length < 2) return last;
+    if (this.carrierStage?.from === last) return this.carrierStage.at;
+    const prev = r[r.length - 2];
+    const d = Math.hypot(prev.x - last.x, prev.z - last.z);
+    const k = d > 0.1 ? Math.min(1, CARRIER.stagingBack / d) : 0;
+    const at = { x: last.x + (prev.x - last.x) * k, z: last.z + (prev.z - last.z) * k };
+    this.carrierStage = { from: last, at };
+    return at;
+  }
+
+  private trailing(w: BotWorld, wp: P): boolean {
+    const c = this.c;
+    const me = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
+    for (const m of w.chars) {
+      if (m === c || !m.alive || m.team !== c.team || m.hSpeed() < 1) continue;
+      const a = this.brain.assignments.get(m.id);
+      if (a?.lurk || a?.kind !== 'attack') continue;
+      if (Math.hypot(wp.x - m.pos.x, wp.z - m.pos.z) > me + 4 && m.pos.distanceTo(c.pos) < 30) return true;
+    }
+    return false;
   }
 
   /** Hướng nhìn về góc khuất ~7 m dọc đường đi từ at tới to (chỗ địch sẽ ló ra). */

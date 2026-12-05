@@ -14,7 +14,7 @@ Cả hai đội dùng chung một bộ AI. Bot đồng đội của người ch�
 | Nhận thức | `src/ai/perception/*` | Theo nhịp của bot | Tầm nhìn, phát hiện tích luỹ dần, phản xạ log-normal, nghe có sai số, trí nhớ đội |
 | Chiến thuật thuần | `src/ai/tactics/*` | Theo nhịp của bot | Lực lượng cục bộ R, P(thắng), an toàn lựu đạn, kiểm tra góc |
 | Bản đồ chiến thuật | `src/ai/world/tacticalMap.ts` | Tính một lần lúc bắt đầu trận | Góc nguy hiểm, thời gian chạy từ hai khu xuất phát |
-| Câu báo | `src/ai/team/callouts.ts` | Mỗi nhịp | Câu báo tiếng Việt có độ trễ và đếm số địch |
+| Câu báo | `src/ai/team/callouts.ts` | Mỗi nhịp | Câu báo tiếng Anh có độ trễ và đếm số địch |
 | Học | `src/ai/learning.ts` | Cuối vòng | Thompson sampling chọn lối chơi, điểm giữ, góc hay chết; lưu localStorage |
 | Hằng số | `src/ai/config.ts` | — | Toàn bộ hằng số tinh chỉnh của AI |
 | Ném lựu | `src/ai/utility.ts` | Khi cần | Giải bài toán ném, kiểm tra bằng mô phỏng vật lý thật (`simulateGrenade`) |
@@ -41,7 +41,7 @@ Bot chỉ đọc thế giới qua giao diện `BotWorld` (`src/ai/types.ts`).
 | --- | --- | --- |
 | §3.1 Tầm nhìn, phát hiện dần, lóa | ✅ | Bị lóa thì bắn mù về vị trí thấy lần cuối (bot có tính liều lĩnh) |
 | §3.2 Âm thanh | ✅ | Thêm các loại âm thanh nạp đạn, đặt bom, gỡ bom, rút chốt, tiếp đất, lựu đạn |
-| §3.3 Trí nhớ, độ tin cậy, câu báo có độ trễ | ✅ | "2 đứa vào A · Chợ!", "Tao bị bắn ở…", "Hạ 1, còn 1 thằng yếu máu ở…", "Bom ở A!" |
+| §3.3 Trí nhớ, độ tin cậy, câu báo có độ trễ | ✅ | "Two pushing A site!", "Taking fire, Alley!", "Got one, last one is weak, Park!" |
 | §3.3 Rải số địch chưa rõ vị trí theo xác suất | ❌ | |
 | §4.1 NavMesh 1 m, A*, làm mượt đường | ✅ | Đã có từ trước (`world/nav.ts`). Chưa có chi phí động theo mức nguy hiểm |
 | §4.2 Vùng, cửa ải, thời gian tới vùng | 🟡 | Có bảng thời gian chạy từ hai khu xuất phát tới mọi ô. Chưa có đồ thị vùng và cửa ải |
@@ -69,7 +69,7 @@ Bot chỉ đọc thế giới qua giao diện `BotWorld` (`src/ai/types.ts`).
 
 ## 4. Đo bằng mô phỏng
 
-Chạy `npm run sim -- 24 --quiet`: hai đội toàn bot đấu 5 chọi 5, độ khó Thường, trên logic game thật.
+Chạy `npm run sim -- 160 --quiet`: hai đội toàn bot đấu 5 chọi 5, độ khó Thường, trên logic game thật.
 
 | Chỉ số | Kết quả | Mục tiêu trong spec |
 | --- | --- | --- |
@@ -77,14 +77,14 @@ Chạy `npm run sim -- 24 --quiet`: hai đội toàn bot đấu 5 chọi 5, đ�
 | Tỉ lệ trúng đầu (tính theo phát trúng) | 24–32% | 15–35% ✅ |
 | Thời gian AI mỗi nhịp, trung bình | ≈ 0,06–0,09 ms | ≤ 2 ms ✅ |
 | Thời gian AI mỗi nhịp, p99 | ≈ 0,7 ms | ≤ 5 ms ✅ |
-| Tỉ lệ vòng đặt được bom | 16–32% | ≥ 45% ❌ chưa đạt |
-| Tỉ lệ thắng của phe Tấn công | ≈ 50–60% | (cân bằng) |
+| Tỉ lệ vòng đặt được bom | 39% (160 vòng; các lượt 80 vòng dao động 35–43%). Trước khi tinh chỉnh: 16–32% | ≥ 45% ❌ chưa đạt |
+| Tỉ lệ thắng của phe Tấn công | 53% (160 vòng) | (cân bằng) |
 
 Có vài nhịp đơn lẻ mất 50–450 ms. Các nhịp này nằm trong `updateFire` → `Game.tryFire`, tức phần game xử lý phát bắn, hạ gục, hiệu ứng và âm thanh. Phần quyết định của AI không gây ra. Cần xem riêng phía game.
 
 ## 5. Bước tiếp theo đề xuất
 
-1. Tinh chỉnh để tăng tỉ lệ đặt bom: thêm kiểu rải quân lấy thông tin như `Default` trong spec, bớt đi săn sau khi thắng đợt giao tranh đầu, dùng `npm run sim` để so sánh trước và sau.
+1. Tăng tiếp tỉ lệ đặt bom. Mô phỏng 160 vòng cho thấy vòng không đặt được bom chủ yếu do người mang bom chết rồi phe Thủ thắng (58 vòng), sau đó là phe Công hạ hết địch trước khi kịp đặt (35 vòng). Hướng tiếp: đồng đội nhặt bom rơi an toàn hơn, thêm kiểu rải quân `Default`. Mỗi lần so sánh cần ≥ 160 vòng vì kết quả dao động mạnh.
 2. Tách hành vi thành từng file có `score()` và `run()` theo §7, kèm lớp gỡ lỗi F3 / F4 / F5.
 3. Chuyển sang `SeededRandom`, tách `game.ts` ra khỏi phần vẽ để có `runSim.ts` thuần Node, rồi tinh chỉnh `config.ts` bằng CEM.
 4. Viết `LineupDB` và `genLineups` để có điểm ném sinh sẵn, sau đó học điểm ném.
