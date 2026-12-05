@@ -49,7 +49,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "Điểm Nóng",
-      "artifactName": "DiemNong-Launcher-Setup.${ext}"
+      "artifactName": "DiemNong-Launcher-Setup.${ext}",
+      "deleteAppDataOnUninstall": true,
+      "include": "launcher/installer.nsh",
+      "uninstallDisplayName": "Điểm Nóng"
     },
     "publish": {
       "provider": "generic",
