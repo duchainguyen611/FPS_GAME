@@ -287,13 +287,7 @@ export class TeamBrain {
         }
         this.assignments.set(b.c.id, a);
       });
-      // Người chơi cùng phe Thủ: một bot đi theo đứng canh cùng (che sườn, che lưng)
-      if (player && player.alive && player.team === this.team && Math.random() < 0.6) {
-        const g = [...bots].filter((b) => b.role !== 'sniper' && !this.assignments.get(b.c.id)?.early)
-          .sort((a, b) => (b.role === 'support' ? 1 : 0) - (a.role === 'support' ? 1 : 0))[0];
-        const a = g && this.assignments.get(g.c.id);
-        if (a) { a.guardPlayer = true; this.say(g.c, "I'm with you, covering your flank!"); }
-      }
+      // Không tự cử bot đi kèm người chơi đầu vòng; muốn có người đi cùng thì gọi bằng bản đồ lớn (giữ M).
       for (const b of bots) { const a = this.assignments.get(b.c.id); if (a?.early) this.say(b.c, `Going for an early pick at ${this.placeName(a.early.x, a.early.z)}.`); }
     }
   }
@@ -805,9 +799,8 @@ export class TeamBrain {
           // Đổi theo người chơi: ghi điểm cho lối thật sự đã đánh
           this.attackStyle = this.attackStyle === 'fake' ? 'default' : this.attackStyle;
           this.play = `${site}-${this.attackStyle}`;
-          // 1–2 đồng đội gần nhất đi theo yểm trợ
-          const near = [...alive].filter((b) => !b.c.hasBomb).sort((a, b) => a.c.pos.distanceTo(player.pos) - b.c.pos.distanceTo(player.pos)).slice(0, 2).map((b) => b.c.id);
-          this.assignAttack(alive, player, near);
+          // Cả đội đánh cùng khu với người chơi, nhưng không bot nào đi bám theo (gọi bằng bản đồ lớn nếu cần)
+          this.assignAttack(alive, player, []);
         }
       }
       // Bom rơi → người gần nhất đi nhặt
