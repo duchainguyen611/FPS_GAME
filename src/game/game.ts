@@ -21,7 +21,7 @@ import { NavGrid } from '../world/nav';
 import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
 import { hasCharacterModels } from './assets';
 import { CharacterModel } from './characterModel';
-import { GlbCharacterModel } from './glbCharacter';
+import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
 import { appearanceOf } from './appearance';
 import { computeDamage, type HitGroup } from './damage';
 import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
@@ -187,7 +187,7 @@ export class Game implements BotWorld {
 
     // Ánh nắng chiều vàng ấm
     this.scene.background = new THREE.Color(0xf3d6a6);
-    this.scene.fog = new THREE.Fog(0xf0d3a8, 70, 220);
+    this.scene.fog = new THREE.Fog(0xf0d3a8, 95, 280);
     this.scene.add(new THREE.HemisphereLight(0xfff0d6, 0x6b5a44, 0.8));
     this.sun = new THREE.DirectionalLight(0xffe8c8, 1.4);
     this.sun.position.set(-50, 70, 35);
@@ -658,7 +658,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
   }
 
   /**
-   * Độ phân giải động: FPS tụt dưới ~50 liên tục 1 giây → giảm độ phân giải 10% (thấp nhất 60%).
+   * Độ phân giải động: FPS tụt dưới ~50 liên tục 1 giây → giảm độ phân giải 10% (thấp nhất 75%: thấp hơn thì địch ở xa nhòe).
    * Mượt ổn định (≥ ~57 FPS) 5 giây → tăng lại 5%. Vừa phải giảm thì 20 giây sau mới thử tăng.
    */
   private adaptResolution(rawDt: number, now: number) {
@@ -668,8 +668,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     this.slowFor = this.frameEma > 20 ? this.slowFor + rawDt : 0;
     this.fastFor = this.frameEma < 17.6 ? this.fastFor + rawDt : 0;
     let next = this.resScale;
-    if (this.slowFor > 1 && this.resScale > 0.6) {
-      next = Math.max(0.6, this.resScale - 0.1);
+    if (this.slowFor > 1 && this.resScale > 0.75) {
+      next = Math.max(0.75, this.resScale - 0.1);
       this.upBlockedUntil = now + 20000;
     } else if (this.fastFor > 5 && this.resScale < 1 && now > this.upBlockedUntil) {
       next = Math.min(1, this.resScale + 0.05);
@@ -1089,6 +1089,31 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
    * Z: ping chỗ đang nhìn. Có địch gần tâm ngắm (nhìn thấy được) thì báo địch,
    * không thì đánh dấu vị trí. Kèm giọng tiếng Anh và đồng đội AI đáp lại.
    */
+  /**
+   * Địch mà tâm ngắm đang chỉ vào hoặc ở sát bên (trong khoảng bằng nửa bề ngang người + 1,5°), thật sự nhìn thấy:
+   * không bị tường che, không bị khói che. Chỉ dùng để vẽ viền đỏ, không lộ thông tin gì thêm.
+   */
+  private aimTarget(view: Character): Character | null {
+    view.eye(_eye);
+    dirFromAngles(view.yaw, view.pitch, _dir);
+    let best: Character | null = null, bestScore = 1;
+    for (const c of this.chars) {
+      if (!c.alive || c.team === view.team) continue;
+      for (const h of [0.45, 0.95, 1.35, 1.62]) {
+        _v.set(c.pos.x, c.pos.y + h, c.pos.z).sub(_eye);
+        const d = _v.length();
+        if (d > 120 || d < 0.5) continue;
+        const ang = Math.acos(Math.min(1, _v.dot(_dir) / d));
+        const score = ang / (Math.atan(0.3 / d) + 1.5 * DEG);
+        if (score >= bestScore) continue;
+        _w.set(c.pos.x, c.pos.y + h, c.pos.z);
+        if (!lineOfSight(this.boxes, _eye, _w) || this.grenades.smokeBlocks(_eye, _w, this.time)) continue;
+        bestScore = score; best = c;
+      }
+    }
+    return best;
+  }
+
   private playerPing() {
     const p = this.player;
     const now = performance.now();
@@ -1907,11 +1932,14 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.camera.updateMatrixWorld();
       this.vmCamera.quaternion.identity();
 
-      // Nhân vật
+      // Nhân vật (địch đang dưới tâm ngắm có viền đỏ mảnh)
+      const aimed = view.alive && !this.mapOpen ? this.aimTarget(view) : null;
+      setOutlineScale(this.camera.fov, this.renderer.domElement.clientHeight || window.innerHeight);
       for (const c of this.chars) {
         const m = this.models.get(c.id)!;
         if (c === view && c.alive) { m.root.visible = false; continue; }
         if (c.isPlayer && c.alive) { m.root.visible = false; continue; }
+        if ('setOutline' in m) m.setOutline(c === aimed);
         m.update(c, alpha, dt, this.time);
       }
       // Tay súng

@@ -44,6 +44,57 @@ const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 const FADE = 0.15;
 
 /**
+ * Viền đỏ mảnh quanh địch đang nằm dưới tâm ngắm (kiểu Valorant): vỏ ngoài (mặt sau) phồng ra theo pháp tuyến
+ * làm mượt, dày khoảng OUTLINE_PX điểm ảnh ở mọi khoảng cách. Vẽ có kiểm tra độ sâu như vật thường nên bị tường che
+ * (không nhìn xuyên tường).
+ */
+export const OUTLINE = { color: 0xff2020, px: 1.6 };
+const outlineK = { value: 0.002 };
+/** Gọi mỗi khung hình: độ dày (m) trên mỗi mét khoảng cách để viền giữ đúng số điểm ảnh. */
+export function setOutlineScale(fovDeg: number, viewportHeightPx: number) {
+  outlineK.value = (2 * Math.tan((fovDeg * Math.PI) / 360) / Math.max(1, viewportHeightPx)) * OUTLINE.px;
+}
+let outlineMat: THREE.MeshBasicMaterial | null = null;
+function outlineMaterial() {
+  if (outlineMat) return outlineMat;
+  const m = new THREE.MeshBasicMaterial({ color: OUTLINE.color, side: THREE.BackSide, fog: false, toneMapped: false });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.outlineK = outlineK;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 outlineNormal;\nuniform float outlineK;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 olMv = modelViewMatrix * vec4(position, 1.0);
+        transformed += normalize(outlineNormal) * max(0.008, -olMv.z * outlineK);`);
+  };
+  m.customProgramCacheKey = () => 'enemyOutline';
+  return (outlineMat = m);
+}
+/** Pháp tuyến làm mượt theo vị trí đỉnh (các mặt hộp chung góc → vỏ phồng ra liền, không nứt ở cạnh). */
+const smoothDone = new WeakSet<THREE.BufferGeometry>();
+function addOutlineNormals(g: THREE.BufferGeometry) {
+  if (smoothDone.has(g)) return;
+  smoothDone.add(g);
+  const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
+  if (!pos || !nor) return;
+  const key = (i: number) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+  const sum = new Map<string, THREE.Vector3>();
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    let v = sum.get(k);
+    if (!v) sum.set(k, (v = new THREE.Vector3()));
+    v.x += nor.getX(i); v.y += nor.getY(i); v.z += nor.getZ(i);
+  }
+  const out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = sum.get(key(i))!;
+    if (v.lengthSq() < 1e-8) v.set(nor.getX(i), nor.getY(i), nor.getZ(i));
+    v.normalize();
+    out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z;
+  }
+  g.setAttribute('outlineNormal', new THREE.BufferAttribute(out, 3));
+}
+
+/**
  * Nhân vật .glb: cảnh sát (Phòng thủ) hoặc ăn trộm (Tấn công), mỗi người một trong 5 bộ đồ của phe.
  * Hoạt ảnh lấy từ tp_animations.glb theo kiểu cầm của vũ khí (đứng / đi / chạy / ngồi / nhảy / bắn /
  * nạp đạn / chém / ném / chết / đặt bom). Súng gắn vào xương WeaponSocket (súng đôi: thêm WeaponSocket_L).
@@ -70,6 +121,16 @@ export class GlbCharacterModel {
   private leftShot = false;
   private lastShot = -10;
 
+  private outlines: THREE.SkinnedMesh[] = [];
+  private outlined = false;
+
+  /** Bật / tắt viền đỏ quanh nhân vật (địch đang dưới tâm ngắm). */
+  setOutline(on: boolean) {
+    if (on === this.outlined) return;
+    this.outlined = on;
+    for (const h of this.outlines) h.visible = on;
+  }
+
   /** `variant`: chọn bộ đồ (thường là id nhân vật, để mỗi người một kiểu và giữ nguyên cả trận). */
   constructor(private variant: number) {}
 
@@ -82,6 +143,19 @@ export class GlbCharacterModel {
     // Mô hình quay mặt về +Z, nhân vật trong game nhìn về −Z khi yaw = 0 → xoay nửa vòng
     m.scene.rotation.y = Math.PI;
     this.body = m.scene;
+    this.outlines = [];
+    const skinned: THREE.SkinnedMesh[] = [];
+    m.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
+    for (const sm of skinned) {
+      addOutlineNormals(sm.geometry);
+      const hull = new THREE.SkinnedMesh(sm.geometry, outlineMaterial());
+      hull.bind(sm.skeleton, sm.bindMatrix);
+      hull.castShadow = hull.receiveShadow = false;
+      hull.frustumCulled = false;
+      hull.visible = this.outlined;
+      sm.parent?.add(hull);
+      this.outlines.push(hull);
+    }
     this.root.add(m.scene);
     this.mixer = new THREE.AnimationMixer(m.scene);
     this.clips = clipsOf(m.animations);
