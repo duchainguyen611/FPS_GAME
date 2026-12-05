@@ -5,18 +5,50 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/make-manifest.mjs",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "launcher": "electron .",
+    "launcher:build": "electron-builder --win"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "description": "Điểm Nóng — game bắn súng góc nhìn thứ nhất 5v5",
+  "author": "duchainguyen611",
+  "main": "launcher/main.cjs",
+  "build": {
+    "appId": "com.diemnong.launcher",
+    "productName": "Diem Nong",
+    "artifactName": "DiemNong-Launcher.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "launcher/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "icon": "launcher/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Điểm Nóng",
+      "artifactName": "DiemNong-Launcher-Setup.${ext}"
+    }
   }
 }

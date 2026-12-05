@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+  <title>Điểm Nóng — Launcher</title>
+  <link rel="stylesheet" href="launcher.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><img src="icon.png" alt="" /><span>Điểm Nóng</span></div>
+    <div class="winbtns">
+      <button id="btn-min" title="Thu nhỏ" aria-label="Thu nhỏ"><svg viewBox="0 0 10 10"><path d="M1 5h8" /></svg></button>
+      <button id="btn-close" class="close" title="Đóng" aria-label="Đóng"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="scope" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <p class="kicker">Bắn súng chiến thuật 5 đấu 5</p>
+      <h1>ĐIỂM NÓNG</h1>
+      <p class="tagline">Đặt bom, gỡ bom trên phố chợ Việt Nam. Đấu cùng và đấu với 9 bot AI.</p>
+      <ul class="facts">
+        <li><b>5v5</b><span>Đặt / gỡ bom</span></li>
+        <li><b>9</b><span>Bot AI</span></li>
+        <li><b>Offline</b><span>Chơi không cần mạng</span></li>
+      </ul>
+    </section>
+
+    <aside class="news">
+      <h2>Có gì mới</h2>
+      <p class="build" id="build-line">—</p>
+      <ul id="notes"><li class="muted">Đang tải…</li></ul>
+    </aside>
+  </main>
+
+  <footer class="bar">
+    <div class="status">
+      <p id="status-text">Đang kiểm tra bản cập nhật…</p>
+      <div class="progress" id="progress"><i id="progress-fill"></i></div>
+      <p class="sub" id="status-sub">&nbsp;</p>
+    </div>
+    <div class="actions">
+      <button id="btn-retry" class="ghost hidden">Thử lại</button>
+      <button id="btn-play" class="play" disabled>CHƠI</button>
+    </div>
+  </footer>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

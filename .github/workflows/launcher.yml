@@ -1,0 +1,48 @@
+# Đóng gói launcher cho Windows (bộ cài + bản zip) và đăng lên Releases của repo.
+# Trang tải về trên GitHub Pages trỏ nút "Tải launcher" tới bản mới nhất ở đây.
+# Tự chạy khi đẩy lên main có sửa thư mục launcher/ (cập nhật game thì không cần đóng gói lại),
+# hoặc bấm tay trong tab Actions → "Đóng gói launcher" → Run workflow.
+name: Đóng gói launcher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/launcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launcher
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --win nsis zip --publish never
+      - id: ver
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # Tên file cố định (không kèm số bản) để link .../releases/latest/download/<tên> luôn trỏ đúng bản mới nhất.
+      # Cùng số bản thì ghi đè file của bản đó; tăng "version" trong package.json để tạo bản launcher mới.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-v${{ steps.ver.outputs.version }}
+          name: Launcher ${{ steps.ver.outputs.version }}
+          make_latest: true
+          body: |
+            Tải **DiemNong-Launcher-Setup.exe** để cài, hoặc **DiemNong-Launcher.zip** để giải nén rồi chạy `Diem Nong.exe`.
+            Launcher tự tải và cập nhật game mỗi lần mở.
+          files: |
+            release/DiemNong-Launcher-Setup.exe
+            release/DiemNong-Launcher.zip

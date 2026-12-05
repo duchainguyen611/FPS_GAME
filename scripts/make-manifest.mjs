@@ -1,0 +1,39 @@
+// Sau `vite build`: ghi dist/manifest.json — danh sách file của bản game + mã băm, để launcher
+// biết đã có bản mới chưa và chỉ tải lại những file thay đổi.
+import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+const DIST = 'dist';
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+
+function walk(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+const git = (cmd) => { try { return execSync(`git ${cmd}`, { encoding: 'utf8' }).trim(); } catch { return ''; } };
+
+const files = walk(DIST)
+  .map((p) => relative(DIST, p).split(sep).join('/'))
+  // Chỉ những gì game cần: trang play/ và assets/ (bỏ trang tải về, ảnh của nó, manifest)
+  .filter((p) => p.startsWith('play/') || p.startsWith('assets/'))
+  .sort()
+  .map((path) => {
+    const buf = readFileSync(join(DIST, path));
+    return { path, size: buf.length, sha256: createHash('sha256').update(buf).digest('hex') };
+  });
+
+// Mã bản dựng: đổi mỗi khi nội dung game đổi (băm của toàn bộ danh sách file)
+const build = createHash('sha256').update(files.map((f) => `${f.path}:${f.sha256}`).join('\n')).digest('hex').slice(0, 12);
+const commit = (process.env.GITHUB_SHA || git('rev-parse HEAD')).slice(0, 7);
+const notes = git('log -8 --format=%s').split('\n').filter(Boolean);
+
+const ENTRY = 'play/index.html';
+if (!files.some((f) => f.path === ENTRY)) throw new Error(`Thiếu ${ENTRY} trong dist/`);
+const manifest = { name: 'Điểm Nóng', version: pkg.version, build, commit, entry: ENTRY, date: new Date().toISOString(), notes, files };
+writeFileSync(join(DIST, 'manifest.json'), JSON.stringify(manifest, null, 2));
+console.log(`manifest.json: bản ${pkg.version} (${build}), ${files.length} file`);

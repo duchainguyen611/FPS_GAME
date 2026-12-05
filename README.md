@@ -8,11 +8,21 @@ Game FPS chiến thuật 5v5 chạy trên trình duyệt (Three.js + TypeScript)
 
 ```bash
 npm install
-npm run dev      # mở http://localhost:5173
+npm run dev      # mở http://localhost:5173 (trang tải về) · /play/ (game)
 npm test         # kiểm thử luật trận, bom, kinh tế, sát thương, bản đồ, đường ném lựu
 npm run build    # đóng gói vào dist/ (≈190 KB sau nén)
 npm run preview  # chạy thử bản đóng gói
 ```
+
+## Trang tải về + launcher
+
+Khi đẩy code lên nhánh `main`, GitHub Pages (`https://duchainguyen611.github.io/FPS_GAME/`) có:
+
+- `/`: trang giới thiệu, nút **Tải launcher cho Windows** trỏ tới bản launcher mới nhất trong mục Releases.
+- `/play/`: game chạy trên trình duyệt.
+- `/manifest.json`: danh sách file + mã băm của bản game. Launcher đọc file này mỗi lần mở, chỉ tải những file đã đổi rồi chạy game trên máy (mất mạng vẫn chơi được).
+
+Cập nhật game: chỉ cần đẩy lên `main`. Launcher (thư mục [launcher/](launcher/)) được workflow [launcher.yml](.github/workflows/launcher.yml) đóng gói trên máy Windows của GitHub mỗi khi thư mục đó thay đổi (hoặc bấm tay trong tab Actions); muốn tạo bản launcher mới riêng thì tăng `version` trong `package.json`. Đóng gói trên máy: `npm run launcher:build` (ra `release/`).
 
 ## Xuất bản lên web
 
