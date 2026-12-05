@@ -1378,7 +1378,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const speed = 4 + 15 * c.throwStrength;
     const vel = _v.copy(_dir).multiplyScalar(speed).addScaledVector(c.vel, 0.9);
     this.grenades.throw(c, type, _eye.clone().addScaledVector(_dir, 0.35), vel);
-    if (c.isPlayer) { this.viewmodel.throwGrenade(type); this.audio.whoosh(); }
+    if (c.isPlayer || this.isSpectating(c)) { this.viewmodel.throwGrenade(type); this.audio.whoosh(); }
     this.audio.click(c.isPlayer ? null : c.pos, 600);
     this.sounds.push({ pos: c.pos.clone(), radius: 12, team: c.team, sourceId: c.id, time: this.time, kind: 'step' });
     c.lastShotTime = this.time;
@@ -1532,10 +1532,11 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     // Hình ảnh + âm thanh
     const model = this.models.get(c.id)!;
     const muzzle = new THREE.Vector3();
-    if (c.isPlayer) {
+    if (c.isPlayer || this.isSpectating(c)) {
+      // Góc nhìn thứ nhất (của mình hoặc bot đang được xem): lửa nòng + giật trên tay súng
       this.viewmodel.onShot();
       muzzle.copy(this.camera.position).add(new THREE.Vector3(0.2, -0.2, -0.6).applyQuaternion(this.camera.quaternion));
-      if (Math.random() < 0.35) this.effects.tracer(muzzle, end);
+      if (!c.isPlayer || Math.random() < 0.35) this.effects.tracer(muzzle, end);
       this.audio.shot(def.sound, null);
     } else {
       model.muzzleWorld(muzzle);
@@ -1597,7 +1598,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     if (!heavy) {
       c.nextFire = t + 60 / c.weapon.def.rpm;
       c.lastShotTime = t;
-      if (c.isPlayer) this.viewmodel.knifeSwing(false);
+      if (c.isPlayer || this.isSpectating(c)) this.viewmodel.knifeSwing(false);
     }
     this.audio.shot('knife', c.isPlayer ? null : c.pos);
     dirFromAngles(c.yaw, c.pitch, _dir);
