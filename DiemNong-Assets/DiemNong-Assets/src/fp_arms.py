@@ -29,8 +29,11 @@ FP_HOLD = {
     'Pistol': dict(t=np.array([0.12, -0.16, -0.45]), r=FLIP),
 }
 
-def build_mesh(t):
+def build_mesh(t, fist=None):
+    """fist=(knuckle_deg, tip_deg): fingers curled into a closed grip around a handle lying across the palm
+    (hand-local X axis, centre FIST_HOLE) with the thumb wrapped over on the palm side."""
     b = Builder(); J = RIG.index
+    k1, k2 = fist if fist is not None else (35, 60)
     def part(bone, c, s, col, mat='cloth', M=None):
         o = RIG.rest_world(bone)
         b.box(tuple(np.add(c, o)), s, col, mat=mat, joint=J[bone], M=M)
@@ -50,17 +53,35 @@ def build_mesh(t):
         for k in range(4):
             x = -0.03 + k*0.02
             L = 0.045 - abs(k - 1.5)*0.006
-            knuckle = mat4((0, -0.088, 0)) @ mat4((0, 0, 0), quat_axis([1, 0, 0], 35))
+            knuckle = mat4((0, -0.088, 0)) @ mat4((0, 0, 0), quat_axis([1, 0, 0], k1))
             b.box((x, -L/2 + 0.006, 0.0), (0.018, L, 0.02), t['gloves'], mat='gear', joint=J[f'Hand_{side}'],
                   M=mat4(o) @ knuckle)
-            tipM = mat4(o) @ knuckle @ mat4((0, -L + 0.01, 0)) @ mat4((0, 0, 0), quat_axis([1, 0, 0], 60))
+            tipM = mat4(o) @ knuckle @ mat4((0, -L + 0.01, 0)) @ mat4((0, 0, 0), quat_axis([1, 0, 0], k2))
             b.box((x, -0.016, 0.0), (0.017, 0.034, 0.019), shade(t['gloves'], 1.15), mat='gear', joint=J[f'Hand_{side}'],
                   M=tipM)
-        b.box((0.0, -0.035, 0.042), (0.024, 0.06, 0.024), t['gloves'], mat='gear', joint=J[f'Hand_{side}'],
-              M=mat4(o) @ mat4((sx*0.035, 0, 0), quat_axis([0, 0, 1], sx*20)))
+        if fist is None:
+            b.box((0.0, -0.035, 0.042), (0.024, 0.06, 0.024), t['gloves'], mat='gear', joint=J[f'Hand_{side}'],
+                  M=mat4(o) @ mat4((sx*0.035, 0, 0), quat_axis([0, 0, 1], sx*20)))
+        else:
+            # thenar pad at the thumb side of the palm, thumb runs forward over the handle (palm side, -Z)
+            b.box((sx*0.03, -0.03, -0.012), (0.03, 0.05, 0.03), t['gloves'], mat='gear', joint=J[f'Hand_{side}'], M=mat4(o))
+            th = mat4(o) @ mat4((sx*0.04, -0.05, -0.03)) @ mat4((0, 0, 0), quat_axis([1, 0, 0], 40)) @ mat4((0, 0, 0), quat_axis([0, 0, 1], -sx*25))
+            b.box((0, -0.025, 0), (0.022, 0.05, 0.022), t['gloves'], mat='gear', joint=J[f'Hand_{side}'], M=th)
         part(f'Hand_{side}', (0, -0.03, -0.021), (0.07, 0.04, 0.004), shade(t['gloves'], 0.75), mat='gear')  # knuckle pad
         part(f'UpperArm_{side}', (sx*0.056, -0.09, 0), (0.008, 0.06, 0.06), t['hatc'])               # team patch
     return b
+
+FIST_HOLE = np.array([0.0, -0.08, -0.04])     # handle centre inside a closed fist, hand-local
+
+def grip_hand(wp, wq, thumb_dir, front_dir, centre, hole=FIST_HOLE, left=False):
+    """wrist position + rotation so the handle (weapon-local axis thumb_dir, pointing out of the thumb side of the
+    fist) lies across the palm with the fingers wrapping toward front_dir (weapon-local), handle point centre at hole."""
+    X = quat_rot(wq, np.asarray(thumb_dir, float)); X /= np.linalg.norm(X)
+    if left: X = -X
+    f = quat_rot(wq, np.asarray(front_dir, float)); f = f - np.dot(f, X)*X; f /= np.linalg.norm(f)
+    Y = -f; Z = np.cross(X, Y)
+    q = quat_from_basis(X, Y, Z)
+    return wp + quat_rot(wq, np.asarray(centre, float)) - quat_rot(q, hole), q
 
 def pose_for(weapon_t, weapon_r, hold, left=None, right=None):
     pose = {'WeaponSocket': {'t': np.asarray(weapon_t, float), 'r': weapon_r}}

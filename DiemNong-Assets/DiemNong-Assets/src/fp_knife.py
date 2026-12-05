@@ -5,34 +5,32 @@ import numpy as np
 from glb import *
 from rig import two_bone, bake
 from character import TEAMS, track, ease, lerp
-from fp_arms import RIG, BONES, FLIP, build_mesh, frames
+from fp_arms import RIG, BONES, FLIP, build_mesh, frames, grip_hand
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..') + '/fp_arms'
 FPS = 30
 
 # knife pose (camera space): handle in the right hand, blade forward and a bit up, edge down
-BASE_T = np.array([0.17, -0.2, -0.4])
+BASE_T = np.array([0.165, -0.18, -0.4])
 BASE_E = (18, 22, -35)      # knife tilted up, toward screen centre, flat of blade turned to the camera
 def KR(pitch=0, yaw=0, roll=0):
     return quat_mul(quat_euler(x=pitch + BASE_E[0], y=yaw + BASE_E[1], z=roll + BASE_E[2]), FLIP)
 
-GRIP = np.array([0, 0, -0.045])            # handle centre, knife-local
+GRIP = np.array([0, 0, -0.04])             # where the fist closes on the handle, knife-local
 FING = np.array([0.55, -0.8, 0.0])         # fingers wrap the handle (knife-local)
 
+FIST = (80, 95)                            # finger curl (knuckle, tip) for a closed hammer grip
+
 def right_hand(kt, kr):
-    f = quat_rot(kr, FING/np.linalg.norm(FING))
-    Y = -f; Zh = quat_rot(kr, np.array([0, 0.2, 1.0]))
-    X = np.cross(Y, Zh); X /= np.linalg.norm(X); Z = np.cross(X, Y)
-    q = quat_from_basis(X, Y, Z)
-    wrist = kt + quat_rot(kr, GRIP) - f*0.045
-    return wrist, q
+    # hammer grip: handle across the palm, blade out of the thumb side, edge toward the curled fingers
+    return grip_hand(kt, kr, (0, 0, 1), (0, -1, 0), GRIP)
 
 def left_fist(fwd=(0.1, -0.45, -1.0), thumb=(0.4, 1.0, 0.0)):
     f = np.asarray(fwd, float); f /= np.linalg.norm(f)
     Y = -f; X = np.cross(Y, np.asarray(thumb, float)); X /= np.linalg.norm(X); Z = np.cross(X, Y)
     return quat_from_basis(X, Y, Z)
 
-LEFT_REST = np.array([-0.2, -0.22, -0.44])
+LEFT_REST = np.array([-0.2, -0.4, -0.3])   # off-hand relaxed below the frame (out of view)
 
 def pose(kt, kr, left=None):
     p = {'WeaponSocket': {'t': np.asarray(kt, float), 'r': kr}}

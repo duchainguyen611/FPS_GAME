@@ -5,7 +5,7 @@ import numpy as np
 from glb import *
 from rig import Rig, two_bone, bake
 import fp_arms
-from fp_arms import FLIP, build_mesh
+from fp_arms import FLIP, build_mesh, grip_hand
 from tp import hand_rot, track, ease, lerp, RGRIP, RFING, LFING
 import arsenal as A
 
@@ -21,9 +21,16 @@ TEAMS = {
     'thief': dict(sleeve=hexc('#3a3c40'), forearm=None, skin=hexc('#b07f5c'), gloves=hexc('#b07f5c'), hatc=hexc('#6b5a3c')),
 }
 
-BASE = {'pistol': (0.12, -0.16, -0.45), 'dual': (0.16, -0.17, -0.42), 'smg': (0.15, -0.18, -0.4), 'rifle': (0.17, -0.19, -0.42),
+BASE = {'pistol': (0.11, -0.135, -0.45), 'dual': (0.16, -0.17, -0.42), 'smg': (0.15, -0.18, -0.4), 'rifle': (0.17, -0.19, -0.42),
         'sniper': (0.17, -0.2, -0.4), 'shotgun': (0.17, -0.2, -0.42), 'mg': (0.18, -0.22, -0.38)}
 PISTOL_LF = (-0.85, -0.05, 0.4)
+# Handgun grip (weapon-local): fist closed around the grip frame, index finger at the trigger, support hand cupping
+# the shooting hand from the left side with its thumb forward under the slide.
+PISTOL_FIST = (62, 85)
+PISTOL_UP = (0.0, 0.961, 0.276)            # grip axis (bottom -> slide), matches arsenal.grip tilt 16 deg
+PISTOL_HOLE = np.array([0.0, -0.072, -0.042])
+PISTOL_R = dict(thumb=PISTOL_UP, front=(-0.45, 0, 0.9), centre=(0.0, -0.042, -0.024))
+PISTOL_L = dict(thumb=(0.0, 0.85, 0.53), front=(0, -0.35, 1), centre=(0.024, -0.058, 0.004))
 
 class FP:
     def __init__(self, s):
@@ -47,12 +54,17 @@ class FP:
         else: p['WeaponSocket_L'] = {'t': RIG.offset['WeaponSocket_L'], 'r': FLIP}
         cache = {}
         wp, wq = RIG.world(p, 'WeaponSocket', cache)
-        rq, rf = hand_rot(wq, RFING); rw = wp + quat_rot(wq, RGRIP) - rf*0.05
+        if self.s.cls in ('pistol', 'dual'):
+            rw, rq = grip_hand(wp, wq, PISTOL_R['thumb'], PISTOL_R['front'], PISTOL_R['centre'], PISTOL_HOLE)
+        else:
+            rq, rf = hand_rot(wq, RFING); rw = wp + quat_rot(wq, RGRIP) - rf*0.05
         if right is not None: rw, rq = right
         two_bone(RIG, p, 'UpperArm_R', 'LowerArm_R', 'Hand_R', rw, np.array([0.8, -0.9, 0.25]), end_rot=rq, cache=cache)
         if self.s.cls == 'dual':
             lp, lqq = RIG.world(p, 'WeaponSocket_L', cache)
-            lq, lf = hand_rot(lqq, (-RFING[0], RFING[1], RFING[2])); lw = lp + quat_rot(lqq, RGRIP) - lf*0.05
+            lw, lq = grip_hand(lp, lqq, PISTOL_R['thumb'], PISTOL_R['front'], PISTOL_R['centre'], PISTOL_HOLE, left=True)
+        elif self.s.cls == 'pistol':
+            lw, lq = grip_hand(wp, wq, PISTOL_L['thumb'], PISTOL_L['front'], PISTOL_L['centre'], PISTOL_HOLE, left=True)
         else:
             lq, lf = hand_rot(wq, self.lf); lw = wp + quat_rot(wq, self.lg) - lf*0.05
         if left is not None: lw, lq = left
@@ -244,6 +256,7 @@ def const_ch(node, path, val, n=2):
     return (node, path, np.array([0.0, 0.1]), np.array([val, val], float))
 
 def build_fp(team, s, anims, skin_style):
+    fist = PISTOL_FIST if s.cls in ('pistol', 'dual') else None
     g = GLB(); A.materials(g)
     g.define_material('cloth', rough=0.92); g.define_material('gear', rough=0.72); g.define_material('skin', rough=0.6)
     node_of = {}
@@ -254,7 +267,7 @@ def build_fp(team, s, anims, skin_style):
         if par is not None: g.add_children(node_of[par], [node_of[name]])
     ibms = [np.linalg.inv(mat4(RIG.rest_world(n))) for n in RIG.names]
     skin = g.skin([node_of[n] for n in RIG.names], ibms, skeleton=node_of['Root'])
-    arms = g.node('Arms', mesh=g.mesh_from_builder(f'fp_arms_{team}', build_mesh(skin_style), skinned=True), skin=skin)
+    arms = g.node('Arms', mesh=g.mesh_from_builder(f'fp_arms_{team}', build_mesh(skin_style, fist), skinned=True), skin=skin)
     kids, mag, parts = A.add_weapon_nodes(g, s)
     wroot = g.node(f'Weapon_{s.id}', children=kids, extras=A.spec_extras(s)); g.add_children(node_of['WeaponSocket'], [wroot])
     ids = dict(parts)
@@ -324,7 +337,7 @@ def knife_grenade_anims(kind):
             'Draw': (fp_grenade.a_draw(), None), 'PullPin': (fp_grenade.a_pullpin(), None),
             'Throw': (th, ('release', rel)), 'Lob': (lb, ('release', rel2))}
 
-def build_fp_special(team, s, anims, skin_style, rest_t, rest_r):
+def build_fp_special(team, s, anims, skin_style, rest_t, rest_r, fist=None):
     """knife / grenade files (weapon socket hides itself at release for throws)"""
     g = GLB(); A.materials(g)
     g.define_material('cloth', rough=0.92); g.define_material('gear', rough=0.72); g.define_material('skin', rough=0.6)
@@ -336,7 +349,7 @@ def build_fp_special(team, s, anims, skin_style, rest_t, rest_r):
         if par is not None: g.add_children(node_of[par], [node_of[name]])
     ibms = [np.linalg.inv(mat4(RIG.rest_world(n))) for n in RIG.names]
     skin = g.skin([node_of[n] for n in RIG.names], ibms, skeleton=node_of['Root'])
-    arms = g.node('Arms', mesh=g.mesh_from_builder(f'fp_arms_{team}', build_mesh(skin_style), skinned=True), skin=skin)
+    arms = g.node('Arms', mesh=g.mesh_from_builder(f'fp_arms_{team}', build_mesh(skin_style, fist), skinned=True), skin=skin)
     kids, mag, parts = A.add_weapon_nodes(g, s)
     wroot = g.node(f'Weapon_{s.id}', children=kids, extras=A.spec_extras(s)); g.add_children(node_of['WeaponSocket'], [wroot])
     ws = node_of['WeaponSocket']; names = []; extras_info = {}
@@ -372,7 +385,7 @@ def main(only=None):
             if only and s.id not in only: continue
             p = build_fp(team, s, gun_anims(s), style); print(p, os.path.getsize(p))
         if only and 'dao' not in only and not any(o.startswith('luu') for o in only): continue
-        k = A.knife(); p = build_fp_special(team, k, knife_grenade_anims('knife'), style, fp_knife.BASE_T, fp_knife.KR()); print(p, os.path.getsize(p))
+        k = A.knife(); p = build_fp_special(team, k, knife_grenade_anims('knife'), style, fp_knife.BASE_T, fp_knife.KR(), fp_knife.FIST); print(p, os.path.getsize(p))
         gan = knife_grenade_anims('grenade')
         for gf in A.OTHERS[1:5]:
             s = gf(); p = build_fp_special(team, s, gan, style, fp_grenade.BASE_T, fp_grenade.GR()); print(p, os.path.getsize(p))
