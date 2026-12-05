@@ -149,24 +149,24 @@ describe('học chiến thuật (bandit)', () => {
   });
 });
 
-describe('câu báo tiếng Việt', () => {
+describe('câu báo bộ đàm (tiếng Anh)', () => {
   it('đếm số địch theo nơi', () => {
-    expect(spotText(1, 'Hẻm nhỏ', false)).toBe('1 đứa ở Hẻm nhỏ!');
-    expect(spotText(2, 'Chợ', true)).toBe('2 đứa vào Chợ!');
-    expect(killText(1, 'Nối A')).toBe('Hạ 1, còn 1 thằng yếu máu ở Nối A!');
+    expect(spotText(1, 'Alley', false)).toBe('One Alley!');
+    expect(spotText(2, 'A site', true)).toBe('Two pushing A site!');
+    expect(killText(1, 'A Connector')).toBe('Got one, last one is weak, A Connector!');
   });
 
   it('báo sau độ trễ 0,3–0,8 giây, gộp các địch cùng nơi', () => {
     const q = new CalloutQueue();
     const who = { alive: true } as never;
-    q.sighting(who, 1, 'Chợ', true, new Vector3(), 10, 1);
-    q.sighting(who, 2, 'Chợ', true, new Vector3(), 10.1, 1);
+    q.sighting(who, 1, 'A site', true, new Vector3(), 10, 1);
+    q.sighting(who, 2, 'A site', true, new Vector3(), 10.1, 1);
     expect(q.due(10.29)).toHaveLength(0);
     const out = q.due(10.9);
     expect(out).toHaveLength(1);
-    expect(out[0].text).toBe('2 đứa vào Chợ!');
+    expect(out[0].text).toBe('Two pushing A site!');
     // Cùng nơi không báo lại ngay
-    q.sighting(who, 3, 'Chợ', true, new Vector3(), 11, 1);
+    q.sighting(who, 3, 'A site', true, new Vector3(), 11, 1);
     expect(q.due(12)).toHaveLength(0);
   });
 });

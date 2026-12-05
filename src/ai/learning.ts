@@ -20,8 +20,8 @@ export const ATTACK_PLAYS: AttackPlay[] = ['A-default', 'A-fake', 'A-fast', 'A-s
 export const DEFEND_PLAYS: DefendPlay[] = ['balanced', 'stackA', 'stackB', 'aggro', 'passive'];
 
 export const PLAY_NAME: Record<AttackStyle | DefendPlay, string> = {
-  default: 'đánh thường', fake: 'giả đánh khu kia', fast: 'ập nhanh', slow: 'đánh chậm, có người lẻn', split: 'chia hai mũi, vào cùng lúc',
-  balanced: 'chia đều', stackA: 'dồn A', stackB: 'dồn B', aggro: 'ra sớm bắt góc', passive: 'giữ chắc, lùi sớm',
+  default: 'default', fake: 'fake the other site', fast: 'rush', slow: 'slow with a lurker', split: 'split, hit together',
+  balanced: '2-1-2 standard', stackA: 'stack A', stackB: 'stack B', aggro: 'aggressive early picks', passive: 'play safe, fall back early',
 };
 
 interface Stat { w: number; n: number }

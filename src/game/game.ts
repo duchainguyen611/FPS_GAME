@@ -8,7 +8,7 @@ import { tacticalMapFor } from '../ai/world/tacticalMap';
 import { solveThrow } from '../ai/utility';
 import type { BombView, BotWorld, Difficulty, SiteId, SoundEvent } from '../ai/types';
 import { Audio3D } from '../audio/audio';
-import { calloutEn, placeEn, TeamVoice } from '../audio/voice';
+import { TeamVoice } from '../audio/voice';
 import { Input } from '../core/input';
 import { clamp, DEG, dirFromAngles, shuffle } from '../core/math';
 import { BuyMenu } from '../ui/buyMenu';
@@ -407,9 +407,10 @@ export class Game implements BotWorld {
     for (const t of ['blue', 'orange'] as Team[]) {
       this.brains[t].onSay = (c, text, pingAt) => {
         if (c.team !== this.player.team || c.isPlayer || !c.alive) return;
+        // Bộ đàm của bot bằng tiếng Anh: chữ hiện ra và giọng nói dùng cùng một câu
         this.hud.radio(c.name, text);
-        this.voice.say(calloutEn(text) ?? '', c.id);
-        if (pingAt) this.pings.add(pingAt.clone().setY(pingAt.y + 1.2), 'enemy', c.id, `${c.name}: địch`);
+        this.voice.say(text, c.id);
+        if (pingAt) this.pings.add(pingAt.clone().setY(pingAt.y + 1.2), 'enemy', c.id, `${c.name}: enemy`);
       };
     }
 
@@ -1024,7 +1025,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       .filter((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost)
       .sort((a, b) => b.money - a.money)[0];
     if (!mate) return fail(`Không đồng đội nào đủ $${pre.cost} để mua ${this.itemName(id)}`);
-    if (this.buy(p, id, false, mate)) this.hud.radio(mate.name, `Mua ${this.itemName(id)} cho ${p.name} rồi đó!`);
+    if (this.buy(p, id, false, mate)) { this.hud.radio(mate.name, `Dropped you a ${this.itemName(id)}!`); this.voice.say('Got you a gun!', mate.id); }
   }
 
   /** Giọng dẫn trận tiếng Anh; máy không có giọng thì kêu chuông. */
@@ -1070,20 +1071,19 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       at = _eye.clone().addScaledVector(_dir, hit ? Math.max(0, hit.t - 0.2) : 25);
     }
     const place = brain.placeName(at.x, at.z);
-    const vi = enemy ? `Địch ở ${place}!` : `Chú ý ${place}!`;
-    const en = enemy ? `Enemy spotted, ${placeEn(place)}!` : `Watch ${placeEn(place)}!`;
-    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Địch' : place);
-    this.hud.radio(p.name, vi, true);
+    const en = enemy ? `Enemy spotted, ${place}!` : `Watch ${place}!`;
+    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Enemy' : place);
+    this.hud.radio(p.name, en, true);
     this.voice.say(en, p.id, true);
     this.audio.beep(enemy ? 990 : 740, 0.07, 0.12);
     // Một đồng đội AI đáp lại
     const mates = this.chars.filter((c) => c.team === p.team && c !== p && c.alive);
     if (mates.length && Math.random() < 0.6) {
       const m = mates[Math.floor(Math.random() * mates.length)];
-      const [rvi, ren] = enemy ? (Math.random() < 0.5 ? ['Rõ, thấy rồi!', 'Copy, I see them!'] : ['Đang tới!', 'On my way!']) : (Math.random() < 0.5 ? ['Rõ!', 'Copy that!'] : ['Để mình canh!', "I'll watch it!"]);
+      const ren = enemy ? (Math.random() < 0.5 ? 'Copy, I see them!' : 'On my way!') : (Math.random() < 0.5 ? 'Copy that!' : "I'll watch it!");
       setTimeout(() => {
         if (!m.alive || !this.running) return;
-        this.hud.radio(m.name, rvi);
+        this.hud.radio(m.name, ren);
         this.voice.say(ren, m.id);
       }, 900);
     }

@@ -2,20 +2,22 @@ import type { Vector3 } from 'three';
 import type { Character } from '../../game/character';
 import { MEMORY } from '../config';
 
-/** Câu báo vị trí địch: "1 đứa ở Hẻm nhỏ!", "3 đứa vào Chợ!" (§3.3). */
+/** Câu báo vị trí địch (tiếng Anh): "One Alley!", "Three pushing A site!" (§3.3). */
+const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 export function spotText(count: number, place: string, isSite: boolean): string {
-  return isSite && count >= 2 ? `${count} đứa vào ${place}!` : `${count} đứa ở ${place}!`;
+  const n = NUM[count] ?? String(count);
+  return isSite && count >= 2 ? `${n} pushing ${place}!` : `${n} ${place}!`;
 }
 
 /** Bị bắn mà không thấy người bắn. */
-export const hurtText = (place: string) => `Tao bị bắn ở ${place}!`;
+export const hurtText = (place: string) => `Taking fire, ${place}!`;
 
 /** Vừa hạ một địch: báo số còn lại, kèm thằng yếu máu nếu biết. */
 export function killText(left: number, weakAt: string | null): string {
-  if (left <= 0) return 'Hạ hết rồi!';
-  if (weakAt && left === 1) return `Hạ 1, còn 1 thằng yếu máu ở ${weakAt}!`;
-  if (weakAt) return `Hạ 1, còn ${left}! 1 thằng yếu máu ở ${weakAt}`;
-  return `Hạ 1, còn ${left}!`;
+  if (left <= 0) return 'Got the last one!';
+  if (weakAt && left === 1) return `Got one, last one is weak, ${weakAt}!`;
+  if (weakAt) return `Got one, ${left} left! One weak, ${weakAt}`;
+  return `Got one, ${left} left!`;
 }
 
 interface Pending { at: number; who: Character; place: string; isSite: boolean; ping: Vector3 }

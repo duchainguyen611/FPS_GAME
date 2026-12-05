@@ -431,7 +431,7 @@ export class Bot {
           // Chớp trước khi ló vào góc địch vừa khuất
           const d = c.pos.distanceTo(this.lastSeenPos);
           if (d > 7 && d < 22 && this.hasNade('luuChop') && Math.random() < this.d.utility * 0.45) {
-            this.queueThrow('luuChop', _tp.set(this.lastSeenPos.x, this.lastSeenPos.y + 2, this.lastSeenPos.z), t + 2.5, 'Chớp!');
+            this.queueThrow('luuChop', _tp.set(this.lastSeenPos.x, this.lastSeenPos.y + 2, this.lastSeenPos.z), t + 2.5, 'Flashing!');
           }
         } else {
           this.state = this.stage >= 1 ? 'hold' : 'move';
@@ -483,7 +483,7 @@ export class Bot {
       const m = this.brain.freshest(c.pos, t, 1.5, 28);
       if (m && m.distanceTo(c.pos) > 9 && Math.random() < this.d.utility * 0.2) {
         const type: GrenadeId | null = this.hasNade('luuNo') ? 'luuNo' : this.brain.side === 'defend' && this.hasNade('luuChay') ? 'luuChay' : null;
-        if (type) this.queueThrow(type, m, t + 2.5, type === 'luuNo' ? 'Ném lựu!' : 'Ném lửa!');
+        if (type) this.queueThrow(type, m, t + 2.5, type === 'luuNo' ? 'Fire in the hole!' : 'Molly out!');
       }
     }
 
@@ -660,14 +660,14 @@ export class Bot {
       // Chớp vào khu trước khi ập vào gỡ
       if (!this.retakeFlash && dB > 8 && dB < 24 && w.bomb.state === 'planted') {
         this.retakeFlash = true;
-        if (known && this.hasNade('luuChop') && Math.random() < this.d.utility) this.queueThrow('luuChop', _tp.set(bomb.x, bomb.y + 2.5, bomb.z), t + 4, 'Chớp vào bom!');
+        if (known && this.hasNade('luuChop') && Math.random() < this.d.utility) this.queueThrow('luuChop', _tp.set(bomb.x, bomb.y + 2.5, bomb.z), t + 4, 'Flashing the bomb!');
       }
       if (a.defuse && w.bomb.state === 'planted') {
         const d = dB;
         // Khói lên bom rồi gỡ trong khói
         if (!this.retakeSmoke && d < 16 && d > 3) {
           this.retakeSmoke = true;
-          if (known && this.hasNade('luuKhoi') && w.bombTimeLeft > (c.kit ? 9 : 14) && Math.random() < this.d.utility) this.queueThrow('luuKhoi', bomb, t + 3, 'Khói bom, mình gỡ!');
+          if (known && this.hasNade('luuKhoi') && w.bombTimeLeft > (c.kit ? 9 : 14) && Math.random() < this.d.utility) this.queueThrow('luuKhoi', bomb, t + 3, "Smoking the bomb, I'll defuse!");
         }
         if (d < 1.2) {
           this.state = 'hold';
@@ -679,12 +679,12 @@ export class Bot {
             if (this.fakeDefuse === 0) {
               // Biết địch đang canh gần bom và còn dư giờ → giả vờ gỡ để dụ địch ló ra
               if (known && w.bombTimeLeft > need + 5 && Math.random() < 0.3 + this.traits.patience * 0.4) {
-                if (w.startAction(c, 'defuse')) { this.fakeDefuse = 1; this.fakeEnd = t + rand(0.5, 1); this.brain.say(c, 'Giả gỡ bom, ló ra đi…'); }
+                if (w.startAction(c, 'defuse')) { this.fakeDefuse = 1; this.fakeEnd = t + rand(0.5, 1); this.brain.say(c, 'Fake defuse, peek now!'); }
                 return;
               }
               this.fakeDefuse = 2;
             }
-            if (w.startAction(c, 'defuse')) this.brain.say(c, 'Đang gỡ bom, yểm trợ!');
+            if (w.startAction(c, 'defuse')) this.brain.say(c, 'Defusing, cover me!');
           }
           return;
         }
@@ -707,7 +707,7 @@ export class Bot {
         if (!this.postPlantNade) {
           this.postPlantNade = true;
           const type: GrenadeId | null = this.hasNade('luuChay') ? 'luuChay' : this.hasNade('luuNo') ? 'luuNo' : null;
-          if (type && Math.random() < 0.4 + this.d.utility * 0.6) { this.queueThrow(type, bomb, t + 3, type === 'luuChay' ? 'Đốt bom!' : 'Ném lựu vào bom!'); this.thinkThrow(w); return; }
+          if (type && Math.random() < 0.4 + this.d.utility * 0.6) { this.queueThrow(type, bomb, t + 3, type === 'luuChay' ? 'Molly on the bomb!' : 'Nade on the bomb!'); this.thinkThrow(w); return; }
         }
         this.state = 'search';
         this.lastSeenPos.copy(bomb);
@@ -723,7 +723,7 @@ export class Bot {
       const site = w.inBombsite(c.pos.x, c.pos.z);
       if (site) {
         this.state = 'hold';
-        if ((t - this.quietSince > 1 || w.timeLeft < 15) && w.startAction(c, 'plant')) this.brain.say(c, 'Đang đặt bom!');
+        if ((t - this.quietSince > 1 || w.timeLeft < 15) && w.startAction(c, 'plant')) this.brain.say(c, 'Planting, cover me!');
         return;
       }
       // Lệch khỏi vùng đặt bom → đi thẳng vào tâm khu
@@ -827,7 +827,7 @@ export class Bot {
     if (!h) return false;
     a.goal = h.p;
     a.holdKey = h.key;
-    if (this.exposed) this.brain.say(c, 'Lộ chỗ rồi, mình đổi góc!');
+    if (this.exposed) this.brain.say(c, "I'm spotted, switching angles!");
     this.exposed = false;
     this.stage = 0;
     this.holdLooks = [];
@@ -844,7 +844,7 @@ export class Bot {
     if (this.contact || w.roundElapsed > (a.earlyUntil ?? 0)) {
       this.earlyDone = true;
       this.stage = 0; this.holdLooks = []; this.pathGoal = null;
-      this.brain.say(this.c, this.contact ? 'Bắt được rồi, lùi về khu!' : 'Không thấy ai, mình về khu.');
+      this.brain.say(this.c, this.contact ? 'Got contact, falling back to site!' : 'Nothing here, heading back to site.');
       return false;
     }
     const g = a.early;
@@ -962,7 +962,7 @@ export class Bot {
     const k = Math.min(d * 0.6, 7) / d;
     const smoked = this.hasNade('luuKhoi') && this.queueThrow('luuKhoi', _tp.set(c.pos.x + dx * k, c.pos.y, c.pos.z + dz * k), t + 1.6, undefined, true);
     const n = enemies.length;
-    const msg = lowHp ? 'Mình yếu máu, lùi lại!' : n >= 2 ? `Đông quá (${n} đứa)! ${smoked ? 'Khói, ' : ''}mình lùi chờ anh em!` : `Thế yếu, ${smoked ? 'khói rồi ' : ''}mình lùi chờ anh em!`;
+    const msg = lowHp ? "I'm low, falling back!" : n >= 2 ? `Too many (${n})! ${smoked ? 'Smoking, ' : ''}falling back, need help!` : `Bad odds, ${smoked ? 'smoking and ' : ''}falling back!`;
     this.brain.say(c, msg);
   }
 
@@ -993,7 +993,7 @@ export class Bot {
     if (!this.fallbackGoal) return false;
     const allies = w.chars.filter((ch) => ch !== c && ch.alive && ch.team === c.team && ch.pos.distanceTo(c.pos) < 12).length;
     if (t >= this.fallbackUntil || w.bomb.state === 'planted' || allies >= 2) {
-      if (allies >= 2 && t < this.fallbackUntil) this.brain.say(c, 'Anh em tới rồi, đánh lại!');
+      if (allies >= 2 && t < this.fallbackUntil) this.brain.say(c, "Help's here, pushing back!");
       this.fallbackGoal = null;
       this.fallbackUntil = 0;
       this.holdLooks = [];
