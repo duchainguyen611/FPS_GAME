@@ -60,6 +60,13 @@ def next_sign():
 vis = Builder()          # environment (vertex colored)
 cols = []                # collision boxes: (center, size, name, extras)
 def col(c, s, name='solid', extras=None): cols.append((np.asarray(c, float), np.asarray(s, float), name, extras))
+def hidden(fn, *a, **k):
+    """Removed clutter: still call the builder (same random sequence, so everything else stays exactly where it was)
+    but throw its geometry away. Only for decoration without collision."""
+    global vis
+    keep = vis; vis = Builder()
+    try: fn(*a, **k)
+    finally: vis = keep
 
 def ry(deg, t=(0, 0, 0)): return mat4(t, quat_axis([0, 1, 0], deg))
 def rx(deg): return mat4((0, 0, 0), quat_axis([1, 0, 0], deg))
@@ -437,11 +444,11 @@ def props():
     for (a, b) in zip(POLES[:-1], POLES[1:]):
         for dy, dx in ((-0.6, -0.6), (-0.6, 0.6), (-0.9, 0.0)):
             wire((a[0] + dx, a[1] + dy, a[2]), (b[0] + dx, b[1] + dy, b[2]), sag=0.7)
-    for z in np.arange(-6, 44, 3.2):
-        if rng.random() < 0.7: motorbike(cx(4) + 1.0, z + rng.uniform(-0.4, 0.4), 90 + rng.uniform(-12, 12), rng.choice(SIGNS))
+    for k, z in enumerate(np.arange(-6, 44, 3.2)):     # parked bikes along the main road: keep one in three
+        if rng.random() < 0.7: (motorbike if k % 3 == 0 else (lambda *a: hidden(motorbike, *a)))(cx(4) + 1.0, z + rng.uniform(-0.4, 0.4), 90 + rng.uniform(-12, 12), rng.choice(SIGNS))
     car(cx(2), 6.0, 180, hexc('#e8e6e0')); car(cx(3), 30.0, 0, hexc('#c23a32'))
     crates(cx(1) + 0.5, 20.0, 1.2, 2.4, 1.2, C['styro']); crates(cx(4) + 1.0, -9.0, 1.2, 1.2, 1.6, C['wood'])
-    stools(cx(1) + 1.2, 35.0, 4, C['plastic_red'], rng)
+    hidden(stools, cx(1) + 1.2, 35.0, 4, C['plastic_red'], rng)
     # cross-road wires to buildings
     for (x, h, z) in POLES[::2]:
         wire((x, h - 0.6, z), (cx(4) + 2.0, 7.0, z + 3.0), sag=1.0)
@@ -449,17 +456,14 @@ def props():
     hx = [(cx(26), cz(r)) for r in range(12, 16)] + [(cx(24), cz(r)) for r in range(16, 19)] + [(cx(26), cz(r)) for r in range(20, 27)]
     for i, (x, z) in enumerate(hx):
         if i % 3 == 0: laundry(x - 1.9, z - 1.0, x + 1.9, z + 0.8, 4.2)
-        if i % 4 == 1: motorbike(x + 1.1, z, rng.uniform(-10, 10), rng.choice(SIGNS))
-        if i % 4 == 3:
-            vis.box((x - 1.5, 0.25, z), (0.45, 0.5, 0.45), C['rust'], mat='env', skip=('-y',))
-            vis.sphere((x - 1.5, 0.8, z), 0.4, C['leaf2'], seg=6, rings=4, mat='env')
-    stools(cx(25), cz(19), 3, C['plastic_blue'], rng)
+        if i % 4 == 1: hidden(motorbike, x + 1.1, z, rng.uniform(-10, 10), rng.choice(SIGNS))   # alley kept clear
+    hidden(stools, cx(25), cz(19), 3, C['plastic_blue'], rng)
     crates(cx(24) - 0.9, cz(17), 1.2, 1.2, 1.2, C['styro'])
     # --- connectors / spawns cover
     crates(cx(8), cz(12) - 0.5, 1.2, 1.2, 1.6, C['wood']); crates(cx(21), cz(13), 1.2, 1.2, 1.2, C['styro'])
     crates(cx(14) + 1.5, cz(8), 1.2, 1.2, 1.2, C['wood']); crates(cx(15) - 1.3, cz(21), 1.2, 1.2, 1.6, C['styro'])
     for x in (cx(12), cx(17)):
-        motorbike(x, cz(26) + 1.0, 0, rng.choice(SIGNS)); motorbike(x, cz(3) - 1.0, 180, rng.choice(SIGNS))
+        hidden(motorbike, x, cz(26) + 1.0, 0, rng.choice(SIGNS)); hidden(motorbike, x, cz(3) - 1.0, 180, rng.choice(SIGNS))
 
 # ------------------------------------------------------------------ build
 
@@ -565,9 +569,10 @@ def vn_props():
     banh_mi_cart(-12.5, 4.0, -70, R['shop'][1])
     ve_so_cart(cx(17), cz(26) - 0.5, 200); ve_so_cart(cx(24) + 0.8, cz(17), 90)
     for (x, z) in ((-9.0, 10.3), (cx(1) + 1.0, 38.0), (cx(26) + 0.4, cz(21)), (45.0, -14.5), (-51.0, -16.5), (cx(15), cz(26))):
-        quan_coc(x, z)
+        # tea stalls in the middle of a path (park, alley, spawn connector) removed
+        (hidden if (x, z) in ((-9.0, 10.3), (cx(26) + 0.4, cz(21)), (cx(15), cz(26))) else (lambda f, *a: f(*a)))(quan_coc, x, z)
     for (x, z, yaw) in ((-44.0, -16.0, 20), (-23.0, -36.5, 80), (10.0, 10.3, 0), (cx(3), 10.0, 90)):
-        ganh_hang(x, z, yaw)
+        hidden(ganh_hang, x, z, yaw)                     # shoulder-pole baskets lying on the walkways removed
     for (x, z) in ((-50.5, -36.0), (-27.0, -38.5), (-38.0, -38.5)): bao_gao(x, z)
     for (x, y, z) in ((-55.0, 1.0, -22.0), (-55.0, 1.0, -30.0), (-30.0, 1.05, -31.5)):
         non_la(x, y - 0.95 + 0.9, z)
