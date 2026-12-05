@@ -203,8 +203,15 @@ def build_mesh(st, R):
         part('Head', (0, 0.212, 0.13), (0.18, 0.012, 0.08), hexc('#121212'), mat='plastic')
         part('Head', (0, 0.235, 0.112), (0.035, 0.035, 0.008), hexc('#c9b46a'), mat='metal')   # badge (plain)
     elif hd == 'riot':
-        b.sphere(np.add(RIG.rest_world('Head'), (0, 0.17, 0.0)), 0.14, hc, seg=10, rings=6, mat='plastic', joint=J['Head'], sy=0.95)
-        part('Head', (0, 0.26, 0.11), (0.22, 0.12, 0.02), hexc('#3d5566'), mat='glass', M=mat4((0, 0, 0), quat_axis([1, 0, 0], -55)))
+        # riot helmet: snug shell above the brow, ear/neck cover at the back, clear visor flipped up on the forehead
+        part('Head', (0, 0.255, -0.005), (0.235, 0.085, 0.25), hc, mat='plastic')
+        part('Head', (0, 0.305, -0.01), (0.19, 0.03, 0.2), shade(hc, 1.12), mat='plastic')
+        part('Head', (0, 0.15, -0.045), (0.24, 0.16, 0.17), hc, mat='plastic')                 # sides + ears
+        part('Head', (0, 0.1, -0.125), (0.22, 0.06, 0.03), shade(hc, 0.8), mat='plastic')     # neck guard
+        part('Head', (0, 0.255, 0.132), (0.22, 0.075, 0.012), hexc('#6f8a99'), mat='glass')               # visor (raised)
+        for sx in (1, -1):
+            part('Head', (sx*0.12, 0.215, 0.07), (0.012, 0.04, 0.04), hexc('#1d1d1d'), mat='plastic')   # visor pivots
+        part('Head', (0, 0.212, 0.125), (0.2, 0.012, 0.012), hexc('#a8231c'))                       # red band
     elif hd == 'tactical':
         b.sphere(np.add(RIG.rest_world('Head'), (0, 0.19, -0.005)), 0.13, hc, seg=10, rings=5, mat='plastic', joint=J['Head'], sy=0.78)
         part('Head', (0, 0.15, 0.11), (0.17, 0.045, 0.03), hexc('#2b3a40'), mat='glass')       # goggles
@@ -216,9 +223,15 @@ def build_mesh(st, R):
         part('Head', (0, 0.235, -0.005), (0.205, 0.06, 0.225), hc)
         part('Head', (0, 0.212, -0.15), (0.19, 0.014, 0.09), shade(hc, 0.85))
     elif hd == 'moto':
-        b.sphere(np.add(RIG.rest_world('Head'), (0, 0.18, -0.005)), 0.135, hc, seg=10, rings=5, mat='plastic', joint=J['Head'], sy=0.8)
-        part('Head', (0, 0.17, 0.135), (0.2, 0.014, 0.05), hexc('#1f1f1f'), mat='plastic')
-        part('Head', (0, 0.255, 0.0), (0.06, 0.02, 0.2), hexc('#e6e6e0'), mat='plastic')
+        # patrol half-helmet: shell sits on top of the head above the brow, short peak, chin straps
+        part('Head', (0, 0.25, -0.005), (0.225, 0.08, 0.24), hc, mat='plastic')
+        part('Head', (0, 0.295, -0.01), (0.18, 0.025, 0.19), shade(hc, 1.1), mat='plastic')
+        part('Head', (0, 0.2, -0.02), (0.23, 0.04, 0.21), shade(hc, 0.85), mat='plastic')      # rim (above the brows)
+        part('Head', (0, 0.194, 0.135), (0.19, 0.012, 0.055), hexc('#1f1f1f'), mat='plastic')  # peak
+        part('Head', (0, 0.31, -0.01), (0.04, 0.012, 0.17), hexc('#e6e6e0'), mat='plastic')    # top stripe
+        part('Head', (0, 0.25, 0.117), (0.03, 0.03, 0.01), hexc('#c9b46a'), mat='metal')       # badge
+        for sx in (1, -1):
+            part('Head', (sx*0.1, 0.12, 0.02), (0.008, 0.13, 0.014), hexc('#1a1a1a'), mat='gear')   # chin strap
     elif hd == 'half_helmet':
         b.sphere(np.add(RIG.rest_world('Head'), (0, 0.19, -0.005)), 0.128, hc, seg=10, rings=5, mat='plastic', joint=J['Head'], sy=0.72)
         part('Head', (0, 0.175, -0.005), (0.255, 0.03, 0.27), hexc('#7a5434'), mat='plastic')
