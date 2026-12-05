@@ -53,6 +53,9 @@ SIGNS = [C['red'], C['blue'], C['green'], hexc('#9c7b2e'), C['orange'], hexc('#5
 AWN = [C['red'], C['blue'], C['green'], hexc('#7d6a45'), hexc('#5e6b73')]
 import signs as SG
 SIGN_PNG, R, _ = SG.build()
+import menu_art as MA
+MENU_PNG, MENU_R, _ = MA.build()      # photo boards under the shop signs (what the shop sells)
+MENU_ASPECT = (MA.PH + 4)/(MA.PW*MA.NP + 2*(MA.NP + 1))
 SIGN_I = [0]
 def next_sign():
     i = SIGN_I[0] % len(R['shop']); SIGN_I[0] += 1; return R['shop'][i]
@@ -127,6 +130,28 @@ def letter(ch, x, z, size, col_):
 FLOOR = 3.4
 SIDES = {'N': (-1, 0, 180), 'S': (1, 0, 0), 'W': (0, -1, -90), 'E': (0, 1, 90)}
 
+def food_cart(M, i):
+    """stainless food cart with a glass case in front of an eatery: soup pot + bowl stack, or drink jars, or bread"""
+    cat = MA.SHOP_CAT[i]
+    def b(c, s, col_, mat='env', skip=()): vis.box(c, s, col_, M=M, mat=mat, skip=skip)
+    x0 = 0.75
+    b((x0, 0.45, 0.42), (1.3, 0.9, 0.38), C['inox'], mat='metal', skip=('-y',))
+    b((x0, 0.91, 0.42), (1.34, 0.03, 0.42), shade(C['inox'], 0.85), mat='metal')
+    b((x0, 1.13, 0.42), (1.2, 0.42, 0.34), hexc('#c4dde4'), mat='glass')                  # glass case (clear)
+    b((x0, 1.35, 0.42), (1.24, 0.03, 0.38), C['inox'], mat='metal')
+    if cat in ('pho', 'bun_bo', 'hu_tieu', 'mi_quang', 'chao', 'lau', 'bun_cha', 'oc'):
+        vis.cyl((-0.85, 0.0, 0.45), (-0.85, 0.55, 0.45), 0.3, C['inox'], seg=12, M=M, mat='metal')     # big broth pot
+        vis.cyl((-0.85, 0.55, 0.45), (-0.85, 0.58, 0.45), 0.31, shade(C['inox'], 0.8), seg=12, M=M, mat='metal')
+        for k in range(4): vis.cyl((x0 - 0.3, 0.93 + k*0.06, 0.42), (x0 - 0.3, 0.98 + k*0.06, 0.42), 0.11, C['white'], r1=0.07, seg=10, M=M, mat='env')
+        for k in range(3): b((x0 + 0.1 + k*0.14, 1.0, 0.42), (0.1, 0.12, 0.1), [hexc('#8ac97a'), hexc('#f2efe6'), hexc('#c94a3a')][k])   # herbs, noodles, chilli
+    elif cat in ('ca_phe', 'tra_sua', 'nuoc_mia', 'bia', 'xoi_che'):
+        for k in range(4): vis.cyl((x0 - 0.42 + k*0.28, 0.93, 0.42), (x0 - 0.42 + k*0.28, 1.2, 0.42), 0.09, [hexc('#5a3420'), hexc('#d4b48c'), hexc('#c8d26e'), hexc('#e0a830')][k], seg=8, M=M, mat='glass')
+    else:   # bread / rice plates / pancakes on trays
+        for k in range(3): b((x0 - 0.35 + k*0.35, 0.99, 0.42), (0.3, 0.1, 0.22), [hexc('#d8a050'), hexc('#f2efe6'), hexc('#e0b040')][k])
+    for k in range(2):     # plastic stools for customers
+        vis.box((-0.3 + k*0.5, 0.26, 0.75), (0.3, 0.04, 0.3), C['plastic_red'] if k else C['plastic_blue'], M=M, mat='env')
+        vis.cyl((-0.3 + k*0.5, 0.0, 0.75), (-0.3 + k*0.5, 0.24, 0.75), 0.15, C['plastic_red'] if k else C['plastic_blue'], r1=0.12, seg=6, M=M, mat='env', caps=False)
+
 def facade(M, floors, wall, rr, ground_type):
     """local frame: x along facade (-2..2), y up, z outward (facade plane z=0)"""
     def bx(c, s, col_, mat='env', skip=None):
@@ -142,6 +167,7 @@ def facade(M, floors, wall, rr, ground_type):
             for k in range(4): bx((0, 0.35 + k*0.55, 0.065), (3.3, 0.04, 0.02), shade(C['shutter'], 0.75), mat='metal', skip=('-z', '-y'))
             bx((0, 2.5, 0.12), (3.4, 0.2, 0.24), shade(C['shutter'], 0.6), mat='metal')
         else:
+            shop_i = SIGN_I[0] % len(R['shop'])      # the sign this front will get (next_sign below)
             bx((0, 1.2, 0.02), (3.3, 2.4, 0.04), hexc('#2e2722'))
             for k in range(3):
                 bx((0, 0.45 + k*0.65, 0.12), (3.0, 0.06, 0.2), C['wood'])
@@ -149,6 +175,11 @@ def facade(M, floors, wall, rr, ground_type):
             if gt == 'gate':     # folding steel gate (cua xep) half open
                 for k in range(9): bx((-1.6 + k*0.2, 1.2, 0.2), (0.03, 2.4, 0.03), C['dark'], mat='metal', skip=('-y', '+y'))
                 for y in (0.1, 2.3): bx((-0.8, y, 0.2), (1.7, 0.05, 0.05), C['dark'], mat='metal')
+            # printed vinyl with photos of what the shop sells, hung across the top of the opening
+            bw = 3.2; bh = bw*MENU_ASPECT
+            bx((0, 2.4 - bh/2, 0.235), (bw + 0.06, bh + 0.06, 0.03), C['dark'], mat='metal')
+            tp(0, 2.4 - bh/2, bw, bh, MENU_R[shop_i], 0.252, mat='menu')
+            if MA.FOOD[shop_i]: food_cart(M, shop_i)
         bx((0, 2.9, 0.08), (3.5, 0.85, 0.16), shade(wall, 0.6))
         tp(0, 2.9, 3.4, 0.82, next_sign(), 0.161)
         if rr.random() < 0.65:
@@ -600,7 +631,8 @@ def main():
     ao(vis)
     g = GLB()
     tex = g.image('pho_cho_signs', SIGN_PNG)
-    g.define_material('sign', rough=0.7, tex=tex); g.define_material('decal', rough=0.95, tex=tex, alpha='MASK')
+    g.define_material('sign', rough=0.7, tex=tex);
+    g.define_material('menu', rough=0.6, tex=g.image('pho_cho_menu', MENU_PNG)); g.define_material('decal', rough=0.95, tex=tex, alpha='MASK')
     g.define_material('lamp_red', rough=0.5, emissive=(0.55, 0.08, 0.05))
     g.define_material('env', rough=0.9); g.define_material('metal', rough=0.45, metal=0.5)
     g.define_material('glass', rough=0.12, metal=0.25); g.define_material('cloth', rough=0.95, double=True)
