@@ -54,6 +54,11 @@ try {
     let cur = 0;
     const wrap = (P, name) => { const f = P[name]; P[name] = function (...a) { const s = performance.now(); const r = f.apply(this, a); cur += performance.now() - s; return r; }; };
     wrap(BotP, 'update'); wrap(TeamP, 'update');
+    // Điểm ném sinh sẵn: số lần ném, tỉ lệ thành công theo loại
+    const lu = { thrown: 0, byType: {} };
+    const lt = TeamP.lineupThrown, fl = TeamP.finishLineup;
+    TeamP.lineupThrown = function (c, l, t) { lu.thrown++; return lt.call(this, c, l, t); };
+    TeamP.finishLineup = function (l, ok) { const b = (lu.byType[l.type] ??= { n: 0, ok: 0 }); b.n++; if (ok) b.ok++; return fl.call(this, l, ok); };
     // Phản xạ thực tế: thời điểm phát hiện → được bắn
     const reacts = [];
     const acq = BotP.acquire;
@@ -154,6 +159,8 @@ try {
         headshotKillRate: st.kills ? st.headshots / st.kills : 0,
         meanReactionMs: reacts.length ? 1000 * reacts.reduce((s, x) => s + x, 0) / reacts.length : 0,
         angleCheckShare: st.moveSamples ? st.angleAims / st.moveSamples : 0,
+        lineupThrows: lu.thrown,
+        lineupSuccess: Object.entries(lu.byType).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(', '),
         aiAvgMs: ai.reduce((s, x) => s + x, 0) / ai.length,
         aiP99Ms: ai[Math.floor(ai.length * 0.99)],
         aiMaxMs: ai[ai.length - 1],

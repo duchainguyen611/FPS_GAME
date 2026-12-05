@@ -4,7 +4,8 @@ import type { Character } from '../game/character';
 import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import type { P } from '../world/mapData';
-import { CARRIER, RETREAT, VISION } from './config';
+import { CARRIER, LINEUPS, RETREAT, VISION } from './config';
+import type { Lineup } from './lineups';
 import { awarenessRate, sampleReaction } from './perception/awareness';
 import { hear } from './perception/hearing';
 import { seeEnemy, type SightResult } from './perception/vision';
@@ -37,6 +38,10 @@ interface ThrowJob {
   nextTry: number;
   /** Ném gấp (khói để rút lui): ném cả khi đang đấu súng. */
   urgent?: boolean;
+  /** Ném theo điểm ném sinh sẵn: đi tới chỗ đứng rồi ném đúng thông số (§8.2). */
+  lineup?: Lineup;
+  /** Không ném trước lúc này (chớp canh giờ nổ đúng lúc đồng đội xông vào). */
+  notBefore?: number;
 }
 
 export interface Traits {
@@ -219,11 +224,25 @@ export class Bot {
     return true;
   }
 
+  /** Nhận việc ném theo điểm ném sinh sẵn: đi tới chỗ đứng của điểm ném rồi ném. */
+  queueLineup(l: Lineup, until: number, say?: string, notBefore?: number): boolean {
+    if (!this.hasNade(l.type) || this.jobs.length >= 2) return false;
+    this.jobs.push({ type: l.type, target: new Vector3(l.land.x, l.land.y, l.land.z), until, say, sol: null, still: false, nextTry: 0, lineup: l, notBefore });
+    return true;
+  }
+
+  /** Điểm ném đang dùng (cho lớp gỡ lỗi). */
+  get currentLineup(): Lineup | null { return this.jobs[0]?.lineup ?? null; }
+
   /** Tính cách ném từ chỗ đứng hiện tại, cộng sai số tay theo độ khó. */
   private solveJob(w: BotWorld, job: ThrowJob): ThrowSolution | null {
     const c = this.c;
     c.eye(_eye);
-    const sol = solveThrow(w.boxes, { x: _eye.x, y: c.pos.y + 1.65, z: _eye.z }, job.target, job.type);
+    const l = job.lineup;
+    // Đứng đúng chỗ của điểm ném: dùng thông số sẵn (vẫn có sai số tay)
+    const sol = l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) <= LINEUPS.standTol
+      ? { yaw: l.yaw, pitch: l.pitch, strength: l.strength, land: { ...l.land }, err: 0, time: l.flightTime }
+      : solveThrow(w.boxes, { x: _eye.x, y: c.pos.y + 1.65, z: _eye.z }, job.target, job.type);
     if (!sol) return null;
     const e = this.d.throwErr * (1.3 - this.traits.aim * 0.6) * DEG;
     sol.yaw += gauss() * e;
@@ -239,6 +258,25 @@ export class Bot {
     const job = this.jobs[0];
     if (!job || c.action) return false;
     if (this.state === 'engage' && !job.urgent) { job.sol = null; job.still = false; return false; }
+    // Ném theo điểm ném: đi tới chỗ đứng trước (không tới được thì tự tính đường ném như thường)
+    const l = job.lineup;
+    if (l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) > LINEUPS.standTol) {
+      if (!this.pathGoal || this.pathGoal.x !== l.from.x || this.pathGoal.z !== l.from.z || (!this.path.length && t - this.lastRepath > 1)) {
+        if (this.pathGoal && this.pathGoal.x === l.from.x && this.pathGoal.z === l.from.z && !this.path.length) { job.lineup = undefined; return false; }
+        this.setPath(w, { x: l.from.x, z: l.from.z });
+      }
+      job.sol = null;
+      job.still = false;
+      this.state = 'move';
+      this.sneak = false;
+      return true;
+    }
+    // Tới chỗ rồi mà chưa tới giờ ném: đứng chờ, chĩa về hướng sẽ ném
+    if (job.notBefore !== undefined && t < job.notBefore) {
+      this.state = 'hold';
+      if (l) { this.holdLooks = [l.yaw]; this.holdLookIdx = 0; }
+      return true;
+    }
     if (!job.sol) {
       if (t < job.nextTry || lastSolveTick === t) return false;
       lastSolveTick = t;
@@ -277,6 +315,7 @@ export class Bot {
     // Báo trước khi ném để đồng đội quay mặt đi
     if (job.say) this.brain.say(c, job.say);
     w.throwFor(c, job.sol.strength);
+    if (job.lineup) this.brain.lineupThrown(c, job.lineup, t);
     this.jobs.shift();
     this.state = 'move';
     this.nextNade = t + 2;
@@ -1386,12 +1425,16 @@ export class Bot {
       const l = Math.hypot(dx, dz) || 1;
       if (l < 30 && w.nav.isFree(c.pos.x + dx / l, c.pos.z + dz / l)) { wx = dx / l; wz = dz / l; c.walking = false; }
     } else if (this.state !== 'hold' && this.path.length) {
-      while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], 0.7)) this.pathIdx++;
+      // Đi tới chỗ đứng của điểm ném: điểm cuối phải tới thật sát (ném theo thông số sẵn)
+      const exact = !!this.jobs[0]?.lineup;
+      const tolAt = (i: number) => (exact && i === this.path.length - 1 ? 0.2 : 0.7);
+      while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], tolAt(this.pathIdx))) this.pathIdx++;
       if (this.pathIdx < this.path.length) {
         const n = this.path[this.pathIdx];
         wx = n.x - c.pos.x; wz = n.z - c.pos.z;
         const l = Math.hypot(wx, wz) || 1;
         wx /= l; wz /= l;
+        if (exact && this.pathIdx === this.path.length - 1 && l < 1.5) c.walking = true;
         // Gần chỗ có địch → đi chậm cho khỏi phát tiếng
         if (this.state === 'search' && this.traits.patience > 0.6 && c.pos.distanceTo(this.lastSeenPos) < 15) c.walking = true;
       } else this.path = [];

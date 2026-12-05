@@ -7,7 +7,8 @@ import { RULES } from '../game/match';
 import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { ROLE_NAME, type Bot, type Role } from './bot';
-import { MEMORY, RETREAT, ROTATE, SPLIT } from './config';
+import { LINEUPS, MEMORY, RETREAT, ROTATE, SPLIT } from './config';
+import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
 import { ATTACK_PLAYS, DEFEND_PLAYS, Learner, PLAY_NAME, roundReward, type AttackPlay, type AttackStyle, type DefendPlay } from './learning';
 import { canHear } from './perception/hearing';
 import { confidence, TeamMemory, type InfoSource } from './perception/memory';
@@ -72,6 +73,10 @@ export class TeamBrain {
   private fakedRotations = 0;
   /** Đồng đội vừa ngã (vị trí, lúc) — tín hiệu một khu đang bị đánh. */
   private recentDeaths: { x: number; z: number; time: number }[] = [];
+  /** Lần ném theo điểm ném đang chờ kết quả để học (§10.4). */
+  private pendingLineups: PendingLineup[] = [];
+  /** Đếm cho mô phỏng: số lần ném theo điểm ném, số lần thành công. */
+  lineupStats = { thrown: 0, judged: 0, success: 0 };
   /** Học trong trận: góc địch hay đứng bắn (tăng độ phổ biến góc nguy hiểm gần đó). */
   cornerBoost: P[] = [];
   plan: SiteId = 'A';
@@ -343,6 +348,86 @@ export class TeamBrain {
       if (type) return { b, type };
     }
     return null;
+  }
+
+  /** Điểm ném sinh sẵn hợp với bot này (chỗ đứng gần, đúng phe). */
+  private lineupFor(b: Bot, type: GrenadeId, q: Partial<LineupQuery> = {}): Lineup | null {
+    return lineupDB().pick({ side: this.side === 'attack' ? 'T' : 'CT', type, near: { x: b.c.pos.x, z: b.c.pos.z }, maxWalk: LINEUPS.maxWalk, ...q });
+  }
+
+  /** Ném lựu tới target: có điểm ném sinh sẵn rơi gần target thì dùng, không thì tự tính đường ném. */
+  throwAt(b: Bot, type: GrenadeId, target: Vector3, until: number, say?: string): boolean {
+    const l = this.lineupFor(b, type, { land: { x: target.x, z: target.z }, landTol: 3.5 });
+    if (l && b.queueLineup(l, until, say)) return true;
+    return b.queueThrow(type, target, until, say);
+  }
+
+  /**
+   * Giao lựu theo kho điểm ném: mỗi loại tối đa `count` quả, mỗi quả cho người có chỗ đứng ném gần nhất.
+   * Trả về thời gian (giây) tới khi các quả đã giao nổ / nở xong.
+   */
+  private planLineups(crew: Bot[], site: SiteId, type: GrenadeId, count: number, until: number, used: Set<string>, q: Partial<LineupQuery> = {}, notBefore?: (l: Lineup, walk: number) => number): number {
+    let ready = 0;
+    for (let k = 0; k < count; k++) {
+      let best: { b: Bot; l: Lineup; walk: number } | null = null;
+      for (const b of crew) {
+        if (!b.c.alive || b.state === 'engage' || !b.hasNade(type) || (type === 'luuChop' && b.role === 'entry')) continue;
+        const l = this.lineupFor(b, type, { site, exclude: used, ...q });
+        if (!l) continue;
+        const walk = Math.hypot(b.c.pos.x - l.from.x, b.c.pos.z - l.from.z);
+        if (!best || walk < best.walk) best = { b, l, walk };
+      }
+      if (!best) break;
+      const { b, l, walk } = best;
+      if (!b.queueLineup(l, until, `${NADE_SAY[type]} ${this.placeName(l.target.x, l.target.z)}!`, notBefore?.(l, walk))) break;
+      used.add(l.purpose);
+      ready = Math.max(ready, walk / MEMORY.runSpeed + LINEUPS.throwTime + l.flightTime + (type === 'luuKhoi' ? LINEUPS.smokeBloom : 0));
+    }
+    return ready;
+  }
+
+  /** Bot vừa ném theo điểm ném: chờ kết quả để học. */
+  lineupThrown(c: Character, l: Lineup, t: number) {
+    this.pendingLineups.push({ lineup: l, ownerId: c.id, thrownAt: t });
+    this.lineupStats.thrown++;
+  }
+
+  /** Game báo: lựu của người phe mình vừa nổ / bung khói / bén lửa. */
+  nadeResult(owner: Character, type: GrenadeId, pos: P, info: { blinded: number; damaged: number; fizzled: boolean }, t: number) {
+    const i = this.pendingLineups.findIndex((p) => p.ownerId === owner.id && p.lineup.type === type && p.ignitedAt === undefined);
+    if (i < 0) return;
+    const p = this.pendingLineups[i];
+    // Lửa: chờ xem có đốt trúng ai không
+    if (type === 'luuChay' && !info.fizzled) { p.ignitedAt = t; return; }
+    this.pendingLineups.splice(i, 1);
+    const l = p.lineup;
+    const ok = type === 'luuKhoi' ? Math.hypot(pos.x - l.target.x, pos.z - l.target.z) <= LINEUPS.smokeHitTol
+      : type === 'luuChop' ? info.blinded > 0
+      : type === 'luuNo' ? info.damaged > 0 : false;
+    this.finishLineup(l, ok);
+  }
+
+  /** Game báo: lửa của người phe mình vừa đốt trúng địch. */
+  fireHit(owner: Character) {
+    const i = this.pendingLineups.findIndex((p) => p.ownerId === owner.id && p.ignitedAt !== undefined);
+    if (i < 0) return;
+    this.finishLineup(this.pendingLineups[i].lineup, true);
+    this.pendingLineups.splice(i, 1);
+  }
+
+  private finishLineup(l: Lineup, ok: boolean) {
+    lineupDB().record(l.id, ok);
+    this.lineupStats.judged++;
+    if (ok) this.lineupStats.success++;
+  }
+
+  /** Lửa cháy hết mà không trúng ai → thất bại; lựu không có kết quả quá lâu → bỏ. */
+  private expireLineups(t: number) {
+    if (!this.pendingLineups.length) return;
+    this.pendingLineups = this.pendingLineups.filter((p) => {
+      if (p.ignitedAt !== undefined && t - p.ignitedAt > LINEUPS.mollyWindow) { this.finishLineup(p.lineup, false); return false; }
+      return p.ignitedAt !== undefined || t - p.thrownAt < 8;
+    });
   }
 
   // ───────────────────────── Mua đồ ─────────────────────────
@@ -631,6 +716,7 @@ export class TeamBrain {
     this.bots = bots;
     // Tin đồng đội báo / câu báo tới lúc (mỗi nhịp, không chờ nhịp 2 Hz)
     this.memory.flush(time);
+    this.expireLineups(time);
     for (const cl of this.callouts.due(time)) this.onSay(cl.who, cl.text, cl.ping);
     if (time - this.lastPlanCheck < 0.5) return;
     this.lastPlanCheck = time;
@@ -755,7 +841,7 @@ export class TeamBrain {
             .sort((a, b) => a.c.pos.distanceTo(target!) - b.c.pos.distanceTo(target!));
           for (const b of near) {
             const type = (['luuChay', 'luuNo', 'luuKhoi'] as GrenadeId[]).find((g) => b.hasNade(g));
-            if (type && b.queueThrow(type, target, time + 3, `${NADE_SAY[type]} out, stalling ${s}!`)) { this.nadeCooldown = time + 6; break; }
+            if (type && this.throwAt(b, type, target, time + 3, `${NADE_SAY[type]} out, stalling ${s}!`)) { this.nadeCooldown = time + 6; break; }
           }
           break;
         }
@@ -888,7 +974,7 @@ export class TeamBrain {
           if (Math.max(seen, steps.size) < 2) continue;
           if (Math.random() > util) { this.antiExecCd = time + 3; continue; }
           const t = this.thrower(alive, ['luuChay', 'luuNo'], st);
-          if (t && t.b.queueThrow(t.type, new Vector3(st.x, 0, st.z), time + 3, `They're stacked outside ${s}! ${NADE_SAY[t.type]} out!`)) {
+          if (t && this.throwAt(t.b, t.type, new Vector3(st.x, 0, st.z), time + 3, `They're stacked outside ${s}! ${NADE_SAY[t.type]} out!`)) {
             this.antiExecCd = time + 8;
             this.hitSite ??= s;
             return;
@@ -909,7 +995,7 @@ export class TeamBrain {
         if (Math.hypot(cx - c0.x, cz - c0.z) > 8) {
           const st = [...this.stagings(hot)].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
           const t = this.thrower([...holders, ...alive], ['luuKhoi', 'luuChay'], st);
-          if (t && Math.random() < util + 0.2 && t.b.queueThrow(t.type, new Vector3(st.x, 0, st.z), time + 3, `${NADE_SAY[t.type]} on ${hot} entrance, hold for the rotate!`)) this.delayCd = time + 10;
+          if (t && Math.random() < util + 0.2 && this.throwAt(t.b, t.type, new Vector3(st.x, 0, st.z), time + 3, `${NADE_SAY[t.type]} on ${hot} entrance, hold for the rotate!`)) this.delayCd = time + 10;
           else this.delayCd = time + 2;
         }
       }
@@ -934,28 +1020,48 @@ export class TeamBrain {
     for (const m of known) {
       if (Math.random() > util + 0.2) continue;
       const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], m.pos);
-      if (t) t.b.queueThrow(t.type, new Vector3(m.pos.x, 0, m.pos.z), time + 8, `${NADE_SAY[t.type]} on their spot, ${this.placeName(m.pos.x, m.pos.z)}!`);
+      if (t) this.throwAt(t.b, t.type, new Vector3(m.pos.x, 0, m.pos.z), time + 8, `${NADE_SAY[t.type]} on their spot, ${this.placeName(m.pos.x, m.pos.z)}!`);
     }
     // Đã học: góc hay bị bắn chết ở khu này → đốt / nổ trước khi vào
     const hs = known.length ? null : this.learner.hotspot(site);
     if (hs && Math.random() < util + 0.3) {
       const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], hs);
-      if (t) t.b.queueThrow(t.type, new Vector3(hs.x, 0, hs.z), time + 8, `Someone always sits ${this.placeName(hs.x, hs.z)}, ${NADE_SAY[t.type].toLowerCase()} it first!`);
+      if (t) this.throwAt(t.b, t.type, new Vector3(hs.x, 0, hs.z), time + 8, `Someone always sits ${this.placeName(hs.x, hs.z)}, ${NADE_SAY[t.type].toLowerCase()} it first!`);
     }
+    // Lựu theo kho điểm ném (§8.2, §8.3): khói che và lửa đốt góc trước, rồi tính giờ để chớp nổ
+    // đúng lúc cả đội xông vào. Độ khó càng cao càng ném đủ (Thường ~90%, Khó 100%, Dễ ~50%).
+    const used = new Set<string>();
+    const until = time + 14;
+    const full = () => Math.random() <= Math.min(1, util + 0.3);
+    let ready = 0;
+    if (full()) ready = Math.max(ready, this.planLineups(crew, site, 'luuKhoi', 2, until, used));
+    if (full()) ready = Math.max(ready, this.planLineups(crew, site, 'luuChay', 1, until, used));
+    const covered = new Set<GrenadeId>([...used].map((u) => (u.startsWith('smoke') ? 'luuKhoi' : u.startsWith('molly') ? 'luuChay' : 'luuChop') as GrenadeId));
+    // Không có điểm ném sẵn cho loại nào thì ném theo bài của bản đồ, tự tính đường ném
     for (const sp of spots) {
-      // Lựu theo bài: độ khó càng cao càng ném đủ (Thường ~90%, Khó 100%, Dễ ~50%)
-      if (Math.random() > Math.min(1, util + 0.3)) continue;
+      if (sp.type === 'luuChop' || covered.has(sp.type) || !full()) continue;
       const target = new Vector3(sp.at.x, sp.y, sp.at.z);
-      for (const b of crew) {
-        if (sp.type === 'luuChop' && b.role === 'entry') continue; // người mở đường không tự chớp mình
-        if (b.queueThrow(sp.type, target, time + (sp.type === 'luuChop' ? 6 : 10), `${NADE_SAY[sp.type]} ${sp.name}!`)) {
-          if (sp.type === 'luuChop') flash = true;
-          break;
+      for (const b of crew) if (b.queueThrow(sp.type, target, time + 10, `${NADE_SAY[sp.type]} ${sp.name}!`)) break;
+    }
+    // Khói phải nở xong rồi mới vào (tối đa chờ LINEUPS.maxExecuteWait giây)
+    const wait = Math.min(LINEUPS.maxExecuteWait, ready);
+    let goIn = time + Math.max(0.8, wait);
+    if (full()) {
+      // Chớp: ném muộn sao cho nổ ngay trước khi vào (mỗi quả mất ~1,1 s rút chốt + vung tay)
+      const flashReady = this.planLineups(crew, site, 'luuChop', 2, until, used, {}, (l) => goIn - LINEUPS.throwTime - l.flightTime);
+      if (flashReady > 0) { flash = true; goIn = Math.max(goIn, time + flashReady); }
+      else {
+        for (const sp of spots) {
+          if (sp.type !== 'luuChop' || !full()) continue;
+          for (const b of crew) {
+            if (b.role === 'entry') continue; // người mở đường không tự chớp mình
+            if (b.queueThrow(sp.type, new Vector3(sp.at.x, sp.y, sp.at.z), time + 6, `${NADE_SAY[sp.type]} ${sp.name}!`)) { flash = true; break; }
+          }
         }
+        if (flash) goIn = Math.max(goIn, time + 2.6);
       }
     }
-    // Có chớp: chờ chớp nổ rồi mới xông
-    this.goAt = time + (flash ? 2.6 : 0.8);
+    this.goAt = goIn;
     // Chia quân: mũi gần khu hơn chờ thêm để hai mũi ló vào cùng lúc (lệch ≤ 1,5 giây) (§6.2)
     this.groupDelay.clear();
     if (this.attackStyle === 'split') {

@@ -152,4 +152,35 @@ export const CARRIER = {
   escortRange: 12,
 };
 
+/** Kho điểm ném (§8.2, §10.4). */
+export const LINEUPS = {
+  /** Sau từng này lần ném mới xét ngưng dùng. */
+  minTries: 10,
+  /** Tỉ lệ thành công tối thiểu để còn được dùng. */
+  minSuccess: 0.2,
+  /** Trừ điểm cho mỗi mét phải đi bộ tới chỗ đứng ném. */
+  walkCost: 0.02,
+  /** Đi bộ tối đa (m) tới chỗ đứng ném. */
+  maxWalk: 16,
+  /** Đứng cách chỗ ném dưới khoảng này (m) thì ném theo thông số sẵn. */
+  standTol: 0.45,
+  /** Khói nở cách mục tiêu dưới khoảng này (m) thì che được (mây khói bán kính 3,6 m) → thành công. */
+  smokeHitTol: 3,
+  /** Lựu chớp làm lóa địch ít nhất từng này giây mới tính là thành công. */
+  flashMinBlind: 1,
+  /** Lựu cháy: chờ tối đa từng này giây để xem có gây sát thương không. */
+  mollyWindow: 7.5,
+  /** Thời gian rút chốt + vung tay tới lúc lựu rời tay (giây, §8.3). */
+  throwTime: 1.1,
+  /** Khói cần thêm từng này giây để nở che kín. */
+  smokeBloom: 0.6,
+  /** Ập khu chờ lựu theo bài tối đa từng này giây. */
+  maxExecuteWait: 7,
+  /**
+   * Khi sinh kho: sai lệch tối đa (m) giữa điểm rơi và mục tiêu. Spec ghi 1,5 m; khói nở rộng 3,6 m
+   * nên cho phép 2,5 m, chớp nổ trên không cho phép 2 m.
+   */
+  genTol: { luuKhoi: 2.5, luuChop: 2, luuChay: 1.5, luuNo: 2 } as Partial<Record<string, number>>,
+};
+
 export const TICK = { team: 2, brain: 10 };

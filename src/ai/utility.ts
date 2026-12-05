@@ -1,5 +1,5 @@
 import { yawTo } from '../core/math';
-import { GRENADE_RULES, simulateGrenade } from '../game/grenades';
+import { GRENADE_RULES, simulateGrenade } from '../game/grenadePhysics';
 import type { GrenadeId } from '../game/weapons';
 import type { AABB, Vec3 } from '../world/collision';
 
@@ -11,6 +11,8 @@ export interface ThrowSolution {
   strength: number;
   land: Vec3;
   err: number;
+  /** Thời gian bay tới lúc nổ / khói bung / bén lửa (giây). */
+  time: number;
 }
 
 /** Thông số ném của game: tốc độ = MIN + RANGE × lực, lựu bay ra từ mắt + 0.35 m theo hướng ném. */
@@ -30,7 +32,7 @@ function evalVel(boxes: AABB[], type: GrenadeId, eye: Vec3, vx: number, vy: numb
   const h = Math.hypot(p.x - target.x, p.z - target.z);
   // Lựu chớp nổ trên không: cao hơn dự kiến một chút vẫn lóa được
   const err = type === 'luuChop' ? h + Math.abs(p.y - target.y) * 0.3 : h + Math.abs(p.y - target.y) * 0.5;
-  return { yaw: yawTo(dx, dz), pitch: Math.asin(dy), strength: Math.min(1, Math.max(0, strength)), land: { ...p }, err };
+  return { yaw: yawTo(dx, dz), pitch: Math.asin(dy), strength: Math.min(1, Math.max(0, strength)), land: { ...p }, err, time: res.time };
 }
 
 /** Vận tốc để lựu tới đúng target sau đúng T giây (bỏ qua va chạm). */

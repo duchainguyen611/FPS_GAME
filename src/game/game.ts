@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PostFX, detailStatic, skyMaterial, viewModelEnvironment } from './graphics';
 import { Bot } from '../ai/bot';
 import { TeamBrain } from '../ai/teamBrain';
-import { SOUND } from '../ai/config';
+import { LINEUPS, SOUND } from '../ai/config';
 import { footstepRadius, hear } from '../ai/perception/hearing';
 import { tacticalMapFor } from '../ai/world/tacticalMap';
 import { solveThrow } from '../ai/utility';
@@ -1431,20 +1431,24 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       if (d0 < 20) this.shake = Math.max(this.shake, 0.6 * (1 - d0 / 20));
       this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
       const src = _w.set(pos.x, pos.y + 0.3, pos.z);
+      let damaged = 0;
       for (const c of this.chars) {
         if (!c.alive || (c.team === owner.team && c !== owner)) continue;
         const target = _v.set(c.pos.x, c.pos.y + c.height() * 0.6, c.pos.z);
         const d = target.distanceTo(src);
         if (d > GRENADE_RULES.heRadius || !lineOfSight(this.boxes, src, target)) continue;
         const dmg = GRENADE_RULES.heDamage * Math.pow(1 - d / GRENADE_RULES.heRadius, 1.2);
+        if (c.team !== owner.team) damaged++;
         this.applyDamage(owner, c, WEAPONS.luuNo, dmg, 0.575, 'chest', 0);
       }
+      this.brains[owner.team].nadeResult(owner, type, pos, { blinded: 0, damaged, fizzled }, t);
     } else if (type === 'luuChop') {
       this.effects.burst(pos, _n, 0xffffff, 18, 6, 0.06);
       this.effects.muzzleFlash(pos, this.camera);
       this.audio.flashbang(pos);
       this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
       const src = _w.set(pos.x, pos.y + 0.15, pos.z);
+      let blinded = 0;
       for (const c of this.chars) {
         if (!c.alive) continue;
         c.eye(_eye);
@@ -1458,13 +1462,17 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
         if (dur < 0.3) continue;
         if (t + dur > c.blindUntil) { c.blindUntil = t + dur; c.blindDur = dur; }
         if (c.isPlayer && dur > 1.5) this.audio.ringing(Math.min(3, dur * 0.6));
+        if (c.team !== owner.team && dur >= LINEUPS.flashMinBlind) blinded++;
       }
+      this.brains[owner.team].nadeResult(owner, type, pos, { blinded, damaged: 0, fizzled }, t);
     } else if (type === 'luuKhoi') {
       // Tiếng khói bung: phe kia nghe thấy → biết sắp bị ập vào khu này
       this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
+      this.brains[owner.team].nadeResult(owner, type, pos, { blinded: 0, damaged: 0, fizzled }, t);
     } else if (type === 'luuChay') {
       this.effects.burst(pos, _n, 0xff8a1a, fizzled ? 8 : 20, 4, 0.07);
       this.sounds.push({ pos: pos.clone(), radius: SOUND.nade, team: owner.team, sourceId: owner.id, time: t, kind: 'nade' });
+      this.brains[owner.team].nadeResult(owner, type, pos, { blinded: 0, damaged: 0, fizzled }, t);
     }
   }
 
@@ -1477,7 +1485,10 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       const acc = (this.fireAcc.get(c.id) ?? 0) + GRENADE_RULES.fireDps * dt;
       const whole = Math.floor(acc);
       this.fireAcc.set(c.id, acc - whole);
-      if (whole > 0) this.applyDamage(f.owner, c, WEAPONS.luuChay, whole, 1, 'legs', 0, true);
+      if (whole > 0) {
+        this.applyDamage(f.owner, c, WEAPONS.luuChay, whole, 1, 'legs', 0, true);
+        if (c.team !== f.owner.team) this.brains[f.owner.team].fireHit(f.owner);
+      }
     }
   }
 
