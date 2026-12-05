@@ -30,7 +30,7 @@ def left_fist(fwd=(0.1, -0.45, -1.0), thumb=(0.4, 1.0, 0.0)):
     Y = -f; X = np.cross(Y, np.asarray(thumb, float)); X /= np.linalg.norm(X); Z = np.cross(X, Y)
     return quat_from_basis(X, Y, Z)
 
-LEFT_REST = np.array([-0.2, -0.4, -0.3])   # off-hand relaxed below the frame (out of view)
+LEFT_REST = np.array([-0.17, -0.185, -0.42])   # off-hand fist raised on the left, balancing the knife hand
 
 def pose(kt, kr, left=None):
     p = {'WeaponSocket': {'t': np.asarray(kt, float), 'r': kr}}
