@@ -19,8 +19,12 @@ describe('kinh tế', () => {
     expect(roundIncome(false, 'defuse', 1, 'attack', true)).toBe(1400 + 800);
     expect(roundIncome(false, 'elimination', 2, 'defend', true)).toBe(1900);
   });
-  it('tiền tối đa 16.000', () => {
-    expect(addMoney(15800, 3250)).toBe(ECON.max);
+  it('tiền tối đa 16.000, thắng liên tiếp cũng không vượt', () => {
+    expect(ECON.max).toBe(16000);
+    expect(addMoney(15800, 3250)).toBe(16000);
+    let m = ECON.start;
+    for (let i = 0; i < 15; i++) m = addMoney(m, ECON.winObjective + 300);
+    expect(m).toBe(16000);
   });
 });
 

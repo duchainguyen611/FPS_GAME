@@ -77,6 +77,37 @@ function prep(root: THREE.Object3D, cast = true) {
   return root;
 }
 
+/**
+ * Đồng phục cảnh sát màu xanh nước biển cho dễ phân biệt với kẻ trộm (đồ gốc ô liu / kaki / xám, gần
+ * màu đồ trộm). Đổi màu theo đỉnh của áo, quần, mũ, giáp nhựa sang xanh, giữ độ sáng tối để còn thấy
+ * chi tiết; giữ nguyên viền đỏ, phù hiệu, áo phản quang vàng, vạch trắng. Hoa văn (rằn ri) phủ thêm sắc xanh.
+ */
+const POLICE_BLUE = { h: 212 / 360, s: 0.62 };
+const RECOLOR = new Set(['cloth', 'plastic']);
+const _c = new THREE.Color(), _hsl = { h: 0, s: 0, l: 0 };
+function policeBlue(root: THREE.Object3D) {
+  const done = new Set<THREE.BufferGeometry>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mt = m.material as THREE.MeshStandardMaterial;
+    if (mt.name === 'pattern' && mt.map) mt.color.setRGB(0.55, 0.75, 1.15, THREE.SRGBColorSpace);
+    const col = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (!RECOLOR.has(mt.name) || !col || done.has(m.geometry)) return;
+    done.add(m.geometry);
+    for (let i = 0; i < col.count; i++) {
+      _c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).getHSL(_hsl, THREE.SRGBColorSpace);
+      const { h, s, l } = _hsl, deg = h * 360;
+      if (s > 0.3 && (deg < 25 || deg > 335)) continue;            // đỏ: viền mũ, phù hiệu
+      if (s > 0.45 && deg >= 45 && deg <= 80 && l > 0.6) continue;  // vàng chanh phản quang
+      if (l > 0.92) continue;                                       // trắng: vạch phản quang
+      _c.setHSL(POLICE_BLUE.h, POLICE_BLUE.s, Math.min(0.6, Math.max(0.2, l * 0.85)), THREE.SRGBColorSpace);
+      col.setXYZ(i, _c.r, _c.g, _c.b);
+    }
+    col.needsUpdate = true;
+  });
+}
+
 /** Thông tin `extras` của vũ khí (tp_hold, action, reload…) — GLTFLoader đặt vào userData của node gốc. */
 export interface WeaponInfo { tp_hold?: string; action?: string; reload?: string; dual?: boolean }
 function infoOf(root: THREE.Object3D): WeaponInfo {
@@ -125,6 +156,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     for (const o of ['police', 'thief'] as Outfit[]) {
       jobs.push([`fp/${o}/${f}.glb`, (g) => {
         prep(g.scene, false);
+        if (o === 'police') policeBlue(g.scene);
         // Mesh có khung xương: hộp bao lúc đứng yên không theo hoạt ảnh → tắt cắt theo khung nhìn
         g.scene.traverse((m) => { m.frustumCulled = false; });
         fp[o].set(f, g);
@@ -132,7 +164,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     }
   }
   for (const o of ['police', 'thief'] as Outfit[]) {
-    CHARACTERS[o].forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); chars[o][i] = g; }]));
+    CHARACTERS[o].forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); if (o === 'police') policeBlue(g.scene); chars[o][i] = g; }]));
   }
   jobs.push(['characters/tp_animations.glb', (g) => { tpAnims = g.animations; }]);
   jobs.push(['map/map_pho_cho.glb', (g) => { prep(g.scene); map = g; }]);

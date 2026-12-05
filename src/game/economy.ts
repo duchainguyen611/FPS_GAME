@@ -4,7 +4,7 @@ import { GRENADE_LIMIT, GRENADE_MAX, priceOf, WEAPONS, type GrenadeId, type Weap
 
 export const ECON = {
   start: 800,
-  max: 16000,
+  max: 16000,           // trần tiền mỗi người (thắng liên tiếp cũng không vượt)
   winElimination: 3250,  // hạ hết địch hoặc hết giờ
   winObjective: 3500,    // bom nổ hoặc gỡ bom
   lossBase: 1400,
