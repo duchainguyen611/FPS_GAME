@@ -75,6 +75,8 @@ export class ViewModel {
   private shown: WeaponId | null = null;
   private flash: THREE.Mesh;
   private flashTime = 0;
+  /** Mức đưa súng lên ngắm thước (0..1). */
+  private ads = 0;
   private kick = 0;
   private kickVel = 0;
   private bob = 0;
@@ -545,10 +547,14 @@ export class ViewModel {
     const planting = kind === 'bomb' && c.action?.kind === 'plant' && v.bomb;
     if (c.action && !planting) lower = 0.5;
     if (v.bomb) this.animateBomb(v, v.bomb, planting ? clamp((time - c.action!.start) / (c.action!.end - c.action!.start), 0, 1) : -1, time);
+    // Ngắm qua thước ngắm (súng máy): đưa súng vào giữa, nâng lên ngang mắt, bớt lắc
+    const iron = c.scope > 0 && def.scope?.sight === 'iron' && !throwing;
+    this.ads += ((iron ? 1 : 0) - this.ads) * Math.min(1, dt * 12);
+    const keepX = 1 - this.ads, sway = 1 - this.ads * 0.6;
     this.root.position.set(
-      this.offset.x + this.swayX + Math.sin(this.bob) * 0.012 * bobAmt,
-      this.offset.y + this.swayY - Math.abs(Math.cos(this.bob)) * 0.01 * bobAmt - lower * 0.25,
-      this.offset.z + this.kick * 0.06,
+      this.offset.x * keepX - 0.2 * this.ads + (this.swayX + Math.sin(this.bob) * 0.012 * bobAmt) * sway,
+      this.offset.y + this.ads * 0.065 + (this.swayY - Math.abs(Math.cos(this.bob)) * 0.01 * bobAmt) * sway - lower * 0.25,
+      this.offset.z + this.ads * 0.1 + this.kick * 0.06 * (1 - this.ads * 0.4),
     );
     this.root.rotation.set(this.kick * 0.12 - lower * 0.6, 0, -lower * 0.4);
     // Xem súng: nâng lên, xoay nghiêng khoe thân súng, xoay chậm rồi hạ về

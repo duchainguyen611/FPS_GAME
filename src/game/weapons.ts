@@ -2,7 +2,7 @@
 export type GunId =
   | 'daiBang' | 'kimUng' | 'soiXam' | 'caoLua' | 'chimCat' | 'haiAu'
   | 'chimSe' | 'canhCam' | 'ongBap' | 'chuotChui' | 'cuMeo' | 'baoDom'
-  | 'buaTa' | 'riuChien' | 'tamSet' | 'baoTo' | 'voiRung' | 'teGiac'
+  | 'buaTa' | 'riuChien' | 'tamSet' | 'baoTo' | 'voiRung' | 'teGiac' | 'boTot'
   | 'dieuHau' | 'enBac' | 'quaDen' | 'kenKen'
   | 'ongVoVe' | 'sonCa' | 'hoMang' | 'chichChoe' | 'tacKe' | 'boCap' | 'chuonChuon';
 export type GrenadeId = 'luuNo' | 'luuKhoi' | 'luuChop' | 'luuChay';
@@ -41,7 +41,16 @@ export interface WeaponDef {
   pellets?: number;
   pelletSpread?: number;
   /** Súng có ống ngắm: góc nhìn dọc (độ) của từng nấc và độ tản khi ngắm. */
-  scope?: { fov: number[]; spread: number; speedMul: number; /** Bắn không bỏ ống (súng trường có ống, bắn tỉa bán tự động). */ keep?: boolean };
+  scope?: {
+    fov: number[]; spread: number; speedMul: number;
+    /** Bắn không bỏ ống (súng trường có ống, bắn tỉa bán tự động). */ keep?: boolean;
+    /** 'iron': ngắm qua thước ngắm (phóng nhẹ, vẫn thấy súng, không che màn hình bằng ống kính). */ sight?: 'lens' | 'iron';
+  };
+  /**
+   * Súng máy "quay nòng": phát đầu bắn chậm (rpmStart), giữ cò thì nhanh dần lên rpm trong `time` giây.
+   * Đang ngắm thì bắn ngay ở tốc độ tối đa.
+   */
+  spinUp?: { rpmStart: number; time: number };
   /** Có chế độ bắn loạt 3 viên (chuột phải để bật/tắt). */
   burst?: boolean;
   /** Mẫu giật cố định: độ lệch tích lũy [ngang, dọc] (độ) theo phát bắn thứ i. */
@@ -64,6 +73,12 @@ function makePattern(n: number, up: number, side: number, phase: number): [numbe
     out.push([yaw, pitch]);
   }
   return out;
+}
+
+/** Tốc độ bắn hiện tại (phát/phút): súng quay nòng nhanh dần theo spin (0..1), đang ngắm thì tối đa. */
+export function currentRpm(def: WeaponDef, spin: number, scoped: boolean): number {
+  if (!def.spinUp || scoped) return def.rpm;
+  return def.spinUp.rpmStart + (def.rpm - def.spinUp.rpmStart) * Math.min(1, Math.max(0, spin));
 }
 
 const NONE = { spreadStand: 0, spreadCrouch: 0, spreadMove: 0, spreadAir: 0, spreadPerShot: 0, pattern: [[0, 0]] as [number, number][] };
@@ -213,6 +228,15 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     mag: 150, reserve: 200, reloadTime: 5.0, drawTime: 1.2, speed: 5.2,
     spreadStand: 0.9, spreadCrouch: 0.7, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.13,
     pattern: makePattern(150, 0.4, 2.3, 1.7), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
+  },
+  boTot: {
+    id: 'boTot', name: 'Bò Tót', slot: 'primary', kind: 'rifle', price: 3200, buySide: 'both',
+    damage: 38, armorPen: 0.79, rangeMod: 0.97, penetration: 2.5, rpm: 900, automatic: true,
+    mag: 100, reserve: 200, reloadTime: 5.0, drawTime: 1.25, speed: 4.75,
+    spreadStand: 0.6, spreadCrouch: 0.42, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.1,
+    spinUp: { rpmStart: 540, time: 1.0 },
+    scope: { fov: [62], spread: 0.3, speedMul: 0.76, keep: true, sight: 'iron' },
+    pattern: makePattern(100, 0.36, 2.2, 1.1), range: 200, killReward: 300, sound: 'heavy', soundRadius: 85,
   },
   // ─── Bắn tỉa ───
   dieuHau: {

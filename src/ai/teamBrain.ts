@@ -268,6 +268,7 @@ export class TeamBrain {
         const r = Math.random();
         if (c === sniper && c.money >= WEAPONS.dieuHau.price + keep + 300 && r < 0.6) buy(c, r < 0.08 ? (side === 'attack' ? 'quaDen' : 'kenKen') : 'dieuHau');
         else if (c.money >= riflePrice + 650 + keep && r > 0.97) buy(c, 'voiRung');
+        else if (c.money >= WEAPONS.boTot.price + keep && r > 0.93) buy(c, 'boTot');
         else if (c.money >= riflePrice + keep) choose(c, rifles, keep);
       }
       // 2. Đồng đội giàu mua súng trường giúp người còn thiếu (sau khi đã lo đủ cho mình)

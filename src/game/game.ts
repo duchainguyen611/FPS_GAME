@@ -26,7 +26,7 @@ import { GroundItems, type GroundItem } from './items';
 import { Match, RULES } from './match';
 import { bombParts, merged } from './meshes';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
-import { DEFAULT_PISTOL, patternAt, WEAPONS, type GrenadeId, type Slot, type WeaponDef } from './weapons';
+import { currentRpm, DEFAULT_PISTOL, patternAt, WEAPONS, type GrenadeId, type Slot, type WeaponDef } from './weapons';
 
 export interface Settings {
   side: Side | 'random';
@@ -1511,8 +1511,13 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const [ry, rp] = patternAt(def, c.recoil);
     const baseInacc = c.inaccuracy();
     c.recoil += 1;
+    // Súng quay nòng: bắn liền mạch thì nhanh dần, ngừng bắn là quay về chậm
+    if (def.spinUp) {
+      const gap = t - c.lastShotTime;
+      c.spin = gap < 0.3 ? Math.min(1, c.spin + gap / def.spinUp.time) : 0;
+    }
     c.lastShotTime = t;
-    c.nextFire = t + 60 / def.rpm;
+    c.nextFire = t + 60 / currentRpm(def, c.spin, c.scope > 0);
     // Súng bắn tỉa: bắn xong bỏ ống, kéo khóa nòng rồi ngắm lại
     if (def.scope && c.scope > 0 && !def.scope.keep) { c.rescopeLevel = c.scope; c.rescopeAt = c.nextFire; c.scope = 0; }
     c.eye(_eye);
@@ -1779,6 +1784,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       const eyeH = view.eyeHeight();
       this.camera.position.lerpVectors(view.prevPos, view.pos, alpha);
       const scoped = view.alive && view.scope > 0 && !!view.weapon.def.scope;
+      // Ngắm qua thước ngắm (súng máy): chỉ phóng nhẹ, vẫn thấy súng và tâm, không che ống kính
+      const lens = scoped && view.weapon.def.scope!.sight !== 'iron';
       const fov = scoped ? view.weapon.def.scope!.fov[view.scope - 1] : this.settings.fov;
       if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
       if (view === p && !p.alive) {
@@ -1812,7 +1819,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
         m.update(c, alpha, dt, this.time);
       }
       // Tay súng
-      const showVm = view.alive && !scoped;
+      const showVm = view.alive && !lens;
       this.viewmodel.root.visible = showVm;
       if (showVm) this.viewmodel.update(view, dt, this.time, view === p ? this.frameMouse.x : 0, view === p ? this.frameMouse.y : 0);
       this.grenades.animate(this.time);
@@ -1823,8 +1830,9 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       this.hud.updateTop(this.match, this.chars, p.team);
       this.hud.updateVitals(view, this.time, view === p ? sideLabel : `Đang xem: ${view.name}`);
       const k = view.weapon.def.kind;
-      this.hud.setCrosshair(view.inaccuracy(), this.camera.fov, view.alive && !scoped && k !== 'knife' && k !== 'sniper' && k !== 'bomb' && !this.buyMenu.open);
-      this.hud.scope(scoped);
+      // Súng ngắm cũng có tâm khi chưa bật ống (khoảng hở của tâm cho thấy độ tản)
+      this.hud.setCrosshair(view.inaccuracy(), this.camera.fov, view.alive && !lens && k !== 'knife' && k !== 'bomb' && !this.buyMenu.open);
+      this.hud.scope(lens);
       this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người` : this.deathCam.active ? 'Đội bạn đã thua vòng này' : '');
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');

@@ -28,6 +28,7 @@ const DESC: Partial<Record<BuyId, string>> = {
   baoTo: 'Súng săn bán tự động, bắn liên tục · thưởng 900',
   teGiac: 'Súng máy rẻ, băng 150 viên, khó kiểm soát',
   voiRung: 'Súng máy băng 100 viên, sát thương cao, chạy chậm',
+  boTot: 'Súng máy quay nòng: giữ cò bắn nhanh dần, xuyên tường mạnh · chuột phải: ngắm thước, bắn nhanh tối đa ngay',
   soiXam: 'Súng trường rẻ, băng 35 viên',
   caoLua: 'Súng trường rẻ, 25 viên · chuột phải: bắn loạt 3 viên',
   chimCat: 'Súng trường có ống ngắm, xuyên giáp 100% · chuột phải: ngắm',
@@ -207,7 +208,7 @@ function damagePanel(id: BuyId): DocumentFragment {
     <div class="bm-stats">
       <div><span>Giá</span><b>$${def.price}</b></div>
       <div><span>Băng đạn</span><b>${def.mag} / ${def.reserve}</b></div>
-      <div><span>Tốc độ bắn</span><b>${def.rpm}/phút</b></div>
+      <div><span>Tốc độ bắn</span><b>${def.spinUp ? `${def.spinUp.rpmStart}→${def.rpm}` : def.rpm}/phút</b></div>
       <div><span>Xuyên giáp</span><b>${Math.round(def.armorPen * 100)}%</b></div>
       <div><span>Giảm cự ly</span><b>~${lossPer10}%/10 m</b></div>
       <div><span>Tốc độ chạy</span><b>${def.speed.toFixed(1)} m/s</b></div>

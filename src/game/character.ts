@@ -79,6 +79,8 @@ export class Character {
   scope = 0;
   rescopeAt = 0;
   rescopeLevel = 0;
+  /** Súng quay nòng: mức nhanh dần khi giữ cò (0..1). */
+  spin = 0;
   burstMode = false;
   burstLeft = 0;
   burstNext = 0;

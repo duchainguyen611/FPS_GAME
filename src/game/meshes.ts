@@ -36,11 +36,14 @@ export interface GunLook {
   len: number;           // chiều dài thân (m)
   barrel: number;        // chiều dài nòng lộ ra
   thick?: number;        // độ dày thân
-  mag?: 'box' | 'curved' | 'long' | 'drum' | 'top' | 'tube' | 'none';
+  /** belt: hộp đạn dây treo bên hông, dây đạn đồng chạy vào thân. */
+  mag?: 'box' | 'curved' | 'long' | 'drum' | 'top' | 'tube' | 'belt' | 'none';
   stock?: boolean;
   scope?: boolean;
   supp?: boolean;
   bipod?: boolean;
+  shroud?: boolean;      // ống tản nhiệt có lỗ bọc quanh nòng
+  handle?: boolean;      // quai xách trên thân
 }
 
 export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
@@ -58,6 +61,7 @@ export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
   baoTo: { body: GREY, furn: DARK, len: 0.5, barrel: 0.3, mag: 'tube', stock: true },
   voiRung: { body: METAL, furn: DARK, len: 0.66, barrel: 0.3, thick: 0.13, mag: 'drum', stock: true, bipod: true },
   teGiac: { body: OLIVE, furn: DARK, len: 0.62, barrel: 0.28, thick: 0.12, mag: 'drum', stock: true, bipod: true },
+  boTot: { body: SAND, furn: DARK, len: 0.64, barrel: 0.32, thick: 0.14, mag: 'belt', stock: true, bipod: true, shroud: true, handle: true },
   enBac: { body: GREY, furn: DARK, len: 0.6, barrel: 0.34, mag: 'box', stock: true, scope: true },
   quaDen: { body: TAN, furn: DARK, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
   kenKen: { body: DARK, furn: GREY, len: 0.66, barrel: 0.36, mag: 'box', stock: true, scope: true },
@@ -84,6 +88,12 @@ export function lookParts(L: GunLook): { parts: Part[]; muzzleZ: number } {
     case 'drum': parts.push([DARK, 0.1, 0.14, 0.14, 0, -0.13, mz]); break;
     case 'top': parts.push([0x3b3b3b, 0.06, 0.04, L.len * 0.7, 0, 0.09, back - L.len * 0.45]); break;
     case 'tube': parts.push([METAL, 0.035, 0.035, L.len * 0.7 + L.barrel * 0.6, 0, -0.05, front + L.len * 0.25 - L.barrel * 0.3]); break;
+    case 'belt':
+      parts.push([OLIVE, 0.09, 0.13, 0.15, -0.06, -0.09, mz]);           // hộp đạn
+      parts.push([0x2f3522, 0.092, 0.02, 0.152, -0.06, -0.025, mz]);     // nắp hộp
+      parts.push([0xb08a3e, 0.02, 0.025, 0.09, -0.03, -0.02, mz]);       // dây đạn đồng
+      parts.push([0xb08a3e, 0.03, 0.02, 0.03, -0.012, 0.0, mz]);
+      break;
     default: break;
   }
   // Tay cầm, ốp tay (súng dài), báng
@@ -95,6 +105,17 @@ export function lookParts(L: GunLook): { parts: Part[]; muzzleZ: number } {
     parts.push([DARK, 0.07, 0.07, 0.04, 0, 0.11, back - L.len * 0.4 - 0.15]);
   }
   if (L.bipod) parts.push([METAL, 0.08, 0.02, 0.03, 0, -0.06, front + 0.05]);
+  if (L.shroud && L.barrel > 0) {
+    const sl = L.barrel * 0.85;
+    parts.push([DARK, 0.058, 0.058, sl, 0, 0.02, front - sl / 2]);
+    for (let i = 0; i < 5; i++) parts.push([0x0a0a0a, 0.06, 0.014, 0.026, 0, 0.02, front - 0.035 - i * sl * 0.19]);
+  }
+  if (L.handle) {
+    const top0 = 0.02 + (L.thick ?? 0.11) / 2 - 0.02;
+    parts.push([DARK, 0.014, 0.045, 0.016, 0, top0 + 0.025, back - L.len * 0.28]);
+    parts.push([DARK, 0.014, 0.045, 0.016, 0, top0 + 0.025, back - L.len * 0.56]);
+    parts.push([DARK, 0.022, 0.016, L.len * 0.3, 0, top0 + 0.05, back - L.len * 0.42]);
+  }
   // Chi tiết nhỏ: vòng cò, cò, khe đẩy vỏ, tay kéo khóa nòng, thước ngắm, ray, đầu nòng
   const top = 0.02 + t / 2 - (L.len < 0.3 ? 0 : 0.02);
   parts.push([DARK, 0.012, 0.012, 0.075, 0, -0.075, back - 0.115]);

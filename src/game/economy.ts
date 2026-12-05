@@ -59,6 +59,7 @@ export const BUY_ITEMS: BuyItem[] = [
   gun('baoTo', 'heavy', 'both'),
   gun('teGiac', 'heavy', 'both'),
   gun('voiRung', 'heavy', 'both'),
+  gun('boTot', 'heavy', 'both'),
   gun('soiXam', 'rifle', 'attack'),
   gun('caoLua', 'rifle', 'defend'),
   gun('daiBang', 'rifle', 'attack'),
