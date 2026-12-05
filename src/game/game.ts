@@ -22,6 +22,7 @@ import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } 
 import { hasCharacterModels } from './assets';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
+import { placeVi, radioVi } from '../ai/radioVi';
 import { appearanceOf } from './appearance';
 import { computeDamage, type HitGroup } from './damage';
 import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
@@ -407,10 +408,10 @@ export class Game implements BotWorld {
     for (const t of ['blue', 'orange'] as Team[]) {
       this.brains[t].onSay = (c, text, pingAt) => {
         if (c.team !== this.player.team || c.isPlayer || !c.alive) return;
-        // Bộ đàm của bot bằng tiếng Anh: chữ hiện ra và giọng nói dùng cùng một câu
-        this.hud.radio(c.name, text);
+        // Bộ đàm: giọng nói tiếng Anh, chữ trên thanh thông báo tiếng Việt
+        this.hud.radio(c.name, radioVi(text));
         this.voice.say(text, c.id);
-        if (pingAt) this.pings.add(pingAt.clone().setY(pingAt.y + 1.2), 'enemy', c.id, `${c.name}: enemy`);
+        if (pingAt) this.pings.add(pingAt.clone().setY(pingAt.y + 1.2), 'enemy', c.id, `${c.name}: địch`);
       };
     }
 
@@ -1039,7 +1040,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       .filter((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost)
       .sort((a, b) => b.money - a.money)[0];
     if (!mate) return fail(`Không đồng đội nào đủ $${pre.cost} để mua ${this.itemName(id)}`);
-    if (this.buy(p, id, false, mate)) { this.hud.radio(mate.name, `Dropped you a ${this.itemName(id)}!`); this.voice.say('Got you a gun!', mate.id); }
+    if (this.buy(p, id, false, mate)) { this.hud.radio(mate.name, radioVi(`Dropped you a ${this.itemName(id)}!`)); this.voice.say('Got you a gun!', mate.id); }
   }
 
   /** Giọng dẫn trận tiếng Anh; máy không có giọng thì kêu chuông. */
@@ -1069,10 +1070,10 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const brain = this.brains[p.team];
     const at = new THREE.Vector3(x, 1.2, z);
     const place = brain.placeName(x, z);
-    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Enemy' : place);
+    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Địch' : placeVi(place));
     const coming = brain.playerCall(this, p, at, enemy);
     const en = enemy ? `Enemy ${place}! Come with me!` : `Go ${place}, with me!`;
-    this.hud.radio(p.name, en, true);
+    this.hud.radio(p.name, radioVi(en), true);
     this.voice.say(en, p.id, true);
     this.audio.beep(enemy ? 990 : 740, 0.07, 0.12);
     const m = coming[0];
@@ -1080,7 +1081,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const ren = coming.length >= 3 ? `Copy, all of us going ${place}!` : enemy ? `Copy, coming to ${place}!` : `On my way to ${place}!`;
     setTimeout(() => {
       if (!m.alive || !this.running) return;
-      this.hud.radio(m.name, ren);
+      this.hud.radio(m.name, radioVi(ren));
       this.voice.say(ren, m.id);
     }, 700);
   }
@@ -1144,8 +1145,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     }
     const place = brain.placeName(at.x, at.z);
     const en = enemy ? `Enemy spotted, ${place}!` : `Watch ${place}!`;
-    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Enemy' : place);
-    this.hud.radio(p.name, en, true);
+    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Địch' : placeVi(place));
+    this.hud.radio(p.name, radioVi(en), true);
     this.voice.say(en, p.id, true);
     this.audio.beep(enemy ? 990 : 740, 0.07, 0.12);
     // Một đồng đội AI đáp lại
@@ -1155,7 +1156,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       const ren = enemy ? (Math.random() < 0.5 ? 'Copy, I see them!' : 'On my way!') : (Math.random() < 0.5 ? 'Copy that!' : "I'll watch it!");
       setTimeout(() => {
         if (!m.alive || !this.running) return;
-        this.hud.radio(m.name, ren);
+        this.hud.radio(m.name, radioVi(ren));
         this.voice.say(ren, m.id);
       }, 900);
     }
