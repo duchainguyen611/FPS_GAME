@@ -61,34 +61,32 @@ const openSettings = (from: HTMLElement) => { settingsFrom = from; from.classLis
 $('open-settings').addEventListener('click', () => openSettings($('menu')));
 $('pause-settings').addEventListener('click', () => openSettings($('pause')));
 
-// Thoát game: chỉ có khi chạy trong launcher hoặc bản đã cài như ứng dụng (PWA) — trình duyệt
-// không cho trang tự đóng tab thường. Trong launcher, đóng cửa sổ game thì launcher hiện lại.
+// Nơi game đang chạy: launcher .exe (Electron), ứng dụng Điểm Nóng (/app/g/…, game đã tải về máy)
+// hay trang web thường (/play/).
 const inLauncher = navigator.userAgent.includes('Electron/');
-const installedApp = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
-if (inLauncher || installedApp) {
+const inApp = location.pathname.includes('/app/g/');
+
+// Thoát game: trong launcher .exe đóng cửa sổ game (launcher hiện lại); trong ứng dụng thì quay về
+// màn hình launcher. Trang web thường không có nút này (trình duyệt không cho trang tự đóng tab).
+if (inLauncher || inApp) {
   const exit = $('exit-game');
   exit.classList.remove('hidden');
-  exit.addEventListener('click', () => window.close());
+  exit.addEventListener('click', () => {
+    if (inApp) location.href = new URL('../../', location.href).href;
+    else window.close();
+  });
 }
 
-// PWA: cài game như ứng dụng (icon riêng, cửa sổ riêng, chơi được khi mất mạng, không cần file .exe)
-if (!inLauncher && location.protocol.startsWith('http') && !import.meta.env.DEV && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* không có service worker thì vẫn chơi online */ });
+// Trang web thường: mời cài ứng dụng Điểm Nóng (/app/) để có launcher và chơi khi mất mạng
+if (!inLauncher && !inApp && location.protocol.startsWith('http')) {
+  const installBtn = $('install-app');
+  installBtn.classList.remove('hidden');
+  installBtn.addEventListener('click', () => { location.href = new URL('../app/', location.href).href; });
+  // Bản thử trước lưu service worker ngay ở /play/: gỡ đi để trang web luôn là bản mới nhất
+  navigator.serviceWorker?.getRegistrations().then((regs) => {
+    for (const r of regs) if (new URL(r.scope).pathname.endsWith('/play/')) r.unregister();
+  }).catch(() => {});
 }
-let installPrompt: (Event & { prompt(): Promise<unknown> }) | null = null;
-const installBtn = $('install-app');
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault(); // tự hiện nút cài trong menu thay cho thanh gợi ý của trình duyệt
-  installPrompt = e as typeof installPrompt;
-  if (!inLauncher && !installedApp) installBtn.classList.remove('hidden');
-});
-installBtn.addEventListener('click', async () => {
-  if (!installPrompt) return;
-  await installPrompt.prompt();
-  installPrompt = null;
-  installBtn.classList.add('hidden');
-});
-window.addEventListener('appinstalled', () => installBtn.classList.add('hidden'));
 $('close-settings').addEventListener('click', () => {
   settingsEl.classList.add('hidden');
   settingsFrom?.classList.remove('hidden');

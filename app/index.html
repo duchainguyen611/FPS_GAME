@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Điểm Nóng</title>
+  <meta name="description" content="Launcher Điểm Nóng: tải game về máy, cập nhật khi có bản mới, chơi được khi mất mạng." />
+  <meta name="theme-color" content="#1a1208" />
+  <link rel="manifest" href="/app/manifest.webmanifest" />
+  <link rel="icon" href="/app/icon-192.png" />
+  <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/src/app/launcher.css" />
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <div class="scope" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <p class="kicker">Bắn súng chiến thuật 5 đấu 5</p>
+      <h1>ĐIỂM NÓNG</h1>
+      <p class="tagline">Đặt bom, gỡ bom trên phố chợ Việt Nam. Đấu cùng và đấu với 9 bot AI.</p>
+      <ul class="facts">
+        <li><b>5v5</b><span>Đặt / gỡ bom</span></li>
+        <li><b>9</b><span>Bot AI</span></li>
+        <li><b>Offline</b><span>Chơi không cần mạng</span></li>
+      </ul>
+      <div class="install-cta hidden" id="install-cta">
+        <button id="btn-install" class="ghost">⬇ Cài Điểm Nóng vào máy</button>
+        <span>Có icon riêng, mở như một ứng dụng, không cần file .exe.</span>
+      </div>
+    </section>
+
+    <aside class="news">
+      <h2>Có gì mới</h2>
+      <p class="build" id="build-line">—</p>
+      <ul id="notes"><li class="muted">Đang tải…</li></ul>
+    </aside>
+  </main>
+
+  <footer class="bar">
+    <div class="status">
+      <p id="status-text">Đang kiểm tra bản cập nhật game…</p>
+      <div class="progress indeterminate" id="progress"><i id="progress-fill"></i></div>
+      <p class="sub" id="status-sub">&nbsp;</p>
+    </div>
+    <div class="actions">
+      <button id="btn-retry" class="ghost hidden">Thử lại</button>
+      <button id="btn-main" class="play" disabled>CHƠI</button>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/app/launcher.ts"></script>
+</body>
+</html>
