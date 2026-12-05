@@ -61,6 +61,10 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 #timer.warn { color: #ff5a4a; }
 #round-label { font-size: 11px; color: #ccc; }
 
+#bigmap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); z-index: 30; pointer-events: none; }
+#bigmap.hidden { display: none; }
+#bigmap canvas { width: min(82vh, 82vw); height: min(82vh, 82vw); border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
+#bigmap .bigmap-hint { margin-top: 10px; color: #eee; font-size: 14px; text-align: center; text-shadow: 0 1px 2px #000; line-height: 1.5; }
 #radar { position: absolute; top: 12px; left: 12px; width: 200px; height: 200px; border-radius: 6px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15); }
 #zone-name { position: absolute; top: 218px; left: 12px; width: 200px; text-align: center; font-size: 13px; color: #ddd; }
 #radio { position: absolute; top: 240px; left: 12px; width: 300px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }

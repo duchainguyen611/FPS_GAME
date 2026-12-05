@@ -7,7 +7,7 @@ import { RULES } from '../game/match';
 import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { ROLE_NAME, type Bot, type Role } from './bot';
-import { LINEUPS, MEMORY, RETREAT, ROTATE, SPLIT } from './config';
+import { LINEUPS, MEMORY, PLAYER_CALL, RETREAT, ROTATE, SPLIT } from './config';
 import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
 import { ATTACK_PLAYS, DEFEND_PLAYS, Learner, PLAY_NAME, roundReward, type AttackPlay, type AttackStyle, type DefendPlay } from './learning';
 import { canHear } from './perception/hearing';
@@ -223,6 +223,7 @@ export class TeamBrain {
     this.executeAt = null;
     this.goAt = null;
     this.retakeGoAt = null;
+    this.calls = [];
     this.routeSite = null;
     this.routeDied = false;
     this.advantage = 0;
@@ -708,12 +709,70 @@ export class TeamBrain {
   /** Vị trí địch mới biết gần nhất (trong maxAge giây). */
   freshest(from: Vector3, time: number, maxAge: number, maxDist = Infinity): Vector3 | null {
     let best: Vector3 | null = null, bestD = maxDist;
+    // Người chơi vừa ping địch trên bản đồ: coi như tin đồng đội báo
+    for (const cl of this.calls) {
+      if (time - cl.time > Math.min(maxAge, PLAYER_CALL.memory)) continue;
+      const d = cl.pos.distanceTo(from);
+      if (d < bestD) { bestD = d; best = cl.pos; }
+    }
     for (const m of this.memory.values()) {
       if (time - m.time > maxAge || confidence(m, time) < 0.12) continue;
       const d = m.pos.distanceTo(from);
       if (d < bestD) { bestD = d; best = m.pos; }
     }
     return best;
+  }
+
+  /** Ping báo địch của người chơi (bản đồ lớn): bot ngắm sẵn / ném lựu về đó như tin đồng đội báo. */
+  private calls: { pos: Vector3; time: number }[] = [];
+
+  /**
+   * Người chơi ping trên bản đồ lớn và gọi đồng đội tới cùng.
+   * - Phe Công chưa đặt bom, ping vào khu bom: cả đội đổi sang đánh khu đó, đi thẳng vào cùng người chơi.
+   * - Còn lại: 1–2 đồng đội gần người chơi nhất tới chỗ ping (trừ người mang bom, người đang đặt / gỡ bom, người đang giữ súng).
+   * Trả về những người sẽ tới.
+   */
+  playerCall(w: BotWorld, player: Character, at: Vector3, enemy: boolean): Character[] {
+    const time = w.time;
+    if (enemy) {
+      this.calls.push({ pos: new Vector3(at.x, 0, at.z), time });
+      if (this.calls.length > 4) this.calls.shift();
+    }
+    if (w.phase !== 'live') return [];
+    const alive = this.bots.filter((b) => b.c.alive && b.c.team === this.team);
+    if (!alive.length) return [];
+    if (this.side === 'attack' && !this.planted && !this.saving) {
+      for (const site of ['A', 'B'] as SiteId[]) {
+        const c0 = this.map.siteCenters[site];
+        if (Math.hypot(at.x - c0.x, at.z - c0.z) > PLAYER_CALL.siteRadius) continue;
+        this.plan = site;
+        this.fake = false;
+        this.followDecided = true;
+        this.attackStyle = this.attackStyle === 'fake' ? 'default' : this.attackStyle;
+        this.play = `${site}-${this.attackStyle}`;
+        if (this.executeAt === null) { this.executeAt = time; this.goAt = time; }
+        const crew = alive.filter((b) => this.assignments.get(b.c.id)?.kind !== 'fetchBomb');
+        this.assignAttack(crew, player, [], true);
+        return crew.map((b) => b.c);
+      }
+    }
+    const cell = w.nav.nearestFree(at.x, at.z);
+    const goal = w.nav.centerOf(cell);
+    const helpers = alive.filter((b) => {
+      const a = this.assignments.get(b.c.id);
+      return !b.c.hasBomb && !b.c.action && a?.kind !== 'save' && a?.kind !== 'fetchBomb' && !a?.defuse;
+    }).sort((p, q) => p.c.pos.distanceTo(player.pos) - q.c.pos.distanceTo(player.pos)).slice(0, PLAYER_CALL.helpers);
+    const site = (Object.keys(this.map.siteCenters) as SiteId[])
+      .sort((p, q) => Math.hypot(at.x - this.map.siteCenters[p].x, at.z - this.map.siteCenters[p].z) - Math.hypot(at.x - this.map.siteCenters[q].x, at.z - this.map.siteCenters[q].z))[0];
+    for (const b of helpers) {
+      const g = { x: goal.x + rand(-1.2, 1.2), z: goal.z + rand(-1.2, 1.2) };
+      const attacking = this.side === 'attack' && !this.planted;
+      this.assignments.set(b.c.id, attacking
+        ? { kind: 'attack', site: this.plan, route: [], goal: g }
+        : { kind: 'hold', site, route: [], goal: g });
+      b.onNewAssignment();
+    }
+    return helpers.map((b) => b.c);
   }
 
   /** Chạy 2 lần/giây. */

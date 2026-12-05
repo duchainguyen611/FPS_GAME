@@ -30,8 +30,93 @@ export class Hud {
   private flashWhite = $('flash-white');
   private last: Record<string, string> = {};
 
+  /** Bản đồ lớn (giữ M): xem toàn bản đồ, click để ping. */
+  private bigMap: HTMLCanvasElement;
+  private bctx: CanvasRenderingContext2D;
+  private bigMapHint: HTMLElement;
+
   constructor(private map: MapData) {
     this.radarBg = this.buildRadarBg();
+    const wrap = document.createElement('div');
+    wrap.id = 'bigmap';
+    wrap.className = 'hidden';
+    this.bigMap = document.createElement('canvas');
+    this.bigMap.width = this.bigMap.height = 800;
+    this.bctx = this.bigMap.getContext('2d')!;
+    this.bigMapHint = document.createElement('div');
+    this.bigMapHint.className = 'bigmap-hint';
+    this.bigMapHint.innerHTML = '<b>Chuột trái</b>: báo địch ở đây · <b>Chuột phải</b>: đi tới đây · đồng đội gần nhất sẽ tới cùng bạn<br>Ping vào khu bom khi đang tấn công: cả đội đánh khu đó';
+    wrap.append(this.bigMap, this.bigMapHint);
+    this.root.appendChild(wrap);
+  }
+
+  showBigMap(v: boolean) { this.bigMap.parentElement!.classList.toggle('hidden', !v); }
+
+  /**
+   * Vẽ bản đồ lớn nhìn từ trên xuống (Bắc ở trên): đồng đội, địch đã thấy, bom, ping, tên khu vực,
+   * con trỏ ảo (toạ độ thế giới `cursor`).
+   */
+  drawBigMap(me: Character, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number }) {
+    const g = this.bctx, W = this.bigMap.width, s = W / MAP_SIZE;
+    const X = (x: number) => (x - ORIGIN) * s, Z = (z: number) => (z - ORIGIN) * s;
+    g.clearRect(0, 0, W, W);
+    g.drawImage(this.radarBg, 0, 0, W, W);
+    // Tên khu vực
+    g.font = '600 15px system-ui, sans-serif';
+    g.textAlign = 'center';
+    for (const c of this.map.callouts) {
+      g.fillStyle = 'rgba(0,0,0,0.55)';
+      g.fillText(c.name, X(c.x) + 1, Z(c.z) + 1);
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.fillText(c.name, X(c.x), Z(c.z));
+    }
+    // Khu bom
+    g.font = '800 34px system-ui, sans-serif';
+    for (const k of ['A', 'B'] as const) {
+      const r = this.map.bombsites[k];
+      g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2;
+      g.strokeRect(X(r.minX), Z(r.minZ), (r.maxX - r.minX) * s, (r.maxZ - r.minZ) * s);
+      g.fillStyle = 'rgba(255,80,60,0.55)';
+      g.fillText(k, X((r.minX + r.maxX) / 2), Z((r.minZ + r.maxZ) / 2) + 12);
+    }
+    // Người: đồng đội luôn thấy, địch chỉ khi đội vừa thấy
+    for (const c of chars) {
+      const ally = c.team === me.team;
+      if (!ally && (!c.alive || !spotted(c))) continue;
+      const x = X(c.pos.x), z = Z(c.pos.z);
+      if (!c.alive) {
+        g.strokeStyle = ally ? '#6c9dff' : '#ff9a4d'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(x - 7, z - 7); g.lineTo(x + 7, z + 7); g.moveTo(x + 7, z - 7); g.lineTo(x - 7, z + 7); g.stroke();
+        continue;
+      }
+      g.fillStyle = c.team === 'blue' ? '#3f7dff' : '#ff7a1f';
+      g.beginPath(); g.arc(x, z, c === me ? 9 : 8, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = c === me ? '#ffe14d' : ally ? '#fff' : '#ff3030'; g.lineWidth = c === me ? 3 : 2; g.stroke();
+      // Hướng nhìn
+      g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, z); g.lineTo(x - Math.sin(c.yaw) * 16, z - Math.cos(c.yaw) * 16); g.stroke();
+      if (ally && c !== me) { g.font = '600 13px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(c.name, x, z - 13); }
+    }
+    if (bomb) {
+      const on = !bomb.planted || Math.floor(performance.now() / 300) % 2 === 0;
+      g.fillStyle = on ? '#ff2b2b' : '#7a1010';
+      g.fillRect(X(bomb.x) - 9, Z(bomb.z) - 7, 18, 14);
+      g.strokeStyle = '#000'; g.lineWidth = 1.5; g.strokeRect(X(bomb.x) - 9, Z(bomb.z) - 7, 18, 14);
+    }
+    for (const pg of pings) {
+      const x = X(pg.pos.x), z = Z(pg.pos.z), r = 11 + Math.sin(performance.now() / 120) * 2;
+      g.fillStyle = pg.kind === 'enemy' ? '#ff3c32' : '#ffd27a';
+      g.strokeStyle = '#000'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke();
+    }
+    // Con trỏ ảo
+    const cx = X(cursor.x), cz = Z(cursor.z);
+    g.strokeStyle = '#fff'; g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, cz, 10, 0, Math.PI * 2);
+    g.moveTo(cx - 18, cz); g.lineTo(cx - 5, cz); g.moveTo(cx + 5, cz); g.lineTo(cx + 18, cz);
+    g.moveTo(cx, cz - 18); g.lineTo(cx, cz - 5); g.moveTo(cx, cz + 5); g.lineTo(cx, cz + 18);
+    g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cz, 2, 0, Math.PI * 2); g.fill();
   }
 
   show(v: boolean) { this.root.classList.toggle('hidden', !v); }

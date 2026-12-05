@@ -185,4 +185,14 @@ export const LINEUPS = {
   genTol: { luuKhoi: 2.5, luuChop: 2, luuChay: 1.5, luuNo: 2 } as Partial<Record<string, number>>,
 };
 
+/** Người chơi ping trên bản đồ lớn (giữ M) và gọi đồng đội. */
+export const PLAYER_CALL = {
+  /** Ping cách tâm khu bom dưới khoảng này (m) thì tính là ping vào khu. */
+  siteRadius: 20,
+  /** Số đồng đội tới cùng khi ping ngoài khu bom. */
+  helpers: 2,
+  /** Ping báo địch được bot nhớ bao lâu (giây). */
+  memory: 8,
+};
+
 export const TICK = { team: 2, brain: 10 };

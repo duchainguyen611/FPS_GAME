@@ -15,7 +15,7 @@ import { BuyMenu } from '../ui/buyMenu';
 import { Hud } from '../ui/hud';
 import { Pings } from '../ui/pings';
 import { lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
-import { buildMapData, inRect, zoneAt, type MapData } from '../world/mapData';
+import { buildMapData, inRect, MAP_SIZE, ORIGIN, zoneAt, type MapData } from '../world/mapData';
 import { buildMapMeshes } from '../world/mapBuilder';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
@@ -686,6 +686,14 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     const d = this.input.consumeMouse();
     this.frameMouse = d;
     if (this.buyMenu.open) { this.buyMenu.moveCursor(d.x, d.y, this.input.locked); this.frameMouse = { x: 0, y: 0 }; return; }
+    // Bản đồ lớn (giữ M): chuột điều khiển con trỏ ảo trên bản đồ, không xoay góc nhìn
+    if (this.mapOpen) {
+      const k = MAP_SIZE / 850;
+      this.mapCursor.x = clamp(this.mapCursor.x + d.x * k, ORIGIN, ORIGIN + MAP_SIZE);
+      this.mapCursor.z = clamp(this.mapCursor.z + d.y * k, ORIGIN, ORIGIN + MAP_SIZE);
+      this.frameMouse = { x: 0, y: 0 };
+      return;
+    }
     if (!this.player.alive) return;
     // Độ nhạy khi ngắm ống: giữ cảm giác như nhau theo góc nhìn
     const zoom = Math.tan((this.camera.fov * DEG) / 2) / Math.tan((this.settings.fov * DEG) / 2);
@@ -810,6 +818,12 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     if (inp.wasPressed('F1')) this.quickBuy('full');
     if (inp.wasPressed('F2')) this.quickBuy('light');
     if (inp.wasPressed('KeyZ') || inp.wasPressed('KeyX')) this.playerPing();
+    // Giữ M: click lên bản đồ lớn để ping (không bắn)
+    if (this.mapOpen) {
+      if (inp.wasClicked()) this.playerMapPing(this.mapCursor.x, this.mapCursor.z, true);
+      if (inp.wasRightClicked()) this.playerMapPing(this.mapCursor.x, this.mapCursor.z, false);
+      return;
+    }
 
     // E: gỡ bom > đặt bom > nhặt súng
     if (!inp.isDown('KeyE')) this.pickupLock = false;
@@ -1037,6 +1051,39 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
   // ───────────────────────── Ping ─────────────────────────
 
   private lastPing = 0;
+  /** Con trỏ ảo trên bản đồ lớn (toạ độ thế giới) và bản đồ lớn đang hiện hay không. */
+  private mapCursor = { x: 0, z: 0 };
+  private mapShown = false;
+  /** Đang giữ M để xem bản đồ lớn. */
+  private get mapOpen() { return this.input.isDown('KeyM') && this.player.alive && !this.buyMenu.open && this.input.locked; }
+
+  /**
+   * Ping trên bản đồ lớn. Chuột trái: báo có địch ở đó; chuột phải: đi tới đó.
+   * Cả hai: đồng đội AI gần nhất tới cùng; ping vào khu bom khi đang tấn công thì cả đội đánh khu đó.
+   */
+  private playerMapPing(x: number, z: number, enemy: boolean) {
+    const p = this.player;
+    const now = performance.now();
+    if (!p.alive || now - this.lastPing < 400) return;
+    this.lastPing = now;
+    const brain = this.brains[p.team];
+    const at = new THREE.Vector3(x, 1.2, z);
+    const place = brain.placeName(x, z);
+    this.pings.add(at, enemy ? 'enemy' : 'spot', p.id, enemy ? 'Enemy' : place);
+    const coming = brain.playerCall(this, p, at, enemy);
+    const en = enemy ? `Enemy ${place}! Come with me!` : `Go ${place}, with me!`;
+    this.hud.radio(p.name, en, true);
+    this.voice.say(en, p.id, true);
+    this.audio.beep(enemy ? 990 : 740, 0.07, 0.12);
+    const m = coming[0];
+    if (!m) return;
+    const ren = coming.length >= 3 ? `Copy, all of us going ${place}!` : enemy ? `Copy, coming to ${place}!` : `On my way to ${place}!`;
+    setTimeout(() => {
+      if (!m.alive || !this.running) return;
+      this.hud.radio(m.name, ren);
+      this.voice.say(ren, m.id);
+    }, 700);
+  }
 
   /**
    * Z: ping chỗ đang nhìn. Có địch gần tâm ngắm (nhìn thấy được) thì báo địch,
@@ -1892,6 +1939,14 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       const bombRadar = (b.state === 'planted') || (attackView && b.state === 'dropped') ? { x: b.pos.x, z: b.pos.z, planted: b.state === 'planted' } : null;
       this.hud.drawRadar(view, view.yaw, this.chars, (c) => this.time - (this.spotted.get(c.id) ?? -10) < 2, bombRadar, this.pings.list);
       this.pings.update(this.camera, this.camera.position);
+      // Bản đồ lớn (giữ M): mở ra thì con trỏ bắt đầu ở chỗ mình đứng
+      const open = this.mapOpen;
+      if (open !== this.mapShown) {
+        this.mapShown = open;
+        this.hud.showBigMap(open);
+        if (open) { this.mapCursor.x = p.pos.x; this.mapCursor.z = p.pos.z; }
+      }
+      if (open) this.hud.drawBigMap(p, this.chars, (c) => this.time - (this.spotted.get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.mapCursor);
       // Thanh tiến trình đặt / gỡ bom
       const a = view.action;
       if (a) this.hud.progress(a.kind === 'plant' ? 'Đang đặt bom…' : `Đang gỡ bom…${view.kit ? ' (bộ gỡ bom)' : ''}`, (this.time - a.start) / (a.end - a.start));
