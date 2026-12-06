@@ -34,6 +34,13 @@ def tilt(deg, t=(0, 0, 0)): return mat4(t, quat_axis([1, 0, 0], deg))
 
 def grip(s, col, mat='poly', deg=16, h=0.1, w=0.03, d=0.038, b=None):
     (b or s.body).box((0, -h/2 + 0.01, -0.012), (w, h, d), col, M=tilt(deg), mat=mat)
+def foregrip(s, y, z, col=BLACK, h=0.085, w=0.03, d=0.036):
+    """Vertical foregrip under the handguard. Same shape/rake as the pistol grip with its own origin at (0, y, z), so the
+    support hand closes around it exactly like a hand on a pistol grip (s.fp['foregrip'] = (y, z) for first person)."""
+    s.body.box((0, -h/2 + 0.01, -0.012), (w, h, d), col, M=tilt(16, (0, y, z)), mat='poly')
+    for i in range(3):                                                                  # finger grooves on the front face
+        s.body.box((0, -0.018 - i*0.02, -0.012 + d/2), (w + 0.002, 0.007, 0.004), RUBBER, M=tilt(16, (0, y, z)), mat='poly')
+    s.fp['foregrip'] = (y, z)
 def trig(s, z=0.035, b=None):
     B = b or s.body
     B.box((0, -0.012, z), (0.006, 0.022, 0.006), BLACK, M=tilt(10), mat='metal')
@@ -371,7 +378,7 @@ def aug():
     s.box((0, 0.07, -0.08), (0.03, 0.03, 0.3), BLACK)
     scope(s, -0.18, 0.08, 0.1, 0.016, 0.022)
     s.zc(0.18, 0.44, 0.04, 0.01, GUNMETAL); s.zc(0.41, 0.46, 0.04, 0.013, BLACK, seg=8)
-    s.box((0, -0.03, 0.2), (0.026, 0.09, 0.028), G, mat='poly', deg=-6)             # foregrip
+    foregrip(s, 0.02, 0.2, col=G)                                                   # foregrip: left hand closes around it
     s.mag = straight_mag(0.13, 0.05, deg=-6, col=hexc('#6c6a5a')); s.mag_t = (0, -0.02, -0.17)
     s.empties = {'Muzzle': (0, 0.04, 0.46), 'LeftHandGrip': (0, -0.04, 0.2), 'Sight': (0, 0.1, -0.25), 'Eject': (-0.026, 0.03, -0.12)}
     s.extras['scope_zoom'] = [1.6]; return s
@@ -522,6 +529,8 @@ def m249():
     s.mag_t = (0.05, -0.02, 0.12)
     s.empties = {'Muzzle': (0, 0.06, 0.88), 'LeftHandGrip': (0, 0.0, 0.36), 'Sight': (0, 0.125, 0.0), 'Eject': (-0.027, 0.05, 0.12)}
     s.fp = {'off': (0.01, -0.02, 0.03)}
+    s.box((0, -0.004, 0.34), (0.026, 0.01, 0.16), DARK)                           # bottom rail
+    foregrip(s, -0.004, 0.37)
     return s
 def negev():
     s = Spec('negev', 'Negev', 'mg', 'both', 'MG'); s.reload = 'box'
@@ -537,6 +546,9 @@ def negev():
     s.mag = Builder(); s.mag.box((0, 0, 0), (0.09, 0.11, 0.14), hexc('#3c3f2c'), mat='poly'); s.mag_t = (0.0, -0.06, 0.14)
     s.empties = {'Muzzle': (0, 0.06, 0.9), 'LeftHandGrip': (0, 0.03, 0.42), 'Sight': (0, 0.13, 0.08), 'Eject': (-0.027, 0.05, 0.12)}
     s.fp = {'off': (0.01, -0.02, 0.03)}
+    s.box((0, 0.024, 0.31), (0.04, 0.024, 0.12), BLACK, mat='poly')                # handguard under the shroud
+    s.box((0, 0.009, 0.31), (0.024, 0.008, 0.11), DARK)                            # bottom rail
+    foregrip(s, 0.006, 0.33)
     return s
 
 # ================================================================== knife / grenades / bomb

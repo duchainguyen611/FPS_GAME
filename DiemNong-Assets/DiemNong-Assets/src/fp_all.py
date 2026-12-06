@@ -43,6 +43,16 @@ class FP:
         self.base = b; self.lg = lg
         self.lf = PISTOL_LF if s.cls == 'pistol' else LFING
         self.baseL = np.array([-b[0], b[1], b[2]])
+        # Súng có tay cầm dọc (súng máy): tay trái nắm tay cầm từ dưới lên như nắm báng, tay phải nắm trọn báng
+        self.fore = np.array([0.0, *s.fp['foregrip']]) if 'foregrip' in s.fp else None
+        self.fist = s.cls in ('pistol', 'dual') or self.fore is not None
+
+    def left_rest(self, wp, wq):
+        """Left (support) hand at rest on the weapon: wrist position + rotation."""
+        if self.fore is not None:
+            return grip_hand(wp, wq, PISTOL_R['thumb'], PISTOL_R['front'], self.fore + np.array(PISTOL_R['centre']), PISTOL_HOLE, left=True)
+        lq, lf = hand_rot(wq, self.lf)
+        return wp + quat_rot(wq, self.lg) - lf*0.05, lq
 
     def W(self, dt=(0, 0, 0), dr=(0, 0, 0), left=False):
         base = self.baseL if left else self.base
@@ -54,7 +64,7 @@ class FP:
         else: p['WeaponSocket_L'] = {'t': RIG.offset['WeaponSocket_L'], 'r': FLIP}
         cache = {}
         wp, wq = RIG.world(p, 'WeaponSocket', cache)
-        if self.s.cls in ('pistol', 'dual'):
+        if self.fist:
             rw, rq = grip_hand(wp, wq, PISTOL_R['thumb'], PISTOL_R['front'], PISTOL_R['centre'], PISTOL_HOLE)
         else:
             rq, rf = hand_rot(wq, RFING); rw = wp + quat_rot(wq, RGRIP) - rf*0.05
@@ -66,7 +76,7 @@ class FP:
         elif self.s.cls == 'pistol':
             lw, lq = grip_hand(wp, wq, PISTOL_L['thumb'], PISTOL_L['front'], PISTOL_L['centre'], PISTOL_HOLE, left=True)
         else:
-            lq, lf = hand_rot(wq, self.lf); lw = wp + quat_rot(wq, self.lg) - lf*0.05
+            lw, lq = self.left_rest(wp, wq)
         if left is not None: lw, lq = left
         two_bone(RIG, p, 'UpperArm_L', 'LowerArm_L', 'Hand_L', lw, np.array([-0.8, -0.9, -0.1]), end_rot=lq, cache=cache)
         return p
@@ -194,7 +204,7 @@ def a_reload(F):
         else:
             wt, wr = F.W((-0.03*cant, -0.03*cant, 0.03*cant), (10*cant, -8*cant, 30*cant))
         p0 = F.pose(wt, wr); wp, wq = RIG.world(p0, 'WeaponSocket', {})
-        lq, lf = hand_rot(wq, F.lf); grip = wp + quat_rot(wq, F.lg) - lf*0.05
+        _, lf = hand_rot(wq, F.lf); grip, lq = F.left_rest(wp, wq)
         magW = wp + quat_rot(wq, mag_t) + quat_rot(wq, np.array([0.03, -0.03, 0.0])) - lf*0.03
         off = magW + np.array([-0.1, -0.35, 0.08])
         if s.reload == 'box':
@@ -256,7 +266,7 @@ def const_ch(node, path, val, n=2):
     return (node, path, np.array([0.0, 0.1]), np.array([val, val], float))
 
 def build_fp(team, s, anims, skin_style):
-    fist = PISTOL_FIST if s.cls in ('pistol', 'dual') else None
+    fist = PISTOL_FIST if s.cls in ('pistol', 'dual') or 'foregrip' in s.fp else None
     g = GLB(); A.materials(g)
     g.define_material('cloth', rough=0.92); g.define_material('gear', rough=0.72); g.define_material('skin', rough=0.6)
     node_of = {}

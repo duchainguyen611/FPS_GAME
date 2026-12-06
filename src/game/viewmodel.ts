@@ -77,6 +77,8 @@ interface GlbRig {
 }
 interface VmGun { g: THREE.Group; muzzle: THREE.Vector3; kick: number; bomb?: BombRig; nade?: GrenadeRig; glb?: GlbRig }
 const _v = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _fwd = new THREE.Vector3();
 /** Động tác một lần chạy cho hết (không bị cắt khi không còn lý do giữ). */
 const FINISH = new Set(['Fire', 'FireLeft', 'ReloadEnd', 'Slash', 'Slash2', 'Stab', 'Throw', 'Lob']);
 
@@ -104,6 +106,10 @@ export class ViewModel {
   private shown: WeaponId | null = null;
   private flash: THREE.Mesh;
   private flashTime = 0;
+  /** Ánh lửa đầu nòng hắt lên tay và thân súng (luôn có trong cảnh, cường độ 0 khi tắt — không phải dịch lại shader). */
+  private flashLight = new THREE.PointLight(0xffa040, 0, 0.9, 2);
+  /** Hướng nòng (toạ độ của root) để đẩy chớp lửa ra phía trước đầu nòng. */
+  private barrelDir = new THREE.Vector3(0, 0, -1);
   /** Mức đưa súng lên ngắm thước (0..1). */
   private ads = 0;
   private kick = 0;
@@ -134,8 +140,9 @@ export class ViewModel {
   private outfit: Outfit = 'thief';
   static readonly BOMB_THROW_TIME = 0.28;
 
-  constructor(camera: THREE.Camera, private sleeve: number) {
+  constructor(private camera: THREE.Camera, private sleeve: number) {
     camera.add(this.root);
+    this.root.add(this.flashLight);
     const flashMat = new THREE.MeshBasicMaterial({ map: muzzleFlashTexture(), color: new THREE.Color(1, 0.9, 0.75).multiplyScalar(4), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), flashMat);
     this.flash.visible = false;
@@ -822,7 +829,37 @@ export class ViewModel {
       }
       this.root.updateMatrixWorld(true);
       v.muzzle.copy(this.root.worldToLocal(ViewModel.muzzleOf(v.glb, _v)));
-    }
-    this.flash.position.copy(v.muzzle);
+      // Hướng nòng: trục +Z của súng (nòng hướng ra trước) đổi sang toạ độ của root
+      const gun = v.glb.leftShot && v.glb.gunL ? v.glb.gunL : v.glb.gun;
+      gun.getWorldQuaternion(_q);
+      _fwd.set(0, 0, 1).applyQuaternion(_q);
+      this.root.getWorldQuaternion(_q).invert();
+      this.barrelDir.copy(_fwd.applyQuaternion(_q)).normalize();
+    } else this.barrelDir.set(0, 0, -1);
+    // Chớp lửa phụt ra TRƯỚC đầu nòng (tâm chớp cách đầu nòng một đoạn theo hướng nòng), không đè lên thân nòng
+    const big = def.kind === 'shotgun' || def.kind === 'sniper' || (def.kind === 'rifle' && def.sound === 'heavy');
+    const reach = (big ? 0.085 : 0.06) * (0.9 + Math.random() * 0.2);
+    this.flash.position.copy(v.muzzle).addScaledVector(this.barrelDir, reach);
+    this.flash.scale.setScalar(big ? 1.25 : def.kind === 'pistol' || def.kind === 'smg' ? 0.85 : 1);
+    // Ánh nóng: sáng nhất ngay lúc bắn rồi tắt nhanh, đặt sát đầu nòng để hắt lên nòng, ốp tay và găng tay trái
+    const lit = this.flash.visible ? Math.max(0, this.flashTime / 0.05) : 0;
+    this.flashLight.position.copy(v.muzzle).addScaledVector(this.barrelDir, 0.02);
+    this.flashLight.intensity = lit * (big ? 2.2 : 1.6);
+  }
+
+  /**
+   * Vị trí đầu nòng trên màn hình (toạ độ NDC −1..1) theo camera vẽ tay súng — để vệt đạn của mình xuất phát
+   * đúng chỗ đầu nòng đang hiện trên màn hình (tay súng vẽ bằng camera riêng, góc nhìn khác camera cảnh).
+   */
+  muzzleNdc(out: THREE.Vector3): THREE.Vector3 | null {
+    const v = this.shown ? this.guns.get(this.shown) : null;
+    if (!v || !this.root.visible) return null;
+    this.root.updateMatrixWorld(true);
+    const p = this.root.localToWorld(out.copy(v.muzzle));
+    // out.x, out.y: vị trí trên màn hình; out.z: khoảng cách từ mắt tới đầu nòng (m) — camera tay súng nằm ở gốc toạ độ
+    const dist = p.length();
+    p.project(this.camera as THREE.PerspectiveCamera);
+    out.z = dist;
+    return out;
   }
 }

@@ -192,6 +192,13 @@ export class Effects {
     this.lightLife = 0.05;
   }
 
+  /** Chỉ ánh sáng đầu nòng (súng trên tay mình đã có chớp lửa riêng). */
+  muzzleLight(p: THREE.Vector3) {
+    this.light.position.copy(p);
+    this.light.intensity = 6;
+    this.lightLife = 0.05;
+  }
+
   clearDecals() { this.decals.count = 0; this.decalIdx = 0; this.slashes.count = 0; this.slashIdx = 0; }
 
   update(dt: number) {
