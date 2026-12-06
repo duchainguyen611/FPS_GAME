@@ -1,7 +1,7 @@
 import { loadAssets } from './game/assets';
 import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
 import type { Team } from './game/character';
-import { hostRoom, joinRoom, type ClientSession, type HostSession } from './net/session';
+import { hostRoom, joinRoom, type BotCounts, type ClientSession, type HostSession } from './net/session';
 
 const KEY = 'diem-nong-settings';
 const defaults: Settings = DEFAULT_SETTINGS;
@@ -153,6 +153,7 @@ nameEl.value = localStorage.getItem(NAME_KEY) ?? '';
 let host: HostSession | null = null;
 let client: ClientSession | null = null;
 let clientPlayers: { name: string; team: Team; host?: boolean }[] = [];
+let clientBots: BotCounts | undefined;
 let busy = false;
 const status = (t: string) => { $('on-status').textContent = t; };
 const myName = () => {
@@ -168,11 +169,17 @@ function renderLobby() {
   $('on-lobby').classList.toggle('hidden', !inRoom);
   if (!inRoom) return;
   const players = host ? host.players() : clientPlayers;
+  const botCounts = host ? host.bots() : clientBots;
   for (const team of ['blue', 'orange'] as Team[]) {
     const list = players.filter((p) => p.team === team);
-    const bots = Math.max(0, 5 - list.length);
+    const free = Math.max(0, 5 - list.length);
+    const bots = Math.min(free, botCounts?.[team] ?? free);
+    // Chủ phòng: mỗi bot có nút kích, chỗ trống có nút thêm lại bot
+    const kick = host ? `<button class="on-kick" data-kick="${team}" title="Kích bot này">Kích</button>` : '';
+    const add = host ? `<button class="on-add" data-add="${team}">+ Thêm bot</button>` : '';
     $(`on-${team}`).innerHTML = list.map((p) => `<li>${esc(p.name)}${p.host ? '<small>chủ phòng</small>' : ''}</li>`).join('')
-      + Array.from({ length: bots }, () => '<li class="bot">bot</li>').join('');
+      + Array.from({ length: bots }, () => `<li class="bot">bot${kick}</li>`).join('')
+      + Array.from({ length: free - bots }, () => `<li class="empty">trống${add}</li>`).join('');
   }
   $('on-go').classList.toggle('hidden', !host);
   $('on-wait').classList.toggle('hidden', !!host);
@@ -186,6 +193,7 @@ function leaveOnline(msg = '') {
   client?.close();
   host = client = null;
   clientPlayers = [];
+  clientBots = undefined;
   if (was && game.mode !== 'solo') { game.quit(); pause.classList.add('hidden'); end.classList.add('hidden'); }
   renderLobby();
   status(msg);
@@ -238,7 +246,7 @@ const join = async () => {
   try {
     const c = await joinRoom(game, code, myName());
     client = c;
-    c.onLobby = (players) => { clientPlayers = players; renderLobby(); };
+    c.onLobby = (players, bots) => { clientPlayers = players; clientBots = bots; renderLobby(); };
     c.onError = (m) => leaveOnline(m);
     c.onClosed = () => leaveOnline('Chủ phòng đã đóng phòng hoặc mất kết nối.');
     c.onStart = enterMatch;
@@ -262,8 +270,18 @@ document.querySelectorAll<HTMLButtonElement>('.on-team button').forEach((b) => b
 $('on-copy').addEventListener('click', () => {
   if (host) navigator.clipboard?.writeText(host.code).then(() => status('Đã sao chép mã phòng.'), () => {});
 });
+// Chủ phòng kích bot / thêm lại bot
+for (const team of ['blue', 'orange'] as Team[]) $(`on-${team}`).addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  if (!host || !b) return;
+  if (b.dataset.kick) host.kickBot(b.dataset.kick as Team);
+  else if (b.dataset.add) host.addBot(b.dataset.add as Team);
+});
 $('on-go').addEventListener('click', () => {
   if (!host) return;
+  const bots = host.bots(), players = host.players();
+  const empty = (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
+  if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
   host.start();
   enterMatch();
   game.input.enterFullscreen();

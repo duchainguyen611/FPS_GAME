@@ -44,7 +44,10 @@ export interface WeaponDef {
   scope?: {
     fov: number[]; spread: number; speedMul: number;
     /** Bắn không bỏ ống (súng trường có ống, bắn tỉa bán tự động). */ keep?: boolean;
-    /** 'iron': ngắm qua thước ngắm (phóng nhẹ, vẫn thấy súng, không che màn hình bằng ống kính). */ sight?: 'lens' | 'iron';
+    /**
+     * 'iron': ngắm qua thước ngắm (phóng nhẹ, vẫn thấy súng, không che màn hình bằng ống kính).
+     * 'dot': kính ngắm điểm đỏ (red dot / holo) — phóng nhẹ, ẩn súng, khung kính tròn mỏng với chấm đỏ ở giữa.
+     */ sight?: 'lens' | 'iron' | 'dot';
   };
   /**
    * Súng máy "quay nòng": phát đầu bắn chậm (rpmStart), giữ cò thì nhanh dần lên rpm trong `time` giây.
@@ -106,6 +109,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 33, armorPen: 0.7, rangeMod: 0.97, penetration: 2, rpm: 666, automatic: true,
     mag: 30, reserve: 90, reloadTime: 3.05, drawTime: 1.0, speed: 5.65,
     spreadStand: 0.22, spreadCrouch: 0.14, spreadMove: 4.8, spreadAir: 8.5, spreadPerShot: 0.08,
+    scope: { fov: [55], spread: 0.12, speedMul: 0.85, keep: true, sight: 'dot' },
     pattern: makePattern(30, 0.48, 1.3, 1.2), range: 200, killReward: 300, sound: 'rifle2', soundRadius: 70,
   },
   m4a1s: {
@@ -152,6 +156,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 26, armorPen: 0.6, rangeMod: 0.87, penetration: 1, rpm: 857, automatic: true,
     mag: 30, reserve: 120, reloadTime: 2.1, drawTime: 1.0, speed: 6.1,
     spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 2.2, spreadAir: 7, spreadPerShot: 0.16,
+    scope: { fov: [60], spread: 0.36, speedMul: 0.9, keep: true, sight: 'dot' },
     pattern: makePattern(30, 0.42, 1.5, 0.7), range: 150, killReward: 600, sound: 'smg', soundRadius: 60,
   },
   mp9: {
@@ -194,6 +199,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 26, armorPen: 0.69, rangeMod: 0.86, penetration: 1, rpm: 857, automatic: true,
     mag: 50, reserve: 100, reloadTime: 3.3, drawTime: 1.0, speed: 5.9,
     spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 2.4, spreadAir: 7, spreadPerShot: 0.13,
+    scope: { fov: [60], spread: 0.36, speedMul: 0.9, keep: true, sight: 'dot' },
     pattern: makePattern(50, 0.36, 1.3, 0.8), range: 150, killReward: 300, sound: 'smg', soundRadius: 60,
   },
   // ─── Hạng nặng ───
@@ -234,6 +240,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 33, armorPen: 0.8, rangeMod: 0.97, penetration: 2, rpm: 750, automatic: true,
     mag: 100, reserve: 200, reloadTime: 5.7, drawTime: 1.2, speed: 4.9,
     spreadStand: 0.65, spreadCrouch: 0.45, spreadMove: 6, spreadAir: 10, spreadPerShot: 0.11,
+    scope: { fov: [58], spread: 0.4, speedMul: 0.76, keep: true, sight: 'dot' },
     pattern: makePattern(100, 0.42, 2.0, 0.6), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
   },
   negev: {

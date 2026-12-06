@@ -188,6 +188,10 @@ export const LINEUPS = {
 export const PLAYER_CALL = {
   /** Ping cách tâm khu bom dưới khoảng này (m) thì tính là ping vào khu. */
   siteRadius: 20,
+  /** Ping "đánh" của phe Công: gần khu này hơn khu kia ít nhất chừng này (m) thì cả đội đánh khu đó. */
+  sideMargin: 12,
+  /** Ping "địch ở đây" của phe Thủ: cách tâm khu dưới khoảng này (m) thì cả đội kéo về thủ khu đó. */
+  defendRadius: 30,
   /** Số đồng đội tới cùng khi ping ngoài khu bom. */
   helpers: 2,
   /** Ping báo địch được bot nhớ bao lâu (giây). */

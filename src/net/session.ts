@@ -21,6 +21,9 @@ const INTERP = 0.1;
 const SLOTS: Slot[] = ['primary', 'secondary', 'knife', 'grenade', 'bomb'];
 
 export interface LobbyPlayer { key: string; name: string; team: Team; host?: boolean }
+/** Số bot mỗi đội trong phòng chờ. */
+export type BotCounts = Record<Team, number>;
+const TEAM_SIZE = 5;
 
 const r = (x: number, k: number) => Math.round(x * k) / k;
 
@@ -118,6 +121,8 @@ const vec = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 export class HostSession {
   readonly lobby = new Map<string, LobbyPlayer>();
   inMatch = false;
+  /** Số chỗ bot chủ phòng đã kích khỏi mỗi đội (chỗ trống còn lại vẫn để bot vào thay). */
+  private kicked: BotCounts = { blue: 0, orange: 0 };
   onLobby: () => void = () => {};
   private keyOf = new Map<number, string>();
   private charOf = new Map<string, Character>();
@@ -149,8 +154,33 @@ export class HostSession {
 
   setMyTeam(team: Team) { this.me.team = team; this.sendLobby(); }
 
+  /** Số bot sẽ vào mỗi đội khi bắt đầu trận. */
+  bots(): BotCounts {
+    const all = this.players();
+    const free = (t: Team) => Math.max(0, TEAM_SIZE - all.filter((p) => p.team === t).length);
+    return { blue: Math.max(0, free('blue') - this.kicked.blue), orange: Math.max(0, free('orange') - this.kicked.orange) };
+  }
+
+  /** Kích một bot khỏi đội (chỗ đó để trống). */
+  kickBot(team: Team) {
+    if (this.inMatch || this.bots()[team] <= 0) return;
+    this.kicked[team]++;
+    this.sendLobby();
+  }
+
+  /** Thêm lại một bot vào chỗ trống của đội. */
+  addBot(team: Team) {
+    if (this.inMatch) return;
+    const all = this.players();
+    const free = Math.max(0, TEAM_SIZE - all.filter((p) => p.team === team).length);
+    this.kicked[team] = Math.min(this.kicked[team], free);
+    if (this.kicked[team] <= 0) return;
+    this.kicked[team]--;
+    this.sendLobby();
+  }
+
   private sendLobby() {
-    this.room.broadcast({ k: 'lobby', players: this.players().map(({ name, team, host }) => ({ name, team, host })) });
+    this.room.broadcast({ k: 'lobby', players: this.players().map(({ name, team, host }) => ({ name, team, host })), bots: this.bots() });
     this.onLobby();
   }
 
@@ -214,7 +244,7 @@ export class HostSession {
     };
     g.ground.onRemove = (it) => this.events.push({ t: 'rm', i: it.id });
     const online = [...this.lobby.values()].map(({ key, name, team }) => ({ key, name, team }));
-    const roster = g.startMatch(online, this.me);
+    const roster = g.startMatch(online, this.me, this.bots());
     for (const h of g.humans) {
       if (h.local) continue;
       const key = roster.find((x) => x.id === h.c.id)?.key;
@@ -265,7 +295,7 @@ export class HostSession {
 interface Sample { tm: number; f: Fast }
 
 export class ClientSession {
-  onLobby: (players: { name: string; team: Team; host?: boolean }[]) => void = () => {};
+  onLobby: (players: { name: string; team: Team; host?: boolean }[], bots?: BotCounts) => void = () => {};
   onStart: () => void = () => {};
   onError: (msg: string) => void = () => {};
   onClosed: () => void = () => {};
@@ -311,7 +341,7 @@ export class ClientSession {
     if (!msg || typeof msg !== 'object') return;
     const g = this.game;
     switch (msg.k) {
-      case 'lobby': this.onLobby(msg.players); break;
+      case 'lobby': this.onLobby(msg.players, msg.bots); break;
       case 'err': this.onError(msg.msg); break;
       case 'bye': this.lost(); break;
       case 'start': {

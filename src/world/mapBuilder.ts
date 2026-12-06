@@ -191,7 +191,7 @@ function groundTexture(map: MapData) {
     g.filter = 'blur(2px)';
     g.fillStyle = 'rgba(15,12,8,0.38)';
     const k = px / CELL;
-    for (const b of map.boxes) {
+    for (const b of map.shapes) {
       if (b.kind === 'wall' || b.kind === 'boundary') continue;
       const grow = b.kind === 'wood' ? 0.15 : 0.35;
       g.fillRect((b.minX - grow - ORIGIN) * k, (b.minZ - grow - ORIGIN) * k, (b.maxX - b.minX + grow * 2) * k, (b.maxZ - b.minZ + grow * 2) * k);
@@ -251,7 +251,7 @@ function lam(color: number, roughness?: number, metalness?: number) {
 
 /**
  * Map từ map_pho_cho.glb: phần hình (Visual) thêm thẳng vào cảnh, ẩn hộp va chạm và điểm đánh dấu.
- * Vật cản game tự thêm (bảng quảng cáo gỗ) vẽ thành tấm ván.
+ * Vật cản game tự thêm: bảng quảng cáo gỗ vẽ thành tấm ván, thùng hàng trong Công viên vẽ thành thùng gỗ.
  */
 function buildGlbMap(map: MapData, scene: THREE.Scene, glb: THREE.Object3D) {
   const group = new THREE.Group();
@@ -261,10 +261,13 @@ function buildGlbMap(map: MapData, scene: THREE.Scene, glb: THREE.Object3D) {
   group.add(glb);
   const ids = new Set(pho.colliders.map((_, i) => i));
   const plank = new THREE.MeshLambertMaterial({ map: plankTexture() });
-  map.boxes.forEach((b, i) => {
-    if (ids.has(i) || b.kind !== 'wood') return;
+  const crate = new THREE.MeshLambertMaterial({ map: crateTexture() });
+  map.shapes.forEach((b, i) => {
+    if (ids.has(i) || (b.kind !== 'wood' && b.kind !== 'crate')) return;
     const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
-    const m = new THREE.Mesh(boxGeoWorldUV(w, h, d, 1, 1), plank);
+    const m = b.kind === 'wood'
+      ? new THREE.Mesh(boxGeoWorldUV(w, h, d, 1, 1), plank)
+      : new THREE.Mesh(boxGeoWorldUV(w, h, d, 1.1, 1.1), crate);
     m.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
     m.castShadow = m.receiveShadow = true;
     group.add(m);
@@ -316,7 +319,7 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   const add = (m: THREE.Mesh) => { m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
   const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-  for (const b of map.boxes) {
+  for (const b of map.shapes) {
     const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
     const center = new THREE.Vector3((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
     if (b.kind === 'wall') {
@@ -464,7 +467,7 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   const glowPts: number[] = [];
   const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2a0).multiplyScalar(3) }); // HDR: bloom bắt sáng
   const bulbGeo = new THREE.BoxGeometry(0.2, 0.06, 0.16);
-  const nearBox = (x: number, z: number, r: number) => map.boxes.some((b) => b.kind !== 'wall' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r);
+  const nearBox = (x: number, z: number, r: number) => map.shapes.some((b) => b.kind !== 'wall' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r);
   const inSite = (x: number, z: number) => (['A', 'B'] as const).some((s) => Math.hypot(map.siteCenters[s].x - x, map.siteCenters[s].z - z) < 6);
   const signGeo = new THREE.PlaneGeometry(3.2, 0.8);
   const open = (r: number, c: number) => r >= 0 && c >= 0 && r < GRID && c < GRID && map.grid[r][c] !== '#';

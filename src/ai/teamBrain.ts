@@ -794,9 +794,20 @@ export class TeamBrain {
   /** Ping báo địch của người chơi (bản đồ lớn): bot ngắm sẵn / ném lựu về đó như tin đồng đội báo. */
   private calls: { pos: Vector3; time: number }[] = [];
 
+  /** Khu bom mà ping thuộc về: gần khu này hơn hẳn khu kia (cách nhau ≥ margin m), không thì null (giữa bản đồ). */
+  private sideOf(at: Vector3, margin: number): SiteId | null {
+    const dA = Math.hypot(at.x - this.map.siteCenters.A.x, at.z - this.map.siteCenters.A.z);
+    const dB = Math.hypot(at.x - this.map.siteCenters.B.x, at.z - this.map.siteCenters.B.z);
+    if (Math.abs(dA - dB) < margin) return null;
+    return dA < dB ? 'A' : 'B';
+  }
+
   /**
-   * Người chơi ping trên bản đồ lớn và gọi đồng đội tới cùng.
-   * - Phe Công chưa đặt bom, ping vào khu bom: cả đội đổi sang đánh khu đó, đi thẳng vào cùng người chơi.
+   * Người chơi ping trên bản đồ lớn và gọi đồng đội tới cùng. Hai loại ping:
+   * - Ping "đánh" (chuột phải; ping địch vào khu cũng tính) — phe Công chưa đặt bom: ping ở phía khu nào
+   *   (trong khu, đường vào khu) thì cả đội đổi sang đánh khu đó, đi cùng người chơi.
+   * - Ping "địch ở đây" (chuột trái) — phe Thủ chưa mất bom: ping gần khu nào thì cả đội kéo về thủ khu đó
+   *   cùng người chơi (người đang đấu súng đánh xong mới đi).
    * - Còn lại: 1–2 đồng đội gần người chơi nhất tới chỗ ping (trừ người mang bom, người đang đặt / gỡ bom, người đang giữ súng).
    * Trả về những người sẽ tới.
    */
@@ -810,9 +821,9 @@ export class TeamBrain {
     const alive = this.bots.filter((b) => b.c.alive && b.c.team === this.team);
     if (!alive.length) return [];
     if (this.side === 'attack' && !this.planted && !this.saving) {
-      for (const site of ['A', 'B'] as SiteId[]) {
-        const c0 = this.map.siteCenters[site];
-        if (Math.hypot(at.x - c0.x, at.z - c0.z) > PLAYER_CALL.siteRadius) continue;
+      const near = (['A', 'B'] as SiteId[]).find((s) => Math.hypot(at.x - this.map.siteCenters[s].x, at.z - this.map.siteCenters[s].z) <= PLAYER_CALL.siteRadius);
+      const site = near ?? (enemy ? null : this.sideOf(at, PLAYER_CALL.sideMargin));
+      if (site) {
         this.plan = site;
         this.fake = false;
         this.followDecided = true;
@@ -824,12 +835,32 @@ export class TeamBrain {
         return crew.map((b) => b.c);
       }
     }
+    if (enemy && this.side === 'defend' && !this.planted && !this.saving) {
+      const site = (['A', 'B'] as SiteId[]).find((s) => Math.hypot(at.x - this.map.siteCenters[s].x, at.z - this.map.siteCenters[s].z) <= PLAYER_CALL.defendRadius);
+      if (site) {
+        // Như khi đội tự phát hiện địch đánh vào khu: cả đội kéo về (vòng lặp đổi khu giao chỗ đứng cho người còn đang bắn)
+        this.rotatedTo = site;
+        this.rotatedAt = time;
+        this.hitSite = site;
+        for (const b of alive) {
+          const a = this.assignments.get(b.c.id);
+          if (a?.site === site || b.c.action || a?.kind === 'save' || b.state === 'engage') continue;
+          const h = this.pickHold(site);
+          if (!h) continue;
+          this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal: h.p, holdKey: h.key });
+          b.onNewAssignment();
+        }
+        return alive.map((b) => b.c);
+      }
+    }
     const cell = w.nav.nearestFree(at.x, at.z);
     const goal = w.nav.centerOf(cell);
+    // Người chơi đã chết (ping khi đang xem): gọi những đồng đội gần chỗ ping nhất
+    const from = player.alive ? player.pos : at;
     const helpers = alive.filter((b) => {
       const a = this.assignments.get(b.c.id);
       return !b.c.hasBomb && !b.c.action && a?.kind !== 'save' && a?.kind !== 'fetchBomb' && !a?.defuse;
-    }).sort((p, q) => p.c.pos.distanceTo(player.pos) - q.c.pos.distanceTo(player.pos)).slice(0, PLAYER_CALL.helpers);
+    }).sort((p, q) => p.c.pos.distanceTo(from) - q.c.pos.distanceTo(from)).slice(0, PLAYER_CALL.helpers);
     const site = (Object.keys(this.map.siteCenters) as SiteId[])
       .sort((p, q) => Math.hypot(at.x - this.map.siteCenters[p].x, at.z - this.map.siteCenters[p].z) - Math.hypot(at.x - this.map.siteCenters[q].x, at.z - this.map.siteCenters[q].z))[0];
     for (const b of helpers) {

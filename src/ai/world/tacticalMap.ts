@@ -31,7 +31,7 @@ export class TacticalMap {
 
   constructor(private map: MapData, private nav: NavGrid) {
     this.dist = { attack: this.distField(map.spawns.attack), defend: this.distField(map.spawns.defend) };
-    this.buildCorners(map.boxes);
+    this.buildCorners(map.shapes); // hộp bọc ngoài: cả chiếc xe là một chỗ nấp
   }
 
   /** Thời gian (giây) chạy từ khu xuất phát phe `side` tới điểm (x, z). */

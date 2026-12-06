@@ -3,6 +3,7 @@ import { clamp, DEG, gauss, pitchTo, rand, wrapAngle, yawTo } from '../core/math
 import type { Character } from '../game/character';
 import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
+import { lineOfSight } from '../world/collision';
 import type { P } from '../world/mapData';
 import { CARRIER, LINEUPS, RETREAT, VISION } from './config';
 import type { Lineup } from './lineups';
@@ -43,7 +44,14 @@ interface ThrowJob {
   lineup?: Lineup;
   /** Không ném trước lúc này (chớp canh giờ nổ đúng lúc đồng đội xông vào). */
   notBefore?: number;
+  /** Đang đọ súng mà đứng giữa trống: chỗ nấp gần đó sẽ chạy vào rồi mới ném. */
+  cover?: P;
+  /** Lần tìm chỗ nấp kế tiếp (tìm không ra thì hoãn ném, thử lại sau). */
+  nextCover?: number;
 }
+
+/** Vừa đọ súng trong khoảng này (giây) thì coi như đang giao tranh: không đứng giữa trống mà ném lựu. */
+const NADE_FIGHT_HOT = 3;
 
 export interface Traits {
   aggression: number; // liều lĩnh
@@ -56,6 +64,7 @@ const _eye = new Vector3();
 /** Tối đa 1 lần tính đường ném mỗi tick (cả 9 bot) để không bị khựng hình. */
 let lastSolveTick = -1;
 const _tp = new Vector3();
+const _tp2 = new Vector3();
 
 /**
  * Tầng cá nhân của bot: nhìn (nón 100° + tia dò), nghe, nhớ, tìm đường,
@@ -89,7 +98,6 @@ export class Bot {
   private burstPauseUntil = 0;
   private strafeDir = 1;
   private strafeUntil = 0;
-  private crouchSpray = false;
   private anchored = false;
 
   private lookYaw = 0;
@@ -273,6 +281,12 @@ export class Bot {
     const job = this.jobs[0];
     if (!job || c.action) return false;
     if (this.state === 'engage' && !job.urgent) { job.sol = null; job.still = false; return false; }
+    // Vừa đọ súng: không đứng giữa trống rút lựu ra ném — chạy vào chỗ nấp khuất địch rồi mới ném
+    if (!job.urgent) {
+      const cv = this.throwCover(w, job);
+      if (cv === 'moving') return true;
+      if (cv === 'wait') { job.sol = null; job.still = false; return false; }
+    }
     // Ném theo điểm ném: đi tới chỗ đứng trước (không tới được thì tự tính đường ném như thường)
     const l = job.lineup;
     if (l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) > LINEUPS.standTol) {
@@ -314,6 +328,73 @@ export class Bot {
       else w.switchWeapon(c, 'grenade');
     }
     return true;
+  }
+
+  /** Chỗ địch vừa đọ súng / vừa bị báo ở gần (rỗng nếu không đang giao tranh). */
+  private fightDanger(w: BotWorld): Vector3[] {
+    const c = this.c, t = w.time;
+    const out: Vector3[] = [];
+    const hot = t - this.targetSeenAt < NADE_FIGHT_HOT || t - c.lastHurtTime < NADE_FIGHT_HOT;
+    if (hot && t - this.targetSeenAt < NADE_FIGHT_HOT + 2) out.push(this.lastSeenPos);
+    const m = this.brain.freshest(c.pos, t, 1.5, 30);
+    if (m && hot) out.push(m);
+    return out;
+  }
+
+  /** Đứng ở (x, z) có lộ ra trước một trong các chỗ địch không (khói che thì coi như khuất). */
+  private exposedAt(w: BotWorld, x: number, z: number, danger: Vector3[]) {
+    const eye = new Vector3(x, this.c.pos.y + 1.6, z);
+    return danger.some((d) => {
+      const de = _tp2.set(d.x, d.y + 1.5, d.z);
+      return lineOfSight(w.boxes, de, eye) && !w.smokeBlocks(de, eye);
+    });
+  }
+
+  /**
+   * Đang giao tranh mà chỗ đứng lộ ra trước địch: tìm chỗ nấp gần (khuất mọi chỗ địch vừa thấy) và chạy tới đó.
+   * 'ok': ném được (không giao tranh, hoặc đã khuất); 'moving': đang chạy đi nấp; 'wait': lộ mà không có chỗ nấp → hoãn ném.
+   */
+  private throwCover(w: BotWorld, job: ThrowJob): 'ok' | 'moving' | 'wait' {
+    const c = this.c, t = w.time;
+    const danger = this.fightDanger(w);
+    if (!danger.length) { job.cover = undefined; return 'ok'; }
+    if (!this.exposedAt(w, c.pos.x, c.pos.z, danger)) {
+      // Đã khuất: ném từ đây (đứng lại cho chuẩn)
+      if (job.cover) { job.cover = undefined; this.path = []; this.pathGoal = null; }
+      job.lineup = undefined; // đang giao tranh: ném luôn từ chỗ khuất, không ra chỗ đứng điểm ném
+      return 'ok';
+    }
+    if (job.cover && this.exposedAt(w, job.cover.x, job.cover.z, danger)) job.cover = undefined; // địch đổi chỗ: chỗ cũ hết khuất
+    if (!job.cover) {
+      if (job.nextCover !== undefined && t < job.nextCover) return 'wait';
+      job.nextCover = t + 1;
+      // Vòng quanh mình, gần trước; ưu tiên hướng xa địch
+      const d0 = danger[0];
+      let best: P | null = null, bestScore = Infinity;
+      for (const r of [2, 3.5, 5, 6.5, 8]) {
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const x = c.pos.x + Math.cos(a) * r, z = c.pos.z + Math.sin(a) * r;
+          if (!w.nav.isFree(x, z) || this.exposedAt(w, x, z, danger)) continue;
+          const toward = (Math.hypot(d0.x - c.pos.x, d0.z - c.pos.z) - Math.hypot(d0.x - x, d0.z - z)) / r; // 1 = tiến về phía địch
+          const score = r + toward * 2;
+          if (score < bestScore) { bestScore = score; best = { x, z }; }
+        }
+        if (best) break;
+      }
+      if (!best) return 'wait'; // giữa trống không có chỗ nấp: hoãn ném, đánh tiếp bình thường
+      job.cover = best;
+      job.lineup = undefined; // chỗ đứng điểm ném đang lộ: tự tính đường ném từ chỗ nấp
+    }
+    if (!this.pathGoal || this.pathGoal.x !== job.cover.x || this.pathGoal.z !== job.cover.z) this.setPath(w, job.cover);
+    if (!this.path.length && t - this.lastRepath > 1) { job.cover = undefined; return 'wait'; }
+    job.sol = null;
+    job.still = false;
+    this.state = 'move';
+    this.sneak = false;
+    // Đã rút lựu sẵn thì cất, cầm súng chạy vào chỗ nấp
+    if (c.current === 'grenade') w.switchWeapon(c, c.bestSlot());
+    return 'moving';
   }
 
   private updateThrow(w: BotWorld) {
@@ -678,7 +759,6 @@ export class Bot {
     this.errPitch = sign() * this.d.initialError * 0.5 * scale * distScale * prep * rand(0.3, 1) * DEG;
     this.aimHead = Math.random() < this.d.headChance;
     this.stopToShoot = Math.random() < this.d.counterStrafe;
-    this.crouchSpray = Math.random() < 0.2 * this.traits.patience;
     this.burst = 0;
   }
 
@@ -1504,15 +1584,14 @@ export class Bot {
         const l = Math.hypot(wx, wz) || 1;
         wx /= l; wz /= l;
       } else if (this.anchored && dist > 5) {
-        if (this.traits.patience > 0.55 && dist > 10) c.wantCrouch = true;
+        // Giữ góc: đứng yên bắn (đứng thẳng, không cúi — cúi lên cúi xuống trông giật cục)
       } else if (kind === 'sniper') {
         // Bắn tỉa: đứng yên, thỉnh thoảng lùi lại sau khi bắn
         if (t - c.lastShotTime < 0.6 && t - c.lastShotTime > 0.1 && this.traits.patience < 0.5) { wx = -dx / dist * 0.6; wz = -dz / dist * 0.6; }
       } else if (kind === 'shotgun' && dist > 10) {
         wx = dx / dist; wz = dz / dist; // áp sát
       } else if (shooting && this.stopToShoot) {
-        // Khựng lại để bắn chuẩn
-        if (this.crouchSpray && dist > 12) c.wantCrouch = true;
+        // Khựng lại để bắn chuẩn (đứng thẳng)
       } else {
         // Lắc trái/phải (peek) quanh vị trí, liều thì áp sát
         if (t > this.strafeUntil) {

@@ -45,12 +45,19 @@ export class Hud {
     this.bctx = this.bigMap.getContext('2d')!;
     this.bigMapHint = document.createElement('div');
     this.bigMapHint.className = 'bigmap-hint';
-    this.bigMapHint.innerHTML = '<b>Chuột trái</b>: báo địch ở đây · <b>Chuột phải</b>: đi tới đây · đồng đội gần nhất sẽ tới cùng bạn<br>Ping vào khu bom khi đang tấn công: cả đội đánh khu đó';
     wrap.append(this.bigMap, this.bigMapHint);
     this.root.appendChild(wrap);
   }
 
-  showBigMap(v: boolean) { this.bigMap.parentElement!.classList.toggle('hidden', !v); }
+  /** Hiện / ẩn bản đồ lớn; dòng hướng dẫn 2 loại ping theo phe đang chơi. */
+  showBigMap(v: boolean, side?: 'attack' | 'defend') {
+    this.bigMap.parentElement!.classList.toggle('hidden', !v);
+    if (!v) return;
+    const hint = side === 'attack'
+      ? '<b>Chuột phải</b>: đánh phía này — ping vào khu A / B hoặc đường vào khu: cả đội đánh khu đó cùng bạn<br><b>Chuột trái</b>: báo địch ở đây (2 đồng đội gần nhất tới cùng)'
+      : '<b>Chuột trái</b>: địch ở đây — ping gần khu A / B: cả đội kéo về thủ khu đó cùng bạn<br><b>Chuột phải</b>: đi tới đây (2 đồng đội gần nhất tới cùng)';
+    if (this.bigMapHint.innerHTML !== hint) this.bigMapHint.innerHTML = hint;
+  }
 
   /**
    * Vẽ bản đồ lớn nhìn từ trên xuống (Bắc ở trên): đồng đội, địch đã thấy, bom, ping, tên khu vực,
@@ -196,7 +203,12 @@ export class Hud {
     const v = opacity < 0.01 ? '0' : opacity.toFixed(2);
     if (this.last.flash !== v) { this.last.flash = v; this.flashWhite.style.opacity = v; }
   }
-  scope(on: boolean) { $('scope').classList.toggle('on', on); }
+  /** Lớp phủ khi ngắm: ống ngắm (che đen ngoài vòng kính, có vạch chữ thập) hoặc kính điểm đỏ (dot). */
+  scope(on: boolean, dot = false) {
+    const el = $('scope');
+    el.classList.toggle('on', on);
+    el.classList.toggle('dot', on && dot);
+  }
 
   updateVitals(c: Character, time: number, sideLabel: string) {
     this.set('hp', String(Math.max(0, Math.ceil(c.health))));
@@ -443,7 +455,7 @@ export class Hud {
     const cell = 400 / this.map.grid.length;
     this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
     g.fillStyle = 'rgba(60,60,60,0.9)';
-    for (const b of this.map.boxes) if (b.kind !== 'wall' && b.maxY > 0.5) g.fillRect((b.minX - ORIGIN) * s, (b.minZ - ORIGIN) * s, (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
+    for (const b of this.map.shapes) if (b.kind !== 'wall' && b.maxY > 0.5) g.fillRect((b.minX - ORIGIN) * s, (b.minZ - ORIGIN) * s, (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
     g.fillStyle = 'rgba(255,70,50,0.9)';
     g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const k of ['A', 'B'] as const) {

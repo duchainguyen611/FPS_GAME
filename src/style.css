@@ -135,6 +135,10 @@ tr.sep td { height: 8px; }
 #scope i { position: absolute; background: #000; }
 #scope .h { left: 0; right: 0; top: 50%; height: 1px; }
 #scope .v { top: 0; bottom: 0; left: 50%; width: 1px; }
+/* Kính điểm đỏ: viền kính tròn mỏng, tối nhẹ ngoài kính, chấm đỏ phát sáng ở giữa */
+#scope.dot .lens { background: radial-gradient(circle at center, transparent 0, transparent calc(min(40vw, 40vh)), rgba(20,22,24,0.85) calc(min(40vw, 40vh) + 3px), rgba(8,9,10,0.55) calc(min(40vw, 40vh) + 14px), rgba(0,0,0,0.35) 100%); }
+#scope.dot i { display: none; }
+#scope.dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #ff2a1a; box-shadow: 0 0 4px 1px rgba(255,40,20,0.85); }
 #timer.bomb { color: #ff3b2f; animation: blink var(--blink, 1s) steps(2, start) infinite; }
 @keyframes blink { to { visibility: hidden; } }
 #money-row { font-size: 20px; font-weight: 700; color: #7dff8a; margin-top: 2px; }
@@ -256,7 +260,11 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 /* Tâm ngắm: tắt chấm / viền */
 #crosshair.nodot .dot, #ch-preview.nodot .dot { display: none !important; }
 #crosshair.nooutline i, #ch-preview.nooutline i { box-shadow: none !important; }
+/* Kiểu tâm "Chỉ chấm": bỏ 4 vạch, chấm to hơn một chút cho dễ thấy (theo độ dày đã chọn) */
+#crosshair.dotonly .l, #crosshair.dotonly .r, #crosshair.dotonly .t, #crosshair.dotonly .b,
+#ch-preview.dotonly .l, #ch-preview.dotonly .r, #ch-preview.dotonly .t, #ch-preview.dotonly .b { display: none !important; }
 #crosshair .dot, #ch-preview .dot { width: var(--ch-w) !important; height: var(--ch-w) !important; left: calc(var(--ch-w) / -2) !important; top: calc(var(--ch-w) / -2) !important; }
+#crosshair.dotonly .dot, #ch-preview.dotonly .dot { --d: calc(var(--ch-w) * 2); width: var(--d) !important; height: var(--d) !important; left: calc(var(--d) / -2) !important; top: calc(var(--d) / -2) !important; border-radius: 50%; }
 #crosshair .l, #crosshair .r, #ch-preview .l, #ch-preview .r { top: calc(var(--ch-w) / -2) !important; }
 #crosshair .t, #crosshair .b, #ch-preview .t, #ch-preview .b { left: calc(var(--ch-w) / -2) !important; }
 
@@ -294,5 +302,8 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 .on-team ul { list-style: none; margin: 0 0 10px; padding: 0; min-height: 130px; flex: 1; }
 .on-team li { padding: 4px 0; color: #ddd; border-bottom: 1px solid rgba(255,255,255,0.05); }
 .on-team li.bot { color: #777; font-style: italic; }
+.on-team li.empty { color: #555; }
+.on-team li .on-kick, .on-team li .on-add { float: right; margin: -2px 0 0; padding: 1px 8px; font-size: 12px; font-style: normal; width: auto; min-width: 0; }
+.on-team li .on-kick { color: #ff8a80; border-color: rgba(255,138,128,0.35); }
 .on-team li small { color: #ffb35a; margin-left: 6px; }
 .on-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ffb37a; }

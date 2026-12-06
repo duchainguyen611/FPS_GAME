@@ -23,7 +23,10 @@ export interface Rect { minX: number; minZ: number; maxX: number; maxZ: number }
 
 export interface MapData {
   grid: string[][];
+  /** Hộp va chạm của game (đạn, tầm nhìn, đi lại). Đồ vật trên đường là các hộp nhỏ bám sát hình thật. */
   boxes: AABB[];
+  /** Mỗi vật cản một hộp bọc ngoài (để vẽ bản đồ dự phòng khi không tải được .glb). Thứ tự: hộp trong .glb rồi tới vật cản game tự thêm. */
+  shapes: AABB[];
   zones: Zone[];
   spawns: { defend: { x: number; z: number }[]; attack: { x: number; z: number }[] };
   /** Điểm đứng giữ cho phe Phòng thủ. */
@@ -66,14 +69,26 @@ function markerRect(name: string): Rect {
 
 export function buildMapData(): MapData {
   const grid = pho.navGrid.rows.map((r) => r.split(''));
-  const boxes: AABB[] = pho.colliders.map((c) => ({
-    minX: c.min[0], minY: c.min[1], minZ: c.min[2], maxX: c.max[0], maxY: c.max[1], maxZ: c.max[2],
-    kind: kindOf(c.type, c.max[1] - c.min[1]),
-  }));
+  const shapes: AABB[] = [];
+  const boxes: AABB[] = [];
+  for (const c of pho.colliders as { type: string; min: number[]; max: number[]; parts?: number[][] }[]) {
+    const kind = kindOf(c.type, c.max[1] - c.min[1]);
+    shapes.push({ minX: c.min[0], minY: c.min[1], minZ: c.min[2], maxX: c.max[0], maxY: c.max[1], maxZ: c.max[2], kind });
+    // Đồ vật trên đường: dùng các hộp sát hình (scripts/import-pho-cho.mjs) thay cho hộp bọc ngoài
+    if (c.parts?.length) for (const p of c.parts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind });
+    else boxes.push(shapes[shapes.length - 1]);
+  }
+  const extra = (b: AABB) => { boxes.push(b); shapes.push(b); };
   // Bảng quảng cáo gỗ so le giữa đường Tấn công → giữa: chặn tầm nhìn thẳng giữa hai chỗ xuất phát
   // (đạn xuyên được). Vẽ riêng trong mapBuilder.
-  boxes.push({ minX: -4, minY: 0, minZ: 29.925, maxX: 0.5, maxY: 2.4, maxZ: 30.075, kind: 'wood' });
-  boxes.push({ minX: -0.5, minY: 0, minZ: 21.925, maxX: 4, maxY: 2.4, maxZ: 22.075, kind: 'wood' });
+  extra({ minX: -4, minY: 0, minZ: 29.925, maxX: 0.5, maxY: 2.4, maxZ: 30.075, kind: 'wood' });
+  extra({ minX: -0.5, minY: 0, minZ: 21.925, maxX: 4, maxY: 2.4, maxZ: 22.075, kind: 'wood' });
+  // Thùng hàng trong Công viên giúp phe Tấn công băng qua giữa (đạn xuyên được một phần). Vẽ riêng trong mapBuilder.
+  // - Dãy thùng trước miệng lối Giữa của phe Thủ: người giữ giữa không còn nhìn thẳng xuyên Công viên.
+  // - Hai đống thùng hai bên: che đường băng sang Nối A / Nối B khỏi tầm bắn chéo từ trong khu A / B.
+  extra({ minX: -3, minY: 0, minZ: -9.2, maxX: 3, maxY: 2.2, maxZ: -8, kind: 'crate' });
+  extra({ minX: 10, minY: 0, minZ: -7, maxX: 13, maxY: 2.2, maxZ: -5.8, kind: 'crate' });
+  extra({ minX: -13, minY: 0, minZ: -7, maxX: -10, maxY: 2.2, maxZ: -5.8, kind: 'crate' });
 
   const spawns = (t: string) => [1, 2, 3, 4, 5].map((i) => { const m = marker(`spawn_${t}_${i}`); return P(m.x, m.z); });
   const A = markerRect('site_A'), B = markerRect('site_B');
@@ -82,6 +97,7 @@ export function buildMapData(): MapData {
   return {
     grid,
     boxes,
+    shapes,
     zones: [
       zone('A', 'Khu A · Chợ', A),
       zone('B', 'Khu B · Ngã tư', B),
@@ -98,7 +114,7 @@ export function buildMapData(): MapData {
     routes: {
       A: [
         [P(-48, 46), P(-48, 10), P(-48, -6)],             // Đường lớn
-        [P(2.5, 34), P(0, 4), P(-10, -6), P(-26, -7)],      // Giữa → Nối A
+        [P(2.5, 34), P(0, 4), P(-8, -3), P(-26, -7)],      // Giữa → Nối A
       ],
       B: [
         [P(40, 48), P(46, 30), P(46, 18), P(38, 15), P(38, 5), P(46, 2), P(46, -6)], // Hẻm nhỏ (tập kết sát cửa B)
