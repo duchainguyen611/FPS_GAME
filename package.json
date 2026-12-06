@@ -21,6 +21,7 @@
     "@types/three": "^0.187.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
+    "peerjs": "^1.5.5",
     "playwright": "^1.65.2",
     "three": "^0.187.0",
     "typescript": "^7.0.2",

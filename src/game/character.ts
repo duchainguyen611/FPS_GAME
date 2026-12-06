@@ -37,7 +37,9 @@ export const newWeapon = (id: WeaponId): WeaponState => ({ def: WEAPONS[id], mag
 
 /** Nhân vật dùng chung cho người chơi và bot — chỉ khác nguồn điều khiển. */
 export class Character {
-  readonly id = nextId++;
+  readonly id: number;
+  /** Do người thật điều khiển (người chơi trên máy này hoặc người chơi online), không phải bot. */
+  human: boolean;
   pos = new Vector3();
   prevPos = new Vector3();
   vel = new Vector3();
@@ -110,7 +112,15 @@ export class Character {
   lastHurtFrom = new Vector3();
   side: Side = 'attack';
 
-  constructor(public name: string, public team: Team, public isPlayer: boolean) {}
+  /**
+   * isPlayer: người chơi đang ngồi trước máy này (camera, HUD, tay súng theo người này).
+   * id: chơi online thì máy khách dùng đúng id do máy chủ phòng cấp.
+   */
+  constructor(public name: string, public team: Team, public isPlayer: boolean, id?: number) {
+    this.id = id ?? nextId++;
+    if (id !== undefined && id >= nextId) nextId = id + 1;
+    this.human = isPlayer;
+  }
 
   get weapon(): WeaponState { return this.slots[this.current] ?? this.slots.knife!; }
   get hasBomb() { return !!this.slots.bomb; }

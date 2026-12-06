@@ -1,5 +1,7 @@
 import { loadAssets } from './game/assets';
 import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
+import type { Team } from './game/character';
+import { hostRoom, joinRoom, type ClientSession, type HostSession } from './net/session';
 
 const KEY = 'diem-nong-settings';
 const defaults: Settings = DEFAULT_SETTINGS;
@@ -110,6 +112,7 @@ $('close-settings').addEventListener('click', () => {
 const menu = $('menu'), pause = $('pause'), end = $('end');
 
 $('play').addEventListener('click', () => {
+  leaveOnline();
   menu.classList.add('hidden');
   game.startMatch();
   game.input.lock();
@@ -124,6 +127,7 @@ game.onPauseChange = (p) => {
 $('resume').addEventListener('click', () => game.input.lock());
 $('quit').addEventListener('click', () => {
   pause.classList.add('hidden');
+  if (host || client) { leaveOnline(); return; }
   game.quit();
   menu.classList.remove('hidden');
 });
@@ -135,7 +139,134 @@ $('game').addEventListener('click', () => {
 game.onMatchEnd = () => end.classList.remove('hidden');
 $('again').addEventListener('click', () => {
   end.classList.add('hidden');
+  // Chơi online: về phòng chờ, chủ phòng bắt đầu trận mới được
+  if (host || client) { onlineEl.classList.remove('hidden'); renderLobby(); return; }
   menu.classList.remove('hidden');
+});
+
+// ───────────── Chơi online với bạn bè ─────────────
+const onlineEl = $('online');
+const nameEl = $('on-name') as HTMLInputElement;
+const codeEl = $('on-code') as HTMLInputElement;
+const NAME_KEY = 'diem-nong-name';
+nameEl.value = localStorage.getItem(NAME_KEY) ?? '';
+let host: HostSession | null = null;
+let client: ClientSession | null = null;
+let clientPlayers: { name: string; team: Team; host?: boolean }[] = [];
+let busy = false;
+const status = (t: string) => { $('on-status').textContent = t; };
+const myName = () => {
+  const n = nameEl.value.trim().slice(0, 16);
+  if (n) localStorage.setItem(NAME_KEY, n);
+  return n || 'Người chơi';
+};
+const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+
+function renderLobby() {
+  const inRoom = !!(host || client);
+  $('on-home').classList.toggle('hidden', inRoom);
+  $('on-lobby').classList.toggle('hidden', !inRoom);
+  if (!inRoom) return;
+  const players = host ? host.players() : clientPlayers;
+  for (const team of ['blue', 'orange'] as Team[]) {
+    const list = players.filter((p) => p.team === team);
+    const bots = Math.max(0, 5 - list.length);
+    $(`on-${team}`).innerHTML = list.map((p) => `<li>${esc(p.name)}${p.host ? '<small>chủ phòng</small>' : ''}</li>`).join('')
+      + Array.from({ length: bots }, () => '<li class="bot">bot</li>').join('');
+  }
+  $('on-go').classList.toggle('hidden', !host);
+  $('on-wait').classList.toggle('hidden', !!host);
+  if (host) $('on-code-v').textContent = host.code;
+}
+
+/** Rời phòng (đóng phòng nếu là chủ phòng), dừng trận online nếu đang chơi. */
+function leaveOnline(msg = '') {
+  const was = !!(host || client);
+  host?.close();
+  client?.close();
+  host = client = null;
+  clientPlayers = [];
+  if (was && game.mode !== 'solo') { game.quit(); pause.classList.add('hidden'); end.classList.add('hidden'); }
+  renderLobby();
+  status(msg);
+  if (was && msg) { menu.classList.add('hidden'); onlineEl.classList.remove('hidden'); }
+  else if (was) { onlineEl.classList.add('hidden'); menu.classList.remove('hidden'); }
+}
+
+/** Vào trận online: ẩn các bảng, khóa chuột (trình duyệt chặn thì click vào màn hình để chơi). */
+function enterMatch() {
+  onlineEl.classList.add('hidden');
+  menu.classList.add('hidden');
+  end.classList.add('hidden');
+  pause.classList.add('hidden');
+  settingsEl.classList.add('hidden');
+  game.input.lock();
+  if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
+}
+
+$('open-online').addEventListener('click', () => {
+  menu.classList.add('hidden');
+  onlineEl.classList.remove('hidden');
+  status('');
+  renderLobby();
+});
+$('on-back').addEventListener('click', () => {
+  if (host || client) { leaveOnline(); return; }
+  onlineEl.classList.add('hidden');
+  menu.classList.remove('hidden');
+});
+$('on-create').addEventListener('click', async () => {
+  if (busy) return;
+  busy = true;
+  status('Đang tạo phòng…');
+  try {
+    host = await hostRoom(game, { name: myName(), team: 'blue' });
+    host.onLobby = renderLobby;
+    host.room.onLostSignal = () => status('Mất kết nối máy chủ tìm phòng — người mới tạm thời chưa vào được (người đang trong phòng vẫn chơi bình thường).');
+    status('Gửi mã phòng cho bạn bè để họ vào cùng.');
+    renderLobby();
+  } catch (e) {
+    status(`Không tạo được phòng: ${(e as Error).message}`);
+  } finally { busy = false; }
+});
+const join = async () => {
+  if (busy) return;
+  const code = codeEl.value.trim();
+  if (!code) { status('Nhập mã phòng trước đã.'); codeEl.focus(); return; }
+  busy = true;
+  status('Đang vào phòng…');
+  try {
+    const c = await joinRoom(game, code, myName());
+    client = c;
+    c.onLobby = (players) => { clientPlayers = players; renderLobby(); };
+    c.onError = (m) => leaveOnline(m);
+    c.onClosed = () => leaveOnline('Chủ phòng đã đóng phòng hoặc mất kết nối.');
+    c.onStart = enterMatch;
+    status('Đã vào phòng.');
+    renderLobby();
+  } catch (e) {
+    status((e as Error).message);
+  } finally { busy = false; }
+};
+$('on-join').addEventListener('click', join);
+// Đóng tab / tải lại trang: báo cho mọi người trong phòng ngay
+window.addEventListener('pagehide', () => { host?.close(); client?.close(); });
+codeEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+document.querySelectorAll<HTMLButtonElement>('.on-team button').forEach((b) => b.addEventListener('click', () => {
+  const team = b.dataset.team as Team;
+  if (host) {
+    if (host.me.team !== team && host.players().filter((p) => p.team === team).length >= 5) { status('Đội đó đã đủ 5 người.'); return; }
+    host.setMyTeam(team);
+  } else client?.setTeam(team);
+}));
+$('on-copy').addEventListener('click', () => {
+  if (host) navigator.clipboard?.writeText(host.code).then(() => status('Đã sao chép mã phòng.'), () => {});
+});
+$('on-go').addEventListener('click', () => {
+  if (!host) return;
+  host.start();
+  enterMatch();
+  game.input.enterFullscreen();
 });
 
 // F3: bật/tắt bộ đếm FPS · F11: phóng to / thu nhỏ (toàn màn hình)

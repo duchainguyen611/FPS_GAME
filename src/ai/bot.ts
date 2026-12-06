@@ -344,7 +344,7 @@ export class Bot {
     const out: Mate[] = [];
     for (const m of w.chars) {
       if (m === this.c || !m.alive || m.team !== this.c.team) continue;
-      if (type === 'luuChop' && !m.isPlayer) {
+      if (type === 'luuChop' && !m.human) {
         const b = this.brain.botOf?.(m);
         if (b && b.state !== 'engage') continue;
       }
@@ -668,7 +668,7 @@ export class Bot {
     });
     if (w.time - c.lastHurtTime < 0.3) react += 0.08;
     // Địch là người chơi: luôn chờ tối thiểu 0,5 giây rồi mới bắn (mọi độ khó) — cho người chơi kịp phản ứng
-    this.reactAt = w.time + Math.max(e.isPlayer ? PLAYER_REACT_MIN : 0.12, react);
+    this.reactAt = w.time + Math.max(e.human ? PLAYER_REACT_MIN : 0.12, react);
     const scale = 1.25 - this.traits.aim * 0.5;
     const dist = Math.hypot(dx, dz);
     const distScale = clamp(0.7 + dist / 40, 0.7, 1.8);
@@ -799,7 +799,7 @@ export class Bot {
 
     // Đi theo yểm trợ người chơi
     if (a.followPlayer) {
-      const pl = w.chars.find((ch) => ch.isPlayer && ch.team === c.team && ch.alive);
+      const pl = w.chars.find((ch) => ch.id === a.leaderId && ch.alive) ?? w.chars.find((ch) => ch.human && ch.team === c.team && ch.alive);
       if (pl && w.roundElapsed < 45 && pl.pos.distanceTo(c.pos) > 5) {
         const back = { x: pl.pos.x + Math.sin(pl.yaw) * 3 + rand(-1, 1), z: pl.pos.z + Math.cos(pl.yaw) * 3 + rand(-1, 1) };
         if (!this.pathGoal || Math.hypot(this.pathGoal.x - back.x, this.pathGoal.z - back.z) > 4) this.setPath(w, back);
@@ -933,7 +933,7 @@ export class Bot {
   private guardPlan(w: BotWorld, a: Assignment): boolean {
     if (!a.guardPlayer) return false;
     const c = this.c, t = w.time;
-    const pl = w.chars.find((ch) => ch.isPlayer && ch.team === c.team && ch.alive);
+    const pl = w.chars.find((ch) => ch.id === a.leaderId && ch.alive) ?? w.chars.find((ch) => ch.human && ch.team === c.team && ch.alive);
     if (!pl) { if (this.guardSpot) { this.guardSpot = null; this.holdLooks = []; this.pathGoal = null; this.stage = 0; } return false; }
     if (t >= this.guardNext && (!this.guardSpot || Math.hypot(this.guardSpot.x - pl.pos.x, this.guardSpot.z - pl.pos.z) > 5)) {
       this.guardNext = t + 1;

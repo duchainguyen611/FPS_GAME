@@ -278,3 +278,21 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 #chat-tag { font-weight: 700; font-size: 12px; color: #9fb6d8; white-space: nowrap; }
 #chat.all #chat-tag { color: #ffd27a; }
 #chat-input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; pointer-events: auto; }
+/* Chơi online: phòng chờ */
+.on-input { flex: 1; padding: 9px 10px; background: #1c1c20; color: #eee; border: 1px solid #3a3a40; border-radius: 6px; font: inherit; font-size: 15px; outline: none; }
+.on-input:focus { border-color: #ff8a1f; }
+#on-code { text-transform: uppercase; letter-spacing: 3px; }
+.on-joinrow button { flex: 0 0 auto !important; padding: 9px 18px !important; }
+.on-code { display: flex; align-items: center; gap: 12px; margin: 8px 0 14px; color: #ccc; }
+.on-code b { font-size: 28px; letter-spacing: 6px; color: #ffb35a; }
+.on-code button { flex: 0 0 auto !important; }
+.on-teams { display: flex; gap: 14px; }
+.on-team { flex: 1; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
+.on-team h3 { margin: 0 0 8px; font-size: 15px; }
+.on-team.blue h3 { color: #6c9dff; }
+.on-team.orange h3 { color: #ff9a4d; }
+.on-team ul { list-style: none; margin: 0 0 10px; padding: 0; min-height: 130px; flex: 1; }
+.on-team li { padding: 4px 0; color: #ddd; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.on-team li.bot { color: #777; font-style: italic; }
+.on-team li small { color: #ffb35a; margin-left: 6px; }
+.on-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ffb37a; }

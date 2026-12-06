@@ -24,28 +24,42 @@ export class GroundItems {
   list: GroundItem[] = [];
   /** Gọi khi một món rơi chạm đất (speed: tốc độ rơi lúc chạm). */
   onLand: (it: GroundItem, speed: number) => void = () => {};
+  /** Máy chủ phòng: báo cho máy khách khi có món rơi xuống / bị nhặt. */
+  onDrop: ((it: GroundItem, rotY: number) => void) | null = null;
+  onRemove: ((it: GroundItem) => void) | null = null;
 
   constructor(private scene: THREE.Scene) {}
 
-  drop(w: WeaponState, from: THREE.Vector3, vel: THREE.Vector3, byId: number, time: number): GroundItem {
+  /** id / rotY / spin: máy khách dựng lại đúng món máy chủ phòng vừa thả. */
+  drop(w: WeaponState, from: THREE.Vector3, vel: THREE.Vector3, byId: number, time: number, id?: number, rotY?: number, spin?: number): GroundItem {
     const mesh = weaponObject(w.def.id);
-    mesh.rotation.set(0, Math.random() * Math.PI * 2, Math.PI / 2 * (w.def.kind === 'bomb' ? 0 : 1));
+    const ry = rotY ?? Math.round(Math.random() * 628) / 100;
+    mesh.rotation.set(0, ry, Math.PI / 2 * (w.def.kind === 'bomb' ? 0 : 1));
     this.scene.add(mesh);
-    const it: GroundItem = { id: nextId++, w, pos: from.clone(), vel: vel.clone(), grounded: false, mesh, droppedBy: byId, droppedAt: time, spin: Math.min(14, vel.length() * 1.6) * (Math.random() < 0.5 ? -1 : 1) };
+    const sp = spin ?? Math.round(Math.min(14, vel.length() * 1.6) * (Math.random() < 0.5 ? -1 : 1) * 100) / 100;
+    const it: GroundItem = { id: id ?? nextId++, w, pos: from.clone(), vel: vel.clone(), grounded: false, mesh, droppedBy: byId, droppedAt: time, spin: sp };
+    if (id !== undefined && id >= nextId) nextId = id + 1;
     mesh.position.copy(it.pos);
     this.list.push(it);
+    this.onDrop?.(it, ry);
     return it;
   }
 
   remove(it: GroundItem) {
     const i = this.list.indexOf(it);
-    if (i >= 0) this.list.splice(i, 1);
+    if (i >= 0) { this.list.splice(i, 1); this.onRemove?.(it); }
     this.scene.remove(it.mesh);
     // Mô hình .glb dùng chung hình khối giữa các bản sao: chỉ giải phóng khối tự dựng riêng
     if ((it.mesh as THREE.Mesh).isMesh) (it.mesh as THREE.Mesh).geometry.dispose();
   }
 
-  clear() { for (const it of [...this.list]) this.remove(it); }
+  /** Dọn hết (đầu vòng: máy khách cũng tự dọn, không cần báo từng món). */
+  clear() {
+    const hooks = this.onRemove;
+    this.onRemove = null;
+    for (const it of [...this.list]) this.remove(it);
+    this.onRemove = hooks;
+  }
 
   update(dt: number, boxes: AABB[]) {
     for (const it of this.list) {

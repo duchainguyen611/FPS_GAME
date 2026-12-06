@@ -93,6 +93,7 @@
         </div>
       </div>
       <button id="play" class="primary">VÀO TRẬN</button>
+      <button id="open-online" class="secondary">🌐 Chơi online với bạn bè</button>
       <button id="open-settings" class="secondary">⚙ Cài đặt</button>
       <button id="exit-game" class="secondary hidden">⏻ Thoát game</button>
       <button id="install-app" class="secondary hidden">⬇ Cài Điểm Nóng vào máy (có launcher, chơi offline)</button>
@@ -102,6 +103,29 @@
         <b>B</b> mua đồ · <b>E</b> (giữ) đặt bom, gỡ bom, nhặt súng · <b>G</b> vứt vũ khí · <b>Z</b> ping · <b>M</b> (giữ) bản đồ lớn, click để gọi đồng đội · <b>Tab</b> bảng điểm · <b>F</b> xem súng · <b>F1/F2</b> mua nhanh · <b>F11</b> toàn màn hình · <b>Esc</b> tạm dừng
       </div>
       <p class="note">Phe Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phe Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đội nào thắng 13 vòng trước sẽ thắng trận; đổi phe sau vòng 12. Hòa 12–12 thì đá hiệp phụ: hai đội đổi phe sau mỗi vòng, đội nào hơn 2 vòng trước sẽ thắng.</p>
+    </div>
+  </div>
+
+  <div id="online" class="overlay hidden">
+    <div class="panel">
+      <h2>Chơi online với bạn bè</h2>
+      <div id="on-home">
+        <div class="row"><label>Tên của bạn</label><input id="on-name" class="on-input" maxlength="16" placeholder="Tên hiện trong trận" /></div>
+        <button id="on-create" class="primary">TẠO PHÒNG</button>
+        <div class="row on-joinrow"><input id="on-code" class="on-input" maxlength="9" placeholder="Nhập mã phòng bạn gửi" /><button id="on-join">Vào phòng</button></div>
+        <p class="note">Một người tạo phòng rồi gửi mã cho bạn bè. Máy người tạo phòng chạy trận đấu (nên dùng máy khỏe, mạng ổn định); đội nào thiếu người thì bot vào thay đủ 5 người. Độ khó bot và bắn trúng đồng đội theo cài đặt của chủ phòng.</p>
+      </div>
+      <div id="on-lobby" class="hidden">
+        <div class="on-code">Mã phòng <b id="on-code-v"></b> <button id="on-copy">Sao chép</button></div>
+        <div class="on-teams">
+          <div class="on-team blue"><h3>Đội Xanh</h3><ul id="on-blue"></ul><button data-team="blue">Vào đội Xanh</button></div>
+          <div class="on-team orange"><h3>Đội Cam</h3><ul id="on-orange"></ul><button data-team="orange">Vào đội Cam</button></div>
+        </div>
+        <button id="on-go" class="primary">BẮT ĐẦU TRẬN</button>
+        <p id="on-wait" class="note">Đang chờ chủ phòng bắt đầu trận…</p>
+      </div>
+      <p id="on-status" class="on-status"></p>
+      <button id="on-back" class="secondary">Rời phòng / quay lại</button>
     </div>
   </div>
 

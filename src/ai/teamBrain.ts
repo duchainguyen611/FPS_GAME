@@ -28,6 +28,8 @@ export interface Assignment {
   goal: P;             // điểm đứng cuối cùng
   fakeSite?: SiteId;   // tấn công giả: đi về khu này trước
   followPlayer?: boolean;
+  /** Người thật mà bot đi theo / đứng canh (chơi online có thể có nhiều người thật trong đội). */
+  leaderId?: number;
   /** Người mang bom: tới goal thì đặt bom. */
   plant?: boolean;
   /** Người được giao gỡ bom. */
@@ -675,6 +677,7 @@ export class TeamBrain {
         goal,
         fakeSite: this.fake && !direct && !lurk ? fakeSite : undefined,
         followPlayer: follow,
+        leaderId: follow ? _player?.id : undefined,
         plant: carrier,
         wait: !direct && !follow && this.executeAt === null,
         lurk,
@@ -852,7 +855,8 @@ export class TeamBrain {
     this.lastPlanCheck = time;
     if (w.phase !== 'live') return;
     const alive = bots.filter((b) => b.c.alive);
-    const myAlive = alive.length + (player && player.alive && player.team === this.team ? 1 : 0);
+    // Người thật trong đội (người chơi trên máy này và người chơi online) cũng tính quân số
+    const myAlive = w.chars.filter((c) => c.alive && c.team === this.team).length;
     const enemyAlive = w.chars.filter((c) => c.alive && c.team !== this.team).length;
     this.advantage = myAlive - enemyAlive;
 
@@ -889,7 +893,7 @@ export class TeamBrain {
       }
       // Bot vừa nhặt được bom → đi đặt
       const carrier = w.bomb.state === 'carried' ? w.bomb.carrier : null;
-      if (carrier && !carrier.isPlayer && carrier.team === this.team && carrier.id !== this.carrierId) {
+      if (carrier && !carrier.human && carrier.team === this.team && carrier.id !== this.carrierId) {
         const b = alive.find((x) => x.c === carrier);
         if (b) {
           this.carrierId = carrier.id;
@@ -1031,7 +1035,7 @@ export class TeamBrain {
       const bomb = w.bomb.pos;
       const best = Math.min(...alive.map((b) => (b.c.kit ? RULES.defuseKitTime : RULES.defuseTime) + b.c.pos.distanceTo(bomb) / MEMORY.runSpeed + 1));
       const p = estimateWinProb({ side: 'defend', my: myAlive, enemy: enemyAlive, timeLeft: w.timeLeft, planted: true, bombTimeLeft: w.bombTimeLeft, defuseNeed: best });
-      if (p < RETREAT.savePWin && !(player && player.alive && player.team === this.team)) this.startSave(alive, this.map.spawns.defend, `${myAlive} versus ${enemyAlive}, no time, saving!`);
+      if (p < RETREAT.savePWin && !w.chars.some((c) => c.human && c.alive && c.team === this.team)) this.startSave(alive, this.map.spawns.defend, `${myAlive} versus ${enemyAlive}, no time, saving!`);
     }
     // Phòng thủ sau khi bom đặt: đi gỡ, hết kịp thì rút để giữ súng
     if (this.side === 'defend' && this.planted && !this.saving) {
@@ -1044,7 +1048,7 @@ export class TeamBrain {
           defuser.onNewAssignment();
         }
       }
-      const humanNear = player && player.alive && player.team === this.team && player.pos.distanceTo(bomb) < 12;
+      const humanNear = w.chars.some((c) => c.human && c.alive && c.team === this.team && c.pos.distanceTo(bomb) < 12);
       if (defuser && !humanNear) {
         // Chỉ gỡ khi kịp: còn lại > thời gian gỡ + thời gian chạy tới bom + 1 giây (§5.4)
         const need = (defuser.c.kit ? RULES.defuseKitTime : RULES.defuseTime) + defuser.c.pos.distanceTo(bomb) / MEMORY.runSpeed + 1;
@@ -1279,7 +1283,7 @@ export class TeamBrain {
 
   /** Đồng đội vừa hạ một địch: Thủ ghi điểm cho chỗ đứng đó. */
   onKill(killer: Character, w?: BotWorld) {
-    if (w && !killer.isPlayer && killer.team === this.team) this.killCall(w, killer);
+    if (w && !killer.human && killer.team === this.team) this.killCall(w, killer);
     if (this.side !== 'defend' || this.planted) return;
     const a = this.assignments.get(killer.id);
     if (a?.holdKey && Math.hypot(killer.pos.x - a.goal.x, killer.pos.z - a.goal.z) < 6) this.learner.holdKill(a.holdKey);
