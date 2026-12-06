@@ -364,7 +364,7 @@ export class Game implements BotWorld {
     this.resScale = 1;
     this.renderer.setPixelRatio(this.basePixelRatio());
     this.renderer.shadowMap.enabled = q !== 'low';
-    this.postfx?.setQuality(q);
+    this.postfx?.setQuality(q, this.weakGpu());
     this.sun.castShadow = q !== 'low';
     const size = q === 'high' ? 3072 : 2048;
     if (this.sun.shadow.mapSize.x !== size) {
@@ -651,6 +651,11 @@ ${this.gpuName()}`;
       alpha = this.acc / STEP;
     }
     this.render(alpha, this.paused ? 0 : dt);
+  }
+
+  /** Card đồ họa tích hợp trong CPU (yếu): Intel, AMD Radeon Graphics / Vega trong APU, card điện thoại, vẽ bằng CPU. */
+  private weakGpu(): boolean {
+    return /intel|uhd|iris|radeon(\(tm\))? graphics|vega \d+ graphics|mali|adreno|powervr|apple|swiftshader|llvmpipe|basic render/i.test(this.gpuName());
   }
 
   private gpuLabel: string | null = null;

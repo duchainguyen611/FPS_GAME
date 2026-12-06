@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -50,9 +51,11 @@ const GradeShader = {
 };
 
 /**
- * Đường ống vẽ: cảnh → súng trên tay → bloom → chỉnh màu → nén tông (→ FXAA ở mức Trung bình). Mức Thấp vẽ thẳng không hậu kỳ.
- * Khử răng cưa: mức Cao dùng đa mẫu (MSAA) trên ảnh HDR — đẹp nhưng rất nặng với card tích hợp (Intel: tụt từ ~60 xuống ~32 FPS);
- * mức Trung bình dùng FXAA sau khi nén tông (gần như không tốn: ~58 FPS).
+ * Đường ống vẽ: cảnh → súng trên tay → bloom → chỉnh màu → nén tông → khử răng cưa. Mức Thấp vẽ thẳng không hậu kỳ.
+ * Khử răng cưa: MSAA trên ảnh HDR đẹp nhất nhưng rất nặng với card tích hợp (Intel: ~60 → ~27 FPS với 4×), nên
+ * - mức Cao: card rời dùng MSAA 4×; card tích hợp dùng SMAA (cạnh gần mượt như MSAA, ~45–50 FPS ở 100% độ phân giải),
+ * - mức Trung bình: FXAA (gần như không tốn, ~58 FPS).
+ * SMAA / FXAA chạy trên ảnh đã nén tông (LDR) — đúng chỗ chúng được thiết kế.
  */
 export class PostFX {
   private composer: EffectComposer;
@@ -60,11 +63,12 @@ export class PostFX {
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
   private fxaa: ShaderPass;
+  private smaa: SMAAPass;
   enabled = true;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.Camera,
     private vmScene: THREE.Scene, private vmCamera: THREE.Camera) {
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 });
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
     this.vmPass = new RenderPass(vmScene, vmCamera);
@@ -76,20 +80,23 @@ export class PostFX {
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
-    // FXAA chạy trên ảnh đã nén tông (LDR) — đúng chỗ nó được thiết kế
     this.fxaa = new ShaderPass(FXAAShader);
     this.composer.addPass(this.fxaa);
+    this.smaa = new SMAAPass();
+    this.composer.addPass(this.smaa);
   }
 
-  setQuality(q: Quality) {
+  /** `weakGpu`: card đồ họa tích hợp (Intel, AMD Radeon Graphics trong CPU…) — mức Cao dùng SMAA thay MSAA. */
+  setQuality(q: Quality, weakGpu = false) {
     this.enabled = q !== 'low';
     this.bloom.enabled = true;
     // Mức Trung bình: bloom nhẹ hơn, không hạt nhiễu
     this.bloom.strength = q === 'high' ? 0.32 : 0.25;
     this.grade.uniforms.grain.value = q === 'high' ? 0.018 : 0;
-    // Khử răng cưa: mức Cao đa mẫu 4×, mức Trung bình FXAA (MSAA trên ảnh HDR quá nặng với card tích hợp)
-    const samples = q === 'high' ? 4 : 0;
-    this.fxaa.enabled = q !== 'high';
+    const aa = q === 'medium' ? 'fxaa' : weakGpu ? 'smaa' : 'msaa';
+    const samples = aa === 'msaa' ? 4 : 0;
+    this.fxaa.enabled = aa === 'fxaa';
+    this.smaa.enabled = aa === 'smaa';
     // Đổi số mẫu phải tạo lại bộ đệm (đổi thuộc tính trên bộ đệm đã cấp phát khiến driver chạy đường chậm)
     for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
