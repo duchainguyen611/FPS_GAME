@@ -675,10 +675,14 @@ export class Bot {
       else if (!want) c.rescopeLevel = 0;
     }
 
-    // 4b. Nhặt súng tốt hơn nằm gần đó
+    // 4b. Nhặt súng tốt hơn nằm gần đó; hết sạch đạn thì đi xa hơn nhặt súng của người đã ngã (khi quanh mình không có địch)
+    const starved = this.outOfAmmo();
+    const safe = starved && this.noEnemyNearby(w);
     if (!c.action && this.state !== 'engage' && t >= this.nextItemScan) {
       this.nextItemScan = t + 1;
-      if (!this.fetchItem || !w.items.includes(this.fetchItem)) this.fetchItem = this.findBetterItem(w);
+      if (!this.fetchItem || !w.items.includes(this.fetchItem) || (safe && this.fetchItem.w.mag + this.fetchItem.w.reserve === 0)) {
+        this.fetchItem = safe ? this.findAmmoItem(w) : this.findBetterItem(w);
+      }
     }
 
     // 5. Kế hoạch
@@ -689,7 +693,7 @@ export class Bot {
     if (this.state === 'plant' || this.state === 'defuse') this.state = 'move';
     if (this.state === 'idle') this.state = 'move';
     if (this.fallbackPlan(w)) return;
-    if (this.fetchItem && this.state !== 'engage' && this.state !== 'search') {
+    if (this.fetchItem && this.state !== 'engage' && (this.state !== 'search' || safe)) {
       const it = this.fetchItem;
       if (!w.items.includes(it)) this.fetchItem = null;
       else if (Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z) < 1.3) { w.pickupItem(c, it); this.fetchItem = null; this.pathGoal = null; }
@@ -706,6 +710,55 @@ export class Bot {
       }
     }
     if (this.state === 'move' || this.state === 'hold') this.followPlan(w);
+  }
+
+  /** Không còn viên đạn nào: súng chính (nếu có) đã cạn, súng lục cũng cạn hoặc không có. */
+  private outOfAmmo(): boolean {
+    const { primary, secondary } = this.c.slots;
+    const left = (s: typeof primary) => (s ? s.mag + s.reserve : 0);
+    if (primary && left(primary) === 0) return true;
+    return left(primary) + left(secondary) === 0;
+  }
+
+  /** Quanh mình không có địch: không đang thấy, bảng chung không ghi địch nào trong ~25 m, vừa rồi không bị bắn. */
+  private noEnemyNearby(w: BotWorld): boolean {
+    const c = this.c, t = w.time;
+    if (this.state === 'engage' || t - this.targetSeenAt < 3 || t - c.lastHurtTime < 3) return false;
+    for (const [, m] of this.brain.memory.live(t, 0.25)) {
+      if (Math.hypot(m.pos.x - c.pos.x, m.pos.z - c.pos.z) < 25) return false;
+    }
+    return true;
+  }
+
+  /** Hết đạn: tìm súng còn đạn gần nhất (theo đường đi thật, ≤ 60 m), ưu tiên súng chính và súng xịn. */
+  private findAmmoItem(w: BotWorld): GroundItem | null {
+    const c = this.c;
+    const a = this.brain.assignments.get(c.id);
+    if (a?.plant || a?.defuse || a?.kind === 'fetchBomb') return null;
+    const cands: { it: GroundItem; d: number }[] = [];
+    for (const it of w.items) {
+      const def = it.w.def;
+      if (def.slot !== 'primary' && def.slot !== 'secondary') continue;
+      if (it.w.mag + it.w.reserve === 0) continue;
+      // Còn súng chính dùng được thì không đổi lấy súng lục
+      if (def.slot === 'secondary' && c.slots.primary && c.slots.primary.mag + c.slots.primary.reserve > 0) continue;
+      const d = Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z);
+      if (d > 50 || Math.abs(it.pos.y - c.pos.y) > 4) continue;
+      cands.push({ it, d });
+    }
+    cands.sort((p, q) => p.d - q.d);
+    let best: GroundItem | null = null, bestScore = -Infinity;
+    for (const { it } of cands.slice(0, 5)) {
+      const path = w.nav.findPath(c.pos.x, c.pos.z, it.pos.x, it.pos.z);
+      if (!path) continue;
+      let len = 0, px = c.pos.x, pz = c.pos.z;
+      for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
+      if (len > 60) continue;
+      const def = it.w.def;
+      const score = (def.slot === 'primary' ? 1500 : 0) + def.price * 0.3 - len * 40;
+      if (score > bestScore) { bestScore = score; best = it; }
+    }
+    return best;
   }
 
   /** Súng nằm gần (≤ 10 m) tốt hơn súng đang có. */
@@ -1409,7 +1462,8 @@ export class Bot {
     const c = this.c;
     const t = w.time;
     c.eye(_eye);
-    let wantYaw = this.lookYaw, wantPitch = this.lookPitch;
+    // Ngoài lúc giao tranh: mặc định nhìn ngang (thân trên không cúi theo góc nhìn cũ, vd. sau khi ném lựu)
+    let wantYaw = this.lookYaw, wantPitch = this.state === 'engage' ? this.lookPitch : 0;
     let speed = this.d.aimSpeed * 0.6;
 
     // Rung tay: bước ngẫu nhiên êm
@@ -1481,6 +1535,8 @@ export class Bot {
       if (Math.hypot(dx, dz) > 0.5) wantYaw = yawTo(dx, dz);
       wantPitch = 0;
     }
+    // Không bắn / không ném thì đứng thẳng: chỉ ngẩng / cúi rất nhẹ
+    if (this.state !== 'engage' && this.state !== 'throw') wantPitch = clamp(wantPitch, -0.1, 0.1);
     this.lookYaw = wantYaw;
     this.lookPitch = wantPitch;
 

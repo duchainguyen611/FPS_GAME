@@ -42,6 +42,31 @@ function holdOf(id: WeaponId): string {
 
 const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 const FADE = 0.15;
+const _z = new THREE.Vector3(0, 0, 1);
+
+/** Kìm cắt dây và hộp gỡ bom (dựng bằng khối, đơn vị mét) gắn vào tay phải. */
+function buildTool(socket: THREE.Object3D) {
+  const m = (color: number, metal = false) => new THREE.MeshStandardMaterial({ color, metalness: metal ? 0.7 : 0, roughness: metal ? 0.4 : 0.75 });
+  const add = (g: THREE.Group, mt: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mt);
+    b.position.set(x, y, z);
+    b.castShadow = true;
+    g.add(b);
+  };
+  const pliers = new THREE.Group();
+  const red = m(0xb03030), steel = m(0x8a8d92, true);
+  add(pliers, red, 0.014, 0.014, 0.09, -0.008, 0, 0);
+  add(pliers, red, 0.014, 0.014, 0.09, 0.008, 0, 0);
+  add(pliers, steel, 0.02, 0.012, 0.06, 0, 0, 0.07);
+  const kit = new THREE.Group();
+  add(kit, m(0xd8a520), 0.08, 0.04, 0.11, 0, 0, 0.03);
+  add(kit, new THREE.MeshBasicMaterial({ color: 0x40ff70 }), 0.05, 0.004, 0.03, 0, 0.022, 0.02);
+  add(kit, m(0x222222), 0.006, 0.006, 0.07, -0.02, 0, 0.11);
+  add(kit, m(0x222222), 0.006, 0.006, 0.07, 0.02, 0, 0.11);
+  pliers.visible = kit.visible = false;
+  socket.add(pliers, kit);
+  return { pliers, kit };
+}
 
 /**
  * Viền đỏ mảnh quanh địch đang nằm dưới tâm ngắm (kiểu Valorant): vỏ ngoài (mặt sau) phồng ra theo pháp tuyến
@@ -113,6 +138,10 @@ export class GlbCharacterModel {
   private socket!: THREE.Object3D;
   private socketL: THREE.Object3D | null = null;
   private chest: THREE.Object3D | null = null;
+  private armR: THREE.Object3D | null = null;
+  private handR: THREE.Object3D | null = null;
+  /** Dụng cụ gỡ bom trên tay phải: kìm (không có bộ gỡ) / hộp gỡ bom. */
+  private tool: { pliers: THREE.Group; kit: THREE.Group } | null = null;
   private guns = new Map<WeaponId, { g: THREE.Object3D; left: THREE.Object3D | null }>();
   private shownGun: WeaponId | null = null;
   private backpack: THREE.Object3D | null = null;
@@ -165,6 +194,9 @@ export class GlbCharacterModel {
     this.socket = m.scene.getObjectByName('WeaponSocket') ?? m.scene;
     this.socketL = m.scene.getObjectByName('WeaponSocket_L') ?? null;
     this.chest = m.scene.getObjectByName('Chest') ?? null;
+    this.armR = m.scene.getObjectByName('LowerArm_R') ?? null;
+    this.handR = m.scene.getObjectByName('Hand_R') ?? null;
+    this.tool = null;
     this.guns.clear();
     this.shownGun = null;
     // Bom đeo sau lưng người mang (mặt sau ngực là −Z của mô hình)
@@ -215,6 +247,12 @@ export class GlbCharacterModel {
     const def = c.weapon.def;
     this.showGun(def.id);
     if (this.backpack) this.backpack.visible = c.hasBomb && def.kind !== 'bomb';
+    // Gỡ bom: cất súng, tay phải cầm kìm hoặc bộ gỡ bom
+    const defusing = c.alive && c.action?.kind === 'defuse';
+    const shown = this.shownGun ? this.guns.get(this.shownGun) : null;
+    if (shown) { shown.g.visible = !defusing; if (shown.left) shown.left.visible = !defusing; }
+    if (defusing && !this.tool) this.tool = buildTool(this.socket);
+    if (this.tool) { this.tool.pliers.visible = defusing && !c.kit; this.tool.kit.visible = defusing && c.kit; }
     const hold = holdOf(def.id);
 
     if (!c.alive) {
@@ -279,6 +317,13 @@ export class GlbCharacterModel {
     this.mixer.update(dt);
     // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
     if (this.chest && !c.action) this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, -c.pitch * 0.7));
+    // Gỡ bom: quỳ như đặt bom nhưng tay phải lần dò, cắt dây (không có bộ gỡ) hoặc giữ hộp gỡ rung nhẹ
+    if (defusing) {
+      const f = c.kit ? 0.06 : 0.22;
+      this.armR?.quaternion.multiply(_q.setFromAxisAngle(_x, Math.sin(time * 5) * f));
+      this.handR?.quaternion.multiply(_q.setFromAxisAngle(_z, c.kit ? Math.sin(time * 9) * 0.05 : Math.max(0, Math.sin(time * 11)) * 0.45));
+      if (this.chest) this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, 0.12));
+    }
   }
 
   private showGun(id: WeaponId) {

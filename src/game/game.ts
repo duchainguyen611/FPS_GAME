@@ -212,6 +212,8 @@ export class Game implements BotWorld {
   // ───── Chơi online ─────
   mode: GameMode = 'solo';
   get online() { return this.mode !== 'solo'; }
+  /** Độ khó bot: chơi online luôn là Khó, chơi đơn theo cài đặt. */
+  get botDifficulty(): Difficulty { return this.online ? 'hard' : this.settings.difficulty; }
   /** Người thật trong trận: người chơi trên máy này và (máy chủ phòng) người chơi online. */
   humans: Human[] = [];
   /** Máy chủ phòng: gửi sự kiện hiển thị cho mọi máy khách. */
@@ -581,7 +583,7 @@ export class Game implements BotWorld {
       for (let i = humans, k = 0; i < size; i++, k++) {
         const c = new Character(names[k] ?? `Bot ${k + 1}`, team, false);
         add(c);
-        this.bots.push(new Bot(c, this.settings.difficulty, this.brains[team]));
+        this.bots.push(new Bot(c, this.botDifficulty, this.brains[team]));
       }
     }
     for (const c of this.chars) {
@@ -634,7 +636,7 @@ export class Game implements BotWorld {
     c.human = false;
     c.pinPulled = false;
     this.cancelAction(c);
-    const b = new Bot(c, this.settings.difficulty, this.brains[c.team]);
+    const b = new Bot(c, this.botDifficulty, this.brains[c.team]);
     b.newRound();
     this.bots.push(b);
     this.hud.message(`<small>${c.name} đã rời phòng — bot chơi thay</small>`, 2.5);

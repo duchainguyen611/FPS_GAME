@@ -287,6 +287,11 @@ export class CharacterModel {
       // Đặt / gỡ bom: cúi người, súng hạ xuống
       this.upper.rotation.x = -0.55;
       this.gun.rotation.x = 0.9;
+      // Gỡ bom: tay lần dò, cắt dây (khác động tác gõ mã khi đặt)
+      if (c.action.kind === 'defuse') {
+        this.gun.rotation.z = Math.sin(time * 6) * 0.35;
+        this.gun.position.y = 0.45 + Math.max(0, Math.sin(time * 11)) * 0.04;
+      }
     } else if (c.isReloading(time)) {
       // Nạp đạn: hạ súng, nghiêng băng đạn ra
       const k = Math.sin(Math.min(1, (time % 1.2) / 1.2) * Math.PI);

@@ -75,6 +75,14 @@ interface GlbRig {
   slashAlt: boolean;
   extras: Record<string, unknown>;
 }
+/** Gỡ bom: bảng dây của bom (3 dây, mỗi dây 2 nửa để tách ra khi cắt), tay phải cầm kìm hoặc bộ gỡ bom. */
+interface DefuseRig {
+  g: THREE.Group;
+  wires: { a: THREE.Object3D; b: THREE.Object3D }[];
+  pliers: THREE.Group; jawL: THREE.Object3D; jawR: THREE.Object3D;
+  kit: THREE.Group; kitLeds: THREE.Mesh[]; kitScreen: THREE.Mesh;
+  left: THREE.Group;
+}
 interface VmGun { g: THREE.Group; muzzle: THREE.Vector3; kick: number; bomb?: BombRig; nade?: GrenadeRig; glb?: GlbRig }
 const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -139,6 +147,7 @@ export class ViewModel {
   /** Phe của tay .glb đang dựng (cảnh sát / ăn trộm; đổi phe → dựng lại tay đúng trang phục). */
   private outfit: Outfit = 'thief';
   static readonly BOMB_THROW_TIME = 0.28;
+  private defuse: DefuseRig | null = null;
 
   constructor(private camera: THREE.Camera, private sleeve: number) {
     camera.add(this.root);
@@ -155,6 +164,7 @@ export class ViewModel {
     for (const v of this.guns.values()) this.root.remove(v.g);
     this.guns.clear();
     this.shown = null;
+    if (this.defuse) { this.root.remove(this.defuse.g); this.defuse = null; }
   }
 
   /** Hai tay cầm súng dài (tay trái đỡ ốp, tay phải ở cò): găng tay chiến thuật, cổ tay áo, ống tay. */
@@ -573,6 +583,110 @@ export class ViewModel {
     void time;
   }
 
+  private buildDefuse(): DefuseRig {
+    const g = new THREE.Group();
+    // Bảng dây lật ra từ thân bom: đế tối, 3 dây đỏ / xanh / vàng chạy dọc, hai cọc nối mỗi đầu
+    box(DARK, 0.2, 0.014, 0.15, 0, 0, 0, g);
+    box(0x5a4a2a, 0.21, 0.02, 0.02, 0, 0.004, -0.07, g);
+    box(0x5a4a2a, 0.21, 0.02, 0.02, 0, 0.004, 0.07, g);
+    const wires: DefuseRig['wires'] = [];
+    for (const [i, col] of [0xc23b2e, 0x2a6fd0, 0xd8b020].entries()) {
+      const x = -0.055 + i * 0.055;
+      const half = (z: number) => {
+        const h = new THREE.Group();
+        h.position.set(x, 0.016, z);
+        box(col, 0.012, 0.012, 0.062, 0, 0, z > 0 ? -0.031 : 0.031, h);
+        g.add(h);
+        return h;
+      };
+      wires.push({ a: half(-0.065), b: half(0.065) });
+    }
+    // Tay trái giữ mép bảng dây
+    const left = new THREE.Group();
+    box(GLOVE, 0.085, 0.06, 0.1, 0, 0, 0, left);
+    box(GLOVE_PAD, 0.06, 0.015, 0.06, 0, 0.03, -0.01, left);
+    box(CUFF, 0.11, 0.11, 0.05, -0.02, -0.01, 0.07, left);
+    box(this.sleeve, 0.1, 0.1, 0.34, -0.05, -0.03, 0.25, left);
+    left.position.set(-0.15, 0.01, 0.02);
+    g.add(left);
+    // Tay phải cầm kìm cắt (không có bộ gỡ bom)
+    const pliers = new THREE.Group();
+    const jawL = new THREE.Group(), jawR = new THREE.Group();
+    box(METAL, 0.01, 0.01, 0.05, 0, 0, -0.025, jawL);
+    box(METAL, 0.01, 0.01, 0.05, 0, 0, -0.025, jawR);
+    jawL.position.set(-0.006, 0, -0.02); jawR.position.set(0.006, 0, -0.02);
+    pliers.add(jawL, jawR);
+    box(0xb03030, 0.014, 0.014, 0.08, -0.01, -0.004, 0.03, pliers);
+    box(0xb03030, 0.014, 0.014, 0.08, 0.01, -0.004, 0.03, pliers);
+    box(GLOVE, 0.08, 0.07, 0.09, 0.0, -0.01, 0.05, pliers);
+    box(CUFF, 0.11, 0.11, 0.05, 0.02, -0.02, 0.11, pliers);
+    box(this.sleeve, 0.1, 0.1, 0.34, 0.05, -0.04, 0.29, pliers);
+    g.add(pliers);
+    // Bộ gỡ bom: hộp vàng có màn hình và dãy đèn tiến độ, kẹp vào bảng dây
+    const kit = new THREE.Group();
+    box(0xd8a520, 0.08, 0.035, 0.11, 0, 0, 0, kit);
+    const kitScreen: THREE.Mesh = box(0x0e2a12, 0.055, 0.004, 0.035, 0, 0.019, -0.02, kit);
+    kitScreen.material = SCREEN_IDLE;
+    const kitLeds: THREE.Mesh[] = [];
+    for (let i = 0; i < 5; i++) {
+      const l: THREE.Mesh = box(0x2a0d0d, 0.008, 0.004, 0.008, -0.024 + i * 0.012, 0.019, 0.02, kit);
+      l.material = LED_OFF;
+      kitLeds.push(l);
+    }
+    box(0x222222, 0.006, 0.006, 0.06, -0.02, -0.01, -0.08, kit).rotation.x = 0.5;
+    box(0x222222, 0.006, 0.006, 0.06, 0.02, -0.01, -0.08, kit).rotation.x = 0.5;
+    box(GLOVE, 0.085, 0.06, 0.09, 0.01, -0.03, 0.06, kit);
+    box(CUFF, 0.11, 0.11, 0.05, 0.03, -0.04, 0.12, kit);
+    box(this.sleeve, 0.1, 0.1, 0.34, 0.06, -0.06, 0.3, kit);
+    g.add(kit);
+    this.root.add(g);
+    return { g, wires, pliers, jawL, jawR, kit, kitLeds, kitScreen, left };
+  }
+
+  /**
+   * Gỡ bom (p: tiến độ 0..1). Không có bộ gỡ: kìm lần lượt cắt 3 dây. Có bộ gỡ: kẹp hộp vào bảng dây,
+   * đèn sáng dần, cuối cùng cắt cả 3 dây và màn hình bật xanh.
+   */
+  private animateDefuse(kit: boolean, p: number, time: number) {
+    if (!this.defuse) this.defuse = this.buildDefuse();
+    const r = this.defuse;
+    r.g.visible = true;
+    const inP = clamp(p / 0.08, 0, 1), e = inP * inP * (3 - 2 * inP);
+    // Bảng dây đưa lên từ dưới màn hình, nghiêng mặt về phía mắt
+    r.g.position.set(0.02, -0.42 + 0.17 * e + Math.sin(time * 1.7) * 0.003, -0.42);
+    r.g.rotation.set(0.75, 0, 0);
+    r.left.position.y = 0.01 + Math.sin(time * 2.3) * 0.002;
+    r.pliers.visible = !kit;
+    r.kit.visible = kit;
+    let cut = 0;
+    if (!kit) {
+      // Mỗi dây 1/3 thời gian: đưa kìm tới, mở hàm, cắt
+      const seg = Math.min(2, Math.floor(p * 3));
+      const local = p * 3 - seg;
+      cut = Math.min(3, Math.floor(p * 3 + 0.04));
+      const x = -0.055 + seg * 0.055;
+      const reach = clamp(local / 0.35, 0, 1);
+      r.pliers.position.set(0.16 + (x + 0.012 - 0.16) * reach, 0.07 - 0.04 * reach, 0.06 - 0.06 * reach);
+      r.pliers.rotation.set(-0.2, 0.25 * (1 - reach), 0);
+      // Lách hàm kìm vài lần (dò dây) rồi bóp mạnh cuối đoạn
+      const open = local > 0.85 ? 0 : local > 0.35 ? 0.3 + 0.15 * Math.sin(local * 40) : 0.35;
+      r.jawL.rotation.y = open; r.jawR.rotation.y = -open;
+    } else {
+      cut = p >= 0.96 ? 3 : 0;
+      r.kit.position.set(0.04, 0.035 + Math.sin(time * 9) * 0.0015, 0.02);
+      r.kit.rotation.set(-0.1, -0.15, 0);
+      const lit = Math.min(5, Math.floor(p * 5 + 1e-6));
+      r.kitLeds.forEach((l, i) => { l.material = i < lit ? LED_ON : LED_OFF; });
+      r.kitScreen.material = p >= 0.96 ? SCREEN_ON : SCREEN_IDLE;
+    }
+    // Dây đã cắt: hai nửa bật cong lên, tách xa nhau
+    r.wires.forEach((w, i) => {
+      const done = i < cut;
+      w.a.rotation.x = done ? 0.45 : 0;
+      w.b.rotation.x = done ? -0.45 : 0;
+    });
+  }
+
   /** Dao: chuột trái = chém ngang, chuột phải = kéo về rồi đâm mạnh. */
   knifeSwing(heavy: boolean) { this.knifeAnim = { heavy, t: 0 }; this.knifeNew = true; }
   /** Vừa có nhát chém / đâm mới (tay .glb chạy lại động tác từ đầu). */
@@ -710,6 +824,23 @@ export class ViewModel {
   }
 
   update(c: Character, dt: number, time: number, mouseDX: number, mouseDY: number) {
+    // Gỡ bom: cất súng, hiện hai tay thao tác trên bảng dây của bom
+    const defusing = c.action?.kind === 'defuse';
+    if (defusing) {
+      const a = c.action!;
+      if (this.shown) this.guns.get(this.shown)!.g.visible = false;
+      this.flash.visible = false;
+      this.flashLight.intensity = 0;
+      this.root.position.copy(this.offset);
+      this.root.rotation.set(0, 0, 0);
+      this.animateDefuse(c.kit, clamp((time - a.start) / (a.end - a.start), 0, 1), time);
+      this.barrelDir.set(0, 0, -1);
+      return;
+    }
+    if (this.defuse?.g.visible) {
+      this.defuse.g.visible = false;
+      if (this.shown) this.guns.get(this.shown)!.g.visible = true;
+    }
     if (this.nadeThrow >= 0) {
       this.nadeThrow += dt / this.nadeThrowDur;
       if (this.nadeThrow >= 1) { this.nadeThrow = -1; this.nadeThrowId = null; }
