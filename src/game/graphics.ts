@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -48,12 +49,17 @@ const GradeShader = {
     }`,
 };
 
-/** Đường ống vẽ: cảnh → súng trên tay → bloom → chỉnh màu → nén tông. Mức Thấp vẽ thẳng không hậu kỳ. */
+/**
+ * Đường ống vẽ: cảnh → súng trên tay → bloom → chỉnh màu → nén tông (→ FXAA ở mức Trung bình). Mức Thấp vẽ thẳng không hậu kỳ.
+ * Khử răng cưa: mức Cao dùng đa mẫu (MSAA) trên ảnh HDR — đẹp nhưng rất nặng với card tích hợp (Intel: tụt từ ~60 xuống ~32 FPS);
+ * mức Trung bình dùng FXAA sau khi nén tông (gần như không tốn: ~58 FPS).
+ */
 export class PostFX {
   private composer: EffectComposer;
   private vmPass: RenderPass;
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
+  private fxaa: ShaderPass;
   enabled = true;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.Camera,
@@ -70,6 +76,9 @@ export class PostFX {
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
+    // FXAA chạy trên ảnh đã nén tông (LDR) — đúng chỗ nó được thiết kế
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.composer.addPass(this.fxaa);
   }
 
   setQuality(q: Quality) {
@@ -78,8 +87,9 @@ export class PostFX {
     // Mức Trung bình: bloom nhẹ hơn, không hạt nhiễu
     this.bloom.strength = q === 'high' ? 0.32 : 0.25;
     this.grade.uniforms.grain.value = q === 'high' ? 0.018 : 0;
-    // Khử răng cưa đa mẫu (mức Cao 4 mẫu, Trung bình 2 mẫu)
-    const samples = q === 'high' ? 4 : 2;
+    // Khử răng cưa: mức Cao đa mẫu 4×, mức Trung bình FXAA (MSAA trên ảnh HDR quá nặng với card tích hợp)
+    const samples = q === 'high' ? 4 : 0;
+    this.fxaa.enabled = q !== 'high';
     // Đổi số mẫu phải tạo lại bộ đệm (đổi thuộc tính trên bộ đệm đã cấp phát khiến driver chạy đường chậm)
     for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
@@ -91,6 +101,8 @@ export class PostFX {
     this.composer.setSize(w, h);
     // Bloom: tự nó đã tính ở 1/2 độ phân giải; truyền 1/2 nữa → 1/4 (quầng sáng vốn mờ, đỡ tải đáng kể)
     this.bloom.setSize(Math.ceil(w * this.renderer.getPixelRatio() / 2), Math.ceil(h * this.renderer.getPixelRatio() / 2));
+    const pr = this.renderer.getPixelRatio();
+    this.fxaa.material.uniforms.resolution.value.set(1 / Math.max(1, w * pr), 1 / Math.max(1, h * pr));
   }
 
   render(withViewModel: boolean, time: number) {
