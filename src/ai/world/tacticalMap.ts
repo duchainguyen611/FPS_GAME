@@ -111,7 +111,7 @@ export class TacticalMap {
     // Gộp các góc quá gần nhau
     const merged: typeof pts = [];
     for (const p of pts) if (!merged.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2)) merged.push(p);
-    const holds = [...this.map.holds.A, ...this.map.holds.B, ...this.map.holds.mid, ...this.map.plantSpots.A, ...this.map.plantSpots.B];
+    const holds = [...this.map.sites.flatMap((s) => [...this.map.holds[s], ...this.map.plantSpots[s]]), ...this.map.holds.mid];
     merged.forEach((p, id) => {
       const nearHold = holds.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 5);
       const c: DangerCorner = {

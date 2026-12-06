@@ -1,4 +1,4 @@
-import type { AABB, Vec3 } from '../world/collision';
+import { insideSolid, rampNormal, type AABB, type Vec3 } from '../world/collision';
 import type { GrenadeId } from './weapons';
 
 /**
@@ -17,6 +17,8 @@ export const GRENADE_RULES = {
   heRadius: 9,
   molotovAirTime: 2.2,  // bay quá lâu thì nổ trên không, không cháy
 };
+
+const _n = { x: 0, y: 0, z: 0 };
 
 /** Bán kính quả lựu (m). */
 export const R = 0.06;
@@ -50,7 +52,7 @@ function hitsBox(boxes: AABB[], p: Vec3): AABB | null {
   const c = Math.floor((p.x - g.minX) / GRID_CELL), r = Math.floor((p.z - g.minZ) / GRID_CELL);
   if (c < 0 || r < 0 || c >= g.nx || r >= g.nz) return null;
   for (const b of g.cells[r * g.nx + c]) {
-    if (p.x + R > b.minX && p.x - R < b.maxX && p.y + R > b.minY && p.y - R < b.maxY && p.z + R > b.minZ && p.z - R < b.maxZ) return b;
+    if (insideSolid(b, p.x, p.y, p.z, R)) return b;
   }
   return null;
 }
@@ -66,6 +68,31 @@ export function integrateGrenade(pos: Vec3, vel: Vec3, dt: number, boxes: AABB[]
   const h = dt / steps;
   for (let k = 0; k < steps; k++) {
     vel.y -= G.gravity * h;
+    // Chạm mặt dốc: nảy theo pháp tuyến mặt nghiêng (lăn / trượt xuống dốc)
+    const px = pos.x, py = pos.y, pz = pos.z;
+    pos.x += vel.x * h; pos.y += vel.y * h; pos.z += vel.z * h;
+    const rb = hitsBox(boxes, pos);
+    pos.x = px; pos.y = py; pos.z = pz;
+    if (rb?.ramp && !insideSolid(rb, px, py, pz, R) && py - R >= rb.minY) {
+      rampNormal(rb, _n);
+      const vn = vel.x * _n.x + vel.y * _n.y + vel.z * _n.z;
+      if (vn < 0) {
+        landed = true;
+        if (-vn > 1) {
+          // Va mạnh: nảy lên 30 % vận tốc pháp tuyến, mất bớt vận tốc dọc mặt
+          if (-vn > 1.5) bounce = Math.max(bounce, -vn);
+          const tx = vel.x - vn * _n.x, ty = vel.y - vn * _n.y, tz = vel.z - vn * _n.z;
+          vel.x = tx * 0.75 - 0.3 * vn * _n.x; vel.y = ty * 0.75 - 0.3 * vn * _n.y; vel.z = tz * 0.75 - 0.3 * vn * _n.z;
+        } else {
+          // Đang lăn trên mặt dốc: bỏ vận tốc đâm vào mặt, ma sát lăn nhẹ
+          vel.x = (vel.x - vn * _n.x) * 0.995; vel.y = (vel.y - vn * _n.y) * 0.995; vel.z = (vel.z - vn * _n.z) * 0.995;
+        }
+      }
+      // Đi tiếp theo hướng mới (trượt dọc mặt dốc) nếu không đâm vào gì
+      pos.x += vel.x * h; pos.y += vel.y * h; pos.z += vel.z * h;
+      if (hitsBox(boxes, pos) || pos.y < R) { pos.x = px; pos.y = py; pos.z = pz; }
+      continue;
+    }
     pos.x += vel.x * h;
     if (hitsBox(boxes, pos)) { pos.x -= vel.x * h; bounce = Math.max(bounce, Math.abs(vel.x)); vel.x *= -0.45; vel.z *= 0.8; vel.y *= 0.8; }
     pos.z += vel.z * h;

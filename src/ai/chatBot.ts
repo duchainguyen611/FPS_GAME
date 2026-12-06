@@ -21,8 +21,8 @@ export function normalizeChat(t: string): string {
 /** Lệnh trong chat đội (null: không phải lệnh). */
 export function parseCommand(text: string): ChatCommand | null {
   const t = normalizeChat(text);
-  const site = /(?:^|\s)(?:rush|go|danh|vao|di|push|hit|len|ve|qua|giu|stack|hold|xuong|chay)\s+(?:site\s+|khu\s+)?([ab])(?=[\s!.?]|$)/.exec(t)
-    ?? /^(?:site\s+|khu\s+)?([ab])\s*!*$/.exec(t);
+  const site = /(?:^|\s)(?:rush|go|danh|vao|di|push|hit|len|ve|qua|giu|stack|hold|xuong|chay)\s+(?:site\s+|khu\s+)?([abc])(?=[\s!.?]|$)/.exec(t)
+    ?? /^(?:site\s+|khu\s+)?([abc])\s*!*$/.exec(t);
   if (site) return { kind: 'site', site: site[1].toUpperCase() as SiteId };
   if (/(?:^|\s)(?:cuu|help|ho tro|support|theo (?:toi|tao|minh|em|anh)|follow|di cung|lai day|qua day|toi day)(?=[\s!.?]|$)/.test(t)) return { kind: 'help' };
   return null;

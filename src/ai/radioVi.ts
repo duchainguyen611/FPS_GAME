@@ -6,16 +6,16 @@
  */
 
 const PLACE: Record<string, string> = {
-  'A site': 'site A', 'B site': 'site B', 'Park': 'Công viên', 'Defender Spawn': 'spawn Thủ', 'Attacker Spawn': 'spawn Công',
+  'A site': 'site A', 'B site': 'site B', 'C site': 'site C', 'Park': 'Công viên', 'Defender Spawn': 'spawn Thủ', 'Attacker Spawn': 'spawn Công',
   'Market Gate': 'Cổng chợ', 'Long Street': 'Đường lớn', 'Alley': 'Hẻm', 'A Connector': 'Connector A', 'B Connector': 'Connector B',
   'the site': 'site', 'A Connector corner': 'góc Connector A', 'back of A': 'góc sau A', 'deep A': 'sâu trong A',
   'defender path to B': 'đường Thủ vào B', 'behind the truck': 'sau xe tải', 'kiosk corner': 'góc ki-ốt', 'deep B': 'sâu trong B',
-  'A': 'A', 'B': 'B', 'mid': 'mid',
+  'A': 'A', 'B': 'B', 'C': 'C', 'mid': 'mid',
 };
 const NADE: Record<string, string> = { Smoke: 'Smoke', Flash: 'Flash', Nade: 'Nade', Molly: 'Molly', smoke: 'smoke', flash: 'flash', nade: 'nade', molly: 'molly' };
 const PLAY: Record<string, string> = {
   'default': 'default', 'fake the other site': 'fake site kia', 'rush': 'rush', 'slow with a lurker': 'đánh chậm, 1 người lurk',
-  'split, hit together': 'split, vào cùng lúc', '2-1-2 standard': 'đứng 2-1-2', 'stack A': 'stack A', 'stack B': 'stack B',
+  'split, hit together': 'split, vào cùng lúc', '2-1-2 standard': 'đứng 2-1-2', 'stack A': 'stack A', 'stack B': 'stack B', 'stack C': 'stack C',
   'aggressive early picks': 'đẩy sớm lấy pick', 'play safe, fall back early': 'chơi chắc, lùi sớm',
 };
 const NUM: Record<string, string> = { One: '1', Two: '2', Three: '3', Four: '4', Five: '5' };
@@ -24,7 +24,7 @@ const NUM: Record<string, string> = { One: '1', Two: '2', Three: '3', Four: '4',
 export const placeVi = (p: string) => PLACE[p.trim()] ?? p.trim();
 const nade = (n: string) => NADE[n] ?? n;
 const play = (name: string) => {
-  const m = /^(A|B) — (.+)$/.exec(name);
+  const m = /^(A|B|C) — (.+)$/.exec(name);
   return m ? `${m[1]} — ${PLAY[m[2]] ?? m[2]}` : PLAY[name] ?? name;
 };
 
@@ -69,7 +69,7 @@ const RULES: Rule[] = [
   [/^Got one, (\d+) left!$/, (m) => `Hạ 1 địch, còn ${m[1]}!`],
   [/^They keep hitting (.+), stacking \1!$/, (m) => `Tụi nó toàn đánh ${placeVi(m[1])}, stack ${placeVi(m[1])}!`],
   [/^Going for an early pick at (.+)\.$/, (m) => `Đi lấy pick sớm ở ${placeVi(m[1])}.`],
-  [/^Lost twice at (A|B), switching to (A|B)!$/, (m) => `Thua 2 round ở ${m[1]} rồi, đổi sang đánh ${m[2]}!`],
+  [/^Lost twice at (A|B|C), switching to (A|B|C)!$/, (m) => `Thua 2 round ở ${m[1]} rồi, đổi sang đánh ${m[2]}!`],
   [/^Trying (.+) this round\.$/, (m) => `Round này thử ${play(m[1])}.`],
   [/^Going (.+) \(won (\d+)% before\)\.$/, (m) => `Đánh ${play(m[1])} (trước thắng ${m[2]}%).`],
   [/^Dropped a gun for (.+)!$/, (m) => `Drop súng cho ${m[1]}!`],

@@ -254,13 +254,19 @@ export class Bot {
   /** Điểm ném đang dùng (cho lớp gỡ lỗi). */
   get currentLineup(): Lineup | null { return this.jobs[0]?.lineup ?? null; }
 
+  /** Đứng đúng chỗ của điểm ném: gần trên mặt đất và cùng tầng (dưới ban công không phải trên ban công). */
+  private atLineupSpot(l: Lineup): boolean {
+    const c = this.c;
+    return Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) <= LINEUPS.standTol && Math.abs(c.pos.y - (l.from.y ?? 0)) < 0.6;
+  }
+
   /** Tính cách ném từ chỗ đứng hiện tại, cộng sai số tay theo độ khó. */
   private solveJob(w: BotWorld, job: ThrowJob): ThrowSolution | null {
     const c = this.c;
     c.eye(_eye);
     const l = job.lineup;
     // Đứng đúng chỗ của điểm ném: dùng thông số sẵn (vẫn có sai số tay)
-    const atLineup = !!l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) <= LINEUPS.standTol;
+    const atLineup = !!l && this.atLineupSpot(l);
     const sol = l && atLineup
       ? { yaw: l.yaw, pitch: l.pitch, strength: l.strength, land: { ...l.land }, err: 0, time: l.flightTime }
       : solveThrow(w.boxes, { x: _eye.x, y: c.pos.y + 1.65, z: _eye.z }, job.target, job.type);
@@ -289,10 +295,10 @@ export class Bot {
     }
     // Ném theo điểm ném: đi tới chỗ đứng trước (không tới được thì tự tính đường ném như thường)
     const l = job.lineup;
-    if (l && Math.hypot(c.pos.x - l.from.x, c.pos.z - l.from.z) > LINEUPS.standTol) {
+    if (l && !this.atLineupSpot(l)) {
       if (!this.pathGoal || this.pathGoal.x !== l.from.x || this.pathGoal.z !== l.from.z || (!this.path.length && t - this.lastRepath > 1)) {
         if (this.pathGoal && this.pathGoal.x === l.from.x && this.pathGoal.z === l.from.z && !this.path.length) { job.lineup = undefined; return false; }
-        this.setPath(w, { x: l.from.x, z: l.from.z });
+        this.setPath(w, { x: l.from.x, z: l.from.z, y: l.from.y });
       }
       job.sol = null;
       job.still = false;
@@ -450,7 +456,7 @@ export class Bot {
     if (this.state === 'engage' || this.c.action || this.jobs.length || this.fallingBack(w.time) || this.isCarrier) return false;
     this.state = 'search';
     this.lastSeenPos.copy(pos);
-    this.setPath(w, { x: pos.x, z: pos.z });
+    this.setPath(w, { x: pos.x, z: pos.z, y: pos.y });
     return true;
   }
 
@@ -568,7 +574,7 @@ export class Bot {
         if (this.brain.side === 'defend' && this.traits.patience < 0.8) { this.exposed = true; this.repositionAt = Math.min(this.repositionAt, t + rand(1.2, 2.8)); }
         if (!lowHp && !this.fallingBack(t) && (!this.isCarrier || clutch) && (clutch || this.traits.aggression > 0.35 || this.brain.side === 'attack')) {
           this.state = 'search';
-          this.setPath(w, { x: this.lastSeenPos.x, z: this.lastSeenPos.z });
+          this.setPath(w, { x: this.lastSeenPos.x, z: this.lastSeenPos.z, y: this.lastSeenPos.y });
           // Chớp trước khi ló vào góc địch vừa khuất
           const d = c.pos.distanceTo(this.lastSeenPos);
           if (d > 7 && d < 22 && this.hasNade('luuChop') && Math.random() < this.d.utility * 0.45) {
@@ -600,7 +606,7 @@ export class Bot {
       if (s.kind === 'shot' && dist < 28 && this.traits.aggression > 0.55 && this.state !== 'search' && !this.fallingBack(t) && !this.isCarrier) {
         this.state = 'search';
         this.lastSeenPos.copy(guess);
-        this.setPath(w, { x: guess.x, z: guess.z });
+        this.setPath(w, { x: guess.x, z: guess.z, y: guess.y });
       }
     }
     this.lastSoundCheck = t;
@@ -698,7 +704,7 @@ export class Bot {
       if (!w.items.includes(it)) this.fetchItem = null;
       else if (Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z) < 1.3) { w.pickupItem(c, it); this.fetchItem = null; this.pathGoal = null; }
       else {
-        if (!this.pathGoal || Math.hypot(this.pathGoal.x - it.pos.x, this.pathGoal.z - it.pos.z) > 0.8) this.setPath(w, { x: it.pos.x, z: it.pos.z });
+        if (!this.pathGoal || Math.hypot(this.pathGoal.x - it.pos.x, this.pathGoal.z - it.pos.z) > 0.8) this.setPath(w, { x: it.pos.x, z: it.pos.z, y: it.pos.y });
         this.state = 'move';
         return;
       }
@@ -884,7 +890,7 @@ export class Bot {
           return;
         }
         this.state = 'move';
-        if (!this.pathGoal || Math.hypot(this.pathGoal.x - bomb.x, this.pathGoal.z - bomb.z) > 0.5 || (!this.path.length && t - this.lastRepath > 1)) this.setPath(w, { x: bomb.x, z: bomb.z });
+        if (!this.pathGoal || Math.hypot(this.pathGoal.x - bomb.x, this.pathGoal.z - bomb.z) > 0.5 || (!this.path.length && t - this.lastRepath > 1)) this.setPath(w, { x: bomb.x, z: bomb.z, y: bomb.y });
         // Gần bom: đi chậm cho khỏi lộ tiếng
         this.sneak = d < 12 && this.traits.patience > 0.4;
         return;
@@ -906,7 +912,7 @@ export class Bot {
         }
         this.state = 'search';
         this.lastSeenPos.copy(bomb);
-        this.setPath(w, { x: bomb.x, z: bomb.z });
+        this.setPath(w, { x: bomb.x, z: bomb.z, y: bomb.y });
         return;
       }
       if (!this.reached(a.goal, 2.2)) { this.state = 'move'; if (this.pathGoal !== a.goal) this.setPath(w, a.goal); }
@@ -998,16 +1004,16 @@ export class Bot {
       // (hoặc đang hơn người thì chủ động dồn lên)
       if (a.kind === 'hold' && ((this.traits.aggression > 0.8 && w.roundElapsed > 60) || (this.brain.advantage >= 2 && this.traits.aggression > 0.4 && w.roundElapsed > 30))) {
         const m = this.brain.freshest(c.pos, t, 8, 40);
-        if (m) { this.state = 'search'; this.lastSeenPos.copy(m); this.setPath(w, { x: m.x, z: m.z }); }
+        if (m) { this.state = 'search'; this.lastSeenPos.copy(m); this.setPath(w, { x: m.x, z: m.z, y: m.y }); }
       }
     } else {
       // Đi săn: tới vị trí địch đã biết, nếu không thì đi về các điểm giữ của địch
       this.state = 'move';
       if (!this.path.length || !this.pathGoal || this.reached(this.pathGoal, 2.5)) {
         const m = this.brain.freshest(c.pos, t, 15);
-        if (m) this.setPath(w, { x: m.x, z: m.z });
+        if (m) this.setPath(w, { x: m.x, z: m.z, y: m.y });
         else {
-          const all = [...w.map.holds.A, ...w.map.holds.B, ...w.map.holds.mid, ...w.map.spawns.defend];
+          const all = [...w.map.sites.flatMap((s) => w.map.holds[s]), ...w.map.holds.mid, ...w.map.spawns.defend];
           const g = all[Math.floor(Math.random() * all.length)];
           this.setPath(w, g);
         }
@@ -1380,7 +1386,7 @@ export class Bot {
   private lookAlong(w: BotWorld, at: P, to: P): number | null {
     const path = w.nav.findPath(at.x, at.z, to.x, to.z);
     if (!path || !path.length) return null;
-    let px = at.x, pz = at.z, acc = 0, q = path[0];
+    let px = at.x, pz = at.z, acc = 0, q: P = path[0];
     for (const n of path) {
       const seg = Math.hypot(n.x - px, n.z - pz);
       q = n;
@@ -1405,7 +1411,7 @@ export class Bot {
   private setPath(w: BotWorld, goal: P) {
     this.pathGoal = goal;
     this.lastRepath = w.time;
-    this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z) ?? [];
+    this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y) ?? [];
     this.pathIdx = 0;
   }
 
@@ -1416,25 +1422,25 @@ export class Bot {
     // Phòng thủ: canh đúng các lối phe Tấn công đi vào (điểm trên các tuyến đường trong tầm 45 m)
     const entries: P[] = [];
     if (this.brain.side === 'defend' && kind !== 'retake' && kind !== 'save') {
-      for (const site of ['A', 'B'] as const) for (const route of w.map.routes[site]) {
+      for (const site of w.map.sites) for (const route of w.map.routes[site]) {
         const near = route.filter((q) => Math.hypot(q.x - at.x, q.z - at.z) < 45);
         if (near.length) entries.push(near[near.length - 1]);
       }
       if (!entries.length) entries.push(w.map.spawns.attack[0]);
     }
     const targets: P[] = kind === 'postPlant'
-      ? [w.map.spawns.defend[0], { x: 0, z: 0 }, w.map.siteCenters.A, w.map.siteCenters.B, w.map.spawns.attack[0]]
+      ? [w.map.spawns.defend[0], { x: 0, z: 0 }, ...w.map.sites.map((s) => w.map.siteCenters[s]), w.map.spawns.attack[0]]
       : entries.length
         ? entries
         : this.brain.side === 'defend'
-          ? [w.map.spawns.attack[0], w.map.siteCenters.A, w.map.siteCenters.B, { x: 0, z: 0 }]
+          ? [w.map.spawns.attack[0], ...w.map.sites.map((s) => w.map.siteCenters[s]), { x: 0, z: 0 }]
           : [w.map.spawns.defend[0], { x: 0, z: -10 }];
     for (const tgt of targets) {
       if (Math.hypot(tgt.x - at.x, tgt.z - at.z) < 12) continue;
       const path = w.nav.findPath(at.x, at.z, tgt.x, tgt.z);
       if (!path || !path.length) continue;
       // Điểm cách ~7 m dọc đường đi — chính là góc khuất địch sẽ ló ra
-      let px = at.x, pz = at.z, acc = 0, q = path[0];
+      let px = at.x, pz = at.z, acc = 0, q: P = path[0];
       for (const n of path) {
         const seg = Math.hypot(n.x - px, n.z - pz);
         q = n;
@@ -1659,7 +1665,7 @@ export class Bot {
         wz = pz * this.strafeDir;
         if (this.traits.aggression > 0.6 && dist > 15) { wx += dx / dist * 0.8; wz += dz / dist * 0.8; }
         if (c.weapon.def.kind === 'knife') { wx = dx / dist; wz = dz / dist; }
-        if (!w.nav.isFree(c.pos.x + wx * 0.8, c.pos.z + wz * 0.8)) { this.strafeDir *= -1; wx = -wx; wz = -wz; }
+        if (!w.nav.isFree(c.pos.x + wx * 0.8, c.pos.z + wz * 0.8, c.pos.y)) { this.strafeDir *= -1; wx = -wx; wz = -wz; }
       }
     } else if (this.state === 'engage') {
       // đang phản xạ: giữ nguyên quán tính
@@ -1667,7 +1673,7 @@ export class Bot {
       // Nạp đạn: lùi về chỗ khuất, tránh xa chỗ địch vừa thấy
       const dx = c.pos.x - this.lastSeenPos.x, dz = c.pos.z - this.lastSeenPos.z;
       const l = Math.hypot(dx, dz) || 1;
-      if (l < 30 && w.nav.isFree(c.pos.x + dx / l, c.pos.z + dz / l)) { wx = dx / l; wz = dz / l; c.walking = false; }
+      if (l < 30 && w.nav.isFree(c.pos.x + dx / l, c.pos.z + dz / l, c.pos.y)) { wx = dx / l; wz = dz / l; c.walking = false; }
     } else if (this.state !== 'hold' && this.path.length) {
       // Đi tới chỗ đứng của điểm ném: điểm cuối phải tới thật sát (ném theo thông số sẵn)
       const exact = !!this.jobs[0]?.lineup;
@@ -1701,7 +1707,7 @@ export class Bot {
         const out = t < this.peekUntil ? 1 : t < this.peekUntil + 0.25 ? -1 : 0;
         if (out) {
           const px = Math.cos(c.yaw) * this.peekDir * out, pz = -Math.sin(c.yaw) * this.peekDir * out;
-          if (w.nav.isFree(c.pos.x + px * 1.2, c.pos.z + pz * 1.2)) { wx = px; wz = pz; }
+          if (w.nav.isFree(c.pos.x + px * 1.2, c.pos.z + pz * 1.2, c.pos.y)) { wx = px; wz = pz; }
         }
       }
     }

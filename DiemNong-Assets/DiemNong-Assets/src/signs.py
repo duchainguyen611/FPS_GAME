@@ -2,9 +2,13 @@
 import io
 from PIL import Image, ImageDraw, ImageFont
 
-FB = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-FBC = '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'
-FR = '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf'
+import os as _os
+def _font(linux, win):
+    # Font DejaVu (Linux); không có thì dùng Arial của Windows. Không dùng Arial Narrow: thiếu dấu tiếng Việt (ả, ọ, ữ...).
+    return linux if _os.path.exists(linux) or not _os.path.exists(win) else win
+FB = _font('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf')
+FBC = _font('/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf')
+FR = _font('/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf', 'C:/Windows/Fonts/arial.ttf')
 
 SHOPS = [
     ('PHỞ BÒ', 'Gia truyền - Tái, nạm, gầu'), ('BÚN BÒ HUẾ', 'Bún - Bánh canh'), ('CƠM TẤM', 'Sườn - Bì - Chả'),

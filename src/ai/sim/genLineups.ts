@@ -1,6 +1,6 @@
 import type { GrenadeId } from '../../game/weapons';
 import { lineOfSight, STEP_HEIGHT, type AABB, type Vec3 } from '../../world/collision';
-import type { MapData, P } from '../../world/mapData';
+import type { MapData, P, SiteId } from '../../world/mapData';
 import type { NavGrid } from '../../world/nav';
 import { LINEUPS } from '../config';
 import type { Lineup } from '../lineups';
@@ -18,7 +18,7 @@ import { solveThrow } from '../utility';
 export interface LineupTarget {
   purpose: string;
   type: GrenadeId;
-  site: 'A' | 'B';
+  site: SiteId;
   side: 'T' | 'CT';
   at: Vec3;
   /** Chỗ phe ném thường đứng: chỉ lấy mẫu chỗ đứng quanh các điểm này. */
@@ -35,13 +35,13 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(
 /** Danh sách mục tiêu cần điểm ném, lấy từ dữ liệu bản đồ. */
 export function lineupTargets(map: MapData): LineupTarget[] {
   const out: LineupTarget[] = [];
-  for (const site of ['A', 'B'] as const) {
+  for (const site of map.sites) {
     const center = map.siteCenters[site];
     const holds = map.holds[site];
     const staging = map.routes[site].map((r) => r[r.length - 1]);
-    const tThreats = holds.map((h) => ({ x: h.x, y: HEAD, z: h.z }));
-    tThreats.push({ x: center.x, y: HEAD, z: center.z });
-    const ctThreats = staging.map((s) => ({ x: s.x, y: HEAD, z: s.z }));
+    const tThreats = holds.map((h) => ({ x: h.x, y: (h.y ?? 0) + HEAD, z: h.z }));
+    tThreats.push({ x: center.x, y: (center.y ?? 0) + HEAD, z: center.z });
+    const ctThreats = staging.map((s) => ({ x: s.x, y: (s.y ?? 0) + HEAD, z: s.z }));
     const ctAnchors = [...holds, center];
 
     // ── Phe Tấn công: lựu theo bài của bản đồ ──
@@ -52,26 +52,41 @@ export function lineupTargets(map: MapData): LineupTarget[] {
     // Khói che, chớp trước mặt, lửa đốt từng vị trí giữ quen thuộc của phe Phòng thủ
     holds.forEach((h, i) => {
       const dx = center.x - h.x, dz = center.z - h.z, d = Math.hypot(dx, dz) || 1;
-      out.push({ purpose: `smoke_hold${i}_${site}`, type: 'luuKhoi', site, side: 'T', at: { x: h.x + (dx / d) * 2, y: 0, z: h.z + (dz / d) * 2 }, anchors: staging, threats: tThreats, tags: ['execute', 'hold'] });
-      out.push({ purpose: `flash_hold${i}_${site}`, type: 'luuChop', site, side: 'T', at: { x: h.x + (dx / d) * 3, y: 2.5, z: h.z + (dz / d) * 3 }, anchors: staging, threats: tThreats, tags: ['execute', 'hold'] });
-      out.push({ purpose: `molly_hold${i}_${site}`, type: 'luuChay', site, side: 'T', at: { x: h.x, y: 0, z: h.z }, anchors: staging, threats: tThreats, tags: ['execute', 'hold'] });
+      const hy = h.y ?? 0;
+      out.push({ purpose: `smoke_hold${i}_${site}`, type: 'luuKhoi', site, side: 'T', at: { x: h.x + (dx / d) * 2, y: hy, z: h.z + (dz / d) * 2 }, anchors: staging, threats: tThreats, tags: ['execute', 'hold'] });
+      out.push({ purpose: `flash_hold${i}_${site}`, type: 'luuChop', site, side: 'T', at: { x: h.x + (dx / d) * 3, y: hy + 2.5, z: h.z + (dz / d) * 3 }, anchors: staging, threats: tThreats, tags: ['execute', 'hold'] });
+      out.push({ purpose: `molly_hold${i}_${site}`, type: 'luuChay', site, side: 'T', at: { x: h.x, y: hy, z: h.z }, anchors: staging, threats: tThreats, tags: ['execute', 'hold'] });
     });
 
     // ── Phe Phòng thủ: chặn cửa ải, chiếm lại khu ──
     staging.forEach((s, i) => {
-      out.push({ purpose: `molly_choke${i}_${site}`, type: 'luuChay', site, side: 'CT', at: { x: s.x, y: 0, z: s.z }, anchors: ctAnchors, threats: ctThreats, tags: ['stall', 'choke'] });
-      out.push({ purpose: `smoke_choke${i}_${site}`, type: 'luuKhoi', site, side: 'CT', at: { x: s.x, y: 0, z: s.z }, anchors: ctAnchors, threats: ctThreats, tags: ['stall', 'choke'] });
-      out.push({ purpose: `he_choke${i}_${site}`, type: 'luuNo', site, side: 'CT', at: { x: s.x, y: 0.5, z: s.z }, anchors: ctAnchors, threats: ctThreats, tags: ['stall', 'choke'] });
+      const sy = s.y ?? 0;
+      out.push({ purpose: `molly_choke${i}_${site}`, type: 'luuChay', site, side: 'CT', at: { x: s.x, y: sy, z: s.z }, anchors: ctAnchors, threats: ctThreats, tags: ['stall', 'choke'] });
+      out.push({ purpose: `smoke_choke${i}_${site}`, type: 'luuKhoi', site, side: 'CT', at: { x: s.x, y: sy, z: s.z }, anchors: ctAnchors, threats: ctThreats, tags: ['stall', 'choke'] });
+      out.push({ purpose: `he_choke${i}_${site}`, type: 'luuNo', site, side: 'CT', at: { x: s.x, y: sy + 0.5, z: s.z }, anchors: ctAnchors, threats: ctThreats, tags: ['stall', 'choke'] });
     });
     // Chiếm lại khu: khói lên các điểm đặt bom quen, chớp trên tâm khu
     const retakeAnchors = holds;
     map.plantSpots[site].forEach((p, i) => {
-      out.push({ purpose: `smoke_retake${i}_${site}`, type: 'luuKhoi', site, side: 'CT', at: { x: p.x, y: 0, z: p.z }, anchors: retakeAnchors, threats: [], tags: ['retake'] });
-      out.push({ purpose: `molly_retake${i}_${site}`, type: 'luuChay', site, side: 'CT', at: { x: p.x, y: 0, z: p.z }, anchors: retakeAnchors, threats: [], tags: ['retake'] });
+      out.push({ purpose: `smoke_retake${i}_${site}`, type: 'luuKhoi', site, side: 'CT', at: { x: p.x, y: p.y ?? 0, z: p.z }, anchors: retakeAnchors, threats: [], tags: ['retake'] });
+      out.push({ purpose: `molly_retake${i}_${site}`, type: 'luuChay', site, side: 'CT', at: { x: p.x, y: p.y ?? 0, z: p.z }, anchors: retakeAnchors, threats: [], tags: ['retake'] });
     });
-    out.push({ purpose: `flash_retake_${site}`, type: 'luuChop', site, side: 'CT', at: { x: center.x, y: 2.5, z: center.z }, anchors: retakeAnchors, threats: [], tags: ['retake'] });
+    out.push({ purpose: `flash_retake_${site}`, type: 'luuChop', site, side: 'CT', at: { x: center.x, y: (center.y ?? 0) + 2.5, z: center.z }, anchors: retakeAnchors, threats: [], tags: ['retake'] });
   }
   return out;
+}
+
+/**
+ * Độ cao chỗ đứng ném tại (x, z): điểm neo có độ cao (bản đồ nhiều tầng) → mặt đứng của lưới đường đi gần
+ * độ cao đó nhất (null nếu không đứng được); không thì mặt đất như cũ.
+ */
+function standY(boxes: AABB[], nav: NavGrid, x: number, z: number, anchorY?: number): number | null {
+  if (anchorY === undefined) return nav.isFree(x, z) ? groundY(boxes, x, z) : null;
+  const hs = nav.heightsAt(x, z);
+  if (!hs.length || !nav.isFree(x, z)) return null;
+  let best = hs[0];
+  for (const h of hs) if (Math.abs(h - anchorY) < Math.abs(best - anchorY)) best = h;
+  return nav.isFree(x, z, best) ? best : null;
 }
 
 /** Độ cao mặt đứng tại (x, z): hộp thấp bước lên được (≤ STEP_HEIGHT) nâng chân lên. */
@@ -108,10 +123,12 @@ export function generateLineups(map: MapData, nav: NavGrid, opt: GenOptions = {}
           const key = `${gx},${gz}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          if (Math.hypot(gx - a.x, gz - a.z) > radius || !nav.isFree(gx, gz)) continue;
+          if (Math.hypot(gx - a.x, gz - a.z) > radius) continue;
           const d = Math.hypot(gx - tg.at.x, gz - tg.at.z);
           if (d < 6 || d > 44) continue;
-          const gy = groundY(map.boxes, gx, gz);
+          // Bản đồ nhiều tầng: đứng ở mặt cùng tầng với điểm neo (sàn cao, ban công…); bản đồ phẳng: mặt đất
+          const gy = standY(map.boxes, nav, gx, gz, a.y);
+          if (gy === null) continue;
           const eye = { x: gx, y: gy + EYE, z: gz };
           // Chỗ đứng lộ trước bao nhiêu vị trí địch hay đứng
           const exposed = tg.threats.filter((th) => lineOfSight(map.boxes, eye, th)).length;

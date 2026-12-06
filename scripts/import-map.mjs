@@ -1,9 +1,13 @@
-// Đọc map_pho_cho.glb, ghi phần dữ liệu chơi (va chạm, điểm mốc, lưới đường đi) ra src/world/phoCho.json
+// Đọc map .glb, ghi phần dữ liệu chơi (va chạm, điểm mốc, lưới đường đi) ra file .json trong src/world/maps/
 // để game dựng MapData đồng bộ (không cần chờ tải mô hình). Chạy lại khi map .glb thay đổi:
-//   node scripts/import-pho-cho.mjs [đường dẫn .glb]
+//   node scripts/import-map.mjs public/assets/map/map_pho_cho.glb src/world/maps/phoCho.json
+//   node scripts/import-map.mjs public/assets/map/map_ha_noi.glb src/world/maps/haNoi.json
+//   node scripts/import-map.mjs public/assets/map/map_sai_gon.glb src/world/maps/saiGon.json
 import { readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 
 const src = process.argv[2] ?? 'public/assets/map/map_pho_cho.glb';
+const dest = process.argv[3] ?? 'src/world/maps/phoCho.json';
 const buf = readFileSync(src);
 if (buf.readUInt32LE(0) !== 0x46546c67) throw new Error('Không phải file .glb');
 const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
@@ -47,10 +51,25 @@ nodes.forEach((n, i) => {
     ys.push(m[1] * dx + m[5] * dy + m[9] * dz + m[13]);
     zs.push(m[2] * dx + m[6] * dy + m[10] * dz + m[14]);
   }
+  // Hộp xoay xéo (cánh cửa mở hé…): hộp bao thẳng trục to hơn hẳn → cắt lát dọc cạnh dài cho sát hình
+  const corners = xs.map((x, k) => [x, ys[k], zs[k]]);
+  const ax = (axis) => Math.hypot(m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2]);
+  const dirX = [m[0] / ax(0), m[2] / ax(0)];
+  const skew = Math.min(Math.abs(dirX[0]), Math.abs(dirX[1])) > 0.05;
+  const rotParts = skew ? (() => {
+    const bb = bboxOf(corners);
+    const long = bb.hi[0] - bb.lo[0] >= bb.hi[2] - bb.lo[2] ? 0 : 2;
+    return sliceBoxes(corners, long, Math.max(2, Math.ceil((bb.hi[long] - bb.lo[long]) / 0.4)))
+      .map((b) => [round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
+  })() : null;
   colliders.push({
     name: n.name, type: n.extras?.type ?? 'building', penetrable: !!n.extras?.penetrable,
     min: [round(Math.min(...xs)), round(Math.min(...ys)), round(Math.min(...zs))],
     max: [round(Math.max(...xs)), round(Math.max(...ys)), round(Math.max(...zs))],
+    ...(rotParts ? { parts: rotParts } : {}),
+    // Dốc / cầu thang khai báo trong extras của node: ramp {axis, up}, stairs {axis, up, steps}
+    ...(n.extras?.ramp?.axis ? { ramp: n.extras.ramp } : {}),
+    ...(n.extras?.stairs ? { stairs: n.extras.stairs } : {}),
   });
 });
 
@@ -58,7 +77,8 @@ nodes.forEach((n, i) => {
 // Hộp va chạm trong .glb bọc ngoài cả đồ vật (xe, sạp, đài phun nước…) nên còn nhiều khoảng trống: bắn sát mép
 // mà đạn vẫn dính không khí. Ở đây tách mỗi đồ vật thành các hộp nhỏ theo từng phần của hình thật (thân xe,
 // ca-bin, bánh…); phần nào xoay xéo thì cắt thành nhiều lát. Kết quả ghi vào `parts` của từng hộp va chạm.
-const TIGHT = new Set(['vehicle', 'stall', 'kiosk', 'cart', 'fountain', 'barrier', 'planter', 'crates', 'crate']);
+// Cây: chỉ giữ thân (tán lá rộng hơn hộp nên bị bỏ) → bắn qua tán không bị chặn; miếu, tháp, nhà chờ xe buýt, ghế đá: theo từng phần.
+const TIGHT = new Set(['vehicle', 'stall', 'kiosk', 'cart', 'fountain', 'barrier', 'planter', 'crates', 'crate', 'bench', 'tree', 'shrine', 'pavilion', 'shelter']);
 const binStart = 20 + buf.readUInt32LE(12) + 8;
 function readAccessor(idx) {
   const a = json.accessors[idx], bv = json.bufferViews[a.bufferView];
@@ -118,11 +138,11 @@ function visualPieces() {
   });
   return pieces;
 }
-const bboxOf = (pts) => {
+function bboxOf(pts) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const p of pts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
   return { lo, hi };
-};
+}
 const volOf = (b) => Math.max(0, b.hi[0] - b.lo[0]) * Math.max(0, b.hi[1] - b.lo[1]) * Math.max(0, b.hi[2] - b.lo[2]);
 /** Diện tích bao lồi trên mặt đất (xz) của các đỉnh. */
 function hullAreaXZ(pts) {
@@ -193,12 +213,14 @@ function mergeBoxes(boxes, waste = 0.02) {
 const pieces = visualPieces().map((pts) => ({ pts, ...bboxOf(pts) }));
 let partCount = 0;
 for (const c of colliders) {
-  if (!TIGHT.has(c.type)) continue;
+  if (!TIGHT.has(c.type) || c.parts) continue;
   const M = 0.35;
+  // Đồ vật nhỏ (bàn trà đá, ghế nhựa): hạ ngưỡng thể tích theo cỡ đồ vật để không bỏ mất mặt bàn, ghế
+  const minVol = Math.min(0.02, 0.005 * (c.max[0] - c.min[0]) * (c.max[1] - c.min[1]) * (c.max[2] - c.min[2]));
   const mine = pieces.filter((p) =>
     p.lo[0] >= c.min[0] - M && p.hi[0] <= c.max[0] + M && p.lo[2] >= c.min[2] - M && p.hi[2] <= c.max[2] + M
     && p.hi[1] <= c.max[1] + 0.8 && p.hi[1] > 0.06 // bỏ vệt sơn / nền đất
-    && volOf(p) >= 0.02);                         // bỏ đồ lặt vặt (hàng hoá nhỏ, cột mảnh)
+    && volOf(p) >= minVol);                       // bỏ đồ lặt vặt (hàng hoá nhỏ, cột mảnh)
   if (!mine.length) continue;
   const boxes = mergeBoxes(mine.flatMap((p) => pieceBoxes(p.pts)));
   c.parts = boxes.map((b) => [round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
@@ -215,6 +237,6 @@ nodes.forEach((n, i) => {
 });
 
 const nav = json.scenes[json.scene ?? 0].extras?.nav_grid;
-const out = { source: 'map_pho_cho.glb', navGrid: nav, colliders, markers };
-writeFileSync('src/world/phoCho.json', JSON.stringify(out, null, 1));
-console.log(`phoCho.json: ${colliders.length} hộp va chạm (đồ vật trên đường tách thành ${partCount} hộp sát hình), ${Object.keys(markers).length} điểm mốc, lưới ${nav?.rows.length}×${nav?.rows[0]?.length}`);
+const out = { source: basename(src), navGrid: nav, colliders, markers };
+writeFileSync(dest, JSON.stringify(out, null, 1));
+console.log(`${basename(dest)}: ${colliders.length} hộp va chạm (đồ vật trên đường tách thành ${partCount} hộp sát hình), ${Object.keys(markers).length} điểm mốc, lưới ${nav?.rows.length}×${nav?.rows[0]?.length}`);

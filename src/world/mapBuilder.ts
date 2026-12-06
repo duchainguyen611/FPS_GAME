@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mapModel } from '../game/assets';
-import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData } from './mapData';
-import pho from './phoCho.json';
+import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
+import { buildLandmarks } from './landmarks';
 import type { AABB } from './collision';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
@@ -162,6 +162,7 @@ function groundTexture(map: MapData) {
       let col = '#6e6c68';
       if (ch === 'A') col = '#8b8477';
       else if (ch === 'B') col = '#5f6266';
+      else if (ch === 'C') col = '#7a6f62';
       else if (ch === 'M') col = '#7d8a6a';
       else if (ch === 'D' || ch === 'T') col = '#77736b';
       else if (ch === '#') col = '#555';
@@ -203,7 +204,7 @@ function groundTexture(map: MapData) {
     g.setLineDash([]);
     // Bồn hoa giữa
     // Ô khu bom
-    for (const s of ['A', 'B'] as const) {
+    for (const s of map.sites) {
       const sc = map.siteCenters[s];
       const x = (sc.x - ORIGIN) / CELL * px, y = (sc.z - ORIGIN) / CELL * px;
       const r = map.bombsites[s];
@@ -253,13 +254,13 @@ function lam(color: number, roughness?: number, metalness?: number) {
  * Map từ map_pho_cho.glb: phần hình (Visual) thêm thẳng vào cảnh, ẩn hộp va chạm và điểm đánh dấu.
  * Vật cản game tự thêm: bảng quảng cáo gỗ vẽ thành tấm ván, thùng hàng trong Công viên vẽ thành thùng gỗ.
  */
-function buildGlbMap(map: MapData, scene: THREE.Scene, glb: THREE.Object3D) {
+function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   const group = new THREE.Group();
   scene.add(group);
   for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
   glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
   group.add(glb);
-  const ids = new Set(pho.colliders.map((_, i) => i));
+  const ids = new Set(map.shapes.slice(0, map.glbShapes).map((_, i) => i));
   const plank = new THREE.MeshLambertMaterial({ map: plankTexture() });
   const crate = new THREE.MeshLambertMaterial({ map: crateTexture() });
   map.shapes.forEach((b, i) => {
@@ -272,12 +273,21 @@ function buildGlbMap(map: MapData, scene: THREE.Scene, glb: THREE.Object3D) {
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   });
-  buildBackdrop(scene);
+  buildBackdrop(scene, map.id);
   return group;
 }
 
+/** Dựng toàn bộ hình của bản đồ (kể cả bầu trời, phố xa) trong một nhóm: đổi bản đồ chỉ cần gỡ nhóm này. */
 export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
-  const glb = mapModel();
+  const root = new THREE.Group();
+  root.name = 'map';
+  scene.add(root);
+  buildMapInto(map, root);
+  return root;
+}
+
+function buildMapInto(map: MapData, scene: THREE.Object3D) {
+  const glb = mapModel(map.id);
   if (glb) return buildGlbMap(map, scene, glb.scene);
   // Không tải được .glb: dựng phố bằng code từ lưới và hộp va chạm như cũ
   const group = new THREE.Group();
@@ -468,7 +478,7 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2a0).multiplyScalar(3) }); // HDR: bloom bắt sáng
   const bulbGeo = new THREE.BoxGeometry(0.2, 0.06, 0.16);
   const nearBox = (x: number, z: number, r: number) => map.shapes.some((b) => b.kind !== 'wall' && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r);
-  const inSite = (x: number, z: number) => (['A', 'B'] as const).some((s) => Math.hypot(map.siteCenters[s].x - x, map.siteCenters[s].z - z) < 6);
+  const inSite = (x: number, z: number) => map.sites.some((s) => Math.hypot(map.siteCenters[s].x - x, map.siteCenters[s].z - z) < 6);
   const signGeo = new THREE.PlaneGeometry(3.2, 0.8);
   const open = (r: number, c: number) => r >= 0 && c >= 0 && r < GRID && c < GRID && map.grid[r][c] !== '#';
   const wireMat = new THREE.LineBasicMaterial({ color: 0x1a1a1a });
@@ -558,14 +568,23 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
     scene.add(glow);
   }
 
-  buildBackdrop(scene);
+  buildBackdrop(scene, map.id);
 
   mergeStatic(group, ground);
   return group;
 }
 
-/** Bầu trời chuyển màu + dãy nhà cao tầng phía xa bao quanh bản đồ (không va chạm). */
-function buildBackdrop(scene: THREE.Scene) {
+/** Bầu trời chuyển màu + dãy nhà cao tầng phía xa bao quanh bản đồ (không va chạm); Hà Nội / Sài Gòn có thêm các công trình nổi tiếng. */
+function buildBackdrop(scene: THREE.Object3D, mapId: MapId) {
+  const lm = buildLandmarks(mapId);
+  if (lm) scene.add(lm.mesh);
+  // Bỏ nhà chung chung nằm trong góc nhìn tới công trình (kể cả nhà đứng chắn phía trước)
+  const free = (ang: number) => !lm || lm.keepout.every((p) => {
+    const d = Math.hypot(p.x, p.z);
+    let diff = Math.abs(Math.atan2(p.z, p.x) - ang) % (Math.PI * 2);
+    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    return diff > Math.atan2(p.r, d) + 0.04;
+  });
   // Bầu trời: hình cầu lớn, màu theo đỉnh (chân trời vàng cam → đỉnh xanh nhạt)
   const sky = new THREE.SphereGeometry(300, 24, 12);
   const pos = sky.attributes.position;
@@ -599,6 +618,7 @@ function buildBackdrop(scene: THREE.Scene) {
     const r = 95 + hash(i, 7) * 60;
     const w = 6 + hash(i, 11) * 14, d = 6 + hash(i, 13) * 10;
     const h = 10 + hash(i, 17) * (hash(i, 19) < 0.2 ? 45 : 18);
+    if (!free(ang)) continue;   // chỗ đã có công trình / mặt nước
     const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
     g.rotateY(-ang);
     g.translate(Math.cos(ang) * r, h / 2, Math.sin(ang) * r);

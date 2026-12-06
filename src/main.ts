@@ -1,4 +1,5 @@
-import { loadAssets } from './game/assets';
+import { loadAssets, loadMapModel, mapReady } from './game/assets';
+import { isMapId, MAPS, type MapId } from './world/mapData';
 import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
 import type { Team } from './game/character';
 import { hostRoom, joinRoom, type BotCounts, type ClientSession, type HostSession } from './net/session';
@@ -10,6 +11,7 @@ function load(): Settings {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...defaults }; }
 }
 const settings = load();
+if (!isMapId(settings.map)) settings.map = DEFAULT_SETTINGS.map;
 const save = () => localStorage.setItem(KEY, JSON.stringify(settings));
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -20,7 +22,7 @@ if (!gl2) {
   throw new Error('WebGL 2 không khả dụng');
 }
 // Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
-await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; });
+await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; }, settings.map);
 $('loading-text').textContent = 'Đang dựng khu phố…';
 const game = new Game($('game'), settings);
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
@@ -33,17 +35,43 @@ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)'
 }
 
 // Nút chọn kiểu "segmented"
+// (cùng một cài đặt có thể có nút ở nhiều nơi, ví dụ bản đồ ở màn hình chính và phòng online)
+const refreshSeg = (key: keyof Settings) => document.querySelectorAll<HTMLElement>(`.seg[data-key="${key}"]`).forEach((seg) =>
+  seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key])));
 document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
   const key = seg.dataset.key as keyof Settings;
-  const refresh = () => seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
   seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
     (settings as any)[key] = b.dataset.v;
     save();
-    refresh();
+    refreshSeg(key);
     game.applySettings();
+    if (key === 'map') onMapPicked();
   }));
-  refresh();
+  refreshSeg(key);
 });
+
+/** Chọn bản đồ: tải sẵn hình bản đồ ngay (vào trận khỏi chờ), báo cho người trong phòng online. */
+function onMapPicked() {
+  const id = settings.map;
+  // Màn hình chính phía sau đổi luôn sang bản đồ vừa chọn
+  void loadMapModel(id).then(() => { if (!game.running && settings.map === id) game.useMap(id); });
+  host?.setMap(id);
+  updateMapLabels();
+}
+const mapName = (id: MapId) => MAPS.find((m) => m.id === id)?.name ?? id;
+function updateMapLabels() {
+  $('menu-sub').textContent = `FPS chiến thuật 5v5 · Bản đồ ${mapName(settings.map)} · Phiên bản 1.0 · Đặt bom / Gỡ bom`;
+}
+updateMapLabels();
+
+/** Tải hình bản đồ trước khi vào trận (thường đã tải sẵn từ lúc chọn nên xong ngay). */
+async function ensureMap(id: MapId, show: (t: string) => void) {
+  let shown = false;
+  const t = setTimeout(() => { shown = true; show(`Đang tải bản đồ ${mapName(id)}…`); }, 150);
+  await loadMapModel(id, (f) => { if (shown) show(`Đang tải bản đồ ${mapName(id)}… ${Math.round(f * 100)}%`); });
+  clearTimeout(t);
+  if (shown) show('');
+}
 
 const slider = (id: string, key: 'sensitivity' | 'volume' | 'fov', fmt: (v: number) => string) => {
   const el = $(id) as HTMLInputElement;
@@ -111,12 +139,21 @@ $('close-settings').addEventListener('click', () => {
 
 const menu = $('menu'), pause = $('pause'), end = $('end');
 
-$('play').addEventListener('click', () => {
+let starting = false;
+$('play').addEventListener('click', async () => {
+  if (starting) return;
   leaveOnline();
+  game.input.enterFullscreen();
+  // Bản đồ thường đã tải sẵn từ lúc chọn → vào ngay (khóa chuột phải gọi ngay trong lúc bấm)
+  if (!mapReady(settings.map)) {
+    starting = true;
+    await ensureMap(settings.map, (t) => { $('menu-load').textContent = t; });
+    starting = false;
+  }
   menu.classList.add('hidden');
   game.startMatch();
   game.input.lock();
-  game.input.enterFullscreen();
+  if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
 });
 
 game.onPauseChange = (p) => {
@@ -154,6 +191,7 @@ let host: HostSession | null = null;
 let client: ClientSession | null = null;
 let clientPlayers: { name: string; team: Team; host?: boolean }[] = [];
 let clientBots: BotCounts | undefined;
+let clientMap: MapId = 'pho_cho';
 let busy = false;
 const status = (t: string) => { $('on-status').textContent = t; };
 const myName = () => {
@@ -183,6 +221,10 @@ function renderLobby() {
   }
   $('on-go').classList.toggle('hidden', !host);
   $('on-wait').classList.toggle('hidden', !!host);
+  // Bản đồ: chủ phòng chọn, người vào phòng chỉ xem
+  $('on-mapseg').classList.toggle('hidden', !host);
+  $('on-mapname').classList.toggle('hidden', !!host);
+  $('on-mapname').textContent = mapName(host ? settings.map : clientMap);
   if (host) $('on-code-v').textContent = host.code;
 }
 
@@ -194,6 +236,7 @@ function leaveOnline(msg = '') {
   host = client = null;
   clientPlayers = [];
   clientBots = undefined;
+  clientMap = 'pho_cho';
   if (was && game.mode !== 'solo') { game.quit(); pause.classList.add('hidden'); end.classList.add('hidden'); }
   renderLobby();
   status(msg);
@@ -228,7 +271,7 @@ $('on-create').addEventListener('click', async () => {
   busy = true;
   status('Đang tạo phòng…');
   try {
-    host = await hostRoom(game, { name: myName(), team: 'blue' });
+    host = await hostRoom(game, { name: myName(), team: 'blue' }, settings.map);
     host.onLobby = renderLobby;
     host.room.onLostSignal = () => status('Mất kết nối máy chủ tìm phòng — người mới tạm thời chưa vào được (người đang trong phòng vẫn chơi bình thường).');
     status('Gửi mã phòng cho bạn bè để họ vào cùng.');
@@ -246,7 +289,13 @@ const join = async () => {
   try {
     const c = await joinRoom(game, code, myName());
     client = c;
-    c.onLobby = (players, bots) => { clientPlayers = players; clientBots = bots; renderLobby(); };
+    c.onLobby = (players, bots, map) => {
+      clientPlayers = players; clientBots = bots;
+      // Tải sẵn bản đồ chủ phòng chọn, lúc vào trận khỏi phải chờ
+      if (map && isMapId(map)) { clientMap = map; void loadMapModel(map); }
+      renderLobby();
+    };
+    c.onLoading = (t) => status(t);
     c.onError = (m) => leaveOnline(m);
     c.onClosed = () => leaveOnline('Chủ phòng đã đóng phòng hoặc mất kết nối.');
     c.onStart = enterMatch;
@@ -282,9 +331,14 @@ $('on-go').addEventListener('click', () => {
   const bots = host.bots(), players = host.players();
   const empty = (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
   if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
-  host.start();
-  enterMatch();
   game.input.enterFullscreen();
+  if (mapReady(settings.map)) { host.start(); enterMatch(); return; }
+  const h = host;
+  void ensureMap(settings.map, status).then(() => {
+    if (host !== h) return; // đã rời phòng trong lúc chờ tải
+    h.start();
+    enterMatch();
+  });
 });
 
 // F3: bật/tắt bộ đếm FPS · F11: phóng to / thu nhỏ (toàn màn hình)

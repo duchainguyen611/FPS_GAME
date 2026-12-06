@@ -3,8 +3,9 @@ import type { Character, Side, Team } from '../game/character';
 import { SIDE_NAME } from '../game/character';
 import { outfitOf } from '../game/assets';
 import { portraitUrl } from '../game/portraits';
-import { RULES, type Match } from '../game/match';
-import { GRENADES, WEAPONS } from '../game/weapons';
+import { GEAR_SVG, weaponIconUrl } from '../game/weaponIcons';
+import { RULES, type Match, type RoundEnd } from '../game/match';
+import { GRENADES, WEAPONS, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
 
@@ -49,13 +50,19 @@ export class Hud {
     this.root.appendChild(wrap);
   }
 
+  /** Đổi bản đồ: vẽ lại nền radar / bản đồ lớn. */
+  setMap(map: MapData) {
+    this.map = map;
+    this.radarBg = this.buildRadarBg();
+  }
+
   /** Hiện / ẩn bản đồ lớn; dòng hướng dẫn 2 loại ping theo phe đang chơi. */
   showBigMap(v: boolean, side?: 'attack' | 'defend') {
     this.bigMap.parentElement!.classList.toggle('hidden', !v);
     if (!v) return;
     const hint = side === 'attack'
       ? '<b>Chuột phải</b>: đánh phía này — ping vào khu A / B hoặc đường vào khu: cả đội đánh khu đó cùng bạn<br><b>Chuột trái</b>: báo địch ở đây (2 đồng đội gần nhất tới cùng)'
-      : '<b>Chuột trái</b>: địch ở đây — ping gần khu A / B: cả đội kéo về thủ khu đó cùng bạn<br><b>Chuột phải</b>: đi tới đây (2 đồng đội gần nhất tới cùng)';
+      : '<b>Chuột trái</b>: địch ở đây — ping gần một khu bom: cả đội kéo về thủ khu đó cùng bạn<br><b>Chuột phải</b>: đi tới đây (2 đồng đội gần nhất tới cùng)';
     if (this.bigMapHint.innerHTML !== hint) this.bigMapHint.innerHTML = hint;
   }
 
@@ -79,7 +86,7 @@ export class Hud {
     }
     // Khu bom
     g.font = '800 34px system-ui, sans-serif';
-    for (const k of ['A', 'B'] as const) {
+    for (const k of this.map.sites) {
       const r = this.map.bombsites[k];
       g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2;
       g.strokeRect(X(r.minX), Z(r.minZ), (r.maxX - r.minX) * s, (r.maxZ - r.minZ) * s);
@@ -297,45 +304,90 @@ export class Hud {
 
   setZone(text: string) { this.set('zone-name', text); }
 
-  scoreboard(show: boolean, chars: Character[], match: Match, myTeam: Team) {
-    $('scoreboard').classList.toggle('hidden', !show);
+  /**
+   * Bảng Tab: tiêu đề (chế độ · bản đồ · đồng hồ), hai khối đội (điểm to, phe, số người còn sống + danh sách),
+   * giữa là tỉ số từng hiệp, dòng lịch sử các vòng và bậc tiền thua.
+   * Đội mình thấy tiền hiện tại + súng/giáp của nhau; đội địch chỉ thấy tiền lúc vào vòng.
+   */
+  scoreboard(show: boolean, chars: Character[], match: Match, myTeam: Team, info: { mode: string; map: string } = { mode: '', map: '' }) {
+    const el = $('scoreboard');
+    el.classList.toggle('hidden', !show);
     if (!show) return;
-    const html = this.tableRows(chars, match, true, myTeam);
-    if (this.last.sb !== html) { this.last.sb = html; $('sb-body').innerHTML = html; }
+    const other: Team = myTeam === 'blue' ? 'orange' : 'blue';
+    const t = Math.max(0, Math.ceil(match.bombPlanted ? match.bombTimeLeft : match.timeLeft));
+    const clock = match.bombPlanted ? '💣' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    const phase = match.phase === 'freeze' ? ' · Mua đồ' : match.phase === 'end' ? ' · Hết vòng' : '';
+    const html = `<div class="sbx-head"><span>${info.mode}${info.map ? ` | ${info.map}` : ''}</span><span class="sbx-clock${match.bombPlanted ? ' bomb' : ''}">${clock}</span></div>`
+      + `<div class="sbx-sub">Vòng ${match.round}${match.overtime ? ' (hiệp phụ)' : ''}${phase}</div>`
+      + this.teamBlock(chars, match, myTeam, true)
+      + this.middleStrip(match, myTeam, other)
+      + this.teamBlock(chars, match, other, false);
+    if (this.last.sb !== html) { this.last.sb = html; el.innerHTML = html; }
   }
 
-  /**
-   * Bảng Tab: đội mình thấy tiền hiện tại + súng của nhau; đội địch chỉ thấy
-   * tiền lúc vào vòng (trước khi mua), không biết họ mua gì và còn bao nhiêu.
-   */
-  tableRows(chars: Character[], match: Match, live: boolean, myTeam: Team | null = null) {
-    let html = '';
-    for (const team of ['blue', 'orange'] as Team[]) {
-      const list = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-      const own = team === myTeam;
-      const cash = (c: Character) => (own ? c.money : c.roundStartMoney);
-      const total = list.reduce((n, c) => n + cash(c), 0);
-      html += `<tr class="sep"><td colspan="6"><span class="${team}">${SIDE_NAME[match.sideOf[team]]}</span> · ${match.sideOf[team] === 'attack' ? 'Tấn công' : 'Phòng thủ'} · ${match.score[team]}<span class="sb-total">${own ? 'Tổng tiền' : 'Tiền đầu vòng'} <b>$${total}</b></span></td></tr>`;
-      for (const c of list) {
-        const mine = live && team === myTeam;
-        html += `<tr class="${team}${c.alive || !live ? '' : ' dead'}${c.isPlayer ? ' me' : ''}"><td>${c.name}${mine && c.hasBomb ? ' 💣' : ''}${mine && c.roleName ? ` <small class="role">${c.roleName}</small>` : ''}</td>`
-          + `<td>${c.kills}</td><td>${c.deaths}</td><td>${live ? (c.alive ? Math.ceil(c.health) : '✖') : ''}</td>`
-          + `<td class="sb-money">$${cash(c)}</td><td class="sb-gear">${mine && c.alive ? this.loadout(c) : ''}</td></tr>`;
-      }
+  private teamBlock(chars: Character[], match: Match, team: Team, own: boolean) {
+    const list = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
+    const side = match.sideOf[team];
+    const alive = list.filter((c) => c.alive).length;
+    const head = own ? `<div class="sbx-row sbx-th"><span></span><span></span><span>Vũ khí</span><span>Máu</span><span>Tiền</span><span>Hạ</span><span>Chết</span><span>Hỗ trợ</span><span>% đầu</span><span>Sát thương</span></div>` : '';
+    let rows = '';
+    for (const c of list) {
+      const img = portraitUrl(outfitOf(c.side), c.id);
+      const ava = img ? `<img src="${img}" alt="">` : avatarSvg(c.name, team);
+      const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
+      rows += `<div class="sbx-row ${team}${c.alive ? '' : ' dead'}${c.isPlayer ? ' me' : ''}">`
+        + `<span class="sbx-ava">${ava}</span>`
+        + `<span class="sbx-nm">${c.isPlayer ? 'Bạn' : c.name}${own && c.hasBomb ? ' 💣' : ''}${own && c.roleName ? ` <small>${c.roleName}</small>` : ''}</span>`
+        + `<span class="sb-gear">${own && c.alive ? this.loadout(c) : ''}</span>`
+        + `<span>${c.alive ? Math.ceil(c.health) : '✖'}</span>`
+        + `<span class="sb-money">$${own ? c.money : c.roundStartMoney}</span>`
+        + `<span>${c.kills}</span><span>${c.deaths}</span><span>${c.assists}</span><span>${hs}</span><span>${Math.round(c.damageDealt)}</span></div>`;
     }
-    return html;
+    return `<div class="sbx-team ${team}${own ? ' own' : ''}"><div class="sbx-side"><div class="sbx-score">${match.score[team]}</div>`
+      + `<div class="sbx-name">${SIDE_NAME[side]}</div><div class="sbx-role">${side === 'attack' ? 'Tấn công' : 'Phòng thủ'}</div><div class="sbx-alive">Còn sống: ${alive}/${list.length}</div></div>`
+      + `<div class="sbx-list">${head}${rows}</div></div>`;
+  }
+
+  /** Tỉ số từng hiệp · dòng lịch sử vòng (biểu tượng trên vạch: đội trên thắng, dưới vạch: đội dưới thắng) · bậc tiền thua. */
+  private middleStrip(match: Match, top: Team, bottom: Team) {
+    const H = RULES.halfRounds, hist = match.history;
+    const halves: [string, RoundEnd[]][] = [['Hiệp 1', hist.slice(0, H)], ['Hiệp 2', hist.slice(H, H * 2)]];
+    if (hist.length > H * 2) halves.push(['Phụ', hist.slice(H * 2)]);
+    const cnt = (rs: RoundEnd[], t: Team) => rs.filter((r) => r.winner === t).length;
+    const halvesHtml = halves.map(([label, rs]) => `<div><b>${cnt(rs, top)}</b><span>${label}</span><b>${cnt(rs, bottom)}</b></div>`).join('');
+
+    const icon: Record<string, string> = { elimination: '☠', bomb: '💥', defuse: '✂', time: '⏱' };
+    const title: Record<string, string> = { elimination: 'Hạ hết đối thủ', bomb: 'Bom nổ', defuse: 'Gỡ bom', time: 'Hết giờ' };
+    const slots = Math.max(H * 2, hist.length + (match.matchWinner ? 0 : 1));
+    const x = (i: number) => ((i + 0.5) / slots) * 100;
+    let tl = '';
+    for (let i = 0; i < slots; i++) {
+      const r = hist[i];
+      const n = i + 1;
+      tl += `<i class="sbx-tick${i === hist.length && !match.matchWinner ? ' now' : ''}" style="left:${x(i)}%"></i>`;
+      if (n % 5 === 0 && !r) tl += `<em style="left:${x(i)}%">${n}</em>`;
+      if (r) tl += `<span class="sbx-rh ${r.winner} ${r.winner === top ? 'up' : 'down'}" style="left:${x(i)}%" title="Vòng ${n}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>`;
+      if (n === H || (n > H * 2 && (n - H * 2) % RULES.otHalfRounds === 0 && n < slots)) tl += `<b class="sbx-half" style="left:${(n / slots) * 100}%"></b>`;
+    }
+    const lvl = Math.max(0, Math.min(5, match.lossStreak[top]));
+    const bars = Array.from({ length: 5 }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+    return `<div class="sbx-mid"><div class="sbx-halves">${halvesHtml}</div><div class="sbx-tl"><div class="sbx-line"></div>${tl}</div>`
+      + `<div class="sbx-loss" title="Thua liên tiếp càng nhiều, tiền thua càng cao">Bậc tiền thua<div class="sbx-bars">${bars}</div></div></div>`;
   }
 
   /** Súng chính · súng lục · giáp/mũ · bộ gỡ bom · số lựu. */
+  /** Cột vũ khí trên bảng điểm: hình súng chính (không có thì súng lục) + giáp / giáp mũ + bộ gỡ bom + lựu. */
   private loadout(c: Character) {
-    const p = c.slots.primary?.def.name, s = c.slots.secondary?.def.name;
-    let h = p ? `<b>${p}</b>` : '';
-    if (s) h += `${p ? ' · ' : ''}<span class="sec">${s}</span>`;
-    const tags: string[] = [];
-    if (c.armor > 0) tags.push(c.helmet ? 'Giáp+Mũ' : 'Giáp');
-    if (c.kit) tags.push('Gỡ bom');
-    if (c.grenades.length) tags.push(`${c.grenades.length} lựu`);
-    if (tags.length) h += ` <small>${tags.join(' · ')}</small>`;
+    const img = (id: WeaponId, cls: string) => {
+      const u = weaponIconUrl(id), name = WEAPONS[id].name;
+      return u ? `<img class="${cls}" src="${u}" title="${name}" alt="${name}">` : `<span class="${cls}">${name}</span>`;
+    };
+    const svg = (k: string, title: string) => `<span class="sb-ico" title="${title}">${GEAR_SVG[k]}</span>`;
+    const gun = (c.slots.primary ?? c.slots.secondary)?.def.id;
+    let h = `<span class="sb-gun">${gun ? img(gun, 'sb-w') : ''}</span>`;
+    h += `<span class="sb-armor">${c.armor > 0 ? (c.helmet ? svg('vestHelmet', 'Giáp + mũ') : svg('vest', 'Giáp thân')) : ''}</span>`;
+    h += `<span class="sb-armor">${c.kit ? svg('kit', 'Bộ gỡ bom') : ''}</span>`;
+    for (const g of c.grenades) h += img(g, 'sb-nade');
     return h;
   }
 
@@ -453,12 +505,15 @@ export class Hud {
     g.fillRect(0, 0, 400, 400);
     g.fillStyle = 'rgba(160,155,145,0.85)';
     const cell = 400 / this.map.grid.length;
-    this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+    this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#' && ch !== 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+    // Mặt nước (hồ, kênh, sông)
+    g.fillStyle = 'rgba(70,110,140,0.9)';
+    this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch === 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
     g.fillStyle = 'rgba(60,60,60,0.9)';
     for (const b of this.map.shapes) if (b.kind !== 'wall' && b.maxY > 0.5) g.fillRect((b.minX - ORIGIN) * s, (b.minZ - ORIGIN) * s, (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
     g.fillStyle = 'rgba(255,70,50,0.9)';
     g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const k of ['A', 'B'] as const) {
+    for (const k of this.map.sites) {
       const p = this.map.siteCenters[k];
       g.fillText(k, (p.x - ORIGIN) * s, (p.z - ORIGIN) * s);
     }

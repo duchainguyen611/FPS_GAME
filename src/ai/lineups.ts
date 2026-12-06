@@ -1,8 +1,10 @@
 import type { GrenadeId } from '../game/weapons';
 import type { Vec3 } from '../world/collision';
-import type { P } from '../world/mapData';
+import type { MapId, P, SiteId } from '../world/mapData';
 import { LINEUPS } from './config';
 import phoCho from './lineups_pho_cho.json';
+import haNoi from './lineups_ha_noi.json';
+import saiGon from './lineups_sai_gon.json';
 
 /**
  * Một điểm ném sinh sẵn (§8.2): đứng ở `from`, ngắm `yaw`/`pitch` (hướng bay thật),
@@ -13,7 +15,7 @@ export interface Lineup {
   /** Mục đích, ví dụ smoke_hold2_A, flash_site_B, molly_choke0_A. */
   purpose: string;
   type: GrenadeId;
-  site: 'A' | 'B';
+  site: SiteId;
   /** T = phe Tấn công, CT = phe Phòng thủ. */
   side: 'T' | 'CT';
   from: Vec3;
@@ -33,7 +35,7 @@ export interface LineupStats { used: number; success: number }
 
 export interface LineupQuery {
   side: 'T' | 'CT';
-  site?: 'A' | 'B';
+  site?: SiteId;
   type: GrenadeId;
   /** Lọc theo đầu chuỗi mục đích, ví dụ 'smoke_hold'. */
   purpose?: string;
@@ -82,9 +84,10 @@ function gammaSample(k: number, rnd: () => number): number {
 export class LineupDB {
   private learned = new Map<string, LineupStats>();
 
-  constructor(readonly list: Lineup[], private store: Storage | null = storage()) {
+  /** key: khóa lưu localStorage (mỗi bản đồ một khóa: tên điểm ném trùng nhau giữa các bản đồ). */
+  constructor(readonly list: Lineup[], private store: Storage | null = storage(), private key = KEY) {
     try {
-      const raw = this.store?.getItem(KEY);
+      const raw = this.store?.getItem(this.key);
       if (raw) for (const [id, s] of Object.entries(JSON.parse(raw) as Record<string, LineupStats>)) this.learned.set(id, s);
     } catch { /* dữ liệu hỏng → học lại từ đầu */ }
   }
@@ -131,16 +134,24 @@ export class LineupDB {
     s.used++;
     if (success) s.success++;
     this.learned.set(id, s);
-    try { this.store?.setItem(KEY, JSON.stringify(Object.fromEntries(this.learned))); } catch { /* đầy bộ nhớ → bỏ qua */ }
+    try { this.store?.setItem(this.key, JSON.stringify(Object.fromEntries(this.learned))); } catch { /* đầy bộ nhớ → bỏ qua */ }
   }
 
   get(id: string): Lineup | undefined { return this.list.find((l) => l.id === id); }
 }
 
-let shared: LineupDB | null = null;
-/** Kho điểm ném của bản đồ Phố Chợ (nạp một lần, dùng chung cho cả hai đội). */
-export function lineupDB(): LineupDB {
-  return shared ??= new LineupDB(phoCho as Lineup[]);
+const shared = new Map<MapId, LineupDB>();
+/** Kho điểm ném sinh sẵn của từng bản đồ (npm run gen:lineups -- <bản đồ>). */
+const LISTS: Record<MapId, Lineup[]> = { pho_cho: phoCho as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[] };
+/**
+ * Kho điểm ném của bản đồ (nạp một lần, dùng chung cho cả hai đội). Không có điểm ném hợp thì bot tự tính
+ * đường ném lúc chơi.
+ */
+export function lineupDB(map: MapId = 'pho_cho'): LineupDB {
+  let db = shared.get(map);
+  // Phố Chợ giữ khóa cũ (không mất kết quả đã học)
+  if (!db) shared.set(map, db = new LineupDB(LISTS[map] ?? [], storage(), map === 'pho_cho' ? KEY : `${KEY}.${map}`));
+  return db;
 }
 
 /**

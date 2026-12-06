@@ -1,5 +1,5 @@
 // Mô phỏng trận bot đấu bot bằng logic game thật, không vẽ hình (docs/AI_BOT_SPEC.md §10.5, §13).
-// Chạy: npm run sim -- [số vòng=10]
+// Chạy: npm run sim -- [số vòng=10] [--map=sai_gon]
 // Tự mở máy chủ Vite (chế độ dev để có window.__game), mở Chromium headless, gọi game.tick trực tiếp
 // 60 lần/giây-game; nhân vật của người chơi do một bot điều khiển (5 đấu 5 toàn bot). In nhật ký câu báo + hạ gục, kết quả từng vòng,
 // thời gian AI mỗi nhịp (trung bình / p99) và các chỉ số hành vi.
@@ -8,6 +8,8 @@ import { chromium } from 'playwright';
 
 const rounds = Number(process.argv[2] ?? 10);
 const quiet = process.argv.includes('--quiet');
+// Bản đồ: --map=pho_cho | ha_noi | sai_gon (mặc định: bản đồ đang chọn trong cài đặt)
+const mapArg = process.argv.find((a) => a.startsWith('--map='))?.slice(6);
 
 const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
 await server.listen();
@@ -18,6 +20,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}\n${e.stack}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  if (mapArg) await page.addInitScript((m) => {
+    const k = 'diem-nong-settings';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), map: m }));
+  }, mapArg);
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
   await page.click('#play', { timeout: 120000 });

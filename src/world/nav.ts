@@ -1,40 +1,240 @@
 import type { AABB } from './collision';
-import { STEP_HEIGHT } from './collision';
+import { MAX_SLOPE, STEP_HEIGHT, topIn } from './collision';
 import { MAP_SIZE, ORIGIN } from './mapData';
 
-/** Lưới đường đi 1 m + A* + làm mượt đường bằng kiểm tra đường thẳng. */
+/** Bán kính thân nhân vật (như character.ts) và chiều cao đứng. */
+const BODY_R = 0.4;
+const BODY_H = 1.8;
+/** Sụt xuống tối đa coi là vẫn đi bộ (bám mặt khi xuống bậc / dốc, như moveCharacter). */
+const SNAP_DOWN = STEP_HEIGHT + 0.05;
+/** Nhảy xuống tối đa (chỉ một chiều: từ trên cao xuống). */
+const MAX_DROP = 3;
+
+export interface NavPoint { x: number; z: number; y: number }
+
+/**
+ * Lưới đường đi 1 m nhiều tầng + A* + làm mượt đường.
+ * Mỗi ô có thể có nhiều "nút" ở các độ cao khác nhau (mặt đất, mặt sàn tầng trên, mặt dốc, bậc cầu thang).
+ * Hai nút ô kề nhau nối với nhau nếu đi bộ qua được (lên / xuống bậc ≤ STEP_HEIGHT, theo mặt dốc thoải);
+ * nhảy xuống từ chỗ cao (≤ 3 m) là đường một chiều. Nút không đi tới được từ mặt đất (nóc thùng, nóc xe…) bị bỏ.
+ */
 export class NavGrid {
   readonly res = 1;
   readonly n: number;
+  /** Ô không có nút đi được nào. */
   readonly blocked: Uint8Array;
+  /** Bản đồ phẳng (mọi nút ở mặt đất): làm mượt đường kiểu 2D cũ, nhanh hơn. */
+  readonly flat: boolean;
+  /** Nút trong ô c: cellStart[c] .. cellStart[c+1]-1; nodeY: độ cao mặt đứng. */
+  private cellStart: Int32Array;
+  private nodeY: Float32Array;
+  private nodeCell: Int32Array;
+  private edgeStart: Int32Array;
+  private edgeTo: Int32Array;
+  private edgeCost: Float32Array;
+  private near: AABB[][];
   private g: Float32Array;
   private f: Float32Array;
   private parent: Int32Array;
   private state: Uint8Array; // 0 chưa xét, 1 mở, 2 đóng
   private heap: Int32Array;
   private heapSize = 0;
+  private pad: number;
+  private onTop: Map<AABB, AABB[]>;
 
   constructor(boxes: AABB[], agentRadius = 0.45) {
-    this.n = Math.round(MAP_SIZE / this.res);
-    const N = this.n * this.n;
-    this.blocked = new Uint8Array(N);
-    this.g = new Float32Array(N);
-    this.f = new Float32Array(N);
-    this.parent = new Int32Array(N);
-    this.state = new Uint8Array(N);
-    this.heap = new Int32Array(N);
-    const pad = agentRadius + 0.05;
+    const n = this.n = Math.round(MAP_SIZE / this.res);
+    const N = n * n;
+    this.pad = agentRadius + 0.05;
+    // Hộp gần từng ô (đã nới theo bán kính) để mọi phép dò chỉ xét vài hộp
+    this.near = Array.from({ length: N }, () => []);
+    const reach = Math.max(this.pad, BODY_R) + 0.6;
     for (const b of boxes) {
-      if (b.maxY <= STEP_HEIGHT) continue;
-      const i0 = Math.max(0, Math.floor((b.minX - pad - ORIGIN) / this.res));
-      const i1 = Math.min(this.n - 1, Math.floor((b.maxX + pad - ORIGIN) / this.res));
-      const j0 = Math.max(0, Math.floor((b.minZ - pad - ORIGIN) / this.res));
-      const j1 = Math.min(this.n - 1, Math.floor((b.maxZ + pad - ORIGIN) / this.res));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const x = ORIGIN + (i + 0.5) * this.res, z = ORIGIN + (j + 0.5) * this.res;
-        if (x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad) this.blocked[j * this.n + i] = 1;
+      const i0 = Math.max(0, Math.floor((b.minX - reach - ORIGIN) / this.res)), i1 = Math.min(n - 1, Math.floor((b.maxX + reach - ORIGIN) / this.res));
+      const j0 = Math.max(0, Math.floor((b.minZ - reach - ORIGIN) / this.res)), j1 = Math.min(n - 1, Math.floor((b.maxZ + reach - ORIGIN) / this.res));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.near[j * n + i].push(b);
+    }
+    // Khối đặt chồng ngay trên mặt mỗi hộp (lát sát hình xếp chồng)
+    this.onTop = new Map();
+    for (const b of boxes) {
+      if (b.ramp) continue;
+      const list = boxes.filter((o) => o !== b && Math.abs(o.minY - b.maxY) <= 0.03 && o.maxX > b.minX && o.minX < b.maxX && o.maxZ > b.minZ && o.minZ < b.maxZ);
+      if (list.length) this.onTop.set(b, list);
+    }
+
+    // 1. Nút: các mặt đứng được trong từng ô
+    const ys: number[][] = Array.from({ length: N }, () => []);
+    for (let c = 0; c < N; c++) {
+      const { x, z } = this.centerOf(c);
+      const cands = [0];
+      for (const b of this.near[c]) {
+        if (!(x + BODY_R > b.minX && x - BODY_R < b.maxX && z + BODY_R > b.minZ && z - BODY_R < b.maxZ)) continue;
+        if (b.ramp && !walkableRamp(b)) continue;
+        const top = topIn(b, x, z, BODY_R);
+        if (!this.covered(b, top, x, z)) cands.push(top);
+      }
+      for (const c0 of cands) {
+        const h = this.settle(x, z, c0);
+        if (h < c0 - 1e-3) continue;
+        if (!this.clear(x, z, h)) continue;
+        if (ys[c].some((y) => Math.abs(y - h) < 0.1)) continue;
+        ys[c].push(h);
+      }
+      ys[c].sort((a, b) => a - b);
+    }
+
+    // 2. Cạnh nối ô kề (8 hướng): đi bộ được hai chiều, hoặc nhảy xuống một chiều
+    const ids: number[][] = [];
+    let count = 0;
+    for (let c = 0; c < N; c++) { ids.push(ys[c].map(() => count++)); }
+    const adj: { to: number; cost: number }[][] = Array.from({ length: count }, () => []);
+    for (let c = 0; c < N; c++) {
+      if (!ys[c].length) continue;
+      const ci = c % n, cj = Math.floor(c / n);
+      const a = this.centerOf(c);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const i = ci + di, j = cj + dj;
+        if (i < 0 || j < 0 || i >= n || j >= n) continue;
+        const k = j * n + i;
+        if (!ys[k].length) continue;
+        const b = this.centerOf(k);
+        const len = di && dj ? Math.SQRT2 : 1;
+        // Bãi trống quanh cả hai ô (không hộp nào gần): đi thẳng được, khỏi dò
+        if (!this.near[c].length && !this.near[k].length && (!di || !dj || (!this.near[cj * n + i].length && !this.near[j * n + ci].length))) {
+          adj[ids[c][0]].push({ to: ids[k][0], cost: len });
+          continue;
+        }
+        ys[c].forEach((ha, ia) => {
+          const r = this.trace(a.x, a.z, ha, b.x, b.z, 4);
+          if (!r) return;
+          const ib = ys[k].findIndex((y) => Math.abs(y - r.y) < 0.15);
+          if (ib < 0) return;
+          adj[ids[c][ia]].push({ to: ids[k][ib], cost: len + Math.abs(r.y - ha) * 0.5 + (r.drop ? 3 : 0) });
+        });
       }
     }
+
+    // 3. Bỏ nút không đi tới được từ mặt đất
+    const reachable = new Uint8Array(count);
+    const queue: number[] = [];
+    for (let c = 0; c < N; c++) ys[c].forEach((y, ia) => { if (y < STEP_HEIGHT + 0.01) { reachable[ids[c][ia]] = 1; queue.push(ids[c][ia]); } });
+    while (queue.length) {
+      const u = queue.pop()!;
+      for (const e of adj[u]) if (!reachable[e.to]) { reachable[e.to] = 1; queue.push(e.to); }
+    }
+    // Nóc thùng / nóc xe: chỉ có đường nhảy xuống, không có đường lên → bỏ; giữ nút lên được (cầu thang, dốc)
+    const keep = new Uint8Array(count);
+    for (let u = 0; u < count; u++) keep[u] = reachable[u] && adj[u].length ? 1 : 0;
+    for (let u = 0; u < count; u++) if (keep[u]) {
+      // Ít nhất một nút kề quay lại được nút này (không phải đường cụt chỉ để nhảy xuống)
+      let back = false;
+      for (const e of adj[u]) if (adj[e.to].some((x) => x.to === u)) { back = true; break; }
+      if (!back) keep[u] = 0;
+    }
+
+    // 4. Đóng gói
+    const newId = new Int32Array(count).fill(-1);
+    this.cellStart = new Int32Array(N + 1);
+    const nodeY: number[] = [], nodeCell: number[] = [];
+    for (let c = 0; c < N; c++) {
+      this.cellStart[c] = nodeY.length;
+      ys[c].forEach((y, ia) => { const u = ids[c][ia]; if (keep[u]) { newId[u] = nodeY.length; nodeY.push(y); nodeCell.push(c); } });
+    }
+    this.cellStart[N] = nodeY.length;
+    const M = nodeY.length;
+    this.nodeY = Float32Array.from(nodeY);
+    this.nodeCell = Int32Array.from(nodeCell);
+    this.edgeStart = new Int32Array(M + 1);
+    const to: number[] = [], cost: number[] = [];
+    for (let u = 0, m = 0; u < count; u++) {
+      if (newId[u] < 0) continue;
+      this.edgeStart[m++] = to.length;
+      for (const e of adj[u]) if (newId[e.to] >= 0) { to.push(newId[e.to]); cost.push(e.cost); }
+    }
+    this.edgeStart[M] = to.length;
+    this.edgeTo = Int32Array.from(to);
+    this.edgeCost = Float32Array.from(cost);
+    this.blocked = new Uint8Array(N);
+    for (let c = 0; c < N; c++) this.blocked[c] = this.cellStart[c] === this.cellStart[c + 1] ? 1 : 0;
+    let flat = true;
+    for (let u = 0; u < M; u++) if (this.nodeY[u] > STEP_HEIGHT + 0.01) { flat = false; break; }
+    this.flat = flat;
+    this.g = new Float32Array(M);
+    this.f = new Float32Array(M);
+    this.parent = new Int32Array(M);
+    this.state = new Uint8Array(M);
+    this.heap = new Int32Array(Math.max(1, to.length + M));
+  }
+
+  /** Độ cao đứng thật tại (x, z) khi đứng từ độ cao h: thân hộp đứng trên mặt cao nhất dưới chân, tự bước lên bậc thấp. */
+  private settle(x: number, z: number, h: number): number {
+    for (let it = 0; it < 4; it++) {
+      let best = h;
+      for (const b of this.near[this.cellOf(x, z)]) {
+        if (!(x + BODY_R > b.minX && x - BODY_R < b.maxX && z + BODY_R > b.minZ && z - BODY_R < b.maxZ)) continue;
+        if (b.minY > h + STEP_HEIGHT) continue;
+        const top = b.ramp && walkableRamp(b) ? topIn(b, x, z, BODY_R) : b.maxY;
+        if (this.covered(b, top, x, z)) continue;
+        if (top > best && top <= h + STEP_HEIGHT) best = top;
+      }
+      if (best === h) return h;
+      h = best;
+    }
+    return h;
+  }
+
+  /** Mặt đứng tại (x, z) đi từ độ cao hPrev: cao nhất không quá một bậc trên hPrev; -Infinity nếu không có gì dưới (rơi xa hơn MAX_DROP). */
+  private supportAt(x: number, z: number, hPrev: number): number {
+    let best = 0 >= hPrev - MAX_DROP && 0 <= hPrev + STEP_HEIGHT ? 0 : -Infinity;
+    for (const b of this.near[this.cellOf(x, z)]) {
+      if (!(x + BODY_R > b.minX && x - BODY_R < b.maxX && z + BODY_R > b.minZ && z - BODY_R < b.maxZ)) continue;
+      const top = b.ramp && walkableRamp(b) ? topIn(b, x, z, BODY_R) : b.maxY;
+      if (top <= hPrev + STEP_HEIGHT && top >= hPrev - MAX_DROP && top > best && !this.covered(b, top, x, z)) best = top;
+    }
+    return best;
+  }
+
+  /**
+   * Mặt trên của b bị khối khác đặt chồng lên (hộp sát hình cắt thành nhiều lát xếp chồng: bồn hoa, xe…):
+   * không phải mặt đứng được, như moveCharacter không cho bước lên lát dưới khi lát trên còn chắn.
+   */
+  private covered(b: AABB, _top: number, x: number, z: number): boolean {
+    const list = this.onTop.get(b);
+    if (!list) return false;
+    for (const o of list) if (x + BODY_R > o.minX && x - BODY_R < o.maxX && z + BODY_R > o.minZ && z - BODY_R < o.maxZ) return true;
+    return false;
+  }
+
+  /** Đứng ở độ cao h tại (x, z) không vướng gì (quanh thân nới thêm bán kính an toàn). */
+  private clear(x: number, z: number, h: number): boolean {
+    const p = this.pad;
+    for (const b of this.near[this.cellOf(x, z)]) {
+      if (!(x + p > b.minX && x - p < b.maxX && z + p > b.minZ && z - p < b.maxZ)) continue;
+      if (b.minY >= h + BODY_H) continue;
+      const top = b.ramp ? topIn(b, x, z, p) : b.maxY;
+      if (top > h + STEP_HEIGHT) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Đi bộ thẳng từ (ax, az) ở độ cao ha tới (bx, bz), lấy mẫu `samples` bước / mét.
+   * Trả về độ cao tới nơi và có phải nhảy xuống không; null nếu vướng / không đi được.
+   */
+  private trace(ax: number, az: number, ha: number, bx: number, bz: number, samples: number): { y: number; drop: boolean } | null {
+    const dx = bx - ax, dz = bz - az;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) * samples));
+    let h = ha, drop = false;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps, x = ax + dx * t, z = az + dz * t;
+      const y = this.supportAt(x, z, h);
+      if (y === -Infinity) return null;
+      if (y < h - SNAP_DOWN) drop = true;
+      h = this.settle(x, z, y);
+      if (!this.clear(x, z, h)) return null;
+    }
+    return { y: h, drop };
   }
 
   cellOf(x: number, z: number): number {
@@ -48,13 +248,45 @@ export class NavGrid {
     return { x: ORIGIN + (i + 0.5) * this.res, z: ORIGIN + (j + 0.5) * this.res };
   }
 
-  isFree(x: number, z: number) { return !this.blocked[this.cellOf(x, z)]; }
+  /** Nút của ô c có độ cao gần y nhất (y bỏ trống: nút thấp nhất); -1 nếu ô không có nút. */
+  nodeAt(c: number, y?: number): number {
+    const s = this.cellStart[c], e = this.cellStart[c + 1];
+    if (s === e) return -1;
+    if (y === undefined) return s;
+    let best = s, bestD = Infinity;
+    for (let u = s; u < e; u++) {
+      // Đang đứng trên một mặt: ưu tiên mặt ngay dưới chân hơn mặt phía trên đầu
+      const d = this.nodeY[u] > y + STEP_HEIGHT ? (this.nodeY[u] - y) * 3 : Math.abs(this.nodeY[u] - y);
+      if (d < bestD) { bestD = d; best = u; }
+    }
+    return best;
+  }
 
-  /** Ô trống gần nhất (tìm theo vòng). */
-  nearestFree(x: number, z: number): number {
+  /** Độ cao mọi chỗ đứng trong ô chứa (x, z) (mặt đất, tầng trên…), thấp tới cao. */
+  heightsAt(x: number, z: number): number[] {
+    const c = this.cellOf(x, z), out: number[] = [];
+    for (let u = this.cellStart[c]; u < this.cellStart[c + 1]; u++) out.push(this.nodeY[u]);
+    return out;
+  }
+
+  /** Độ cao mặt đứng của nút. */
+  heightOf(node: number) { return this.nodeY[node]; }
+
+  /** Ô (x, z) có chỗ đứng được không; có y: chỗ đứng ở gần độ cao y (cùng tầng). */
+  isFree(x: number, z: number, y?: number) {
     const c = this.cellOf(x, z);
-    if (!this.blocked[c]) return c;
+    if (y === undefined) return !this.blocked[c];
+    const u = this.nodeAt(c, y);
+    return u >= 0 && Math.abs(this.nodeY[u] - y) <= SNAP_DOWN + 0.3;
+  }
+
+  /** Ô có chỗ đứng gần nhất (tìm theo vòng); có y: ưu tiên ô có chỗ đứng cùng tầng. */
+  nearestFree(x: number, z: number, y?: number): number {
+    const ok = (k: number) => !this.blocked[k] && (y === undefined || Math.abs(this.nodeY[this.nodeAt(k, y)] - y) <= SNAP_DOWN + 0.3);
+    const c = this.cellOf(x, z);
+    if (ok(c)) return c;
     const ci = c % this.n, cj = Math.floor(c / this.n);
+    let fallback = -1;
     for (let rad = 1; rad < 12; rad++) {
       let best = -1, bestD = Infinity;
       for (let dj = -rad; dj <= rad; dj++) for (let di = -rad; di <= rad; di++) {
@@ -63,24 +295,30 @@ export class NavGrid {
         if (i < 0 || j < 0 || i >= this.n || j >= this.n) continue;
         const k = j * this.n + i;
         if (this.blocked[k]) continue;
+        if (fallback < 0) fallback = k;
+        if (!ok(k)) continue;
         const d = di * di + dj * dj;
         if (d < bestD) { bestD = d; best = k; }
       }
       if (best >= 0) return best;
     }
-    return c;
+    return fallback >= 0 ? fallback : c;
   }
 
-  /** Đường thẳng giữa 2 điểm có đi được không (lấy mẫu dày). */
-  walkable(ax: number, az: number, bx: number, bz: number): boolean {
-    const dx = bx - ax, dz = bz - az;
-    const len = Math.hypot(dx, dz);
-    const steps = Math.ceil(len / (this.res * 0.35));
-    for (let s = 0; s <= steps; s++) {
-      const t = steps === 0 ? 0 : s / steps;
-      if (this.blocked[this.cellOf(ax + dx * t, az + dz * t)]) return false;
+  /** Đường thẳng giữa 2 điểm có đi bộ được không (lấy mẫu dày). Có ay: đi từ độ cao ay, tới nơi phải ở gần by. */
+  walkable(ax: number, az: number, bx: number, bz: number, ay?: number, by?: number): boolean {
+    if (this.flat || ay === undefined) {
+      const dx = bx - ax, dz = bz - az;
+      const len = Math.hypot(dx, dz);
+      const steps = Math.ceil(len / (this.res * 0.35));
+      for (let s = 0; s <= steps; s++) {
+        const t = steps === 0 ? 0 : s / steps;
+        if (this.blocked[this.cellOf(ax + dx * t, az + dz * t)]) return false;
+      }
+      return true;
     }
-    return true;
+    const r = this.trace(ax, az, ay, bx, bz, 3);
+    return !!r && !r.drop && (by === undefined || Math.abs(r.y - by) < 0.3);
   }
 
   private push(k: number) {
@@ -110,18 +348,23 @@ export class NavGrid {
     return top;
   }
 
-  /** Tìm đường A*; trả về danh sách điểm (đã làm mượt), không gồm điểm xuất phát. */
-  findPath(sx: number, sz: number, tx: number, tz: number): { x: number; z: number }[] | null {
+  /**
+   * Tìm đường A*; trả về danh sách điểm (đã làm mượt, có độ cao mặt đứng), không gồm điểm xuất phát.
+   * sy: độ cao chân lúc xuất phát; ty: độ cao điểm đến (bỏ trống: tầng thấp nhất ở đó, thường là mặt đất).
+   */
+  findPath(sx: number, sz: number, tx: number, tz: number, sy?: number, ty?: number): NavPoint[] | null {
     const n = this.n;
-    const start = this.nearestFree(sx, sz);
-    const goal = this.nearestFree(tx, tz);
-    if (start === goal) return [{ x: tx, z: tz }];
+    const sc = this.nearestFree(sx, sz, sy), gc = this.nearestFree(tx, tz, ty);
+    const start = this.nodeAt(sc, sy ?? 0), goal = this.nodeAt(gc, ty);
+    if (start < 0 || goal < 0) return null;
+    if (start === goal) return [{ x: tx, z: tz, y: this.nodeY[goal] }];
     this.state.fill(0);
     this.heapSize = 0;
-    const gi = goal % n, gj = Math.floor(goal / n);
-    const hfn = (k: number) => {
+    const gi = gc % n, gj = Math.floor(gc / n), gy = this.nodeY[goal];
+    const hfn = (u: number) => {
+      const k = this.nodeCell[u];
       const dx = Math.abs((k % n) - gi), dz = Math.abs(Math.floor(k / n) - gj);
-      return (dx + dz) + (Math.SQRT2 - 2) * Math.min(dx, dz);
+      return (dx + dz) + (Math.SQRT2 - 2) * Math.min(dx, dz) + Math.abs(this.nodeY[u] - gy) * 0.5;
     };
     this.g[start] = 0;
     this.f[start] = hfn(start);
@@ -134,15 +377,10 @@ export class NavGrid {
       if (this.state[cur] === 2) continue;
       this.state[cur] = 2;
       if (cur === goal) { found = true; break; }
-      const ci = cur % n, cj = Math.floor(cur / n);
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        if (!di && !dj) continue;
-        const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= n || j >= n) continue;
-        const k = j * n + i;
-        if (this.blocked[k] || this.state[k] === 2) continue;
-        if (di && dj && (this.blocked[cj * n + i] || this.blocked[j * n + ci])) continue; // không cắt góc
-        const ng = this.g[cur] + (di && dj ? Math.SQRT2 : 1);
+      for (let e = this.edgeStart[cur]; e < this.edgeStart[cur + 1]; e++) {
+        const k = this.edgeTo[e];
+        if (this.state[k] === 2) continue;
+        const ng = this.g[cur] + this.edgeCost[e];
         if (this.state[k] === 1 && ng >= this.g[k]) continue;
         this.g[k] = ng;
         this.f[k] = ng + hfn(k);
@@ -152,18 +390,18 @@ export class NavGrid {
       }
     }
     if (!found) return null;
-    const cells: number[] = [];
-    for (let k = goal; k !== -1; k = this.parent[k]) cells.push(k);
-    cells.reverse();
-    const pts = cells.map((k) => this.centerOf(k));
-    pts[pts.length - 1] = this.isFree(tx, tz) ? { x: tx, z: tz } : pts[pts.length - 1];
-    // Làm mượt: bỏ các điểm có thể đi thẳng qua
-    const out: { x: number; z: number }[] = [];
-    let anchor = { x: sx, z: sz };
+    const nodes: number[] = [];
+    for (let u = goal; u !== -1; u = this.parent[u]) nodes.push(u);
+    nodes.reverse();
+    const pts: NavPoint[] = nodes.map((u) => ({ ...this.centerOf(this.nodeCell[u]), y: this.nodeY[u] }));
+    if (this.isFree(tx, tz, gy)) pts[pts.length - 1] = { x: tx, z: tz, y: gy };
+    // Làm mượt: bỏ các điểm có thể đi thẳng qua (cùng tầng, không phải nhảy xuống)
+    const out: NavPoint[] = [];
+    let anchor: NavPoint = { x: sx, z: sz, y: this.nodeY[start] };
     let i = 0;
     while (i < pts.length) {
       let j = Math.min(pts.length - 1, i + 40);
-      while (j > i && !this.walkable(anchor.x, anchor.z, pts[j].x, pts[j].z)) j--;
+      while (j > i && !this.walkable(anchor.x, anchor.z, pts[j].x, pts[j].z, anchor.y, pts[j].y)) j--;
       out.push(pts[j]);
       anchor = pts[j];
       i = j + 1;
@@ -177,4 +415,10 @@ export class NavGrid {
     for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
     return len;
   }
+}
+
+/** Dốc đủ thoải để đi bộ lên. */
+function walkableRamp(b: AABB): boolean {
+  const run = b.ramp!.axis === 'x' ? b.maxX - b.minX : b.maxZ - b.minZ;
+  return (b.maxY - b.minY) / run <= MAX_SLOPE;
 }

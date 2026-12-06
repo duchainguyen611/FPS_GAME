@@ -279,7 +279,9 @@ export class CharacterModel {
     // Nhảy: co chân
     if (!c.onGround) { this.legL.rotation.x = 0.7; this.legR.rotation.x = -0.25; }
     // Nghiêng thân theo góc ngắm
-    this.upper.rotation.set(c.pitch * 0.6, 0, 0);
+    // (cầm lựu: thân thẳng, chỉ tay / lựu theo góc ném)
+    const nade = c.weapon.def.kind === 'grenade';
+    this.upper.rotation.set(nade ? 0 : c.pitch * 0.6, 0, 0);
     this.gun.rotation.set(c.pitch * 0.4, 0, 0);
     this.gun.position.set(0.06, 0.52, -0.4);
     const since = time - c.lastShotTime;

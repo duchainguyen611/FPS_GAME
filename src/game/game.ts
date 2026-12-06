@@ -18,7 +18,8 @@ import { Chat } from '../ui/chat';
 import { enemyReply, parseCommand, roundEndChat, teamReply, type ChatScope } from '../ai/chatBot';
 import { Pings } from '../ui/pings';
 import { lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
-import { buildMapData, inRect, MAP_SIZE, ORIGIN, zoneAt, type MapData } from '../world/mapData';
+import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
+import { prepareMap } from '../world/mapAuto';
 import { buildMapMeshes } from '../world/mapBuilder';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
@@ -63,13 +64,15 @@ export interface Settings {
   vmZ: 'near' | 'normal' | 'far';
   vmBob: 'normal' | 'low' | 'off';
   music: 'on' | 'off';
+  /** Bản đồ chơi. */
+  map: MapId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   side: 'random', difficulty: 'normal', sensitivity: 1.8, volume: 0.7, quality: 'medium',
   fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', voice: 'on', ambient: 'on', ff: 'off',
   chThick: '2', chGap: 'normal', chDot: 'on', chStyle: 'cross', chOutline: 'on', chDynamic: 'on',
-  vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on',
+  vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on', map: 'pho_cho',
 };
 const CH_GAP: Record<Settings['chGap'], number> = { tight: 2, normal: 4, wide: 8 };
 const CH_COLOR: Record<Settings['chColor'], string> = { green: '#4dff7a', white: '#ffffff', yellow: '#ffe14d', cyan: '#4de1ff', red: '#ff4d4d' };
@@ -195,6 +198,8 @@ export class Game implements BotWorld {
   private postfx!: PostFX;
   private skyMat: THREE.ShaderMaterial | null = null;
   private sky: THREE.Object3D | null = null;
+  /** Nhóm chứa toàn bộ hình của bản đồ đang chơi (đổi bản đồ thì gỡ cả nhóm). */
+  private mapRoot!: THREE.Object3D;
   private roundLog: { winner: Team; reason: string; winnerSide: Side }[] = [];
   /** Phe của đội người chơi lúc dựng ảnh đại diện (đổi phe → dựng lại: cảnh sát ↔ kẻ trộm). */
   private portraitSide: Side | null = null;
@@ -266,20 +271,10 @@ export class Game implements BotWorld {
     vmSun.position.set(-1, 2, 1);
     this.vmScene.add(vmSun);
 
-    this.map = buildMapData();
+    if (!isMapId(this.settings.map)) this.settings.map = 'pho_cho';
+    ({ map: this.map, nav: this.nav } = prepareMap(this.settings.map));
     this.boxes = this.map.boxes;
-    this.nav = new NavGrid(this.boxes);
-    buildMapMeshes(this.map, this.scene);
-    this.sky = this.scene.getObjectByName('sky') ?? null;
-    // Đồ họa: vết bẩn / nhám theo nhiễu cho mọi khối tĩnh, bầu trời có mây và quầng nắng
-    detailStatic(this.scene);
-    if (this.sky) {
-      const meshes = this.sky.children as THREE.Mesh[];
-      const sunDisc = meshes[1];
-      this.skyMat = skyMaterial(sunDisc ? sunDisc.position.clone() : new THREE.Vector3(-190, 150, 133));
-      meshes[0].material = this.skyMat;
-      if (sunDisc) sunDisc.visible = false;
-    }
+    this.mapRoot = this.buildMapScene();
     this.vmScene.environment = viewModelEnvironment(this.renderer);
     // Ánh sáng môi trường (phản chiếu trời trên kính, sơn xe, kim loại) cho toàn cảnh
     this.scene.environment = this.vmScene.environment;
@@ -353,18 +348,55 @@ export class Game implements BotWorld {
     requestAnimationFrame((t) => this.frame(t));
   }
 
+  /** Dựng hình bản đồ hiện tại: khối nhà, bầu trời có mây, chi tiết bề mặt. */
+  private buildMapScene() {
+    const root = buildMapMeshes(this.map, this.scene);
+    this.sky = root.getObjectByName('sky') ?? null;
+    this.skyMat = null;
+    // Đồ họa: vết bẩn / nhám theo nhiễu cho mọi khối tĩnh, bầu trời có mây và quầng nắng
+    if (this.detailRemoved) removeSurfaceDetail(root); else detailStatic(root);
+    if (this.sky) {
+      const meshes = this.sky.children as THREE.Mesh[];
+      const sunDisc = meshes[1];
+      this.skyMat = skyMaterial(sunDisc ? sunDisc.position.clone() : new THREE.Vector3(-190, 150, 133));
+      meshes[0].material = this.skyMat;
+      if (sunDisc) sunDisc.visible = false;
+    }
+    return root;
+  }
+
+  /**
+   * Đổi bản đồ (trước khi vào trận): gỡ hình bản đồ cũ, dựng dữ liệu va chạm, lưới tìm đường,
+   * chiến thuật của bản đồ mới. Hình .glb của bản đồ phải tải xong trước (loadMapModel).
+   */
+  useMap(id: MapId) {
+    if (!isMapId(id)) id = 'pho_cho';
+    if (this.map.id === id) return;
+    this.scene.remove(this.mapRoot);
+    ({ map: this.map, nav: this.nav } = prepareMap(id));
+    this.boxes = this.map.boxes;
+    this.mapRoot = this.buildMapScene();
+    this.hud.setMap(this.map);
+    this.brains = { blue: new TeamBrain('blue', this.map), orange: new TeamBrain('orange', this.map) };
+    this.prewarmAI();
+  }
+
   /**
    * Biên dịch sẵn shader của mọi thứ sẽ xuất hiện giữa trận (súng trên tay, khói, lửa,
    * đồ dưới đất, vết đạn) để không bị khựng lần đầu chúng hiện ra (Windows biên dịch shader rất chậm).
    */
-  private prewarm() {
-    // Chạy thử trước các phép tính nặng của AI (tìm đường, tính đường ném) để trình duyệt tối ưu sẵn
-    for (const site of ['A', 'B'] as SiteId[]) {
-      const st = this.map.routes[site][0].at(-1)!;
-      for (const u of this.map.utility[site]) solveThrow(this.boxes, { x: st.x, y: 1.65, z: st.z }, { x: u.at.x, y: u.y, z: u.at.z }, u.type);
+  /** Chạy thử trước các phép tính nặng của AI (tìm đường, tính đường ném) để trình duyệt tối ưu sẵn. */
+  private prewarmAI() {
+    for (const site of this.map.sites) {
+      const st = this.map.routes[site][0]?.at(-1);
+      if (st) for (const u of this.map.utility[site]) solveThrow(this.boxes, { x: st.x, y: 1.65, z: st.z }, { x: u.at.x, y: u.y, z: u.at.z }, u.type);
       const a = this.map.spawns.attack[0], d = this.map.siteCenters[site];
-      this.nav.findPath(a.x, a.z, d.x, d.z);
+      this.nav.findPath(a.x, a.z, d.x, d.z, a.y ?? 0, d.y ?? 0);
     }
+  }
+
+  private prewarm() {
+    this.prewarmAI();
     const dummy = new Character('', 'blue', false);
     this.grenades.prewarm(dummy);
     const it = this.ground.drop(newWeapon('ak47'), new THREE.Vector3(0, -200, 0), new THREE.Vector3(), 0, 0);
@@ -549,6 +581,7 @@ export class Game implements BotWorld {
    */
   /** `bots`: số bot mỗi đội (chơi online, chủ phòng có thể kích bớt); bỏ trống thì bot lấp đủ 5 người. */
   startMatch(online?: { key: string; name: string; team: Team }[], me?: { name: string; team: Team }, bots?: Record<Team, number>): RosterEntry[] {
+    this.useMap(this.settings.map);
     this.resetMatch();
     if (!online) this.resetNet();
     this.mode = online ? 'host' : 'solo';
@@ -596,7 +629,8 @@ export class Game implements BotWorld {
   }
 
   /** Máy khách: dựng trận theo danh sách người của máy chủ phòng (trạng thái trận sẽ tới qua mạng). */
-  startClient(roster: RosterEntry[], myId: number, blueSide: Side) {
+  startClient(roster: RosterEntry[], myId: number, blueSide: Side, map: MapId = 'pho_cho') {
+    this.useMap(map);
     this.resetMatch();
     this.mode = 'client';
     this.match = new Match(blueSide);
@@ -684,6 +718,7 @@ export class Game implements BotWorld {
       if (inp.wasClicked() && inp.locked) this.buyMenu.clickVirtual();
       if (inp.wasRightClicked() && inp.locked) this.buyMenu.clickVirtual(true);
       if (inp.wasPressed('KeyR')) this.netCmd?.({ k: 'rebuy' });
+      this.buyMenuKeys();
       return { move: false, press: true, fire: true };
     }
     if (inp.wasPressed('KeyF') && !p.isReloading(this.time)) this.viewmodel.inspect();
@@ -743,7 +778,7 @@ export class Game implements BotWorld {
         const keep = c.alive && reset === null;
         if (reset !== null) c.money = reset;
         c.prepareRound(side, keep);
-        c.pos.set(sp.x + (Math.random() - 0.5), 0, sp.z + (Math.random() - 0.5));
+        c.pos.set(sp.x + (Math.random() - 0.5), sp.y ?? 0, sp.z + (Math.random() - 0.5));
         c.prevPos.copy(c.pos);
         c.yaw = side === 'attack' ? 0 : Math.PI;
         c.pitch = 0;
@@ -1257,6 +1292,7 @@ ${this.gpuName()}`;
       if (inp.wasClicked() && inp.locked) this.buyMenu.clickVirtual();
       if (inp.wasRightClicked() && inp.locked) this.buyMenu.clickVirtual(true);
       if (inp.wasPressed('KeyR')) this.rebuy(p);
+      this.buyMenuKeys();
       return;
     }
 
@@ -1531,6 +1567,12 @@ ${this.gpuName()}`;
   private mapCursor = { x: 0, z: 0 };
   private mapShown = false;
   /** Đang giữ M để xem bản đồ lớn. */
+  /** Phím số trên menu mua: chọn cột rồi chọn món; Backspace bỏ chọn cột. */
+  private buyMenuKeys() {
+    for (let n = 1; n <= 9; n++) if (this.input.wasPressed(`Digit${n}`) || this.input.wasPressed(`Numpad${n}`)) this.buyMenu.pressNumber(n);
+    if (this.input.wasPressed('Backspace')) this.buyMenu.back();
+  }
+
   private get mapOpen() { return this.input.isDown('KeyM') && !this.buyMenu.open && this.input.locked; }
 
   /**
@@ -1555,7 +1597,7 @@ ${this.gpuName()}`;
       return;
     }
     let cmd = parseCommand(text);
-    if (cmd && (!p.alive || this.match.phase !== 'live')) cmd = null;
+    if (cmd && (!p.alive || this.match.phase !== 'live' || (cmd.kind === 'site' && !this.map.sites.includes(cmd.site)))) cmd = null;
     if (cmd) {
       const brain = this.brains[p.team];
       const at = cmd.kind === 'site'
@@ -1732,7 +1774,7 @@ ${this.gpuName()}`;
   // ───────────────────────── Bom ─────────────────────────
 
   inBombsite(x: number, z: number): SiteId | null {
-    for (const s of ['A', 'B'] as SiteId[]) if (inRect(this.map.bombsites[s], x, z)) return s;
+    for (const s of this.map.sites) if (inRect(this.map.bombsites[s], x, z)) return s;
     return null;
   }
 
@@ -2574,7 +2616,7 @@ ${this.gpuName()}`;
       this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người` : this.deathCam.active ? 'Đội bạn đã thua vòng này' : '');
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');
-      this.hud.scoreboard(this.input.isDown('Tab'), this.chars, this.match, p.team);
+      this.hud.scoreboard(this.input.isDown('Tab'), this.chars, this.match, p.team, { mode: this.online ? 'Trực tuyến' : `Đấu bot · ${({ easy: 'Dễ', normal: 'Thường', hard: 'Khó' } as Record<string, string>)[this.botDifficulty] ?? ''}`, map: this.map.name });
       // Bom trên radar: phe Tấn công luôn biết; phe Phòng thủ chỉ biết khi bom đã đặt
       const attackView = this.match.sideOf[p.team] === 'attack';
       const b = this.bomb;
@@ -2596,6 +2638,10 @@ ${this.gpuName()}`;
       this.hints(p);
       const buyLeft = this.match.phase === 'freeze' ? this.match.timeLeft + RULES.buyTime : RULES.buyTime - this.match.roundElapsed;
       this.hud.buyHint(this.canPlayerBuy() && !this.buyMenu.open ? `B: mua đồ · còn ${Math.ceil(buyLeft)} giây` : '');
+      if (this.buyMenu.open) {
+        const cur = p.slots[p.current]?.def;
+        this.buyMenu.held = cur && cur.damage > 0 && cur.kind !== 'knife' && cur.kind !== 'grenade' && cur.kind !== 'bomb' ? cur.id : (p.slots.primary ?? p.slots.secondary)?.def.id ?? null;
+      }
       if (this.buyMenu.open) this.buyMenu.refresh(this.buyerOf(p), buyLeft, (id) => p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id, (id) => this.purchaseOf(p, id)?.p.cost ?? 0, (id) => this.checkFor(p, id));
       // Lóa mắt
       const blindLeft = view.blindUntil - this.time;

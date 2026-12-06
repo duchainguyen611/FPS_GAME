@@ -1,0 +1,15457 @@
+{
+ "source": "map_sai_gon.glb",
+ "navGrid": {
+  "cell_size": 4,
+  "origin_xz": [
+   -64,
+   -64
+  ],
+  "rows": [
+   "################################",
+   "################################",
+   "######################wwwwwwww##",
+   "##BBBBBBB####DDDDDD###AAAAAAAA##",
+   "##BBBBBBB....DDDDDD..RAAAAAAAA##",
+   "##BBBBBBB....DDDDDD..RAAAAAAAA##",
+   "##BBBBBBB####RR#RR####AAAAAAAA##",
+   "##BBBBBBB####RR#RR####AAAAAAAA##",
+   "##BBBBBBB#CCCCC#RR####AAAAAAAA##",
+   "####RR##.RCCCCC...##...###RRR###",
+   "####RR##.RCCCCC...##..####RRR###",
+   "####hh####CCCCC...##..####rrr###",
+   "####hh####CCCCC...##RR####rrr###",
+   "####hh######..##..##RR####rrr###",
+   "####hh######pppppppppp####rrr###",
+   "####ii######ppppppppppwwwwrrr###",
+   "####ii......ppppppppppwwwwrrr###",
+   "####ii......ppppppppppbbbbrrr###",
+   "####ii######ppppppppppbbbbrrr###",
+   "####ii######ppppppppppwwwwrrr###",
+   "####ii######ppppppppppwwwwrrr###",
+   "####ii######pppppppppp####rrr###",
+   "####iiiiiiiii..###########rrr###",
+   "####iiiiiiiii..###########rrr###",
+   "####ii#######..###########rrr###",
+   "####ii#######..##########rrrr###",
+   "####ii##TTTTTTTT#########rrrr###",
+   "####....TTTTTTTT.........rrrr###",
+   "####....TTTTTTTT.........rrrr###",
+   "########TTTTTTTT################",
+   "################################",
+   "################################"
+  ],
+  "walkable": ".ABCDRTbchikpr",
+  "heights": [
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    null,
+    null,
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    null,
+    null,
+    null,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    null,
+    null,
+    null,
+    null,
+    0.6,
+    0.6,
+    null,
+    0.8,
+    0.8,
+    null,
+    null,
+    null,
+    null,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    0.4,
+    0.4,
+    null,
+    null,
+    null,
+    null,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    1.2,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0.6,
+    0.6,
+    null,
+    null,
+    1.2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    1.8,
+    1.8,
+    1.8,
+    null,
+    null,
+    null,
+    0.9,
+    0.9,
+    0.9,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    1.2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    1.8,
+    1.8,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    1.8,
+    1.8,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    0.9,
+    0.9,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "ramps": [
+   {
+    "r": 4,
+    "c": 21,
+    "axis": "x",
+    "h_from": 1.2,
+    "h_to": 1.8,
+    "style": "stairs"
+   },
+   {
+    "r": 5,
+    "c": 21,
+    "axis": "x",
+    "h_from": 1.2,
+    "h_to": 1.8,
+    "style": "stairs"
+   },
+   {
+    "r": 6,
+    "c": 13,
+    "axis": "z",
+    "h_from": 1.2,
+    "h_to": 0.6,
+    "style": "stairs"
+   },
+   {
+    "r": 6,
+    "c": 14,
+    "axis": "z",
+    "h_from": 1.2,
+    "h_to": 0.6,
+    "style": "stairs"
+   },
+   {
+    "r": 6,
+    "c": 16,
+    "axis": "z",
+    "h_from": 1.2,
+    "h_to": 0.8,
+    "style": "ramp"
+   },
+   {
+    "r": 6,
+    "c": 17,
+    "axis": "z",
+    "h_from": 1.2,
+    "h_to": 0.8,
+    "style": "ramp"
+   },
+   {
+    "r": 7,
+    "c": 13,
+    "axis": "z",
+    "h_from": 0.6,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 7,
+    "c": 14,
+    "axis": "z",
+    "h_from": 0.6,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 7,
+    "c": 16,
+    "axis": "z",
+    "h_from": 0.8,
+    "h_to": 0.4,
+    "style": "ramp"
+   },
+   {
+    "r": 7,
+    "c": 17,
+    "axis": "z",
+    "h_from": 0.8,
+    "h_to": 0.4,
+    "style": "ramp"
+   },
+   {
+    "r": 8,
+    "c": 16,
+    "axis": "z",
+    "h_from": 0.4,
+    "h_to": 0,
+    "style": "ramp"
+   },
+   {
+    "r": 8,
+    "c": 17,
+    "axis": "z",
+    "h_from": 0.4,
+    "h_to": 0,
+    "style": "ramp"
+   },
+   {
+    "r": 9,
+    "c": 4,
+    "axis": "z",
+    "h_from": 1.2,
+    "h_to": 0.6,
+    "style": "stairs"
+   },
+   {
+    "r": 9,
+    "c": 5,
+    "axis": "z",
+    "h_from": 1.2,
+    "h_to": 0.6,
+    "style": "stairs"
+   },
+   {
+    "r": 9,
+    "c": 9,
+    "axis": "x",
+    "h_from": 1.2,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 9,
+    "c": 26,
+    "axis": "z",
+    "h_from": 1.8,
+    "h_to": 0.9,
+    "style": "ramp"
+   },
+   {
+    "r": 9,
+    "c": 27,
+    "axis": "z",
+    "h_from": 1.8,
+    "h_to": 0.9,
+    "style": "ramp"
+   },
+   {
+    "r": 9,
+    "c": 28,
+    "axis": "z",
+    "h_from": 1.8,
+    "h_to": 0.9,
+    "style": "ramp"
+   },
+   {
+    "r": 10,
+    "c": 4,
+    "axis": "z",
+    "h_from": 0.6,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 10,
+    "c": 5,
+    "axis": "z",
+    "h_from": 0.6,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 10,
+    "c": 9,
+    "axis": "x",
+    "h_from": 1.2,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 10,
+    "c": 26,
+    "axis": "z",
+    "h_from": 0.9,
+    "h_to": 0,
+    "style": "ramp"
+   },
+   {
+    "r": 10,
+    "c": 27,
+    "axis": "z",
+    "h_from": 0.9,
+    "h_to": 0,
+    "style": "ramp"
+   },
+   {
+    "r": 10,
+    "c": 28,
+    "axis": "z",
+    "h_from": 0.9,
+    "h_to": 0,
+    "style": "ramp"
+   },
+   {
+    "r": 12,
+    "c": 20,
+    "axis": "z",
+    "h_from": 1.8,
+    "h_to": 0.9,
+    "style": "stairs"
+   },
+   {
+    "r": 12,
+    "c": 21,
+    "axis": "z",
+    "h_from": 1.8,
+    "h_to": 0.9,
+    "style": "stairs"
+   },
+   {
+    "r": 13,
+    "c": 20,
+    "axis": "z",
+    "h_from": 0.9,
+    "h_to": 0,
+    "style": "stairs"
+   },
+   {
+    "r": 13,
+    "c": 21,
+    "axis": "z",
+    "h_from": 0.9,
+    "h_to": 0,
+    "style": "stairs"
+   }
+  ],
+  "covered": [
+   {
+    "r": 15,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 15,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 16,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 16,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 17,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 17,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 18,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 18,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 19,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 19,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 20,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 20,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 21,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 21,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 22,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 22,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 22,
+    "c": 6,
+    "clear": 3
+   },
+   {
+    "r": 22,
+    "c": 7,
+    "clear": 3
+   },
+   {
+    "r": 22,
+    "c": 8,
+    "clear": 3
+   },
+   {
+    "r": 22,
+    "c": 9,
+    "clear": 3
+   },
+   {
+    "r": 22,
+    "c": 10,
+    "clear": 3
+   },
+   {
+    "r": 22,
+    "c": 11,
+    "clear": 3
+   },
+   {
+    "r": 22,
+    "c": 12,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 23,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 23,
+    "c": 6,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 7,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 8,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 9,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 10,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 11,
+    "clear": 3
+   },
+   {
+    "r": 23,
+    "c": 12,
+    "clear": 3
+   },
+   {
+    "r": 24,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 24,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 25,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 25,
+    "c": 5,
+    "clear": 3.2
+   },
+   {
+    "r": 26,
+    "c": 4,
+    "clear": 3.2
+   },
+   {
+    "r": 26,
+    "c": 5,
+    "clear": 3.2
+   }
+  ],
+  "max_step": 0.25,
+  "legend": {
+   "#": "building",
+   ".": "street",
+   "r": "boulevard",
+   "h": "alley",
+   "k": "railway lane",
+   "i": "covered passage",
+   "c": "low cellar",
+   "R": "ramp / stairs (see ramps)",
+   "A": "site A",
+   "B": "site B",
+   "C": "site C",
+   "p": "square",
+   "w": "water (not walkable)",
+   "b": "bridge",
+   "D": "defender spawn",
+   "T": "attacker spawn"
+  }
+ },
+ "colliders": [
+  {
+   "name": "col_water_0000",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    24,
+    -1,
+    -56
+   ],
+   "max": [
+    28,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0001",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    28,
+    -1,
+    -56
+   ],
+   "max": [
+    32,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0002",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    32,
+    -1,
+    -56
+   ],
+   "max": [
+    36,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0003",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    36,
+    -1,
+    -56
+   ],
+   "max": [
+    40,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0004",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    40,
+    -1,
+    -56
+   ],
+   "max": [
+    44,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0005",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    44,
+    -1,
+    -56
+   ],
+   "max": [
+    48,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0006",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    48,
+    -1,
+    -56
+   ],
+   "max": [
+    52,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_water_0007",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    52,
+    -1,
+    -56
+   ],
+   "max": [
+    56,
+    2,
+    -52
+   ]
+  },
+  {
+   "name": "col_step_0008",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -48
+   ],
+   "max": [
+    21.333,
+    1.4,
+    -44
+   ]
+  },
+  {
+   "name": "col_step_0009",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    21.333,
+    0,
+    -48
+   ],
+   "max": [
+    22.667,
+    1.6,
+    -44
+   ]
+  },
+  {
+   "name": "col_step_0010",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    22.667,
+    0,
+    -48
+   ],
+   "max": [
+    24,
+    1.8,
+    -44
+   ]
+  },
+  {
+   "name": "col_step_0011",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -44
+   ],
+   "max": [
+    21.333,
+    1.4,
+    -40
+   ]
+  },
+  {
+   "name": "col_step_0012",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    21.333,
+    0,
+    -44
+   ],
+   "max": [
+    22.667,
+    1.6,
+    -40
+   ]
+  },
+  {
+   "name": "col_step_0013",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    22.667,
+    0,
+    -44
+   ],
+   "max": [
+    24,
+    1.8,
+    -40
+   ]
+  },
+  {
+   "name": "col_step_0014",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -40
+   ],
+   "max": [
+    -8,
+    1.2,
+    -38.667
+   ]
+  },
+  {
+   "name": "col_step_0015",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -38.667
+   ],
+   "max": [
+    -8,
+    1,
+    -37.333
+   ]
+  },
+  {
+   "name": "col_step_0016",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -37.333
+   ],
+   "max": [
+    -8,
+    0.8,
+    -36
+   ]
+  },
+  {
+   "name": "col_step_0017",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -40
+   ],
+   "max": [
+    -4,
+    1.2,
+    -38.667
+   ]
+  },
+  {
+   "name": "col_step_0018",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -38.667
+   ],
+   "max": [
+    -4,
+    1,
+    -37.333
+   ]
+  },
+  {
+   "name": "col_step_0019",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -37.333
+   ],
+   "max": [
+    -4,
+    0.8,
+    -36
+   ]
+  },
+  {
+   "name": "col_step_0020",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -40
+   ],
+   "max": [
+    4,
+    1.2,
+    -38
+   ]
+  },
+  {
+   "name": "col_step_0021",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -38
+   ],
+   "max": [
+    4,
+    1,
+    -36
+   ]
+  },
+  {
+   "name": "col_step_0022",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -40
+   ],
+   "max": [
+    8,
+    1.2,
+    -38
+   ]
+  },
+  {
+   "name": "col_step_0023",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -38
+   ],
+   "max": [
+    8,
+    1,
+    -36
+   ]
+  },
+  {
+   "name": "col_step_0024",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -36
+   ],
+   "max": [
+    -8,
+    0.6,
+    -34.667
+   ]
+  },
+  {
+   "name": "col_step_0025",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -34.667
+   ],
+   "max": [
+    -8,
+    0.4,
+    -33.333
+   ]
+  },
+  {
+   "name": "col_step_0026",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -33.333
+   ],
+   "max": [
+    -8,
+    0.2,
+    -32
+   ]
+  },
+  {
+   "name": "col_step_0027",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -36
+   ],
+   "max": [
+    -4,
+    0.6,
+    -34.667
+   ]
+  },
+  {
+   "name": "col_step_0028",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -34.667
+   ],
+   "max": [
+    -4,
+    0.4,
+    -33.333
+   ]
+  },
+  {
+   "name": "col_step_0029",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -33.333
+   ],
+   "max": [
+    -4,
+    0.2,
+    -32
+   ]
+  },
+  {
+   "name": "col_step_0030",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -36
+   ],
+   "max": [
+    4,
+    0.8,
+    -34
+   ]
+  },
+  {
+   "name": "col_step_0031",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -34
+   ],
+   "max": [
+    4,
+    0.6,
+    -32
+   ]
+  },
+  {
+   "name": "col_step_0032",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -36
+   ],
+   "max": [
+    8,
+    0.8,
+    -34
+   ]
+  },
+  {
+   "name": "col_step_0033",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -34
+   ],
+   "max": [
+    8,
+    0.6,
+    -32
+   ]
+  },
+  {
+   "name": "col_step_0034",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -32
+   ],
+   "max": [
+    4,
+    0.4,
+    -30
+   ]
+  },
+  {
+   "name": "col_step_0035",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -30
+   ],
+   "max": [
+    4,
+    0.2,
+    -28
+   ]
+  },
+  {
+   "name": "col_step_0036",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -32
+   ],
+   "max": [
+    8,
+    0.4,
+    -30
+   ]
+  },
+  {
+   "name": "col_step_0037",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    4,
+    0,
+    -30
+   ],
+   "max": [
+    8,
+    0.2,
+    -28
+   ]
+  },
+  {
+   "name": "col_step_0038",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -28
+   ],
+   "max": [
+    -44,
+    1.2,
+    -26.667
+   ]
+  },
+  {
+   "name": "col_step_0039",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -26.667
+   ],
+   "max": [
+    -44,
+    1,
+    -25.333
+   ]
+  },
+  {
+   "name": "col_step_0040",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -25.333
+   ],
+   "max": [
+    -44,
+    0.8,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0041",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -44,
+    0,
+    -28
+   ],
+   "max": [
+    -40,
+    1.2,
+    -26.667
+   ]
+  },
+  {
+   "name": "col_step_0042",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -44,
+    0,
+    -26.667
+   ],
+   "max": [
+    -40,
+    1,
+    -25.333
+   ]
+  },
+  {
+   "name": "col_step_0043",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -44,
+    0,
+    -25.333
+   ],
+   "max": [
+    -40,
+    0.8,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0044",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -28,
+    0,
+    -28
+   ],
+   "max": [
+    -27.2,
+    1.2,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0045",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -27.2,
+    0,
+    -28
+   ],
+   "max": [
+    -26.4,
+    0.96,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0046",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -26.4,
+    0,
+    -28
+   ],
+   "max": [
+    -25.6,
+    0.72,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0047",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -25.6,
+    0,
+    -28
+   ],
+   "max": [
+    -24.8,
+    0.48,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0048",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -24.8,
+    0,
+    -28
+   ],
+   "max": [
+    -24,
+    0.24,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0049",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -28
+   ],
+   "max": [
+    44,
+    1.8,
+    -27
+   ]
+  },
+  {
+   "name": "col_step_0050",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -27
+   ],
+   "max": [
+    44,
+    1.575,
+    -26
+   ]
+  },
+  {
+   "name": "col_step_0051",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -26
+   ],
+   "max": [
+    44,
+    1.35,
+    -25
+   ]
+  },
+  {
+   "name": "col_step_0052",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -25
+   ],
+   "max": [
+    44,
+    1.125,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0053",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -28
+   ],
+   "max": [
+    48,
+    1.8,
+    -27
+   ]
+  },
+  {
+   "name": "col_step_0054",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -27
+   ],
+   "max": [
+    48,
+    1.575,
+    -26
+   ]
+  },
+  {
+   "name": "col_step_0055",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -26
+   ],
+   "max": [
+    48,
+    1.35,
+    -25
+   ]
+  },
+  {
+   "name": "col_step_0056",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -25
+   ],
+   "max": [
+    48,
+    1.125,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0057",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -28
+   ],
+   "max": [
+    52,
+    1.8,
+    -27
+   ]
+  },
+  {
+   "name": "col_step_0058",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -27
+   ],
+   "max": [
+    52,
+    1.575,
+    -26
+   ]
+  },
+  {
+   "name": "col_step_0059",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -26
+   ],
+   "max": [
+    52,
+    1.35,
+    -25
+   ]
+  },
+  {
+   "name": "col_step_0060",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -25
+   ],
+   "max": [
+    52,
+    1.125,
+    -24
+   ]
+  },
+  {
+   "name": "col_step_0061",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -24
+   ],
+   "max": [
+    -44,
+    0.6,
+    -22.667
+   ]
+  },
+  {
+   "name": "col_step_0062",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -22.667
+   ],
+   "max": [
+    -44,
+    0.4,
+    -21.333
+   ]
+  },
+  {
+   "name": "col_step_0063",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -21.333
+   ],
+   "max": [
+    -44,
+    0.2,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0064",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -44,
+    0,
+    -24
+   ],
+   "max": [
+    -40,
+    0.6,
+    -22.667
+   ]
+  },
+  {
+   "name": "col_step_0065",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -44,
+    0,
+    -22.667
+   ],
+   "max": [
+    -40,
+    0.4,
+    -21.333
+   ]
+  },
+  {
+   "name": "col_step_0066",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -44,
+    0,
+    -21.333
+   ],
+   "max": [
+    -40,
+    0.2,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0067",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -28,
+    0,
+    -24
+   ],
+   "max": [
+    -27.2,
+    1.2,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0068",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -27.2,
+    0,
+    -24
+   ],
+   "max": [
+    -26.4,
+    0.96,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0069",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -26.4,
+    0,
+    -24
+   ],
+   "max": [
+    -25.6,
+    0.72,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0070",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -25.6,
+    0,
+    -24
+   ],
+   "max": [
+    -24.8,
+    0.48,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0071",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    -24.8,
+    0,
+    -24
+   ],
+   "max": [
+    -24,
+    0.24,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0072",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -24
+   ],
+   "max": [
+    44,
+    0.9,
+    -23
+   ]
+  },
+  {
+   "name": "col_step_0073",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -23
+   ],
+   "max": [
+    44,
+    0.675,
+    -22
+   ]
+  },
+  {
+   "name": "col_step_0074",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -22
+   ],
+   "max": [
+    44,
+    0.45,
+    -21
+   ]
+  },
+  {
+   "name": "col_step_0075",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -21
+   ],
+   "max": [
+    44,
+    0.225,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0076",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -24
+   ],
+   "max": [
+    48,
+    0.9,
+    -23
+   ]
+  },
+  {
+   "name": "col_step_0077",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -23
+   ],
+   "max": [
+    48,
+    0.675,
+    -22
+   ]
+  },
+  {
+   "name": "col_step_0078",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -22
+   ],
+   "max": [
+    48,
+    0.45,
+    -21
+   ]
+  },
+  {
+   "name": "col_step_0079",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -21
+   ],
+   "max": [
+    48,
+    0.225,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0080",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -24
+   ],
+   "max": [
+    52,
+    0.9,
+    -23
+   ]
+  },
+  {
+   "name": "col_step_0081",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -23
+   ],
+   "max": [
+    52,
+    0.675,
+    -22
+   ]
+  },
+  {
+   "name": "col_step_0082",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -22
+   ],
+   "max": [
+    52,
+    0.45,
+    -21
+   ]
+  },
+  {
+   "name": "col_step_0083",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -21
+   ],
+   "max": [
+    52,
+    0.225,
+    -20
+   ]
+  },
+  {
+   "name": "col_step_0084",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -16
+   ],
+   "max": [
+    20,
+    1.8,
+    -15
+   ]
+  },
+  {
+   "name": "col_step_0085",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -15
+   ],
+   "max": [
+    20,
+    1.575,
+    -14
+   ]
+  },
+  {
+   "name": "col_step_0086",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -14
+   ],
+   "max": [
+    20,
+    1.35,
+    -13
+   ]
+  },
+  {
+   "name": "col_step_0087",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -13
+   ],
+   "max": [
+    20,
+    1.125,
+    -12
+   ]
+  },
+  {
+   "name": "col_step_0088",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -16
+   ],
+   "max": [
+    24,
+    1.8,
+    -15
+   ]
+  },
+  {
+   "name": "col_step_0089",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -15
+   ],
+   "max": [
+    24,
+    1.575,
+    -14
+   ]
+  },
+  {
+   "name": "col_step_0090",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -14
+   ],
+   "max": [
+    24,
+    1.35,
+    -13
+   ]
+  },
+  {
+   "name": "col_step_0091",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -13
+   ],
+   "max": [
+    24,
+    1.125,
+    -12
+   ]
+  },
+  {
+   "name": "col_step_0092",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -12
+   ],
+   "max": [
+    20,
+    0.9,
+    -11
+   ]
+  },
+  {
+   "name": "col_step_0093",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -11
+   ],
+   "max": [
+    20,
+    0.675,
+    -10
+   ]
+  },
+  {
+   "name": "col_step_0094",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -10
+   ],
+   "max": [
+    20,
+    0.45,
+    -9
+   ]
+  },
+  {
+   "name": "col_step_0095",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -9
+   ],
+   "max": [
+    20,
+    0.225,
+    -8
+   ]
+  },
+  {
+   "name": "col_step_0096",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -12
+   ],
+   "max": [
+    24,
+    0.9,
+    -11
+   ]
+  },
+  {
+   "name": "col_step_0097",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -11
+   ],
+   "max": [
+    24,
+    0.675,
+    -10
+   ]
+  },
+  {
+   "name": "col_step_0098",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -10
+   ],
+   "max": [
+    24,
+    0.45,
+    -9
+   ]
+  },
+  {
+   "name": "col_step_0099",
+   "type": "step",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -9
+   ],
+   "max": [
+    24,
+    0.225,
+    -8
+   ]
+  },
+  {
+   "name": "col_ceiling_0100",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    -4
+   ],
+   "max": [
+    -44,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "col_ceiling_0101",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    -4
+   ],
+   "max": [
+    -40,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "col_water_0102",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    24,
+    -1,
+    -4
+   ],
+   "max": [
+    28,
+    2,
+    0
+   ]
+  },
+  {
+   "name": "col_water_0103",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    28,
+    -1,
+    -4
+   ],
+   "max": [
+    32,
+    2,
+    0
+   ]
+  },
+  {
+   "name": "col_water_0104",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    32,
+    -1,
+    -4
+   ],
+   "max": [
+    36,
+    2,
+    0
+   ]
+  },
+  {
+   "name": "col_water_0105",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    36,
+    -1,
+    -4
+   ],
+   "max": [
+    40,
+    2,
+    0
+   ]
+  },
+  {
+   "name": "col_ceiling_0106",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    0
+   ],
+   "max": [
+    -44,
+    20,
+    4
+   ]
+  },
+  {
+   "name": "col_ceiling_0107",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    0
+   ],
+   "max": [
+    -40,
+    20,
+    4
+   ]
+  },
+  {
+   "name": "col_water_0108",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    24,
+    -1,
+    0
+   ],
+   "max": [
+    28,
+    2,
+    4
+   ]
+  },
+  {
+   "name": "col_water_0109",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    28,
+    -1,
+    0
+   ],
+   "max": [
+    32,
+    2,
+    4
+   ]
+  },
+  {
+   "name": "col_water_0110",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    32,
+    -1,
+    0
+   ],
+   "max": [
+    36,
+    2,
+    4
+   ]
+  },
+  {
+   "name": "col_water_0111",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    36,
+    -1,
+    0
+   ],
+   "max": [
+    40,
+    2,
+    4
+   ]
+  },
+  {
+   "name": "col_ceiling_0112",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    4
+   ],
+   "max": [
+    -44,
+    20,
+    8
+   ]
+  },
+  {
+   "name": "col_ceiling_0113",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    4
+   ],
+   "max": [
+    -40,
+    20,
+    8
+   ]
+  },
+  {
+   "name": "col_railing_0114",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    4
+   ],
+   "max": [
+    28,
+    1.2,
+    4.2
+   ]
+  },
+  {
+   "name": "col_railing_0115",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    28,
+    0,
+    4
+   ],
+   "max": [
+    32,
+    1.2,
+    4.2
+   ]
+  },
+  {
+   "name": "col_railing_0116",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    32,
+    0,
+    4
+   ],
+   "max": [
+    36,
+    1.2,
+    4.2
+   ]
+  },
+  {
+   "name": "col_railing_0117",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    4
+   ],
+   "max": [
+    40,
+    1.2,
+    4.2
+   ]
+  },
+  {
+   "name": "col_ceiling_0118",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    8
+   ],
+   "max": [
+    -44,
+    20,
+    12
+   ]
+  },
+  {
+   "name": "col_ceiling_0119",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    8
+   ],
+   "max": [
+    -40,
+    20,
+    12
+   ]
+  },
+  {
+   "name": "col_railing_0120",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    11.8
+   ],
+   "max": [
+    28,
+    1.2,
+    12
+   ]
+  },
+  {
+   "name": "col_railing_0121",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    28,
+    0,
+    11.8
+   ],
+   "max": [
+    32,
+    1.2,
+    12
+   ]
+  },
+  {
+   "name": "col_railing_0122",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    32,
+    0,
+    11.8
+   ],
+   "max": [
+    36,
+    1.2,
+    12
+   ]
+  },
+  {
+   "name": "col_railing_0123",
+   "type": "railing",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    11.8
+   ],
+   "max": [
+    40,
+    1.2,
+    12
+   ]
+  },
+  {
+   "name": "col_ceiling_0124",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    12
+   ],
+   "max": [
+    -44,
+    20,
+    16
+   ]
+  },
+  {
+   "name": "col_ceiling_0125",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    12
+   ],
+   "max": [
+    -40,
+    20,
+    16
+   ]
+  },
+  {
+   "name": "col_water_0126",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    24,
+    -1,
+    12
+   ],
+   "max": [
+    28,
+    2,
+    16
+   ]
+  },
+  {
+   "name": "col_water_0127",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    28,
+    -1,
+    12
+   ],
+   "max": [
+    32,
+    2,
+    16
+   ]
+  },
+  {
+   "name": "col_water_0128",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    32,
+    -1,
+    12
+   ],
+   "max": [
+    36,
+    2,
+    16
+   ]
+  },
+  {
+   "name": "col_water_0129",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    36,
+    -1,
+    12
+   ],
+   "max": [
+    40,
+    2,
+    16
+   ]
+  },
+  {
+   "name": "col_ceiling_0130",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    16
+   ],
+   "max": [
+    -44,
+    20,
+    20
+   ]
+  },
+  {
+   "name": "col_ceiling_0131",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    16
+   ],
+   "max": [
+    -40,
+    20,
+    20
+   ]
+  },
+  {
+   "name": "col_water_0132",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    24,
+    -1,
+    16
+   ],
+   "max": [
+    28,
+    2,
+    20
+   ]
+  },
+  {
+   "name": "col_water_0133",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    28,
+    -1,
+    16
+   ],
+   "max": [
+    32,
+    2,
+    20
+   ]
+  },
+  {
+   "name": "col_water_0134",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    32,
+    -1,
+    16
+   ],
+   "max": [
+    36,
+    2,
+    20
+   ]
+  },
+  {
+   "name": "col_water_0135",
+   "type": "water",
+   "penetrable": false,
+   "min": [
+    36,
+    -1,
+    16
+   ],
+   "max": [
+    40,
+    2,
+    20
+   ]
+  },
+  {
+   "name": "col_ceiling_0136",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    20
+   ],
+   "max": [
+    -44,
+    20,
+    24
+   ]
+  },
+  {
+   "name": "col_ceiling_0137",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    20
+   ],
+   "max": [
+    -40,
+    20,
+    24
+   ]
+  },
+  {
+   "name": "col_ceiling_0138",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    24
+   ],
+   "max": [
+    -44,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0139",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    24
+   ],
+   "max": [
+    -40,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0140",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -40,
+    3,
+    24
+   ],
+   "max": [
+    -36,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0141",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -36,
+    3,
+    24
+   ],
+   "max": [
+    -32,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0142",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -32,
+    3,
+    24
+   ],
+   "max": [
+    -28,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0143",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -28,
+    3,
+    24
+   ],
+   "max": [
+    -24,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0144",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -24,
+    3,
+    24
+   ],
+   "max": [
+    -20,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0145",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -20,
+    3,
+    24
+   ],
+   "max": [
+    -16,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0146",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -16,
+    3,
+    24
+   ],
+   "max": [
+    -12,
+    20,
+    28
+   ]
+  },
+  {
+   "name": "col_ceiling_0147",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    28
+   ],
+   "max": [
+    -44,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0148",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    28
+   ],
+   "max": [
+    -40,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0149",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -40,
+    3,
+    28
+   ],
+   "max": [
+    -36,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0150",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -36,
+    3,
+    28
+   ],
+   "max": [
+    -32,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0151",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -32,
+    3,
+    28
+   ],
+   "max": [
+    -28,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0152",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -28,
+    3,
+    28
+   ],
+   "max": [
+    -24,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0153",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -24,
+    3,
+    28
+   ],
+   "max": [
+    -20,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0154",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -20,
+    3,
+    28
+   ],
+   "max": [
+    -16,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0155",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -16,
+    3,
+    28
+   ],
+   "max": [
+    -12,
+    20,
+    32
+   ]
+  },
+  {
+   "name": "col_ceiling_0156",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    32
+   ],
+   "max": [
+    -44,
+    20,
+    36
+   ]
+  },
+  {
+   "name": "col_ceiling_0157",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    32
+   ],
+   "max": [
+    -40,
+    20,
+    36
+   ]
+  },
+  {
+   "name": "col_ceiling_0158",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    36
+   ],
+   "max": [
+    -44,
+    20,
+    40
+   ]
+  },
+  {
+   "name": "col_ceiling_0159",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    36
+   ],
+   "max": [
+    -40,
+    20,
+    40
+   ]
+  },
+  {
+   "name": "col_ceiling_0160",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -48,
+    3.2,
+    40
+   ],
+   "max": [
+    -44,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_ceiling_0161",
+   "type": "ceiling",
+   "penetrable": false,
+   "min": [
+    -44,
+    3.2,
+    40
+   ],
+   "max": [
+    -40,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_floor_0162",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    -56,
+    0,
+    -52
+   ],
+   "max": [
+    -28,
+    1.2,
+    -28
+   ]
+  },
+  {
+   "name": "col_floor_0163",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    -52
+   ],
+   "max": [
+    12,
+    1.2,
+    -40
+   ]
+  },
+  {
+   "name": "col_floor_0164",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    -52
+   ],
+   "max": [
+    56,
+    1.8,
+    -28
+   ]
+  },
+  {
+   "name": "col_floor_0165",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    -28,
+    0,
+    -48
+   ],
+   "max": [
+    -12,
+    1.2,
+    -40
+   ]
+  },
+  {
+   "name": "col_floor_0166",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    12,
+    0,
+    -48
+   ],
+   "max": [
+    20,
+    1.2,
+    -40
+   ]
+  },
+  {
+   "name": "col_floor_0167",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    -32,
+    0,
+    -28
+   ],
+   "max": [
+    -28,
+    1.2,
+    -20
+   ]
+  },
+  {
+   "name": "col_floor_0168",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -28
+   ],
+   "max": [
+    28,
+    1.8,
+    -24
+   ]
+  },
+  {
+   "name": "col_floor_0169",
+   "type": "floor",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -24
+   ],
+   "max": [
+    24,
+    1.8,
+    -16
+   ]
+  },
+  {
+   "name": "col_stall_0170",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -51.65,
+    1.2,
+    -52
+   ],
+   "max": [
+    -48.35,
+    2.6,
+    -51.02
+   ],
+   "parts": [
+    [
+     -49.269,
+     1.2,
+     -51.699,
+     -49.01,
+     1.579,
+     -51.4
+    ],
+    [
+     -48.829,
+     1.2,
+     -51.331,
+     -48.57,
+     1.579,
+     -51.03
+    ],
+    [
+     -51.499,
+     1.2,
+     -51.945,
+     -50.2,
+     2.039,
+     -51.394
+    ],
+    [
+     -51.499,
+     2.039,
+     -51.921,
+     -50.2,
+     2.46,
+     -51.42
+    ],
+    [
+     -49.949,
+     1.2,
+     -51.921,
+     -49.349,
+     1.601,
+     -51.321
+    ],
+    [
+     -49.907,
+     1.601,
+     -51.891,
+     -49.393,
+     2.151,
+     -51.351
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0171",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -39.65,
+    1.2,
+    -52
+   ],
+   "max": [
+    -36.35,
+    2.2,
+    -51
+   ],
+   "parts": [
+    [
+     -38,
+     1.2,
+     -51.95,
+     -37.099,
+     2,
+     -51.45
+    ],
+    [
+     -36.88,
+     1.2,
+     -51.699,
+     -36.621,
+     1.579,
+     -51
+    ],
+    [
+     -39.5,
+     1.85,
+     -51.831,
+     -38.301,
+     1.95,
+     -51.47
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0172",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -35.65,
+    1.2,
+    -52
+   ],
+   "max": [
+    -32.35,
+    2.6,
+    -51.4
+   ],
+   "parts": [
+    [
+     -35.3,
+     1.2,
+     -51.941,
+     -33.5,
+     2.039,
+     -51.42
+    ],
+    [
+     -35.3,
+     2.039,
+     -51.921,
+     -33.5,
+     2.54,
+     -51.44
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0173",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -31.219,
+    1.2,
+    -52
+   ],
+   "max": [
+    -28.381,
+    2.5,
+    -51.2
+   ],
+   "parts": [
+    [
+     -31.091,
+     1.2,
+     -51.941,
+     -29.887,
+     2.099,
+     -51.46
+    ],
+    [
+     -29.61,
+     1.2,
+     -51.53,
+     -28.528,
+     1.459,
+     -51.229
+    ],
+    [
+     -30.917,
+     2.139,
+     -51.881,
+     -30.574,
+     2.5,
+     -51.52
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0174",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -11.65,
+    1.2,
+    -52
+   ],
+   "max": [
+    -8.35,
+    2.4,
+    -51.1
+   ],
+   "parts": [
+    [
+     -9.749,
+     1.224,
+     -51.925,
+     -8.95,
+     2.35,
+     -51.474
+    ],
+    [
+     -8.781,
+     1.2,
+     -51.45,
+     -8.519,
+     1.579,
+     -51.149
+    ],
+    [
+     -11.75,
+     1.2,
+     -51.331,
+     -11.05,
+     1.459,
+     -51.07
+    ],
+    [
+     -10.06,
+     1.214,
+     -51.719,
+     -9.94,
+     1.786,
+     -51.119
+    ],
+    [
+     -11.399,
+     1.2,
+     -51.901,
+     -10,
+     1.9,
+     -51.4
+    ],
+    [
+     -10.16,
+     1.639,
+     -51.697,
+     -9.841,
+     2.119,
+     -51.406
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0175",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -7.219,
+    1.2,
+    -52
+   ],
+   "max": [
+    -4.381,
+    2,
+    -51.3
+   ],
+   "parts": [
+    [
+     -7.091,
+     1.2,
+     -51.925,
+     -5.197,
+     1.8,
+     -51.375
+    ],
+    [
+     -7.039,
+     1.8,
+     -51.851,
+     -5.267,
+     1.92,
+     -51.45
+    ],
+    [
+     -4.751,
+     1.2,
+     -51.65,
+     -4.528,
+     1.459,
+     -51.351
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0176",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    4.35,
+    1.2,
+    -52
+   ],
+   "max": [
+    7.65,
+    2.6,
+    -51.02
+   ],
+   "parts": [
+    [
+     6.869,
+     1.2,
+     -51.351,
+     7.13,
+     1.459,
+     -51.05
+    ],
+    [
+     7.27,
+     1.2,
+     -51.6,
+     7.529,
+     1.459,
+     -51.301
+    ],
+    [
+     4.5,
+     1.2,
+     -51.941,
+     6.399,
+     2.039,
+     -51.42
+    ],
+    [
+     4.5,
+     2.039,
+     -51.921,
+     6.399,
+     2.42,
+     -51.44
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0177",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    8.781,
+    1.2,
+    -52
+   ],
+   "max": [
+    11.619,
+    2.2,
+    -51.08
+   ],
+   "parts": [
+    [
+     8.91,
+     1.2,
+     -51.954,
+     10.63,
+     2,
+     -51.404
+    ],
+    [
+     10.949,
+     1.2,
+     -51.65,
+     11.172,
+     1.459,
+     -51.351
+    ],
+    [
+     11.292,
+     1.2,
+     -51.48,
+     11.73,
+     1.579,
+     -51.1
+    ],
+    [
+     9.94,
+     1.214,
+     -51.719,
+     10.06,
+     1.786,
+     -51.119
+    ],
+    [
+     9.841,
+     1.999,
+     -51.697,
+     10.16,
+     2.119,
+     -51.49
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0178",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -56,
+    1.2,
+    -51.65
+   ],
+   "max": [
+    -55.1,
+    2.4,
+    -48.35
+   ],
+   "parts": [
+    [
+     -55.926,
+     1.224,
+     -51.05,
+     -55.475,
+     2.35,
+     -50.251
+    ],
+    [
+     -55.449,
+     1.2,
+     -51.48,
+     -55.15,
+     1.579,
+     -51.219
+    ],
+    [
+     -55.9,
+     1.2,
+     -49.999,
+     -55.399,
+     1.9,
+     -48.601
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0179",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -27.219,
+    1.2,
+    -48
+   ],
+   "max": [
+    -24.381,
+    2.6,
+    -47.02
+   ],
+   "parts": [
+    [
+     -25.172,
+     1.2,
+     -47.7,
+     -24.949,
+     1.579,
+     -47.401
+    ],
+    [
+     -24.793,
+     1.2,
+     -47.329,
+     -24.57,
+     1.579,
+     -47.03
+    ],
+    [
+     -27.091,
+     1.2,
+     -47.945,
+     -25.973,
+     2.039,
+     -47.395
+    ],
+    [
+     -27.091,
+     2.039,
+     -47.921,
+     -25.973,
+     2.46,
+     -47.421
+    ],
+    [
+     -25.758,
+     1.2,
+     -47.921,
+     -25.242,
+     1.601,
+     -47.319
+    ],
+    [
+     -25.72,
+     1.601,
+     -47.889,
+     -25.277,
+     2.151,
+     -47.351
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0180",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -28.98,
+    1.2,
+    -51.219
+   ],
+   "max": [
+    -28,
+    2.6,
+    -48.381
+   ],
+   "parts": [
+    [
+     -28.6,
+     1.2,
+     -49.172,
+     -28.301,
+     1.579,
+     -48.949
+    ],
+    [
+     -28.97,
+     1.2,
+     -48.794,
+     -28.669,
+     1.579,
+     -48.571
+    ],
+    [
+     -28.605,
+     1.2,
+     -51.09,
+     -28.055,
+     2.039,
+     -49.972
+    ],
+    [
+     -28.58,
+     2.039,
+     -51.09,
+     -28.079,
+     2.46,
+     -49.972
+    ],
+    [
+     -28.679,
+     1.2,
+     -49.756,
+     -28.079,
+     1.601,
+     -49.24
+    ],
+    [
+     -28.649,
+     1.601,
+     -49.72,
+     -28.109,
+     2.151,
+     -49.278
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0181",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.219,
+    1.2,
+    -48
+   ],
+   "max": [
+    -20.381,
+    2.2,
+    -47
+   ],
+   "parts": [
+    [
+     -21.8,
+     1.2,
+     -47.951,
+     -21.027,
+     2,
+     -47.451
+    ],
+    [
+     -20.837,
+     1.2,
+     -47.7,
+     -20.614,
+     1.579,
+     -47
+    ],
+    [
+     -23.089,
+     1.85,
+     -47.829,
+     -22.059,
+     1.95,
+     -47.471
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0182",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -15.65,
+    1.2,
+    -48
+   ],
+   "max": [
+    -12.35,
+    3.15,
+    -47.25
+   ],
+   "parts": [
+    [
+     -15.65,
+     1.2,
+     -48.001,
+     -12.35,
+     3.6,
+     -47.961
+    ],
+    [
+     -13.181,
+     1.2,
+     -47.6,
+     -12.519,
+     1.459,
+     -47.299
+    ],
+    [
+     -15.05,
+     1.2,
+     -47.931,
+     -14.149,
+     2.099,
+     -47.431
+    ],
+    [
+     -14.901,
+     2.099,
+     -47.879,
+     -14.301,
+     2.4,
+     -47.481
+    ],
+    [
+     -14.05,
+     1.2,
+     -47.925,
+     -13.45,
+     2.099,
+     -47.475
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0183",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -12,
+    1.2,
+    -51.65
+   ],
+   "max": [
+    -11.05,
+    2.5,
+    -48.35
+   ],
+   "parts": [
+    [
+     -11.75,
+     1.2,
+     -51.331,
+     -11.05,
+     1.459,
+     -51.07
+    ],
+    [
+     -11.939,
+     1.2,
+     -50.5,
+     -11.461,
+     2.099,
+     -48.501
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0184",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    12.35,
+    1.2,
+    -48
+   ],
+   "max": [
+    15.65,
+    2.3,
+    -47.35
+   ],
+   "parts": [
+    [
+     12.601,
+     1.2,
+     -47.941,
+     14.199,
+     2,
+     -47.421
+    ],
+    [
+     14.669,
+     1.2,
+     -47.7,
+     15.431,
+     1.459,
+     -47.401
+    ],
+    [
+     12.698,
+     2,
+     -47.839,
+     13.803,
+     2.181,
+     -47.52
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0185",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    11.25,
+    1.2,
+    -51.65
+   ],
+   "max": [
+    12,
+    2.15,
+    -48.35
+   ],
+   "parts": [
+    [
+     10.949,
+     1.2,
+     -51.65,
+     11.172,
+     1.459,
+     -51.351
+    ],
+    [
+     11.292,
+     1.2,
+     -51.48,
+     11.73,
+     1.579,
+     -51.1
+    ],
+    [
+     11.429,
+     1.2,
+     -50.48,
+     11.73,
+     1.579,
+     -50.221
+    ],
+    [
+     11.429,
+     1.2,
+     -49.88,
+     11.73,
+     1.579,
+     -49.621
+    ],
+    [
+     11.429,
+     1.2,
+     -48.88,
+     11.73,
+     1.579,
+     -48.62
+    ],
+    [
+     11.305,
+     1.734,
+     -51.225,
+     11.856,
+     1.764,
+     -48.876
+    ],
+    [
+     11.409,
+     1.83,
+     -51.012,
+     11.75,
+     2,
+     -50.689
+    ],
+    [
+     11.409,
+     1.83,
+     -49.412,
+     11.75,
+     2,
+     -49.089
+    ],
+    [
+     11.674,
+     1.2,
+     -48.624,
+     11.925,
+     1.9,
+     -48.375
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0186",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    24,
+    1.8,
+    -51.65
+   ],
+   "max": [
+    24.9,
+    3,
+    -48.35
+   ],
+   "parts": [
+    [
+     24.076,
+     1.824,
+     -51.05,
+     24.524,
+     2.95,
+     -50.251
+    ],
+    [
+     24.55,
+     1.8,
+     -51.48,
+     24.851,
+     2.181,
+     -51.219
+    ],
+    [
+     24.1,
+     1.8,
+     -49.999,
+     24.6,
+     2.5,
+     -48.601
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0187",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -56,
+    1.2,
+    -47.65
+   ],
+   "max": [
+    -55.08,
+    3.5,
+    -44.35
+   ],
+   "parts": [
+    [
+     -55.999,
+     1.2,
+     -47.65,
+     -55.959,
+     3.6,
+     -44.35
+    ],
+    [
+     -55.39,
+     1.44,
+     -47.55,
+     -55.111,
+     1.499,
+     -44.449
+    ],
+    [
+     -55.35,
+     1.2,
+     -47.5,
+     -55.15,
+     1.44,
+     -44.499
+    ],
+    [
+     -55.641,
+     1.74,
+     -47.55,
+     -55.36,
+     1.8,
+     -44.449
+    ],
+    [
+     -55.601,
+     1.2,
+     -47.5,
+     -55.399,
+     1.74,
+     -44.499
+    ],
+    [
+     -55.89,
+     2.039,
+     -47.55,
+     -55.611,
+     2.099,
+     -44.449
+    ],
+    [
+     -55.85,
+     1.2,
+     -47.5,
+     -55.651,
+     2.039,
+     -44.499
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0188",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    55.1,
+    1.8,
+    -47.65
+   ],
+   "max": [
+    56,
+    4,
+    -44.35
+   ],
+   "parts": [
+    [
+     55.959,
+     1.8,
+     -47.65,
+     55.999,
+     4.2,
+     -44.35
+    ],
+    [
+     55.561,
+     1.8,
+     -47.55,
+     55.959,
+     3.951,
+     -47.51
+    ],
+    [
+     55.561,
+     1.8,
+     -44.489,
+     55.959,
+     3.951,
+     -44.449
+    ],
+    [
+     55.561,
+     2.235,
+     -47.55,
+     55.959,
+     2.265,
+     -44.449
+    ],
+    [
+     55.561,
+     2.635,
+     -47.55,
+     55.959,
+     2.665,
+     -44.449
+    ],
+    [
+     55.561,
+     3.036,
+     -47.55,
+     55.959,
+     3.066,
+     -44.449
+    ],
+    [
+     55.561,
+     3.434,
+     -47.55,
+     55.959,
+     3.464,
+     -44.449
+    ],
+    [
+     55.561,
+     3.835,
+     -47.55,
+     55.959,
+     3.865,
+     -44.449
+    ],
+    [
+     55.17,
+     1.8,
+     -47.361,
+     55.469,
+     2.099,
+     -46.04
+    ],
+    [
+     55.144,
+     1.8,
+     -45.476,
+     55.495,
+     2.241,
+     -44.525
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0189",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    55.4,
+    1.8,
+    -43.65
+   ],
+   "max": [
+    56,
+    3.65,
+    -40.35
+   ],
+   "parts": [
+    [
+     55.959,
+     1.8,
+     -43.65,
+     55.999,
+     4.2,
+     -40.35
+    ],
+    [
+     55.409,
+     1.87,
+     -43.479,
+     55.89,
+     2.33,
+     -42.572
+    ],
+    [
+     55.71,
+     1.8,
+     -43.501,
+     55.959,
+     3.699,
+     -43.461
+    ],
+    [
+     55.71,
+     1.8,
+     -40.539,
+     55.959,
+     3.699,
+     -40.5
+    ],
+    [
+     55.71,
+     3.185,
+     -43.501,
+     55.959,
+     3.215,
+     -40.5
+    ],
+    [
+     55.71,
+     3.586,
+     -43.501,
+     55.959,
+     3.616,
+     -40.5
+    ],
+    [
+     55.551,
+     1.91,
+     -42.15,
+     55.95,
+     2.29,
+     -41.55
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0190",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.619,
+    1.2,
+    -40.85
+   ],
+   "max": [
+    -20.781,
+    3.3,
+    -40
+   ],
+   "parts": [
+    [
+     -20.901,
+     1.2,
+     -40.34,
+     -20.867,
+     3.301,
+     -40.039
+    ],
+    [
+     -23.534,
+     1.2,
+     -40.34,
+     -23.498,
+     3.301,
+     -40.039
+    ],
+    [
+     -23.534,
+     2.135,
+     -40.34,
+     -20.867,
+     2.165,
+     -40.039
+    ],
+    [
+     -23.534,
+     2.486,
+     -40.34,
+     -20.867,
+     2.516,
+     -40.039
+    ],
+    [
+     -23.534,
+     2.835,
+     -40.34,
+     -20.867,
+     2.864,
+     -40.039
+    ],
+    [
+     -23.534,
+     3.185,
+     -40.34,
+     -20.867,
+     3.215,
+     -40.039
+    ],
+    [
+     -23.318,
+     1.2,
+     -40.751,
+     -21.082,
+     2.039,
+     -40.35
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0191",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -3.65,
+    1.2,
+    -40.66
+   ],
+   "max": [
+    -0.35,
+    3,
+    -40
+   ],
+   "parts": [
+    [
+     -3.651,
+     1.2,
+     -40.039,
+     -0.351,
+     3.6,
+     -39.999
+    ],
+    [
+     -3.201,
+     1.21,
+     -40.625,
+     -2.15,
+     2.191,
+     -40.075
+    ],
+    [
+     -1,
+     1.2,
+     -40.651,
+     -0.401,
+     3,
+     -40.049
+    ],
+    [
+     -3.171,
+     2.35,
+     -40.33,
+     -2.17,
+     2.95,
+     -40.27
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0192",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    24,
+    1.8,
+    -39.65
+   ],
+   "max": [
+    24.75,
+    3,
+    -36.35
+   ],
+   "parts": [
+    [
+     24.01,
+     1.8,
+     -38.6,
+     24.03,
+     2.801,
+     -37.401
+    ],
+    [
+     24.249,
+     1.8,
+     -36.791,
+     24.65,
+     2.251,
+     -36.41
+    ],
+    [
+     24.157,
+     2.211,
+     -36.9,
+     24.743,
+     2.99,
+     -36.33
+    ],
+    [
+     24.249,
+     1.8,
+     -39.591,
+     24.65,
+     2.251,
+     -39.21
+    ],
+    [
+     24.157,
+     2.211,
+     -39.7,
+     24.743,
+     2.99,
+     -39.13
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0193",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    55.25,
+    1.8,
+    -39.219
+   ],
+   "max": [
+    56,
+    3,
+    -36.381
+   ],
+   "parts": [
+    [
+     55.35,
+     1.8,
+     -39.168,
+     55.75,
+     2.251,
+     -38.839
+    ],
+    [
+     55.258,
+     2.211,
+     -39.236,
+     55.842,
+     2.99,
+     -38.746
+    ],
+    [
+     55.35,
+     1.8,
+     -36.759,
+     55.75,
+     2.251,
+     -36.432
+    ],
+    [
+     55.258,
+     2.211,
+     -36.829,
+     55.842,
+     2.99,
+     -36.338
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0194",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -56,
+    1.2,
+    -35.619
+   ],
+   "max": [
+    -55.25,
+    3.1,
+    -32.781
+   ],
+   "parts": [
+    [
+     -55.975,
+     2.099,
+     -34.631,
+     -55.946,
+     3.1,
+     -33.082
+    ],
+    [
+     -55.651,
+     1.2,
+     -35.344,
+     -55.35,
+     1.579,
+     -35.121
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0195",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.219,
+    0,
+    -32
+   ],
+   "max": [
+    -20.381,
+    0.7,
+    -31.2
+   ],
+   "parts": [
+    [
+     -22.368,
+     0.011,
+     -31.91,
+     -21.619,
+     0.63,
+     -31.589
+    ],
+    [
+     -21.525,
+     0.001,
+     -31.649,
+     -21.302,
+     0.24,
+     -31.35
+    ],
+    [
+     -20.664,
+     0.001,
+     -31.649,
+     -20.441,
+     0.24,
+     -31.35
+    ],
+    [
+     -23.125,
+     0.001,
+     -31.9,
+     -22.454,
+     0.62,
+     -31.5
+    ],
+    [
+     -21.284,
+     0.405,
+     -31.801,
+     -20.682,
+     0.435,
+     -31.3
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0196",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -19.219,
+    0,
+    -32
+   ],
+   "max": [
+    -16.381,
+    0.95,
+    -31.25
+   ],
+   "parts": [
+    [
+     -19.074,
+     0.001,
+     -31.731,
+     -18.848,
+     0.379,
+     -31.43
+    ],
+    [
+     -18.213,
+     0.001,
+     -31.731,
+     -17.99,
+     0.379,
+     -31.43
+    ],
+    [
+     -17.697,
+     0.001,
+     -31.731,
+     -17.473,
+     0.379,
+     -31.43
+    ],
+    [
+     -16.838,
+     0.001,
+     -31.731,
+     -16.612,
+     0.379,
+     -31.43
+    ],
+    [
+     -18.854,
+     0.535,
+     -31.855,
+     -16.832,
+     0.565,
+     -31.304
+    ],
+    [
+     -18.669,
+     0.63,
+     -31.751,
+     -18.392,
+     0.8,
+     -31.41
+    ],
+    [
+     -17.294,
+     0.63,
+     -31.751,
+     -17.015,
+     0.8,
+     -31.41
+    ],
+    [
+     -16.618,
+     0.001,
+     -31.924,
+     -16.403,
+     0.7,
+     -31.675
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0197",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -15.65,
+    0,
+    -32
+   ],
+   "max": [
+    -12.35,
+    1.4,
+    -31.02
+   ],
+   "parts": [
+    [
+     -13.129,
+     0.001,
+     -31.35,
+     -12.87,
+     0.26,
+     -31.049
+    ],
+    [
+     -12.73,
+     0.001,
+     -31.599,
+     -12.469,
+     0.26,
+     -31.3
+    ],
+    [
+     -15.5,
+     0.001,
+     -31.94,
+     -13.599,
+     0.84,
+     -31.42
+    ],
+    [
+     -15.5,
+     0.84,
+     -31.92,
+     -13.599,
+     1.22,
+     -31.44
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0198",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    24,
+    1.8,
+    -35.65
+   ],
+   "max": [
+    25.03,
+    3.35,
+    -32.35
+   ],
+   "parts": [
+    [
+     24.351,
+     1.8,
+     -35.33,
+     25.05,
+     2.181,
+     -35.071
+    ],
+    [
+     24.06,
+     1.8,
+     -34.2,
+     24.58,
+     2.639,
+     -32.6
+    ],
+    [
+     24.08,
+     2.639,
+     -34.2,
+     24.56,
+     3.341,
+     -32.6
+    ],
+    [
+     24.1,
+     1.8,
+     -34.838,
+     24.6,
+     2.35,
+     -34.362
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0199",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    55.02,
+    1.8,
+    -35.65
+   ],
+   "max": [
+    56,
+    3.2,
+    -32.35
+   ],
+   "parts": [
+    [
+     55.399,
+     1.8,
+     -33.269,
+     55.7,
+     2.181,
+     -33.01
+    ],
+    [
+     55.031,
+     1.8,
+     -32.829,
+     55.33,
+     2.181,
+     -32.57
+    ],
+    [
+     55.395,
+     1.8,
+     -35.499,
+     55.946,
+     2.639,
+     -34.2
+    ],
+    [
+     55.419,
+     2.639,
+     -35.499,
+     55.92,
+     3.06,
+     -34.2
+    ],
+    [
+     55.32,
+     1.8,
+     -33.951,
+     55.92,
+     2.201,
+     -33.349
+    ],
+    [
+     55.35,
+     2.201,
+     -33.907,
+     55.89,
+     2.751,
+     -33.393
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0200",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -56,
+    1.2,
+    -31.619
+   ],
+   "max": [
+    -55.02,
+    2.6,
+    -28.781
+   ],
+   "parts": [
+    [
+     -55.94,
+     1.2,
+     -30.543,
+     -55.419,
+     2.039,
+     -28.909
+    ],
+    [
+     -55.92,
+     2.039,
+     -30.543,
+     -55.439,
+     2.42,
+     -28.909
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0201",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    16.35,
+    1.8,
+    -28
+   ],
+   "max": [
+    19.65,
+    3.2,
+    -27.02
+   ],
+   "parts": [
+    [
+     18.731,
+     1.8,
+     -27.699,
+     18.99,
+     2.181,
+     -27.4
+    ],
+    [
+     19.169,
+     1.8,
+     -27.331,
+     19.43,
+     2.181,
+     -27.03
+    ],
+    [
+     16.501,
+     1.8,
+     -27.945,
+     17.8,
+     2.639,
+     -27.394
+    ],
+    [
+     16.501,
+     2.639,
+     -27.921,
+     17.8,
+     3.06,
+     -27.42
+    ],
+    [
+     18.049,
+     1.8,
+     -27.921,
+     18.649,
+     2.201,
+     -27.321
+    ],
+    [
+     18.093,
+     2.201,
+     -27.891,
+     18.607,
+     2.751,
+     -27.351
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0202",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    55.4,
+    1.8,
+    -31.65
+   ],
+   "max": [
+    56,
+    3.2,
+    -28.35
+   ],
+   "parts": [
+    [
+     55.419,
+     1.8,
+     -31.3,
+     55.94,
+     2.639,
+     -29.501
+    ],
+    [
+     55.439,
+     2.639,
+     -31.3,
+     55.92,
+     3.139,
+     -29.501
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0203",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -55.619,
+    1.2,
+    -28.8
+   ],
+   "max": [
+    -52.781,
+    2.5,
+    -28
+   ],
+   "parts": [
+    [
+     -54.114,
+     1.2,
+     -28.54,
+     -52.91,
+     2.099,
+     -28.06
+    ],
+    [
+     -55.473,
+     1.2,
+     -28.77,
+     -54.389,
+     1.459,
+     -28.471
+    ],
+    [
+     -53.427,
+     2.139,
+     -28.481,
+     -53.082,
+     2.5,
+     -28.12
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0204",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -51.619,
+    1.2,
+    -28.9
+   ],
+   "max": [
+    -48.781,
+    2.4,
+    -28
+   ],
+   "parts": [
+    [
+     -51.103,
+     1.224,
+     -28.524,
+     -50.415,
+     2.35,
+     -28.074
+    ],
+    [
+     -51.474,
+     1.2,
+     -28.849,
+     -51.248,
+     1.579,
+     -28.55
+    ],
+    [
+     -50.2,
+     1.2,
+     -28.6,
+     -48.996,
+     1.9,
+     -28.1
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0205",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -35.619,
+    1.2,
+    -28.95
+   ],
+   "max": [
+    -32.781,
+    2.5,
+    -28
+   ],
+   "parts": [
+    [
+     -34.63,
+     1.2,
+     -28.54,
+     -32.91,
+     2.099,
+     -28.06
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0206",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    7.08,
+    0,
+    -27.219
+   ],
+   "max": [
+    8,
+    1,
+    -24.381
+   ],
+   "parts": [
+    [
+     7.405,
+     0.001,
+     -27.09,
+     7.955,
+     0.8,
+     -25.37
+    ],
+    [
+     7.35,
+     0.001,
+     -25.051,
+     7.651,
+     0.26,
+     -24.828
+    ],
+    [
+     7.101,
+     0.001,
+     -24.708,
+     7.399,
+     0.26,
+     -24.485
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0207",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    28.35,
+    1.8,
+    -28.9
+   ],
+   "max": [
+    31.65,
+    3,
+    -28
+   ],
+   "parts": [
+    [
+     28.95,
+     1.824,
+     -28.524,
+     29.749,
+     2.95,
+     -28.074
+    ],
+    [
+     28.52,
+     1.8,
+     -28.849,
+     28.781,
+     2.181,
+     -28.55
+    ],
+    [
+     30,
+     1.8,
+     -28.6,
+     31.399,
+     2.5,
+     -28.1
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0208",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    27.02,
+    1.8,
+    -27.65
+   ],
+   "max": [
+    28,
+    3.2,
+    -24.35
+   ],
+   "parts": [
+    [
+     27.4,
+     1.8,
+     -25.27,
+     27.701,
+     2.181,
+     -25.011
+    ],
+    [
+     27.029,
+     1.8,
+     -24.83,
+     27.33,
+     2.181,
+     -24.571
+    ],
+    [
+     27.396,
+     1.8,
+     -27.5,
+     27.946,
+     2.639,
+     -26.201
+    ],
+    [
+     27.42,
+     2.639,
+     -27.5,
+     27.92,
+     3.06,
+     -26.201
+    ],
+    [
+     27.32,
+     1.8,
+     -25.95,
+     27.92,
+     2.201,
+     -25.35
+    ],
+    [
+     27.35,
+     2.201,
+     -25.906,
+     27.89,
+     2.751,
+     -25.394
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0209",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    36.35,
+    1.8,
+    -28.98
+   ],
+   "max": [
+    39.65,
+    3.2,
+    -28
+   ],
+   "parts": [
+    [
+     37.009,
+     1.8,
+     -28.6,
+     37.27,
+     2.181,
+     -28.299
+    ],
+    [
+     36.571,
+     1.8,
+     -28.971,
+     36.83,
+     2.181,
+     -28.67
+    ],
+    [
+     38.199,
+     1.8,
+     -28.604,
+     39.5,
+     2.639,
+     -28.054
+    ],
+    [
+     38.199,
+     2.639,
+     -28.58,
+     39.5,
+     3.06,
+     -28.08
+    ],
+    [
+     37.35,
+     1.8,
+     -28.68,
+     37.95,
+     2.201,
+     -28.08
+    ],
+    [
+     37.394,
+     2.201,
+     -28.65,
+     37.906,
+     2.751,
+     -28.11
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0210",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    52.35,
+    1.8,
+    -29
+   ],
+   "max": [
+    55.65,
+    2.8,
+    -28
+   ],
+   "parts": [
+    [
+     53.1,
+     1.8,
+     -28.55,
+     54,
+     2.599,
+     -28.05
+    ],
+    [
+     52.619,
+     1.8,
+     -29.001,
+     52.881,
+     2.181,
+     -28.299
+    ],
+    [
+     54.299,
+     2.45,
+     -28.53,
+     55.499,
+     2.55,
+     -28.17
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0211",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    7.08,
+    0,
+    -23.65
+   ],
+   "max": [
+    8,
+    1,
+    -20.35
+   ],
+   "parts": [
+    [
+     7.405,
+     0.001,
+     -23.5,
+     7.955,
+     0.8,
+     -21.5
+    ],
+    [
+     7.35,
+     0.001,
+     -21.129,
+     7.651,
+     0.26,
+     -20.87
+    ],
+    [
+     7.101,
+     0.001,
+     -20.73,
+     7.399,
+     0.26,
+     -20.469
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0212",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    16,
+    1.8,
+    -23.65
+   ],
+   "max": [
+    16.75,
+    3.75,
+    -20.35
+   ],
+   "parts": [
+    [
+     16.001,
+     1.8,
+     -23.65,
+     16.041,
+     4.2,
+     -20.35
+    ],
+    [
+     16.399,
+     1.8,
+     -23.481,
+     16.7,
+     2.059,
+     -22.821
+    ],
+    [
+     15.746,
+     3.735,
+     -21.007,
+     16.329,
+     4.483,
+     -20.392
+    ],
+    [
+     16.07,
+     1.8,
+     -21.85,
+     16.571,
+     2.701,
+     -20.95
+    ],
+    [
+     16.12,
+     2.701,
+     -21.701,
+     16.521,
+     3,
+     -21.099
+    ],
+    [
+     16.074,
+     1.8,
+     -22.55,
+     16.525,
+     2.701,
+     -21.95
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0213",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    24.381,
+    1.8,
+    -24.95
+   ],
+   "max": [
+    27.219,
+    3.1,
+    -24
+   ],
+   "parts": [
+    [
+     27.029,
+     1.8,
+     -24.83,
+     27.33,
+     2.181,
+     -24.571
+    ],
+    [
+     25.369,
+     1.8,
+     -24.541,
+     27.091,
+     2.701,
+     -24.06
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0214",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -19.65
+   ],
+   "max": [
+    -47.25,
+    0.95,
+    -16.35
+   ],
+   "parts": [
+    [
+     -47.731,
+     0.001,
+     -16.781,
+     -47.43,
+     0.379,
+     -16.519
+    ],
+    [
+     -47.731,
+     0.001,
+     -17.779,
+     -47.43,
+     0.379,
+     -17.52
+    ],
+    [
+     -47.731,
+     0.001,
+     -18.381,
+     -47.43,
+     0.379,
+     -18.12
+    ],
+    [
+     -47.731,
+     0.001,
+     -19.379,
+     -47.43,
+     0.379,
+     -19.12
+    ],
+    [
+     -47.855,
+     0.535,
+     -19.124,
+     -47.304,
+     0.565,
+     -16.775
+    ],
+    [
+     -47.751,
+     0.63,
+     -17.313,
+     -47.41,
+     0.8,
+     -16.988
+    ],
+    [
+     -47.751,
+     0.63,
+     -18.911,
+     -47.41,
+     0.8,
+     -18.588
+    ],
+    [
+     -47.924,
+     0.001,
+     -19.624,
+     -47.675,
+     0.7,
+     -19.375
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0215",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    16,
+    1.8,
+    -19.619
+   ],
+   "max": [
+    16.98,
+    3.2,
+    -16.781
+   ],
+   "parts": [
+    [
+     16.3,
+     1.8,
+     -19.05,
+     16.601,
+     2.181,
+     -18.827
+    ],
+    [
+     16.67,
+     1.8,
+     -19.429,
+     16.969,
+     2.181,
+     -19.206
+    ],
+    [
+     16.054,
+     1.8,
+     -18.028,
+     16.604,
+     2.639,
+     -16.91
+    ],
+    [
+     16.08,
+     2.639,
+     -18.028,
+     16.581,
+     3.06,
+     -16.91
+    ],
+    [
+     16.08,
+     1.8,
+     -18.759,
+     16.68,
+     2.201,
+     -18.243
+    ],
+    [
+     16.11,
+     2.201,
+     -18.722,
+     16.65,
+     2.751,
+     -18.281
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0216",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    23.08,
+    1.8,
+    -19.65
+   ],
+   "max": [
+    24,
+    4.1,
+    -16.35
+   ],
+   "parts": [
+    [
+     23.96,
+     1.8,
+     -19.65,
+     24,
+     4.2,
+     -16.35
+    ],
+    [
+     23.109,
+     2.039,
+     -19.551,
+     23.39,
+     2.099,
+     -16.45
+    ],
+    [
+     23.149,
+     1.8,
+     -19.501,
+     23.35,
+     2.039,
+     -16.5
+    ],
+    [
+     23.36,
+     2.34,
+     -19.551,
+     23.639,
+     2.4,
+     -16.45
+    ],
+    [
+     23.4,
+     1.8,
+     -19.501,
+     23.599,
+     2.34,
+     -16.5
+    ],
+    [
+     23.609,
+     2.639,
+     -19.551,
+     23.89,
+     2.701,
+     -16.45
+    ],
+    [
+     23.649,
+     1.8,
+     -19.501,
+     23.851,
+     2.639,
+     -16.5
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0217",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -19.619
+   ],
+   "max": [
+    40.9,
+    2.2,
+    -16.781
+   ],
+   "parts": [
+    [
+     40.041,
+     0.001,
+     -16.902,
+     40.439,
+     2.151,
+     -16.866
+    ],
+    [
+     40.041,
+     0.001,
+     -19.533,
+     40.439,
+     2.151,
+     -19.499
+    ],
+    [
+     40.041,
+     0.435,
+     -19.533,
+     40.439,
+     0.465,
+     -16.866
+    ],
+    [
+     40.041,
+     0.836,
+     -19.533,
+     40.439,
+     0.866,
+     -16.866
+    ],
+    [
+     40.041,
+     1.234,
+     -19.533,
+     40.439,
+     1.264,
+     -16.866
+    ],
+    [
+     40.041,
+     1.635,
+     -19.533,
+     40.439,
+     1.665,
+     -16.866
+    ],
+    [
+     40.041,
+     2.035,
+     -19.533,
+     40.439,
+     2.065,
+     -16.866
+    ],
+    [
+     40.531,
+     0.001,
+     -18.166,
+     40.83,
+     0.3,
+     -17.03
+    ],
+    [
+     40.505,
+     0.001,
+     -19.469,
+     40.856,
+     0.439,
+     -18.652
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0218",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -40.85,
+    0,
+    -15.65
+   ],
+   "max": [
+    -40,
+    2.1,
+    -12.35
+   ],
+   "parts": [
+    [
+     -40.041,
+     0.001,
+     -15.651,
+     -40.001,
+     2.4,
+     -12.35
+    ],
+    [
+     -40.339,
+     0.001,
+     -15.551,
+     -40.041,
+     2.099,
+     -15.509
+    ],
+    [
+     -40.339,
+     0.001,
+     -12.49,
+     -40.041,
+     2.099,
+     -12.45
+    ],
+    [
+     -40.339,
+     0.935,
+     -15.551,
+     -40.041,
+     0.965,
+     -12.45
+    ],
+    [
+     -40.339,
+     1.284,
+     -15.551,
+     -40.041,
+     1.316,
+     -12.45
+    ],
+    [
+     -40.339,
+     1.635,
+     -15.551,
+     -40.041,
+     1.665,
+     -12.45
+    ],
+    [
+     -40.339,
+     1.986,
+     -15.551,
+     -40.041,
+     2.015,
+     -12.45
+    ],
+    [
+     -40.75,
+     0.001,
+     -15.3,
+     -40.349,
+     0.84,
+     -12.699
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0219",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -15.65
+   ],
+   "max": [
+    40.72,
+    1.2,
+    -12.35
+   ],
+   "parts": [
+    [
+     40.2,
+     0.001,
+     -13.901,
+     40.7,
+     1.151,
+     -12.5
+    ],
+    [
+     40.2,
+     0.001,
+     -15.499,
+     40.7,
+     1.151,
+     -14.1
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0220",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -11.65
+   ],
+   "max": [
+    -47.2,
+    2,
+    -8.35
+   ],
+   "parts": [
+    [
+     -48,
+     0.001,
+     -11.651,
+     -47.96,
+     2.4,
+     -8.351
+    ],
+    [
+     -47.96,
+     0.001,
+     -8.49,
+     -47.709,
+     2,
+     -8.45
+    ],
+    [
+     -47.96,
+     0.001,
+     -11.549,
+     -47.709,
+     2,
+     -11.509
+    ],
+    [
+     -47.96,
+     1.085,
+     -11.549,
+     -47.709,
+     1.115,
+     -8.45
+    ],
+    [
+     -47.96,
+     1.485,
+     -11.549,
+     -47.709,
+     1.515,
+     -8.45
+    ],
+    [
+     -47.96,
+     1.886,
+     -11.549,
+     -47.709,
+     1.916,
+     -8.45
+    ],
+    [
+     -47.675,
+     0.001,
+     -11.4,
+     -47.225,
+     1.091,
+     -8.6
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0221",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.65,
+    0,
+    -12.82
+   ],
+   "max": [
+    -20.35,
+    1.9,
+    -12
+   ],
+   "parts": [
+    [
+     -23.649,
+     0.001,
+     -12.04,
+     -20.349,
+     2.4,
+     -12
+    ],
+    [
+     -22.539,
+     0.001,
+     -12.34,
+     -22.499,
+     2,
+     -12.04
+    ],
+    [
+     -23.55,
+     0.001,
+     -12.34,
+     -23.51,
+     2,
+     -12.04
+    ],
+    [
+     -23.059,
+     0.75,
+     -12.781,
+     -22.741,
+     1.449,
+     -12.46
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0222",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -16,
+    0,
+    -11.65
+   ],
+   "max": [
+    -15.25,
+    1.2,
+    -8.35
+   ],
+   "parts": [
+    [
+     -15.75,
+     0.001,
+     -8.791,
+     -15.351,
+     0.449,
+     -8.411
+    ],
+    [
+     -15.843,
+     0.409,
+     -8.901,
+     -15.257,
+     1.19,
+     -8.329
+    ],
+    [
+     -15.75,
+     0.001,
+     -11.591,
+     -15.351,
+     0.449,
+     -11.21
+    ],
+    [
+     -15.843,
+     0.409,
+     -11.701,
+     -15.257,
+     1.19,
+     -11.129
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0223",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    -11.65
+   ],
+   "max": [
+    0.75,
+    1.9,
+    -8.35
+   ],
+   "parts": [
+    [
+     0,
+     0.001,
+     -11.651,
+     0.04,
+     2.4,
+     -8.351
+    ],
+    [
+     0.351,
+     0.001,
+     -11.33,
+     0.65,
+     0.379,
+     -11.071
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0224",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    7.2,
+    0,
+    -11.65
+   ],
+   "max": [
+    8,
+    2,
+    -8.35
+   ],
+   "parts": [
+    [
+     7.959,
+     0.001,
+     -11.651,
+     7.999,
+     2.4,
+     -8.351
+    ],
+    [
+     7.71,
+     1.085,
+     -11.549,
+     7.959,
+     1.115,
+     -8.45
+    ],
+    [
+     7.71,
+     1.485,
+     -11.549,
+     7.959,
+     1.515,
+     -8.45
+    ],
+    [
+     7.71,
+     1.886,
+     -11.549,
+     7.959,
+     1.916,
+     -8.45
+    ],
+    [
+     7.224,
+     0.001,
+     -11.4,
+     7.674,
+     1.091,
+     -8.6
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0225",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -11.65
+   ],
+   "max": [
+    40.8,
+    0.7,
+    -8.35
+   ],
+   "parts": [
+    [
+     40.09,
+     0.011,
+     -10.21,
+     40.409,
+     0.63,
+     -9.339
+    ],
+    [
+     40.349,
+     0.001,
+     -10.581,
+     40.65,
+     0.24,
+     -10.32
+    ],
+    [
+     40.349,
+     0.001,
+     -11.579,
+     40.65,
+     0.24,
+     -11.32
+    ],
+    [
+     40.1,
+     0.001,
+     -9.24,
+     40.501,
+     0.62,
+     -8.46
+    ],
+    [
+     40.2,
+     0.405,
+     -11.3,
+     40.7,
+     0.435,
+     -10.601
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0226",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.25,
+    0,
+    -11.65
+   ],
+   "max": [
+    52,
+    0.95,
+    -8.35
+   ],
+   "parts": [
+    [
+     51.43,
+     0.001,
+     -11.48,
+     51.731,
+     0.379,
+     -11.22
+    ],
+    [
+     51.43,
+     0.001,
+     -10.479,
+     51.731,
+     0.379,
+     -10.22
+    ],
+    [
+     51.43,
+     0.001,
+     -9.879,
+     51.731,
+     0.379,
+     -9.62
+    ],
+    [
+     51.43,
+     0.001,
+     -8.881,
+     51.731,
+     0.379,
+     -8.62
+    ],
+    [
+     51.32,
+     0.015,
+     -10.061,
+     51.92,
+     0.585,
+     -9.939
+    ],
+    [
+     51.304,
+     0.535,
+     -11.224,
+     51.854,
+     0.565,
+     -8.875
+    ],
+    [
+     51.41,
+     0.63,
+     -11.011,
+     51.751,
+     0.8,
+     -10.688
+    ],
+    [
+     51.41,
+     0.63,
+     -9.411,
+     51.751,
+     0.8,
+     -9.088
+    ],
+    [
+     51.675,
+     0.001,
+     -8.626,
+     51.926,
+     0.7,
+     -8.375
+    ],
+    [
+     51.607,
+     0.437,
+     -10.16,
+     51.896,
+     0.919,
+     -9.839
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0227",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    -7.65
+   ],
+   "max": [
+    -47.02,
+    1.4,
+    -4.35
+   ],
+   "parts": [
+    [
+     -47.35,
+     0.001,
+     -7.129,
+     -47.049,
+     0.26,
+     -6.87
+    ],
+    [
+     -47.599,
+     0.001,
+     -7.53,
+     -47.301,
+     0.26,
+     -7.271
+    ],
+    [
+     -47.94,
+     0.001,
+     -6.4,
+     -47.42,
+     0.84,
+     -4.501
+    ],
+    [
+     -47.92,
+     0.84,
+     -6.4,
+     -47.44,
+     1.22,
+     -4.501
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0228",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -31.65,
+    0,
+    0
+   ],
+   "max": [
+    -28.35,
+    1.4,
+    0.98
+   ],
+   "parts": [
+    [
+     -29.13,
+     0.001,
+     0.649,
+     -28.871,
+     0.26,
+     0.95
+    ],
+    [
+     -28.729,
+     0.001,
+     0.4,
+     -28.47,
+     0.26,
+     0.701
+    ],
+    [
+     -30.919,
+     0.015,
+     0.94,
+     -30.319,
+     0.585,
+     1.06
+    ],
+    [
+     -29.68,
+     0.015,
+     0.94,
+     -29.08,
+     0.585,
+     1.06
+    ],
+    [
+     -30.6,
+     0.72,
+     0.84,
+     -29.901,
+     0.84,
+     1.159
+    ],
+    [
+     -31.499,
+     0.001,
+     0.059,
+     -29.6,
+     0.84,
+     0.579
+    ],
+    [
+     -31.499,
+     0.84,
+     0.079,
+     -29.6,
+     1.22,
+     0.559
+    ],
+    [
+     -30.451,
+     0.375,
+     0.85,
+     -29.55,
+     0.724,
+     1.149
+    ],
+    [
+     -29.395,
+     0.437,
+     0.84,
+     -29.104,
+     0.919,
+     1.159
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0229",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -27.65,
+    0,
+    0
+   ],
+   "max": [
+    -24.35,
+    2,
+    0.92
+   ],
+   "parts": [
+    [
+     -27.651,
+     0.001,
+     -0.001,
+     -24.351,
+     2.4,
+     0.039
+    ],
+    [
+     -27.049,
+     0.876,
+     0.049,
+     -25.55,
+     0.925,
+     0.35
+    ],
+    [
+     -26.575,
+     0.459,
+     0.4,
+     -26.025,
+     0.581,
+     0.9
+    ],
+    [
+     -26.575,
+     0.551,
+     0.37,
+     -26.025,
+     1.151,
+     0.47
+    ],
+    [
+     -24.678,
+     0.899,
+     0.161,
+     -24.522,
+     1.86,
+     0.34
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0230",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.219,
+    0,
+    0
+   ],
+   "max": [
+    -20.381,
+    1.25,
+    0.72
+   ],
+   "parts": [
+    [
+     -22.992,
+     0.001,
+     0.101,
+     -22.501,
+     0.85,
+     0.701
+    ],
+    [
+     -22.272,
+     0.361,
+     0.059,
+     -21.844,
+     0.838,
+     0.201
+    ],
+    [
+     -21.146,
+     0.001,
+     0.36,
+     -20.475,
+     0.25,
+     0.639
+    ],
+    [
+     -21.714,
+     0.001,
+     0.101,
+     -21.284,
+     0.7,
+     0.5
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0231",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -19.65,
+    0,
+    0
+   ],
+   "max": [
+    -16.35,
+    1.4,
+    0.98
+   ],
+   "parts": [
+    [
+     -17.27,
+     0.001,
+     0.3,
+     -17.011,
+     0.379,
+     0.599
+    ],
+    [
+     -16.83,
+     0.001,
+     0.671,
+     -16.571,
+     0.379,
+     0.97
+    ],
+    [
+     -19.5,
+     0.001,
+     0.055,
+     -18.201,
+     0.84,
+     0.605
+    ],
+    [
+     -19.5,
+     0.84,
+     0.079,
+     -18.201,
+     1.26,
+     0.579
+    ],
+    [
+     -17.95,
+     0.001,
+     0.079,
+     -17.35,
+     0.399,
+     0.681
+    ],
+    [
+     -17.906,
+     0.399,
+     0.111,
+     -17.394,
+     0.949,
+     0.649
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0232",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51,
+    0,
+    -3.65
+   ],
+   "max": [
+    52,
+    1,
+    -0.35
+   ],
+   "parts": [
+    [
+     51.45,
+     0.001,
+     -1.999,
+     51.95,
+     0.8,
+     -1.101
+    ],
+    [
+     50.999,
+     0.001,
+     -0.88,
+     51.701,
+     0.379,
+     -0.62
+    ],
+    [
+     51.47,
+     0.65,
+     -3.5,
+     51.83,
+     0.75,
+     -2.3
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0233",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.4,
+    0,
+    0.781
+   ],
+   "max": [
+    52,
+    1.4,
+    3.619
+   ],
+   "parts": [
+    [
+     51.42,
+     0.001,
+     1.081,
+     51.94,
+     0.84,
+     2.63
+    ],
+    [
+     51.44,
+     0.84,
+     1.081,
+     51.92,
+     1.34,
+     2.63
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0234",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.2,
+    0,
+    4.781
+   ],
+   "max": [
+    52,
+    1.3,
+    7.619
+   ],
+   "parts": [
+    [
+     51.46,
+     0.001,
+     4.91,
+     51.94,
+     0.899,
+     6.113
+    ],
+    [
+     51.23,
+     0.001,
+     6.388,
+     51.529,
+     0.26,
+     7.473
+    ],
+    [
+     51.519,
+     0.939,
+     5.081,
+     51.88,
+     1.3,
+     5.426
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0235",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -39.65,
+    0,
+    7.1
+   ],
+   "max": [
+    -36.35,
+    1.2,
+    8
+   ],
+   "parts": [
+    [
+     -39.05,
+     0.025,
+     7.475,
+     -38.251,
+     1.151,
+     7.925
+    ],
+    [
+     -39.481,
+     0.001,
+     7.15,
+     -39.219,
+     0.379,
+     7.451
+    ],
+    [
+     -38,
+     0.001,
+     7.401,
+     -36.601,
+     0.7,
+     7.899
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0236",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -27.619,
+    0,
+    7.05
+   ],
+   "max": [
+    -24.781,
+    1.3,
+    8
+   ],
+   "parts": [
+    [
+     -26.631,
+     0.001,
+     7.461,
+     -24.911,
+     0.899,
+     7.941
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0237",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.65,
+    0,
+    7.02
+   ],
+   "max": [
+    -20.35,
+    1.4,
+    8
+   ],
+   "parts": [
+    [
+     -23.129,
+     0.001,
+     7.05,
+     -22.87,
+     0.26,
+     7.349
+    ],
+    [
+     -23.53,
+     0.001,
+     7.299,
+     -23.271,
+     0.26,
+     7.6
+    ],
+    [
+     -22.4,
+     0.001,
+     7.421,
+     -20.501,
+     0.84,
+     7.941
+    ],
+    [
+     -22.4,
+     0.84,
+     7.441,
+     -20.501,
+     1.22,
+     7.921
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0238",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -19.65,
+    0,
+    7.08
+   ],
+   "max": [
+    -16.35,
+    1,
+    8
+   ],
+   "parts": [
+    [
+     -18.5,
+     0.001,
+     7.405,
+     -16.501,
+     0.8,
+     7.955
+    ],
+    [
+     -19.129,
+     0.001,
+     7.349,
+     -18.87,
+     0.26,
+     7.65
+    ],
+    [
+     -19.53,
+     0.001,
+     7.1,
+     -19.271,
+     0.26,
+     7.401
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0239",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.1,
+    0,
+    8.35
+   ],
+   "max": [
+    52,
+    1.2,
+    11.65
+   ],
+   "parts": [
+    [
+     51.476,
+     0.025,
+     10.251,
+     51.926,
+     1.151,
+     11.05
+    ],
+    [
+     51.151,
+     0.001,
+     11.219,
+     51.45,
+     0.379,
+     11.48
+    ],
+    [
+     51.4,
+     0.001,
+     8.601,
+     51.9,
+     0.7,
+     10
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0240",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    20.381
+   ],
+   "max": [
+    40.98,
+    1.4,
+    23.219
+   ],
+   "parts": [
+    [
+     40.3,
+     0.001,
+     20.948,
+     40.601,
+     0.379,
+     21.171
+    ],
+    [
+     40.67,
+     0.001,
+     20.57,
+     40.969,
+     0.379,
+     20.793
+    ],
+    [
+     40.054,
+     0.001,
+     21.973,
+     40.604,
+     0.84,
+     23.091
+    ],
+    [
+     40.08,
+     0.84,
+     21.973,
+     40.581,
+     1.26,
+     23.091
+    ],
+    [
+     40.08,
+     0.001,
+     21.241,
+     40.68,
+     0.399,
+     21.757
+    ],
+    [
+     40.11,
+     0.399,
+     21.279,
+     40.65,
+     0.949,
+     21.72
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0241",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -4.92,
+    0,
+    24.35
+   ],
+   "max": [
+    -4,
+    1,
+    27.65
+   ],
+   "parts": [
+    [
+     -4.596,
+     0.001,
+     24.5,
+     -4.046,
+     0.8,
+     26.5
+    ],
+    [
+     -4.649,
+     0.001,
+     26.871,
+     -4.35,
+     0.26,
+     27.13
+    ],
+    [
+     -4.9,
+     0.001,
+     27.27,
+     -4.6,
+     0.26,
+     27.531
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0242",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    24.381
+   ],
+   "max": [
+    40.75,
+    1.95,
+    27.219
+   ],
+   "parts": [
+    [
+     40.07,
+     0.001,
+     25.928,
+     40.571,
+     0.899,
+     26.704
+    ],
+    [
+     40.12,
+     0.899,
+     26.058,
+     40.521,
+     1.2,
+     26.574
+    ],
+    [
+     40.074,
+     0.001,
+     25.327,
+     40.525,
+     0.899,
+     25.843
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0243",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.05,
+    0,
+    24.35
+   ],
+   "max": [
+    52,
+    1.3,
+    27.65
+   ],
+   "parts": [
+    [
+     51.049,
+     0.001,
+     27.07,
+     51.751,
+     0.26,
+     27.329
+    ],
+    [
+     51.46,
+     0.001,
+     24.5,
+     51.94,
+     0.899,
+     26.5
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0244",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -4.75,
+    0,
+    32.35
+   ],
+   "max": [
+    -4,
+    0.95,
+    35.65
+   ],
+   "parts": [
+    [
+     -4.57,
+     0.001,
+     32.521,
+     -4.271,
+     0.379,
+     32.78
+    ],
+    [
+     -4.57,
+     0.001,
+     33.519,
+     -4.271,
+     0.379,
+     33.78
+    ],
+    [
+     -4.57,
+     0.001,
+     34.121,
+     -4.271,
+     0.379,
+     34.38
+    ],
+    [
+     -4.57,
+     0.001,
+     35.119,
+     -4.271,
+     0.379,
+     35.381
+    ],
+    [
+     -4.695,
+     0.535,
+     32.776,
+     -4.145,
+     0.565,
+     35.125
+    ],
+    [
+     -4.59,
+     0.63,
+     32.989,
+     -4.251,
+     0.8,
+     33.312
+    ],
+    [
+     -4.59,
+     0.63,
+     34.587,
+     -4.251,
+     0.8,
+     34.912
+    ],
+    [
+     -4.325,
+     0.001,
+     35.375,
+     -4.075,
+     0.7,
+     35.626
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0245",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    36.781,
+    0,
+    36
+   ],
+   "max": [
+    39.619,
+    1.2,
+    36.9
+   ],
+   "parts": [
+    [
+     38.414,
+     0.025,
+     36.074,
+     39.104,
+     1.151,
+     36.524
+    ],
+    [
+     39.249,
+     0.001,
+     36.55,
+     39.473,
+     0.379,
+     36.849
+    ],
+    [
+     36.995,
+     0.001,
+     36.1,
+     38.199,
+     0.7,
+     36.6
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0246",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    32.381
+   ],
+   "max": [
+    40.98,
+    1.4,
+    35.219
+   ],
+   "parts": [
+    [
+     40.3,
+     0.001,
+     32.949,
+     40.601,
+     0.379,
+     33.172
+    ],
+    [
+     40.67,
+     0.001,
+     32.571,
+     40.969,
+     0.379,
+     32.794
+    ],
+    [
+     40.054,
+     0.001,
+     33.972,
+     40.604,
+     0.84,
+     35.09
+    ],
+    [
+     40.08,
+     0.84,
+     33.972,
+     40.581,
+     1.26,
+     35.09
+    ],
+    [
+     40.08,
+     0.001,
+     33.24,
+     40.68,
+     0.399,
+     33.756
+    ],
+    [
+     40.11,
+     0.399,
+     33.278,
+     40.65,
+     0.949,
+     33.721
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0247",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.08,
+    0,
+    32.35
+   ],
+   "max": [
+    52,
+    2.3,
+    35.65
+   ],
+   "parts": [
+    [
+     51.96,
+     0.001,
+     32.349,
+     52,
+     2.4,
+     35.65
+    ],
+    [
+     51.111,
+     0.24,
+     32.449,
+     51.39,
+     0.3,
+     35.55
+    ],
+    [
+     51.151,
+     0.001,
+     32.501,
+     51.35,
+     0.24,
+     35.5
+    ],
+    [
+     51.36,
+     0.541,
+     32.449,
+     51.641,
+     0.601,
+     35.55
+    ],
+    [
+     51.4,
+     0.001,
+     32.501,
+     51.599,
+     0.541,
+     35.5
+    ],
+    [
+     51.609,
+     0.84,
+     32.449,
+     51.89,
+     0.899,
+     35.55
+    ],
+    [
+     51.651,
+     0.001,
+     32.501,
+     51.85,
+     0.84,
+     35.5
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0248",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.219,
+    0,
+    40
+   ],
+   "max": [
+    -20.381,
+    2.2,
+    40.9
+   ],
+   "parts": [
+    [
+     -23.133,
+     0.001,
+     40.04,
+     -23.099,
+     2.151,
+     40.44
+    ],
+    [
+     -20.501,
+     0.001,
+     40.04,
+     -20.467,
+     2.151,
+     40.44
+    ],
+    [
+     -23.133,
+     0.435,
+     40.04,
+     -20.467,
+     0.465,
+     40.44
+    ],
+    [
+     -23.133,
+     0.836,
+     40.04,
+     -20.467,
+     0.866,
+     40.44
+    ],
+    [
+     -23.133,
+     1.234,
+     40.04,
+     -20.467,
+     1.264,
+     40.44
+    ],
+    [
+     -23.133,
+     1.635,
+     40.04,
+     -20.467,
+     1.665,
+     40.44
+    ],
+    [
+     -23.133,
+     2.035,
+     40.04,
+     -20.467,
+     2.065,
+     40.44
+    ],
+    [
+     -22.97,
+     0.001,
+     40.53,
+     -21.834,
+     0.3,
+     40.829
+    ],
+    [
+     -21.349,
+     0.001,
+     40.504,
+     -20.532,
+     0.439,
+     40.855
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0249",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -19.65,
+    0,
+    40
+   ],
+   "max": [
+    -16.35,
+    1.85,
+    40.6
+   ],
+   "parts": [
+    [
+     -19.65,
+     0.001,
+     40,
+     -16.349,
+     2.4,
+     40.04
+    ],
+    [
+     -19.478,
+     0.07,
+     40.11,
+     -18.571,
+     0.531,
+     40.59
+    ],
+    [
+     -19.5,
+     0.001,
+     40.04,
+     -19.46,
+     1.9,
+     40.291
+    ],
+    [
+     -16.541,
+     0.001,
+     40.04,
+     -16.501,
+     1.9,
+     40.291
+    ],
+    [
+     -19.5,
+     1.386,
+     40.04,
+     -16.501,
+     1.416,
+     40.291
+    ],
+    [
+     -19.5,
+     1.784,
+     40.04,
+     -16.501,
+     1.814,
+     40.291
+    ],
+    [
+     -18.151,
+     0.11,
+     40.05,
+     -17.549,
+     0.491,
+     40.45
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0250",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -12,
+    0,
+    36.35
+   ],
+   "max": [
+    -11.15,
+    2.1,
+    39.65
+   ],
+   "parts": [
+    [
+     -12.001,
+     0.001,
+     36.349,
+     -11.959,
+     2.4,
+     39.649
+    ],
+    [
+     -11.959,
+     0.001,
+     39.51,
+     -11.66,
+     2.099,
+     39.55
+    ],
+    [
+     -11.959,
+     0.001,
+     36.451,
+     -11.66,
+     2.099,
+     36.491
+    ],
+    [
+     -11.959,
+     0.935,
+     36.451,
+     -11.66,
+     0.965,
+     39.55
+    ],
+    [
+     -11.959,
+     1.284,
+     36.451,
+     -11.66,
+     1.316,
+     39.55
+    ],
+    [
+     -11.959,
+     1.635,
+     36.451,
+     -11.66,
+     1.665,
+     39.55
+    ],
+    [
+     -11.959,
+     1.986,
+     36.451,
+     -11.66,
+     2.015,
+     39.55
+    ],
+    [
+     -11.65,
+     0.001,
+     36.7,
+     -11.25,
+     0.84,
+     39.301
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0251",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -4.72,
+    0,
+    36.35
+   ],
+   "max": [
+    -4,
+    1.2,
+    39.65
+   ],
+   "parts": [
+    [
+     -4.699,
+     0.001,
+     36.501,
+     -4.201,
+     1.151,
+     37.9
+    ],
+    [
+     -4.699,
+     0.001,
+     38.101,
+     -4.201,
+     1.151,
+     39.5
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0252",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    36.381
+   ],
+   "max": [
+    36.8,
+    2,
+    39.219
+   ],
+   "parts": [
+    [
+     36.326,
+     0.001,
+     36.596,
+     36.774,
+     1.091,
+     39.004
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0253",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.34,
+    0,
+    36.35
+   ],
+   "max": [
+    52,
+    1.8,
+    39.65
+   ],
+   "parts": [
+    [
+     51.96,
+     0.001,
+     36.349,
+     52,
+     2.4,
+     39.649
+    ],
+    [
+     51.376,
+     0.011,
+     38.151,
+     51.926,
+     0.989,
+     39.201
+    ],
+    [
+     51.35,
+     0.001,
+     36.401,
+     51.95,
+     1.8,
+     37.001
+    ],
+    [
+     51.671,
+     1.151,
+     38.171,
+     51.731,
+     1.75,
+     39.171
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0254",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -32,
+    0,
+    40.35
+   ],
+   "max": [
+    -31.18,
+    1.9,
+    43.65
+   ],
+   "parts": [
+    [
+     -31.999,
+     0.001,
+     40.351,
+     -31.959,
+     2.4,
+     43.651
+    ],
+    [
+     -31.959,
+     0.001,
+     41.461,
+     -31.661,
+     2,
+     41.501
+    ],
+    [
+     -31.959,
+     0.001,
+     40.45,
+     -31.661,
+     2,
+     40.49
+    ],
+    [
+     -31.541,
+     0.75,
+     40.941,
+     -31.22,
+     1.449,
+     41.259
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0255",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    0.35,
+    0,
+    44
+   ],
+   "max": [
+    3.65,
+    1.2,
+    44.75
+   ],
+   "parts": [
+    [
+     1.401,
+     0.001,
+     44.01,
+     2.601,
+     0.999,
+     44.03
+    ],
+    [
+     0.411,
+     0.001,
+     44.251,
+     0.791,
+     0.449,
+     44.649
+    ],
+    [
+     0.329,
+     0.409,
+     44.157,
+     0.901,
+     1.19,
+     44.743
+    ],
+    [
+     3.21,
+     0.001,
+     44.251,
+     3.591,
+     0.449,
+     44.649
+    ],
+    [
+     3.129,
+     0.409,
+     44.157,
+     3.701,
+     1.19,
+     44.743
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0256",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    16.35,
+    0,
+    44
+   ],
+   "max": [
+    19.65,
+    0.7,
+    44.8
+   ],
+   "parts": [
+    [
+     17.34,
+     0.011,
+     44.089,
+     18.211,
+     0.63,
+     44.41
+    ],
+    [
+     18.32,
+     0.001,
+     44.35,
+     18.579,
+     0.24,
+     44.649
+    ],
+    [
+     19.321,
+     0.001,
+     44.35,
+     19.58,
+     0.24,
+     44.649
+    ],
+    [
+     16.459,
+     0.001,
+     44.099,
+     17.24,
+     0.62,
+     44.5
+    ],
+    [
+     18.599,
+     0.405,
+     44.201,
+     19.301,
+     0.435,
+     44.699
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0257",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    20.781,
+    0,
+    44
+   ],
+   "max": [
+    23.619,
+    0.95,
+    44.75
+   ],
+   "parts": [
+    [
+     20.927,
+     0.001,
+     44.271,
+     21.15,
+     0.379,
+     44.57
+    ],
+    [
+     21.788,
+     0.001,
+     44.271,
+     22.011,
+     0.379,
+     44.57
+    ],
+    [
+     22.304,
+     0.001,
+     44.271,
+     22.527,
+     0.379,
+     44.57
+    ],
+    [
+     23.163,
+     0.001,
+     44.271,
+     23.386,
+     0.379,
+     44.57
+    ],
+    [
+     21.146,
+     0.535,
+     44.145,
+     23.167,
+     0.565,
+     44.695
+    ],
+    [
+     21.33,
+     0.63,
+     44.251,
+     21.609,
+     0.8,
+     44.59
+    ],
+    [
+     22.707,
+     0.63,
+     44.251,
+     22.984,
+     0.8,
+     44.59
+    ],
+    [
+     23.382,
+     0.001,
+     44.075,
+     23.597,
+     0.7,
+     44.325
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0258",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    24.35,
+    0,
+    44
+   ],
+   "max": [
+    27.65,
+    1.4,
+    44.98
+   ],
+   "parts": [
+    [
+     26.87,
+     0.001,
+     44.649,
+     27.131,
+     0.26,
+     44.95
+    ],
+    [
+     27.27,
+     0.001,
+     44.4,
+     27.529,
+     0.26,
+     44.699
+    ],
+    [
+     24.5,
+     0.001,
+     44.059,
+     26.399,
+     0.84,
+     44.58
+    ],
+    [
+     24.5,
+     0.84,
+     44.079,
+     26.399,
+     1.22,
+     44.56
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0259",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    28.35,
+    0,
+    44
+   ],
+   "max": [
+    31.65,
+    1.55,
+    45.03
+   ],
+   "parts": [
+    [
+     31.071,
+     0.001,
+     44.35,
+     31.33,
+     0.379,
+     45.05
+    ],
+    [
+     28.6,
+     0.001,
+     44.059,
+     30.2,
+     0.84,
+     44.58
+    ],
+    [
+     28.6,
+     0.84,
+     44.079,
+     30.2,
+     1.539,
+     44.56
+    ],
+    [
+     30.363,
+     0.001,
+     44.099,
+     30.837,
+     0.551,
+     44.6
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0260",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    32.35,
+    0,
+    44
+   ],
+   "max": [
+    35.65,
+    1.4,
+    44.98
+   ],
+   "parts": [
+    [
+     34.73,
+     0.001,
+     44.301,
+     34.991,
+     0.379,
+     44.6
+    ],
+    [
+     35.17,
+     0.001,
+     44.669,
+     35.429,
+     0.379,
+     44.97
+    ],
+    [
+     32.5,
+     0.001,
+     44.055,
+     33.801,
+     0.84,
+     44.605
+    ],
+    [
+     32.5,
+     0.84,
+     44.079,
+     33.801,
+     1.26,
+     44.58
+    ],
+    [
+     34.05,
+     0.001,
+     44.079,
+     34.65,
+     0.399,
+     44.679
+    ],
+    [
+     34.094,
+     0.399,
+     44.109,
+     34.606,
+     0.949,
+     44.649
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0261",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    40.35
+   ],
+   "max": [
+    36.98,
+    1.4,
+    43.65
+   ],
+   "parts": [
+    [
+     36.651,
+     0.001,
+     40.871,
+     36.95,
+     0.26,
+     41.13
+    ],
+    [
+     36.4,
+     0.001,
+     40.47,
+     36.7,
+     0.26,
+     40.729
+    ],
+    [
+     36.061,
+     0.001,
+     41.6,
+     36.581,
+     0.84,
+     43.499
+    ],
+    [
+     36.081,
+     0.84,
+     41.6,
+     36.561,
+     1.22,
+     43.499
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0262",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.08,
+    0,
+    40.35
+   ],
+   "max": [
+    52,
+    2,
+    43.65
+   ],
+   "parts": [
+    [
+     51.96,
+     0.001,
+     40.351,
+     52,
+     2.4,
+     43.651
+    ],
+    [
+     51.651,
+     0.876,
+     40.951,
+     51.95,
+     0.925,
+     42.449
+    ],
+    [
+     51.101,
+     0.459,
+     41.425,
+     51.599,
+     0.581,
+     41.975
+    ],
+    [
+     51.529,
+     0.551,
+     41.425,
+     51.631,
+     1.151,
+     41.975
+    ],
+    [
+     51.661,
+     0.899,
+     43.322,
+     51.84,
+     1.86,
+     43.478
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0263",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    51.28,
+    0,
+    44.35
+   ],
+   "max": [
+    52,
+    1.25,
+    47.65
+   ],
+   "parts": [
+    [
+     51.3,
+     0.001,
+     44.615,
+     51.9,
+     0.85,
+     45.185
+    ],
+    [
+     51.8,
+     0.361,
+     45.45,
+     51.94,
+     0.838,
+     45.951
+    ],
+    [
+     51.36,
+     0.001,
+     46.76,
+     51.641,
+     0.25,
+     47.541
+    ],
+    [
+     51.499,
+     0.001,
+     46.1,
+     51.9,
+     0.7,
+     46.6
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0264",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -47.619,
+    0,
+    51.02
+   ],
+   "max": [
+    -44.781,
+    1.4,
+    52
+   ],
+   "parts": [
+    [
+     -47.051,
+     0.001,
+     51.399,
+     -46.828,
+     0.379,
+     51.7
+    ],
+    [
+     -47.43,
+     0.001,
+     51.03,
+     -47.207,
+     0.379,
+     51.329
+    ],
+    [
+     -46.027,
+     0.001,
+     51.395,
+     -44.909,
+     0.84,
+     51.945
+    ],
+    [
+     -46.027,
+     0.84,
+     51.419,
+     -44.909,
+     1.26,
+     51.919
+    ],
+    [
+     -46.758,
+     0.001,
+     51.319,
+     -46.242,
+     0.399,
+     51.919
+    ],
+    [
+     -46.723,
+     0.399,
+     51.349,
+     -46.28,
+     0.949,
+     51.889
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0265",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -43.65,
+    0,
+    51
+   ],
+   "max": [
+    -40.35,
+    1,
+    52
+   ],
+   "parts": [
+    [
+     -42.9,
+     0.001,
+     51.451,
+     -41.999,
+     0.8,
+     51.949
+    ],
+    [
+     -43.381,
+     0.001,
+     51.001,
+     -43.119,
+     0.379,
+     51.7
+    ],
+    [
+     -41.701,
+     0.65,
+     51.471,
+     -40.501,
+     0.75,
+     51.83
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0266",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -35.65,
+    0,
+    51.2
+   ],
+   "max": [
+    -32.35,
+    1.3,
+    52
+   ],
+   "parts": [
+    [
+     -33.901,
+     0.001,
+     51.461,
+     -32.5,
+     0.899,
+     51.939
+    ],
+    [
+     -35.481,
+     0.001,
+     51.23,
+     -34.219,
+     0.26,
+     51.531
+    ],
+    [
+     -35.375,
+     0.001,
+     51.467,
+     -35.116,
+     0.24,
+     51.616
+    ],
+    [
+     -33.099,
+     0.939,
+     51.521,
+     -32.701,
+     1.3,
+     51.879
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0267",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    4.381,
+    0,
+    51.02
+   ],
+   "max": [
+    7.219,
+    1.4,
+    52
+   ],
+   "parts": [
+    [
+     5.456,
+     0.001,
+     51.419,
+     7.091,
+     0.84,
+     51.939
+    ],
+    [
+     5.456,
+     0.84,
+     51.439,
+     7.091,
+     1.22,
+     51.919
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0268",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    12.35,
+    0,
+    51.08
+   ],
+   "max": [
+    15.65,
+    1,
+    52
+   ],
+   "parts": [
+    [
+     13.5,
+     0.001,
+     51.405,
+     15.5,
+     0.8,
+     51.955
+    ],
+    [
+     12.87,
+     0.001,
+     51.349,
+     13.129,
+     0.26,
+     51.65
+    ],
+    [
+     12.469,
+     0.001,
+     51.1,
+     12.73,
+     0.26,
+     51.399
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0269",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    16.381,
+    0,
+    51.1
+   ],
+   "max": [
+    19.219,
+    1.2,
+    52
+   ],
+   "parts": [
+    [
+     16.897,
+     0.025,
+     51.475,
+     17.585,
+     1.151,
+     51.925
+    ],
+    [
+     16.527,
+     0.001,
+     51.15,
+     16.75,
+     0.379,
+     51.451
+    ],
+    [
+     17.8,
+     0.001,
+     51.399,
+     19.004,
+     0.7,
+     51.899
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0270",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    24.381,
+    0,
+    51.02
+   ],
+   "max": [
+    27.219,
+    1.4,
+    52
+   ],
+   "parts": [
+    [
+     24.949,
+     0.001,
+     51.399,
+     25.172,
+     0.379,
+     51.7
+    ],
+    [
+     24.57,
+     0.001,
+     51.03,
+     24.793,
+     0.379,
+     51.329
+    ],
+    [
+     25.973,
+     0.001,
+     51.395,
+     27.091,
+     0.84,
+     51.945
+    ],
+    [
+     25.973,
+     0.84,
+     51.419,
+     27.091,
+     1.26,
+     51.919
+    ],
+    [
+     25.242,
+     0.001,
+     51.319,
+     25.758,
+     0.399,
+     51.919
+    ],
+    [
+     25.277,
+     0.399,
+     51.349,
+     25.72,
+     0.949,
+     51.889
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0271",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    28.35,
+    0,
+    51.02
+   ],
+   "max": [
+    31.65,
+    1.4,
+    52
+   ],
+   "parts": [
+    [
+     29.01,
+     0.001,
+     51.399,
+     29.269,
+     0.379,
+     51.7
+    ],
+    [
+     28.57,
+     0.001,
+     51.03,
+     28.831,
+     0.379,
+     51.329
+    ],
+    [
+     30.2,
+     0.001,
+     51.395,
+     31.499,
+     0.84,
+     51.945
+    ],
+    [
+     30.2,
+     0.84,
+     51.419,
+     31.499,
+     1.26,
+     51.919
+    ],
+    [
+     29.351,
+     0.001,
+     51.319,
+     29.951,
+     0.399,
+     51.919
+    ],
+    [
+     29.393,
+     0.399,
+     51.349,
+     29.907,
+     0.949,
+     51.889
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0272",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    32.381,
+    0,
+    51
+   ],
+   "max": [
+    35.219,
+    1,
+    52
+   ],
+   "parts": [
+    [
+     33.026,
+     0.001,
+     51.451,
+     33.801,
+     0.8,
+     51.949
+    ],
+    [
+     32.613,
+     0.001,
+     51.001,
+     32.836,
+     0.379,
+     51.7
+    ],
+    [
+     34.058,
+     0.65,
+     51.471,
+     35.09,
+     0.75,
+     51.83
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0273",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    36.35,
+    0,
+    51.08
+   ],
+   "max": [
+    39.65,
+    1,
+    52
+   ],
+   "parts": [
+    [
+     37.5,
+     0.001,
+     51.405,
+     39.5,
+     0.8,
+     51.955
+    ],
+    [
+     36.87,
+     0.001,
+     51.349,
+     37.129,
+     0.26,
+     51.65
+    ],
+    [
+     36.469,
+     0.001,
+     51.1,
+     36.73,
+     0.26,
+     51.399
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0274",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    44.381,
+    0,
+    51.05
+   ],
+   "max": [
+    47.219,
+    1.3,
+    52
+   ],
+   "parts": [
+    [
+     45.369,
+     0.001,
+     51.461,
+     47.089,
+     0.899,
+     51.939
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0275",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -31.65,
+    0,
+    55.35
+   ],
+   "max": [
+    -28.35,
+    1.1,
+    56
+   ],
+   "parts": [
+    [
+     -30.2,
+     0.001,
+     55.421,
+     -28.6,
+     0.8,
+     55.941
+    ],
+    [
+     -31.429,
+     0.001,
+     55.401,
+     -30.67,
+     0.26,
+     55.7
+    ],
+    [
+     -29.801,
+     0.8,
+     55.52,
+     -28.697,
+     0.979,
+     55.839
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0276",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -23.65,
+    0,
+    55.1
+   ],
+   "max": [
+    -20.35,
+    1.2,
+    56
+   ],
+   "parts": [
+    [
+     -23.049,
+     0.025,
+     55.475,
+     -22.25,
+     1.151,
+     55.925
+    ],
+    [
+     -23.48,
+     0.001,
+     55.15,
+     -23.221,
+     0.379,
+     55.451
+    ],
+    [
+     -21.999,
+     0.001,
+     55.401,
+     -20.6,
+     0.7,
+     55.899
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0277",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -19.65,
+    0,
+    55.02
+   ],
+   "max": [
+    -16.35,
+    1.4,
+    56
+   ],
+   "parts": [
+    [
+     -18.99,
+     0.001,
+     55.401,
+     -18.731,
+     0.379,
+     55.7
+    ],
+    [
+     -19.43,
+     0.001,
+     55.03,
+     -19.169,
+     0.379,
+     55.329
+    ],
+    [
+     -17.8,
+     0.001,
+     55.395,
+     -16.501,
+     0.84,
+     55.945
+    ],
+    [
+     -17.8,
+     0.84,
+     55.421,
+     -16.501,
+     1.26,
+     55.921
+    ],
+    [
+     -18.649,
+     0.001,
+     55.319,
+     -18.049,
+     0.399,
+     55.921
+    ],
+    [
+     -18.607,
+     0.399,
+     55.351,
+     -18.093,
+     0.949,
+     55.889
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0278",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -15.619,
+    0,
+    55.08
+   ],
+   "max": [
+    -12.781,
+    2.3,
+    56
+   ],
+   "parts": [
+    [
+     -15.532,
+     0.24,
+     55.11,
+     -12.868,
+     0.3,
+     55.391
+    ],
+    [
+     -15.49,
+     0.001,
+     55.15,
+     -12.91,
+     0.24,
+     55.351
+    ],
+    [
+     -15.532,
+     0.541,
+     55.361,
+     -12.868,
+     0.601,
+     55.64
+    ],
+    [
+     -15.49,
+     0.001,
+     55.401,
+     -12.91,
+     0.541,
+     55.6
+    ],
+    [
+     -15.532,
+     0.84,
+     55.61,
+     -12.868,
+     0.899,
+     55.889
+    ],
+    [
+     -15.49,
+     0.001,
+     55.65,
+     -12.91,
+     0.84,
+     55.849
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0279",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -11.619,
+    0,
+    55.1
+   ],
+   "max": [
+    -8.781,
+    2.2,
+    56
+   ],
+   "parts": [
+    [
+     -8.902,
+     0.001,
+     55.56,
+     -8.866,
+     2.151,
+     55.961
+    ],
+    [
+     -11.533,
+     0.001,
+     55.56,
+     -11.499,
+     2.151,
+     55.961
+    ],
+    [
+     -11.533,
+     0.435,
+     55.56,
+     -8.866,
+     0.465,
+     55.961
+    ],
+    [
+     -11.533,
+     0.836,
+     55.56,
+     -8.866,
+     0.866,
+     55.961
+    ],
+    [
+     -11.533,
+     1.234,
+     55.56,
+     -8.866,
+     1.264,
+     55.961
+    ],
+    [
+     -11.533,
+     1.635,
+     55.56,
+     -8.866,
+     1.665,
+     55.961
+    ],
+    [
+     -11.533,
+     2.035,
+     55.56,
+     -8.866,
+     2.065,
+     55.961
+    ],
+    [
+     -10.166,
+     0.001,
+     55.17,
+     -9.03,
+     0.3,
+     55.471
+    ],
+    [
+     -11.469,
+     0.001,
+     55.146,
+     -10.652,
+     0.439,
+     55.494
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0280",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -7.65,
+    0,
+    55.4
+   ],
+   "max": [
+    -4.35,
+    1.85,
+    56
+   ],
+   "parts": [
+    [
+     -7.651,
+     0.001,
+     55.961,
+     -4.35,
+     2.4,
+     56.001
+    ],
+    [
+     -5.429,
+     0.07,
+     55.411,
+     -4.522,
+     0.531,
+     55.889
+    ],
+    [
+     -4.54,
+     0.001,
+     55.71,
+     -4.5,
+     1.9,
+     55.961
+    ],
+    [
+     -7.499,
+     0.001,
+     55.71,
+     -7.459,
+     1.9,
+     55.961
+    ],
+    [
+     -7.499,
+     1.386,
+     55.71,
+     -4.5,
+     1.416,
+     55.961
+    ],
+    [
+     -7.499,
+     1.784,
+     55.71,
+     -4.5,
+     1.814,
+     55.961
+    ],
+    [
+     -6.06,
+     0.015,
+     55.319,
+     -5.941,
+     0.585,
+     55.921
+    ],
+    [
+     -6.451,
+     0.11,
+     55.55,
+     -5.839,
+     0.558,
+     55.951
+    ],
+    [
+     -6.16,
+     0.558,
+     55.625,
+     -5.839,
+     0.919,
+     55.897
+    ]
+   ]
+  },
+  {
+   "name": "col_building_0281",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -64,
+    0,
+    -64
+   ],
+   "max": [
+    12,
+    20,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_0282",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    12,
+    0,
+    -64
+   ],
+   "max": [
+    16,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0283",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -64
+   ],
+   "max": [
+    20,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0284",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -64
+   ],
+   "max": [
+    24,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0285",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    -64
+   ],
+   "max": [
+    28,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0286",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    28,
+    0,
+    -64
+   ],
+   "max": [
+    32,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0287",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    32,
+    0,
+    -64
+   ],
+   "max": [
+    36,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0288",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    -64
+   ],
+   "max": [
+    40,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0289",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -64
+   ],
+   "max": [
+    44,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0290",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -64
+   ],
+   "max": [
+    48,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0291",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -64
+   ],
+   "max": [
+    52,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0292",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    52,
+    0,
+    -64
+   ],
+   "max": [
+    56,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0293",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    56,
+    0,
+    -64
+   ],
+   "max": [
+    60,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0294",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    60,
+    0,
+    -64
+   ],
+   "max": [
+    64,
+    3,
+    -60
+   ]
+  },
+  {
+   "name": "col_building_0295",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    12,
+    0,
+    -60
+   ],
+   "max": [
+    16,
+    3,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0296",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -60
+   ],
+   "max": [
+    20,
+    3,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0297",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -60
+   ],
+   "max": [
+    24,
+    3,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0298",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    -60
+   ],
+   "max": [
+    28,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0299",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    28,
+    0,
+    -60
+   ],
+   "max": [
+    32,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0300",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    32,
+    0,
+    -60
+   ],
+   "max": [
+    36,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0301",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    36,
+    0,
+    -60
+   ],
+   "max": [
+    40,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0302",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    40,
+    0,
+    -60
+   ],
+   "max": [
+    44,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0303",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    44,
+    0,
+    -60
+   ],
+   "max": [
+    48,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0304",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    48,
+    0,
+    -60
+   ],
+   "max": [
+    52,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0305",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    52,
+    0,
+    -60
+   ],
+   "max": [
+    56,
+    3.4,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0306",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    56,
+    0,
+    -60
+   ],
+   "max": [
+    60,
+    3,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0307",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    60,
+    0,
+    -60
+   ],
+   "max": [
+    64,
+    3,
+    -56
+   ]
+  },
+  {
+   "name": "col_building_0308",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    12,
+    0,
+    -56
+   ],
+   "max": [
+    16,
+    3,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_0309",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    16,
+    0,
+    -56
+   ],
+   "max": [
+    20,
+    3,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_0310",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    20,
+    0,
+    -56
+   ],
+   "max": [
+    24,
+    3.4,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_0311",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    56,
+    0,
+    -56
+   ],
+   "max": [
+    60,
+    3.4,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_0312",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    60,
+    0,
+    -56
+   ],
+   "max": [
+    64,
+    3,
+    -52
+   ]
+  },
+  {
+   "name": "col_building_0313",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -64,
+    0,
+    -52
+   ],
+   "max": [
+    -56,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_building_0314",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -28,
+    0,
+    -52
+   ],
+   "max": [
+    -12,
+    20,
+    -48
+   ]
+  },
+  {
+   "name": "col_building_0315",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    12,
+    0,
+    -52
+   ],
+   "max": [
+    24,
+    20,
+    -48
+   ]
+  },
+  {
+   "name": "col_building_0316",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    56,
+    0,
+    -52
+   ],
+   "max": [
+    64,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_building_0317",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -28,
+    0,
+    -40
+   ],
+   "max": [
+    -12,
+    20,
+    -32
+   ]
+  },
+  {
+   "name": "col_building_0318",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -4,
+    0,
+    -40
+   ],
+   "max": [
+    0,
+    20,
+    -28
+   ]
+  },
+  {
+   "name": "col_building_0319",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    8,
+    0,
+    -40
+   ],
+   "max": [
+    24,
+    20,
+    -28
+   ]
+  },
+  {
+   "name": "col_building_0320",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -28,
+    0,
+    -32
+   ],
+   "max": [
+    -24,
+    20,
+    -28
+   ]
+  },
+  {
+   "name": "col_building_0321",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -56,
+    0,
+    -28
+   ],
+   "max": [
+    -48,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_building_0322",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -40,
+    0,
+    -28
+   ],
+   "max": [
+    -32,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "col_building_0323",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    8,
+    0,
+    -28
+   ],
+   "max": [
+    16,
+    20,
+    -8
+   ]
+  },
+  {
+   "name": "col_building_0324",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    28,
+    0,
+    -28
+   ],
+   "max": [
+    40,
+    20,
+    -4
+   ]
+  },
+  {
+   "name": "col_building_0325",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    52,
+    0,
+    -28
+   ],
+   "max": [
+    56,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_building_0326",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    -24
+   ],
+   "max": [
+    28,
+    20,
+    -4
+   ]
+  },
+  {
+   "name": "col_building_0327",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -32,
+    0,
+    -20
+   ],
+   "max": [
+    -24,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "col_building_0328",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -24,
+    0,
+    -12
+   ],
+   "max": [
+    -16,
+    20,
+    0
+   ]
+  },
+  {
+   "name": "col_building_0329",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -8,
+    0,
+    -12
+   ],
+   "max": [
+    0,
+    20,
+    -8
+   ]
+  },
+  {
+   "name": "col_building_0330",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -40,
+    0,
+    8
+   ],
+   "max": [
+    -16,
+    20,
+    24
+   ]
+  },
+  {
+   "name": "col_building_0331",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    20
+   ],
+   "max": [
+    40,
+    20,
+    36
+   ]
+  },
+  {
+   "name": "col_building_0332",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -4,
+    0,
+    24
+   ],
+   "max": [
+    24,
+    20,
+    40
+   ]
+  },
+  {
+   "name": "col_building_0333",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -40,
+    0,
+    32
+   ],
+   "max": [
+    -12,
+    20,
+    40
+   ]
+  },
+  {
+   "name": "col_building_0334",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    24,
+    0,
+    36
+   ],
+   "max": [
+    36,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_0335",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -40,
+    0,
+    40
+   ],
+   "max": [
+    -32,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_0336",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    40
+   ],
+   "max": [
+    24,
+    20,
+    44
+   ]
+  },
+  {
+   "name": "col_building_0337",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -48,
+    0,
+    52
+   ],
+   "max": [
+    -32,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_building_0338",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    0,
+    0,
+    52
+   ],
+   "max": [
+    52,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_building_0339",
+   "type": "building",
+   "penetrable": false,
+   "min": [
+    -32,
+    0,
+    56
+   ],
+   "max": [
+    0,
+    20,
+    64
+   ]
+  },
+  {
+   "name": "col_container_0340",
+   "type": "container",
+   "penetrable": false,
+   "min": [
+    32.78,
+    1.78,
+    -44.03
+   ],
+   "max": [
+    35.22,
+    7.02,
+    -37.97
+   ]
+  },
+  {
+   "name": "col_container_0341",
+   "type": "container",
+   "penetrable": false,
+   "min": [
+    43.97,
+    1.79,
+    -35.22
+   ],
+   "max": [
+    50.03,
+    4.41,
+    -32.78
+   ]
+  },
+  {
+   "name": "col_container_0342",
+   "type": "container",
+   "penetrable": false,
+   "min": [
+    52.78,
+    1.79,
+    -48.53
+   ],
+   "max": [
+    55.22,
+    4.41,
+    -42.47
+   ]
+  },
+  {
+   "name": "col_crane_0343",
+   "type": "crane",
+   "penetrable": false,
+   "min": [
+    38.75,
+    1.8,
+    -48.85
+   ],
+   "max": [
+    39.25,
+    15.8,
+    -48.35
+   ]
+  },
+  {
+   "name": "col_crane_0344",
+   "type": "crane",
+   "penetrable": false,
+   "min": [
+    38.75,
+    1.8,
+    -44.85
+   ],
+   "max": [
+    39.25,
+    15.8,
+    -44.35
+   ]
+  },
+  {
+   "name": "col_crane_0345",
+   "type": "crane",
+   "penetrable": false,
+   "min": [
+    44.75,
+    1.8,
+    -48.85
+   ],
+   "max": [
+    45.25,
+    15.8,
+    -48.35
+   ]
+  },
+  {
+   "name": "col_crane_0346",
+   "type": "crane",
+   "penetrable": false,
+   "min": [
+    44.75,
+    1.8,
+    -44.85
+   ],
+   "max": [
+    45.25,
+    15.8,
+    -44.35
+   ]
+  },
+  {
+   "name": "col_pole_0347",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    25.78,
+    1.8,
+    -51.82
+   ],
+   "max": [
+    26.22,
+    2.38,
+    -51.38
+   ]
+  },
+  {
+   "name": "col_pole_0348",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    33.78,
+    1.8,
+    -51.82
+   ],
+   "max": [
+    34.22,
+    2.38,
+    -51.38
+   ]
+  },
+  {
+   "name": "col_pole_0349",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    41.78,
+    1.8,
+    -51.82
+   ],
+   "max": [
+    42.22,
+    2.38,
+    -51.38
+   ]
+  },
+  {
+   "name": "col_pole_0350",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    49.78,
+    1.8,
+    -51.82
+   ],
+   "max": [
+    50.22,
+    2.38,
+    -51.38
+   ]
+  },
+  {
+   "name": "col_crates_0351",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    26,
+    1.8,
+    -34
+   ],
+   "max": [
+    27.2,
+    3.4,
+    -32.8
+   ],
+   "parts": [
+    [
+     26.001,
+     1.8,
+     -34.001,
+     27.201,
+     3.4,
+     -32.799
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0352",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    53.4,
+    1.8,
+    -30.6
+   ],
+   "max": [
+    54.6,
+    3,
+    -29.4
+   ],
+   "parts": [
+    [
+     53.401,
+     1.8,
+     -30.599,
+     54.6,
+     3,
+     -29.399
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0353",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -10.375,
+    1.2,
+    -51.775
+   ],
+   "max": [
+    -9.625,
+    2.4,
+    -49.825
+   ],
+   "parts": [
+    [
+     -10.06,
+     1.214,
+     -50.48,
+     -9.94,
+     1.786,
+     -49.88
+    ],
+    [
+     -10.06,
+     1.214,
+     -51.719,
+     -9.94,
+     1.786,
+     -51.119
+    ],
+    [
+     -10.16,
+     1.92,
+     -50.9,
+     -9.841,
+     2.039,
+     -50.201
+    ],
+    [
+     -10.391,
+     1.879,
+     -51.851,
+     -9.841,
+     2.119,
+     -51.45
+    ],
+    [
+     -10.15,
+     1.575,
+     -51.249,
+     -9.851,
+     1.926,
+     -50.35
+    ],
+    [
+     -10.16,
+     1.639,
+     -51.645,
+     -9.841,
+     1.879,
+     -51.406
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0354",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    9.625,
+    1.2,
+    -51.775
+   ],
+   "max": [
+    10.375,
+    2.4,
+    -49.825
+   ],
+   "parts": [
+    [
+     9.94,
+     1.214,
+     -50.48,
+     10.06,
+     1.786,
+     -49.88
+    ],
+    [
+     9.94,
+     1.214,
+     -51.719,
+     10.06,
+     1.786,
+     -51.119
+    ],
+    [
+     9.841,
+     1.92,
+     -50.9,
+     10.16,
+     2.039,
+     -50.201
+    ],
+    [
+     9.851,
+     1.575,
+     -51.249,
+     10.15,
+     1.926,
+     -50.35
+    ],
+    [
+     9.841,
+     1.639,
+     -51.697,
+     10.16,
+     2.119,
+     -51.406
+    ]
+   ]
+  },
+  {
+   "name": "col_cart_0355",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    1.6,
+    1.2,
+    -51.3
+   ],
+   "max": [
+    2.4,
+    2.8,
+    -49.9
+   ],
+   "parts": [
+    [
+     1.981,
+     2.761,
+     -51.249,
+     2.021,
+     3.139,
+     -49.95
+    ],
+    [
+     1.64,
+     1.212,
+     -51.351,
+     1.7,
+     1.689,
+     -49.85
+    ],
+    [
+     1.676,
+     1.701,
+     -51.249,
+     2.326,
+     2.201,
+     -49.95
+    ],
+    [
+     1.7,
+     2.201,
+     -51.225,
+     2.3,
+     2.701,
+     -49.976
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0356",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -14,
+    1.2,
+    -47.6
+   ],
+   "max": [
+    -12.8,
+    2.4,
+    -46.4
+   ],
+   "parts": [
+    [
+     -12.78,
+     1.2,
+     -47.6,
+     -12.519,
+     1.459,
+     -47.299
+    ],
+    [
+     -14,
+     1.2,
+     -47.6,
+     -12.8,
+     2.4,
+     -46.4
+    ],
+    [
+     -14.05,
+     1.2,
+     -47.925,
+     -13.45,
+     2.099,
+     -47.475
+    ]
+   ]
+  },
+  {
+   "name": "col_column_0357",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -51.625,
+    1.2,
+    -47.625
+   ],
+   "max": [
+    -51.175,
+    7,
+    -47.175
+   ]
+  },
+  {
+   "name": "col_column_0358",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -51.625,
+    1.2,
+    -32.825
+   ],
+   "max": [
+    -51.175,
+    7,
+    -32.375
+   ]
+  },
+  {
+   "name": "col_column_0359",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -45.358,
+    1.2,
+    -47.625
+   ],
+   "max": [
+    -44.908,
+    7,
+    -47.175
+   ]
+  },
+  {
+   "name": "col_column_0360",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -45.358,
+    1.2,
+    -32.825
+   ],
+   "max": [
+    -44.908,
+    7,
+    -32.375
+   ]
+  },
+  {
+   "name": "col_column_0361",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -39.092,
+    1.2,
+    -47.625
+   ],
+   "max": [
+    -38.642,
+    7,
+    -47.175
+   ]
+  },
+  {
+   "name": "col_column_0362",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -39.092,
+    1.2,
+    -32.825
+   ],
+   "max": [
+    -38.642,
+    7,
+    -32.375
+   ]
+  },
+  {
+   "name": "col_column_0363",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -32.825,
+    1.2,
+    -47.625
+   ],
+   "max": [
+    -32.375,
+    7,
+    -47.175
+   ]
+  },
+  {
+   "name": "col_column_0364",
+   "type": "column",
+   "penetrable": false,
+   "min": [
+    -32.825,
+    1.2,
+    -32.825
+   ],
+   "max": [
+    -32.375,
+    7,
+    -32.375
+   ]
+  },
+  {
+   "name": "col_stall_0365",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -51.3,
+    1.2,
+    -45.75
+   ],
+   "max": [
+    -48.7,
+    2.2,
+    -44.25
+   ],
+   "parts": [
+    [
+     -51.3,
+     2.009,
+     -45.751,
+     -48.699,
+     2.089,
+     -44.25
+    ],
+    [
+     -51.25,
+     1.22,
+     -45.701,
+     -48.749,
+     2.019,
+     -44.3
+    ],
+    [
+     -51.151,
+     2.089,
+     -45.625,
+     -48.851,
+     2.211,
+     -44.376
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0366",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -42.25,
+    1.2,
+    -46.3
+   ],
+   "max": [
+    -40.75,
+    2.2,
+    -43.7
+   ],
+   "parts": [
+    [
+     -42.251,
+     2.009,
+     -46.301,
+     -40.75,
+     2.089,
+     -43.7
+    ],
+    [
+     -42.201,
+     1.22,
+     -46.251,
+     -40.8,
+     2.019,
+     -43.75
+    ],
+    [
+     -42.125,
+     2.089,
+     -46.149,
+     -40.876,
+     2.211,
+     -43.85
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0367",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -50.75,
+    1.2,
+    -37.8
+   ],
+   "max": [
+    -49.25,
+    2.2,
+    -35.2
+   ],
+   "parts": [
+    [
+     -50.75,
+     2.009,
+     -37.799,
+     -49.25,
+     2.089,
+     -35.201
+    ],
+    [
+     -50.7,
+     1.22,
+     -37.749,
+     -49.299,
+     2.019,
+     -35.25
+    ],
+    [
+     -50.625,
+     2.089,
+     -37.65,
+     -49.375,
+     2.211,
+     -35.35
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0368",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -35.3,
+    1.2,
+    -35.25
+   ],
+   "max": [
+    -32.7,
+    2.2,
+    -33.75
+   ],
+   "parts": [
+    [
+     -35.3,
+     2.009,
+     -35.25,
+     -32.701,
+     2.089,
+     -33.75
+    ],
+    [
+     -35.25,
+     1.22,
+     -35.201,
+     -32.751,
+     2.019,
+     -33.8
+    ],
+    [
+     -35.15,
+     2.089,
+     -35.125,
+     -32.85,
+     2.211,
+     -33.875
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0369",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -54.75,
+    1.2,
+    -30.375
+   ],
+   "max": [
+    -53.7,
+    2.05,
+    -29.625
+   ],
+   "parts": [
+    [
+     -54.75,
+     1.21,
+     -30.376,
+     -54.25,
+     2.049,
+     -29.625
+    ],
+    [
+     -54.2,
+     1.21,
+     -30.376,
+     -53.7,
+     1.631,
+     -29.625
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0370",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -30,
+    1.2,
+    -51.2
+   ],
+   "max": [
+    -28.8,
+    2.8,
+    -50
+   ],
+   "parts": [
+    [
+     -29.61,
+     1.2,
+     -51.53,
+     -28.528,
+     1.459,
+     -51.229
+    ],
+    [
+     -30,
+     1.2,
+     -51.199,
+     -28.801,
+     2.801,
+     -49.999
+    ]
+   ]
+  },
+  {
+   "name": "col_container_0371",
+   "type": "container",
+   "penetrable": false,
+   "min": [
+    -17.03,
+    -0.01,
+    -23.22
+   ],
+   "max": [
+    -10.97,
+    2.61,
+    -20.78
+   ]
+  },
+  {
+   "name": "col_crates_0372",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -22.2,
+    0,
+    -30.8
+   ],
+   "max": [
+    -21,
+    1.6,
+    -28.4
+   ],
+   "parts": [
+    [
+     -22.2,
+     0.001,
+     -30.8,
+     -21.001,
+     1.601,
+     -28.401
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0373",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -6,
+    0,
+    -14
+   ],
+   "max": [
+    -4.8,
+    1.2,
+    -12.8
+   ],
+   "parts": [
+    [
+     -6,
+     0.001,
+     -14,
+     -4.801,
+     1.2,
+     -12.801
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0374",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -22.25,
+    0,
+    -14.375
+   ],
+   "max": [
+    -21.2,
+    0.85,
+    -13.625
+   ],
+   "parts": [
+    [
+     -22.25,
+     0.011,
+     -14.375,
+     -21.75,
+     0.85,
+     -13.626
+    ],
+    [
+     -21.7,
+     0.011,
+     -14.375,
+     -21.2,
+     0.429,
+     -13.626
+    ]
+   ]
+  },
+  {
+   "name": "col_cart_0375",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -10.35,
+    0,
+    -29.6
+   ],
+   "max": [
+    -9.65,
+    0.6,
+    -27.6
+   ],
+   "parts": [
+    [
+     -10.305,
+     0.001,
+     -29.571,
+     -9.695,
+     0.349,
+     -28.931
+    ],
+    [
+     -10.305,
+     0.001,
+     -28.269,
+     -9.695,
+     0.39,
+     -27.63
+    ],
+    [
+     -10.024,
+     0.39,
+     -29.537,
+     -9.974,
+     0.626,
+     -27.855
+    ],
+    [
+     -10.227,
+     0.62,
+     -28.19,
+     -9.771,
+     0.82,
+     -27.709
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0376",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -3.56,
+    0,
+    -22.16
+   ],
+   "max": [
+    -2.9,
+    0.42,
+    -17.9
+   ],
+   "parts": [
+    [
+     -3.529,
+     0.001,
+     -22.149,
+     -3.27,
+     0.24,
+     -21.85
+    ],
+    [
+     -3.256,
+     0.001,
+     -21.88,
+     -2.943,
+     0.419,
+     -21.52
+    ],
+    [
+     -3.529,
+     0.001,
+     -21.251,
+     -3.27,
+     0.24,
+     -20.95
+    ],
+    [
+     -3.529,
+     0.001,
+     -20.35,
+     -3.27,
+     0.24,
+     -20.051
+    ],
+    [
+     -3.529,
+     0.001,
+     -19.451,
+     -3.27,
+     0.24,
+     -19.15
+    ],
+    [
+     -3.256,
+     0.001,
+     -19.18,
+     -2.943,
+     0.419,
+     -18.819
+    ],
+    [
+     -3.529,
+     0.001,
+     -18.55,
+     -3.27,
+     0.24,
+     -18.249
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0377",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    6.4,
+    0,
+    -18.6
+   ],
+   "max": [
+    7.6,
+    1.6,
+    -17.4
+   ],
+   "parts": [
+    [
+     6.399,
+     0.001,
+     -18.6,
+     7.601,
+     1.601,
+     -17.4
+    ]
+   ]
+  },
+  {
+   "name": "col_container_0378",
+   "type": "container",
+   "penetrable": false,
+   "min": [
+    -5.03,
+    -0.01,
+    1.78
+   ],
+   "max": [
+    1.03,
+    2.61,
+    4.22
+   ]
+  },
+  {
+   "name": "col_container_0379",
+   "type": "container",
+   "penetrable": false,
+   "min": [
+    13.78,
+    -0.01,
+    10.97
+   ],
+   "max": [
+    16.22,
+    2.61,
+    17.03
+   ]
+  },
+  {
+   "name": "col_crates_0380",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    -11.2,
+    0,
+    14
+   ],
+   "max": [
+    -8.8,
+    1.2,
+    15.2
+   ],
+   "parts": [
+    [
+     -11.2,
+     0.001,
+     13.999,
+     -8.8,
+     1.2,
+     15.201
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0381",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    5.4,
+    0,
+    17.4
+   ],
+   "max": [
+    6.6,
+    1.6,
+    18.6
+   ],
+   "parts": [
+    [
+     5.401,
+     0.001,
+     17.401,
+     6.6,
+     1.601,
+     18.601
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0382",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    -14.05,
+    0,
+    -6.05
+   ],
+   "max": [
+    -13.15,
+    13.541,
+    -5.15
+   ],
+   "parts": [
+    [
+     -14.05,
+     0.001,
+     -6.051,
+     -13.151,
+     13.54,
+     -5.15
+    ],
+    [
+     -14.301,
+     0.001,
+     -6.3,
+     -12.9,
+     0.08,
+     -4.899
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0383",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    21.95,
+    0,
+    21.95
+   ],
+   "max": [
+    22.85,
+    14.306,
+    22.85
+   ],
+   "parts": [
+    [
+     21.949,
+     0.001,
+     21.951,
+     22.85,
+     14.305,
+     22.849
+    ],
+    [
+     21.7,
+     0.001,
+     21.7,
+     23.099,
+     0.08,
+     23.101
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0384",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    -14.05,
+    0,
+    21.95
+   ],
+   "max": [
+    -13.15,
+    14.121,
+    22.85
+   ],
+   "parts": [
+    [
+     -14.05,
+     0.001,
+     21.951,
+     -13.151,
+     14.122,
+     22.849
+    ],
+    [
+     -14.301,
+     0.001,
+     21.7,
+     -12.9,
+     0.08,
+     23.101
+    ]
+   ]
+  },
+  {
+   "name": "col_pole_0385",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -15.69,
+    0,
+    1.91
+   ],
+   "max": [
+    -15.51,
+    4.5,
+    2.09
+   ]
+  },
+  {
+   "name": "col_pole_0386",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    23.51,
+    0,
+    -2.09
+   ],
+   "max": [
+    23.69,
+    4.5,
+    -1.91
+   ]
+  },
+  {
+   "name": "col_vehicle_0387",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    8.55,
+    0,
+    -6.35
+   ],
+   "max": [
+    11.45,
+    1.5,
+    -4.85
+   ],
+   "parts": [
+    [
+     9.55,
+     0.71,
+     -5.581,
+     11.25,
+     1.19,
+     -4.961
+    ],
+    [
+     9.55,
+     1.21,
+     -5.581,
+     11.25,
+     1.691,
+     -4.961
+    ],
+    [
+     9.55,
+     0.71,
+     -6.24,
+     11.25,
+     1.19,
+     -5.621
+    ],
+    [
+     9.55,
+     1.21,
+     -6.24,
+     11.25,
+     1.691,
+     -5.621
+    ],
+    [
+     9.5,
+     0.61,
+     -6.3,
+     11.3,
+     0.69,
+     -4.899
+    ],
+    [
+     9.5,
+     0.674,
+     -4.925,
+     11.3,
+     1.025,
+     -4.875
+    ],
+    [
+     9.5,
+     0.674,
+     -6.326,
+     11.3,
+     1.025,
+     -6.274
+    ],
+    [
+     10.299,
+     0.015,
+     -5.031,
+     10.901,
+     0.585,
+     -4.931
+    ],
+    [
+     10.299,
+     0.015,
+     -6.27,
+     10.901,
+     0.585,
+     -6.171
+    ],
+    [
+     8.599,
+     0.015,
+     -5.65,
+     9.199,
+     0.585,
+     -5.551
+    ],
+    [
+     8.9,
+     0.624,
+     -5.724,
+     9.6,
+     0.876,
+     -5.475
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0388",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    22.7,
+    1.8,
+    -22.5
+   ],
+   "max": [
+    23.7,
+    2.8,
+    -21.5
+   ],
+   "parts": [
+    [
+     22.701,
+     1.8,
+     -22.5,
+     23.699,
+     2.801,
+     -21.5
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0389",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    22.7,
+    1.8,
+    -18.5
+   ],
+   "max": [
+    23.7,
+    2.8,
+    -17.5
+   ],
+   "parts": [
+    [
+     23.079,
+     2.099,
+     -18.749,
+     23.42,
+     2.181,
+     -18.411
+    ],
+    [
+     23.079,
+     2.099,
+     -17.596,
+     23.42,
+     2.181,
+     -17.255
+    ],
+    [
+     23.33,
+     2.4,
+     -18.749,
+     23.669,
+     2.48,
+     -18.411
+    ],
+    [
+     23.33,
+     2.4,
+     -17.596,
+     23.669,
+     2.48,
+     -17.255
+    ],
+    [
+     23.58,
+     2.701,
+     -18.749,
+     23.92,
+     2.781,
+     -17.255
+    ],
+    [
+     22.701,
+     1.8,
+     -18.5,
+     23.699,
+     2.801,
+     -17.5
+    ]
+   ]
+  },
+  {
+   "name": "col_pole_0390",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    16.31,
+    1.8,
+    -22.09
+   ],
+   "max": [
+    16.49,
+    6.3,
+    -21.91
+   ]
+  },
+  {
+   "name": "col_vehicle_0391",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -30.975,
+    0,
+    0.625
+   ],
+   "max": [
+    -29.025,
+    1.2,
+    1.375
+   ],
+   "parts": [
+    [
+     -29.13,
+     0.001,
+     0.649,
+     -28.871,
+     0.26,
+     0.95
+    ],
+    [
+     -30.919,
+     0.015,
+     0.94,
+     -30.319,
+     0.585,
+     1.06
+    ],
+    [
+     -29.68,
+     0.015,
+     0.94,
+     -29.08,
+     0.585,
+     1.06
+    ],
+    [
+     -30.6,
+     0.72,
+     0.84,
+     -29.901,
+     0.84,
+     1.159
+    ],
+    [
+     -30.451,
+     0.375,
+     0.85,
+     -29.55,
+     0.724,
+     1.149
+    ],
+    [
+     -29.395,
+     0.437,
+     0.84,
+     -29.104,
+     0.919,
+     1.159
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0392",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -22.95,
+    0,
+    6.2
+   ],
+   "max": [
+    -21.05,
+    0.62,
+    7.8
+   ],
+   "parts": [
+    [
+     -23.129,
+     0.001,
+     7.05,
+     -22.87,
+     0.26,
+     7.349
+    ],
+    [
+     -21.409,
+     0.001,
+     6.683,
+     -21.15,
+     0.24,
+     6.984
+    ],
+    [
+     -22.252,
+     0.001,
+     7.443,
+     -21.993,
+     0.24,
+     7.742
+    ],
+    [
+     -22.878,
+     0.001,
+     6.811,
+     -22.619,
+     0.24,
+     7.112
+    ],
+    [
+     -22.318,
+     0.001,
+     6.269,
+     -22.057,
+     0.24,
+     6.57
+    ],
+    [
+     -22.336,
+     0.86,
+     7.481,
+     -20.883,
+     0.999,
+     7.879
+    ],
+    [
+     -22.4,
+     0.399,
+     6.699,
+     -21.601,
+     0.439,
+     7.299
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0393",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -47.438,
+    0,
+    5.003
+   ],
+   "max": [
+    -46.562,
+    1.2,
+    6.997
+   ],
+   "parts": [
+    [
+     -47.119,
+     0.015,
+     5.077,
+     -46.962,
+     0.585,
+     5.685
+    ],
+    [
+     -47.039,
+     0.015,
+     6.315,
+     -46.88,
+     0.585,
+     6.923
+    ],
+    [
+     -47.199,
+     0.72,
+     5.39,
+     -46.834,
+     0.84,
+     6.109
+    ],
+    [
+     -47.179,
+     0.375,
+     5.541,
+     -46.82,
+     0.724,
+     6.458
+    ],
+    [
+     -47.119,
+     0.437,
+     6.594,
+     -46.782,
+     0.919,
+     6.905
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0394",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -47.491,
+    0,
+    16.986
+   ],
+   "max": [
+    -46.509,
+    1.2,
+    19.014
+   ],
+   "parts": [
+    [
+     -47.173,
+     0.015,
+     17.08,
+     -46.98,
+     0.585,
+     17.69
+    ],
+    [
+     -47.02,
+     0.015,
+     18.31,
+     -46.828,
+     0.585,
+     18.92
+    ],
+    [
+     -47.233,
+     0.72,
+     17.385,
+     -46.828,
+     0.84,
+     18.118
+    ],
+    [
+     -47.205,
+     0.375,
+     17.535,
+     -46.796,
+     0.724,
+     18.465
+    ],
+    [
+     -47.085,
+     0.437,
+     18.583,
+     -46.733,
+     0.919,
+     18.91
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0395",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -47.507,
+    0,
+    36.982
+   ],
+   "max": [
+    -46.493,
+    1.2,
+    39.018
+   ],
+   "parts": [
+    [
+     -47.187,
+     0.015,
+     37.08,
+     -46.986,
+     0.585,
+     37.692
+    ],
+    [
+     -47.016,
+     0.015,
+     38.308,
+     -46.812,
+     0.585,
+     38.92
+    ],
+    [
+     -47.241,
+     0.72,
+     37.383,
+     -46.828,
+     0.84,
+     38.121
+    ],
+    [
+     -47.211,
+     0.375,
+     37.533,
+     -46.788,
+     0.724,
+     38.466
+    ],
+    [
+     -47.075,
+     0.437,
+     38.577,
+     -46.717,
+     0.919,
+     38.91
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0396",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -30.975,
+    0,
+    24.725
+   ],
+   "max": [
+    -29.025,
+    1.2,
+    25.475
+   ],
+   "parts": [
+    [
+     -30.919,
+     0.015,
+     25.04,
+     -30.319,
+     0.585,
+     25.159
+    ],
+    [
+     -29.68,
+     0.015,
+     25.04,
+     -29.08,
+     0.585,
+     25.159
+    ],
+    [
+     -30.6,
+     0.72,
+     24.94,
+     -29.901,
+     0.84,
+     25.261
+    ],
+    [
+     -30.451,
+     0.375,
+     24.95,
+     -29.55,
+     0.724,
+     25.251
+    ],
+    [
+     -29.395,
+     0.437,
+     24.94,
+     -29.104,
+     0.919,
+     25.261
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0397",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -18.975,
+    0,
+    24.725
+   ],
+   "max": [
+    -17.025,
+    1.2,
+    25.475
+   ],
+   "parts": [
+    [
+     -18.92,
+     0.015,
+     25.04,
+     -18.32,
+     0.585,
+     25.159
+    ],
+    [
+     -17.681,
+     0.015,
+     25.04,
+     -17.081,
+     0.585,
+     25.159
+    ],
+    [
+     -18.599,
+     0.72,
+     24.94,
+     -17.9,
+     0.84,
+     25.261
+    ],
+    [
+     -18.45,
+     0.375,
+     24.95,
+     -17.549,
+     0.724,
+     25.251
+    ],
+    [
+     -17.394,
+     0.437,
+     24.94,
+     -17.103,
+     0.919,
+     25.261
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0398",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -42.35,
+    0,
+    -14.8
+   ],
+   "max": [
+    -40.45,
+    0.62,
+    -13.2
+   ],
+   "parts": [
+    [
+     -40.79,
+     0.001,
+     -14.054,
+     -40.529,
+     0.24,
+     -13.755
+    ],
+    [
+     -41.372,
+     0.001,
+     -13.564,
+     -41.113,
+     0.24,
+     -13.263
+    ],
+    [
+     -42.269,
+     0.001,
+     -14.254,
+     -42.009,
+     0.24,
+     -13.953
+    ],
+    [
+     -41.726,
+     0.001,
+     -14.73,
+     -41.467,
+     0.24,
+     -14.429
+    ],
+    [
+     -41.8,
+     0.399,
+     -14.299,
+     -40.999,
+     0.439,
+     -13.7
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0399",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    40.25,
+    0,
+    -14.45
+   ],
+   "max": [
+    41.15,
+    13.995,
+    -13.55
+   ],
+   "parts": [
+    [
+     40.25,
+     0.001,
+     -14.451,
+     41.151,
+     13.995,
+     -13.55
+    ],
+    [
+     40.001,
+     0.001,
+     -14.7,
+     41.4,
+     0.08,
+     -13.301
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0400",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    50.85,
+    0,
+    -12.95
+   ],
+   "max": [
+    51.75,
+    13.387,
+    -12.05
+   ],
+   "parts": [
+    [
+     50.85,
+     0.001,
+     -12.95,
+     51.751,
+     13.387,
+     -12.049
+    ],
+    [
+     50.601,
+     0.001,
+     -13.199,
+     52,
+     0.08,
+     -11.8
+    ],
+    [
+     51.549,
+     3.626,
+     -13.1,
+     51.85,
+     4.176,
+     -12.301
+    ],
+    [
+     51.549,
+     10.425,
+     -13.1,
+     51.85,
+     10.975,
+     -12.301
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0401",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    40.25,
+    0,
+    -2.45
+   ],
+   "max": [
+    41.15,
+    14.359,
+    -1.55
+   ],
+   "parts": [
+    [
+     40.25,
+     0.001,
+     -2.45,
+     41.151,
+     14.359,
+     -1.549
+    ],
+    [
+     40.001,
+     0.001,
+     -2.701,
+     41.4,
+     0.08,
+     -1.3
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0402",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    50.85,
+    0,
+    -0.95
+   ],
+   "max": [
+    51.75,
+    13.087,
+    -0.05
+   ],
+   "parts": [
+    [
+     50.85,
+     0.001,
+     -0.949,
+     51.751,
+     13.086,
+     -0.05
+    ],
+    [
+     50.601,
+     0.001,
+     -1.2,
+     52,
+     0.08,
+     0.201
+    ],
+    [
+     50.621,
+     2.109,
+     -0.8,
+     51.027,
+     2.207,
+     -0.349
+    ],
+    [
+     50.822,
+     2.207,
+     -0.8,
+     51.421,
+     2.305,
+     -0.349
+    ],
+    [
+     51.214,
+     2.305,
+     -0.8,
+     51.815,
+     2.404,
+     -0.349
+    ],
+    [
+     51.606,
+     2.404,
+     -0.8,
+     52.01,
+     2.502,
+     -0.349
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0403",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    40.25,
+    0,
+    9.55
+   ],
+   "max": [
+    41.15,
+    14.209,
+    10.45
+   ],
+   "parts": [
+    [
+     40.25,
+     0.001,
+     9.549,
+     41.151,
+     14.21,
+     10.45
+    ],
+    [
+     40.001,
+     0.001,
+     9.3,
+     41.4,
+     0.08,
+     10.701
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0404",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    50.85,
+    0,
+    11.05
+   ],
+   "max": [
+    51.75,
+    13.726,
+    11.95
+   ],
+   "parts": [
+    [
+     51.125,
+     6.92,
+     10.773,
+     51.476,
+     7.281,
+     11.259
+    ],
+    [
+     51.053,
+     7.251,
+     10.737,
+     51.547,
+     7.851,
+     11.345
+    ],
+    [
+     50.85,
+     0.001,
+     11.05,
+     51.751,
+     13.725,
+     11.951
+    ],
+    [
+     50.601,
+     0.001,
+     10.801,
+     52,
+     0.08,
+     12.2
+    ],
+    [
+     50.621,
+     2.109,
+     11.199,
+     51.027,
+     2.207,
+     11.65
+    ],
+    [
+     50.822,
+     2.207,
+     11.199,
+     51.421,
+     2.305,
+     11.65
+    ],
+    [
+     51.214,
+     2.305,
+     11.199,
+     51.815,
+     2.404,
+     11.65
+    ],
+    [
+     51.606,
+     2.404,
+     11.199,
+     52.01,
+     2.502,
+     11.65
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0405",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    40.25,
+    0,
+    21.55
+   ],
+   "max": [
+    41.15,
+    15.251,
+    22.45
+   ],
+   "parts": [
+    [
+     40.337,
+     6.85,
+     21.403,
+     40.862,
+     7.55,
+     21.706
+    ],
+    [
+     40.25,
+     0.001,
+     21.55,
+     41.151,
+     15.252,
+     22.451
+    ],
+    [
+     40.001,
+     0.001,
+     21.299,
+     41.4,
+     0.08,
+     22.7
+    ],
+    [
+     40.08,
+     0.001,
+     21.241,
+     40.68,
+     0.399,
+     21.757
+    ],
+    [
+     40.11,
+     0.399,
+     21.279,
+     40.65,
+     0.949,
+     21.72
+    ],
+    [
+     40.973,
+     2.109,
+     21.299,
+     41.38,
+     2.207,
+     22.7
+    ],
+    [
+     40.579,
+     2.207,
+     22.25,
+     41.179,
+     2.305,
+     22.7
+    ],
+    [
+     40.185,
+     2.305,
+     22.25,
+     40.787,
+     2.404,
+     22.7
+    ],
+    [
+     39.991,
+     2.404,
+     21.299,
+     40.395,
+     2.502,
+     22.7
+    ],
+    [
+     40.579,
+     2.207,
+     21.299,
+     41.179,
+     2.305,
+     21.749
+    ],
+    [
+     40.185,
+     2.305,
+     21.299,
+     40.787,
+     2.404,
+     21.749
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0406",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    50.85,
+    0,
+    23.05
+   ],
+   "max": [
+    51.75,
+    13.113,
+    23.95
+   ],
+   "parts": [
+    [
+     50.85,
+     0.001,
+     23.051,
+     51.751,
+     13.114,
+     23.95
+    ],
+    [
+     50.601,
+     0.001,
+     22.8,
+     52,
+     0.08,
+     24.201
+    ],
+    [
+     51.549,
+     3.626,
+     22.899,
+     51.85,
+     4.176,
+     23.7
+    ],
+    [
+     50.621,
+     2.109,
+     23.2,
+     51.027,
+     2.207,
+     23.651
+    ],
+    [
+     50.822,
+     2.207,
+     23.2,
+     51.421,
+     2.305,
+     23.651
+    ],
+    [
+     51.214,
+     2.305,
+     23.2,
+     51.815,
+     2.404,
+     23.651
+    ],
+    [
+     51.606,
+     2.404,
+     23.2,
+     52.01,
+     2.502,
+     23.651
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0407",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    40.25,
+    0,
+    33.55
+   ],
+   "max": [
+    41.15,
+    13.917,
+    34.45
+   ],
+   "parts": [
+    [
+     40.25,
+     0.001,
+     33.549,
+     41.151,
+     13.917,
+     34.45
+    ],
+    [
+     40.001,
+     0.001,
+     33.3,
+     41.4,
+     0.08,
+     34.701
+    ],
+    [
+     40.08,
+     0.001,
+     33.24,
+     40.68,
+     0.399,
+     33.756
+    ],
+    [
+     40.11,
+     0.399,
+     33.278,
+     40.65,
+     0.949,
+     33.721
+    ],
+    [
+     40.973,
+     2.109,
+     33.3,
+     41.38,
+     2.207,
+     34.701
+    ],
+    [
+     40.579,
+     2.207,
+     34.251,
+     41.179,
+     2.305,
+     34.701
+    ],
+    [
+     40.185,
+     2.305,
+     34.251,
+     40.787,
+     2.404,
+     34.701
+    ],
+    [
+     39.991,
+     2.404,
+     33.3,
+     40.395,
+     2.502,
+     34.701
+    ],
+    [
+     40.579,
+     2.207,
+     33.3,
+     41.179,
+     2.305,
+     33.75
+    ],
+    [
+     40.185,
+     2.305,
+     33.3,
+     40.787,
+     2.404,
+     33.75
+    ]
+   ]
+  },
+  {
+   "name": "col_tree_0408",
+   "type": "tree",
+   "penetrable": false,
+   "min": [
+    50.85,
+    0,
+    35.05
+   ],
+   "max": [
+    51.75,
+    13.565,
+    35.95
+   ],
+   "parts": [
+    [
+     50.85,
+     0.001,
+     35.05,
+     51.751,
+     13.566,
+     35.951
+    ],
+    [
+     50.601,
+     0.001,
+     34.801,
+     52,
+     0.08,
+     36.2
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0409",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    40.951,
+    0,
+    -3.499
+   ],
+   "max": [
+    42.649,
+    1.5,
+    -0.501
+   ],
+   "parts": [
+    [
+     41.131,
+     0.71,
+     -2.448,
+     41.81,
+     1.691,
+     -1.578
+    ],
+    [
+     41.188,
+     0.71,
+     -1.578,
+     41.868,
+     1.691,
+     -0.708
+    ],
+    [
+     41.788,
+     0.71,
+     -2.494,
+     42.468,
+     1.691,
+     -1.624
+    ],
+    [
+     41.846,
+     0.71,
+     -1.624,
+     42.526,
+     1.691,
+     -0.754
+    ],
+    [
+     41.067,
+     0.61,
+     -2.548,
+     42.589,
+     0.69,
+     -0.654
+    ],
+    [
+     41.041,
+     0.674,
+     -2.452,
+     41.187,
+     1.025,
+     -1.102
+    ],
+    [
+     41.135,
+     0.674,
+     -1.102,
+     41.218,
+     1.025,
+     -0.652
+    ],
+    [
+     42.438,
+     0.674,
+     -2.55,
+     42.582,
+     1.025,
+     -1.2
+    ],
+    [
+     42.532,
+     0.674,
+     -1.2,
+     42.613,
+     1.025,
+     -0.75
+    ],
+    [
+     41.153,
+     0.015,
+     -1.661,
+     41.294,
+     0.585,
+     -1.055
+    ],
+    [
+     42.39,
+     0.015,
+     -1.748,
+     42.532,
+     0.585,
+     -1.143
+    ],
+    [
+     41.653,
+     0.015,
+     -3.4,
+     41.794,
+     0.585,
+     -2.795
+    ],
+    [
+     41.599,
+     0.624,
+     -3.106,
+     41.896,
+     0.876,
+     -2.39
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0410",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    45.091,
+    0,
+    23.718
+   ],
+   "max": [
+    47.709,
+    1.6,
+    28.282
+   ],
+   "parts": [
+    [
+     46.093,
+     1.525,
+     25.612,
+     46.637,
+     1.675,
+     25.994
+    ],
+    [
+     45.619,
+     0.017,
+     27.112,
+     45.92,
+     0.682,
+     27.478
+    ],
+    [
+     45.676,
+     0.017,
+     27.478,
+     45.977,
+     0.682,
+     27.844
+    ],
+    [
+     47.293,
+     0.017,
+     26.817,
+     47.594,
+     0.682,
+     27.182
+    ],
+    [
+     47.349,
+     0.017,
+     27.182,
+     47.651,
+     0.682,
+     27.547
+    ],
+    [
+     45.15,
+     0.017,
+     24.452,
+     45.45,
+     0.682,
+     24.817
+    ],
+    [
+     45.206,
+     0.017,
+     24.817,
+     45.507,
+     0.682,
+     25.183
+    ],
+    [
+     46.824,
+     0.017,
+     24.157,
+     47.125,
+     0.682,
+     24.522
+    ],
+    [
+     46.881,
+     0.017,
+     24.522,
+     47.181,
+     0.682,
+     24.888
+    ],
+    [
+     45.148,
+     0.3,
+     23.776,
+     47.009,
+     0.999,
+     24.27
+    ],
+    [
+     45.18,
+     0.3,
+     24.27,
+     47.096,
+     0.999,
+     24.765
+    ],
+    [
+     45.267,
+     0.3,
+     24.765,
+     47.183,
+     0.999,
+     25.259
+    ],
+    [
+     45.355,
+     0.3,
+     25.259,
+     47.271,
+     0.999,
+     25.753
+    ],
+    [
+     45.442,
+     0.3,
+     25.753,
+     47.358,
+     0.999,
+     26.247
+    ],
+    [
+     45.529,
+     0.3,
+     26.247,
+     47.445,
+     0.999,
+     26.742
+    ],
+    [
+     45.616,
+     0.3,
+     26.742,
+     47.532,
+     0.999,
+     27.236
+    ],
+    [
+     45.703,
+     0.3,
+     27.236,
+     47.619,
+     0.999,
+     27.73
+    ],
+    [
+     45.79,
+     0.3,
+     27.73,
+     47.651,
+     0.999,
+     28.224
+    ],
+    [
+     45.387,
+     0.975,
+     24.581,
+     47.048,
+     1.525,
+     25.07
+    ],
+    [
+     45.425,
+     0.975,
+     25.07,
+     47.134,
+     1.525,
+     25.559
+    ],
+    [
+     45.51,
+     0.975,
+     25.559,
+     47.221,
+     1.525,
+     26.047
+    ],
+    [
+     45.596,
+     0.975,
+     26.047,
+     47.307,
+     1.525,
+     26.536
+    ],
+    [
+     45.682,
+     0.975,
+     26.536,
+     47.344,
+     1.525,
+     27.025
+    ],
+    [
+     45.668,
+     1.338,
+     26.037,
+     46.43,
+     1.746,
+     26.427
+    ],
+    [
+     46.43,
+     1.338,
+     25.91,
+     47.191,
+     1.746,
+     26.301
+    ],
+    [
+     46.988,
+     1.051,
+     24.725,
+     47.09,
+     1.449,
+     25.194
+    ],
+    [
+     47.07,
+     1.051,
+     25.194,
+     47.173,
+     1.449,
+     25.662
+    ],
+    [
+     47.153,
+     1.051,
+     25.662,
+     47.256,
+     1.449,
+     26.131
+    ],
+    [
+     47.236,
+     1.051,
+     26.131,
+     47.338,
+     1.449,
+     26.6
+    ],
+    [
+     45.393,
+     1.051,
+     25.006,
+     45.496,
+     1.449,
+     25.475
+    ],
+    [
+     45.475,
+     1.051,
+     25.475,
+     45.578,
+     1.449,
+     25.943
+    ],
+    [
+     45.557,
+     1.051,
+     25.943,
+     45.66,
+     1.449,
+     26.412
+    ],
+    [
+     45.64,
+     1.051,
+     26.412,
+     45.742,
+     1.449,
+     26.881
+    ]
+   ]
+  },
+  {
+   "name": "col_shelter_0411",
+   "type": "shelter",
+   "penetrable": false,
+   "min": [
+    49.9,
+    0,
+    12.4
+   ],
+   "max": [
+    51.3,
+    2.6,
+    15.6
+   ],
+   "parts": [
+    [
+     51.049,
+     0.001,
+     12.55,
+     51.151,
+     2.599,
+     12.65
+    ],
+    [
+     51.049,
+     0.001,
+     15.35,
+     51.151,
+     2.599,
+     15.45
+    ],
+    [
+     49.899,
+     2.599,
+     12.401,
+     51.3,
+     2.701,
+     15.599
+    ],
+    [
+     50.7,
+     0.409,
+     12.799,
+     51.101,
+     0.491,
+     15.201
+    ],
+    [
+     51.131,
+     0.601,
+     12.501,
+     51.171,
+     2.201,
+     15.5
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0412",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    50.025,
+    0,
+    -10.375
+   ],
+   "max": [
+    51.975,
+    1.2,
+    -9.625
+   ],
+   "parts": [
+    [
+     51.43,
+     0.001,
+     -10.479,
+     51.731,
+     0.379,
+     -10.22
+    ],
+    [
+     51.43,
+     0.001,
+     -9.879,
+     51.731,
+     0.379,
+     -9.62
+    ],
+    [
+     50.081,
+     0.015,
+     -10.061,
+     50.68,
+     0.585,
+     -9.939
+    ],
+    [
+     51.32,
+     0.015,
+     -10.061,
+     51.92,
+     0.585,
+     -9.939
+    ],
+    [
+     50.399,
+     0.72,
+     -10.16,
+     51.101,
+     0.84,
+     -9.839
+    ],
+    [
+     50.551,
+     0.375,
+     -10.15,
+     51.45,
+     0.724,
+     -9.849
+    ],
+    [
+     51.607,
+     0.437,
+     -10.16,
+     51.896,
+     0.919,
+     -9.839
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0413",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    50.025,
+    0,
+    21.625
+   ],
+   "max": [
+    51.975,
+    1.2,
+    22.375
+   ],
+   "parts": [
+    [
+     50.081,
+     0.015,
+     21.941,
+     50.68,
+     0.585,
+     22.06
+    ],
+    [
+     51.32,
+     0.015,
+     21.941,
+     51.92,
+     0.585,
+     22.06
+    ],
+    [
+     50.399,
+     0.72,
+     21.839,
+     51.101,
+     0.84,
+     22.16
+    ],
+    [
+     50.551,
+     0.375,
+     21.849,
+     51.45,
+     0.724,
+     22.15
+    ],
+    [
+     51.607,
+     0.437,
+     21.839,
+     51.896,
+     0.919,
+     22.16
+    ]
+   ]
+  },
+  {
+   "name": "col_barrier_0414",
+   "type": "barrier",
+   "penetrable": false,
+   "min": [
+    45,
+    -0.005,
+    -14.3
+   ],
+   "max": [
+    47,
+    0.845,
+    -13.7
+   ],
+   "parts": [
+    [
+     45.001,
+     0.001,
+     -14.299,
+     47,
+     0.213,
+     -13.7
+    ],
+    [
+     45.001,
+     0.213,
+     -14.245,
+     47,
+     0.425,
+     -13.755
+    ],
+    [
+     45.001,
+     0.425,
+     -14.19,
+     47,
+     0.637,
+     -13.81
+    ],
+    [
+     45.001,
+     0.637,
+     -14.135,
+     47,
+     0.85,
+     -13.865
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0415",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    40.8,
+    0,
+    -17.6
+   ],
+   "max": [
+    42,
+    1.2,
+    -16.4
+   ],
+   "parts": [
+    [
+     40.531,
+     0.001,
+     -17.779,
+     40.83,
+     0.3,
+     -17.03
+    ],
+    [
+     40.8,
+     0.001,
+     -17.6,
+     41.999,
+     1.2,
+     -16.4
+    ]
+   ]
+  },
+  {
+   "name": "col_crates_0416",
+   "type": "crates",
+   "penetrable": true,
+   "min": [
+    37.4,
+    0,
+    41.4
+   ],
+   "max": [
+    38.6,
+    1.6,
+    42.6
+   ],
+   "parts": [
+    [
+     37.4,
+     0.001,
+     41.401,
+     38.6,
+     1.601,
+     42.601
+    ]
+   ]
+  },
+  {
+   "name": "col_doorframe_0417",
+   "type": "doorframe",
+   "penetrable": false,
+   "min": [
+    13.7,
+    0,
+    51.5
+   ],
+   "max": [
+    14.3,
+    3.6,
+    52
+   ]
+  },
+  {
+   "name": "col_doorframe_0418",
+   "type": "doorframe",
+   "penetrable": false,
+   "min": [
+    13.7,
+    0,
+    44
+   ],
+   "max": [
+    14.3,
+    3.6,
+    44.5
+   ]
+  },
+  {
+   "name": "col_doorframe_0419",
+   "type": "doorframe",
+   "penetrable": false,
+   "min": [
+    13.7,
+    3.6,
+    44
+   ],
+   "max": [
+    14.3,
+    4.2,
+    52
+   ]
+  },
+  {
+   "name": "col_door_0420",
+   "type": "door",
+   "penetrable": true,
+   "min": [
+    10.697,
+    0,
+    50.265
+   ],
+   "max": [
+    14.014,
+    3.5,
+    51.538
+   ]
+  },
+  {
+   "name": "col_door_0421",
+   "type": "door",
+   "penetrable": true,
+   "min": [
+    13.961,
+    0,
+    44.49
+   ],
+   "max": [
+    14.886,
+    3.5,
+    47.906
+   ]
+  },
+  {
+   "name": "col_vehicle_0422",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -26.375,
+    0,
+    54.025
+   ],
+   "max": [
+    -25.625,
+    1.2,
+    55.975
+   ],
+   "parts": [
+    [
+     -26.061,
+     0.015,
+     54.08,
+     -25.939,
+     0.585,
+     54.679
+    ],
+    [
+     -26.061,
+     0.015,
+     55.319,
+     -25.939,
+     0.585,
+     55.921
+    ],
+    [
+     -26.16,
+     0.72,
+     54.4,
+     -25.839,
+     0.84,
+     55.1
+    ],
+    [
+     -26.15,
+     0.375,
+     54.55,
+     -25.849,
+     0.724,
+     55.451
+    ],
+    [
+     -26.16,
+     0.437,
+     55.606,
+     -25.839,
+     0.919,
+     55.897
+    ]
+   ]
+  },
+  {
+   "name": "col_vehicle_0423",
+   "type": "vehicle",
+   "penetrable": false,
+   "min": [
+    -6.375,
+    0,
+    54.025
+   ],
+   "max": [
+    -5.625,
+    1.2,
+    55.975
+   ],
+   "parts": [
+    [
+     -6.06,
+     0.015,
+     54.08,
+     -5.941,
+     0.585,
+     54.679
+    ],
+    [
+     -6.06,
+     0.015,
+     55.319,
+     -5.941,
+     0.585,
+     55.921
+    ],
+    [
+     -6.16,
+     0.72,
+     54.4,
+     -5.839,
+     0.84,
+     55.1
+    ],
+    [
+     -6.451,
+     0.11,
+     55.55,
+     -5.839,
+     0.558,
+     55.951
+    ],
+    [
+     -6.299,
+     0.495,
+     55.625,
+     -5.839,
+     0.919,
+     55.897
+    ],
+    [
+     -6.15,
+     0.375,
+     54.55,
+     -5.849,
+     0.724,
+     55.451
+    ]
+   ]
+  },
+  {
+   "name": "col_cart_0424",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -1.759,
+    0,
+    40.685
+   ],
+   "max": [
+    -0.241,
+    1.6,
+    41.715
+   ],
+   "parts": [
+    [
+     -1.644,
+     1.559,
+     41.218,
+     -1.215,
+     1.94,
+     41.333
+    ],
+    [
+     -1.215,
+     1.559,
+     41.143,
+     -0.786,
+     1.94,
+     41.258
+    ],
+    [
+     -0.786,
+     1.559,
+     41.068,
+     -0.357,
+     1.94,
+     41.182
+    ],
+    [
+     -1.802,
+     0.013,
+     40.889,
+     -1.297,
+     0.487,
+     41.034
+    ],
+    [
+     -0.817,
+     0.013,
+     40.715,
+     -0.313,
+     0.487,
+     40.861
+    ],
+    [
+     -0.534,
+     0.07,
+     41.359,
+     -0.169,
+     0.429,
+     41.481
+    ],
+    [
+     -1.696,
+     0.501,
+     40.911,
+     -1.232,
+     0.999,
+     41.632
+    ],
+    [
+     -1.232,
+     0.501,
+     40.829,
+     -0.767,
+     1.499,
+     41.57
+    ],
+    [
+     -0.767,
+     0.501,
+     40.767,
+     -0.303,
+     0.999,
+     41.489
+    ],
+    [
+     -1.668,
+     0.999,
+     40.934,
+     -1.223,
+     1.499,
+     41.604
+    ],
+    [
+     -0.778,
+     0.999,
+     40.795,
+     -0.333,
+     1.499,
+     41.466
+    ]
+   ]
+  },
+  {
+   "name": "col_cart_0425",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -30.835,
+    0,
+    41.197
+   ],
+   "max": [
+    -30.165,
+    1.42,
+    41.603
+   ],
+   "parts": [
+    [
+     -30.802,
+     0.601,
+     41.337,
+     -30.499,
+     1.406,
+     41.558
+    ],
+    [
+     -30.5,
+     0.601,
+     41.242,
+     -30.198,
+     1.406,
+     41.463
+    ]
+   ]
+  },
+  {
+   "name": "col_pole_0426",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    40.54,
+    0,
+    37.94
+   ],
+   "max": [
+    40.66,
+    2.7,
+    38.06
+   ]
+  },
+  {
+   "name": "col_pole_0427",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    27.34,
+    1.8,
+    -51.06
+   ],
+   "max": [
+    27.46,
+    4.5,
+    -50.94
+   ]
+  },
+  {
+   "name": "col_pole_0428",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -3.66,
+    0,
+    -26.06
+   ],
+   "max": [
+    -3.54,
+    2.7,
+    -25.94
+   ]
+  },
+  {
+   "name": "col_pole_0429",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -47.46,
+    0,
+    44.54
+   ],
+   "max": [
+    -47.34,
+    2.7,
+    44.66
+   ]
+  },
+  {
+   "name": "col_pole_0430",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -47.46,
+    0,
+    -14.06
+   ],
+   "max": [
+    -47.34,
+    2.7,
+    -13.94
+   ]
+  },
+  {
+   "name": "col_pole_0431",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -15.66,
+    0,
+    -10.06
+   ],
+   "max": [
+    -15.54,
+    2.7,
+    -9.94
+   ]
+  },
+  {
+   "name": "col_pole_0432",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    -26.06,
+    1.2,
+    -47.46
+   ],
+   "max": [
+    -25.94,
+    3.9,
+    -47.34
+   ]
+  },
+  {
+   "name": "col_pole_0433",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    16.54,
+    1.8,
+    -27.26
+   ],
+   "max": [
+    16.66,
+    4.5,
+    -27.14
+   ]
+  },
+  {
+   "name": "col_pole_0434",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    51.525,
+    0,
+    -10.175
+   ],
+   "max": [
+    51.875,
+    8,
+    -9.825
+   ]
+  },
+  {
+   "name": "col_pole_0435",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    51.525,
+    0,
+    9.825
+   ],
+   "max": [
+    51.875,
+    8,
+    10.175
+   ]
+  },
+  {
+   "name": "col_pole_0436",
+   "type": "pole",
+   "penetrable": false,
+   "min": [
+    51.525,
+    0,
+    29.825
+   ],
+   "max": [
+    51.875,
+    8,
+    30.175
+   ]
+  },
+  {
+   "name": "col_cart_0437",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    -5.4,
+    0,
+    29.2
+   ],
+   "max": [
+    -4.6,
+    1.6,
+    30.8
+   ],
+   "parts": [
+    [
+     -5.351,
+     0.3,
+     29.251,
+     -4.649,
+     0.999,
+     30.749
+    ],
+    [
+     -5.259,
+     0.999,
+     29.29,
+     -4.739,
+     1.519,
+     29.811
+    ],
+    [
+     -5.325,
+     0.999,
+     29.874,
+     -4.675,
+     1.499,
+     30.725
+    ]
+   ]
+  },
+  {
+   "name": "col_cart_0438",
+   "type": "cart",
+   "penetrable": false,
+   "min": [
+    21.35,
+    0,
+    50.2
+   ],
+   "max": [
+    22.65,
+    1,
+    51
+   ],
+   "parts": [
+    [
+     21.399,
+     0.05,
+     50.249,
+     22.599,
+     0.949,
+     50.951
+    ],
+    [
+     21.975,
+     0.925,
+     50.375,
+     22.426,
+     1.274,
+     50.825
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0439",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -38.95,
+    0,
+    50.1
+   ],
+   "max": [
+    -37.05,
+    0.62,
+    51.7
+   ],
+   "parts": [
+    [
+     -37.384,
+     0.001,
+     50.811,
+     -37.123,
+     0.24,
+     51.11
+    ],
+    [
+     -38.616,
+     0.001,
+     51.208,
+     -38.355,
+     0.24,
+     51.507
+    ],
+    [
+     -38.614,
+     0.001,
+     50.291,
+     -38.355,
+     0.24,
+     50.592
+    ],
+    [
+     -37.055,
+     0.001,
+     50.255,
+     -36.796,
+     0.24,
+     50.556
+    ],
+    [
+     -38.4,
+     0.399,
+     50.6,
+     -37.599,
+     0.439,
+     51.2
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0440",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -37.45,
+    0,
+    50.1
+   ],
+   "max": [
+    -35.55,
+    0.62,
+    51.7
+   ],
+   "parts": [
+    [
+     -35.481,
+     0.001,
+     51.23,
+     -35.22,
+     0.26,
+     51.531
+    ],
+    [
+     -37.384,
+     0.001,
+     50.811,
+     -37.123,
+     0.24,
+     51.11
+    ],
+    [
+     -35.893,
+     0.001,
+     50.642,
+     -35.632,
+     0.24,
+     50.941
+    ],
+    [
+     -36.81,
+     0.001,
+     51.333,
+     -36.551,
+     0.24,
+     51.632
+    ],
+    [
+     -37.055,
+     0.001,
+     50.255,
+     -36.796,
+     0.24,
+     50.556
+    ],
+    [
+     -35.485,
+     0.001,
+     50.221,
+     -35.224,
+     0.24,
+     50.52
+    ],
+    [
+     -36.9,
+     0.399,
+     50.6,
+     -36.101,
+     0.439,
+     51.2
+    ]
+   ]
+  },
+  {
+   "name": "col_stall_0441",
+   "type": "stall",
+   "penetrable": false,
+   "min": [
+    -35.95,
+    0,
+    50.1
+   ],
+   "max": [
+    -34.05,
+    0.62,
+    51.7
+   ],
+   "parts": [
+    [
+     -35.481,
+     0.001,
+     51.23,
+     -34.219,
+     0.26,
+     51.531
+    ],
+    [
+     -35.893,
+     0.001,
+     50.642,
+     -35.632,
+     0.24,
+     50.941
+    ],
+    [
+     -34.381,
+     0.001,
+     50.751,
+     -34.12,
+     0.24,
+     51.05
+    ],
+    [
+     -35.375,
+     0.001,
+     51.467,
+     -35.116,
+     0.24,
+     51.616
+    ],
+    [
+     -35.485,
+     0.001,
+     50.221,
+     -35.224,
+     0.24,
+     50.52
+    ],
+    [
+     -35.399,
+     0.399,
+     50.6,
+     -34.6,
+     0.439,
+     51.2
+    ]
+   ]
+  },
+  {
+   "name": "col_boundary_0442",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    -65,
+    0,
+    -65
+   ],
+   "max": [
+    65,
+    20,
+    -64
+   ]
+  },
+  {
+   "name": "col_boundary_0443",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    -65,
+    0,
+    64
+   ],
+   "max": [
+    65,
+    20,
+    65
+   ]
+  },
+  {
+   "name": "col_boundary_0444",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    -65,
+    0,
+    -65
+   ],
+   "max": [
+    -64,
+    20,
+    65
+   ]
+  },
+  {
+   "name": "col_boundary_0445",
+   "type": "boundary",
+   "penetrable": false,
+   "min": [
+    64,
+    0,
+    -65
+   ],
+   "max": [
+    65,
+    20,
+    65
+   ]
+  }
+ ],
+ "markers": {
+  "buyzone_T": {
+   "x": -16,
+   "y": 0,
+   "z": 48,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     32,
+     6,
+     16
+    ]
+   }
+  },
+  "spawn_T_1": {
+   "x": -22,
+   "y": 0,
+   "z": 46.8,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_T_2": {
+   "x": -19,
+   "y": 0,
+   "z": 49.2,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_T_3": {
+   "x": -16,
+   "y": 0,
+   "z": 46.8,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_T_4": {
+   "x": -13,
+   "y": 0,
+   "z": 49.2,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "spawn_T_5": {
+   "x": -10,
+   "y": 0,
+   "z": 46.8,
+   "fx": 0,
+   "fz": -1,
+   "extras": {
+    "team": "attacker"
+   }
+  },
+  "bomb_spawn": {
+   "x": -16,
+   "y": 0.1,
+   "z": 48,
+   "fx": 0,
+   "fz": 1,
+   "extras": {}
+  },
+  "buyzone_CT": {
+   "x": 0,
+   "y": 1.2,
+   "z": -46,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     24,
+     6,
+     12
+    ]
+   }
+  },
+  "spawn_CT_1": {
+   "x": -6,
+   "y": 1.2,
+   "z": -47.2,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_CT_2": {
+   "x": -3,
+   "y": 1.2,
+   "z": -44.8,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_CT_3": {
+   "x": 0,
+   "y": 1.2,
+   "z": -47.2,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_CT_4": {
+   "x": 3,
+   "y": 1.2,
+   "z": -44.8,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "spawn_CT_5": {
+   "x": 6,
+   "y": 1.2,
+   "z": -47.2,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "team": "defender"
+   }
+  },
+  "site_A": {
+   "x": 40,
+   "y": 1.8,
+   "z": -40,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     32,
+     6,
+     24
+    ],
+    "label": "Khu A - Ben Cang (tren cao)"
+   }
+  },
+  "site_B": {
+   "x": -42,
+   "y": 1.2,
+   "z": -40,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     28,
+     6,
+     24
+    ],
+    "label": "Khu B - Cho + thap dong ho"
+   }
+  },
+  "site_C": {
+   "x": -14,
+   "y": 0,
+   "z": -22,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "size": [
+     20,
+     6,
+     20
+    ],
+    "label": "Khu C - Ben kenh"
+   }
+  },
+  "callout_Ben_cang": {
+   "x": 38,
+   "y": 1.8,
+   "z": -42,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Ben cang"
+   }
+  },
+  "callout_Song": {
+   "x": 38,
+   "y": 1.8,
+   "z": -50,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Song"
+   }
+  },
+  "callout_Doc_len_A": {
+   "x": 46,
+   "y": 1.35,
+   "z": -26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Doc len A"
+   }
+  },
+  "callout_Dai_lo": {
+   "x": 46,
+   "y": 0,
+   "z": 10,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Dai lo"
+   }
+  },
+  "callout_Goc_dai_lo": {
+   "x": 42,
+   "y": 0,
+   "z": 42,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Goc dai lo"
+   }
+  },
+  "callout_Cua_doi": {
+   "x": 14,
+   "y": 0,
+   "z": 46,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cua doi"
+   }
+  },
+  "callout_Bo_ke": {
+   "x": 18,
+   "y": 1.8,
+   "z": -22,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Bo ke"
+   }
+  },
+  "callout_Cau_thang_bo_ke": {
+   "x": 18,
+   "y": 0.45,
+   "z": -10,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cau thang bo ke"
+   }
+  },
+  "callout_Cau_kenh": {
+   "x": 30,
+   "y": 0,
+   "z": 6,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cau kenh"
+   }
+  },
+  "callout_Quang_truong_giua": {
+   "x": 2,
+   "y": 0,
+   "z": 6,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Quang truong giua"
+   }
+  },
+  "callout_Doc_giua": {
+   "x": 2,
+   "y": 0.6,
+   "z": -34,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Doc giua"
+   }
+  },
+  "callout_Pho_giua": {
+   "x": 2,
+   "y": 0,
+   "z": -18,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Pho giua"
+   }
+  },
+  "callout_Ben_kenh": {
+   "x": -14,
+   "y": 0,
+   "z": -22,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Ben kenh"
+   }
+  },
+  "callout_Loi_B-C": {
+   "x": -26,
+   "y": 0.6,
+   "z": -26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Loi B-C"
+   }
+  },
+  "callout_Cho": {
+   "x": -42,
+   "y": 1.2,
+   "z": -42,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Cho"
+   }
+  },
+  "callout_Thap_dong_ho": {
+   "x": -34,
+   "y": 1.2,
+   "z": -30,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Thap dong ho"
+   }
+  },
+  "callout_Hem_len_B": {
+   "x": -46,
+   "y": 0,
+   "z": -14,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Hem len B"
+   }
+  },
+  "callout_Ham_tren": {
+   "x": -46,
+   "y": 0,
+   "z": 14,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Ham tren"
+   }
+  },
+  "callout_Ham_duoi": {
+   "x": -26,
+   "y": 0,
+   "z": 26,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Ham duoi"
+   }
+  },
+  "callout_Pho_hong": {
+   "x": -30,
+   "y": 0,
+   "z": 2,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "Pho hong"
+   }
+  },
+  "callout_San_canh_sat": {
+   "x": -2,
+   "y": 1.2,
+   "z": -46,
+   "fx": 0,
+   "fz": 1,
+   "extras": {
+    "label": "San canh sat"
+   }
+  }
+ }
+}

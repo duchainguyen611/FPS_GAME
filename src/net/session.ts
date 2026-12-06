@@ -6,6 +6,8 @@ import { v3 } from '../game/game';
 import { WEAPONS, type GrenadeId, type Slot, type WeaponId } from '../game/weapons';
 import { NetInput, packInput, type InputPacket } from './netInput';
 import { ClientRoom, HostRoom, NET_VERSION } from './room';
+import { loadMapModel, mapReady } from '../game/assets';
+import { isMapId, type MapId } from '../world/mapData';
 
 /**
  * Chơi online kiểu "phòng bạn bè":
@@ -134,7 +136,7 @@ export class HostSession {
   private lastSeen = new Map<string, number>();
   private timer: ReturnType<typeof setInterval>;
 
-  constructor(private game: Game, readonly room: HostRoom, public me: { name: string; team: Team }) {
+  constructor(private game: Game, readonly room: HostRoom, public me: { name: string; team: Team }, public map: MapId = 'pho_cho') {
     room.onMessage = (key, msg) => { this.lastSeen.set(key, Date.now()); this.onMessage(key, msg); };
     room.onJoin = (key) => this.lastSeen.set(key, Date.now());
     room.onLeave = (key) => this.onLeave(key);
@@ -153,6 +155,9 @@ export class HostSession {
   }
 
   setMyTeam(team: Team) { this.me.team = team; this.sendLobby(); }
+
+  /** Chủ phòng đổi bản đồ (người trong phòng thấy ngay và tải sẵn). */
+  setMap(map: MapId) { if (this.map !== map) { this.map = map; this.sendLobby(); } }
 
   /** Số bot sẽ vào mỗi đội khi bắt đầu trận. */
   bots(): BotCounts {
@@ -180,7 +185,7 @@ export class HostSession {
   }
 
   private sendLobby() {
-    this.room.broadcast({ k: 'lobby', players: this.players().map(({ name, team, host }) => ({ name, team, host })), bots: this.bots() });
+    this.room.broadcast({ k: 'lobby', players: this.players().map(({ name, team, host }) => ({ name, team, host })), bots: this.bots(), map: this.map });
     this.onLobby();
   }
 
@@ -254,7 +259,7 @@ export class HostSession {
       this.inputs.set(key, h.input as NetInput);
     }
     const list: RosterEntry[] = roster.map(({ id, name, team, human }) => ({ id, name, team, human }));
-    for (const [id, key] of this.keyOf) this.room.send(key, { k: 'start', roster: list, me: id, blue: g.match.sideOf.blue });
+    for (const [id, key] of this.keyOf) this.room.send(key, { k: 'start', roster: list, me: id, blue: g.match.sideOf.blue, map: g.map.id });
     this.inMatch = true;
     this.tick(true);
   }
@@ -295,8 +300,12 @@ export class HostSession {
 interface Sample { tm: number; f: Fast }
 
 export class ClientSession {
-  onLobby: (players: { name: string; team: Team; host?: boolean }[], bots?: BotCounts) => void = () => {};
+  onLobby: (players: { name: string; team: Team; host?: boolean }[], bots?: BotCounts, map?: MapId) => void = () => {};
   onStart: () => void = () => {};
+  /** Báo đang tải bản đồ lúc vào trận ('' = xong). */
+  onLoading: (text: string) => void = () => {};
+  /** Đang tải hình bản đồ để vào trận: tin của chủ phòng giữ lại, tải xong xử lý tiếp theo đúng thứ tự. */
+  private held: any[] | null = null;
   onError: (msg: string) => void = () => {};
   onClosed: () => void = () => {};
   private myId = 0;
@@ -339,27 +348,49 @@ export class ClientSession {
 
   private onMessage(msg: any) {
     if (!msg || typeof msg !== 'object') return;
+    if (this.held) { this.held.push(msg); return; }
     const g = this.game;
     switch (msg.k) {
-      case 'lobby': this.onLobby(msg.players, msg.bots); break;
+      case 'lobby': this.onLobby(msg.players, msg.bots, msg.map); break;
       case 'err': this.onError(msg.msg); break;
       case 'bye': this.lost(); break;
       case 'start': {
-        g.startClient(msg.roster, msg.me, msg.blue);
-        this.myId = msg.me;
-        this.seq = 0;
-        this.pending = [];
-        this.samples.clear();
-        this.synced = false;
-        this.lastMine = null;
-        g.clientTick = (dt) => this.tick(dt);
-        g.netCmd = (cmd) => this.room.send({ k: 'cmd', c: cmd });
-        this.onStart();
+        const map: MapId = isMapId(msg.map) ? msg.map : 'pho_cho';
+        if (!mapReady(map)) {
+          // Chưa tải xong bản đồ: chờ tải, giữ lại các tin tới trong lúc đó
+          this.held = [];
+          this.onLoading('Đang tải bản đồ…');
+          loadMapModel(map).then(() => {
+            const held = this.held ?? [];
+            this.held = null;
+            this.onLoading('');
+            if (this.closed) return;
+            // Tải lỗi thì bản đồ được dựng bằng khối đơn giản, vẫn vào trận như thường
+            this.startMatch(msg, map);
+            for (const m of held) this.onMessage(m);
+          });
+          break;
+        }
+        this.startMatch(msg, map);
         break;
       }
       case 'ui': if (g.running) g.runUi(msg.m, msg.a); break;
       case 't': if (g.mode === 'client' && g.chars.length) this.applyTick(msg); break;
     }
+  }
+
+  private startMatch(msg: any, map: MapId) {
+    const g = this.game;
+    g.startClient(msg.roster, msg.me, msg.blue, map);
+    this.myId = msg.me;
+    this.seq = 0;
+    this.pending = [];
+    this.samples.clear();
+    this.synced = false;
+    this.lastMine = null;
+    g.clientTick = (dt) => this.tick(dt);
+    g.netCmd = (cmd) => this.room.send({ k: 'cmd', c: cmd });
+    this.onStart();
   }
 
   /** Một nhịp mô phỏng trên máy khách. */
@@ -492,9 +523,9 @@ export class ClientSession {
 
 // ───────────── Tạo / vào phòng ─────────────
 
-export async function hostRoom(game: Game, me: { name: string; team: Team }) {
+export async function hostRoom(game: Game, me: { name: string; team: Team }, map: MapId = 'pho_cho') {
   const room = await HostRoom.create();
-  return new HostSession(game, room, me);
+  return new HostSession(game, room, me, map);
 }
 
 export async function joinRoom(game: Game, code: string, name: string) {

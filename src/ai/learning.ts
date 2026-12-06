@@ -1,6 +1,6 @@
 import { gauss } from '../core/math';
 import { BANDIT } from './config';
-import type { P } from '../world/mapData';
+import type { MapId, P } from '../world/mapData';
 import type { SiteId } from './types';
 
 /**
@@ -14,14 +14,19 @@ import type { SiteId } from './types';
 
 export type AttackStyle = 'default' | 'fake' | 'fast' | 'slow' | 'split';
 export type AttackPlay = `${SiteId}-${AttackStyle}`;
-export type DefendPlay = 'balanced' | 'stackA' | 'stackB' | 'aggro' | 'passive';
+export type DefendPlay = 'balanced' | `stack${SiteId}` | 'aggro' | 'passive';
 
-export const ATTACK_PLAYS: AttackPlay[] = ['A-default', 'A-fake', 'A-fast', 'A-slow', 'A-split', 'B-default', 'B-fake', 'B-fast', 'B-slow', 'B-split'];
-export const DEFEND_PLAYS: DefendPlay[] = ['balanced', 'stackA', 'stackB', 'aggro', 'passive'];
+const STYLES: AttackStyle[] = ['default', 'fake', 'fast', 'slow', 'split'];
+/** Các lối đánh của phe Công trên bản đồ có các khu `sites`. */
+export const attackPlays = (sites: SiteId[]): AttackPlay[] => sites.flatMap((s) => STYLES.map((st) => `${s}-${st}` as AttackPlay));
+/** Các cách xếp người của phe Thủ trên bản đồ có các khu `sites`. */
+export const defendPlays = (sites: SiteId[]): DefendPlay[] => ['balanced', ...sites.map((s) => `stack${s}` as DefendPlay), 'aggro', 'passive'];
+export const ATTACK_PLAYS: AttackPlay[] = attackPlays(['A', 'B']);
+export const DEFEND_PLAYS: DefendPlay[] = defendPlays(['A', 'B']);
 
 export const PLAY_NAME: Record<AttackStyle | DefendPlay, string> = {
   default: 'default', fake: 'fake the other site', fast: 'rush', slow: 'slow with a lurker', split: 'split, hit together',
-  balanced: '2-1-2 standard', stackA: 'stack A', stackB: 'stack B', aggro: 'aggressive early picks', passive: 'play safe, fall back early',
+  balanced: '2-1-2 standard', stackA: 'stack A', stackB: 'stack B', stackC: 'stack C', aggro: 'aggressive early picks', passive: 'play safe, fall back early',
 };
 
 interface Stat { w: number; n: number }
@@ -56,34 +61,43 @@ const DECAY = 0.97;
 const W_GLOBAL = 0.5, W_MATCH = 1.6;
 const DANGER_MAX = 24;
 
-function empty(): Store { return { v: 1, attack: {}, defend: {}, holds: {}, danger: { A: [], B: [] }, rounds: 0 }; }
+function empty(): Store { return { v: 1, attack: {}, defend: {}, holds: {}, danger: { A: [], B: [], C: [] }, rounds: 0 }; }
 
-let store: Store | null = null;
-function load(): Store {
-  if (store) return store;
+/**
+ * Kinh nghiệm lâu dài lưu riêng từng bản đồ: chỗ giữ ("A:2"), tuyến đường ("A0"), góc nguy hiểm (toạ độ) chỉ có
+ * nghĩa trên đúng bản đồ đó. Phố Chợ giữ khóa cũ (không mất kinh nghiệm đã học).
+ */
+const keyOf = (map: MapId) => (map === 'pho_cho' ? KEY : `${KEY}.${map}`);
+const stores = new Map<MapId, Store>();
+function load(map: MapId): Store {
+  let st = stores.get(map);
+  if (st) return st;
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    store = s && s.v === 1 ? { ...empty(), ...s } : empty();
-  } catch { store = empty(); }
-  return store!;
+    const s = JSON.parse(localStorage.getItem(keyOf(map)) ?? 'null');
+    st = s && s.v === 1 ? { ...empty(), ...s } : empty();
+  } catch { st = empty(); }
+  stores.set(map, st!);
+  return st!;
 }
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-function save() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    try { localStorage.setItem(KEY, JSON.stringify(load())); } catch { /* hết chỗ / chế độ riêng tư */ }
-  }, 500);
+const saveTimers = new Map<MapId, ReturnType<typeof setTimeout>>();
+function save(map: MapId) {
+  if (saveTimers.has(map)) return;
+  saveTimers.set(map, setTimeout(() => {
+    saveTimers.delete(map);
+    try { localStorage.setItem(keyOf(map), JSON.stringify(load(map))); } catch { /* hết chỗ / chế độ riêng tư */ }
+  }, 500));
 }
 
-/** Xoá toàn bộ kinh nghiệm bot đã học. */
+/** Xoá toàn bộ kinh nghiệm bot đã học (mọi bản đồ). */
 export function resetLearning() {
-  store = empty();
-  try { localStorage.removeItem(KEY); } catch { /* bỏ qua */ }
+  for (const m of ['pho_cho', 'ha_noi', 'sai_gon'] as MapId[]) {
+    stores.set(m, empty());
+    try { localStorage.removeItem(keyOf(m)); } catch { /* bỏ qua */ }
+  }
 }
 
-/** Số vòng bot đã học (để hiện cho người chơi). */
-export function learnedRounds() { return load().rounds; }
+/** Số vòng bot đã học trên một bản đồ (để hiện cho người chơi). */
+export function learnedRounds(map: MapId = 'pho_cho') { return load(map).rounds; }
 
 /** Lấy mẫu gần đúng từ phân phối Beta(a, b) (đủ dùng để chọn lối chơi). */
 function sampleBeta(a: number, b: number) {
@@ -94,13 +108,16 @@ function sampleBeta(a: number, b: number) {
 
 /** Bộ học của một đội trong một trận. */
 export class Learner {
+  /** map: bản đồ đang chơi (kinh nghiệm lâu dài đọc / ghi theo bản đồ này). */
+  constructor(readonly map: MapId = 'pho_cho') {}
+
   private match: { attack: Record<string, Stat>; defend: Record<string, Stat> } = { attack: {}, defend: {} };
   private matchRoutes: Record<string, { n: number; d: number }> = {};
   private matchHolds: Record<string, { k: number; d: number }> = {};
-  private matchDanger: Record<SiteId, P[]> = { A: [], B: [] };
+  private matchDanger: Record<SiteId, P[]> = { A: [], B: [], C: [] };
 
   private score(kind: 'attack' | 'defend', play: string) {
-    const g = load()[kind][play] ?? { w: 0, n: 0 };
+    const g = load(this.map)[kind][play] ?? { w: 0, n: 0 };
     const m = this.match[kind][play] ?? { w: 0, n: 0 };
     const a = 1 + g.w * W_GLOBAL + m.w * W_MATCH;
     const b = 1 + (g.n - g.w) * W_GLOBAL + (m.n - m.w) * W_MATCH;
@@ -150,7 +167,7 @@ export class Learner {
 
   /** Tỉ lệ thắng ước tính của một lối (để bot nói lý do chọn). */
   rate(kind: 'attack' | 'defend', play: string) {
-    const g = load()[kind][play] ?? { w: 0, n: 0 };
+    const g = load(this.map)[kind][play] ?? { w: 0, n: 0 };
     const m = this.match[kind][play] ?? { w: 0, n: 0 };
     const n = g.n * W_GLOBAL + m.n * W_MATCH;
     return n < 1.5 ? null : (g.w * W_GLOBAL + m.w * W_MATCH) / n;
@@ -158,7 +175,7 @@ export class Learner {
 
   /** Ghi kết quả vòng: reward 0..1, weight: độ tin của vòng (vòng tiết kiệm thua thì ít ý nghĩa). */
   record(kind: 'attack' | 'defend', play: string, reward: number, weight: number, won?: boolean, note: Omit<RoundNote, 'play' | 'won'> = {}) {
-    const s = load();
+    const s = load(this.map);
     for (const st of Object.values(s[kind])) { st.w *= DECAY; st.n *= DECAY; }
     const g = s[kind][play] ??= { w: 0, n: 0 };
     g.w += reward * weight; g.n += weight;
@@ -167,7 +184,7 @@ export class Learner {
     this.history[kind].push({ ...note, play, won: won ?? reward >= 0.999 });
     if (this.history[kind].length > 8) this.history[kind].shift();
     s.rounds++;
-    save();
+    save(this.map);
   }
 
   // ─── Điểm đứng giữ của Thủ ───
@@ -175,14 +192,14 @@ export class Learner {
   holdKill(key: string) { this.bumpHold(key, 'k'); }
   holdDeath(key: string) { this.bumpHold(key, 'd'); }
   private bumpHold(key: string, f: 'k' | 'd') {
-    const s = load();
+    const s = load(this.map);
     (s.holds[key] ??= { k: 0, d: 0 })[f] += 1;
     (this.matchHolds[key] ??= { k: 0, d: 0 })[f] += 1;
-    save();
+    save(this.map);
   }
   /** Điểm của một chỗ đứng (cao = hay hạ được, ít chết). Có nhiễu để vẫn thử chỗ khác. */
   holdScore(key: string) {
-    const g = load().holds[key] ?? { k: 0, d: 0 };
+    const g = load(this.map).holds[key] ?? { k: 0, d: 0 };
     const m = this.matchHolds[key] ?? { k: 0, d: 0 };
     const k = 1 + g.k * W_GLOBAL + m.k * W_MATCH, d = 1 + g.d * W_GLOBAL + m.d * W_MATCH;
     return sampleBeta(k, d);
@@ -193,19 +210,19 @@ export class Learner {
   /** Kết thúc một vòng đi tuyến `idx` tới khu `site`: có người chết trước khi ập khu không. */
   routeResult(site: SiteId, idx: number, died: boolean) {
     const key = `${site}${idx}`;
-    const s = load();
+    const s = load(this.map);
     const g = ((s.routes ??= {})[key] ??= { n: 0, d: 0 });
     const m = (this.matchRoutes[key] ??= { n: 0, d: 0 });
     g.n++; m.n++;
     if (died) { g.d++; m.d++; }
-    save();
+    save(this.map);
   }
   /** Chọn tuyến: lấy mẫu Thompson theo tỉ lệ đi an toàn tới điểm tập kết. */
   pickRoute(site: SiteId, count: number): number {
     let best = 0, bs = -1;
     for (let i = 0; i < count; i++) {
       const key = `${site}${i}`;
-      const g = load().routes?.[key] ?? { n: 0, d: 0 }, m = this.matchRoutes[key] ?? { n: 0, d: 0 };
+      const g = load(this.map).routes?.[key] ?? { n: 0, d: 0 }, m = this.matchRoutes[key] ?? { n: 0, d: 0 };
       const safe = 1 + (g.n - g.d) * W_GLOBAL + (m.n - m.d) * W_MATCH, bad = 1 + g.d * W_GLOBAL + m.d * W_MATCH;
       const v = sampleBeta(safe, bad);
       if (v > bs) { bs = v; best = i; }
@@ -216,16 +233,16 @@ export class Learner {
   // ─── Góc nguy hiểm của Công ───
 
   danger(site: SiteId, at: P) {
-    const s = load();
-    for (const list of [s.danger[site], this.matchDanger[site]]) {
+    const s = load(this.map);
+    for (const list of [s.danger[site] ??= [], this.matchDanger[site]]) {
       list.push({ x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10 });
       if (list.length > DANGER_MAX) list.shift();
     }
-    save();
+    save(this.map);
   }
   /** Góc người Công hay bị bắn chết nhất ở một khu (≥ 2 lần trong bán kính 4 m), null nếu chưa rõ. */
   hotspot(site: SiteId): P | null {
-    const pts = [...this.matchDanger[site], ...this.matchDanger[site], ...load().danger[site]];
+    const pts = [...this.matchDanger[site], ...this.matchDanger[site], ...(load(this.map).danger[site] ?? [])];
     let best: P | null = null, bn = 1;
     for (const p of pts) {
       const n = pts.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 4).length;

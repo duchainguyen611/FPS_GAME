@@ -4,9 +4,83 @@ export interface AABB {
   minX: number; minY: number; minZ: number;
   maxX: number; maxY: number; maxZ: number;
   kind: BoxKind;
+  /**
+   * Dốc: khối đặc có mặt trên nghiêng, cao minY ở đầu thấp, maxY ở đầu cao.
+   * axis: trục dốc chạy theo; up: 1 → càng về +axis càng cao, -1 → càng về −axis càng cao.
+   */
+  ramp?: { axis: 'x' | 'z'; up: 1 | -1 };
+}
+
+/** Độ cao mặt dốc tại (x, z) (đã kẹp trong phạm vi khối). */
+export function rampY(b: AABB, x: number, z: number): number {
+  const r = b.ramp!;
+  const lo = r.axis === 'x' ? b.minX : b.minZ, hi = r.axis === 'x' ? b.maxX : b.maxZ;
+  const p = r.axis === 'x' ? x : z;
+  let t = (p - lo) / (hi - lo);
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  if (r.up < 0) t = 1 - t;
+  return b.minY + (b.maxY - b.minY) * t;
+}
+
+/** Mặt trên cao nhất của khối trong hình vuông (x ± r, z ± r): hộp → maxY, dốc → chỗ cao nhất của mặt nghiêng. */
+export function topIn(b: AABB, x: number, z: number, r: number): number {
+  if (!b.ramp) return b.maxY;
+  const x0 = Math.max(b.minX, x - r), x1 = Math.min(b.maxX, x + r);
+  const z0 = Math.max(b.minZ, z - r), z1 = Math.min(b.maxZ, z + r);
+  const up = b.ramp.up > 0;
+  return rampY(b, up ? x1 : x0, up ? z1 : z0);
+}
+
+/** Độ dốc lớn nhất đi bộ lên được (tan góc: 1 = 45°). */
+export const MAX_SLOPE = 1;
+/** Độ dốc (tan góc) của khối dốc. */
+export function rampSlope(b: AABB): number {
+  return (b.maxY - b.minY) / (b.ramp!.axis === 'x' ? b.maxX - b.minX : b.maxZ - b.minZ);
+}
+
+/** Pháp tuyến (đơn vị) của mặt dốc, hướng lên. */
+export function rampNormal(b: AABB, out: Vec3): Vec3 {
+  const r = b.ramp!;
+  const run = r.axis === 'x' ? b.maxX - b.minX : b.maxZ - b.minZ;
+  const k = (b.maxY - b.minY) / run * r.up;
+  const len = Math.hypot(k, 1);
+  out.x = r.axis === 'x' ? -k / len : 0;
+  out.y = 1 / len;
+  out.z = r.axis === 'z' ? -k / len : 0;
+  return out;
+}
+
+/** Điểm (x, y, z) có nằm trong khối đặc không (dốc: dưới mặt nghiêng). */
+export function insideSolid(b: AABB, x: number, y: number, z: number, pad = 0): boolean {
+  if (x + pad <= b.minX || x - pad >= b.maxX || z + pad <= b.minZ || z - pad >= b.maxZ || y + pad <= b.minY) return false;
+  return y - pad < (b.ramp ? topIn(b, x, z, pad) : b.maxY);
+}
+
+/**
+ * Cắt khoảng [t0, t1] của tia bằng nửa không gian dưới mặt dốc. Trả về khoảng mới (t0 > t1: trượt);
+ * enter = true nếu tia đi vào khối qua mặt dốc tại t0.
+ */
+function clipRamp(o: Vec3, d: Vec3, b: AABB, t0: number, t1: number): { t0: number; t1: number; enter: boolean } {
+  const r = b.ramp!;
+  const run = r.axis === 'x' ? b.maxX - b.minX : b.maxZ - b.minZ;
+  const k = (b.maxY - b.minY) / run;
+  const lo = r.axis === 'x' ? b.minX : b.minZ, hi = r.axis === 'x' ? b.maxX : b.maxZ;
+  const po = r.axis === 'x' ? o.x : o.z, pd = r.axis === 'x' ? d.x : d.z;
+  // f(p) = y − mặt dốc(p) ≤ 0 là bên trong
+  const uo = r.up > 0 ? po - lo : hi - po, ud = r.up > 0 ? pd : -pd;
+  const fo = o.y - b.minY - k * uo, fd = d.y - k * ud;
+  let enter = false;
+  if (Math.abs(fd) < 1e-9) { if (fo > 0) return { t0: 1, t1: 0, enter }; return { t0, t1, enter }; }
+  const ts = -fo / fd;
+  if (fd > 0) { if (ts < t1) t1 = ts; }
+  else if (ts > t0) { t0 = ts; enter = true; }
+  return { t0, t1, enter };
 }
 
 export interface Vec3 { x: number; y: number; z: number }
+
+/** Bậc cao nhất nhân vật tự bước lên được (bậc cầu thang); dốc thoải đi lên được nhờ bước lên từng chút. */
+export const STEP_HEIGHT = 0.45;
 
 export interface RayHit {
   t: number;
@@ -48,7 +122,13 @@ export function rayAABB(o: Vec3, d: Vec3, b: AABB, maxT: number, outN?: Vec3): n
     if (t2 < tmax) tmax = t2;
     if (tmin > tmax) return -1;
   }
-  if (outN) {
+  if (b.ramp) {
+    const c = clipRamp(o, d, b, tmin, tmax);
+    if (c.t0 > c.t1) return -1;
+    tmin = c.t0;
+    if (c.enter) { axis = 3; if (outN) rampNormal(b, outN); }
+  }
+  if (outN && axis !== 3) {
     outN.x = axis === 0 ? sign : 0;
     outN.y = axis === 1 ? sign : 0;
     outN.z = axis === 2 ? sign : 0;
@@ -68,6 +148,11 @@ export function rayAABBSpan(o: Vec3, d: Vec3, b: AABB, maxT: number): [number, n
     if (t1 > tmin) tmin = t1;
     if (t2 < tmax) tmax = t2;
     if (tmin > tmax) return null;
+  }
+  if (b.ramp) {
+    const c = clipRamp(o, d, b, tmin, tmax);
+    if (c.t0 > c.t1) return null;
+    tmin = c.t0; tmax = c.t1;
   }
   if (tmax < 0 || tmin > maxT) return null;
   return [Math.max(0, tmin), tmax];
@@ -167,23 +252,44 @@ export function lineOfSight(boxes: AABB[], a: Vec3, b: Vec3): boolean {
   return true;
 }
 
-export const STEP_HEIGHT = 0.45;
 
 function overlaps(x: number, y: number, z: number, r: number, h: number, b: AABB) {
-  return x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ && y + h > b.minY && y < b.maxY;
+  if (!(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ && y + h > b.minY)) return false;
+  return y < (b.ramp ? topIn(b, x, z, r) : b.maxY);
+}
+
+/** Mặt đỡ cao nhất dưới chân trong khoảng [y − below, y + above] (mặt đất y = 0, mặt hộp, mặt dốc); -Infinity nếu không có. */
+export function supportBelow(boxes: AABB[], x: number, y: number, z: number, r: number, below: number, above = 0.02): number {
+  let best = y - below <= 0 && y + above >= 0 ? 0 : -Infinity;
+  for (const b of boxes) {
+    if (!(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ)) continue;
+    const top = b.ramp ? topIn(b, x, z, r) : b.maxY;
+    if (top <= y + above && top >= y - below && top > best) best = top;
+  }
+  return best;
 }
 
 /**
  * Di chuyển nhân vật hình hộp đứng (bán kính r, cao h) theo từng trục.
  * pos là vị trí chân. Trả về true nếu đang đứng trên mặt đỡ.
+ * Bậc thấp hơn STEP_HEIGHT (bậc cầu thang) và mặt dốc: tự bước lên; đang đứng trên đất mà đi xuống
+ * dốc / xuống bậc thì bám theo mặt (không nảy lơ lửng từng nấc).
  */
 export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r: number, h: number, wasGrounded: boolean): boolean {
   const eps = 1e-4;
+  const stepUp = (b: AABB) => {
+    if (!wasGrounded) return false;
+    // Dốc quá đứng (> 45°) coi như tường: chỉ bước lên được nếu cả khối thấp hơn một bậc
+    const top = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, pos.x, pos.z, r) : b.maxY;
+    if (top - pos.y > STEP_HEIGHT || blockedAt(boxes, pos.x, top + eps, pos.z, r, h)) return false;
+    pos.y = top + eps;
+    return true;
+  };
   // Trục X
   pos.x += vel.x * dt;
   for (const b of boxes) {
     if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
-    if (wasGrounded && b.maxY - pos.y <= STEP_HEIGHT && !blockedAt(boxes, pos.x, b.maxY + eps, pos.z, r, h)) { pos.y = b.maxY + eps; continue; }
+    if (stepUp(b)) continue;
     if (vel.x > 0) pos.x = b.minX - r - eps; else if (vel.x < 0) pos.x = b.maxX + r + eps;
     else pos.x = pos.x < (b.minX + b.maxX) / 2 ? b.minX - r - eps : b.maxX + r + eps;
     vel.x = 0;
@@ -192,7 +298,7 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
   pos.z += vel.z * dt;
   for (const b of boxes) {
     if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
-    if (wasGrounded && b.maxY - pos.y <= STEP_HEIGHT && !blockedAt(boxes, pos.x, b.maxY + eps, pos.z, r, h)) { pos.y = b.maxY + eps; continue; }
+    if (stepUp(b)) continue;
     if (vel.z > 0) pos.z = b.minZ - r - eps; else if (vel.z < 0) pos.z = b.maxZ + r + eps;
     else pos.z = pos.z < (b.minZ + b.maxZ) / 2 ? b.minZ - r - eps : b.maxZ + r + eps;
     vel.z = 0;
@@ -203,14 +309,16 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
   if (pos.y <= 0) { pos.y = 0; if (vel.y < 0) vel.y = 0; grounded = true; }
   for (const b of boxes) {
     if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
-    if (vel.y <= 0 && pos.y > b.maxY - 0.6) { pos.y = b.maxY; vel.y = 0; grounded = true; }
+    const top = b.ramp ? topIn(b, pos.x, pos.z, r) : b.maxY;
+    if (vel.y <= 0 && pos.y > top - 0.6) { pos.y = top; vel.y = 0; grounded = true; }
     else if (vel.y > 0) { pos.y = b.minY - h - eps; vel.y = 0; }
   }
-  // Dò mặt đỡ ngay dưới chân
   if (!grounded) {
-    for (const b of boxes) {
-      if (pos.x + r > b.minX && pos.x - r < b.maxX && pos.z + r > b.minZ && pos.z - r < b.maxZ && Math.abs(pos.y - b.maxY) < 0.02) { grounded = true; break; }
-    }
+    // Dò mặt đỡ ngay dưới chân; vừa đứng trên đất mà không nhảy lên thì bám xuống mặt thấp hơn một chút
+    // (xuống dốc, xuống bậc cầu thang)
+    const snap = wasGrounded && vel.y <= 0 ? STEP_HEIGHT + 0.05 : 0.02;
+    const s = supportBelow(boxes, pos.x, pos.y, pos.z, r, snap);
+    if (s > -Infinity) { pos.y = s; if (vel.y < 0) vel.y = 0; grounded = true; }
   }
   return grounded;
 }

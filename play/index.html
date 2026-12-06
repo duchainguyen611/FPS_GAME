@@ -58,22 +58,14 @@
     <div id="killbanner"></div>
     <div id="spectate"></div>
 
-    <div id="scoreboard" class="hidden">
-      <table>
-        <thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Máu</th><th>Tiền</th><th>Vũ khí</th></tr></thead>
-        <tbody id="sb-body"></tbody>
-      </table>
-    </div>
+    <div id="scoreboard" class="hidden"></div>
     <div id="buymenu" class="hidden">
-      <div class="bm-head"><b>MUA ĐỒ</b><span id="bm-money"></span><span id="bm-time"></span></div>
+      <div class="bm-head"><span id="bm-money"></span><b>MUA ĐỒ</b><span id="bm-time"></span></div>
       <div class="bm-body">
-        <div class="bm-left">
-          <div class="bm-cols bm-guns" id="bm-guns"></div>
-          <div class="bm-cols bm-extra" id="bm-extra"></div>
-        </div>
+        <div class="bm-cols" id="bm-cols"></div>
         <div id="bm-info"></div>
       </div>
-      <div class="bm-foot"><span class="bm-quickrow"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><button class="bm-quick" data-quick="full">Mua đủ bộ <kbd>F1</kbd></button><button class="bm-quick" data-quick="light">Giáp + lựu <kbd>F2</kbd></button></span><span>Click: mua · click lại món vừa mua: bán · đổi súng tự hoàn tiền · chuột phải: nhờ đồng đội mua · <kbd>B</kbd> đóng</span></div>
+      <div class="bm-foot"><span class="bm-quickrow"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><button class="bm-quick" data-quick="full">Mua đủ bộ <kbd>F1</kbd></button><button class="bm-quick" data-quick="light">Giáp + lựu <kbd>F2</kbd></button></span><span>Click: mua · click lại món vừa mua: bán · đổi súng tự hoàn tiền · chuột phải: nhờ đồng đội mua · <kbd>1</kbd>–<kbd>6</kbd> chọn cột rồi số món · <kbd>B</kbd> đóng</span></div>
     </div>
     <div id="vcursor" class="hidden"></div>
   </div>
@@ -81,7 +73,12 @@
   <div id="menu" class="overlay">
     <div class="panel">
       <h1>ĐIỂM NÓNG</h1>
-      <p class="sub">FPS chiến thuật 5v5 · Bản đồ Phố Chợ · Phiên bản 1.0 · Đặt bom / Gỡ bom</p>
+      <p class="sub" id="menu-sub">FPS chiến thuật 5v5 · Bản đồ Phố Chợ · Phiên bản 1.0 · Đặt bom / Gỡ bom</p>
+      <div class="row"><label>Bản đồ</label>
+        <div class="seg" data-key="map">
+          <button data-v="pho_cho">Phố Chợ</button><button data-v="ha_noi">Hà Nội</button><button data-v="sai_gon">Sài Gòn</button>
+        </div>
+      </div>
       <div class="row"><label>Phe</label>
         <div class="seg" data-key="side">
           <button data-v="attack">Tấn công</button><button data-v="defend">Phòng thủ</button><button data-v="random">Ngẫu nhiên</button>
@@ -93,6 +90,7 @@
         </div>
       </div>
       <button id="play" class="primary">VÀO TRẬN</button>
+      <p id="menu-load" class="note"></p>
       <button id="open-online" class="secondary">🌐 Chơi online với bạn bè</button>
       <button id="open-settings" class="secondary">⚙ Cài đặt</button>
       <button id="exit-game" class="secondary hidden">⏻ Thoát game</button>
@@ -117,6 +115,12 @@
       </div>
       <div id="on-lobby" class="hidden">
         <div class="on-code">Mã phòng <b id="on-code-v"></b> <button id="on-copy">Sao chép</button></div>
+        <div class="row"><label>Bản đồ</label>
+          <div class="seg" data-key="map" id="on-mapseg">
+          <button data-v="pho_cho">Phố Chợ</button><button data-v="ha_noi">Hà Nội</button><button data-v="sai_gon">Sài Gòn</button>
+        </div>
+          <b id="on-mapname"></b>
+        </div>
         <div class="on-teams">
           <div class="on-team blue"><h3>Đội Xanh</h3><ul id="on-blue"></ul><button data-team="blue">Vào đội Xanh</button></div>
           <div class="on-team orange"><h3>Đội Cam</h3><ul id="on-orange"></ul><button data-team="orange">Vào đội Cam</button></div>

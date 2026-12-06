@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Side } from './character';
+import { MAPS, type MapId } from '../world/mapData';
 import { WEAPONS, type WeaponId } from './weapons';
 
 /**
@@ -9,7 +10,7 @@ import { WEAPONS, type WeaponId } from './weapons';
  * - characters/: 5 cảnh sát (phe Phòng thủ), 5 ăn trộm (phe Tấn công), tp_animations.glb (hoạt ảnh dùng chung)
  * - weapons/: súng góc nhìn thứ ba (gốc = tay phải cầm, nòng +Z)
  * - fp/<police|thief>/: tay + súng góc nhìn thứ nhất kèm hoạt ảnh của từng vũ khí (camera ở gốc, nhìn −Z)
- * - map/map_pho_cho.glb
+ * - map/: map_pho_cho.glb, map_ha_noi.glb, map_sai_gon.glb (chỉ tải bản đồ sắp chơi, loadMapModel)
  * Tải hết trước khi vào game. Nếu không tải được (mất file, chạy test), mọi nơi dùng tự quay về
  * mô hình dựng bằng code như cũ.
  */
@@ -31,10 +32,28 @@ const weapons = new Map<string, GLTF>();               // theo tên file
 const fp: Record<Outfit, Map<string, GLTF>> = { police: new Map(), thief: new Map() };
 const chars: Record<Outfit, (GLTF | undefined)[]> = { police: [], thief: [] };
 let tpAnims: THREE.AnimationClip[] | null = null;
-let map: GLTF | null = null;
+const maps = new Map<MapId, GLTF>();
+const mapLoads = new Map<MapId, Promise<void>>();
 
 export const hasCharacterModels = () => !!tpAnims && chars.police.some(Boolean) && chars.thief.some(Boolean);
-export const mapModel = () => map;
+export const mapModel = (id: MapId = 'pho_cho') => maps.get(id) ?? null;
+
+/** Tải mô hình bản đồ (một lần; gọi lại khi đã tải thì xong ngay). Lỗi chỉ ghi log: bản đồ dựng tạm bằng code. */
+/** Hình .glb của bản đồ đã tải xong chưa. */
+export const mapReady = (id: MapId) => maps.has(id);
+
+export function loadMapModel(id: MapId, onProgress?: (frac: number) => void): Promise<void> {
+  let p = mapLoads.get(id);
+  if (!p) {
+    const file = MAPS.find((m) => m.id === id)!.file;
+    p = new GLTFLoader().loadAsync(new URL('../assets/', location.href).href + 'map/' + file,
+      (e) => { if (e.total) onProgress?.(e.loaded / e.total); })
+      .then((g) => { prep(g.scene); maps.set(id, g); })
+      .catch((e) => { console.warn('Không tải được bản đồ', file, e); mapLoads.delete(id); });
+    mapLoads.set(id, p);
+  }
+  return p;
+}
 
 /**
  * Thứ tự lớp của vật liệu khi hai mặt trùng nhau: lớp cao hơn luôn được vẽ đè lên.
@@ -145,7 +164,7 @@ export function fpModel(outfit: Outfit, id: WeaponId): { scene: THREE.Object3D; 
 export const hasFp = (outfit: Outfit, id: WeaponId) => fp[outfit].has(weaponFile(id));
 
 /** Tải toàn bộ mô hình. onProgress(đã xong, tổng). Lỗi từng file chỉ ghi log, không chặn game. */
-export async function loadAssets(onProgress?: (done: number, total: number) => void) {
+export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'pho_cho') {
   const base = new URL('../assets/', location.href).href;
   const loader = new GLTFLoader();
   const jobs: [string, (g: GLTF) => void][] = [];
@@ -167,11 +186,14 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     CHARACTERS[o].forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); if (o === 'police') policeBlue(g.scene); chars[o][i] = g; }]));
   }
   jobs.push(['characters/tp_animations.glb', (g) => { tpAnims = g.animations; }]);
-  jobs.push(['map/map_pho_cho.glb', (g) => { prep(g.scene); map = g; }]);
   let done = 0;
-  await Promise.all(jobs.map(async ([path, use]) => {
-    try { use(await loader.loadAsync(base + path)); }
-    catch (e) { console.warn('Không tải được mô hình', path, e); }
-    onProgress?.(++done, jobs.length);
-  }));
+  const total = jobs.length + 1;
+  await Promise.all([
+    ...jobs.map(async ([path, use]) => {
+      try { use(await loader.loadAsync(base + path)); }
+      catch (e) { console.warn('Không tải được mô hình', path, e); }
+      onProgress?.(++done, total);
+    }),
+    loadMapModel(mapId).then(() => onProgress?.(++done, total)),
+  ]);
 }

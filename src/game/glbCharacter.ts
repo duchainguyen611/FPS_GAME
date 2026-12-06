@@ -20,9 +20,42 @@ function clipsOf(anims: THREE.AnimationClip[]) {
         low: new THREE.AnimationClip(c.name + '_low', c.duration, c.tracks.filter((t) => !isUp(t))),
       });
     }
+    uprightThrows(m);
     splitCache.set(anims, m);
   }
   return m;
+}
+
+/** Xương thân giữ thẳng khi ném lựu: chỉ tay vung, người không vặn / cúi. */
+const TORSO = ['Spine', 'Chest', 'Neck', 'Head'];
+const THROWS = ['Throw_Grenade', 'Lob_Grenade'];
+
+/**
+ * Động tác ném lựu: thay rãnh xoay thân (cột sống, ngực, cổ, đầu) bằng dáng đứng yên cầm lựu,
+ * giữ nguyên rãnh của tay → người đứng thẳng, chỉ cánh tay vung ném.
+ */
+function uprightThrows(m: Map<string, { up: THREE.AnimationClip; low: THREE.AnimationClip; full: THREE.AnimationClip }>) {
+  const idle = m.get('Idle_Grenade')?.full;
+  if (!idle) return;
+  for (const name of THROWS) {
+    const e = m.get(name);
+    if (!e) continue;
+    const dur = e.full.duration;
+    const fix = (clip: THREE.AnimationClip) => {
+      clip.tracks = clip.tracks.map((t) => {
+        const bone = t.name.split('.')[0];
+        if (!TORSO.includes(bone)) return t;
+        const src = idle.tracks.find((x) => x.name === t.name);
+        if (!src) return t;
+        const n = src.getValueSize();
+        const v = Array.from(src.values.slice(0, n));
+        const Track = src.constructor as new (name: string, times: number[], values: number[]) => THREE.KeyframeTrack;
+        return new Track(t.name, [0, dur], [...v, ...v]);
+      });
+    };
+    fix(e.full);
+    fix(e.up);
+  }
 }
 
 /** Kiểu cầm (tên hậu tố hoạt ảnh) của vũ khí: đọc extras.tp_hold, thiếu thì suy theo loại súng. */
@@ -316,7 +349,8 @@ export class GlbCharacterModel {
     }
     this.mixer.update(dt);
     // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
-    if (this.chest && !c.action) this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, -c.pitch * 0.7));
+    // Cầm / ném lựu: người đứng thẳng, không ngửa ra sau khi ném xa hay cúi khi ném xuống thấp
+    if (this.chest && !c.action && hold !== 'Grenade') this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, -c.pitch * 0.7));
     // Gỡ bom: quỳ như đặt bom nhưng tay phải lần dò, cắt dây (không có bộ gỡ) hoặc giữ hộp gỡ rung nhẹ
     if (defusing) {
       const f = c.kit ? 0.06 : 0.22;
