@@ -99,6 +99,8 @@ export class TeamBrain {
   private rotatedAt = 0;
   private rushed = false;
   private planted = false;
+  /** Đã có người hô chạy khỏi bom trong vòng này. */
+  escapeCalled = false;
   private saving = false;
   private carrierId: number | null = null;
   /** Thời điểm cả đội bắt đầu ập vào khu (null: chưa). */
@@ -217,6 +219,7 @@ export class TeamBrain {
     this.rotatedTo = null;
     this.rushed = false;
     this.planted = false;
+    this.escapeCalled = false;
     this.saving = false;
     this.carrierId = null;
     this.lastPlanCheck = -10;

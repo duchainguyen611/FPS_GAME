@@ -1,27 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { radioVi } from '../src/ai/radioVi';
 
-/** Mỗi câu bộ đàm tiếng Anh mà bot / người chơi nói đều có chữ tiếng Việt tương ứng. */
+/** Mỗi câu bộ đàm tiếng Anh mà bot / người chơi nói đều có chữ tiếng Việt tương ứng, theo cách gọi của game thủ FPS. */
 const CASES: [string, string][] = [
-  ['Two pushing A site!', 'Hai đứa đang ập khu A!'],
-  ['One Alley!', 'Một đứa ở Hẻm nhỏ!'],
-  ['Taking fire, Long Street!', 'Đang bị bắn, Đường lớn!'],
-  ['Got one, 2 left!', 'Hạ một đứa, còn 2!'],
-  ['Got one, last one is weak, Park!', 'Hạ một đứa, đứa cuối yếu máu ở Công viên!'],
-  ['Smoke Market Gate!', 'Khói Cổng chợ!'],
-  ['Molly out, stalling B Connector!', 'Lửa ra, cầm chân ở Nối B!'],
-  ['Going A — rush (won 60% before).', 'Đánh lối A — ập nhanh (trước thắng 60%).'],
-  ['Trying 2-1-2 standard this round.', 'Vòng này thử lối 2-1-2 tiêu chuẩn.'],
-  ["They're hitting B site! Everyone rotate B site!", 'Chúng đánh khu B! Cả đội xoay sang khu B!'],
-  ['Leaving A, rotating B!', 'Rời khu A, xoay sang khu B!'],
-  ['Hải down, Alley! Trade!', 'Hải chết ở Hẻm nhỏ! Đổi mạng!'],
-  ["Bomb's down A! Group up for the retake!", 'Bom đặt ở khu A rồi! Tập hợp chiếm lại!'],
-  ['Too many (3)! Smoking, falling back, need help!', 'Đông quá (3)! Thả khói, lùi lại, cần giúp!'],
-  ['Enemy spotted, Park!', 'Có địch, Công viên!'],
-  ['Go B site, with me!', 'Đi khu B cùng tôi!'],
+  ['Two pushing A site!', 'Có 2 địch đang push site A!'],
+  ['One Alley!', 'Có 1 địch ở Hẻm!'],
+  ['Taking fire, Long Street!', 'Dính đạn, Đường lớn!'],
+  ['Got one, 2 left!', 'Hạ 1 địch, còn 2!'],
+  ['Got one, last one is weak, Park!', 'Hạ 1 địch, địch cuối ít máu ở Công viên!'],
+  ['Smoke Market Gate!', 'Smoke Cổng chợ!'],
+  ['Molly out, stalling B Connector!', 'Molly, câu giờ ở Connector B!'],
+  ['Going A — rush (won 60% before).', 'Đánh A — rush (trước thắng 60%).'],
+  ['Trying 2-1-2 standard this round.', 'Round này thử đứng 2-1-2.'],
+  ["They're hitting B site! Everyone rotate B site!", 'Tụi nó vào site B! Cả team rotate site B!'],
+  ['Leaving A, rotating B!', 'Bỏ A, rotate B!'],
+  ['Hải down, Alley! Trade!', 'Hải chết ở Hẻm! Trade đi!'],
+  ["Bomb's down A! Group up for the retake!", 'Bom cắm ở A rồi! Gom lại retake!'],
+  ['Too many (3)! Smoking, falling back, need help!', 'Đông quá (3 địch)! Smoke, lùi lại, cần hỗ trợ!'],
+  ['Enemy spotted, Park!', 'Địch ở Công viên!'],
+  ['Go B site, with me!', 'Đi site B, theo tôi!'],
   ['Copy, coming to Park!', 'Rõ, đang tới Công viên!'],
-  ['Planting, cover me!', 'Đang đặt bom, yểm trợ tôi!'],
-  ['Someone always sits Park, smoke it first!', 'Luôn có đứa ngồi Công viên, ném khói trước!'],
+  ['Planting, cover me!', 'Đang cắm bom, cover tôi!'],
+  ['Someone always sits Park, smoke it first!', 'Công viên hay có người núp, smoke trước!'],
+  ['Too many losses, force buy!', 'Thua nhiều quá, force buy!'],
+  ['Fire in the hole!', 'Nade!'],
+  ["Bomb's gonna blow, get out!", 'Bom sắp nổ, chạy ra xa!'],
 ];
 
 describe('chữ bộ đàm tiếng Việt', () => {

@@ -49,6 +49,38 @@ export function retreatThreshold(aggression: number): number {
   return RETREAT.ratio * (1.25 - aggression * 0.5);
 }
 
+export interface FallbackInput {
+  /** Số đồng đội còn sống (không tính bản thân). */
+  matesAlive: number;
+  /** Tỉ lệ lực lượng cục bộ (localForceRatio). */
+  R: number;
+  aggression: number;
+  /** Hệ số ngưỡng (lối chơi thận trọng > 1, liều < 1, người mang bom…). */
+  bias?: number;
+  /** Máu thấp đang đấu súng với địch chưa bị thương. */
+  lowHp?: boolean;
+  /** Đang đấu súng ở cự ly rất gần (< 8 m): quay lưng chạy là chết, phải bắn. */
+  engagedClose?: boolean;
+  /** Người mang bom đi lẻ bị bắn tầm xa. */
+  exposedCarrier?: boolean;
+}
+
+/**
+ * Nên rút hay đánh (§7.1):
+ * - Còn đồng đội sống: địch đông / mình yếu trước mặt thì lùi về phía đồng đội để đánh cùng nhau
+ *   (trừ khi đang đấu súng sát mặt).
+ * - Chỉ còn mình (clutch): lùi chẳng có ai đỡ, chỉ phí thời gian → không rút, ra bắn
+ *   (bên Công phải vào đặt bom, bên Thủ phải giữ / gỡ bom).
+ * Trả về lý do rút, hoặc null nếu đánh tiếp.
+ */
+export function fallbackReason(i: FallbackInput): 'carrier' | 'lowHp' | 'odds' | null {
+  if (i.matesAlive <= 0) return null;
+  if (i.exposedCarrier) return 'carrier';
+  if (i.engagedClose) return null;
+  if (i.lowHp) return 'lowHp';
+  return i.R < retreatThreshold(i.aggression) * (i.bias ?? 1) ? 'odds' : null;
+}
+
 export interface WinInput {
   side: 'attack' | 'defend';
   my: number;

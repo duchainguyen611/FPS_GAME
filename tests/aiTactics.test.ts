@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ATTACK_PLAYS, Learner, resetLearning, roundReward } from '../src/ai/learning';
 import { AngleChecker, TeamAngles } from '../src/ai/tactics/angleCheck';
-import { estimateWinProb, localForceRatio, retreatThreshold, type ForceUnit } from '../src/ai/tactics/forceRatio';
+import { estimateWinProb, fallbackReason, localForceRatio, retreatThreshold, type ForceUnit } from '../src/ai/tactics/forceRatio';
 import { flashSafe, lethalSafe } from '../src/ai/tactics/nadeSafety';
 import { CalloutQueue, killText, spotText } from '../src/ai/team/callouts';
 import { TacticalMap } from '../src/ai/world/tacticalMap';
@@ -25,6 +25,19 @@ describe('rút lui theo lực lượng cục bộ', () => {
   it('đồng đội ở xa không tính, địch ngoài bán kính không tính', () => {
     expect(localForceRatio(u(0, 0), [u(40, 0)], [u(8, 0), u(9, 0)])).toBeLessThan(0.6);
     expect(localForceRatio(u(0, 0), [], [u(80, 0)])).toBe(Infinity);
+  });
+
+  it('còn đồng đội mà địch đông trước mặt thì rút; chỉ còn mình thì đánh', () => {
+    const R = localForceRatio(u(0, 0), [], [u(8, 0), u(10, 2), u(9, -2)]);
+    expect(fallbackReason({ matesAlive: 2, R, aggression: 0.5 })).toBe('odds');
+    expect(fallbackReason({ matesAlive: 0, R, aggression: 0.5 })).toBeNull();
+    expect(fallbackReason({ matesAlive: 0, R, aggression: 0.5, lowHp: true, exposedCarrier: true })).toBeNull();
+  });
+
+  it('đấu súng sát mặt thì không quay lưng; thế mạnh thì không rút; máu thấp thì rút', () => {
+    expect(fallbackReason({ matesAlive: 3, R: 0.2, aggression: 0.5, engagedClose: true })).toBeNull();
+    expect(fallbackReason({ matesAlive: 3, R: 1.5, aggression: 0.5 })).toBeNull();
+    expect(fallbackReason({ matesAlive: 3, R: 1.5, aggression: 0.5, lowHp: true })).toBe('lowHp');
   });
 
   it('người liều lĩnh chịu được thế yếu hơn', () => {

@@ -19,6 +19,9 @@ export const RULES = {
   endTime: 5,
 };
 
+/** Sức nổ của bom: sát thương = damage · exp(−d² / 2σ²) theo khoảng cách d (m). */
+export const BOMB_BLAST = { damage: 500, sigma: 13 };
+
 export interface RoundEnd { winner: Team; reason: RoundReason; winnerSide: Side; bombPlanted: boolean }
 
 /** Luật trận: vòng, đồng hồ, bom, tỉ số, đổi phe, chuỗi thua (logic thuần, kiểm thử được). */

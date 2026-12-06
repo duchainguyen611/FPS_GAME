@@ -29,7 +29,7 @@ import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncom
 import { Effects } from './effects';
 import { GRENADE_RULES, Grenades } from './grenades';
 import { GroundItems, type GroundItem } from './items';
-import { Match, RULES } from './match';
+import { BOMB_BLAST, Match, RULES } from './match';
 import { weaponObject } from './meshes';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
 import { currentRpm, DEFAULT_PISTOL, patternAt, WEAPONS, type GrenadeId, type Slot, type WeaponDef } from './weapons';
@@ -73,8 +73,6 @@ const CH_SIZE: Record<Settings['chSize'], [number, number]> = { small: [5, 2], n
 const STEP = 1 / 60;
 const NAMES: Record<Team, string[]> = { blue: ['Tuấn', 'Cường', 'Hải', 'Minh'], orange: ['Phong', 'Quân', 'Sơn', 'An', 'Khoa'] };
 const TEAM_HIT: Record<Team, number> = { blue: 0x3f7dff, orange: 0xff7a1f };
-const BOMB_DAMAGE = 500;
-const BOMB_SIGMA = 13;
 
 const _dir = new THREE.Vector3();
 const _eye = new THREE.Vector3();
@@ -1322,7 +1320,7 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
     for (const c of this.chars) {
       if (!c.alive) continue;
       const d = c.pos.distanceTo(p);
-      const dmg = BOMB_DAMAGE * Math.exp(-(d * d) / (2 * BOMB_SIGMA * BOMB_SIGMA));
+      const dmg = BOMB_BLAST.damage * Math.exp(-(d * d) / (2 * BOMB_BLAST.sigma * BOMB_BLAST.sigma));
       if (dmg < 1) continue;
       const r = computeDamage({ base: dmg, armorPen: 0.5, rangeMod: 1, distance: 0, group: 'chest', armor: c.armor, helmet: c.helmet });
       c.health -= r.health;
