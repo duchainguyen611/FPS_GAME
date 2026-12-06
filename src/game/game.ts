@@ -626,9 +626,12 @@ export class Game implements BotWorld {
     if (now - this.fpsLast >= 1000) {
       if (!this.fpsEl.classList.contains('hidden')) {
         const calls = this.renderer.info.render.calls;
+        const cv = this.renderer.domElement;
         this.fpsEl.textContent = `${Math.round(this.fpsFrames * 1000 / (now - this.fpsLast))} FPS
 chậm nhất ${this.fpsWorst.toFixed(0)} ms
-${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(this.resScale * 100)}%` : ''}`;
+${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(this.resScale * 100)}%` : ''}
+vẽ ${cv.width}×${cv.height}
+${this.gpuName()}`;
       }
       this.fpsFrames = 0; this.fpsWorst = 0; this.fpsLast = now;
     }
@@ -648,6 +651,24 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
       alpha = this.acc / STEP;
     }
     this.render(alpha, this.paused ? 0 : dt);
+  }
+
+  private gpuLabel: string | null = null;
+  /** Tên card đồ họa đang vẽ game (để so FPS giữa trình duyệt và launcher có cùng card không). */
+  private gpuName(): string {
+    if (this.gpuLabel === null) {
+      let name = '';
+      try {
+        const gl = this.renderer.getContext();
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+        // "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)" → "NVIDIA GeForce RTX 3050 Laptop GPU"
+        const m = /^ANGLE \([^,]*,\s*(.+?)(?:\s*\(0x[0-9a-f]+\))?(?:\s+Direct3D.*)?,/i.exec(name);
+        if (m) name = m[1];
+      } catch { /* trình duyệt giấu tên card */ }
+      this.gpuLabel = name;
+    }
+    return this.gpuLabel;
   }
 
   /** Độ phân giải gốc theo mức chất lượng (mức Cao: theo màn hình nhưng tối đa 1,25×). */

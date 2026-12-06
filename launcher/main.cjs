@@ -16,6 +16,19 @@ const CURRENT = path.join(GAME_ROOT, 'current');
 const STAGING = path.join(GAME_ROOT, 'staging');
 const OLD = path.join(GAME_ROOT, 'old');
 
+// Hiệu năng game (FPS ngang bản chạy trên trình duyệt):
+// - Máy có 2 card (laptop Intel + NVIDIA/AMD): driver chỉ cho Chrome/Edge chạy card rời, còn "Diem Nong.exe" là chương trình
+//   lạ nên mặc định chạy card tích hợp yếu → FPS tụt. Bắt Chromium chọn card mạnh nhất.
+// - Không để Chromium tắt tăng tốc phần cứng khi driver card nằm trong danh sách chặn của nó.
+// - Không hãm nhịp khi cửa sổ game bị che / mất focus.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();
 
