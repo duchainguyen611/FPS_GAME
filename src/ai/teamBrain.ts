@@ -117,6 +117,10 @@ export class TeamBrain {
   private enemyHits: Record<SiteId, number> = { A: 0, B: 0 };
   /** Khu địch đánh vào trong vòng này (ghi lại cuối vòng). */
   private hitSite: SiteId | null = null;
+  /** Công: mức địch dồn người ở từng khu (số Thủ thấy ở khu vượt quá 2, cộng dồn và phai dần qua các vòng). */
+  private siteHeavy: Record<SiteId, number> = { A: 0, B: 0 };
+  /** Công: các Thủ đã thấy ở khu mình đánh trước khi bom đặt (vòng này). */
+  private defSeen = new Set<number>();
   private antiExecCd = 0;
   private delayCd = 0;
   private lastSay = new Map<string, number>();
@@ -233,13 +237,17 @@ export class TeamBrain {
     this.nadeCooldown = 0;
     this.midRotated = false;
     this.hitSite = null;
+    this.defSeen.clear();
     this.antiExecCd = 0;
     this.delayCd = 0;
     this.cautious = false;
     this.aggro = false;
     if (side === 'attack') {
       // Tự học: chọn khu + lối đánh theo kinh nghiệm thắng thua (vẫn thử lối khác)
-      const play = this.learner.choose<AttackPlay>('attack', ATTACK_PLAYS);
+      // Thua 2 vòng liền: cấm lối của 2 vòng đó; thua cả 2 ở cùng một khu thì đổi hẳn sang khu kia
+      const lost = this.learner.lostStreak('attack');
+      const lostSite = lost && lost.every((r) => r.play[0] === lost[0].play[0]) ? lost[0].play[0] as SiteId : null;
+      const play = this.learner.choose<AttackPlay>('attack', ATTACK_PLAYS, this.attackPrior(), lostSite ? (p) => p[0] === lostSite : undefined);
       this.play = play;
       const [site, style] = play.split('-') as [SiteId, AttackStyle];
       this.plan = site;
@@ -247,6 +255,7 @@ export class TeamBrain {
       this.fake = style === 'fake';
       this.fakeSwitchAt = rand(18, 28);
       this.assignRoles(bots, side, style === 'slow' ? true : style === 'fast' ? false : null);
+      if (lost && bots[0]) this.say(bots[0].c, lostSite ? `Lost twice at ${lostSite}, switching to ${site}!` : 'Lost twice, switching it up!');
       this.announcePlay(bots, 'attack', play, `${site} — ${PLAY_NAME[style]}`);
       this.assignAttack(bots, player);
     } else {
@@ -256,11 +265,13 @@ export class TeamBrain {
       const { A: hA, B: hB } = this.enemyHits;
       const habit: SiteId | null = hA + hB >= 3 ? (hA >= hB * 2 ? 'A' : hB >= hA * 2 ? 'B' : null) : null;
       // Tự học: chọn cách xếp người; thói quen địch trong trận này được cộng điểm thêm
-      const play = this.learner.choose<DefendPlay>('defend', DEFEND_PLAYS, habit ? { [`stack${habit}`]: 0.15 } as Partial<Record<DefendPlay, number>> : {});
+      const lost = this.learner.lostStreak('defend');
+      const play = this.learner.choose<DefendPlay>('defend', DEFEND_PLAYS, this.defendPrior(habit));
       this.play = play;
       this.cautious = play === 'passive';
       this.aggro = play === 'aggro';
       const stack: SiteId | null = play === 'stackA' ? 'A' : play === 'stackB' ? 'B' : null;
+      if (lost && bots[0]) this.say(bots[0].c, 'Lost twice, switching it up!');
       this.announcePlay(bots, 'defend', play, PLAY_NAME[play]);
       const order: (SiteId | 'mid')[] = stack
         ? [stack, stack === 'A' ? 'B' : 'A', stack, 'mid', stack]
@@ -293,6 +304,56 @@ export class TeamBrain {
       // Không tự cử bot đi kèm người chơi đầu vòng; muốn có người đi cùng thì gọi bằng bản đồ lớn (giữ M).
       for (const b of bots) { const a = this.assignments.get(b.c.id); if (a?.early) this.say(b.c, `Going for an early pick at ${this.placeName(a.early.x, a.early.z)}.`); }
     }
+  }
+
+  /**
+   * Công: điểm cộng cho từng lối theo những gì đã thấy trong trận (khắc chế đối thủ):
+   * - Khu nào địch hay dồn người (thấy ≥ 3 Thủ) → nghiêng sang khu kia.
+   * - Vòng trước thua vì hết giờ → nên đánh nhanh, bớt đánh chậm.
+   * - Vòng trước thua khi chưa đặt được bom (bị bắt bài ở khu) → thử fake / chia quân.
+   * - Vòng trước đặt được bom mà vẫn thua (bị chiếm lại) → đánh khu đó tiếp nhưng chia quân / có người lurk để giữ bom.
+   */
+  private attackPrior(): Partial<Record<AttackPlay, number>> {
+    const prior: Partial<Record<AttackPlay, number>> = {};
+    const add = (f: (site: SiteId, style: AttackStyle) => number) => {
+      for (const p of ATTACK_PLAYS) {
+        const [site, style] = p.split('-') as [SiteId, AttackStyle];
+        prior[p] = (prior[p] ?? 0) + f(site, style);
+      }
+    };
+    const diff = this.siteHeavy.A - this.siteHeavy.B;
+    const lean = Math.max(-0.2, Math.min(0.2, diff * 0.1));
+    add((site) => (site === 'B' ? lean : -lean));
+    const last = this.learner.last('attack');
+    if (last && !last.won) {
+      const lastSite = last.play[0] as SiteId;
+      if (last.reason === 'time') add((_, st) => (st === 'fast' ? 0.12 : st === 'slow' ? -0.1 : 0));
+      else if (!last.planted) add((_, st) => (st === 'fake' || st === 'split' ? 0.06 : 0));
+      else add((site, st) => (site === lastSite && (st === 'split' || st === 'slow') ? 0.06 : 0));
+    }
+    return prior;
+  }
+
+  /**
+   * Thủ: điểm cộng cho từng cách xếp người:
+   * - Địch quen đánh một khu → stack khu đó (habit).
+   * - Thua 2 vòng liền đều bị đặt bom ở cùng một khu → dồn người về khu đó; thua ở 2 khu khác nhau →
+   *   đứng đều và ra sớm lấy thông tin.
+   * - Vòng trước thua vì địch rush (đặt bom mà ta chưa hạ được ai đáng kể) → lùi chắc, đỡ bị ập.
+   */
+  private defendPrior(habit: SiteId | null): Partial<Record<DefendPlay, number>> {
+    const prior: Partial<Record<DefendPlay, number>> = {};
+    const add = (p: DefendPlay, v: number) => { prior[p] = (prior[p] ?? 0) + v; };
+    if (habit) add(`stack${habit}`, 0.15);
+    const lost = this.learner.lostStreak('defend');
+    if (lost) {
+      const sites = lost.map((r) => r.site);
+      if (sites[0] && sites.every((x) => x === sites[0])) add(`stack${sites[0]}`, 0.2);
+      else { add('balanced', 0.08); add('aggro', 0.06); }
+    }
+    const last = this.learner.last('defend');
+    if (last && !last.won && last.planted && last.reason === 'bomb') add('passive', 0.06);
+    return prior;
   }
 
   /** Bot nói lối chơi đội chọn vòng này (kèm tỉ lệ thắng đã học nếu có). */
@@ -636,7 +697,14 @@ export class TeamBrain {
   /** Ghi tin về địch lên bảng (nguồn: thấy / nghe / đồng đội báo / bị bắn). */
   report(enemy: Character, pos: Vector3, time: number, source: InfoSource = 'team', delay = 0) {
     this.memory.report(enemy.id, pos, time, source, delay);
-    if (source === 'seen' && delay === 0) this.sighted.set(enemy.id, time);
+    if (source === 'seen' && delay === 0) {
+      this.sighted.set(enemy.id, time);
+      // Công: đếm số Thủ đứng ở khu mình đánh (trước khi bom đặt) để biết địch có dồn người ở đây không
+      if (this.side === 'attack' && !this.planted) {
+        const c0 = this.map.siteCenters[this.plan];
+        if (Math.hypot(pos.x - c0.x, pos.z - c0.z) < 22) this.defSeen.add(enemy.id);
+      }
+    }
   }
 
   forget(id: number) { this.memory.forget(id); this.sighted.delete(id); }
@@ -1221,12 +1289,18 @@ export class TeamBrain {
    * Cuối vòng: chấm điểm lối chơi đã chọn. Thắng = 1; thua vẫn được chút điểm nếu hạ được nhiều
    * (và Công đặt được bom). Vòng tiết kiệm / mua liều ít ý nghĩa hơn nên học nhẹ tay.
    */
-  roundResult(won: boolean, info: { enemyDead: number; enemyTotal: number; planted: boolean; allyDead?: number; defused?: boolean } = { enemyDead: 0, enemyTotal: 1, planted: false }) {
+  roundResult(won: boolean, info: { enemyDead: number; enemyTotal: number; planted: boolean; allyDead?: number; defused?: boolean; reason?: string } = { enemyDead: 0, enemyTotal: 1, planted: false }) {
     const objective = this.side === 'attack' ? info.planted : !!info.defused;
     const reward = roundReward(won, info.enemyDead, info.allyDead ?? 0, objective);
     const weight = { full: 1, pistol: 0.8, force: 0.7, eco: 0.35 }[this.buyMode];
-    this.learner.record(this.side, this.play, reward, weight, won);
+    const site = this.side === 'attack' ? this.plan : this.hitSite;
+    this.learner.record(this.side, this.play, reward, weight, won, { site, reason: info.reason, planted: info.planted });
     if (this.side === 'attack' && this.routeSite) this.learner.routeResult(this.routeSite, this.mainRoute, this.routeDied);
+    if (this.side === 'attack') {
+      // Nhớ khu nào địch dồn người (phai dần để bắt kịp khi địch đổi cách xếp)
+      this.siteHeavy.A *= 0.6; this.siteHeavy.B *= 0.6;
+      this.siteHeavy[this.plan] += Math.max(0, this.defSeen.size - 2);
+    }
     if (this.side === 'defend') {
       // Nhớ khu địch đánh (cũ dần theo thời gian để bắt kịp khi địch đổi lối)
       this.enemyHits.A *= 0.85; this.enemyHits.B *= 0.85;

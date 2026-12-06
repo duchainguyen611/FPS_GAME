@@ -25,6 +25,17 @@ export const PLAY_NAME: Record<AttackStyle | DefendPlay, string> = {
 };
 
 interface Stat { w: number; n: number }
+/** Ghi chép một vòng trong trận. */
+export interface RoundNote {
+  play: string;
+  won: boolean;
+  /** Khu bị đánh / đặt bom (null: không rõ, vd. Công chết hết trước khi vào khu). */
+  site?: SiteId | null;
+  /** Cách vòng kết thúc (elimination, bomb, defuse, time). */
+  reason?: string;
+  /** Bom đã được đặt. */
+  planted?: boolean;
+}
 interface Store {
   v: 1;
   attack: Record<string, Stat>;
@@ -96,25 +107,42 @@ export class Learner {
     return sampleBeta(a, b);
   }
 
-  /** Các vòng gần đây trong trận (lối đã chọn, thắng hay không) — chống bị đoán bài. */
-  private history: { attack: { play: string; won: boolean }[]; defend: { play: string; won: boolean }[] } = { attack: [], defend: [] };
+  /** Các vòng gần đây trong trận (lối đã chọn, thắng hay không, khu bị đánh, cách thua) — chống bị đoán bài. */
+  private history: Record<'attack' | 'defend', RoundNote[]> = { attack: [], defend: [] };
+
+  /** Vòng gần nhất của một phe trong trận (null: chưa có). */
+  last(kind: 'attack' | 'defend'): RoundNote | null { return this.history[kind].at(-1) ?? null; }
+
+  /**
+   * Thua BANDIT.lossStreak vòng liên tiếp (cùng phe, trong trận) → trả về các vòng thua đó: vòng sau phải
+   * đổi sang lối khác, không lặp lại lối của các vòng ấy. Null nếu không phải đổi.
+   */
+  lostStreak(kind: 'attack' | 'defend'): RoundNote[] | null {
+    const t = this.history[kind].slice(-BANDIT.lossStreak);
+    return t.length === BANDIT.lossStreak && t.every((r) => !r.won) ? t : null;
+  }
 
   /**
    * Chọn lối chơi (Thompson sampling); prior: điểm cộng thêm theo suy luận sẵn có (vd. thói quen địch).
    * - Không dùng một lối quá BANDIT.maxRepeat vòng liên tiếp, trừ khi lối đó thắng cả các vòng ấy.
-   * - Thua BANDIT.lossStreak vòng liên tiếp cùng một lối → tạm trừ điểm lối đó.
+   * - Thua BANDIT.lossStreak vòng liên tiếp → cấm hẳn các lối của những vòng thua đó (bắt buộc đổi bài).
+   * - ban: điều kiện cấm thêm (vd. Công thua 2 lần cùng một khu → cấm cả khu đó).
+   * Nếu cấm hết thì bỏ bớt luật cấm theo thứ tự ngược lại.
    */
-  choose<T extends string>(kind: 'attack' | 'defend', plays: T[], prior: Partial<Record<T, number>> = {}): T {
+  choose<T extends string>(kind: 'attack' | 'defend', plays: T[], prior: Partial<Record<T, number>> = {}, ban?: (p: T) => boolean): T {
     const h = this.history[kind];
-    const tail = (n: number) => h.slice(-n);
-    const rep = tail(BANDIT.maxRepeat);
-    const banned = rep.length === BANDIT.maxRepeat && rep.every((r) => r.play === rep[0].play) && !rep.every((r) => r.won) ? rep[0].play : null;
-    const ls = tail(BANDIT.lossStreak);
-    const cold = ls.length === BANDIT.lossStreak && ls.every((r) => r.play === ls[0].play && !r.won) ? ls[0].play : null;
-    let best = plays[0], bs = -Infinity;
-    for (const p of plays) {
-      if (p === banned && plays.length > 1) continue;
-      const s = this.score(kind, p) + (prior[p] ?? 0) - (p === cold ? BANDIT.lossPenalty : 0);
+    const rep = h.slice(-BANDIT.maxRepeat);
+    const repeated = rep.length === BANDIT.maxRepeat && rep.every((r) => r.play === rep[0].play) && !rep.every((r) => r.won) ? rep[0].play : null;
+    const lost = new Set((this.lostStreak(kind) ?? []).map((r) => r.play));
+    const rules: ((p: T) => boolean)[] = [(p) => p === repeated, (p) => lost.has(p), ...(ban ? [ban] : [])];
+    let pool = plays;
+    for (let n = rules.length; n >= 0; n--) {
+      pool = plays.filter((p) => !rules.slice(0, n).some((r) => r(p)));
+      if (pool.length) break;
+    }
+    let best = pool[0], bs = -Infinity;
+    for (const p of pool) {
+      const s = this.score(kind, p) + (prior[p] ?? 0);
       if (s > bs) { bs = s; best = p; }
     }
     return best;
@@ -129,14 +157,14 @@ export class Learner {
   }
 
   /** Ghi kết quả vòng: reward 0..1, weight: độ tin của vòng (vòng tiết kiệm thua thì ít ý nghĩa). */
-  record(kind: 'attack' | 'defend', play: string, reward: number, weight: number, won?: boolean) {
+  record(kind: 'attack' | 'defend', play: string, reward: number, weight: number, won?: boolean, note: Omit<RoundNote, 'play' | 'won'> = {}) {
     const s = load();
     for (const st of Object.values(s[kind])) { st.w *= DECAY; st.n *= DECAY; }
     const g = s[kind][play] ??= { w: 0, n: 0 };
     g.w += reward * weight; g.n += weight;
     const m = this.match[kind][play] ??= { w: 0, n: 0 };
     m.w += reward * weight; m.n += weight;
-    this.history[kind].push({ play, won: won ?? reward >= 0.999 });
+    this.history[kind].push({ ...note, play, won: won ?? reward >= 0.999 });
     if (this.history[kind].length > 8) this.history[kind].shift();
     s.rounds++;
     save();

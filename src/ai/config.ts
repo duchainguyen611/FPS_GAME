@@ -131,9 +131,8 @@ export const ROTATE = {
 export const BANDIT = {
   /** Không dùng một bài quá N vòng liên tiếp (trừ khi bài đó thắng liên tục). */
   maxRepeat: 3,
-  /** Thua liên tiếp N vòng cùng bài → tạm giảm bài đó. */
+  /** Thua liên tiếp N vòng → vòng sau bắt buộc đổi bài, không lặp lại bài của các vòng thua đó. */
   lossStreak: 2,
-  lossPenalty: 0.25,
 };
 
 /** Tần số các lớp (Hz) (§2). */
