@@ -11,6 +11,19 @@ export type Quality = 'low' | 'medium' | 'high';
 
 // ───────────────────────── Hậu kỳ ─────────────────────────
 
+/**
+ * Lọc điểm ảnh hỏng trên ảnh HDR: NaN / vô cực → 0, kẹp độ sáng tối đa.
+ * Một điểm NaN (vd. chuẩn hoá vector 0 trong shader) bị bloom làm nhoè ra khắp ảnh → cả màn hình đen
+ * (card NVIDIA giữ NaN, card Intel thường không). clamp() riêng không đủ vì kết quả với NaN tuỳ card.
+ */
+const SANITIZE_GLSL = /* glsl */ `
+  // NaN / vô cực: số mũ toàn bit 1. Kiểm tra bằng bit vì trình biên dịch D3D (ANGLE) được phép bỏ qua isnan().
+  bool dnBad(float x) { return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+  vec3 dnSafe(vec3 c) {
+    c = vec3(dnBad(c.r) ? 0.0 : c.r, dnBad(c.g) ? 0.0 : c.g, dnBad(c.b) ? 0.0 : c.b);
+    return clamp(c, 0.0, 64.0);
+  }`;
+
 /** Chỉnh màu + viền tối, chạy trên ảnh HDR tuyến tính (trước khi nén tông ACES). */
 const GradeShader = {
   uniforms: {
@@ -31,11 +44,12 @@ const GradeShader = {
     uniform float vignette, saturation, contrast, grain, time;
     uniform vec3 tint, shadowTint;
     varying vec2 vUv;
+    ${SANITIZE_GLSL}
     // Nhiễu hạt kiểu "interleaved gradient noise" theo điểm ảnh — không dùng sin() (rất chậm trên một số card Intel/D3D)
     float rnd(vec2 fc) { fc += floor(fract(time * 7.13) * 64.0) * vec2(5.588238, 5.588238); return fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
-      vec3 col = c.rgb;
+      vec3 col = dnSafe(c.rgb);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // Bóng tối hơi xanh lạnh, vùng sáng ấm — tạo chiều sâu màu
       col *= mix(shadowTint, tint, smoothstep(0.05, 0.6, l));
@@ -46,7 +60,7 @@ const GradeShader = {
       vec2 d = vUv - 0.5;
       col *= 1.0 - vignette * smoothstep(0.25, 0.85, length(d * vec2(1.15, 1.0)));
       if (grain > 0.0) col += (rnd(gl_FragCoord.xy) - 0.5) * grain * (0.3 + l);
-      gl_FragColor = vec4(col, c.a);
+      gl_FragColor = vec4(col, 1.0);
     }`,
 };
 
@@ -56,6 +70,10 @@ const GradeShader = {
  * - mức Cao: card rời dùng MSAA 4×; card tích hợp dùng SMAA (cạnh gần mượt như MSAA, ~45–50 FPS ở 100% độ phân giải),
  * - mức Trung bình: FXAA (gần như không tốn, ~58 FPS).
  * SMAA / FXAA chạy trên ảnh đã nén tông (LDR) — đúng chỗ chúng được thiết kế.
+ *
+ * Để máy nào cũng chơi được ở mọi mức, có hai thang hạ dần (mức đồ họa người chơi chọn vẫn giữ nguyên):
+ * - `safe` (card vẽ hỏng, màn hình đen): 1 tắt bloom + MSAA → 2 bộ đệm 8 bit thay HDR → 3 vẽ thẳng không hậu kỳ.
+ * - `perf` (máy yếu, đã hạ độ phân giải tối đa mà vẫn giật): 1 khử răng cưa rẻ hơn → 2 tắt bloom / hạt nhiễu.
  */
 export class PostFX {
   private composer: EffectComposer;
@@ -65,10 +83,23 @@ export class PostFX {
   private fxaa: ShaderPass;
   private smaa: SMAAPass;
   enabled = true;
+  /** Bậc an toàn cho card vẽ hỏng (0..SAFE_MAX). */
+  safe = 0;
+  /** Bậc giảm tải cho máy yếu (0..3; bóng đổ do Game xử lý). */
+  perf = 0;
+  private quality: Quality = 'medium';
+  private weakGpu = false;
+  /** Card vẽ được vào bộ đệm số thực (HDR). Không có thì dùng bộ đệm 8 bit. */
+  private floatOk: boolean;
+  private maxSamples: number;
+  static readonly SAFE_MAX = 3;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.Camera,
     private vmScene: THREE.Scene, private vmCamera: THREE.Camera) {
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 });
+    this.floatOk = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    this.maxSamples = Number(gl.getParameter(gl.MAX_SAMPLES)) || 0;
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: this.floatOk ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 0 });
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
     this.vmPass = new RenderPass(vmScene, vmCamera);
@@ -76,6 +107,14 @@ export class PostFX {
     this.vmPass.clearDepth = true;
     this.composer.addPass(this.vmPass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 0.95);
+    // Bloom chỉ lấy ảnh đã lọc điểm hỏng, để một điểm NaN không lan ra cả màn hình
+    const hp = this.bloom.materialHighPassFilter;
+    hp.fragmentShader = hp.fragmentShader
+      .replace('void main() {', `${SANITIZE_GLSL}
+void main() {`)
+      .replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb = dnSafe( texel.rgb );');
+    if (!hp.fragmentShader.includes('dnSafe( texel')) console.warn('PostFX: không vá được shader bloom');
+    hp.needsUpdate = true;
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -88,19 +127,37 @@ export class PostFX {
 
   /** `weakGpu`: card đồ họa tích hợp (Intel, AMD Radeon Graphics trong CPU…) — mức Cao dùng SMAA thay MSAA. */
   setQuality(q: Quality, weakGpu = false) {
-    this.enabled = q !== 'low';
-    this.bloom.enabled = true;
+    this.quality = q;
+    this.weakGpu = weakGpu;
+    this.apply();
+  }
+  setSafe(level: number) { this.safe = Math.max(0, Math.min(PostFX.SAFE_MAX, level)); this.apply(); }
+  setPerf(level: number) { this.perf = Math.max(0, Math.min(3, level)); this.apply(); }
+
+  private apply() {
+    const q = this.quality;
+    this.enabled = q !== 'low' && this.safe < 3;
+    this.bloom.enabled = this.safe < 1 && this.perf < 2;
     // Mức Trung bình: bloom nhẹ hơn, không hạt nhiễu
     this.bloom.strength = q === 'high' ? 0.32 : 0.25;
-    this.grade.uniforms.grain.value = q === 'high' ? 0.018 : 0;
-    const aa = q === 'medium' ? 'fxaa' : weakGpu ? 'smaa' : 'msaa';
-    const samples = aa === 'msaa' ? 4 : 0;
+    this.grade.uniforms.grain.value = q === 'high' && this.perf < 2 ? 0.018 : 0;
+    let aa: 'msaa' | 'smaa' | 'fxaa' = q === 'medium' ? 'fxaa' : this.weakGpu ? 'smaa' : 'msaa';
+    if (aa === 'msaa' && (this.safe >= 1 || this.maxSamples < 2)) aa = 'fxaa';
+    if (this.perf >= 1) aa = aa === 'msaa' ? 'smaa' : 'fxaa';
+    const samples = aa === 'msaa' ? Math.min(4, this.maxSamples) : 0;
     this.fxaa.enabled = aa === 'fxaa';
     this.smaa.enabled = aa === 'smaa';
-    // Đổi số mẫu phải tạo lại bộ đệm (đổi thuộc tính trên bộ đệm đã cấp phát khiến driver chạy đường chậm)
+    const type = this.floatOk && this.safe < 2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    // Đổi số mẫu / kiểu phải tạo lại bộ đệm (đổi thuộc tính trên bộ đệm đã cấp phát khiến driver chạy đường chậm)
     for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
+      if (rt.samples !== samples || rt.texture.type !== type) { rt.samples = samples; rt.texture.type = type; rt.dispose(); }
     }
+  }
+
+  /** Mô tả ngắn cho bảng F3. */
+  describe() {
+    const aa = !this.enabled ? '—' : this.smaa.enabled ? 'SMAA' : this.fxaa.enabled ? 'FXAA' : `MSAA ${this.composer.renderTarget1.samples}×`;
+    return `hậu kỳ ${this.enabled ? 'bật' : 'tắt'}, AA ${aa}${this.safe ? `, an toàn ${this.safe}` : ''}${this.perf ? `, giảm tải ${this.perf}` : ''}${this.floatOk ? '' : ', không HDR'}`;
   }
 
   setSize(w: number, h: number) {
@@ -110,6 +167,24 @@ export class PostFX {
     this.bloom.setSize(Math.ceil(w * this.renderer.getPixelRatio() / 2), Math.ceil(h * this.renderer.getPixelRatio() / 2));
     const pr = this.renderer.getPixelRatio();
     this.fxaa.material.uniforms.resolution.value.set(1 / Math.max(1, w * pr), 1 / Math.max(1, h * pr));
+  }
+
+  private probe = new Uint8Array(0);
+  /**
+   * Ảnh vừa vẽ ra màn hình đen tuyệt đối? Đọc 2 hàng điểm ảnh ngang màn hình (gọi ngay sau render, cùng khung hình).
+   * Dùng để phát hiện card không chạy được hậu kỳ và tự hạ đồ họa.
+   */
+  isBlack(): boolean {
+    const gl = this.renderer.getContext();
+    if (gl.isContextLost()) return false;
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    if (w < 64 || h < 8) return false;
+    if (this.probe.length !== w * 4) this.probe = new Uint8Array(w * 4);
+    for (const fy of [0.35, 0.6]) {
+      gl.readPixels(0, Math.floor(h * fy), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.probe);
+      for (let i = 0; i < w * 4; i += 4) if (this.probe[i] + this.probe[i + 1] + this.probe[i + 2] > 6) return false;
+    }
+    return true;
   }
 
   render(withViewModel: boolean, time: number) {
@@ -156,7 +231,8 @@ varying vec3 vDnPos;
 varying vec3 vDnNrm;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vDnPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vDnNrm = normalize(mat3(modelMatrix) * objectNormal);`);
+        vec3 dnWn = mat3(modelMatrix) * objectNormal;
+        vDnNrm = dnWn / max(length(dnWn), 1e-6);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vDnPos;
@@ -192,7 +268,9 @@ ${NOISE_GLSL}`)
             vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
             float det = dot(dpx, r1);
             vec3 grad = sign(det) * (hx * r1 + hy * r2);
-            normal = normalize(abs(det) * normal - grad * 0.012 * fade);
+            // Nhìn sát mép mặt phẳng: det = 0 và grad = 0 → normalize(vec3 0) ra NaN (màn hình đen trên card NVIDIA)
+            vec3 bn = abs(det) * normal - grad * 0.012 * fade;
+            if (dot(bn, bn) > 1e-20) normal = normalize(bn);
           }
         }`);
     if (std) {
@@ -202,6 +280,20 @@ ${NOISE_GLSL}`)
   };
   mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}`;
   mat.needsUpdate = true;
+}
+
+/** Tắt chi tiết bề mặt (khi card không biên dịch được shader của nó): vật liệu về shader gốc của three. */
+export function removeSurfaceDetail(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (!mt?.userData.surfaceDetail) continue;
+      mt.onBeforeCompile = () => {};
+      mt.customProgramCacheKey = () => 'plain';
+      mt.needsUpdate = true;
+    }
+  });
 }
 
 /** Đổi vật liệu Lambert sang PBR (có phản chiếu môi trường, độ nhám), giữ nguyên màu và ảnh. */
@@ -288,8 +380,9 @@ export function skyMaterial(sunDir: THREE.Vector3) {
 
 let envTex: THREE.Texture | null = null;
 /** Môi trường phản chiếu nướng sẵn cho súng trên tay (kim loại có ánh sáng loang thật). */
-export function viewModelEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
-  if (envTex) return envTex;
+export function viewModelEnvironment(renderer: THREE.WebGLRenderer, rebuild = false): THREE.Texture {
+  // Mất ngữ cảnh WebGL thì nội dung ảnh đã nướng mất theo → nướng lại
+  if (envTex && !rebuild) return envTex;
   const pm = new THREE.PMREMGenerator(renderer);
   // Cảnh nhỏ: trời ấm phía trên, đất tối phía dưới, một mảng sáng như mặt trời chiều
   const s = new THREE.Scene();

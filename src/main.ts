@@ -59,6 +59,14 @@ slider('sens', 'sensitivity', (v) => v.toFixed(2));
 slider('vol', 'volume', (v) => `${Math.round(v * 100)}%`);
 slider('fov', 'fov', (v) => `${Math.round(v)}°`);
 game.applySettings();
+// Game tự hạ đồ họa (màn hình đen) → lưu lại và cập nhật nút chọn
+game.onSettingsChanged = () => {
+  save();
+  document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
+    const key = seg.dataset.key as keyof Settings;
+    seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
+  });
+};
 
 // Bảng cài đặt: mở từ màn hình chính hoặc khi tạm dừng
 const settingsEl = $('settings');

@@ -259,3 +259,22 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 #crosshair .dot, #ch-preview .dot { width: var(--ch-w) !important; height: var(--ch-w) !important; left: calc(var(--ch-w) / -2) !important; top: calc(var(--ch-w) / -2) !important; }
 #crosshair .l, #crosshair .r, #ch-preview .l, #ch-preview .r { top: calc(var(--ch-w) / -2) !important; }
 #crosshair .t, #crosshair .b, #ch-preview .t, #ch-preview .b { left: calc(var(--ch-w) / -2) !important; }
+
+/* Khung chat (Enter: mở · Tab: đổi chat đội / 2 đội) */
+#chat { position: absolute; left: 14px; bottom: 108px; width: 440px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; font-size: 14px; }
+#chat-log { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; max-height: clamp(60px, calc(100vh - 470px), 190px); overflow: hidden; }
+.cl { padding: 2px 8px; color: #f0f0f0; text-shadow: 0 1px 2px #000, 0 0 4px #000; transition: opacity 0.6s; word-break: break-word; }
+.cl.old { opacity: 0; }
+#chat.open .cl.old { opacity: 0.85; }
+#chat.open #chat-log { background: rgba(0,0,0,0.35); }
+.cl .ct { color: #9fb6d8; font-size: 12px; font-weight: 700; }
+.cl.all .ct { color: #ffd27a; }
+.cl b.blue { color: #6c9dff; } .cl b.orange { color: #ff9a4d; }
+.cl.me b { text-decoration: underline dotted; }
+#chat-row, #chat-hint { display: none; }
+#chat.open #chat-row { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); border: 1px solid #6c9dff; border-radius: 4px; padding: 4px 8px; }
+#chat.open.all #chat-row { border-color: #ffd27a; }
+#chat.open #chat-hint { display: block; font-size: 11px; color: #bbb; text-shadow: 0 1px 2px #000; }
+#chat-tag { font-weight: 700; font-size: 12px; color: #9fb6d8; white-space: nowrap; }
+#chat.all #chat-tag { color: #ffd27a; }
+#chat-input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; pointer-events: auto; }

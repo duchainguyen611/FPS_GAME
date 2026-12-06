@@ -9,11 +9,14 @@ export class Input {
   private clickPressed = false;
   private rightPressed = false;
   locked = false;
+  /** Đang gõ chat: phím không điều khiển nhân vật, chuột không bắn. */
+  private typing = false;
   private lastMoveSmall = true;
   onLockChange: (locked: boolean) => void = () => {};
 
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      if (this.typing) return;
       if (['Tab', 'Space', 'ControlLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code) && this.locked) e.preventDefault();
       if (e.code === 'Escape' && this.locked) document.exitPointerLock();
       if (e.code === 'F1' || e.code === 'F2') e.preventDefault(); // mua nhanh, không mở trợ giúp / đổi tên
@@ -33,7 +36,7 @@ export class Input {
       this.mouseDY += e.movementY;
     });
     document.addEventListener('mousedown', (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.typing) return;
       if (e.button === 0) { this.mouseLeft = true; this.clickPressed = true; }
       if (e.button === 2) { this.mouseRight = true; this.rightPressed = true; }
     });
@@ -80,6 +83,11 @@ export class Input {
     } catch {
       this.canvas.requestPointerLock();
     }
+  }
+
+  setTyping(on: boolean) {
+    this.typing = on;
+    if (on) { this.down.clear(); this.pressed.clear(); this.mouseLeft = this.mouseRight = false; }
   }
 
   isDown(code: string) { return this.down.has(code); }

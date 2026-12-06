@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PostFX, detailStatic, skyMaterial, viewModelEnvironment } from './graphics';
+import { PostFX, detailStatic, removeSurfaceDetail, skyMaterial, viewModelEnvironment } from './graphics';
 import { Bot } from '../ai/bot';
 import { TeamBrain } from '../ai/teamBrain';
 import { LINEUPS, SOUND } from '../ai/config';
@@ -13,6 +13,8 @@ import { Input } from '../core/input';
 import { clamp, DEG, dirFromAngles, shuffle } from '../core/math';
 import { BuyMenu } from '../ui/buyMenu';
 import { Hud } from '../ui/hud';
+import { Chat } from '../ui/chat';
+import { enemyReply, parseCommand, roundEndChat, teamReply, type ChatScope } from '../ai/chatBot';
 import { Pings } from '../ui/pings';
 import { lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
 import { buildMapData, inRect, MAP_SIZE, ORIGIN, zoneAt, type MapData } from '../world/mapData';
@@ -100,6 +102,7 @@ export class Game implements BotWorld {
   voice = new TeamVoice();
   pings = new Pings();
   hud: Hud;
+  chat!: Chat;
   buyMenu: BuyMenu;
   effects: Effects;
   viewmodel: ViewModel;
@@ -139,6 +142,11 @@ export class Game implements BotWorld {
   private slowFor = 0;
   private fastFor = 0;
   private upBlockedUntil = 0;
+  /** Bậc giảm tải (máy yếu): lần gần nhất đổi bậc → chờ rồi mới đổi tiếp. */
+  private perfBlockedUntil = 0;
+  private appliedQuality: string | null = null;
+  private detailRemoved = false;
+  private lostTimer: ReturnType<typeof setTimeout> | null = null;
   private postfx!: PostFX;
   private skyMat: THREE.ShaderMaterial | null = null;
   private sky: THREE.Object3D | null = null;
@@ -220,6 +228,9 @@ export class Game implements BotWorld {
     this.scene.environment = this.vmScene.environment;
     this.scene.environmentIntensity = 0.45;
     this.postfx = new PostFX(this.renderer, this.scene, this.camera, this.vmScene, this.vmCamera);
+    // Card này từng vẽ hỏng (màn hình đen) ở bậc nào thì lần sau bắt đầu luôn từ bậc an toàn đó
+    this.postfx.setSafe(safeLevels()[this.gpuName()] ?? 0);
+    this.watchGpu();
 
     this.input = new Input(this.renderer.domElement);
     this.input.onLockChange = (locked) => {
@@ -228,6 +239,10 @@ export class Game implements BotWorld {
       else if (locked && this.paused) this.setPaused(false);
     };
     this.hud = new Hud(this.map);
+    this.chat = new Chat(document.getElementById('hud') ?? document.body);
+    this.chat.canOpen = () => this.running && !this.paused && !this.buyMenu.open && !this.input.isDown('KeyM');
+    this.chat.onOpenChange = (open) => this.input.setTyping(open);
+    this.chat.onSend = (text, scope) => this.playerChat(text, scope);
     this.buyMenu = new BuyMenu();
     this.buyMenu.onBuy = (id) => {
       if (!this.canPlayerBuy()) return;
@@ -363,17 +378,56 @@ export class Game implements BotWorld {
     const q = this.settings.quality;
     this.resScale = 1;
     this.renderer.setPixelRatio(this.basePixelRatio());
-    this.renderer.shadowMap.enabled = q !== 'low';
+    // Đổi mức đồ họa → thử lại đầy đủ hiệu ứng (bậc giảm tải tính lại từ đầu)
+    if (this.appliedQuality !== q) { this.appliedQuality = q; this.postfx?.setPerf(0); }
     this.postfx?.setQuality(q, this.weakGpu());
-    this.sun.castShadow = q !== 'low';
-    const size = q === 'high' ? 3072 : 2048;
+    this.applyShadows();
+    this.audio.setVolume(this.settings.volume);
+    this.resize();
+  }
+
+  /** Bóng đổ theo mức đồ họa và bậc giảm tải (máy yếu: 2048 → 1024 → tắt). */
+  private applyShadows() {
+    const q = this.settings.quality, perf = this.postfx?.perf ?? 0;
+    const on = q !== 'low' && perf < 3;
+    this.renderer.shadowMap.enabled = on;
+    this.sun.castShadow = on;
+    let size = q === 'high' ? 3072 : 2048;
+    if (perf >= 1) size = Math.min(size, 2048);
+    if (perf >= 2) size = 1024;
     if (this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size);
       this.sun.shadow.map?.dispose();
       (this.sun.shadow as any).map = null;
     }
-    this.audio.setVolume(this.settings.volume);
-    this.resize();
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /**
+   * Chịu lỗi card đồ họa:
+   * - Shader không biên dịch được → tắt chi tiết bề mặt (shader tự viết lớn nhất), vật liệu về shader gốc.
+   * - Driver khởi động lại card (mất ngữ cảnh WebGL) → chờ khôi phục, dựng lại môi trường phản chiếu;
+   *   6 giây chưa khôi phục được thì tải lại trang.
+   */
+  private watchGpu() {
+    this.renderer.debug.onShaderError = (gl, program, vs, fs) => {
+      console.error('Lỗi biên dịch shader:', gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+      if (this.detailRemoved) return;
+      this.detailRemoved = true;
+      removeSurfaceDetail(this.scene);
+    };
+    const cv = this.renderer.domElement;
+    cv.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.hud?.message('Card đồ họa vừa bị khởi động lại — đang khôi phục…', 6);
+      this.lostTimer ??= setTimeout(() => location.reload(), 6000);
+    });
+    cv.addEventListener('webglcontextrestored', () => {
+      if (this.lostTimer) { clearTimeout(this.lostTimer); this.lostTimer = null; }
+      this.vmScene.environment = this.scene.environment = viewModelEnvironment(this.renderer, true);
+      this.applySettings();
+      this.hud?.message('Đã khôi phục card đồ họa.', 2);
+    });
   }
 
   private resize() {
@@ -517,6 +571,8 @@ export class Game implements BotWorld {
         if (r.reason === 'bomb') this.explodeBomb();
         this.cancelAllActions();
         const mine = r.winner === this.player.team;
+        const rc = roundEndChat(mine);
+        if (rc) this.botChat(this.chars.filter((c) => c.team === this.player.team && c !== this.player), rc, 'team');
         const reason = { time: 'Hết giờ', elimination: 'Hạ hết đối thủ', bomb: 'Bom đã nổ', defuse: 'Bom đã được gỡ' }[r.reason];
         this.hud.message(`<span style="color:${r.winner === 'blue' ? '#6c9dff' : '#ff9a4d'}">${SIDE_NAME[r.winnerSide]} thắng vòng</span><small>${reason} · ${m.score.blue} – ${m.score.orange}</small>`, 4.5);
         const winSide = m.sideOf[r.winner] === 'attack' ? 'Attackers win!' : 'Defenders win!';
@@ -538,7 +594,7 @@ export class Game implements BotWorld {
           if (t === this.player.team) { this.hud.moneyGain(income); myIncome = income; }
           const enemies = this.chars.filter((c) => c.team !== t);
           const allies = this.chars.filter((c) => c.team === t);
-          this.brains[t].roundResult(won, { enemyDead: enemies.filter((c) => !c.alive).length, enemyTotal: enemies.length, planted: !!r.bombPlanted, allyDead: allies.filter((c) => !c.alive).length, defused: r.reason === 'defuse' });
+          this.brains[t].roundResult(won, { enemyDead: enemies.filter((c) => !c.alive).length, enemyTotal: enemies.length, planted: !!r.bombPlanted, allyDead: allies.filter((c) => !c.alive).length, defused: r.reason === 'defuse', reason: r.reason });
         }
         // Tóm tắt: đặt / gỡ bom, tiền thưởng đội mình, chuỗi thua
         const lines: string[] = [];
@@ -564,6 +620,7 @@ export class Game implements BotWorld {
       } else if (e === 'nextRound') {
         this.startRound();
       } else if (e === 'matchOver') {
+        this.botChat(this.chars.filter((c) => c.team !== this.player.team), 'gg', 'all');
         this.endMatch();
       }
     }
@@ -631,6 +688,7 @@ export class Game implements BotWorld {
 chậm nhất ${this.fpsWorst.toFixed(0)} ms
 ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(this.resScale * 100)}%` : ''}
 vẽ ${cv.width}×${cv.height}
+${this.postfx.describe()}
 ${this.gpuName()}`;
       }
       this.fpsFrames = 0; this.fpsWorst = 0; this.fpsLast = now;
@@ -692,6 +750,23 @@ ${this.gpuName()}`;
     this.frameEma += (ms - this.frameEma) * 0.1;
     this.slowFor = this.frameEma > 20 ? this.slowFor + rawDt : 0;
     this.fastFor = this.frameEma < 17.6 ? this.fastFor + rawDt : 0;
+    // Đã hạ độ phân giải hết mức mà vẫn giật 3 giây → giảm bớt hiệu ứng nặng (khử răng cưa, bloom, bóng đổ);
+    // mượt lâu (30 giây ở 100% độ phân giải) thì thử trả lại một bậc
+    if (this.slowFor > 3 && this.resScale <= 0.75 && this.postfx.perf < 3 && now > this.perfBlockedUntil) {
+      this.postfx.setPerf(this.postfx.perf + 1);
+      this.applyShadows();
+      this.slowFor = 0;
+      this.perfBlockedUntil = now + 8000;
+      console.info(`Máy yếu: giảm tải bậc ${this.postfx.perf}`);
+      return;
+    }
+    if (this.fastFor > 30 && this.resScale >= 1 && this.postfx.perf > 0 && now > this.perfBlockedUntil + 60000) {
+      this.postfx.setPerf(this.postfx.perf - 1);
+      this.applyShadows();
+      this.fastFor = 0;
+      this.perfBlockedUntil = now;
+      return;
+    }
     let next = this.resScale;
     if (this.slowFor > 1 && this.resScale > 0.75) {
       next = Math.max(0.75, this.resScale - 0.1);
@@ -1081,6 +1156,41 @@ ${this.gpuName()}`;
   private mapShown = false;
   /** Đang giữ M để xem bản đồ lớn. */
   private get mapOpen() { return this.input.isDown('KeyM') && this.player.alive && !this.buyMenu.open && this.input.locked; }
+
+  /**
+   * Người chơi gửi chat. Chat đội: đồng đội AI hiểu lệnh đơn giản ("rush B", "giữ A", "cứu", "theo tôi") và làm theo
+   * như khi ping bản đồ; chat 2 đội: bot đối thủ thỉnh thoảng đáp lại.
+   */
+  private playerChat(text: string, scope: ChatScope) {
+    const p = this.player;
+    this.chat.add(p.name, text, scope, p.team, true);
+    if (scope === 'all') {
+      const r = enemyReply(text);
+      if (r) this.botChat(this.chars.filter((c) => c.team !== p.team), r, 'all');
+      return;
+    }
+    let cmd = parseCommand(text);
+    if (cmd && (!p.alive || this.match.phase !== 'live')) cmd = null;
+    if (cmd) {
+      const brain = this.brains[p.team];
+      const at = cmd.kind === 'site'
+        ? new THREE.Vector3(this.map.siteCenters[cmd.site].x, 1.2, this.map.siteCenters[cmd.site].z)
+        : p.pos.clone().setY(1.2);
+      const coming = brain.playerCall(this, p, at, false);
+      this.pings.add(at, 'spot', p.id, cmd.kind === 'site' ? `Site ${cmd.site}` : 'Theo tôi');
+      if (!coming.length) cmd = null;
+    }
+    const r = teamReply(text, cmd, this.match.sideOf[p.team]);
+    if (r) this.botChat(this.chars.filter((c) => c.team === p.team && c !== p), r, 'team');
+  }
+
+  /** Một bot (ưu tiên còn sống) trong `from` chat sau 0,8–2 giây. */
+  private botChat(from: Character[], text: string, scope: ChatScope) {
+    const pool = from.filter((c) => c.alive).length ? from.filter((c) => c.alive) : from;
+    const c = pool[Math.floor(Math.random() * pool.length)];
+    if (!c) return;
+    setTimeout(() => { if (this.chat) this.chat.add(c.name, text, scope, c.team); }, 800 + Math.random() * 1200);
+  }
 
   /**
    * Ping trên bản đồ lớn. Chuột trái: báo có địch ở đó; chuột phải: đi tới đó.
@@ -1678,8 +1788,17 @@ ${this.gpuName()}`;
     if (c.isPlayer || this.isSpectating(c)) {
       // Góc nhìn thứ nhất (của mình hoặc bot đang được xem): lửa nòng + giật trên tay súng
       this.viewmodel.onShot();
-      muzzle.copy(this.camera.position).add(new THREE.Vector3(0.2, -0.2, -0.6).applyQuaternion(this.camera.quaternion));
+      // Vệt đạn xuất phát đúng chỗ đầu nòng đang hiện trên màn hình: lấy vị trí đầu nòng của tay súng (camera riêng)
+      // rồi chiếu ngược ra cảnh theo camera cảnh, cùng khoảng cách tới mắt
+      const ndc = this.viewmodel.muzzleNdc(_w);
+      if (ndc) {
+        const dist = ndc.z;
+        muzzle.set(ndc.x, ndc.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
+          .multiplyScalar(Math.max(this.camera.near * 2, dist)).add(this.camera.position);
+      } else muzzle.copy(this.camera.position).add(new THREE.Vector3(0.2, -0.2, -0.6).applyQuaternion(this.camera.quaternion));
       if (!c.isPlayer || Math.random() < 0.35) this.effects.tracer(muzzle, end);
+      // Ánh lửa đầu nòng chiếu lên cảnh xung quanh (tường, đất) như khi bot bắn
+      if (def.sound !== 'silenced') this.effects.muzzleLight(muzzle);
       this.audio.shot(def.sound, null);
     } else {
       model.muzzleWorld(muzzle);
@@ -2026,6 +2145,46 @@ ${this.gpuName()}`;
     this.sky?.position.copy(this.camera.position);
     if (this.skyMat) this.skyMat.uniforms.time.value = performance.now() / 1000;
     this.postfx.render(this.running, performance.now() / 1000);
+    this.blackWatch();
+  }
+
+  /** Báo cho giao diện khi game tự đổi cài đặt (để lưu lại và cập nhật nút). */
+  onSettingsChanged: () => void = () => {};
+  private blackNext = 0;
+  private blackCount = 0;
+  /**
+   * Lưới an toàn: có card (vd. một số card NVIDIA đời mới) vẽ hậu kỳ ra màn hình đen xì. Cứ 1,5 giây kiểm tra ảnh
+   * một lần; đen tuyệt đối 3 lần liền → tắt bớt một bậc hiệu ứng nghi gây lỗi (giữ nguyên mức đồ họa đã chọn),
+   * nhớ bậc đó cho card này. Đã vẽ thẳng không hậu kỳ mà vẫn đen thì mới hạ xuống mức Thấp.
+   */
+  private blackWatch() {
+    if (this.settings.quality === 'low') { this.blackCount = 0; return; }
+    const now = performance.now();
+    if (now < this.blackNext) return;
+    this.blackNext = now + 1500;
+    if (!this.postfx.isBlack()) { this.blackCount = 0; return; }
+    if (++this.blackCount < 3) return;
+    this.blackCount = 0;
+    const gpu = this.gpuName();
+    if (this.postfx.safe < PostFX.SAFE_MAX) {
+      const lv = this.postfx.safe + 1;
+      this.postfx.setSafe(lv);
+      const all = safeLevels(); all[gpu] = lv;
+      try { localStorage.setItem(SAFE_KEY, JSON.stringify(all)); } catch { /* bỏ qua */ }
+      console.warn(`Card "${gpu}" vẽ ra màn hình đen → bậc an toàn ${lv}: ${this.postfx.describe()}`);
+      this.hud.message('Card đồ họa không hiển thị được một số hiệu ứng<br>— đã tự tắt bớt, vẫn giữ mức đồ họa đã chọn.', 5);
+      return;
+    }
+    console.warn(`Đồ họa ${this.settings.quality} vẽ ra màn hình đen trên card "${gpu}" kể cả khi không hậu kỳ → chuyển sang mức Thấp`);
+    this.settings.quality = 'low';
+    this.applySettings();
+    this.onSettingsChanged();
+    this.hud.message('Card đồ họa không hiển thị được mức đồ họa này<br>— đã tự chuyển sang mức Thấp.', 6);
   }
 }
 
+/** Bậc an toàn đã học cho từng card đồ họa (theo tên card), lưu trên máy. */
+const SAFE_KEY = 'diem-nong-gpu-safe';
+function safeLevels(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(SAFE_KEY) ?? '{}') ?? {}; } catch { return {}; }
+}
