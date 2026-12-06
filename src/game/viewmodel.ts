@@ -861,6 +861,17 @@ export class ViewModel {
       if (!v) { v = this.build(def.id); this.guns.set(def.id, v); }
       v.g.visible = true;
       this.shown = def.id;
+      // Cầm lại vũ khí: xoá động tác dở của lần cầm trước (đổi súng nhanh 2 ↔ 3 khi đang rút dở thì clip "Draw"
+      // cũ vẫn mang tên Draw nên không được chạy lại từ đầu) → lần nào cũng chạy động tác rút lên
+      const r = v.glb;
+      if (r) {
+        r.one?.stop(); r.prev?.stop();
+        r.one = r.prev = null;
+        r.oneName = null;
+        r.oneW = r.prevW = 0;
+        r.shell = 'none';
+        r.firePending = false;
+      }
     }
     const v = this.guns.get(def.id)!;
     const kind = def.kind;
