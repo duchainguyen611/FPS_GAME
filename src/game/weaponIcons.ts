@@ -12,6 +12,7 @@ let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
 let camera: THREE.OrthographicCamera | null = null;
 let material: THREE.MeshLambertMaterial | null = null;
+let backMaterial: THREE.MeshLambertMaterial | null = null;   // khẩu phía sau của súng đôi: tối hơn cho tách hình
 let disposeTimer = 0;
 
 function setup() {
@@ -28,7 +29,7 @@ function setup() {
   key.position.set(-1, 1.2, 0.3);
   scene.add(key);
   material = new THREE.MeshLambertMaterial({ color: 0xc9dcf5 });
-  scene.overrideMaterial = material;
+  backMaterial = new THREE.MeshLambertMaterial({ color: 0x7d90aa });
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
   return true;
 }
@@ -60,6 +61,16 @@ export function weaponIconUrl(id: WeaponId): string | null {
   const obj = weaponModel(id);
   if (!obj) return null;                       // chưa tải xong: không lưu, lần sau thử lại
   if (!setup()) { cache.set(id, null); return null; }
+  // Súng đôi: khẩu tay trái (LeftGun) nằm ngay cạnh khẩu chính nên nhìn ngang bị che khuất hẳn.
+  // Dời nó ra sau và xuống dưới một chút, tô tối hơn: icon thấy rõ 2 khẩu chồng lên nhau.
+  const left = obj.getObjectByName('LeftGun');
+  if (left) left.position.set(left.position.x, left.position.y - 0.05, left.position.z - 0.09);
+  obj.traverse((o) => {
+    if (!(o as THREE.Mesh).isMesh) return;
+    let back = false;
+    for (let p: THREE.Object3D | null = o; p && p !== obj; p = p.parent) if (p === left) back = true;
+    (o as THREE.Mesh).material = back ? backMaterial! : material!;
+  });
   scene!.add(obj);
   obj.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj, true);
@@ -78,8 +89,8 @@ export function weaponIconUrl(id: WeaponId): string | null {
   cache.set(id, url);
   clearTimeout(disposeTimer);
   disposeTimer = window.setTimeout(() => {
-    material?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
-    renderer = null; scene = null; camera = null; material = null;
+    material?.dispose(); backMaterial?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
+    renderer = null; scene = null; camera = null; material = null; backMaterial = null;
   }, 2000);
   return url;
 }
