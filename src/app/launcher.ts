@@ -184,21 +184,29 @@ function setProgress(done: number, total: number) {
   $('progress-fill').style.width = `${pct}%`;
 }
 
-function renderNotes(m: Manifest | null) {
-  const ul = $('notes');
-  const items = m?.notes?.length ? m.notes : [m ? 'Không có ghi chú cho bản này.' : 'Chưa có thông tin bản cập nhật.'];
-  ul.replaceChildren(...items.map((n) => {
+/** Mục "Phiên bản": bản mới nhất trên máy chủ và bản đang cài trên máy này. */
+function renderVersions() {
+  const desc = (m: Manifest) => `${m.version} · ${m.build}${m.date ? ` · ${fmtDate(m.date)}` : ''}`;
+  const row = (label: string, value: string, muted = false) => {
     const li = document.createElement('li');
-    li.textContent = n;
-    if (!m?.notes?.length) li.className = 'muted';
+    const b = document.createElement('b'), s = document.createElement('span');
+    b.textContent = label; s.textContent = value;
+    li.append(b, s);
+    if (muted) s.className = 'muted';
     return li;
-  }));
-  $('build-line').textContent = m ? `Bản ${m.version} · ${m.build}${m.date ? ` · ${fmtDate(m.date)}` : ''}` : '—';
+  };
+  const mine = local?.manifest;
+  const latest = remote ?? null;
+  const upToDate = !!(mine && latest && mine.build === latest.build);
+  $('versions').replaceChildren(
+    row('Mới nhất', latest ? desc(latest) : 'Chưa kiểm tra được (mất mạng?)', !latest),
+    row('Trên máy này', mine ? `${desc(mine)}${upToDate ? ' · đã mới nhất' : latest ? ' · có bản mới' : ''}` : 'Chưa cài', !mine),
+  );
 }
 
 function render(p: Phase, error = '') {
   phase = p;
-  renderNotes(remote ?? local?.manifest ?? null);
+  renderVersions();
   const text = $('status-text'), sub = $('status-sub'), bar = $('progress'), fill = $('progress-fill');
   const btn = $('btn-main') as HTMLButtonElement, retry = $('btn-retry');
   text.classList.remove('err');

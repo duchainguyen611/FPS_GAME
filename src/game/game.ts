@@ -109,7 +109,7 @@ export interface RosterEntry { id: number; name: string; team: Team; human: bool
 /** Sự kiện hiển thị máy chủ phòng gửi cho các máy khách (tiếng súng, nổ, hạ gục, bom…). */
 export type NetEvent = { t: string; [k: string]: any };
 /** Lệnh giao diện riêng cho một người (thông báo, tiếng mua đồ, dấu trúng đạn…). */
-export type UiMethod = 'msg' | 'money' | 'hit' | 'hurt' | 'hurtSnd' | 'cash' | 'denied' | 'buySound' | 'ringing' | 'beep' | 'whoosh' | 'pin' | 'scopeClick' | 'vm' | 'radio';
+export type UiMethod = 'msg' | 'money' | 'hit' | 'hurt' | 'hurtSnd' | 'cash' | 'denied' | 'buySound' | 'ringing' | 'beep' | 'whoosh' | 'pin' | 'scopeClick' | 'vm' | 'radio' | 'buyNote';
 
 /** Không bấm gì (người chơi online đang mở menu tạm dừng). */
 const IDLE_INPUT: InputSource = { isDown: () => false, wasPressed: () => false, wasClicked: () => false, wasRightClicked: () => false, mouseLeft: false, mouseRight: false, locked: true };
@@ -851,6 +851,7 @@ export class Game implements BotWorld {
         else if (a[0] === 'knifeSwing') this.viewmodel.knifeSwing(!!a[1]);
         break;
       case 'radio': this.hud.radio(a[0], a[1]); if (a[2]) this.voice.say(a[2], a[3]); break;
+      case 'buyNote': if (this.buyMenu.open) this.buyMenu.note(a[0]); else this.hud.message(`<small>${a[0]}</small>`, 1.6); break;
     }
   }
 
@@ -1555,14 +1556,15 @@ ${this.gpuName()}`;
 
   /** Chuột phải trong menu: nhờ đồng đội giàu nhất (đủ tiền) mua súng này cho mình. */
   requestBuy(p: Character, id: BuyId) {
-    const fail = (text: string) => { this.ui(p, 'beep', 220, 0.08, 0.1); this.ui(p, 'msg', `<small>${text}</small>`, 1.6); };
-    if (!isWeaponBuy(id) || WEAPONS[id].kind === 'grenade') return fail('Chỉ nhờ đồng đội mua súng được');
+    // Chú thích hiện ngay trong menu mua đồ (lời nhắn giữa màn hình bị menu che mất)
+    const fail = (text: string) => { this.ui(p, 'beep', 220, 0.08, 0.1); this.ui(p, 'buyNote', text); };
+    if (!isWeaponBuy(id) || WEAPONS[id].kind === 'grenade') return fail('Đồng đội không mua lựu, giáp cho bạn được <small>chỉ nhờ mua súng</small>');
     const pre = checkBuy(id, { ...this.buyerOf(p), money: Number.MAX_SAFE_INTEGER });
     if (!pre.ok) return fail(pre.reason ?? 'Không mua được');
     const mate = this.chars
       .filter((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost)
       .sort((a, b) => b.money - a.money)[0];
-    if (!mate) return fail(`Không đồng đội nào đủ $${pre.cost} để mua ${this.itemName(id)}`);
+    if (!mate) return fail(`Không ai trong team đủ tiền mua cho bạn <small>${this.itemName(id)} $${pre.cost}</small>`);
     if (this.buy(p, id, false, mate)) this.ui(p, 'radio', mate.name, radioVi(`Dropped you a ${this.itemName(id)}!`), 'Got you a gun!', mate.id);
   }
 

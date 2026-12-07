@@ -10,7 +10,7 @@ export const RULES = {
   otHalfRounds: 1,
   otMoney: 10000,
   freezeTime: 15,     // thời gian mua đồ đứng yên
-  buyTime: 20,        // còn được mua thêm bao lâu sau khi vào vòng
+  buyTime: 0,         // còn được mua thêm bao lâu sau khi vào vòng: 0 = bắt đầu di chuyển là hết mua (mọi vòng)
   roundTime: 115,     // 1:55
   bombTime: 40,
   plantTime: 3,

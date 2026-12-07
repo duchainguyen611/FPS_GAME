@@ -32,8 +32,6 @@ class Spec:
 
 def tilt(deg, t=(0, 0, 0)): return mat4(t, quat_axis([1, 0, 0], deg))
 
-def grip(s, col, mat='poly', deg=16, h=0.1, w=0.03, d=0.038, b=None):
-    (b or s.body).box((0, -h/2 + 0.01, -0.012), (w, h, d), col, M=tilt(deg), mat=mat)
 def foregrip(s, y, z, col=BLACK, h=0.085, w=0.03, d=0.036):
     """Vertical foregrip under the handguard. Same shape/rake as the pistol grip with its own origin at (0, y, z), so the
     support hand closes around it exactly like a hand on a pistol grip (s.fp['foregrip'] = (y, z) for first person)."""
@@ -41,11 +39,42 @@ def foregrip(s, y, z, col=BLACK, h=0.085, w=0.03, d=0.036):
     for i in range(3):                                                                  # finger grooves on the front face
         s.body.box((0, -0.018 - i*0.02, -0.012 + d/2), (w + 0.002, 0.007, 0.004), RUBBER, M=tilt(16, (0, y, z)), mat='poly')
     s.fp['foregrip'] = (y, z)
-def trig(s, z=0.035, b=None):
+def underside(B, z, y0=-0.01, reach=0.08):
+    """y of the first body surface straight above (0, y0, z) — the receiver's underside — or None (nothing within reach)."""
+    best = None
+    for g in B.groups.values():
+        P = g['pos']; I = g['idx']
+        for t in range(0, len(I), 3):
+            a, b, c = (np.asarray(P[i], float) for i in I[t:t+3])
+            # point-in-triangle in the XZ plane at (0, z), then height of the triangle's plane there
+            d = (b[0]-a[0])*(c[2]-a[2]) - (c[0]-a[0])*(b[2]-a[2])
+            if abs(d) < 1e-12: continue
+            u = ((0-a[0])*(c[2]-a[2]) - (c[0]-a[0])*(z-a[2]))/d
+            v = ((b[0]-a[0])*(z-a[2]) - (0-a[0])*(b[2]-a[2]))/d
+            if u < -1e-9 or v < -1e-9 or u + v > 1 + 1e-9: continue
+            y = a[1] + u*(b[1]-a[1]) + v*(c[1]-a[1])
+            if y0 <= y <= y0 + reach and (best is None or y < best): best = y
+    return best
+
+def grip(s, col, mat='poly', deg=16, h=0.1, w=0.03, d=0.038, b=None):
+    """pistol grip under the receiver; its top reaches up to the receiver's real underside (raised frames: Tec-9, R8, MP5)."""
     B = b or s.body
-    B.box((0, -0.012, z), (0.006, 0.022, 0.006), BLACK, M=tilt(10), mat='metal')
+    y = underside(B, -0.012)
+    top = 0.01 if y is None or y <= 0.008 else y + 0.002
+    B.box((0, (top - h + 0.01)/2, -0.012), (w, top - (-h + 0.01), d), col, M=tilt(deg), mat=mat)
+
+def trig(s, z=0.035, b=None):
+    """trigger + guard hanging under the receiver. The trigger blade and the guard's front post reach up to the receiver's
+    real underside (found by a ray straight up), so neither floats under a frame that sits higher than y=0 (handguns)."""
+    B = b or s.body
+    def top(zz):
+        y = underside(B, zz)
+        return 0.0 if y is None else max(0.0, y) + 0.002          # overlap the receiver by 2 mm
+    tt = top(z)
+    B.box((0, -(tt + 0.023)/2, 0), (0.006, tt + 0.023, 0.006), BLACK, M=tilt(10, (0, tt, z)), mat='metal')   # blade raked back from its pivot
     B.box((0, -0.032, z + 0.01), (0.008, 0.004, 0.06), DARK, mat='poly')
-    B.box((0, -0.016, z + 0.04), (0.008, 0.032, 0.004), DARK, mat='poly')
+    tp = top(z + 0.04)
+    B.box((0, (-0.032 + tp)/2, z + 0.04), (0.008, tp + 0.032, 0.004), DARK, mat='poly')
 def rail(s, z0, z1, y, w=0.022):
     s.box((0, y, (z0 + z1)/2), (w, 0.008, z1 - z0), DARK)
     n = int((z1 - z0)/0.03)
@@ -141,7 +170,7 @@ def deagle():
     for i in range(7): s.box((0, 0.06, -0.05 + i*0.008), (0.0355, 0.036, 0.003), CHROME)
     s.zc(0.185, 0.195, 0.06, 0.011, BLACK, seg=6)
     s.box((0, 0.028, 0.055), (0.03, 0.026, 0.19), hexc('#2f3236'), mat='metal')
-    s.box((0, 0.094, 0.17), (0.005, 0.01, 0.006), BLACK); s.box((0, 0.094, -0.05), (0.02, 0.01, 0.006), BLACK)
+    s.box((0, 0.088, 0.17), (0.005, 0.01, 0.006), BLACK); s.box((0, 0.088, -0.05), (0.02, 0.01, 0.006), BLACK)
     grip(s, BLACK, h=0.115, w=0.034, d=0.046)
     trig(s, 0.03)
     s.mag = pistol_mag(1.15); s.mag_t = (0, 0, -0.005)
@@ -223,12 +252,12 @@ def mp7():
     s = Spec('mp7', 'MP7', 'smg', 'both', 'SMG')
     s.box((0, 0.052, 0.07), (0.044, 0.068, 0.24), hexc('#25272a'), mat='poly')
     rail(s, -0.04, 0.18, 0.09)
-    reddot(s, 0.03, 0.106)
+    reddot(s, 0.03, 0.1)
     s.zc(0.19, 0.27, 0.05, 0.009, BLACK)
     s.box((0, -0.005, 0.16), (0.026, 0.07, 0.028), BLACK, mat='poly', deg=-15)
     grip(s, BLACK, h=0.1, w=0.032, d=0.036)
     trig(s, 0.03)
-    for x in (0.017, -0.017): s.zc(-0.05, -0.17, 0.05, 0.005, STEEL, x=x, seg=6)
+    for x in (0.017, -0.017): s.zc(-0.05, -0.175, 0.05, 0.005, STEEL, x=x, seg=6)
     s.box((0, 0.05, -0.18), (0.046, 0.06, 0.016), BLACK, mat='poly')
     s.mag = straight_mag(0.16, 0.028, deg=10); s.mag_t = (0, -0.02, -0.005)
     s.empties = {'Muzzle': (0, 0.05, 0.27), 'LeftHandGrip': (0.0, -0.02, 0.16), 'Sight': (0, 0.128, -0.02), 'Eject': (-0.022, 0.06, 0.06)}
@@ -244,7 +273,7 @@ def mp5sd():
     grip(s, BLACK, h=0.1, w=0.032, d=0.038)
     trig(s, 0.03)
     s.prof([(-0.08, 0.08), (-0.3, 0.06), (-0.3, -0.04), (-0.27, -0.045), (-0.12, 0.02), (-0.08, 0.03)], 0.036, BLACK)
-    s.mag = curved_mag(0.15, DARK, curve=20, depth=0.03, w=0.022); s.mag_t = (0, 0.02, 0.1)
+    s.mag = curved_mag(0.15, DARK, curve=20, depth=0.03, w=0.022); s.mag_t = (0, 0.027, 0.1)
     s.empties = {'Muzzle': (0, 0.06, 0.42), 'LeftHandGrip': (0.0, 0.01, 0.26), 'Sight': (0, 0.105, -0.03), 'Eject': (-0.022, 0.06, 0.07)}
     return s
 def ump45():
@@ -255,7 +284,7 @@ def ump45():
     s.box((0, 0.015, 0.24), (0.046, 0.03, 0.1), BLACK, mat='poly')
     grip(s, BLACK, h=0.1, w=0.032, d=0.038)
     trig(s, 0.03)
-    s.prof([(-0.06, 0.08), (-0.3, 0.07), (-0.3, -0.04), (-0.27, -0.04), (-0.12, 0.04), (-0.12, 0.06), (-0.06, 0.06)], 0.02, BLACK, x=0.0)
+    s.prof([(-0.045, 0.08), (-0.3, 0.07), (-0.3, -0.04), (-0.27, -0.04), (-0.12, 0.04), (-0.12, 0.06), (-0.045, 0.06)], 0.02, BLACK, x=0.0)
     s.mag = straight_mag(0.15, 0.04, w=0.026, deg=4); s.mag_t = (0, 0.02, 0.1)
     s.empties = {'Muzzle': (0, 0.05, 0.34), 'LeftHandGrip': (0.0, 0.0, 0.24), 'Sight': (0, 0.105, 0.0), 'Eject': (-0.022, 0.06, 0.06)}
     return s
@@ -263,7 +292,7 @@ def p90():
     s = Spec('p90', 'P90', 'smg', 'both', 'SMG')
     s.prof([(-0.24, 0.07), (-0.24, -0.05), (-0.18, -0.07), (-0.08, -0.07), (-0.06, -0.02), (0.02, -0.02), (0.05, -0.08),
             (0.12, -0.08), (0.18, 0.0), (0.18, 0.06), (0.1, 0.085), (-0.18, 0.085)], 0.05, hexc('#3a3d33'))
-    s.box((0, -0.045, -0.03), (0.052, 0.02, 0.05), hexc('#2a2c26'), mat='poly')   # thumbhole bridge
+    s.box((0, -0.045, -0.02), (0.052, 0.02, 0.11), hexc('#2a2c26'), mat='poly')   # thumbhole bridge (rear stock -> front grip)
     s.zc(0.18, 0.23, 0.035, 0.01, BLACK)
     s.box((0, 0.105, 0.03), (0.03, 0.03, 0.08), BLACK)                              # sight
     s.mag = Builder(); s.mag.box((0, 0, 0), (0.044, 0.018, 0.28), hexc('#8c7a52'), mat='glass')
@@ -320,12 +349,12 @@ def ar_base(s, col=BLACK, upper=GUNMETAL, hg_len=0.23, hg_col=BLACK, barrel_to=0
     grip(s, col, h=0.1, w=0.031, d=0.038)
     trig(s, 0.03)
     if stock:
-        s.zc(-0.06, -0.24, 0.045, 0.015, col, seg=8)
+        s.zc(-0.035, -0.24, 0.045, 0.015, col, seg=8)
         s.prof([(-0.17, 0.075), (-0.31, 0.07), (-0.31, -0.06), (-0.29, -0.065), (-0.2, 0.005), (-0.17, 0.02)], 0.042, col)
         s.box((0, 0.003, -0.315), (0.044, 0.135, 0.012), RUBBER, mat='poly')
 def m4a4():
     s = Spec('m4a4', 'M4A4', 'rifle', 'CT', 'Rifle')
-    ar_base(s); s.zc(0.6, 0.67, 0.062, 0.014, BLACK, seg=8); reddot(s, 0.1, 0.106)
+    ar_base(s); s.zc(0.6, 0.67, 0.062, 0.014, BLACK, seg=8); reddot(s, 0.1, 0.098)
     s.mag = Builder(); s.mag.prism([(-0.03, 0.0), (0.03, 0.0), (0.02, -0.16), (-0.035, -0.155)], -0.012, 0.012, DARK, mat='metal')
     s.mag_t = (0, 0.005, 0.095)
     s.empties = {'Muzzle': (0, 0.062, 0.67), 'LeftHandGrip': (0, 0.028, 0.33), 'Sight': (0, 0.128, 0.0), 'Eject': (-0.02, 0.07, 0.06)}
@@ -346,12 +375,12 @@ def galil():
     for i in range(4): s.box((0.0255, 0.03, 0.27 + i*0.04), (0.002, 0.03, 0.02), DARK, mat='poly')
     s.zc(0.42, 0.64, 0.045, 0.01, GUNMETAL)
     s.zc(0.6, 0.66, 0.045, 0.014, BLACK, seg=8)
-    s.box((0, 0.08, 0.55), (0.014, 0.05, 0.018), GUNMETAL); s.box((0, 0.088, 0.22), (0.02, 0.02, 0.05), GUNMETAL)
-    s.box((0, 0.09, 0.08), (0.02, 0.03, 0.03), BLACK)                              # carry handle stub
+    s.box((0, 0.08, 0.55), (0.014, 0.05, 0.018), GUNMETAL); s.box((0, 0.082, 0.22), (0.02, 0.02, 0.05), GUNMETAL)
+    s.box((0, 0.087, 0.08), (0.02, 0.03, 0.03), BLACK)                             # carry handle stub
     grip(s, BLACK, h=0.1, w=0.032, d=0.04, deg=18)
     trig(s, 0.035)
     s.zc(-0.06, -0.36, 0.05, 0.011, STEEL, seg=6); s.zc(-0.06, -0.36, 0.0, 0.011, STEEL, seg=6)
-    s.box((0, 0.0, -0.37), (0.04, 0.12, 0.014), BLACK, mat='poly')
+    s.box((0, 0.0, -0.365), (0.04, 0.12, 0.014), BLACK, mat='poly')
     s.mag = curved_mag(0.17, DARK, curve=24); s.mag_t = (0, 0.007, 0.12)
     s.empties = {'Muzzle': (0, 0.045, 0.66), 'LeftHandGrip': (0, 0.0, 0.33), 'Sight': (0, 0.105, 0.2), 'Eject': (-0.02, 0.065, 0.12)}
     return s
@@ -362,7 +391,7 @@ def famas():
     s.prof([(-0.24, 0.07), (-0.22, 0.14), (0.22, 0.14), (0.26, 0.07), (0.22, 0.07), (0.2, 0.12), (-0.2, 0.12), (-0.2, 0.07)],
            0.016, hexc('#2a2c2f'))                                                    # carry handle
     s.zc(0.3, 0.46, 0.045, 0.009, GUNMETAL); s.zc(0.43, 0.48, 0.045, 0.013, BLACK, seg=8)
-    for x in (0.03, -0.03): s.box((x, 0.03, 0.4), (0.004, 0.06, 0.004), STEEL)        # bipod legs folded
+    for x in (0.011, -0.011): s.box((x, 0.045, 0.4), (0.004, 0.004, 0.06), STEEL)      # bipod legs folded along the barrel
     grip(s, BLACK, h=0.1, w=0.032, d=0.04)
     trig(s, 0.03)
     s.mag = straight_mag(0.11, 0.06, deg=0); s.mag_t = (0, -0.02, -0.18)
@@ -438,7 +467,7 @@ def g3sg1():
     grip(s, BLACK, h=0.1, w=0.032, d=0.04)
     trig(s, 0.03)
     s.prof([(-0.08, 0.085), (-0.42, 0.07), (-0.43, -0.09), (-0.38, -0.1), (-0.14, 0.0), (-0.08, 0.02)], 0.04, BLACK)
-    s.box((0, 0.1, -0.28), (0.034, 0.03, 0.14), DARK, mat='poly')
+    s.box((0, 0.09, -0.28), (0.034, 0.03, 0.14), DARK, mat='poly')
     s.mag = straight_mag(0.1, 0.06, deg=4); s.mag_t = (0, 0.01, 0.1)
     s.empties = {'Muzzle': (0, 0.06, 0.84), 'LeftHandGrip': (0, 0.015, 0.4), 'Sight': (0, 0.125, -0.15), 'Eject': (-0.024, 0.07, 0.1)}
     s.extras['scope_zoom'] = [2.0, 4.5]; return s
@@ -478,10 +507,10 @@ def xm1014():
     s.box((0, 0.045, 0.07), (0.042, 0.064, 0.22), GUNMETAL)
     s.zc(0.18, 0.68, 0.062, 0.012, GUNMETAL); s.zc(0.18, 0.6, 0.03, 0.013, BLACK)
     s.box((0, 0.035, 0.36), (0.05, 0.05, 0.18), BLACK, mat='poly')
-    s.box((0, 0.1, 0.0), (0.03, 0.03, 0.02), BLACK); s.box((0, 0.088, 0.62), (0.012, 0.02, 0.012), BLACK)
+    s.box((0, 0.092, 0.0), (0.03, 0.03, 0.02), BLACK); s.box((0, 0.083, 0.62), (0.012, 0.02, 0.012), BLACK)
     grip(s, BLACK, h=0.1, w=0.032, d=0.04)
     trig(s, 0.03)
-    s.zc(-0.06, -0.24, 0.045, 0.015, BLACK, seg=8)
+    s.zc(-0.035, -0.24, 0.045, 0.015, BLACK, seg=8)
     s.prof([(-0.17, 0.075), (-0.33, 0.07), (-0.33, -0.06), (-0.31, -0.065), (-0.2, 0.005), (-0.17, 0.02)], 0.044, BLACK)
     s.empties = {'Muzzle': (0, 0.062, 0.68), 'LeftHandGrip': (0, 0.012, 0.36), 'Sight': (0, 0.12, 0.0), 'Eject': (-0.022, 0.05, 0.07),
                  'ShellPort': (0, 0.012, 0.1)}
@@ -490,11 +519,11 @@ def mag7():
     s = Spec('mag7', 'MAG-7', 'shotgun', 'CT', 'Shotgun'); s.action = 'pump'; s.reload = 'mag'
     s.box((0, 0.045, 0.12), (0.05, 0.075, 0.36), hexc('#2f3134'))
     s.zc(0.3, 0.42, 0.06, 0.013, GUNMETAL)
-    s.box((0, 0.09, 0.1), (0.02, 0.012, 0.25), BLACK)
+    s.box((0, 0.088, 0.1), (0.02, 0.012, 0.25), BLACK)
     s.box((0, -0.0, -0.012), (0.034, 0.012, 0.05), BLACK, mat='poly')
     trig(s, 0.04)
     s.zc(-0.06, -0.22, 0.04, 0.012, STEEL, seg=6)
-    s.box((0, 0.0, -0.23), (0.046, 0.1, 0.014), BLACK, mat='poly')
+    s.box((0, 0.0, -0.225), (0.046, 0.1, 0.014), BLACK, mat='poly')
     s.parts['Pump'] = (pump_part(BLACK, 'poly', 0.12), (0, 0.0, 0.28))
     s.mag = straight_mag(0.11, 0.05, w=0.03, deg=14); s.mag_t = (0, 0.005, -0.0)
     s.empties = {'Muzzle': (0, 0.06, 0.42), 'LeftHandGrip': (0, -0.01, 0.28), 'Sight': (0, 0.105, 0.0), 'Eject': (-0.026, 0.06, 0.1)}
@@ -518,8 +547,8 @@ def m249():
     s.box((0, 0.1, 0.05), (0.052, 0.014, 0.25), DARK)                             # feed cover
     s.box((0, 0.03, 0.34), (0.06, 0.06, 0.18), BLACK, mat='poly')
     s.zc(0.25, 0.86, 0.06, 0.012, GUNMETAL); s.zc(0.82, 0.88, 0.06, 0.016, BLACK, seg=8)
-    s.prof([(0.2, 0.105), (0.22, 0.15), (0.34, 0.15), (0.36, 0.105)], 0.012, BLACK)  # carry handle
-    for x in (0.02, -0.02): s.box((x, 0.04, 0.62), (0.006, 0.006, 0.26), STEEL)    # bipod folded
+    s.prof([(0.2, 0.07), (0.22, 0.115), (0.34, 0.115), (0.36, 0.07)], 0.012, BLACK)  # carry handle (on the barrel)
+    for x in (0.008, -0.008): s.box((x, 0.049, 0.62), (0.006, 0.006, 0.26), STEEL)  # bipod folded under the barrel
     grip(s, BLACK, h=0.1, w=0.034, d=0.04)
     trig(s, 0.03)
     s.zc(-0.08, -0.25, 0.05, 0.016, BLACK, seg=8)
@@ -539,7 +568,7 @@ def negev():
     for i in range(7): s.zc(0.28 + i*0.045, 0.29 + i*0.045, 0.06, 0.0245, DARK, seg=10)
     s.zc(0.6, 0.88, 0.06, 0.011, GUNMETAL); s.zc(0.84, 0.9, 0.06, 0.015, BLACK, seg=8)
     s.box((0, 0.105, 0.1), (0.02, 0.03, 0.06), BLACK)
-    for x in (0.025, -0.025): s.box((x, 0.03, 0.5), (0.006, 0.006, 0.28), STEEL)
+    for x in (0.012, -0.012): s.box((x, 0.04, 0.5), (0.006, 0.006, 0.28), STEEL)    # bipod folded under the shroud
     grip(s, BLACK, h=0.1, w=0.034, d=0.04)
     trig(s, 0.03)
     s.prof([(-0.1, 0.085), (-0.42, 0.07), (-0.42, -0.07), (-0.38, -0.075), (-0.18, 0.0), (-0.1, 0.02)], 0.044, BLACK)

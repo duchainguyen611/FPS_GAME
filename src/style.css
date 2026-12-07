@@ -169,6 +169,9 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .portrait.bomb::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ff2b2b; box-shadow: 0 0 4px #f00; }
 
 #buymenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1240px, 96vw); height: min(660px, 92vh); display: flex; flex-direction: column; overflow: hidden; background: rgba(14,15,18,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 10px 14px 10px; z-index: 5; pointer-events: auto; cursor: default; text-shadow: none; backdrop-filter: blur(3px); }
+#bm-note { position: absolute; left: calc(50% - 25px); bottom: 100px; transform: translateX(-50%); padding: 7px 16px; border-radius: 4px; background: rgba(120,28,20,0.94); border: 1px solid rgba(255,120,90,0.55); color: #ffe2d6; font-size: 14px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 2; }
+#bm-note.show { opacity: 1; }
+#bm-note small { color: #ffb8a3; margin-left: 6px; }
 .bm-head { display: flex; gap: 20px; align-items: baseline; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .bm-head b { font-size: 14px; letter-spacing: 3px; color: #ddd; flex: 1; text-align: center; }
 #bm-money { font-size: 20px; font-weight: 800; color: #7dff8a; min-width: 160px; }

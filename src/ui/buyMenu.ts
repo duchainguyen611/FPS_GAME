@@ -69,6 +69,8 @@ export class BuyMenu {
   /** Súng đang cầm: hiện ở bảng bên phải khi chưa rê vào món nào. */
   held: WeaponId | null = null;
   private root = $('buymenu');
+  private noteEl = $('bm-note');
+  private noteTimer = 0;
   private cursor = $('vcursor');
   private cx = window.innerWidth / 2;
   private cy = window.innerHeight / 2;
@@ -148,7 +150,16 @@ export class BuyMenu {
     el.appendChild(damagePanel(show));
   }
 
+  /** Chú thích ngắn hiện ngay trong menu (vd. nhờ đồng đội mua không được), tự ẩn sau vài giây. */
+  note(html: string, dur = 2.6) {
+    this.noteEl.innerHTML = html;
+    this.noteEl.classList.add('show');
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => this.noteEl.classList.toggle('show', false), dur * 1000);
+  }
+
   show(v: boolean) {
+    if (!v) { clearTimeout(this.noteTimer); this.noteEl.classList.toggle('show', false); }
     this.open = v;
     this.root.classList.toggle('hidden', !v);
     this.cursor.classList.toggle('hidden', !v);

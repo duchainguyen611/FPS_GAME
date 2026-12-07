@@ -40,11 +40,9 @@ h1 { font-size: clamp(56px, 9vw, 104px); line-height: 1; letter-spacing: 8px; fo
 .btn svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .btn.primary { color: #1b0f02; background: linear-gradient(#ffad55, var(--accent-2)); box-shadow: 0 8px 28px rgba(230, 107, 13, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 .btn.primary:hover { filter: brightness(1.08); }
-.btn.primary.pending { color: #8d8276; background: #2a2622; box-shadow: none; pointer-events: none; }
 .btn.ghost { color: var(--text); border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(0, 0, 0, 0.35); }
 .btn.ghost:hover { border-color: var(--gold); }
 .meta { margin-top: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.meta.alt { margin-top: 4px; }
 
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border-block: 1px solid var(--line); }
 .facts div { background: var(--bg); padding: 26px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 4px; }

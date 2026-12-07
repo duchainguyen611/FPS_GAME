@@ -60,7 +60,8 @@ def build_mesh(t, fist=None):
             b.box((x, -0.016, 0.0), (0.017, 0.034, 0.019), shade(t['gloves'], 1.15), mat='gear', joint=J[f'Hand_{side}'],
                   M=tipM)
         if fist is None:
-            b.box((0.0, -0.035, 0.042), (0.024, 0.06, 0.024), t['gloves'], mat='gear', joint=J[f'Hand_{side}'],
+            # thumb along the back of the palm: overlap the palm (back face z=+0.02) so it doesn't float 1 cm off the hand
+            b.box((0.0, -0.035, 0.026), (0.024, 0.06, 0.024), t['gloves'], mat='gear', joint=J[f'Hand_{side}'],
                   M=mat4(o) @ mat4((sx*0.035, 0, 0), quat_axis([0, 0, 1], sx*20)))
         else:
             # thenar pad at the thumb side of the palm, thumb runs forward over the handle (palm side, -Z)
