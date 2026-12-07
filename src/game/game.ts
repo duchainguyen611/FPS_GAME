@@ -1013,16 +1013,42 @@ export class Game implements BotWorld {
 
   // ───────────────────────── Vòng lặp ─────────────────────────
 
+  /** Số khung/giây tối đa đang áp dụng (0 = không giới hạn). Ở menu / tạm dừng luôn tối đa 60 cho đỡ nóng máy. */
+  private frameCap(): number {
+    if (!this.running || this.paused) return 60;
+    return this.settings.fpsCap === 'off' ? 0 : Number(this.settings.fpsCap);
+  }
+
+  /** Kênh tin nhắn để gọi khung kế tiếp ngay (setTimeout lồng nhau bị trình duyệt hãm tối thiểu 4 ms). */
+  private loopPort: MessagePort | null = null;
+
+  /**
+   * Hẹn khung kế tiếp. requestAnimationFrame bị trình duyệt khóa theo tần số quét màn hình (màn 60Hz → tối đa 60 FPS),
+   * nên khi chọn trên 60 thì game tự hẹn giờ: chờ bằng setTimeout, còn vài ms cuối thì gọi qua MessageChannel cho đúng nhịp.
+   * Tab bị ẩn → quay về requestAnimationFrame (trình duyệt tự dừng, đỡ tốn pin).
+   */
+  private scheduleFrame(cap: number) {
+    if ((cap > 0 && cap <= 60) || document.hidden) { requestAnimationFrame((t) => this.frame(t)); return; }
+    if (!this.loopPort) {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => this.frame(performance.now());
+      this.loopPort = ch.port2;
+    }
+    const wait = cap > 0 ? this.nextFrameAt - performance.now() : 0;
+    if (wait > 6) setTimeout(() => this.frame(performance.now()), wait - 4);
+    else this.loopPort.postMessage(0);
+  }
+
   private frame(now: number) {
-    requestAnimationFrame((t) => this.frame(t));
-    // Giới hạn FPS: bỏ qua lần gọi đến sớm. Ở menu / tạm dừng luôn tối đa 60 cho đỡ nóng máy.
-    const cap = this.running && !this.paused && this.settings.fpsCap !== 'off' ? Number(this.settings.fpsCap)
-      : this.running && !this.paused ? 0 : 60;
+    // Giới hạn FPS: lần gọi đến sớm thì bỏ qua và hẹn lại
+    const cap = this.frameCap();
     if (cap > 0) {
       const iv = 1000 / cap;
-      if (now < this.nextFrameAt - 2) return; // chừa 2 ms vì nhịp gọi lệch nhẹ
+      // rAF: chừa 2 ms vì nhịp gọi lệch nhẹ; tự hẹn giờ thì gọi được sát mốc
+      if (now < this.nextFrameAt - (cap <= 60 ? 2 : 0.2)) { this.scheduleFrame(cap); return; }
       this.nextFrameAt = now - this.nextFrameAt > iv ? now + iv : this.nextFrameAt + iv;
     }
+    this.scheduleFrame(cap);
     const rawDt = (now - this.lastFrame) / 1000 || 0;
     const dt = Math.min(0.1, rawDt);
     this.lastFrame = now;
