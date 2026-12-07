@@ -4,7 +4,8 @@ import type { MapData, P, SiteId } from '../../world/mapData';
 import type { NavGrid } from '../../world/nav';
 import { LINEUPS } from '../config';
 import type { Lineup } from '../lineups';
-import { solveThrow } from '../utility';
+import { simulateGrenade } from '../../game/grenadePhysics';
+import { solveThrow, THROW } from '../utility';
 
 /**
  * Sinh kho điểm ném (§8.2). Chạy một lần lúc build: `npm run gen:lineups`
@@ -135,6 +136,13 @@ export function generateLineups(map: MapData, nav: NavGrid, opt: GenOptions = {}
           if (tg.threats.length && exposed > 2) continue;
           const sol = solveThrow(map.boxes, eye, tg.at, tg.type, LINEUPS.genTol[tg.type] ?? 1.5);
           if (!sol) continue;
+          // Ném lại bằng đúng thông số sẽ ghi (đã làm tròn): điểm rơi trong kho khớp với lúc ném thật
+          sol.yaw = round(sol.yaw, 4); sol.pitch = round(sol.pitch, 4); sol.strength = round(sol.strength, 4);
+          const cp = Math.cos(sol.pitch), v = THROW.min + THROW.range * sol.strength;
+          const dir = { x: -Math.sin(sol.yaw) * cp, y: Math.sin(sol.pitch), z: -Math.cos(sol.yaw) * cp };
+          const rep = simulateGrenade(tg.type, { x: eye.x + dir.x * THROW.offset, y: eye.y + dir.y * THROW.offset, z: eye.z + dir.z * THROW.offset }, { x: dir.x * v, y: dir.y * v, z: dir.z * v }, map.boxes);
+          if (!rep || Math.hypot(rep.pos.x - tg.at.x, rep.pos.z - tg.at.z) > (LINEUPS.genTol[tg.type] ?? 1.5)) continue;
+          sol.land = rep.pos; sol.time = rep.time;
           const throwKind = sol.strength >= 0.7 ? 'Throw' : 'Lob';
           // Điểm: chính xác, khuất, ném mạnh (dễ lặp lại), gần điểm neo
           const near = Math.min(...tg.anchors.map((q) => Math.hypot(gx - q.x, gz - q.z)));
