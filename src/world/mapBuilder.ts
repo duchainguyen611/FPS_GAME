@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
 import { buildLandmarks } from './landmarks';
+import { applyHueSigns, buildHueLanterns } from './hue';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
 const SIGNS = ['Tạp Hóa Bình An', 'Cơm Tấm Ba Hưng', 'Phở Gánh', 'Cà Phê Sáng', 'Sửa Xe Hai Lúa', 'Bánh Mì Cô Ba', 'Thuốc Tây Hòa Bình', 'Điện Thoại Minh Phát', 'Bún Bò Dì Năm', 'Nhà Nghỉ Hoa Mai'];
@@ -272,6 +273,8 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   });
+  // Huế: biển hiệu, tên đường kiểu Huế và dây đèn lồng ngang phố
+  if (map.id === 'pho_cho') { applyHueSigns(glb); group.add(buildHueLanterns(map)); }
   buildBackdrop(scene, map.id);
   return group;
 }
@@ -616,8 +619,10 @@ function buildBackdrop(scene: THREE.Object3D, mapId: MapId) {
     const ang = (i / 70) * Math.PI * 2 + hash(i, 3) * 0.05;
     const r = 95 + hash(i, 7) * 60;
     const w = 6 + hash(i, 11) * 14, d = 6 + hash(i, 13) * 10;
-    const h = 10 + hash(i, 17) * (hash(i, 19) < 0.2 ? 45 : 18);
+    // Huế ít nhà cao tầng: nhà phía xa thấp hơn
+    const h = mapId === 'pho_cho' ? 7 + hash(i, 17) * (hash(i, 19) < 0.15 ? 16 : 8) : 10 + hash(i, 17) * (hash(i, 19) < 0.2 ? 45 : 18);
     if (!free(ang)) continue;   // chỗ đã có công trình / mặt nước
+    if (mapId === 'pho_cho' && Math.sin(ang) * r < -62) continue;   // Huế: phía bắc là sông Hương và Kinh thành
     const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
     g.rotateY(-ang);
     g.translate(Math.cos(ang) * r, h / 2, Math.sin(ang) * r);

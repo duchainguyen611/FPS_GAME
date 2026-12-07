@@ -285,6 +285,16 @@ export class Audio3D {
     this.noiseBurst(this.out(pos, 2), this.ctx.currentTime, 0.04, freq, 5, 0.4);
   }
 
+  /** Tiếng gỡ bom: kìm cắt / vặn vít kim loại, lặp lại suốt lúc gỡ. */
+  defuseTick(pos: Vector3 | null, k: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const d = this.out(pos, 7);
+    this.noiseBurst(d, t, 0.05, 3200 + (k % 3) * 400, 6, 0.6);
+    this.tone(d, t + 0.03, 0.07, 900 + (k % 2) * 250, 600, 0.22, 'square');
+    this.noiseBurst(d, t + 0.12, 0.06, 1500, 3, 0.4);
+  }
+
   /** Tiếng mua đồ (tiền). */
   cash() {
     if (!this.ctx) return;
@@ -409,7 +419,11 @@ export class Audio3D {
   footstep(pos: Vector3 | null, loud: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.noiseBurst(this.out(pos, 2), t, 0.07, 450 + Math.random() * 200, 1.5, 0.35 * loud);
+    const d = this.out(pos, 4.5);
+    // Gót giày chạm đất (trầm) + tiếng sột soạt (cao) để nghe rõ hướng
+    this.tone(d, t, 0.06, 140 + Math.random() * 30, 70, 0.35 * loud, 'sine');
+    this.noiseBurst(d, t, 0.08, 500 + Math.random() * 250, 1.3, 0.75 * loud);
+    this.noiseBurst(d, t + 0.02, 0.05, 2400 + Math.random() * 600, 2.5, 0.25 * loud);
   }
 
   impact(pos: Vector3) {

@@ -16,7 +16,7 @@ export type MapId = 'pho_cho' | 'ha_noi' | 'sai_gon';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
 export const MAPS: { id: MapId; name: string; file: string }[] = [
-  { id: 'pho_cho', name: 'Phố Chợ', file: 'map_pho_cho.glb' },
+  { id: 'pho_cho', name: 'Huế', file: 'map_pho_cho.glb' },
   { id: 'ha_noi', name: 'Hà Nội', file: 'map_ha_noi.glb' },
   { id: 'sai_gon', name: 'Sài Gòn', file: 'map_sai_gon.glb' },
 ];
@@ -222,7 +222,7 @@ export function buildMapData(id: MapId = 'pho_cho'): MapData {
 
   return {
     id: 'pho_cho',
-    name: 'Phố Chợ',
+    name: 'Huế',
     origin: ORIGIN,
     size: MAP_SIZE,
     glbShapes,
@@ -233,7 +233,7 @@ export function buildMapData(id: MapId = 'pho_cho'): MapData {
     boxes,
     shapes,
     zones: [
-      zone('A', 'Khu A · Chợ', A),
+      zone('A', 'Khu A · Chợ Đông Ba', A),
       zone('B', 'Khu B · Ngã tư', B),
       zone('D', 'Xuất phát Phòng thủ', { minX: -16, minZ: -56, maxX: 16, maxZ: -44 }),
       zone('T', 'Xuất phát Tấn công', { minX: -16, minZ: 40, maxX: 16, maxZ: 56 }),
@@ -279,7 +279,7 @@ export function buildMapData(id: MapId = 'pho_cho'): MapData {
     },
     buyZones: { defend: markerRect('buyzone_CT'), attack: markerRect('buyzone_T') },
     callouts: [
-      { name: 'A · Chợ', ...P(-36, -26) },
+      { name: 'A · Chợ Đông Ba', ...P(-36, -26) },
       { name: 'Cổng chợ', ...P(-38, -40) },
       { name: 'B · Ngã tư', ...P(36, -26) },
       { name: 'Công viên', ...P(0, 0) },

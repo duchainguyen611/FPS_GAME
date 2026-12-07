@@ -101,9 +101,9 @@ describe('phát hiện tích luỹ và phản xạ', () => {
 describe('nghe (SoundBus)', () => {
   const ear = { x: 0, y: 1.6, z: 0 };
 
-  it('nghe tiếng chạy trong 25 m, ngoài 25 m thì không', () => {
-    expect(hear([], ear, { x: 24, y: 0, z: 0 }, SOUND.step)).not.toBeNull();
-    expect(hear([], ear, { x: 26, y: 0, z: 0 }, SOUND.step)).toBeNull();
+  it('nghe tiếng chạy trong 35 m, ngoài 35 m thì không', () => {
+    expect(hear([], ear, { x: 34, y: 0, z: 0 }, SOUND.step)).not.toBeNull();
+    expect(hear([], ear, { x: 36, y: 0, z: 0 }, SOUND.step)).toBeNull();
   });
 
   it('đi chậm (Shift), ngồi hoặc đứng yên thì không phát ra tiếng bước chân', () => {
@@ -116,8 +116,8 @@ describe('nghe (SoundBus)', () => {
 
   it('có tường chắn thì bán kính nghe giảm 40%', () => {
     const wall = [box(5, -3, 6, 3, 4)];
-    expect(hear(wall, ear, { x: 14, y: 0, z: 0 }, SOUND.step)).not.toBeNull();  // 14 < 15
-    expect(hear(wall, ear, { x: 17, y: 0, z: 0 }, SOUND.step)).toBeNull();      // 17 > 25 × 0,6
+    expect(hear(wall, ear, { x: 20, y: 0, z: 0 }, SOUND.step)).not.toBeNull();  // 20 < 21
+    expect(hear(wall, ear, { x: 22, y: 0, z: 0 }, SOUND.step)).toBeNull();      // 22 > 35 × 0,6
   });
 
   it('chỉ cho vị trí ước lượng: sai hướng ≤ 15°, sai khoảng cách ≤ 25%', () => {

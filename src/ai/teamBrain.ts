@@ -53,7 +53,7 @@ export interface Assignment {
 
 /** Tên khu vực trên bản đồ → cách gọi tiếng Anh trên bộ đàm. */
 const CALLOUT_EN: Record<string, string> = {
-  'A · Chợ': 'A site', 'Cổng chợ': 'Market Gate', 'B · Ngã tư': 'B site', 'Công viên': 'Park',
+  'A · Chợ Đông Ba': 'A site', 'A · Chợ': 'A site', 'Cổng chợ': 'Market Gate', 'B · Ngã tư': 'B site', 'Công viên': 'Park',
   'Đường lớn': 'Long Street', 'Hẻm nhỏ': 'Alley', 'Nối A': 'A Connector', 'Nối B': 'B Connector',
 };
 const NADE_SAY: Record<GrenadeId, string> = { luuKhoi: 'Smoke', luuChop: 'Flash', luuNo: 'Nade', luuChay: 'Molly' };
@@ -602,7 +602,9 @@ export class TeamBrain {
     const avg = members.reduce((s, c) => s + c.money, 0) / members.length;
     const enemy: Team = this.team === 'blue' ? 'orange' : 'blue';
     const desperate = match.lossStreak[this.team] >= 3 || match.isMatchPoint(enemy) || match.round === RULES.halfRounds;
-    const mode = ready >= Math.ceil(members.length * 0.6) ? 'full' : avg >= 1800 && desperate ? 'force' : 'eco';
+    void ready; void avg; void desperate;
+    // Không save tiền: vòng nào cũng mua ngay khẩu tốt nhất đủ tiền
+    const mode = 'full' as 'full' | 'force' | 'eco';
     this.buyMode = mode;
 
     if (mode === 'full') {
@@ -629,9 +631,12 @@ export class TeamBrain {
       for (const c of members) {
         if (hasGood(c)) continue;
         const keep = armorNeed(c);
-        if (c.money >= 2050 + keep && Math.random() < 0.6) choose(c, cheapRifles, keep);
-        else if (c.money >= 1700 + keep && Math.random() < 0.25) buy(c, 'ssg08');
+        if (c.money >= 2050 + keep) choose(c, cheapRifles, keep);
         else if (c.money >= 1250 + keep && !c.slots.primary) choose(c, mids, keep);
+        // Không đủ chừa tiền giáp: vẫn mua súng trước, giáp tính sau
+        else if (c.money >= 2050) choose(c, cheapRifles, 0);
+        else if (c.money >= 1250 && !c.slots.primary) choose(c, mids, 0);
+        else if (!c.slots.primary) choose(c, pistols, Math.min(keep, Math.max(0, c.money - 700)));
       }
       // 4. Đồ còn thiếu: giáp/mũ, bộ gỡ bom (đội giữ 2 bộ), lựu theo vai, súng lục nếu dư nhiều
       let kits = members.filter((c) => c.kit).length;

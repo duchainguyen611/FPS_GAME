@@ -43,7 +43,7 @@ export interface Settings {
   difficulty: Difficulty;
   sensitivity: number;
   volume: number;
-  quality: 'low' | 'medium' | 'high';
+  quality: 'low' | 'medium' | 'high' | 'ultra';
   fov: number;
   chColor: 'green' | 'white' | 'yellow' | 'cyan' | 'red';
   chSize: 'small' | 'normal' | 'large';
@@ -493,7 +493,7 @@ export class Game implements BotWorld {
     const on = q !== 'low' && perf < 3;
     this.renderer.shadowMap.enabled = on;
     this.sun.castShadow = on;
-    let size = q === 'high' ? 3072 : 2048;
+    let size = q === 'ultra' ? 4096 : q === 'high' ? 3072 : 2048;
     if (perf >= 1) size = Math.min(size, 2048);
     if (perf >= 2) size = 1024;
     if (this.sun.shadow.mapSize.x !== size) {
@@ -862,11 +862,12 @@ export class Game implements BotWorld {
    * Tiếng phát ra từ một nhân vật: người trên máy này nghe như tiếng của mình (không định vị),
    * người khác nghe từ chỗ nhân vật đó. Máy chủ phòng gửi luôn cho các máy khách.
    */
-  charSound(c: Character, kind: 'click' | 'reload' | 'knife', arg = 0, emit = true) {
+  charSound(c: Character, kind: 'click' | 'reload' | 'knife' | 'defuse', arg = 0, emit = true) {
     const at = c.isPlayer ? null : c.pos;
     if (kind === 'click') this.audio.click(at, arg);
     else if (kind === 'reload') this.audio.reload(at);
     else if (kind === 'knife') this.audio.shot('knife', at);
+    else if (kind === 'defuse') this.audio.defuseTick(at, arg);
     if (emit) this.emit({ t: 'cs', c: c.id, k: kind, a: arg });
   }
 
@@ -1100,7 +1101,7 @@ ${this.gpuName()}`;
   /** Độ phân giải gốc theo mức chất lượng (mức Cao: theo màn hình nhưng tối đa 1,25×). */
   private basePixelRatio() {
     const q = this.settings.quality;
-    return q === 'low' ? 0.75 : q === 'medium' ? 1 : Math.min(window.devicePixelRatio, 1.25);
+    return q === 'low' ? 0.75 : q === 'medium' ? 1 : q === 'ultra' ? Math.max(1.5, Math.min(window.devicePixelRatio * 1.25, 2)) : Math.min(window.devicePixelRatio, 1.25);
   }
 
   /**
@@ -1231,8 +1232,8 @@ ${this.gpuName()}`;
         // Lội trong hồ: tiếng nước thay cho tiếng giày
         const wet = inWater(c.pos.x, c.pos.y, c.pos.z);
         if (c.isPlayer) (wet ? this.audio.wade(null, 0.5) : this.audio.footstep(null, 0.35));
-        else if (c.pos.distanceTo(this.camera.position) < 30) {
-          const loud = c.team === this.player.team ? 0.5 : 1;
+        else if (c.pos.distanceTo(this.camera.position) < 40) {
+          const loud = c.team === this.player.team ? 0.6 : 1.4;
           if (wet) this.audio.wade(c.pos, loud); else this.audio.footstep(c.pos, loud);
         }
       }
@@ -1866,6 +1867,7 @@ ${this.gpuName()}`;
       c.scope = 0;
       c.action = { kind, start: t, end: t + (c.kit ? RULES.defuseKitTime : RULES.defuseTime) };
       this.bomb.defuser = c;
+      c.plantDigit = -1;
       this.charSound(c, 'click', 1100);
       // Tiếng gỡ bom: phe Tấn công gần đó nghe thấy
       this.sounds.push({ pos: c.pos.clone(), radius: SOUND.defuse, team: c.team, sourceId: c.id, time: t, kind: 'defuse' });
@@ -1902,6 +1904,14 @@ ${this.gpuName()}`;
         if (typing >= 0 && digit < PLANT_DIGITS && digit !== (c.plantDigit ?? -1)) {
           c.plantDigit = digit;
           this.charSound(c, 'click', 1700 + (digit % 3) * 180);
+        }
+      } else {
+        // Gỡ bom: tiếng dụng cụ lặp lại mỗi 0,45 giây, phe Tấn công gần đó nghe thấy suốt lúc gỡ
+        const tick = Math.floor((t - a.start) / 0.45);
+        if (tick !== (c.plantDigit ?? -1)) {
+          c.plantDigit = tick;
+          this.charSound(c, 'defuse', tick);
+          this.sounds.push({ pos: c.pos.clone(), radius: SOUND.defuse, team: c.team, sourceId: c.id, time: t, kind: 'defuse' });
         }
       }
       if (t >= a.end) {

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { MapId } from './mapData';
 
 /**
- * Cảnh nền ngoài bản đồ: các công trình, khu du lịch nổi tiếng của Hà Nội / Sài Gòn dựng bằng khối đơn giản
+ * Cảnh nền ngoài bản đồ: các công trình, khu du lịch nổi tiếng của Hà Nội / Sài Gòn / Huế dựng bằng khối đơn giản
  * (không va chạm, chịu sương chiều như dãy nhà phía xa). Bản đồ bị bao kín bởi nhà 10–14 m nên công trình
  * được phóng to vừa phải để nhô lên khỏi mái nhà khi nhìn từ trong trận.
  *
@@ -403,6 +403,177 @@ function baSon(k: Kit) {
   }
 }
 
+// ─────────────────────────── Huế ───────────────────────────
+
+const YTILE = 0xd9a52a, GTILE = 0x3f7a52, RWOOD = 0x8a2418, HSTONE = 0x8c8576, MOSS = 0x6b6a5c;
+
+/** Mái kiểu cung đình Huế: mái chóp 4 dốc + bờ nóc + 4 đầu đao cong vểnh ở góc. */
+function hueRoof(k: Kit, x: number, y: number, z: number, w: number, d: number, h: number, col: number) {
+  k.pyr(x, y, z, w, d, h, col);
+  k.box(x, y + h * 0.82, z, w * 0.45, h * 0.22, 0.5, col);                              // bờ nóc
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    k.rod(x + a * w * 0.42, y + 0.2, z + b * d * 0.42, x + a * (w * 0.5 + 0.9), y + 1.3, z + b * (d * 0.5 + 0.9), 0.22, col);   // đầu đao
+  }
+}
+
+/** Ngọ Môn: đài đá hình chữ U với 5 cửa, trên là lầu Ngũ Phụng gỗ đỏ mái ngói vàng hai tầng. */
+function ngoMon(k: Kit) {
+  k.box(0, 0, 0, 58, 10, 18, HSTONE);
+  for (const sx of [-1, 1]) k.box(sx * 23, 0, 16, 12, 10, 16, HSTONE);                  // hai cánh chữ U
+  k.box(0, 10, 0, 60, 0.8, 19, 0xb8ae96);
+  for (const [gx, gw] of [[0, 4.6], [-9, 3.4], [9, 3.4]] as const) { k.box(gx, 0, 9.05, gw, 5.6, 0.2, 0x2a2420); k.arch(gx, 5.6, 9.1, gw / 2, 0.3, 0xb8ae96); }
+  for (const sx of [-1, 1]) k.box(sx * 23, 0, 24.05, 3.4, 5, 0.2, 0x2a2420);            // cửa Tả, Hữu dịch môn
+  // Lầu Ngũ Phụng
+  k.box(0, 10.8, 0, 40, 5, 12, RWOOD);
+  for (let i = -6; i <= 6; i++) k.box(i * 3.2, 10.8, 6.1, 0.5, 5, 0.5, 0xc89a40);       // hàng cột sơn son
+  hueRoof(k, 0, 15.8, 0, 44, 15, 3.6, YTILE);
+  k.box(0, 19, 0, 18, 3.2, 8, RWOOD);
+  hueRoof(k, 0, 22.2, 0, 22, 11, 3.4, YTILE);
+  for (const sx of [-1, 1]) {                                                            // hai lầu nhỏ trên cánh
+    k.box(sx * 23, 10.8, 18, 8, 3.6, 8, RWOOD);
+    hueRoof(k, sx * 23, 14.4, 18, 11, 11, 2.8, YTILE);
+  }
+}
+
+/** Kỳ Đài: ba tầng đài gạch vuông thu nhỏ dần, cột cờ cao với cờ đỏ sao vàng. */
+function kyDai(k: Kit) {
+  k.box(0, 0, 0, 34, 6, 30, MOSS);
+  k.box(0, 6, 0, 26, 6, 22, HSTONE);
+  k.box(0, 12, 0, 18, 6, 15, MOSS);
+  for (const [y, w, d] of [[6, 34, 30], [12, 26, 22], [18, 18, 15]] as const) {          // lan can trắng quanh mỗi tầng
+    for (const s of [-1, 1]) { k.box(0, y, s * d / 2, w, 0.8, 0.4, 0xe8e2d0); k.box(s * w / 2, y, 0, 0.4, 0.8, d, 0xe8e2d0); }
+  }
+  k.box(0, 0, 15.2, 6, 4, 0.3, 0x2a2420);
+  k.cyl(0, 18, 0, 0.35, 0.6, 30, 0xd8d8d8, 8);
+  flag(k, 0, 30, 0, 18, 2.4);
+}
+
+/** Phu Văn Lâu: lầu gỗ nhỏ hai tầng mái bên bờ sông Hương. */
+function phuVanLau(k: Kit) {
+  k.box(0, 0, 0, 18, 1.2, 12, 0xd8d0bc);
+  k.box(0, 1.2, 0, 13, 4, 8, RWOOD);
+  hueRoof(k, 0, 5.2, 0, 16, 11, 2.4, YTILE);
+  k.box(0, 7.4, 0, 8, 2.4, 5, RWOOD);
+  hueRoof(k, 0, 9.8, 0, 10, 7, 2.2, YTILE);
+}
+
+/** Chùa Thiên Mụ: tháp Phước Duyên bát giác 7 tầng, đình Hương Nguyện và cổng tam quan. */
+function thienMu(k: Kit) {
+  k.box(0, 0, 0, 26, 1.4, 34, 0xc8bfa8);                                                // nền chùa
+  let r = 4.2, y = 1.4;
+  for (let i = 0; i < 7; i++) {
+    const h = 4.2 - i * 0.25;
+    k.cyl(0, y, 0, r * 0.97, r, h, 0xe0c590, 8);
+    for (let j = 0; j < 8; j++) {                                                         // ô cửa vòm trên 8 mặt
+      const a = (j + 0.5) * Math.PI / 4, rr = r * 0.97;
+      k.box(Math.sin(a) * rr, y + h * 0.3, Math.cos(a) * rr, r * 0.32, h * 0.45, 0.2, 0x4a3a2c, a);
+    }
+    k.cyl(0, y + h, 0, r * 1.05, r * 1.28, 0.6, 0x7a3a2a, 8);                              // mái đua từng tầng
+    y += h + 0.6; r *= 0.88;
+  }
+  k.cyl(0, y, 0, 0.3, 0.9, 1.4, 0xc0a040, 8); k.sph(0, y + 1.9, 0, 0.6, 0xc0a040); k.cyl(0, y + 2.4, 0, 0.08, 0.2, 3, 0xc0a040, 6);   // chóp đồng
+  k.box(0, 1.4, -12, 12, 4, 7, RWOOD); hueRoof(k, 0, 5.4, -12, 15, 10, 2.6, 0x7a3a2a);   // đình Hương Nguyện
+  k.box(0, 0, 16, 14, 5, 2, 0xd8ceb6); hueRoof(k, 0, 5, 16, 16, 3.6, 1.8, 0x7a3a2a);     // cổng tam quan
+  for (const gx of [-4.4, 0, 4.4]) k.box(gx, 0, 17.05, gx ? 2.2 : 2.8, 3.2, 0.2, 0x2a2420);
+  for (let i = 0; i < 6; i++) k.box(0, 0, 18 + i * 1.2, 10, Math.max(0.2, 1.4 - i * 0.25), 1.2, 0xc8bfa8);   // bậc lên từ bến sông
+}
+
+/** Cầu Trường Tiền: 6 nhịp vòm "răng lược" bằng thép sơn trắng bạc, trụ đá. Dựng dọc trục x của khung. */
+function truongTien(k: Kit) {
+  const STEEL = 0xd8dce0, span = 15, n = 6, x0 = -span * (n - 1) / 2;
+  k.box(0, 4.6, 0, span * n + 4, 0.6, 7, 0x8a8a86);                                   // mặt cầu
+  for (let i = 0; i <= n; i++) k.cyl(x0 - span / 2 + i * span, 0, 0, 1.2, 1.5, 4.6, 0x9a948a, 8);   // trụ
+  for (let i = 0; i < n; i++) {
+    const xc = x0 + i * span;
+    for (const sz of [-3.3, 3.3]) {
+      const N = 6;
+      const pt = (t: number) => [xc - span / 2 + span * t, 5.2 + 6 * Math.sin(Math.PI * t) ** 0.7] as const;
+      for (let j = 0; j < N; j++) {                                                      // vòm gấp khúc (răng lược)
+        const [ax, ay] = pt(j / N), [bx, by] = pt((j + 1) / N);
+        k.rod(ax, ay, sz, bx, by, sz, 0.22, STEEL);
+        if (j) k.rod(ax, 5.2, sz, ax, ay, sz, 0.1, STEEL);                               // thanh treo
+        if (j && j < N - 1) k.rod(ax, ay, sz, (ax + bx) / 2, 5.2, sz, 0.08, STEEL);      // giằng chéo
+      }
+      k.rod(xc - span / 2, 5.2, sz, xc + span / 2, 5.2, sz, 0.18, STEEL);
+    }
+    k.rod(xc, 11.2, -3.3, xc, 11.2, 3.3, 0.12, STEEL);                                  // giằng ngang đỉnh vòm
+  }
+}
+
+/** Thuyền rồng trên sông Hương: thân thuyền, mui, đầu rồng vàng xanh. */
+function thuyenRong(k: Kit) {
+  k.box(0, 0, 0, 3.2, 1.2, 14, 0xb8301e);
+  k.box(0, 1.2, -1, 2.8, 2, 8, 0x6a2a1a);
+  k.pyr(0, 3.2, -1, 3.6, 9, 1.4, YTILE);
+  k.rod(0, 1, 7, 0, 3.6, 9, 0.45, 0x2f8a4a);                                              // cổ rồng
+  k.sph(0, 3.9, 9.3, 0.8, 0xd9b030, 1, 8);                                                 // đầu rồng
+  k.rod(0, 1, -7, 0, 2.6, -8.6, 0.3, 0x2f8a4a);                                           // đuôi
+}
+
+/** Lăng Khải Định: đá xám sẫm, các tầng sân bậc cấp, nhà bia bát giác và cung Thiên Định trên cùng. */
+function khaiDinh(k: Kit) {
+  const S = 0x6e6c66, S2 = 0x5a5852, W = 0x8a8880;
+  k.box(0, 0, 0, 34, 3, 60, S);
+  k.box(0, 3, -8, 28, 3, 40, S2);
+  k.box(0, 6, -16, 22, 3, 24, S);
+  for (const [y, z] of [[0, 30], [3, 12], [6, -4]] as const) {                            // bậc thang có lan can rồng
+    for (let i = 0; i < 5; i++) k.box(0, y + i * 0.6, z + 2.4 - i * 0.6, 8, 0.6, 1.2, W);
+    for (const sx of [-4.5, 4.5]) k.rod(sx, y + 0.5, z + 3, sx, y + 3.5, z - 1, 0.4, S2);
+  }
+  for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) k.box(sx * 9, 3, 12 - i * 4, 1.4, 3.2, 1.4, W);   // tượng quan lại hai hàng
+  k.cyl(0, 6, 4, 4, 4.4, 6, W, 8); k.cyl(0, 12, 4, 0.5, 5.4, 2.6, S2, 8);                  // nhà bia bát giác
+  k.box(0, 9, -20, 18, 8, 12, W);                                                         // cung Thiên Định
+  for (let i = -3; i <= 3; i++) k.box(i * 2.4, 9, -13.9, 0.8, 8, 0.4, 0xa8a69c);
+  hueRoof(k, 0, 17, -20, 20, 14, 3.4, S2);
+  for (const sx of [-1, 1]) { k.cyl(sx * 13, 6, -4, 0.8, 1.1, 12, W, 8); k.sph(sx * 13, 18.6, -4, 1, W); }   // trụ biểu
+}
+
+/** Núi Ngự Bình: núi đất tròn đỉnh bằng như bức bình phong, cây thông xanh. */
+function nguBinh(k: Kit) {
+  k.cyl(0, 0, 0, 22, 70, 46, 0x5a7a44, 20, 1.4, 0.7);
+  k.cyl(0, 46, 0, 18, 22, 3, 0x6a8a4a, 20, 1.4, 0.7);
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4, rr = 20 + (i % 4) * 9;
+    const y = 46 * (1 - (rr - 22) / 48) - 1;
+    k.cyl(Math.cos(a) * rr * 1.4, Math.max(0, y), Math.sin(a) * rr * 0.7, 0, 3.2, 9, 0x2f5a32, 6);   // thông
+  }
+}
+
+/** Hiển Lâm Các: gác gỗ ba tầng mái, mái ngói vàng xen xanh. */
+function hienLamCac(k: Kit) {
+  k.box(0, 0, 0, 22, 1.4, 18, 0xd8d0bc);
+  k.box(0, 1.4, 0, 14, 6, 10, RWOOD);
+  hueRoof(k, 0, 7.4, 0, 18, 14, 2.8, YTILE);
+  k.box(0, 10.2, 0, 10, 4, 7, RWOOD);
+  hueRoof(k, 0, 14.2, 0, 13, 10, 2.4, GTILE);
+  k.box(0, 16.6, 0, 6, 3, 4.4, RWOOD);
+  hueRoof(k, 0, 19.6, 0, 8.4, 6.8, 2.6, YTILE);
+}
+
+/** Nhà thờ chính tòa Phủ Cam: mặt tiền chữ A nhọn cao vút, thánh giá trên đỉnh, gian giữa mái dốc, tháp chuông bên cạnh. */
+function phuCam(k: Kit) {
+  const W = 0xeeeae0, G = 0x8a8f96, D = 0x3a4048;
+  k.box(0, 0, -14, 26, 14, 40, W);                                                       // gian giữa
+  k.pyr(0, 14, -14, 28, 42, 16, G);
+  k.pyr(0, 0, 8, 34, 5, 58, W);                                                          // mặt tiền chữ A
+  k.pyr(0, 0, 10.6, 12, 0.6, 30, D);                                                     // kính màu giữa mặt tiền
+  k.box(0, 0, 10.8, 6, 6, 0.4, 0x2a2420);                                                // cửa chính
+  k.cyl(0, 56, 8, 0.25, 0.5, 8, 0xd8d0c0, 6); k.box(0, 61, 8, 3.2, 0.5, 0.5, 0xd8d0c0);  // thánh giá
+  k.box(22, 0, -4, 7, 36, 7, W); k.pyr(22, 36, -4, 7.4, 7.4, 10, G);                     // tháp chuông
+  k.box(22, 26, -0.45, 3, 5, 0.3, D);
+  for (let i = -3; i <= 3; i++) for (const sx of [-1, 1]) k.box(sx * 13.05, 3, -14 + i * 5, 0.3, 8, 1.6, D);   // cửa sổ dọc
+}
+
+/** Cầu ngói Thanh Toàn: cầu gỗ có mái ngói vắt qua mương, hai đầu bậc gạch. */
+function cauNgoi(k: Kit) {
+  k.flat(-20, -6, 20, 6, 0.06, 0x5f8a86);
+  k.box(0, 0, 0, 18, 1.4, 4.4, 0x8a8478);
+  k.box(0, 1.4, 0, 17, 0.3, 4, 0x6a4a30);
+  for (let i = 0; i < 7; i++) for (const sz of [-1.8, 1.8]) k.box(-8 + i * 2.66, 1.7, sz, 0.3, 2.6, 0.3, 0x5a3a22);
+  k.gable(0, 4.3, 0, 18, 6, 1.8, 0x8a3a2a);
+  k.box(0, 6.1, 0, 18.4, 0.3, 0.4, 0x8a3a2a);
+}
+
 // ─────────────────────────── dàn cảnh theo bản đồ ───────────────────────────
 
 /**
@@ -437,6 +608,24 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; keepout: Keepo
     at(-48, 128, 1.7, dinhDocLap, 70);                   // Dinh Độc Lập (nam)
     at(52, 125, 2.0, benThanh, 55);                      // Chợ Bến Thành (nam)
     at(122, 92, 1.7, ubnd, 55);                          // UBND Thành phố (đông nam)
+  } else if (mapId === 'pho_cho') {
+    // Huế: sông Hương chảy ngang ngay sau dãy nhà phía bắc; bên kia sông là tường Kinh thành, Kỳ Đài (xây trên
+    // tường thành) và Ngọ Môn. Công trình phóng to, đặt gần như Hà Nội / Sài Gòn để nhìn thấy từ trong trận.
+    k.flat(-330, -112, 330, -64, 0.04, 0x5f8a86);
+    k.flat(-330, -124, 330, -112, 0.05, 0x6a8a4a);                                      // bãi cỏ bờ bắc
+    keep.push({ x: 0, z: -90, r: 30 });
+    k.place(0, -124, 1); k.box(0, 0, 0, 640, 8, 6, 0x6f6a5c, 0);                         // tường Kinh thành
+    at(-75, -150, 2.4, kyDai, 45);                        // Kỳ Đài (bắc, cột cờ cao nhất)
+    at(62, -195, 3.4, ngoMon, 100);                        // Ngọ Môn (đông bắc, sau tường thành)
+    at(-70, -86, 2.6, phuVanLau, 22);                     // Phu Văn Lâu (bờ sông trước Kỳ Đài)
+    at(150, -88, 3.0, truongTien, 0, 90);                 // cầu Trường Tiền vắt qua sông
+    at(-150, -86, 3.2, thienMu, 45);                      // chùa Thiên Mụ (bờ sông, phía tây bắc)
+    for (const [x, z, f] of [[20, -84, 80], [-115, -98, 100], [95, -100, 260]] as const) at(x, z, 2.0, thuyenRong, 0, f);   // thuyền rồng
+    at(-10, 178, 2.2, nguBinh, 90);                       // núi Ngự Bình (nam)
+    at(132, 118, 4.0, khaiDinh, 70, 180);                 // lăng Khải Định (đông nam, trục dài dọc bắc–nam để không lấn vào bản đồ)
+    at(-128, 22, 4.2, hienLamCac, 50);                    // Hiển Lâm Các (tây)
+    at(128, 8, 1.8, phuCam, 45);                          // nhà thờ Phủ Cam (đông)
+    at(-105, 128, 4.0, cauNgoi, 40);                     // cầu ngói Thanh Toàn (tây nam)                        // cầu ngói Thanh Toàn (đông)
   } else return null;
   const geo = mergeGeometries(k.geos)!;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));

@@ -7,7 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 
-export type Quality = 'low' | 'medium' | 'high';
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 // ───────────────────────── Hậu kỳ ─────────────────────────
 
@@ -139,12 +139,12 @@ void main() {`)
     this.enabled = q !== 'low' && this.safe < 3;
     this.bloom.enabled = this.safe < 1 && this.perf < 2;
     // Mức Trung bình: bloom nhẹ hơn, không hạt nhiễu
-    this.bloom.strength = q === 'high' ? 0.32 : 0.25;
-    this.grade.uniforms.grain.value = q === 'high' && this.perf < 2 ? 0.018 : 0;
+    this.bloom.strength = q === 'high' || q === 'ultra' ? 0.32 : 0.25;
+    this.grade.uniforms.grain.value = (q === 'high' || q === 'ultra') && this.perf < 2 ? 0.018 : 0;
     let aa: 'msaa' | 'smaa' | 'fxaa' = q === 'medium' ? 'fxaa' : this.weakGpu ? 'smaa' : 'msaa';
     if (aa === 'msaa' && (this.safe >= 1 || this.maxSamples < 2)) aa = 'fxaa';
     if (this.perf >= 1) aa = aa === 'msaa' ? 'smaa' : 'fxaa';
-    const samples = aa === 'msaa' ? Math.min(4, this.maxSamples) : 0;
+    const samples = aa === 'msaa' ? Math.min(this.quality === 'ultra' ? 8 : 4, this.maxSamples) : 0;
     this.fxaa.enabled = aa === 'fxaa';
     this.smaa.enabled = aa === 'smaa';
     const type = this.floatOk && this.safe < 2 ? THREE.HalfFloatType : THREE.UnsignedByteType;

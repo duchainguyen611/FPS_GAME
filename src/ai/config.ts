@@ -5,13 +5,13 @@
 
 /** Bán kính nghe (m) của từng loại âm thanh (§3.2). Đi chậm / ngồi không phát tiếng bước chân. */
 export const SOUND = {
-  step: 25,
+  step: 35,
   land: 30,
   shot: 70,
   silenced: 20,
   reload: 10,
   plant: 30,
-  defuse: 20,
+  defuse: 35,
   pin: 8,
   nade: 60,
   /** Có tường chắn giữa nguồn và người nghe: bán kính giảm 40%. */
