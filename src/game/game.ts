@@ -924,7 +924,7 @@ export class Game implements BotWorld {
       const r = m.lastRound!;
       const mine = r.winner === this.player.team;
       const reason = { time: 'Hết giờ', elimination: 'Hạ hết đối thủ', bomb: 'Bom đã nổ', defuse: 'Bom đã được gỡ' }[r.reason];
-      this.hud.message(`<span style="color:${r.winner === 'blue' ? '#6c9dff' : '#ff9a4d'}">${SIDE_NAME[r.winnerSide]} thắng vòng</span><small>${reason} · ${m.score.blue} – ${m.score.orange}</small>`, 4.5);
+      this.hud.message(`<span style="color:${r.winnerSide === 'attack' ? '#ff9a4d' : '#6c9dff'}">${SIDE_NAME[r.winnerSide]} thắng vòng</span><small>${reason} · ${m.score.blue} – ${m.score.orange}</small>`, 4.5);
       const winSide = m.sideOf[r.winner] === 'attack' ? 'Attackers win!' : 'Defenders win!';
       const lead = { bomb: 'The bomb has exploded. ', defuse: 'The bomb has been defused. ', elimination: '', time: '' }[r.reason];
       // Bom nổ: chờ tiếng nổ dứt rồi mới báo
@@ -969,7 +969,7 @@ export class Game implements BotWorld {
     const m = this.match;
     const won = m.matchWinner === this.player.team;
     document.getElementById('end-title')!.textContent = won ? 'CHIẾN THẮNG' : 'THẤT BẠI';
-    document.getElementById('end-score')!.innerHTML = `<span style="color:#6c9dff">${m.score.blue}</span> – <span style="color:#ff9a4d">${m.score.orange}</span>`;
+    document.getElementById('end-score')!.innerHTML = [m.score.blue, m.score.orange].map((v, i) => `<span style="color:${m.sideOf[i ? 'orange' : 'blue'] === 'attack' ? '#ff9a4d' : '#6c9dff'}">${v}</span>`).join(' – ');
     document.getElementById('end-table')!.innerHTML = this.hud.statsTable(this.chars, m, this.roundLog.length);
     document.getElementById('end-rounds')!.innerHTML = this.hud.roundHistory(this.roundLog);
     setTimeout(() => this.announce(won ? 'Victory! Your team wins the match!' : 'Defeat. The enemy team wins the match.'), 2500);

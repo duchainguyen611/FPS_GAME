@@ -12,6 +12,12 @@ import { avatarSvg } from '../game/appearance';
 const $ = (id: string) => document.getElementById(id)!;
 
 /** HUD bằng HTML đặt chồng lên canvas. */
+/** Màu chấm người trên radar / bản đồ lớn theo phe (không theo đội, vì hai đội đổi phe giữa trận): Tấn công cam, Phòng thủ xanh. */
+/** Lớp màu theo phe cho bảng Tab / tỉ số: Tấn công cam, Phòng thủ xanh (lớp CSS .orange / .blue). */
+export const sideClass = (side: Side) => (side === 'attack' ? 'orange' : 'blue');
+const sideDot = (c: Character) => (c.side === 'attack' ? '#ff7a1f' : '#3f7dff');
+const sideDead = (c: Character) => (c.side === 'attack' ? '#ff9a4d' : '#6c9dff');
+
 export class Hud {
   private root = $('hud');
   private crosshair = $('crosshair');
@@ -99,11 +105,11 @@ export class Hud {
       if (!ally && (!c.alive || !spotted(c))) continue;
       const x = X(c.pos.x), z = Z(c.pos.z);
       if (!c.alive) {
-        g.strokeStyle = ally ? '#6c9dff' : '#ff9a4d'; g.lineWidth = 3;
+        g.strokeStyle = sideDead(c); g.lineWidth = 3;
         g.beginPath(); g.moveTo(x - 7, z - 7); g.lineTo(x + 7, z + 7); g.moveTo(x + 7, z - 7); g.lineTo(x - 7, z + 7); g.stroke();
         continue;
       }
-      g.fillStyle = c.team === 'blue' ? '#3f7dff' : '#ff7a1f';
+      g.fillStyle = sideDot(c);
       g.beginPath(); g.arc(x, z, c === me ? 9 : 8, 0, Math.PI * 2); g.fill();
       g.strokeStyle = c === me ? '#ffe14d' : ally ? '#fff' : '#ff3030'; g.lineWidth = c === me ? 3 : 2; g.stroke();
       // Hướng nhìn
@@ -163,6 +169,10 @@ export class Hud {
   updateTop(match: Match, chars: Character[], myTeam: Team) {
     this.set('score-blue', String(match.score.blue));
     this.set('score-orange', String(match.score.orange));
+    for (const t of ['blue', 'orange'] as Team[]) {
+      const cls = `score ${sideClass(match.sideOf[t])}`, el = $(`score-${t}`);
+      if (el.className !== cls) el.className = cls;
+    }
     const timer = $('timer');
     const planted = match.bombPlanted && match.phase === 'live';
     if (planted) {
@@ -346,7 +356,7 @@ export class Hud {
       const img = portraitUrl(outfitOf(c.side), c.id);
       const ava = img ? `<img src="${img}" alt="">` : avatarSvg(c.name, team);
       const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
-      rows += `<div class="sbx-row ${team}${c.alive ? '' : ' dead'}${c.isPlayer ? ' me' : ''}">`
+      rows += `<div class="sbx-row ${sideClass(side)}${c.alive ? '' : ' dead'}${c.isPlayer ? ' me' : ''}">`
         + `<span class="sbx-ava">${ava}</span>`
         + `<span class="sbx-nm">${c.isPlayer ? 'Bạn' : c.name}${own && c.hasBomb ? ' 💣' : ''}${own && c.roleName ? ` <small>${c.roleName}</small>` : ''}</span>`
         + `<span class="sb-gear">${own && c.alive ? this.loadout(c) : ''}</span>`
@@ -354,7 +364,7 @@ export class Hud {
         + `<span class="sb-money">$${own ? c.money : c.roundStartMoney}</span>`
         + `<span>${c.kills}</span><span>${c.deaths}</span><span>${c.assists}</span><span>${hs}</span><span>${Math.round(c.damageDealt)}</span></div>`;
     }
-    return `<div class="sbx-team ${team}${own ? ' own' : ''}"><div class="sbx-side"><div class="sbx-score">${match.score[team]}</div>`
+    return `<div class="sbx-team ${sideClass(side)}${own ? ' own' : ''}"><div class="sbx-side"><div class="sbx-score">${match.score[team]}</div>`
       + `<div class="sbx-name">${SIDE_NAME[side]}</div><div class="sbx-role">${side === 'attack' ? 'Tấn công' : 'Phòng thủ'}</div><div class="sbx-alive">Còn sống: ${alive}/${list.length}</div></div>`
       + `<div class="sbx-list">${head}${rows}</div></div>`;
   }
@@ -377,7 +387,7 @@ export class Hud {
       const n = i + 1;
       tl += `<i class="sbx-tick${i === hist.length && !match.matchWinner ? ' now' : ''}" style="left:${x(i)}%"></i>`;
       if (n % 5 === 0 && !r) tl += `<em style="left:${x(i)}%">${n}</em>`;
-      if (r) tl += `<span class="sbx-rh ${r.winner} ${r.winner === top ? 'up' : 'down'}" style="left:${x(i)}%" title="Vòng ${n}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>`;
+      if (r) tl += `<span class="sbx-rh ${sideClass(r.winnerSide)} ${r.winner === top ? 'up' : 'down'}" style="left:${x(i)}%" title="Vòng ${n}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>`;
       if (n === H || (n > H * 2 && (n - H * 2) % RULES.otHalfRounds === 0 && n < slots)) tl += `<b class="sbx-half" style="left:${(n / slots) * 100}%"></b>`;
     }
     const lvl = Math.max(0, Math.min(5, match.lossStreak[top]));
@@ -494,7 +504,7 @@ export class Hud {
       html += `<tr class="sep"><td colspan="7" style="color:#aaa;font-size:12px">${SIDE_NAME[match.sideOf[team]]}${team === chars.find((c) => c.isPlayer)?.team ? ' (đội bạn)' : ''} · ${match.score[team]}</td></tr>`;
       for (const c of chars.filter((x) => x.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)) {
         const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
-        html += `<tr class="${team}${c.isPlayer ? ' me' : ''}"><td>${c.name}${c === best ? ' <span class="star" title="Xuất sắc nhất trận">★</span>' : ''}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt / n)}</td><td>${hs}%</td><td>${c.mvps || ''}</td></tr>`;
+        html += `<tr class="${sideClass(match.sideOf[team])}${c.isPlayer ? ' me' : ''}"><td>${c.name}${c === best ? ' <span class="star" title="Xuất sắc nhất trận">★</span>' : ''}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt / n)}</td><td>${hs}%</td><td>${c.mvps || ''}</td></tr>`;
       }
     }
     return html + '</tbody>';
@@ -504,7 +514,7 @@ export class Hud {
   roundHistory(log: { winner: Team; reason: string; winnerSide: Side }[]) {
     const icon: Record<string, string> = { elimination: '☠', bomb: '💥', defuse: '✂', time: '⏱' };
     const title: Record<string, string> = { elimination: 'Hạ hết đối thủ', bomb: 'Bom nổ', defuse: 'Gỡ bom', time: 'Hết giờ' };
-    return log.map((r, i) => `<span class="rh ${r.winner}" title="Vòng ${i + 1}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds || (i + 1 >= RULES.halfRounds * 2 && (i + 1 - RULES.halfRounds * 2) % RULES.otHalfRounds === 0) ? '<span class="rh-sep"></span>' : ''}`).join('');
+    return log.map((r, i) => `<span class="rh ${sideClass(r.winnerSide)}" title="Vòng ${i + 1}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds || (i + 1 >= RULES.halfRounds * 2 && (i + 1 - RULES.halfRounds * 2) % RULES.otHalfRounds === 0) ? '<span class="rh-sep"></span>' : ''}`).join('');
   }
 
   private buildRadarBg() {
@@ -557,11 +567,11 @@ export class Hud {
       const d = Math.hypot(rx, rz);
       const k = d > R - 8 ? (R - 8) / d : 1;
       if (!c.alive) {
-        g.strokeStyle = isAlly ? '#6c9dff' : '#ff9a4d'; g.lineWidth = 2;
+        g.strokeStyle = sideDead(c); g.lineWidth = 2;
         g.beginPath(); g.moveTo(rx * k - 4, rz * k - 4); g.lineTo(rx * k + 4, rz * k + 4); g.moveTo(rx * k + 4, rz * k - 4); g.lineTo(rx * k - 4, rz * k + 4); g.stroke();
         continue;
       }
-      g.fillStyle = c.team === 'blue' ? '#3f7dff' : '#ff7a1f';
+      g.fillStyle = sideDot(c);
       g.beginPath(); g.arc(rx * k, rz * k, 5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = isAlly ? '#fff' : '#ff3030'; g.lineWidth = 1.5; g.stroke();
     }
