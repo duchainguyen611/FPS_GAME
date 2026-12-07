@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
 import { buildLandmarks } from './landmarks';
-import type { AABB } from './collision';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
 const SIGNS = ['Tạp Hóa Bình An', 'Cơm Tấm Ba Hưng', 'Phở Gánh', 'Cà Phê Sáng', 'Sửa Xe Hai Lúa', 'Bánh Mì Cô Ba', 'Thuốc Tây Hòa Bình', 'Điện Thoại Minh Phát', 'Bún Bò Dì Năm', 'Nhà Nghỉ Hoa Mai'];
@@ -660,14 +659,5 @@ function mergeStatic(group: THREE.Group, keep: THREE.Object3D) {
     m.castShadow = b.cast;
     m.receiveShadow = true;
     group.add(m);
-  }
-}
-
-export function debugBoxes(boxes: AABB[], scene: THREE.Scene) {
-  const mat = new THREE.MeshBasicMaterial({ color: 0xff00ff, wireframe: true });
-  for (const b of boxes) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ), mat);
-    m.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
-    scene.add(m);
   }
 }

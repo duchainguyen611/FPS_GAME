@@ -78,7 +78,8 @@ nodes.forEach((n, i) => {
 // mà đạn vẫn dính không khí. Ở đây tách mỗi đồ vật thành các hộp nhỏ theo từng phần của hình thật (thân xe,
 // ca-bin, bánh…); phần nào xoay xéo thì cắt thành nhiều lát. Kết quả ghi vào `parts` của từng hộp va chạm.
 // Cây: chỉ giữ thân (tán lá rộng hơn hộp nên bị bỏ) → bắn qua tán không bị chặn; miếu, tháp, nhà chờ xe buýt, ghế đá: theo từng phần.
-const TIGHT = new Set(['vehicle', 'stall', 'kiosk', 'cart', 'fountain', 'barrier', 'planter', 'crates', 'crate', 'bench', 'tree', 'shrine', 'pavilion', 'shelter']);
+// Cánh cổng mở xiên: hộp trong .glb bọc cả tấm ván chéo (dày 1,3–1,5 m, chắn gần nửa lối cổng) → cắt lát theo tấm thật.
+const TIGHT = new Set(['vehicle', 'stall', 'kiosk', 'cart', 'fountain', 'barrier', 'planter', 'crates', 'crate', 'bench', 'tree', 'shrine', 'pavilion', 'shelter', 'door']);
 const binStart = 20 + buf.readUInt32LE(12) + 8;
 function readAccessor(idx) {
   const a = json.accessors[idx], bv = json.bufferViews[a.bufferView];
@@ -226,6 +227,210 @@ for (const c of colliders) {
   c.parts = boxes.map((b) => [round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
   partCount += c.parts.length;
 }
+
+// ───── Đúc lại hộp va chạm theo hình thật ─────
+// Hộp thẳng trục bọc vật tròn (thân cây, ghế đẩu), tấm xiên (cánh cổng), tấm sàn treo (bậc thềm rỗng bên dưới)
+// còn những góc trống: đạn bắn vào chỗ không có gì vẫn bị chặn. Mỗi hộp: đúc lại theo khối ô của hình thật bên
+// trong (fitBox). Bỏ qua nhà (khối rỗng lớn, hình bên trong không chơi tới), mặt nước (game xử lý riêng) và
+// cầu thang / dốc (game tự chia bậc).
+const FIT_SKIP = new Set(['building', 'boundary', 'pond', 'water']);
+const RES = 0.05, TOL = 0.05;
+const vtris = [];
+nodes.forEach((n, ni) => {
+  if (n.mesh === undefined || n.name?.startsWith('col_')) return;
+  // Bỏ phần va chạm / điểm mốc (con của nhóm Collision, Markers)
+  for (let p = ni; p !== undefined; p = parent.get(p)) if (nodes[p].name === 'Collision' || nodes[p].name === 'Markers') return;
+  const m = world(ni);
+  for (const p of json.meshes[n.mesh].primitives) {
+    if (p.mode !== undefined && p.mode !== 4) continue;
+    const pos = readAccessor(p.attributes.POSITION), idx = p.indices !== undefined ? readAccessor(p.indices) : null;
+    const W = (i) => { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; };
+    const cnt = idx ? idx.length : pos.length / 3;
+    for (let t = 0; t + 2 < cnt; t += 3) {
+      const a = W(idx ? idx[t] : t), b = W(idx ? idx[t + 1] : t + 1), c = W(idx ? idx[t + 2] : t + 2);
+      // Mặt đất phẳng ở y = 0 (nền đường dưới chân đồ vật) không phải hình của đồ vật
+      if (Math.max(a[1], b[1], c[1]) <= 0.01 && Math.min(a[1], b[1], c[1]) >= -0.01) continue;
+      vtris.push({ v: [a, b, c], lo: [0, 1, 2].map((k) => Math.min(a[k], b[k], c[k])), hi: [0, 1, 2].map((k) => Math.max(a[k], b[k], c[k])) });
+    }
+  }
+});
+const TG = 2, tgrid = new Map();
+for (const t of vtris) {
+  for (let gx = Math.floor(t.lo[0] / TG); gx <= Math.floor(t.hi[0] / TG); gx++) for (let gz = Math.floor(t.lo[2] / TG); gz <= Math.floor(t.hi[2] / TG); gz++) {
+    const k = gx + ',' + gz; let l = tgrid.get(k); if (!l) tgrid.set(k, l = []); l.push(t);
+  }
+}
+/** Cắt đa giác (danh sách đỉnh) bởi nửa không gian p[ax] * sgn <= lim * sgn. */
+function clipPoly(poly, ax, lim, sgn) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const ip = (p[ax] - lim) * sgn <= 0, iq = (q[ax] - lim) * sgn <= 0;
+    if (ip) out.push(p);
+    if (ip !== iq) { const t = (lim - p[ax]) / (q[ax] - p[ax]); out.push(p.map((v, k) => v + (q[k] - v) * t)); }
+  }
+  return out;
+}
+/**
+ * Hộp [lo, hi] → các hộp bám sát hình thật bên trong (null: không có hình nào, giữ hộp cũ).
+ * Chia hộp thành khối ô vuông (5 cm, hộp lớn thì thô hơn), đánh dấu ô có mặt hình đi qua, lấp phần rỗng kín bên
+ * trong (lòng vật đặc, ống trụ hở hai đầu), rồi phủ các ô đặc bằng ít hộp nhất: hộp được lấn sang ô trống nằm sát
+ * hình (trong TOL) để vật tròn / xiên không vỡ thành quá nhiều hộp, nhưng không lấn xa hơn.
+ */
+function fitBox(lo, hi, tol = TOL, opt = {}) {
+  const E = 0.02;
+  const size = [0, 1, 2].map((k) => hi[k] - lo[k]);
+  const res = opt.res ?? Math.max(RES, Math.cbrt((size[0] * size[1] * size[2]) / 4e6));
+  const n = size.map((s) => Math.max(1, Math.ceil(s / res - 1e-6)));
+  const [nx, ny, nz] = n, NXZ = nx * nz, N = NXZ * ny;
+  const at = (ix, iy, iz) => (iy * nz + iz) * nx + ix;
+  const vox = new Uint8Array(N);   // 1 = có hình
+  const cell = (v, k) => Math.min(n[k] - 1, Math.max(0, Math.floor((v - lo[k]) / res)));
+  const seen = new Set();
+  let any = false;
+  for (let gx = Math.floor((lo[0] - E) / TG); gx <= Math.floor((hi[0] + E) / TG); gx++) for (let gz = Math.floor((lo[2] - E) / TG); gz <= Math.floor((hi[2] + E) / TG); gz++) {
+    for (const t of tgrid.get(gx + ',' + gz) ?? []) {
+      if (seen.has(t)) continue; seen.add(t);
+      if ([0, 1, 2].some((k) => t.hi[k] < lo[k] - E || t.lo[k] > hi[k] + E)) continue;
+      let poly = t.v;
+      for (let k = 0; k < 3 && poly.length; k++) { poly = clipPoly(poly, k, hi[k] + E, 1); if (poly.length) poly = clipPoly(poly, k, lo[k] - E, -1); }
+      if (poly.length < 3) continue;
+      for (let f = 1; f + 1 < poly.length; f++) {
+        const a = poly[0], b = poly[f], c = poly[f + 1];
+        const L = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]));
+        const m = Math.min(600, Math.max(1, Math.ceil(L / (res * 0.45))));
+        for (let i = 0; i <= m; i++) for (let j = 0; i + j <= m; j++) {
+          const u = i / m, v = j / m, w = 1 - u - v;
+          vox[at(cell(a[0] * w + b[0] * u + c[0] * v, 0), cell(a[1] * w + b[1] * u + c[1] * v, 1), cell(a[2] * w + b[2] * u + c[2] * v, 2))] = 1;
+          any = true;
+        }
+      }
+    }
+  }
+  if (!any) return null;
+  // Lấp lòng kín: ô trống không thông được ra bốn mặt bên của hộp (đáy, nóc coi như kín → ống trụ hở hai đầu
+  // vẫn được lấp; gầm bàn, gầm sạp thông ra mặt bên nên vẫn trống)
+  const outside = new Uint8Array(N), st = [];
+  for (let iy = 0; iy < ny; iy++) {
+    for (let ix = 0; ix < nx; ix++) st.push(at(ix, iy, 0), at(ix, iy, nz - 1));
+    for (let iz = 0; iz < nz; iz++) st.push(at(0, iy, iz), at(nx - 1, iy, iz));
+  }
+  while (st.length) {
+    const k = st.pop();
+    if (outside[k] || vox[k]) continue;
+    outside[k] = 1;
+    const ix = k % nx, r = (k - ix) / nx, iz = r % nz, iy = (r - iz) / nz;
+    if (ix > 0) st.push(k - 1); if (ix < nx - 1) st.push(k + 1);
+    if (iz > 0) st.push(k - nx); if (iz < nz - 1) st.push(k + nx);
+    if (iy > 0) st.push(k - NXZ); if (iy < ny - 1) st.push(k + NXZ);
+  }
+  const solid = new Uint8Array(N);
+  for (let k = 0; k < N; k++) solid[k] = outside[k] ? 0 : 1;
+  if (opt.recess) {
+    // Chỉ khoét hốc lõm sâu (ô trống thông ra ngoài, cách mặt bên của hộp từ opt.recess trở lên) cùng lớp ô trống
+    // trước miệng hốc; phần gồ ghề nông giữ đặc
+    const dv = Math.max(1, Math.ceil(opt.recess / res - 1e-6));
+    let rec = new Uint8Array(N);
+    for (let k = 0; k < N; k++) {
+      if (!outside[k]) continue;
+      const ix = k % nx, iz = ((k - ix) / nx) % nz;
+      if (Math.min(ix, nx - 1 - ix, iz, nz - 1 - iz) >= dv) rec[k] = 1;
+    }
+    for (const [len, stride] of [[nx, 1], [nz, nx], [ny, NXZ]]) {
+      const next = rec.slice();
+      for (let k = 0; k < N; k++) {
+        if (!rec[k]) continue;
+        const i = Math.floor(k / stride) % len;
+        for (let d = 1; d <= dv; d++) { if (i - d >= 0) next[k - d * stride] = 1; if (i + d < len) next[k + d * stride] = 1; }
+      }
+      rec = next;
+    }
+    for (let k = 0; k < N; k++) solid[k] = rec[k] && outside[k] ? 0 : 1;
+    tol = 0;
+  }
+  // Ô được phép phủ: ô đặc, hoặc ô trống cách ô đặc không quá TOL (giãn theo từng trục)
+  const r = Math.max(0, Math.floor(tol / res + 1e-6));
+  let allow = solid.slice();
+  for (const [len, stride] of [[nx, 1], [nz, nx], [ny, NXZ]]) {
+    if (!r) break;
+    const next = allow.slice();
+    for (let k = 0; k < N; k++) {
+      if (!allow[k]) continue;
+      const i = Math.floor(k / stride) % len;
+      for (let d = 1; d <= r; d++) { if (i - d >= 0) next[k - d * stride] = 1; if (i + d < len) next[k + d * stride] = 1; }
+    }
+    allow = next;
+  }
+  // Phủ tham lam: từ mỗi ô đặc chưa phủ, kéo dài theo x, rồi z, rồi y khi cả hàng / lớp đều được phép
+  const covered = new Uint8Array(N), boxes = [];
+  for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const k0 = at(ix, iy, iz);
+    if (!solid[k0] || covered[k0]) continue;
+    let x1 = ix, z1 = iz, y1 = iy;
+    while (x1 + 1 < nx && allow[at(x1 + 1, iy, iz)]) x1++;
+    const rowOk = (y, z) => { for (let x = ix; x <= x1; x++) if (!allow[at(x, y, z)]) return false; return true; };
+    while (z1 + 1 < nz && rowOk(iy, z1 + 1)) z1++;
+    const slabOk = (y) => { for (let z = iz; z <= z1; z++) if (!rowOk(y, z)) return false; return true; };
+    while (y1 + 1 < ny && slabOk(y1 + 1)) y1++;
+    for (let y = iy; y <= y1; y++) for (let z = iz; z <= z1; z++) for (let x = ix; x <= x1; x++) covered[at(x, y, z)] = 1;
+    boxes.push({ lo: [lo[0] + ix * res, lo[1] + iy * res, lo[2] + iz * res], hi: [Math.min(hi[0], lo[0] + (x1 + 1) * res), Math.min(hi[1], lo[1] + (y1 + 1) * res), Math.min(hi[2], lo[2] + (z1 + 1) * res)] });
+  }
+  // Bỏ hộp nằm gọn trong hộp khác (phủ tham lam có thể chồng lên nhau)
+  return boxes.filter((a, i) => !boxes.some((b, j) => j !== i && [0, 1, 2].every((k) => a.lo[k] >= b.lo[k] - 1e-9 && a.hi[k] <= b.hi[k] + 1e-9) && (j < i || ![0, 1, 2].every((k) => Math.abs(a.lo[k] - b.lo[k]) < 1e-9 && Math.abs(a.hi[k] - b.hi[k]) < 1e-9))));
+}
+let fitIn = 0, fitOut = 0, fitKept = 0;
+// Nhà: hộp cao 20 m trong khi nóc thật thấp hơn vài mét → tường ẩn trên mái (đạn, lựu bay qua mái bị chặn).
+// Hạ đỉnh hộp xuống điểm cao nhất của hình nhà trong mặt bằng hộp.
+for (const c of colliders) {
+  if (c.type !== 'building') continue;
+  let top = -Infinity;
+  const seen = new Set();
+  for (let gx = Math.floor(c.min[0] / TG); gx <= Math.floor(c.max[0] / TG); gx++) for (let gz = Math.floor(c.min[2] / TG); gz <= Math.floor(c.max[2] / TG); gz++) {
+    for (const t of tgrid.get(gx + ',' + gz) ?? []) {
+      if (seen.has(t)) continue; seen.add(t);
+      if (t.hi[0] < c.min[0] || t.lo[0] > c.max[0] || t.hi[2] < c.min[2] || t.lo[2] > c.max[2] || t.lo[1] > c.max[1]) continue;
+      // Đỉnh của phần tam giác nằm trong mặt bằng hộp
+      let poly = t.v;
+      for (const [k, lim, s] of [[0, c.max[0], 1], [0, c.min[0], -1], [2, c.max[2], 1], [2, c.min[2], -1]]) if (poly.length) poly = clipPoly(poly, k, lim, s);
+      for (const p of poly) if (p[1] > top) top = p[1];
+    }
+  }
+  // Phần trên nóc vẫn chặn người đi (không trèo lên mái được), chỉ đạn / tầm nhìn bay qua: wallTop
+  if (top > c.min[1] + 1 && top < c.max[1] - 0.05) { c.wallTop = c.max[1]; c.max[1] = round(top + 0.02); }
+}
+for (const c of colliders) {
+  if (FIT_SKIP.has(c.type) || c.stairs || (c.ramp && !Array.isArray(c.ramp))) continue;   // ramp: [hàng, cột] chỉ là ghi chú ô dốc, hộp vẫn thường
+  const src = c.parts ?? [[...c.min, ...c.max]];
+  const res = [];
+  for (const p of src) {
+    fitIn++;
+    const f = fitBox([p[0], p[1], p[2]], [p[3], p[4], p[5]]);
+    if (!f) { res.push(p); fitKept++; continue; }
+    for (const b of f) res.push([round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
+  }
+  fitOut += res.length;
+  // Không đổi gì (một hộp, trùng hộp cũ trong 1 cm): giữ như cũ
+  const same = res.length === src.length && res.every((r, i) => r.every((v, k) => Math.abs(v - src[i][k]) < 0.01));
+  if (!same) { if (!c.parts) partCount += res.length; c.parts = res; }
+}
+console.log(`Đúc lại theo hình thật: ${fitIn} hộp → ${fitOut} hộp (${fitKept} hộp không có hình bên trong, giữ nguyên)`);
+// Nhà: hộp gốc vẫn chặn người đi (không lọt vào hốc cửa, lòng nhà), nhưng đạn / tầm nhìn dùng bộ hộp khoét theo hình
+// thật (shotParts): hốc lõm sâu hơn 15 cm như lô gia, ban công lõm, mặt cửa hàng thụt vào không còn là tường ẩn.
+// Chỉ khoét phần dưới 10 m (tầm người chơi bắn tới; trên đó chỉ có mái, lựu đã bay qua nóc nhờ hạ đỉnh hộp).
+const SHOT_H = 10;
+let shotIn = 0, shotOut = 0;
+for (const c of colliders) {
+  if (c.type !== 'building') continue;
+  const top = Math.min(c.max[1], SHOT_H);
+  const f = fitBox(c.min, [c.max[0], top, c.max[2]], 0, { res: 0.1, recess: 0.15 });
+  if (!f) continue;
+  const res = f.map((b) => [round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
+  if (res.length === 1 && res[0].every((v, k) => Math.abs(v - [c.min[0], c.min[1], c.min[2], c.max[0], top, c.max[2]][k]) < 0.01)) continue;
+  if (c.max[1] > top) res.push([c.min[0], top, c.min[2], c.max[0], c.max[1], c.max[2]]);
+  shotIn++; shotOut += res.length;
+  c.shotParts = res;
+}
+console.log(`Nhà: ${shotIn} nhà có hộp chặn đạn riêng theo hình thật (${shotOut} hộp)`);
 
 // Điểm mốc
 const markers = {};

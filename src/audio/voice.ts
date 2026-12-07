@@ -3,65 +3,6 @@
  * Mỗi người một giọng / cao độ riêng để nghe phân biệt được ai đang nói.
  */
 
-/** Tên khu vực tiếng Việt → cách gọi tiếng Anh. */
-const PLACE_EN: [RegExp, string][] = [
-  [/^lối Phòng thủ sang (A|B|C)$/i, 'defender connector to $1'],
-  [/^góc thùng (A|B|C)$/i, '$1 boxes'],
-  [/^góc trong (A|B|C)$/i, 'back of $1'],
-  [/^góc trái (A|B|C)$/i, '$1 left corner'],
-  [/^giữa khu (A|B|C)$/i, '$1 site'],
-  [/^trong khu (A|B|C)$/i, 'deep $1'],
-  [/^(?:Khu )?(A|B|C)$/, '$1'],
-  [/^Giữa$/i, 'mid'],
-  [/^Đường lớn$/i, 'long'],
-  [/^Hẻm$/i, 'alley'],
-  [/^Xuất phát Phòng thủ$/i, 'defender spawn'],
-  [/^Xuất phát Tấn công$/i, 'attacker spawn'],
-];
-
-export function placeEn(name: string): string {
-  const n = name.trim();
-  for (const [re, en] of PLACE_EN) if (re.test(n)) return n.replace(re, en);
-  return n;
-}
-
-const P = '(.+?)';
-/** Câu bộ đàm của bot (tiếng Việt) → câu nói tiếng Anh. */
-const LINES: [RegExp, (...m: string[]) => string][] = [
-  [new RegExp(`^Địch ở ${P}!$`), (p) => `Enemy ${placeEn(p)}!`],
-  [/^Ném lựu!$/, () => 'Fire in the hole!'],
-  [/^Ném lửa!$/, () => 'Molly out!'],
-  [/^Chớp!$/, () => 'Flashing!'],
-  [/^Chớp vào bom!$/, () => 'Flashing the bomb!'],
-  [/^Khói bom, mình gỡ!$/, () => "Smoking the bomb, I'll defuse!"],
-  [/^Giả gỡ bom/, () => 'Fake defuse, peek now!'],
-  [/^Đang gỡ bom/, () => 'Defusing, cover me!'],
-  [/^Đốt bom!$/, () => 'Molly on the bomb!'],
-  [/^Ném lựu vào bom!$/, () => 'Nade on the bomb!'],
-  [/^Đang đặt bom!$/, () => 'Planting the bomb, cover me!'],
-  [/^Một mình không nổi/, () => "I'm alone, saving my gun!"],
-  [new RegExp(`^Đông quá, lùi khỏi ${P} chờ`), (p) => `Too many, falling back from ${placeEn(p)}!`],
-  [new RegExp(`^Có súng ở ${P}, mình sang!$`), (p) => `Shots at ${placeEn(p)}, rotating!`],
-  [new RegExp(`^Ném khói(?: chặn)? ${P}!$`), (p) => `Smoke going ${placeEn(p)}!`],
-  [new RegExp(`^Chớp(?: chặn)? ${P}!$`), (p) => `Flashing ${placeEn(p)}!`],
-  [new RegExp(`^Ném lựu(?: chặn)? ${P}!$`), (p) => `Nade out, ${placeEn(p)}!`],
-  [new RegExp(`^Ném lửa(?: chặn)? ${P}!$`), (p) => `Molly going ${placeEn(p)}!`],
-  [new RegExp(`^Địch dồn ${P}, xoay`), (p) => `They're stacking ${placeEn(p)}, rotate!`],
-  [/^Lấy lại (.*?)! Cùng vào!$/, (p) => `Retake ${placeEn(p) || 'the site'}! Together!`],
-  [/^Một chọi ba/, () => 'One versus three, saving!'],
-  [new RegExp(`^Vào ${P}! Vào`), (p) => `Go ${placeEn(p)}! Go go go!`],
-  [new RegExp(`^${P} ngã! Đổi mạng!$`), () => 'Teammate down! Trade!'],
-  [/^Mua .* cho .* rồi đó!$/, () => 'Got you a gun!'],
-];
-
-export function calloutEn(text: string): string | null {
-  for (const [re, f] of LINES) {
-    const m = text.match(re);
-    if (m) return f(...m.slice(1));
-  }
-  return null;
-}
-
 export class TeamVoice {
   on = true;
   volume = 0.7;

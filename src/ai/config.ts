@@ -198,4 +198,3 @@ export const PLAYER_CALL = {
   memory: 8,
 };
 
-export const TICK = { team: 2, brain: 10 };

@@ -37,6 +37,7 @@ function gridOf(boxes: AABB[]): BoxGrid {
   const nx = Math.max(1, Math.ceil((maxX - minX) / GRID_CELL)), nz = Math.max(1, Math.ceil((maxZ - minZ) / GRID_CELL));
   const cells: AABB[][] = Array.from({ length: nx * nz }, () => []);
   for (const b of boxes) {
+    if (b.noShot) continue;   // chỉ chặn người đi (mép hồ, phần trên nóc nhà): lựu bay qua
     const c0 = Math.max(0, Math.floor((b.minX - R - minX) / GRID_CELL)), c1 = Math.min(nx - 1, Math.floor((b.maxX + R - minX) / GRID_CELL));
     const r0 = Math.max(0, Math.floor((b.minZ - R - minZ) / GRID_CELL)), r1 = Math.min(nz - 1, Math.floor((b.maxZ + R - minZ) / GRID_CELL));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * nx + c].push(b);

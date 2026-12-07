@@ -398,7 +398,8 @@ export function viewModelEnvironment(renderer: THREE.WebGLRenderer, rebuild = fa
   const sun = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe0b0).multiplyScalar(8) }));
   sun.position.set(-5, 6, 4);
   s.add(sun);
-  const fill = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8e4ff).multiplyScalar(2) }));
+  // Mảng sáng phụ bên phải: trắng ấm trung tính (trước là xanh lam → găng tay tối màu ánh lên vệt xanh)
+  const fill = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0dc).multiplyScalar(2) }));
   fill.position.set(6, 3, -5);
   fill.lookAt(0, 0, 0);
   s.add(fill);

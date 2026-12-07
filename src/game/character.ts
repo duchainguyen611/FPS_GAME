@@ -249,7 +249,8 @@ export class Character {
   startReload(time: number): boolean {
     const w = this.weapon;
     if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
-    if (w.mag >= w.def.mag || w.reserve <= 0 || this.isReloading(time)) return false;
+    // reloadEnd > 0 kể cả khi đã hết giờ: lượt nạp đó chưa cộng đạn vào băng (tickWeapon làm) — không nạp lại từ đầu
+    if (w.mag >= w.def.mag || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
     this.scope = 0;
     this.rescopeLevel = 0;
     this.reloadEnd = time + w.def.reloadTime + (w.def.shellReload ? 0.3 : 0);

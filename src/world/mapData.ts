@@ -105,6 +105,10 @@ interface ColliderJson {
   type: string; min: number[]; max: number[]; parts?: number[][]; penetrable?: boolean;
   ramp?: { axis: 'x' | 'z'; up: number } | number[];
   stairs?: { axis: 'x' | 'z'; up: number; steps: number };
+  /** Nhà: đỉnh hộp gốc trong .glb (cao hơn nóc thật). Phần từ max[1] tới đây chỉ chặn người đi. */
+  wallTop?: number;
+  /** Nhà: hộp chặn đạn / tầm nhìn đã khoét các hốc lõm sâu theo hình thật; hộp gốc khi đó chỉ chặn người đi. */
+  shotParts?: number[][];
 }
 
 /** Các bậc của cầu thang: bậc i cao (i+1)/steps tổng chiều cao, nằm ở đoạn thứ i tính từ đầu thấp. */
@@ -173,7 +177,16 @@ function readColliders(j: MapJson) {
     if (c.stairs) boxes.push(...stairBoxes(shape, c.stairs));
     // Đồ vật trên đường: dùng các hộp sát hình (scripts/import-pho-cho.mjs) thay cho hộp bọc ngoài
     else if (c.parts?.length) for (const p of c.parts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind });
+    else if (c.shotParts?.length) {
+      // Nhà có hốc lõm (lô gia, hiên, cửa hàng thụt vào): hộp gốc chặn người đi, đạn dùng hộp đã khoét
+      boxes.push({ ...shape, noShot: true });
+      for (const p of c.shotParts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind });
+    }
     else boxes.push(shape);
+    // Mặt nước: chỉ chặn lội / nhảy xuống hồ, đạn và tầm nhìn bay qua mặt hồ (không thành tường ẩn cao 1,4 m)
+    if (c.type === 'water') boxes[boxes.length - 1].noShot = true;
+    // Nhà: phần trên nóc thật chỉ chặn người đi (không trèo lên mái), đạn / lựu bay qua được
+    if (c.wallTop && c.wallTop > maxY) boxes.push({ ...shape, minY: maxY, maxY: c.wallTop, noShot: true });
   }
   setPits(pits);
   return { shapes, boxes };

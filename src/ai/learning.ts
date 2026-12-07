@@ -96,8 +96,6 @@ export function resetLearning() {
   }
 }
 
-/** Số vòng bot đã học trên một bản đồ (để hiện cho người chơi). */
-export function learnedRounds(map: MapId = 'pho_cho') { return load(map).rounds; }
 
 /** Lấy mẫu gần đúng từ phân phối Beta(a, b) (đủ dùng để chọn lối chơi). */
 function sampleBeta(a: number, b: number) {

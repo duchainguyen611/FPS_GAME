@@ -466,6 +466,7 @@ export class Game implements BotWorld {
     if (!this.audio.musicOn) this.audio.stopBuyMusic();
     if (!this.running) { this.camera.fov = st.fov; this.camera.updateProjectionMatrix(); }
     this.fpsEl.classList.toggle('hidden', st.showFps !== 'on');
+    document.body.classList.toggle('fps-on', st.showFps === 'on');
     this.audio.voiceOn = st.voice === 'on';
     this.voice.on = st.voice === 'on';
     this.voice.volume = st.volume;
@@ -1026,6 +1027,8 @@ ${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(thi
 vẽ ${cv.width}×${cv.height}
 ${this.postfx.describe()}
 ${this.gpuName()}`;
+        // Bảng nằm góc trên phải: đẩy danh sách hạ gục xuống dưới bảng
+        document.body.style.setProperty('--fps-h', `${this.fpsEl.offsetHeight + 20}px`);
       }
       this.fpsFrames = 0; this.fpsWorst = 0; this.fpsLast = now;
     }
@@ -1374,6 +1377,9 @@ ${this.gpuName()}`;
       } else this.withRewind(h, () => this.tryFire(p, true));
     }
     if (!inp.mouseLeft) p.semiReady = true;
+    // Hết đạn trong băng: tự nạp ngay khi phát cuối xong (không cần bấm R hay bấm bắn lần nữa)
+    const w = p.weapon;
+    if (w.mag === 0 && w.reserve > 0 && p.burstLeft <= 0 && t >= p.nextFire && t >= p.drawEnd && p.reloadEnd === 0) this.startReload(p);
   }
 
   /** Di chuyển theo phím WASD / nhảy / ngồi / đi chậm (máy chủ phòng và máy khách dự đoán dùng chung). */

@@ -127,6 +127,42 @@ function policeBlue(root: THREE.Object3D) {
   });
 }
 
+/**
+ * Tay góc nhìn thứ nhất: ống tay (áo / da) và cổ găng kết thúc ở cùng một mặt phẳng nơi cổ tay, ống tay nhỏ hơn
+ * cổ găng 3 mm → hai mặt đáy tranh nhau, viền đáy ống tay lấp ló thành vệt đứt quãng trên găng (áo xanh cảnh sát
+ * nhìn rõ nhất). Rút đầu ống tay lùi vào trong găng vài mm (hình hộp: mỗi 24 đỉnh là một khối).
+ */
+function tuckSleeves(root: THREE.Object3D) {
+  const arms: THREE.Mesh[] = [];
+  root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name.startsWith('fp_arms')) arms.push(m); });
+  const gear = arms.filter((m) => (m.material as THREE.Material).name === 'gear');
+  const boxes: THREE.Box3[] = [];
+  for (const m of gear) {
+    const p = m.geometry.getAttribute('position');
+    for (let s = 0; s + 24 <= p.count; s += 24) {
+      const b = new THREE.Box3();
+      for (let i = s; i < s + 24; i++) b.expandByPoint(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+      boxes.push(b);
+    }
+  }
+  const E = 1e-4, TUCK = 0.005;
+  for (const m of arms) {
+    if (gear.includes(m)) continue;
+    // Áo / da là lớp dưới cùng của tay: không đẩy lớp. Phần đẩy theo độ nghiêng (factor) làm mặt áo gần như
+    // đứng cạnh trước mắt bị kéo lên rất xa, xuyên qua cổ găng thành vệt mảnh.
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) mt.polygonOffset = false;
+    const p = m.geometry.getAttribute('position');
+    let moved = false;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // Đỉnh nằm trên mặt đáy của một khối găng, gọn trong lòng khối đó → đẩy lên trong ống găng
+      const b = boxes.find((b) => Math.abs(y - b.min.y) < E && x > b.min.x + E && x < b.max.x - E && z > b.min.z + E && z < b.max.z - E && b.max.y - b.min.y > TUCK * 2);
+      if (b) { p.setY(i, y + TUCK); moved = true; }
+    }
+    if (moved) p.needsUpdate = true;
+  }
+}
+
 /** Thông tin `extras` của vũ khí (tp_hold, action, reload…) — GLTFLoader đặt vào userData của node gốc. */
 export interface WeaponInfo { tp_hold?: string; action?: string; reload?: string; dual?: boolean }
 function infoOf(root: THREE.Object3D): WeaponInfo {
@@ -161,7 +197,6 @@ export function fpModel(outfit: Outfit, id: WeaponId): { scene: THREE.Object3D; 
   g.scene.traverse((o) => { if (o.name.startsWith('FP_')) extras = o.userData; });
   return { scene: cloneSkinned(g.scene), animations: g.animations, extras };
 }
-export const hasFp = (outfit: Outfit, id: WeaponId) => fp[outfit].has(weaponFile(id));
 
 /** Tải toàn bộ mô hình. onProgress(đã xong, tổng). Lỗi từng file chỉ ghi log, không chặn game. */
 export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'pho_cho') {
@@ -178,6 +213,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
         if (o === 'police') policeBlue(g.scene);
         // Mesh có khung xương: hộp bao lúc đứng yên không theo hoạt ảnh → tắt cắt theo khung nhìn
         g.scene.traverse((m) => { m.frustumCulled = false; });
+        tuckSleeves(g.scene);
         fp[o].set(f, g);
       }]);
     }

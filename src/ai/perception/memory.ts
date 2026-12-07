@@ -24,10 +24,6 @@ export function confidence(m: EnemyInfo, now: number): number {
   return m.conf0 * Math.pow(0.5, age / MEMORY.halfLife[m.source]);
 }
 
-/** Bán kính vùng địch có thể đang đứng: chạy từ chỗ cũ trong khoảng thời gian đã qua. */
-export function possibleRadius(m: EnemyInfo, now: number): number {
-  return Math.max(0, now - m.time) * MEMORY.runSpeed;
-}
 
 /**
  * Trí nhớ chung của đội về địch (§3.3) — bảng thông tin (blackboard).

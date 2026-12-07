@@ -21,6 +21,8 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 .help { margin-top: 18px; font-size: 13px; color: #aaa; line-height: 1.8; }
 .help b { color: #ffcf8a; font-weight: 600; }
 .note { margin-top: 10px; font-size: 12px; color: #8a8378; line-height: 1.6; }
+.credit { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); text-align: center; font-size: 12px; letter-spacing: 0.06em; color: #8a8378; }
+.credit b { color: #ffcf8a; font-weight: 600; }
 
 /* ─── HUD ─── */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
@@ -143,6 +145,14 @@ tr.sep td { height: 8px; }
 #money-row { font-size: 20px; font-weight: 700; color: #7dff8a; margin-top: 2px; }
 #money-gain { margin-left: 8px; font-size: 16px; color: #b6ffb0; opacity: 0; transition: opacity 0.5s; }
 #money-gain.show { opacity: 1; transition: none; }
+body.fps-on #killfeed { top: var(--fps-h, 80px); }
+#wslots { position: absolute; right: 24px; bottom: 168px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
+#wslots .ws { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 150px; height: 32px; box-sizing: border-box; padding: 3px 10px 3px 8px; border-radius: 4px; background: rgba(0,0,0,0.35); opacity: 0.55; transition: width 0.12s; }
+#wslots .ws.on { width: 190px; opacity: 1; background: rgba(255,170,60,0.25); box-shadow: inset -3px 0 0 #ffaa3c; }
+#wslots .ws img { height: 24px; max-width: 110px; object-fit: contain; }
+#wslots .ws b { font-size: 12px; color: #ddd; font-weight: 600; }
+#wslots .ws kbd { font: 11px Consolas, monospace; color: #bbb; }
+#wslots .ws.bomb img { filter: sepia(1) saturate(4) hue-rotate(-30deg); }
 #inventory { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 4px; font-size: 12px; }
 #inventory span { background: rgba(0,0,0,0.45); padding: 2px 6px; border-radius: 3px; color: #ddd; }
 #inventory span.on { background: rgba(255,170,60,0.85); color: #1a1006; font-weight: 700; }
@@ -204,7 +214,7 @@ tr.sep td { height: 8px; }
 .bm-stats b { color: #eee; }
 
 #vcursor { position: fixed; left: 0; top: 0; width: 14px; height: 14px; pointer-events: none; z-index: 30; border-left: 2px solid #fff; border-top: 2px solid #fff; transform: translate(-1px,-1px) skew(-0deg); filter: drop-shadow(0 0 2px #000); }
-#fps { position: fixed; right: 12px; bottom: 120px; z-index: 15; font: 12px/1.4 Consolas, monospace; color: #9f9; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; pointer-events: none; white-space: pre; }
+#fps { position: fixed; right: 12px; top: 12px; z-index: 15; font: 12px/1.4 Consolas, monospace; color: #9f9; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; pointer-events: none; white-space: pre-wrap; max-width: 300px; }
 
 #scoreboard { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(1000px, 94vw); background: linear-gradient(rgba(38,40,44,0.98), rgba(26,27,30,0.98)); border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; padding: 12px 18px 16px; z-index: 6; text-shadow: none; font-size: 13px; }
 .sbx-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; color: #c8c8c8; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.08); }

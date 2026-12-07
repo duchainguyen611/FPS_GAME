@@ -5,7 +5,7 @@ import { outfitOf } from '../game/assets';
 import { portraitUrl } from '../game/portraits';
 import { GEAR_SVG, weaponIconUrl } from '../game/weaponIcons';
 import { RULES, type Match, type RoundEnd } from '../game/match';
-import { GRENADES, WEAPONS, type WeaponId } from '../game/weapons';
+import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
 
@@ -240,6 +240,17 @@ export class Hud {
     if (c.hasBomb) inv += `<span class="bomb">Bom${c.current === 'bomb' ? ' ◀' : ''}</span>`;
     if (w.def.burst && c.burstMode) inv += '<span class="on">Bắn loạt</span>';
     if (this.last.inv !== inv) { this.last.inv = inv; $('inventory').innerHTML = inv; }
+    // Cột hình vũ khí đang mang (góc phải, trên hộp đạn): món đang cầm sáng lên
+    const order: [Slot, string][] = [['primary', '1'], ['secondary', '2'], ['knife', '3'], ['grenade', '4'], ['bomb', '5']];
+    let ws = '';
+    for (const [s, key] of order) {
+      const st = c.slots[s];
+      if (!st) continue;
+      const u = weaponIconUrl(st.def.id);
+      const pic = u ? `<img src="${u}" alt="">` : `<b>${st.def.name}</b>`;
+      ws += `<div class="ws${c.current === s ? ' on' : ''}${s === 'bomb' ? ' bomb' : ''}"><kbd>${key}</kbd>${pic}</div>`;
+    }
+    if (this.last.ws !== ws) { this.last.ws = ws; $('wslots').innerHTML = ws; }
   }
 
   /** Tâm ngắm co giãn theo độ chính xác (inaccuracy tính bằng độ, fov dọc độ). */

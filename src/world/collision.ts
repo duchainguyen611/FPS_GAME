@@ -9,6 +9,8 @@ export interface AABB {
    * axis: trục dốc chạy theo; up: 1 → càng về +axis càng cao, -1 → càng về −axis càng cao.
    */
   ramp?: { axis: 'x' | 'z'; up: 1 | -1 };
+  /** Chỉ chặn người đi (mép hồ nước, phần trên nóc nhà): đạn, tầm nhìn, tiếng động đi qua. */
+  noShot?: boolean;
 }
 
 /** Độ cao mặt dốc tại (x, z) (đã kẹp trong phạm vi khối). */
@@ -190,12 +192,68 @@ export interface BulletTrace {
   muls: number[];
 }
 
+// ───── Lưới chia ô cho tia (đạn, tầm nhìn): mỗi tia chỉ xét các hộp trong những ô nó đi qua ─────
+// Bản đồ có vài nghìn hộp sát hình; duyệt hết cho từng tia (bot kiểm tra tầm nhìn liên tục) thì quá chậm.
+interface RayGrid { len: number; cells: Int32Array[]; minX: number; minZ: number; nx: number; nz: number; stamp: Uint32Array; tick: number }
+const RAY_CELL = 4;
+const rayGrids = new WeakMap<AABB[], RayGrid>();
+const _cand: AABB[] = [];
+function rayGridOf(boxes: AABB[]): RayGrid {
+  let g = rayGrids.get(boxes);
+  if (g && g.len === boxes.length) return g;
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (const b of boxes) { minX = Math.min(minX, b.minX); minZ = Math.min(minZ, b.minZ); maxX = Math.max(maxX, b.maxX); maxZ = Math.max(maxZ, b.maxZ); }
+  const nx = Math.max(1, Math.ceil((maxX - minX) / RAY_CELL)), nz = Math.max(1, Math.ceil((maxZ - minZ) / RAY_CELL));
+  const lists: number[][] = Array.from({ length: nx * nz }, () => []);
+  boxes.forEach((b, i) => {
+    if (b.noShot) return;
+    const c0 = Math.max(0, Math.floor((b.minX - minX) / RAY_CELL)), c1 = Math.min(nx - 1, Math.floor((b.maxX - minX) / RAY_CELL));
+    const r0 = Math.max(0, Math.floor((b.minZ - minZ) / RAY_CELL)), r1 = Math.min(nz - 1, Math.floor((b.maxZ - minZ) / RAY_CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) lists[r * nx + c].push(i);
+  });
+  g = { len: boxes.length, cells: lists.map((l) => Int32Array.from(l)), minX, minZ, nx, nz, stamp: new Uint32Array(boxes.length), tick: 0 };
+  rayGrids.set(boxes, g);
+  return g;
+}
+/**
+ * Các hộp (chặn đạn) có thể nằm trên đoạn tia o + d·t, t ∈ [0, maxT]: đi theo các ô lưới tia cắt qua trên mặt
+ * bằng (DDA). Trả về mảng dùng chung — dùng xong trước khi gọi lần nữa.
+ */
+function rayCandidates(boxes: AABB[], o: Vec3, d: Vec3, maxT: number): AABB[] {
+  _cand.length = 0;
+  if (boxes.length < 64) { for (const b of boxes) if (!b.noShot) _cand.push(b); return _cand; }
+  const g = rayGridOf(boxes);
+  if (++g.tick >= 0xffffffff) { g.stamp.fill(0); g.tick = 1; }
+  const W = g.nx * RAY_CELL, H = g.nz * RAY_CELL;
+  // Cắt đoạn tia vào khung lưới (mặt bằng)
+  let t0 = 0, t1 = Math.min(maxT, 1e6);
+  for (const [p, v, lo, hi] of [[o.x, d.x, g.minX, g.minX + W], [o.z, d.z, g.minZ, g.minZ + H]] as const) {
+    if (Math.abs(v) < 1e-12) { if (p < lo || p > hi) return _cand; continue; }
+    let a = (lo - p) / v, b = (hi - p) / v;
+    if (a > b) { const t = a; a = b; b = t; }
+    if (a > t0) t0 = a; if (b < t1) t1 = b;
+  }
+  if (t0 > t1) return _cand;
+  const px = o.x + d.x * t0 - g.minX, pz = o.z + d.z * t0 - g.minZ;
+  let cx = Math.min(g.nx - 1, Math.max(0, Math.floor(px / RAY_CELL))), cz = Math.min(g.nz - 1, Math.max(0, Math.floor(pz / RAY_CELL)));
+  const sx = d.x > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1;
+  const dtx = Math.abs(d.x) < 1e-12 ? Infinity : RAY_CELL / Math.abs(d.x), dtz = Math.abs(d.z) < 1e-12 ? Infinity : RAY_CELL / Math.abs(d.z);
+  let tx = Math.abs(d.x) < 1e-12 ? Infinity : t0 + ((d.x > 0 ? (cx + 1) * RAY_CELL - px : px - cx * RAY_CELL) / Math.abs(d.x));
+  let tz = Math.abs(d.z) < 1e-12 ? Infinity : t0 + ((d.z > 0 ? (cz + 1) * RAY_CELL - pz : pz - cz * RAY_CELL) / Math.abs(d.z));
+  for (;;) {
+    for (const i of g.cells[cz * g.nx + cx]) if (g.stamp[i] !== g.tick) { g.stamp[i] = g.tick; _cand.push(boxes[i]); }
+    if (tx < tz) { if (tx > t1) break; cx += sx; tx += dtx; } else { if (tz > t1) break; cz += sz; tz += dtz; }
+    if (cx < 0 || cz < 0 || cx >= g.nx || cz >= g.nz) break;
+  }
+  return _cand;
+}
+
 /** Đường đạn có xuyên: power = sức xuyên của súng (CS: súng trường 2). */
 export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number): BulletTrace {
   const spans: { b: AABB; t0: number; t1: number }[] = [];
   let floorT = Infinity;
   if (d.y < -1e-6) floorT = -o.y / d.y;
-  for (const b of boxes) {
+  for (const b of rayCandidates(boxes, o, d, Math.min(maxDist, floorT))) {
     const s = rayAABBSpan(o, d, b, Math.min(maxDist, floorT));
     if (s) spans.push({ b, t0: s[0], t1: s[1] });
   }
@@ -245,7 +303,7 @@ export function raycastWorld(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number): 
     const t = -o.y / d.y;
     if (t >= 0 && t < bestT) { bestT = t; best = { t, nx: 0, ny: 1, nz: 0, box: null }; }
   }
-  for (const b of boxes) {
+  for (const b of rayCandidates(boxes, o, d, bestT)) {
     const t = rayAABB(o, d, b, bestT, _n);
     if (t >= 0 && t < bestT) {
       bestT = t;
@@ -261,7 +319,7 @@ export function lineOfSight(boxes: AABB[], a: Vec3, b: Vec3): boolean {
   const len = Math.hypot(dx, dy, dz);
   if (len < 1e-6) return true;
   const d = { x: dx / len, y: dy / len, z: dz / len };
-  for (const box of boxes) {
+  for (const box of rayCandidates(boxes, a, d, len)) {
     if (rayAABB(a, d, box, len) >= 0) return false;
   }
   return true;
