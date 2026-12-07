@@ -14,18 +14,15 @@ const $ = (id: string) => document.getElementById(id)!;
 /** HUD bằng HTML đặt chồng lên canvas. */
 /** Màu chấm người trên radar / bản đồ lớn theo phe (không theo đội, vì hai đội đổi phe giữa trận): Tấn công cam, Phòng thủ xanh. */
 /**
- * Biểu tượng hạ bằng phát vào đầu: đầu người trùm kín, lỗ đạn bên trái, vệt đạn xuyên ra bên phải
- * kèm tia lửa. Lỗ đạn khoét thủng (mask) nên thấy nền phía sau.
+ * Biểu tượng hạ bằng phát vào đầu: đầu người trùm kín với vết đạn lớn toác ra trên đầu.
+ * Vết đạn khoét thủng (mask) nên thấy nền phía sau.
  */
-const HEADSHOT_SVG = `<svg class="hs" viewBox="0 0 40 30" width="30" height="22" aria-label="Trúng đầu">`
-  + `<defs><mask id="hs-hole"><rect width="40" height="30" fill="#fff"/>`
-  + `<path d="M11.8 13.3 L9.7 13.3 L10.4 15.4 L8.8 13.9 L7.9 15.8 L7.9 13.7 L5.8 14.4 L7.3 12.8 L5.4 11.9 L7.5 11.9 L6.8 9.8 L8.4 11.3 L9.3 9.4 L9.3 11.5 L11.4 10.8 L9.9 12.4Z" fill="#000"/>`
-  + `<circle cx="8.6" cy="12.6" r="1.6" fill="#000"/></mask></defs>`
+const HEADSHOT_SVG = `<svg class="hs" viewBox="0 0 27 30" width="22" height="24" aria-label="Trúng đầu">`
+  + `<defs><mask id="hs-hole"><rect width="27" height="30" fill="#fff"/>`
+  + `<path d="M20.2 13.2 L15.7 13.7 L17.1 17.3 L13.8 15.4 L12.7 19.8 L11.4 15.4 L8.1 17.5 L9.4 13.9 L4.9 13.5 L8.9 11.5 L6.4 8.6 L10.1 9.3 L9.7 4.7 L12.4 8.4 L14.7 5.4 L14.7 9.2 L19.2 7.9 L16.0 11.3Z" fill="#000"/>`
+  + `<circle cx="12.5" cy="12" r="4.2" fill="#000"/></mask></defs>`
   + `<path mask="url(#hs-hole)" fill="#fff" d="M13.5 1.5 C20.5 1.5 23.5 6.5 23.2 13 C23 18.5 20.5 22.5 17.2 24 L17.6 28.5 L9.6 28.5 L10 24 C6.6 22.5 4 18.5 3.8 13 C3.5 6.5 6.5 1.5 13.5 1.5Z"/>`
-  + `<g stroke="#fff" stroke-linecap="round" fill="none">`
-  + `<path d="M23.4 11.6 L33.5 9.4" stroke-width="1.8"/>`
-  + `<path d="M35.2 9 L38.6 8.2 M35 7.6 L37.4 5.4 M35.1 10.4 L37.6 12.4 M34.6 6.6 L34.9 4.6" stroke-width="1.2"/>`
-  + `</g></svg>`;
+  + `</svg>`;
 
 /** Lớp màu theo phe cho bảng Tab / tỉ số: Tấn công cam, Phòng thủ xanh (lớp CSS .orange / .blue). */
 export const sideClass = (side: Side) => (side === 'attack' ? 'orange' : 'blue');
