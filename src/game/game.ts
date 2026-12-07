@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PostFX, detailStatic, removeSurfaceDetail, skyMaterial, viewModelEnvironment } from './graphics';
+import { LIGHTING, PostFX, SunShadows, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
 import { TeamBrain } from '../ai/teamBrain';
 import { LINEUPS, SOUND } from '../ai/config';
@@ -76,6 +76,8 @@ export const DEFAULT_SETTINGS: Settings = {
   chThick: '2', chGap: 'normal', chDot: 'on', chStyle: 'cross', chOutline: 'on', chDynamic: 'on',
   vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on', map: 'pho_cho',
 };
+/** Sương thẳng của mức Thấp / Trung bình (m). Cao / Cực cao dùng sương không khí (graphics.ts ATMOSPHERE). */
+const FOG_NEAR = 95, FOG_FAR = 280;
 const CH_GAP: Record<Settings['chGap'], number> = { tight: 2, normal: 4, wide: 8 };
 const CH_COLOR: Record<Settings['chColor'], string> = { green: '#4dff7a', white: '#ffffff', yellow: '#ffe14d', cyan: '#4de1ff', red: '#ff4d4d' };
 const CH_SIZE: Record<Settings['chSize'], [number, number]> = { small: [5, 2], normal: [8, 2], large: [12, 3] };
@@ -141,6 +143,8 @@ export class Game implements BotWorld {
   private vmScene = new THREE.Scene();
   private vmCamera: THREE.PerspectiveCamera;
   private sun: THREE.DirectionalLight;
+  /** Bóng đổ nhiều tầng (mức Cao / Cực cao); các mức khác dùng bóng một tầng của `sun`. */
+  private shadows: SunShadows;
 
   map: MapData;
   boxes: AABB[];
@@ -246,7 +250,7 @@ export class Game implements BotWorld {
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.88;
+    this.renderer.toneMappingExposure = LIGHTING.exposure;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Bóng đổ vẽ lại theo nhịp riêng (mức Trung bình: 30 lần/giây) — đỡ tải cho card đồ họa
     this.renderer.shadowMap.autoUpdate = false;
@@ -260,18 +264,22 @@ export class Game implements BotWorld {
 
     // Ánh nắng chiều vàng ấm
     this.scene.background = new THREE.Color(0xf3d6a6);
-    this.scene.fog = new THREE.Fog(0xf0d3a8, 95, 280);
-    this.scene.add(new THREE.HemisphereLight(0xfff0d6, 0x6b5a44, 0.8));
-    this.sun = new THREE.DirectionalLight(0xffe8c8, 1.4);
-    this.sun.position.set(-50, 70, 35);
+    this.scene.fog = new THREE.Fog(0xf0d3a8, FOG_NEAR, FOG_FAR);
+    this.scene.add(new THREE.HemisphereLight(LIGHTING.skyColor, LIGHTING.groundColor, LIGHTING.skyIntensity));
+    this.sun = new THREE.DirectionalLight(LIGHTING.sunColor, LIGHTING.sunIntensity);
+    this.sun.position.set(...LIGHTING.sunPosition);
     this.sun.shadow.camera.left = -75; this.sun.shadow.camera.right = 75;
     this.sun.shadow.camera.top = 75; this.sun.shadow.camera.bottom = -75;
     this.sun.shadow.camera.far = 200;
     this.sun.shadow.bias = -0.0003;
     this.sun.shadow.normalBias = 0.04; // chống sọc bóng nhấp nháy trên tường nhà
     this.scene.add(this.sun);
-    this.vmScene.add(new THREE.HemisphereLight(0xfff0d6, 0x6b5a44, 1.6));
-    const vmSun = new THREE.DirectionalLight(0xffd9a0, 1.6);
+    installAtmosphere(this.sun.position);
+    this.shadows = new SunShadows(this.scene, this.camera, this.sun);
+    // Tay + súng: đèn riêng, bù phần phơi sáng đã hạ (0,88 → LIGHTING.exposure) để độ sáng giữ như cũ
+    const vmGain = 0.88 / LIGHTING.exposure;
+    this.vmScene.add(new THREE.HemisphereLight(0xfff0d6, 0x6b5a44, 1.6 * vmGain));
+    const vmSun = new THREE.DirectionalLight(0xffd9a0, 1.6 * vmGain);
     vmSun.position.set(-1, 2, 1);
     this.vmScene.add(vmSun);
 
@@ -282,7 +290,7 @@ export class Game implements BotWorld {
     this.vmScene.environment = viewModelEnvironment(this.renderer);
     // Ánh sáng môi trường (phản chiếu trời trên kính, sơn xe, kim loại) cho toàn cảnh
     this.scene.environment = this.vmScene.environment;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = LIGHTING.environmentIntensity;
     this.postfx = new PostFX(this.renderer, this.scene, this.camera, this.vmScene, this.vmCamera);
     // Card này từng vẽ hỏng (màn hình đen) ở bậc nào thì lần sau bắt đầu luôn từ bậc an toàn đó
     this.postfx.setSafe(safeLevels()[this.gpuName()] ?? 0);
@@ -359,6 +367,9 @@ export class Game implements BotWorld {
     this.skyMat = null;
     // Đồ họa: vết bẩn / nhám theo nhiễu cho mọi khối tĩnh, bầu trời có mây và quầng nắng
     if (this.detailRemoved) removeSurfaceDetail(root); else detailStatic(root);
+    // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao
+    const hq = this.surfaceOn();
+    root.traverse((o) => { if (o.userData.hq) o.visible = hq; });
     if (this.sky) {
       const meshes = this.sky.children as THREE.Mesh[];
       const sunDisc = meshes[1];
@@ -410,6 +421,7 @@ export class Game implements BotWorld {
     this.effects.impact(_v.set(0, -200, 0), _n, 'wall', true);
     this.effects.tracer(_v, _w.set(0, -199, 0));
     this.effects.muzzleFlash(_v, this.camera);
+    this.shadows.track(this.scene);
     this.renderer.compile(this.scene, this.camera);
     this.renderer.compile(this.vmScene, this.vmCamera);
     this.viewmodel.hideAll();
@@ -468,7 +480,7 @@ export class Game implements BotWorld {
     this.viewmodel.bobScale = { normal: 1, low: 0.4, off: 0 }[st.vmBob] ?? 1;
     this.audio.musicOn = st.music !== 'off';
     if (!this.audio.musicOn) this.audio.stopBuyMusic();
-    if (!this.running) { this.camera.fov = st.fov; this.camera.updateProjectionMatrix(); }
+    if (!this.running) { this.camera.fov = st.fov; this.camera.updateProjectionMatrix(); this.shadows.updateFrustums(); }
     this.fpsEl.classList.toggle('hidden', st.showFps !== 'on');
     document.body.classList.toggle('fps-on', st.showFps === 'on');
     this.audio.voiceOn = st.voice === 'on';
@@ -483,8 +495,38 @@ export class Game implements BotWorld {
     if (this.appliedQuality !== q) { this.appliedQuality = q; this.postfx?.setPerf(0); }
     this.postfx?.setQuality(q, this.weakGpu());
     this.applyShadows();
+    this.applySurfaceTextures();
     this.audio.setVolume(this.settings.volume);
     this.resize();
+  }
+
+  /**
+   * Bóng nhiều tầng theo mức đồ họa: Cực cao 4 tầng × 2048 tới 150 m; Cao 3 tầng × 2048 tới 110 m (card tích hợp:
+   * 2 tầng tới 80 m). Đang giảm tải (máy yếu) → về bóng một tầng như mức Trung bình.
+   */
+  private cascadeConfig(): CascadeConfig | null {
+    const q = this.settings.quality, perf = this.postfx?.perf ?? 0;
+    if (perf >= 1 || (this.postfx?.safe ?? 0) >= 2) return null;
+    if (q === 'ultra') return { cascades: 4, size: 2048, maxFar: 150 };
+    if (q === 'high') return this.weakGpu() ? { cascades: 2, size: 2048, maxFar: 80 } : { cascades: 3, size: 2048, maxFar: 110 };
+    return null;
+  }
+
+  /**
+   * Ảnh bề mặt thật (vữa, bê tông, nhựa đường, gạch lát, gỗ, kim loại) ở mức Cao / Cực cao. Tải lần đầu khi cần;
+   * card tích hợp dùng ảnh 512 thay vì 1024 cho nhẹ bộ nhớ. Thấp / Trung bình giữ bề mặt như cũ.
+   */
+  private surfaceOn() {
+    const q = this.settings.quality;
+    return (q === 'high' || q === 'ultra') && !this.detailRemoved;
+  }
+
+  private applySurfaceTextures() {
+    const on = this.surfaceOn();
+    if (on) void loadSurfaceTextures(new URL('../assets/tex/', location.href).href, this.weakGpu() ? 512 : 1024);
+    setSurfaceTextures(on);
+    setAtmosphere(this.scene.fog as THREE.Fog, on, FOG_NEAR, FOG_FAR);
+    this.mapRoot?.traverse((o) => { if (o.userData.hq) o.visible = on; });
   }
 
   /** Bóng đổ theo mức đồ họa và bậc giảm tải (máy yếu: 2048 → 1024 → tắt). */
@@ -492,7 +534,8 @@ export class Game implements BotWorld {
     const q = this.settings.quality, perf = this.postfx?.perf ?? 0;
     const on = q !== 'low' && perf < 3;
     this.renderer.shadowMap.enabled = on;
-    this.sun.castShadow = on;
+    this.shadows.configure(on ? this.cascadeConfig() : null);
+    this.sun.castShadow = on && !this.shadows.active;
     let size = q === 'ultra' ? 4096 : q === 'high' ? 3072 : 2048;
     if (perf >= 1) size = Math.min(size, 2048);
     if (perf >= 2) size = 1024;
@@ -538,6 +581,7 @@ export class Game implements BotWorld {
     this.camera.aspect = this.vmCamera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.vmCamera.updateProjectionMatrix();
+    this.shadows.updateFrustums();
   }
 
   // ───────────────────────── Trận đấu ─────────────────────────
@@ -2635,7 +2679,7 @@ ${this.gpuName()}`;
       // Kính điểm đỏ: không che đen màn hình như ống ngắm, chỉ khung kính mỏng + chấm đỏ
       const dot = lens && view.weapon.def.scope!.sight === 'dot';
       const fov = scoped ? view.weapon.def.scope!.fov[view.scope - 1] : this.settings.fov;
-      if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+      if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.shadows.updateFrustums(); }
       if (view === p && !p.alive) {
         // Góc nhìn xác: lùi ra sau, nhìn xuống
         this.camera.position.y += 2.2;
@@ -2728,7 +2772,13 @@ ${this.gpuName()}`;
     this.renderer.info.reset();
     this.shadowFrame++;
     // Bóng đổ vẽ lại 30 lần/giây (mọi mức) — mắt khó nhận ra, đỡ gần một nửa tải bóng
-    if (this.shadowFrame % 2 === 0 || !this.running) this.renderer.shadowMap.needsUpdate = true;
+    if (this.shadowFrame % 2 === 0 || !this.running) {
+      this.renderer.shadowMap.needsUpdate = true;
+      // Bóng nhiều tầng bám theo camera: chỉ dời các tầng ở khung vẽ lại bóng, để ảnh bóng và vị trí tầng khớp nhau
+      this.shadows.update();
+    }
+    // Vật mới xuất hiện (nhân vật, súng rơi, lựu…) phải gắn bóng nhiều tầng trước khi vẽ
+    this.shadows.track(this.scene);
     this.sky?.position.copy(this.camera.position);
     if (this.skyMat) this.skyMat.uniforms.time.value = performance.now() / 1000;
     this.postfx.render(this.running, performance.now() / 1000);

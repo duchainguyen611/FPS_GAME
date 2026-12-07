@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
 import { buildLandmarks } from './landmarks';
+import { buildDecals } from './decals';
 import { applyHueSigns, buildHueFountain, buildHueLanterns } from './hue';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
@@ -275,6 +276,8 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   });
   // Huế: biển hiệu, tên đường kiểu Huế và dây đèn lồng ngang phố
   if (map.id === 'pho_cho') { applyHueSigns(glb); group.add(buildHueLanterns(map), buildHueFountain()); }
+  // Vết dán đường / tường (bật ở mức Cao, Cực cao)
+  group.add(buildDecals(map, glb.getObjectByName('Visual') ?? null));
   buildBackdrop(scene, map.id);
   return group;
 }

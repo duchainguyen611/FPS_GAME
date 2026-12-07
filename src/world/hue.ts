@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHTING } from '../game/graphics';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRID, cx, cz, type MapData } from './mapData';
 
@@ -323,6 +324,42 @@ void main() {
   gl_FragColor = vec4(vec3(0.9, 0.97, 1.0), alpha);
 }`;
 
+// Mặt nước bồn (đồ họa Cao / Cực cao): phản chiếu trời theo Fresnel (nhìn xiên sáng như gương, nhìn thẳng thấy
+// nước sẫm), gợn sóng nhỏ theo gió và vòng sóng lan từ chỗ tia nước rơi, ánh nắng lấp lánh. Tính hết trong shader.
+const WATER_VS = `
+varying vec3 vW;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const WATER_FS = `
+uniform float uTime;
+uniform vec3 uSun, uDeep, uHorizon, uZenith, uSunCol, uStreet;
+uniform vec2 uCenter;
+varying vec3 vW;
+void main() {
+  vec2 p = vW.xz - uCenter;
+  float r = max(length(p), 1e-3), t = uTime;
+  vec2 dir = p / r;
+  // Độ dốc mặt nước: vài sóng gió chéo nhau + sóng tròn lan ra / vào từ vòng nước rơi + quanh chân trụ
+  vec2 g = vec2(0.0);
+  g += vec2(0.8, 0.6) * cos(dot(p, vec2(0.8, 0.6)) * 9.0 + t * 2.1) * 0.035;
+  g += vec2(-0.5, 0.86) * cos(dot(p, vec2(-0.5, 0.86)) * 13.0 + t * 2.7) * 0.025;
+  g += vec2(0.2, -0.98) * cos(dot(p, vec2(0.2, -0.98)) * 21.0 + t * 3.3) * 0.015;
+  float dr = r - ${FOUNTAIN.basinR.toFixed(2)} * 0.815;
+  g += dir * sign(dr) * cos(abs(dr) * 34.0 - t * 9.0) * 0.07 * exp(-abs(dr) * 2.2);
+  g += dir * cos(r * 30.0 - t * 7.0) * 0.04 * exp(-r * 2.5);
+  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 v = normalize(cameraPosition - vW);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+  vec3 rd = reflect(-v, n);
+  // Thứ phản chiếu: sát chân trời là nhà phố quanh công viên (tối, ấm), cao hơn là trời
+  vec3 sky = mix(uHorizon, uZenith, clamp((rd.y - 0.25) * 1.6, 0.0, 1.0));
+  vec3 refl = mix(uStreet, sky, smoothstep(0.12, 0.35, rd.y));
+  vec3 col = mix(uDeep, refl, clamp(fres, 0.0, 0.8));
+  col += uSunCol * pow(max(dot(rd, uSun), 0.0), 350.0) * 5.0;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
 /** Đài phun nước động giữa công viên Huế. */
 export function buildHueFountain(): THREE.Object3D {
   const g = new THREE.Group();
@@ -371,5 +408,24 @@ export function buildHueFountain(): THREE.Object3D {
   ripple.renderOrder = 1;
   ripple.onBeforeRender = (r) => tick(r);
   g.add(ripple);
+
+  // Mặt nước phản chiếu (chỉ mức Cao / Cực cao: game bật / tắt các vật có userData.hq), nằm dưới lớp bọt
+  const water = new THREE.Mesh(new THREE.CircleGeometry(FOUNTAIN.basinR - 0.02, 48), new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: time, uCenter: { value: new THREE.Vector2(FOUNTAIN.x, FOUNTAIN.z) },
+      uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() },
+      uDeep: { value: new THREE.Color(0x1d3a3a) }, uHorizon: { value: new THREE.Color(0xf3d6a6) },
+      uZenith: { value: new THREE.Color(0x6f9ccc) }, uSunCol: { value: new THREE.Color(0xffe2b0) },
+      uStreet: { value: new THREE.Color(0x5c5246) },
+    },
+    vertexShader: WATER_VS, fragmentShader: WATER_FS,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
+  water.name = 'fountain_water';
+  water.userData.hq = true;
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = FOUNTAIN.water + 0.002;
+  water.onBeforeRender = (r) => tick(r);
+  g.add(water);
   return g;
 }

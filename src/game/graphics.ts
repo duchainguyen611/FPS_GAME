@@ -6,8 +6,119 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { CSM } from 'three/examples/jsm/csm/CSM.js';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+
+/**
+ * Cân bằng ánh sáng cảnh (mọi mức đồ họa). Trước: nắng 1,4 / trời 0,8 / môi trường 0,45 → chỗ khuất nắng sáng gần
+ * bằng chỗ có nắng, bóng đổ và che sáng gần như không thấy, cảnh phẳng và bạc. Nay nắng mạnh, ánh sáng trời yếu và
+ * hơi lạnh (bóng ngả xanh nhẹ như trời thật), phơi sáng thấp hơn để mặt đường sáng không cháy trắng.
+ * Chọn bằng ảnh so sánh 4 tổ hợp (production/qa/evidence/gfx/diag_L*.png). Mặt khuất nắng vẫn đủ sáng để thấy địch.
+ */
+export const LIGHTING = {
+  sunColor: 0xffe8c8, sunIntensity: 3.0,
+  /** Vị trí mặt trời (hướng nắng chiều); mặt nước, sương lấy hướng từ đây. */
+  sunPosition: [-50, 70, 35] as [number, number, number],
+  skyColor: 0xc8d6ec, groundColor: 0x6b5a44, skyIntensity: 0.34,
+  environmentIntensity: 0.24,
+  exposure: 0.76,
+};
+
+// ───────────────────────── Bóng đổ nhiều tầng ─────────────────────────
+
+/** Cấu hình bóng đổ nhiều tầng theo mức đồ họa (null = một bản đồ bóng phủ cả bản đồ như cũ). */
+export interface CascadeConfig { cascades: number; size: number; maxFar: number }
+
+/** Vật liệu có tính ánh sáng (nhận bóng). Vật liệu không sáng (Basic, Shader tự viết) không cần gắn. */
+const isLit = (m: THREE.Material) =>
+  (m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshLambertMaterial).isMeshLambertMaterial ||
+  (m as THREE.MeshPhongMaterial).isMeshPhongMaterial;
+
+/**
+ * Bóng đổ nhiều tầng (cascaded shadow maps) cho mặt trời. Bản đồ bóng cũ phủ cả bản đồ 150 × 150 m bằng một ảnh,
+ * mỗi điểm ảnh bóng rộng ~5 cm → bóng gần nhòe, răng cưa. Ở đây khung nhìn chia thành 3–4 đoạn theo khoảng cách,
+ * mỗi đoạn một ảnh bóng riêng: đoạn gần người chơi ~1 cm/điểm ảnh (bóng chân, lan can, dây điện sắc nét).
+ *
+ * Cách gắn của three (CSM.setupMaterial) ghi đè `onBeforeCompile` của vật liệu → mất chi tiết bề mặt. Ở đây nối hai
+ * hàm lại. Mọi vật liệu có ánh sáng trong cảnh đều phải gắn (vật liệu sót sẽ nhận cả 3–4 đèn của các tầng → sáng gấp
+ * nhiều lần), nên mỗi khung quét cảnh tìm vật liệu mới (nhân vật, súng rơi, lựu…) trước khi vẽ.
+ */
+export class SunShadows {
+  private csm: CSM | null = null;
+  private cfg: CascadeConfig | null = null;
+  /** Vật liệu đã gắn → hàm onBeforeCompile cũ (để gỡ ra khi tắt). */
+  private hooked = new Map<THREE.Material, THREE.Material['onBeforeCompile']>();
+
+  constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight) {}
+
+  get active() { return !!this.csm; }
+
+  /** Bật / đổi / tắt (null) bóng nhiều tầng. Đổi cấu hình phải dựng lại đèn và biên dịch lại vật liệu. */
+  configure(cfg: CascadeConfig | null) {
+    if (cfg && this.cfg && cfg.cascades === this.cfg.cascades && cfg.size === this.cfg.size && cfg.maxFar === this.cfg.maxFar) return;
+    this.teardown();
+    this.cfg = cfg;
+    this.sun.visible = !cfg;
+    if (!cfg) return;
+    const dir = this.sun.position.clone().negate().normalize();
+    this.csm = new CSM({
+      camera: this.camera, parent: this.scene, cascades: cfg.cascades, maxFar: cfg.maxFar, mode: 'practical',
+      shadowMapSize: cfg.size, lightDirection: dir, lightIntensity: this.sun.intensity,
+      lightNear: 1, lightFar: 420, lightMargin: 140, shadowBias: -0.00015,
+    });
+    this.csm.fade = true;
+    for (const l of this.csm.lights) {
+      l.color.copy(this.sun.color);
+      l.shadow.normalBias = 0.02;
+    }
+    this.track(this.scene);
+  }
+
+  /** Gắn bóng nhiều tầng cho mọi vật liệu có ánh sáng chưa gắn trong `root`. Rẻ: chỉ tra bảng khi đã gắn. */
+  track(root: THREE.Object3D) {
+    const csm = this.csm;
+    if (!csm) return;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mt of mats) {
+        if (!mt || this.hooked.has(mt) || !isLit(mt)) continue;
+        const prev = mt.onBeforeCompile;
+        csm.setupMaterial(mt);
+        const csmHook = mt.onBeforeCompile;
+        mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); };
+        mt.needsUpdate = true;
+        this.hooked.set(mt, prev);
+      }
+    });
+  }
+
+  /** Gọi trong khung hình sẽ vẽ lại bóng: dời các tầng theo camera. */
+  update() {
+    if (!this.csm) return;
+    this.camera.updateMatrixWorld();
+    this.csm.update();
+  }
+
+  /** Camera đổi góc nhìn / FOV → tính lại các đoạn. */
+  updateFrustums() { this.csm?.updateFrustums(); }
+
+  private teardown() {
+    if (!this.csm) return;
+    for (const [mt, prev] of this.hooked) {
+      if (mt.defines) { delete mt.defines.USE_CSM; delete mt.defines.CSM_CASCADES; delete mt.defines.CSM_FADE; }
+      mt.onBeforeCompile = prev;
+      mt.needsUpdate = true;
+    }
+    this.hooked.clear();
+    this.csm.remove();
+    this.csm.dispose();
+    this.csm = null;
+  }
+}
 
 // ───────────────────────── Hậu kỳ ─────────────────────────
 
@@ -65,7 +176,35 @@ const GradeShader = {
 };
 
 /**
- * Đường ống vẽ: cảnh → súng trên tay → bloom → chỉnh màu → nén tông → khử răng cưa. Mức Thấp vẽ thẳng không hậu kỳ.
+ * GTAO đã chỉnh cho game: bán kính 1,5 m (góc tường, chân sạp hàng), không tính vật trong suốt / không sáng
+ * (khói, lửa, vết đạn, kính, bầu trời, chữ phát sáng): bản gốc vẽ chúng vào ảnh pháp tuyến như vật đặc →
+ * quầng tối vuông quanh khói.
+ */
+function makeGtao(scene: THREE.Scene, camera: THREE.Camera) {
+  const p = new GTAOPass(scene, camera, 1, 1);
+  // Bán kính 1,5 m: thấy rõ dưới ban công, mái sạp, chân tường mà không tạo quầng sáng giả ở mép (thử 0,7 / 1,5 / 3 m)
+  p.updateGtaoMaterial({ radius: 1.5, distanceExponent: 1, thickness: 2, scale: 1.5, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+  p.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+  p.blendIntensity = 1;
+  const hidden: THREE.Object3D[] = [];
+  const q = p as unknown as { _overrideVisibility(): void; _restoreVisibility(): void };
+  q._overrideVisibility = () => {
+    scene.traverse((o) => {
+      if (!o.visible) return;
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      const mt = Array.isArray(m) ? m[0] : m;
+      const skip = (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite ||
+        (mt && (mt.transparent || !mt.depthWrite || !isLit(mt)));
+      if (skip) { o.visible = false; hidden.push(o); }
+    });
+  };
+  q._restoreVisibility = () => { for (const o of hidden) o.visible = true; hidden.length = 0; };
+  p.enabled = false;
+  return p;
+}
+
+/**
+ * Đường ống vẽ: cảnh → che sáng môi trường (GTAO, mức Cao / Cực cao) → súng trên tay → bloom → chỉnh màu → nén tông → khử răng cưa. Mức Thấp vẽ thẳng không hậu kỳ.
  * Khử răng cưa: MSAA trên ảnh HDR đẹp nhất nhưng rất nặng với card tích hợp (Intel: ~60 → ~27 FPS với 4×), nên
  * - mức Cao: card rời dùng MSAA 4×; card tích hợp dùng SMAA (cạnh gần mượt như MSAA, ~45–50 FPS ở 100% độ phân giải),
  * - mức Trung bình: FXAA (gần như không tốn, ~58 FPS).
@@ -82,6 +221,11 @@ export class PostFX {
   private grade: ShaderPass;
   private fxaa: ShaderPass;
   private smaa: SMAAPass;
+  /** Che sáng môi trường (GTAO): góc tường, gầm xe, khe cửa tối lại tự nhiên. Chỉ mức Cao (card rời) và Cực cao. */
+  private gtao: GTAOPass;
+  /** GTAO tính ở bao nhiêu phần độ phân giải (0 = tắt). */
+  private aoScale = 0;
+  private size = { w: 1, h: 1 };
   enabled = true;
   /** Bậc an toàn cho card vẽ hỏng (0..SAFE_MAX). */
   safe = 0;
@@ -102,6 +246,8 @@ export class PostFX {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: this.floatOk ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 0 });
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
+    this.gtao = makeGtao(scene, camera);
+    this.composer.addPass(this.gtao);
     this.vmPass = new RenderPass(vmScene, vmCamera);
     this.vmPass.clear = false;
     this.vmPass.clearDepth = true;
@@ -145,6 +291,10 @@ void main() {`)
     if (aa === 'msaa' && (this.safe >= 1 || this.maxSamples < 2)) aa = 'fxaa';
     if (this.perf >= 1) aa = aa === 'msaa' ? 'smaa' : 'fxaa';
     const samples = aa === 'msaa' ? Math.min(this.quality === 'ultra' ? 8 : 4, this.maxSamples) : 0;
+    // GTAO: Cực cao đủ độ phân giải, Cao (card rời) một nửa; máy yếu / card lỗi / đang giảm tải → tắt
+    this.aoScale = this.safe >= 1 || this.perf >= 1 ? 0 : q === 'ultra' ? 1 : q === 'high' && !this.weakGpu ? 0.5 : 0;
+    this.gtao.enabled = this.aoScale > 0;
+    this.resizeAo();
     this.fxaa.enabled = aa === 'fxaa';
     this.smaa.enabled = aa === 'smaa';
     const type = this.floatOk && this.safe < 2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -157,16 +307,25 @@ void main() {`)
   /** Mô tả ngắn cho bảng F3. */
   describe() {
     const aa = !this.enabled ? '—' : this.smaa.enabled ? 'SMAA' : this.fxaa.enabled ? 'FXAA' : `MSAA ${this.composer.renderTarget1.samples}×`;
-    return `hậu kỳ ${this.enabled ? 'bật' : 'tắt'}, AA ${aa}${this.safe ? `, an toàn ${this.safe}` : ''}${this.perf ? `, giảm tải ${this.perf}` : ''}${this.floatOk ? '' : ', không HDR'}`;
+    return `hậu kỳ ${this.enabled ? 'bật' : 'tắt'}, AA ${aa}${this.gtao.enabled ? `, AO ${Math.round(this.aoScale * 100)}%` : ''}${this.safe ? `, an toàn ${this.safe}` : ''}${this.perf ? `, giảm tải ${this.perf}` : ''}${this.floatOk ? '' : ', không HDR'}`;
   }
 
   setSize(w: number, h: number) {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(w, h);
+    this.size = { w, h };
+    this.resizeAo();
     // Bloom: tự nó đã tính ở 1/2 độ phân giải; truyền 1/2 nữa → 1/4 (quầng sáng vốn mờ, đỡ tải đáng kể)
     this.bloom.setSize(Math.ceil(w * this.renderer.getPixelRatio() / 2), Math.ceil(h * this.renderer.getPixelRatio() / 2));
     const pr = this.renderer.getPixelRatio();
     this.fxaa.material.uniforms.resolution.value.set(1 / Math.max(1, w * pr), 1 / Math.max(1, h * pr));
+  }
+
+  /** Composer đặt cỡ mọi pass theo màn hình; GTAO đặt lại theo tỉ lệ riêng (nửa độ phân giải ở mức Cao). */
+  private resizeAo() {
+    if (!this.aoScale) return;
+    const pr = this.renderer.getPixelRatio();
+    this.gtao.setSize(Math.max(1, Math.round(this.size.w * pr * this.aoScale)), Math.max(1, Math.round(this.size.h * pr * this.aoScale)));
   }
 
   private probe = new Uint8Array(0);
@@ -214,17 +373,103 @@ const NOISE_GLSL = /* glsl */ `
                mix(mix(dnHash(i + vec3(0,0,1)), dnHash(i + vec3(1,0,1)), f.x), mix(dnHash(i + vec3(0,1,1)), dnHash(i + vec3(1,1,1)), f.x), f.y), f.z);
   }`;
 
+// ───────────── Ảnh bề mặt thật (PBR, mức Cao / Cực cao) ─────────────
+
+/**
+ * Lớp ảnh bề mặt, đúng thứ tự trong public/assets/tex/surf_detail.jpg và surf_normal.jpg (scripts/pack-surfaces.py,
+ * ảnh gốc CC0 của ambientCG trong assets-src/textures/). Map chỉ có màu theo đỉnh, không có UV: ảnh được chiếu theo
+ * tọa độ thế giới lên mặt hướng chính của khối (triplanar một hướng — khối nhà đều vuông góc nên chỉ cần 1 lần đọc).
+ */
+export const SURFACE_LAYERS = ['plaster', 'concrete', 'asphalt', 'paving', 'wood', 'metal'] as const;
+/**
+ * Mỗi lớp: số mét một lần lặp ảnh, độ đậm vân màu (0 = giữ màu phẳng), độ sâu pháp tuyến, mức lấy độ nhám từ ảnh.
+ * Chỉnh bằng mắt qua ảnh so sánh production/qa/evidence/gfx/b2_*.
+ */
+export const SURFACE_TUNING = {
+  tile:     [2.5, 3.5, 4.0, 2.0, 1.2, 1.5],
+  contrast: [0.8, 0.6, 0.45, 0.9, 0.8, 0.6],
+  normal:   [1.0, 1.0, 0.9, 1.0, 0.8, 0.6],
+  rough:    [0.6, 0.6, 0.7, 0.6, 0.5, 0.6],
+};
+const glslArr = (a: number[]) => `float[${a.length}](${a.map((v) => v.toFixed(3)).join(', ')})`;
+
+/** Ảnh mảng 1×1 trung tính (chi tiết ×1, pháp tuyến thẳng) — dùng tới khi ảnh thật tải xong. */
+function flatLayers() {
+  const n = SURFACE_LAYERS.length, d = new Uint8Array(4 * n);
+  for (let i = 0; i < n; i++) d.set([128, 128, 255, 255], i * 4);
+  const t = new THREE.DataArrayTexture(d, 1, 1, n);
+  t.needsUpdate = true;
+  return t;
+}
+const surfU = {
+  dnDetail: { value: flatLayers() as THREE.DataArrayTexture },
+  dnNormalTex: { value: flatLayers() as THREE.DataArrayTexture },
+  dnTexOn: { value: 0 },
+};
+
+/** Bật / tắt ảnh bề mặt (đổi giá trị uniform, không biên dịch lại shader). */
+export function setSurfaceTextures(on: boolean) { surfU.dnTexOn.value = on ? 1 : 0; }
+
+let surfLoad: Promise<void> | null = null;
+/**
+ * Tải 2 ảnh dải dọc (mỗi lớp một ô vuông) thành ảnh mảng có mipmap. `size` = cạnh một ô sau khi thu nhỏ
+ * (card tích hợp: 512 cho nhẹ bộ nhớ). Gọi lại thì dùng lần tải đầu. Lỗi chỉ ghi log: bề mặt giữ như mức Trung bình.
+ */
+export function loadSurfaceTextures(baseUrl: string, size: number): Promise<void> {
+  surfLoad ??= Promise.all(['surf_detail.jpg', 'surf_normal.jpg'].map(async (f) => {
+    const img = new Image();
+    img.src = baseUrl + f;
+    await img.decode();
+    const n = Math.round(img.height / img.width);
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size * n;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0, size, size * n);
+    const data = new Uint8Array(ctx.getImageData(0, 0, size, size * n).data.buffer);
+    const t = new THREE.DataArrayTexture(data, size, size, n);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  })).then(([detail, normal]) => {
+    surfU.dnDetail.value = detail;
+    surfU.dnNormalTex.value = normal;
+  }).catch((e) => { console.warn('Không tải được ảnh bề mặt', e); });
+  return surfLoad;
+}
+
+/**
+ * Vật liệu nhận lớp ảnh nào: −1 không nhận (có ảnh riêng, kính, đèn, vải, trong suốt, sơn bóng, khối phẳng màu
+ * như tán cây), −2 tự chọn theo màu và hướng mặt (khối nhà / đường của map), số ≥ 0 = lớp cố định.
+ */
+function surfaceLayerOf(mat: THREE.Material): number {
+  const m = mat as THREE.MeshStandardMaterial;
+  if (m.userData.surface !== undefined) return m.userData.surface as number;
+  if (m.name === 'metal') return SURFACE_LAYERS.indexOf('metal');
+  if (m.map || m.transparent || m.flatShading || /glass|lamp|cloth|sign|menu|decal/i.test(m.name)) return -1;
+  if ((m.userData.metalness ?? 0) > 0 || (m.userData.roughness ?? 1) < 0.4) return -1;
+  return -2;
+}
+
 /**
  * Thêm vết bẩn, loang màu, vệt nước chảy trên tường, hạt nhám mặt đường và độ gồ ghề (bump)
  * — tính bằng nhiễu theo tọa độ thế giới nên không cần UV hay ảnh, các khối cạnh nhau liền mạch.
+ * Mức Cao / Cực cao thêm ảnh bề mặt thật (vữa, bê tông, nhựa đường, gạch lát, gỗ, kim loại): vân, độ nhám,
+ * che khuất và pháp tuyến từ ảnh, màu vẫn là màu gốc của map.
  */
 export function addSurfaceDetail(mat: THREE.Material, strength = 1, bump = 1) {
   const std = mat instanceof THREE.MeshStandardMaterial;
   if ((mat as any).userData.surfaceDetail || !(std || mat instanceof THREE.MeshLambertMaterial)) return;
   mat.userData.surfaceDetail = true;
+  const layer = surfaceLayerOf(mat);
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.dnStrength = { value: strength };
     sh.uniforms.dnBump = { value: bump };
+    Object.assign(sh.uniforms, surfU);
+    sh.defines = { ...sh.defines, DN_LAYER: layer };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 varying vec3 vDnPos;
@@ -238,9 +483,50 @@ varying vec3 vDnNrm;`)
 varying vec3 vDnPos;
 varying vec3 vDnNrm;
 uniform float dnStrength, dnBump;
+uniform highp sampler2DArray dnDetail, dnNormalTex;
+uniform float dnTexOn;
+const float DN_TILE[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.tile)};
+const float DN_CONTRAST[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.contrast)};
+const float DN_NSTR[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.normal)};
+const float DN_ROUGH[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.rough)};
 float dnBig;
+float dnUse = 0.0;
+int dnLayer = 0;
+vec3 dnT, dnB;
+vec4 dnDt = vec4(0.5, 0.5, 1.0, 1.0);
+vec3 dnTn = vec3(0.0, 0.0, 1.0);
 ${NOISE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+#if DN_LAYER != -1
+        if (dnTexOn > 0.5) {
+          // Chiếu ảnh lên mặt hướng chính của khối; v = −y để ảnh đứng đúng chiều trên tường
+          vec3 an = abs(vDnNrm);
+          vec2 uv;
+          if (an.y >= an.x && an.y >= an.z) { uv = vDnPos.xz; dnT = vec3(1.0, 0.0, 0.0); dnB = vec3(0.0, 0.0, 1.0); }
+          else if (an.x >= an.z) { uv = vDnPos.zy; dnT = vec3(0.0, 0.0, 1.0); dnB = vec3(0.0, 1.0, 0.0); }
+          else { uv = vDnPos.xy; dnT = vec3(1.0, 0.0, 0.0); dnB = vec3(0.0, 1.0, 0.0); }
+  #if DN_LAYER == -2
+          // Tự chọn lớp theo màu đỉnh (tuyến tính) và hướng mặt:
+          // mặt ngang tối = nhựa đường, mặt ngang sáng sát đất = gạch lát, mái = bê tông;
+          // tường nâu sẫm = gỗ, tường xám trung tính = bê tông, còn lại (tường sơn) = vữa
+          vec3 c = diffuseColor.rgb;
+          float L = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+          float sat = (mx - mn) / max(mx, 1e-4);
+          if (vDnNrm.y > 0.7) dnLayer = L < 0.36 ? 2 : (vDnPos.y < 1.2 ? 3 : 1);
+          else if (sat > 0.3 && L < 0.3 && c.r > c.b) dnLayer = 4;
+          else if (sat < 0.08) dnLayer = 1;
+          else dnLayer = 0;
+  #else
+          dnLayer = DN_LAYER;
+  #endif
+          vec3 uvw = vec3(uv.x / DN_TILE[dnLayer], -uv.y / DN_TILE[dnLayer], float(dnLayer));
+          dnDt = texture(dnDetail, uvw);
+          dnTn = texture(dnNormalTex, uvw).xyz * 2.0 - 1.0;
+          dnUse = 1.0;
+          diffuseColor.rgb *= mix(1.0, dnDt.r * 2.0, DN_CONTRAST[dnLayer]) * mix(1.0, dnDt.b, 0.7);
+        }
+#endif
         {
           vec3 p = vDnPos;
           float up = abs(vDnNrm.y);
@@ -253,14 +539,20 @@ ${NOISE_GLSL}`)
           // Mặt ngang (đường, mái): hạt nhám nhỏ + mảng vá
           float grain = dnNoise(p * 9.0) * 0.6 + dnNoise(p * 23.0) * 0.4;
           float dnPatch = smoothstep(0.62, 0.66, dnNoise(p * 0.22 + 7.0));
-          g *= mix(1.0, mix(0.88, 1.06, grain) * mix(1.0, 0.88, dnPatch), up);
+          // (có ảnh bề mặt thì hạt nhám theo nhiễu nhẹ đi: ảnh đã có vân thật)
+          g *= mix(1.0, mix(mix(0.88, 1.06, grain), 1.0, 0.7 * dnUse) * mix(1.0, 0.88, dnPatch), up);
           diffuseColor.rgb *= mix(1.0, g, dnStrength);
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           // Bump theo nhiễu: tường vữa sần, mặt đường nhám. Mờ dần ở xa để không nhấp nháy.
           float fade = smoothstep(28.0, 4.0, length(vViewPosition)) * dnBump;
-          if (fade > 0.001) {
+          if (dnUse > 0.0) {
+            // Pháp tuyến từ ảnh: T, B là hướng thế giới của u, v trên mặt chiếu (−v ↔ ảnh lật dọc)
+            vec3 wn = normalize(vDnNrm + (dnT * dnTn.x + dnB * dnTn.y) * DN_NSTR[dnLayer]);
+            vec3 vn = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
+            if (gl_FrontFacing) normal = vn;
+          } else if (fade > 0.001) {
             vec3 p = vDnPos;
             float h = dnNoise(p * 7.0) * 0.55 + dnNoise(p * 21.0) * 0.3 + dnNoise(p * 55.0) * 0.15;
             vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -275,10 +567,11 @@ ${NOISE_GLSL}`)
         }`);
     if (std) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, dnDt.g, dnUse * DN_ROUGH[dnLayer]);
         roughnessFactor = clamp(roughnessFactor * mix(0.8, 1.1, dnBig), 0.04, 1.0);`);
     }
   };
-  mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}`;
+  mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}_${layer}`;
   mat.needsUpdate = true;
 }
 
@@ -323,6 +616,85 @@ export function detailStatic(root: THREE.Object3D) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mt of mats) addSurfaceDetail(mt);
   });
+}
+
+// ───────────────────────── Sương mù không khí ─────────────────────────
+
+/**
+ * Sương mù không khí (mức Cao / Cực cao): dày theo khoảng cách, loãng dần theo độ cao (mái nhà, đồi xa nhạt hơn
+ * chân phố), sáng và ấm lên khi nhìn về phía mặt trời. Không có trong 30 m đầu để địch ở tầm bắn luôn rõ.
+ * Bật bằng `fog.near < 0` (thay chunk sương của three một lần, đổi mức đồ họa chỉ đổi số → không biên dịch lại);
+ * `fog.near ≥ 0` giữ sương thẳng như mức Trung bình.
+ */
+export const ATMOSPHERE = {
+  /** Mét đầu tiên không có sương. */
+  start: 30,
+  /** Tầm nhìn (m): sương dày 63% sau chừng này mét ở mặt đất. */
+  visibility: 380,
+  /** Độ loãng theo độ cao (1/m): lên 17 m sương còn một nửa. */
+  heightFalloff: 0.04,
+  /** Màu sương phía mặt trời (cộng vào màu sương thường) và độ tập trung của quầng. */
+  sunColor: [1.0, 0.86, 0.62],
+  sunPower: 6,
+  sunAmount: 0.55,
+};
+
+let atmosphereInstalled = false;
+/** Thay chunk sương của three (gọi trước khi biên dịch vật liệu nào). `sunDir`: hướng tới mặt trời. */
+export function installAtmosphere(sunDir: THREE.Vector3) {
+  if (atmosphereInstalled) return;
+  atmosphereInstalled = true;
+  const d = sunDir.clone().normalize(), A = ATMOSPHERE;
+  const v3 = (a: number[]) => `vec3(${a.map((x) => x.toFixed(4)).join(', ')})`;
+  THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
+  varying float vFogDepth;
+  varying vec3 vFogWorld;
+#endif`;
+  THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  // Vị trí thế giới từ vị trí trong không gian camera (phép quay của viewMatrix trực chuẩn)
+  vFogWorld = cameraPosition + transpose(mat3(viewMatrix)) * mvPosition.xyz;
+#endif`;
+  THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying vec3 vFogWorld;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif`;
+  THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+  #else
+    if ( fogNear < 0.0 ) {
+      // Sương không khí: mật độ k·e^(−b·y), tích phân dọc tia từ camera tới điểm
+      vec3 fogRay = vFogWorld - cameraPosition;
+      float fogDist = length( fogRay );
+      float fogB = ${A.heightFalloff.toFixed(4)};
+      float fogDy = fogRay.y * fogB;
+      float fogH = abs( fogDy ) > 1e-3 ? ( 1.0 - exp( - fogDy ) ) / fogDy : 1.0;
+      float fogOptical = max( fogDist + fogNear, 0.0 ) / fogFar * exp( - fogB * max( cameraPosition.y, 0.0 ) ) * fogH;
+      float fogFactor = 1.0 - exp( - fogOptical );
+      float fogSun = pow( max( dot( fogRay / max( fogDist, 1e-4 ), ${v3([d.x, d.y, d.z])} ), 0.0 ), ${A.sunPower.toFixed(1)} );
+      vec3 fogCol = mix( fogColor, ${v3(A.sunColor)} * 1.15, fogSun * ${A.sunAmount.toFixed(3)} );
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogCol, fogFactor );
+    } else {
+      float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+    }
+  #endif
+#endif`;
+}
+
+/** Sương theo mức đồ họa: Cao / Cực cao = sương không khí; còn lại sương thẳng `near`..`far` như cũ. */
+export function setAtmosphere(fog: THREE.Fog, on: boolean, near: number, far: number) {
+  fog.near = on ? -ATMOSPHERE.start : near;
+  fog.far = on ? ATMOSPHERE.visibility : far;
 }
 
 // ───────────────────────── Bầu trời ─────────────────────────

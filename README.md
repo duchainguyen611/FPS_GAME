@@ -1,39 +1,58 @@
-# Điểm Nóng — FPS 5v5 trên web
+# Điểm Nóng — FPS chiến thuật 5v5 trên web
 
-Game FPS chiến thuật 5v5 chạy trên trình duyệt (Three.js + TypeScript). Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
+Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt bom / Gỡ bom**, trên ba bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn**. Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
 
-**Bản hiện tại: giai đoạn 5 (hoàn thiện)** — khu phố Việt Nam chi tiết, hiệu ứng theo vật liệu, giọng báo và tiếng phố, bảng cài đặt, thống kê cuối trận, sẵn sàng xuất bản lên web. Từ giai đoạn 4: AI chiến thuật: bot chia vai trò, tập kết rồi ập vào khu cùng lúc, ném khói / chớp / lửa đúng chỗ, đổi mạng, giả vờ gỡ bom, báo tin qua bộ đàm. Nền là luật đặt bom, kinh tế, 8 súng + 4 lựu đạn trên bản đồ Phố Chợ.
+Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
-## Chạy
+- **Chơi ngay:** `https://duchainguyen611.github.io/FPS_GAME/play/`
+- **Cài launcher (chơi offline):** `https://duchainguyen611.github.io/FPS_GAME/app/`
 
-```bash
-npm install
-npm run dev      # mở http://localhost:5173 (trang tải về) · /play/ (game)
-npm test         # kiểm thử luật trận, bom, kinh tế, sát thương, bản đồ, đường ném lựu
-npm run build    # đóng gói vào dist/ (≈190 KB sau nén)
-npm run preview  # chạy thử bản đóng gói
-```
+## Lối chơi
 
-## Trang tải về + launcher
+- **Hai phe:** Tấn công (màu cam, nhân vật là băng trộm) và Phòng thủ (màu xanh, nhân vật là cảnh sát). Mỗi phe có 5 nhân vật với ngoại hình riêng, dùng mô hình 3D (.glb) có hoạt ảnh.
+- **Luật vòng:** Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đặt bom mất 3 giây, gỡ mất 10 giây (5 giây nếu có bộ gỡ). Mỗi người có 1 mạng mỗi vòng. Đội thắng 7 vòng trước thì thắng trận, và hai đội đổi phe sau vòng 6.
+- **Kinh tế:** bắt đầu với 800, tối đa 16.000. Thắng vòng được 3.250 hoặc 3.500. Thua được 1.400, cộng thêm 500 cho mỗi vòng thua liên tiếp (tối đa 3.400). Hạ địch được thưởng theo loại súng. Đặt hoặc gỡ bom được +300.
+- **Vũ khí:** 36 loại gồm súng trường, tiểu liên, súng săn, súng máy, bắn tỉa, súng lục, dao và bom. Mỗi súng có tên riêng (Cọp Vằn, Gấu Ngựa, Diều Hâu, Chào Mào…), mẫu giật cố định và sức xuyên riêng. Có 4 loại lựu: nổ, khói, chớp, cháy. Ngoài ra có giáp, mũ giáp và bộ gỡ bom.
+- **Cảm giác bắn kiểu CS:** đứng yên hoặc ngồi bắn chuẩn hơn chạy. Sát thương theo vùng trúng (đầu ×4). Đạn xuyên được vật mỏng như ván gỗ hay thùng. Có dấu trúng, biểu tượng trúng đầu và chỉ báo hướng bị bắn.
+- **Bắn trúng đồng đội** (tùy chọn): gây nửa sát thương, và hạ đồng đội bị trừ 300.
 
-Khi đẩy code lên nhánh `main`, GitHub Pages (`https://duchainguyen611.github.io/FPS_GAME/`) có:
+### Bản đồ
 
-- `/`: trang giới thiệu, nút **Cài launcher bằng Chrome** mở `/app/` để cài launcher (không còn nút tải file .exe), và nút chơi ngay trên trình duyệt.
-- `/play/`: game chạy thẳng trên trình duyệt (luôn bản mới nhất).
-- `/app/`: launcher cài được bằng Chrome / Edge (PWA): nút CÀI ĐẶT / CẬP NHẬT / CHƠI, game tải về bộ nhớ của ứng dụng (chỉ file đã đổi, có kiểm tra mã băm) và chạy từ đó qua service worker [public/app/sw.js](public/app/sw.js), nên chỉ lên bản mới khi người chơi bấm CẬP NHẬT và chơi được khi mất mạng. Không có file .exe nên Windows không chặn.
-- `/manifest.json`: danh sách file + mã băm của bản game. Launcher đọc file này mỗi lần mở; có bản game mới thì hiện nút **CẬP NHẬT**, người chơi bấm mới tải (chỉ những file đã đổi). Game chạy từ bản trên máy, mất mạng vẫn chơi được.
+| Bản đồ | Đặc điểm |
+| --- | --- |
+| **Huế** | Biển hiệu và biển tên "kiệt" kiểu Huế, công viên có đài phun nước động ở giữa, 2 khu bom |
+| **Hà Nội** | Công trình nổi bật ở xa: Hồ Gươm với Tháp Rùa và cầu Thê Húc, Nhà thờ Lớn, Chùa Một Cột, cầu Long Biên. Có cờ đỏ sao vàng, 2 khu bom |
+| **Sài Gòn** | Bản đồ lớn nhất, có **3 khu bom**. Công trình nổi bật: Landmark 81, Nhà thờ Đức Bà, Bưu điện, Chợ Bến Thành, UBND Thành phố. Có vật chắn tầm nhìn giữa hai khu xuất phát |
 
-Cập nhật game: chỉ cần đẩy lên `main`. Launcher cài bằng bộ cài cũng tự cập nhật: mỗi lần workflow đóng gói launcher chạy ra một bản `1.1.<số lần chạy>` kèm `latest.yml`, launcher đã cài (bằng bộ cài) kiểm tra ngay lúc mở, có bản mới thì tự tải, cài đè rồi mở lại trước khi vào màn hình chính. Launcher (thư mục [launcher/](launcher/)) được workflow [launcher.yml](.github/workflows/launcher.yml) đóng gói trên máy Windows của GitHub mỗi khi thư mục đó thay đổi (hoặc bấm tay trong tab Actions). Đóng gói trên máy: `npm run launcher:build` (ra `release/`).
+Mô hình bản đồ nằm ở `public/assets/map/*.glb`. Dữ liệu chơi của từng bản đồ (khu bom, vùng mua, lưới đi lại, hộp va chạm) nằm ở `src/world/maps/*.json`, sinh từ mô hình bằng `scripts/import-map.mjs`.
 
-## Xuất bản lên web
+### Bot AI
 
-Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối nên đặt ở đâu cũng chạy (kể cả thư mục con).
+- **Vai trò theo tính cách:** mở đường, yểm trợ (mang khói, chớp, lửa), bắn tỉa, đánh lén, linh hoạt.
+- **Phối hợp đội:** tập kết rồi ập vào khu cùng lúc, ném lựu theo bài của từng khu. Bot tính đường bay đúng vật lý của lựu, đọc từ kho điểm ném của mỗi bản đồ (`src/ai/lineups_*.json`). Bot còn biết chiếm lại khu, giả vờ gỡ bom, đổi mạng cho đồng đội, rút lui giữ súng và chạy khỏi bom sắp nổ.
+- **Nhìn, nghe, nhớ:** bot nghe tiếng bước chân, tiếng súng, tiếng gỡ bom; nhớ vị trí địch; ló góc kiểm tra; phản xạ nhanh hơn khi đứng canh với tâm đặt sẵn.
+- **Tự học:** sau mỗi vòng, bot chấm điểm lối đánh vừa dùng (lấy mẫu Thompson, multi-armed bandit). Bot có trí nhớ dài hạn lưu trên máy và trí nhớ riêng trong trận. Đội nào thua 2 vòng liền thì bắt buộc đổi chiến thuật.
+- **Kinh tế đội:** bot mua theo tiền cả đội (mua đủ, mua liều) và nhờ đồng đội giàu mua hộ.
+- **Bộ đàm và ping:** bot báo tin bằng chữ tiếng Việt kèm giọng nói, tự ping vị trí địch và đáp lại ping của bạn.
+- **3 mức độ khó:** Dễ, Thường, Khó. Chơi online luôn dùng bot Khó.
 
-- **GitHub Pages**: đẩy code lên nhánh `main` của một repo GitHub, vào *Settings → Pages → Source: GitHub Actions*. Workflow [.github/workflows/deploy.yml](.github/workflows/deploy.yml) tự chạy kiểm thử, đóng gói và xuất bản.
-- **Netlify / Cloudflare Pages**: nối repo, cấu hình có sẵn trong [netlify.toml](netlify.toml) (lệnh `npm run build`, thư mục `dist`).
-- Hoặc kéo-thả thư mục `dist/` vào Netlify Drop.
+### Chơi online với bạn bè
 
-> Windows: chạy `npm test` từ đường dẫn ổ đĩa viết hoa (`E:\...`), nếu không Vitest báo "failed to find the current suite".
+Một người tạo phòng rồi gửi mã cho bạn bè. Người chơi kết nối trực tiếp với nhau qua WebRTC (PeerJS), không cần máy chủ game riêng. Máy chủ phòng chạy toàn bộ trận và gửi trạng thái 30 lần/giây. Máy khách tự dự đoán chuyển động của mình nên không thấy trễ. Đội nào thiếu người thì bot vào thay. Có chat đội và chat chung.
+
+### Đồ họa
+
+Có 4 mức chất lượng: **Thấp, Trung bình, Cao, Cực cao**.
+
+- **Đường ống vẽ:** cảnh → súng trên tay → bloom → chỉnh màu → nén tông ACES → khử răng cưa. Mức Thấp vẽ thẳng, không có hậu kỳ.
+- **Khử răng cưa theo card:** Trung bình dùng FXAA. Cao dùng MSAA 4× trên card rời và SMAA trên card tích hợp. Cực cao dùng MSAA 8×.
+- **Tự cứu khi gặp sự cố:** khi card vẽ hỏng (màn hình đen), game lần lượt tắt bloom, rồi chuyển sang bộ đệm 8 bit, rồi vẽ thẳng không hậu kỳ. Khi máy yếu vẫn giật dù đã hạ độ phân giải, game chuyển sang khử răng cưa rẻ hơn rồi tắt bloom.
+- **Giới hạn FPS:** 60, 120, 180 hoặc không giới hạn. Nhấn F3 để xem tên card đồ họa và độ phân giải vẽ.
+- **Hiệu ứng:** hiệu ứng trúng đạn theo vật liệu (bụi gạch, mảnh gỗ, tia lửa kim loại), lửa đầu nòng, viền đỏ quanh địch dưới tâm ngắm, bầu trời chiều có mặt trời.
+
+### Âm thanh
+
+Âm thanh 3D có hướng gồm tiếng súng, bước chân, đặt và gỡ bom. Có tiếng phố làm nền, nhạc khi mua đồ, cuối vòng và khi có MVP. Giọng báo tiếng Việt dùng giọng có sẵn trong máy.
 
 ## Điều khiển
 
@@ -41,67 +60,79 @@ Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối n�
 | --- | --- |
 | WASD · Space · Ctrl/C · Shift | Di chuyển · nhảy · ngồi · đi chậm không tiếng |
 | Chuột trái | Bắn / ném lựu xa / đặt bom (khi cầm bom) |
-| Chuột phải | Ống ngắm (Diều Hâu) · bật bắn loạt (Ong Vò Vẽ) · ném lựu gần (cả hai nút: ném vừa) |
+| Chuột phải | Ống ngắm · bắn loạt (súng có chế độ này) · ném lựu gần (bấm cả hai nút để ném vừa) |
 | 1 2 3 4 5 | Súng chính, súng lục, dao, lựu (bấm lại để đổi loại), bom |
-| Q · R · G | Đổi nhanh · nạp đạn · vứt vũ khí |
-| E (giữ) | Đặt bom trong khu A/B, gỡ bom, nhặt súng |
-| B | Menu mua đồ (ở khu xuất phát, trong 15 giây đầu + 20 giây sau khi vào vòng) |
-| Tab · Esc | Bảng điểm (có tiền của đồng đội) · tạm dừng |
+| Q · R · G | Đổi nhanh · nạp đạn (hết băng thì tự nạp) · vứt vũ khí |
+| E (giữ) | Đặt bom trong khu, gỡ bom, nhặt súng |
+| B | Menu mua đồ (R mua lại như vòng trước, F1 mua đủ bộ) |
+| Z / X | Ping: báo địch (đỏ) hoặc đánh dấu chỗ cần chú ý (vàng) |
+| M (giữ) | Bản đồ lớn. Click để báo địch hoặc gọi đồng đội tới, ping vào khu bom thì cả đội đánh khu đó |
+| Tab · Esc · F3 | Bảng điểm (có tiền của đồng đội) · tạm dừng · thông tin card đồ họa |
 
-## Đã có
+## Cài đặt trong game
 
-### Giai đoạn 5 — Hoàn thiện
+Cài đặt mở được ở màn hình chính và khi tạm dừng, và được lưu tự động.
 
-- **Khu phố Việt Nam**: cửa cuốn và quán mở hàng ở tầng trệt, biển hiệu tự phát sáng nhẹ, cục nóng điều hòa, đèn đường vàng có quầng sáng, chậu cây, thùng xốp, xe máy đỗ dọc tường (có va chạm, chắn đạn một phần), dây điện; bầu trời chiều chuyển màu, mặt trời và dãy nhà cao tầng phía xa.
-- **Ánh sáng nướng sẵn**: bóng tiếp đất (ambient occlusion) vẽ sẵn vào mặt đường sát chân tường và dưới đạo cụ; tường tối dần xuống chân. Chỉnh tông màu ACES.
-- **Hiệu ứng theo vật liệu**: trúng tường bung bụi gạch, trúng gỗ văng mảnh, trúng xe tóe tia lửa kim loại; hạt trúng người theo màu đội (tắt được).
-- **Hoạt ảnh nhân vật**: nhảy co chân, giật súng khi bắn, nạp đạn, vung tay ném lựu, cúi người khi đặt/gỡ bom, vung dao, ngã khi chết.
-- **Âm thanh**: giọng báo tiếng Việt (Bom đã đặt, Đội Xanh thắng, Đổi phe, Chiến thắng…) bằng giọng có sẵn trong máy — máy không có giọng tiếng Việt thì kêu chuông báo; tiếng phố làm nền (xe cộ ù ù, còi xe máy, chim sẻ) có hướng 3D.
-- **Cài đặt** (màn hình chính và khi tạm dừng): độ nhạy, góc nhìn FOV, màu và cỡ tâm ngắm (xem trước ngay), chất lượng, hạt trúng người, bộ đếm FPS, âm lượng, giọng báo, tiếng phố. Lưu tự động.
-- **Cuối trận**: lịch sử từng vòng (ai thắng, thắng kiểu gì, vạch đổi phe), bảng hạ / chết / hỗ trợ / sát thương mỗi vòng / % hạ bằng phát vào đầu / số lần MVP, ngôi sao cho người xuất sắc nhất. Mỗi vòng có MVP hiện trên màn hình.
-- **Phát hành**: màn hình chờ khi tải, biểu tượng trang, báo lỗi rõ ràng nếu trình duyệt không có WebGL 2, cảnh báo trên máy cảm ứng; cấu hình GitHub Pages và Netlify.
-- **Cân bằng phe**: Phòng thủ canh đúng các lối địch đi vào (không còn quay lưng), đứng canh thì đứng yên bắn chuẩn; thấy địch dồn trên đường dẫn vào khu (42 m) là xoay quân; bị ập đông thì lùi về chờ đồng đội rồi cùng chiếm lại. Mô phỏng AI 4 đấu 4: phe Tấn công thắng khoảng 65–70% số vòng (trước là ~80%) — vẫn hơi lệch, dao động lớn giữa các trận.
-- **Hiệu năng**: khoảng 80 lệnh vẽ và 24 nghìn tam giác mỗi khung hình (giới hạn thiết kế 300 / 150 nghìn); va chạm lựu dùng lưới chia ô.
+- **Điều khiển:** độ nhạy chuột, góc nhìn (FOV).
+- **Tâm ngắm:** màu, cỡ, độ dày, khoảng hở, kiểu chữ thập hoặc chấm, chấm giữa, viền, nở khi chạy hoặc bắn.
+- **Tay súng:** vị trí ngang, khoảng cách, độ lắc khi chạy.
+- **Hình ảnh:** chất lượng, hạt khi trúng người, bộ đếm FPS, giới hạn FPS.
+- **Âm thanh:** âm lượng, giọng báo, nhạc, tiếng phố.
+- **Luật chơi:** bắn trúng đồng đội.
 
-### Giai đoạn 4 — AI chiến thuật
+## Chạy và phát triển
 
-- **Vai trò**: mỗi vòng, đội chia vai theo tính cách bot — *mở đường* (liều nhất, xông vào đầu tiên), *yểm trợ* (mang khói/chớp/lửa), *bắn tỉa* (tay ngắm tốt nhất, phòng thủ thì giữ khu B đánh xa), *đánh lén* (phe Tấn công, đôi khi: đi đường còn lại, bước chậm không tiếng), *linh hoạt*. Xem vai trò đồng đội ở bảng điểm (Tab).
-- **Ập vào khu cùng lúc**: phe Tấn công đi chung một đường, dừng ở điểm tập kết ngay trước khu; đủ người (hoặc chờ quá lâu) thì ném lựu theo bài của khu (khói chặn lối Phòng thủ tiếp viện, khói góc, lửa đốt góc trong, chớp trên đầu khu), chờ chớp nổ rồi người mở đường xông vào, người mang bom theo sau.
-- **Ném lựu thật**: bot tính đường bay bằng đúng vật lý của lựu (nảy tường, lăn), nên khói rơi đúng chỗ — bot Khó lệch dưới 2 m, bot Dễ lệch nhiều và hiếm khi ném. Ngoài bài ập khu, bot còn: chớp trước khi ló vào góc địch vừa khuất, ném lựu nổ vào chỗ đồng đội vừa báo, Phòng thủ ném lửa/lựu chặn lối khi địch áp sát khu, chớp và khói lên bom khi chiếm lại, Tấn công ném lửa vào bom khi nghe tiếng gỡ. Đồng đội ném chớp thì bot quay mặt đi.
-- **Chiếm lại khu**: Phòng thủ gom về một điểm cách bom ~14 m, đủ người mới cùng vào; người gỡ bom có thể **giả vờ gỡ** rồi bỏ để dụ địch ló ra.
-- **Hành vi người thật**: đứng canh với tâm đặt sẵn thì phản xạ nhanh và chuẩn hơn hẳn (chạy vào góc bị canh là thua); ló góc ra vào khi nghe động; nạp đạn thì lùi khỏi tầm địch; máu thấp thì nấp chờ thay vì đuổi; đồng đội ngã thì 1–2 người gần nhất lao tới **đổi mạng**; còn 1 chọi 3 lúc sắp hết giờ thì **rút giữ súng**; hơn người thì dồn lên sớm.
-- **Xoay quân theo tin**: nghe tiếng súng hoặc tiếng khói bung ở một khu thì người giữ giữa sang hỗ trợ; thấy từ 2 địch dồn về một khu thì xoay thêm người.
-- **Bộ đàm**: đồng đội báo "Địch ở Hẻm!", "Vào B! Vào B!", "Ném khói lối Phòng thủ sang A!", "Đang gỡ bom, yểm trợ!"… ở góc trái màn hình, kèm **giọng tiếng Anh** (Web Speech, mỗi đồng đội một giọng riêng; tắt cùng mục "giọng báo" trong Cài đặt). Bot thấy địch thì tự ping vị trí đó (dấu đỏ).
-- **Ping (Z hoặc X)**: đánh dấu chỗ đang nhìn — có địch gần tâm ngắm thì ping đỏ "Enemy spotted, …!" (bot đồng đội biết vị trí địch đó), không thì ping vàng "Watch …!". Dấu hiện trên màn hình (kèm khoảng cách) và trên radar 4 giây; đồng đội AI hay đáp lại "Copy that!", "On my way!".
-- **Mua đồ kiểu đổi thoải mái**: trong thời gian mua, đổi sang súng khác thì súng vừa mua được hoàn tiền, click lại món vừa mua để bán; chuột phải vào súng để nhờ đồng đội giàu nhất (đủ tiền) mua giúp.
-- **Bản đồ**: thêm bảng quảng cáo gỗ giữa Vườn hoa để chặn tầm nhìn thẳng giữa hai chỗ xuất phát; điểm tập kết ở Hẻm dời sát cửa B.
+```bash
+npm install
+npm run dev          # http://localhost:5173 (trang giới thiệu) · /play/ (game) · /app/ (launcher)
+npm test             # kiểm thử Vitest: luật trận, bom, kinh tế, sát thương, bản đồ, đường ném lựu, AI
+npm run build        # kiểm kiểu, đóng gói vào dist/, tạo manifest.json
+npm run preview      # chạy thử bản đóng gói
+npm run sim          # mô phỏng trận bot đấu bot trên trình duyệt (Playwright)
+npm run gen:lineups  # sinh lại kho điểm ném lựu cho bot
+```
 
-### Giai đoạn 3
+> Windows: chạy `npm test` từ đường dẫn có ký tự ổ đĩa viết hoa (`D:\...`), nếu không Vitest báo "failed to find the current suite".
 
-- **Luật đặt bom**: bom giao ngẫu nhiên cho 1 người phe Tấn công; đặt 3 giây, nổ sau 40 giây; gỡ 10 giây (5 giây với bộ gỡ bom). Người mang chết thì bom rơi, đồng đội nhặt lại được. Đồng hồ đổi thành biểu tượng bom nhấp nháy, tiếng bíp nhanh dần.
-- **Kinh tế** đúng bảng thiết kế: bắt đầu 800, tối đa 16.000, thắng 3.250/3.500, thua 1.400 +500 mỗi vòng thua liên tiếp (tối đa 3.400), đặt bom mà thua +800, thưởng hạ địch theo súng, đặt/gỡ bom +300. Đổi phe thì tiền và súng về lại từ đầu. Người sống sót giữ súng, giáp, lựu.
-- **Mua đồ**: lưới theo nhóm, món không đủ tiền mờ đi, nút "mua lại như vòng trước". Menu dùng con trỏ ảo nên không phải thoát khóa chuột.
-- **8 súng**: Đại Bàng, Kim Ưng, Chim Sẻ, Búa Tạ (9 viên chì, nạp từng viên), Diều Hâu (2 nấc ống ngắm, kéo khóa nòng), Ong Vò Vẽ (bắn loạt 3 viên), Sơn Ca (giảm thanh), Hổ Mang. Cộng giáp, giáp + mũ, bộ gỡ bom.
-- **4 lựu**: nổ (sát thương vùng, bị tường chắn), khói (18 giây, bot không nhìn xuyên được, dập lửa), chớp (lóa theo hướng nhìn và khoảng cách), cháy (vùng lửa 7 giây, bot tránh bước vào). Lựu bay có trọng lực và nảy khi va chạm.
-- **Nhặt / vứt súng**: người chết rơi súng tốt nhất; đi qua là tự nhặt nếu ô trống, E để đổi súng, G để vứt.
-- **Xuyên vật mỏng**: ván gỗ (hẻm B, lối vào A, lối Phòng thủ sang B…) cho đạn xuyên với sát thương giảm; góc sạp hàng và góc thùng xuyên được với súng mạnh; tường, xe, bồn hoa chặn hẳn.
-- **Bot**: mua đồ theo tiền cả đội (mua hết / tiết kiệm / mua liều khi thua liên tiếp hoặc sắp thua trận), 1 bot tay ngắm tốt nhất cầm Diều Hâu; người mang bom đi đặt khi khu yên; nhặt bom rơi; dồn vào khu khi sắp hết giờ; sau khi đặt thì đứng canh, nghe tiếng gỡ bom thì lao ra; phe Phòng thủ dồn về gỡ, không kịp thì rút để giữ súng; nhặt súng tốt hơn nằm gần.
-- Từ giai đoạn 1–2: di chuyển và cảm giác bắn kiểu CS, bot nhìn / nghe / nhớ / tìm đường, tầng đội theo hướng đi của người chơi, HUD, radar, âm thanh 3D, 3 mức chất lượng.
+## Phát hành
 
-## Cấu trúc
+Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối nên đặt ở đâu cũng chạy được.
+
+- **GitHub Pages:** đẩy code lên nhánh `main`. Workflow [deploy.yml](.github/workflows/deploy.yml) chạy kiểm thử, đóng gói và xuất bản.
+  - `/`: trang giới thiệu, có nút cài launcher và nút chơi ngay.
+  - `/play/`: game chạy thẳng trên trình duyệt, luôn là bản mới nhất.
+  - `/app/`: launcher cài bằng Chrome hoặc Edge (PWA), có nút CÀI ĐẶT, CẬP NHẬT và CHƠI. Game được tải về bộ nhớ của ứng dụng (chỉ những file đã đổi, có kiểm tra mã băm) và chạy qua service worker [public/app/sw.js](public/app/sw.js), nên chơi được khi mất mạng.
+  - `/manifest.json`: danh sách file kèm mã băm, để launcher biết có bản mới.
+- **Launcher Electron** (thư mục [launcher/](launcher/)): workflow [launcher.yml](.github/workflows/launcher.yml) đóng gói trên máy Windows của GitHub. Launcher tự cập nhật qua `latest.yml` và chạy game bằng card đồ họa mạnh nhất. Muốn đóng gói trên máy thì chạy `npm run launcher:build` (ra thư mục `release/`).
+- **Netlify / Cloudflare Pages:** cấu hình có sẵn trong [netlify.toml](netlify.toml).
+
+## Cấu trúc mã nguồn
 
 | Thư mục / file | Nội dung |
 | --- | --- |
-| `src/world` | Dữ liệu bản đồ (khu bom, điểm đặt bom, vùng mua đồ), dựng mô hình, va chạm AABB + đường đạn xuyên, lưới đường đi |
-| `src/game/weapons.ts` | Bảng thông số súng, lựu, bom (giá, phe, sức xuyên, ống ngắm…) |
-| `src/game/economy.ts` | Tiền thưởng/thua, quy tắc mua đồ |
-| `src/game/match.ts` | Luật vòng, bom, đổi phe, chuỗi thua |
-| `src/game/grenades.ts`, `items.ts` | Lựu đạn, khói, lửa; súng nằm dưới đất |
-| `src/game/game.ts` | Vòng lặp game, điều khiển, bắn, bom, mua đồ |
-| `src/ai` | Bot (tầng cá nhân: nhìn, nghe, ngắm, ném lựu, ló góc), TeamBrain (vai trò, tập kết, bài lựu, chiếm lại khu, đổi mạng, mua đồ), `utility.ts` (tính đường ném lựu), bảng độ khó |
-| `src/ui` | HUD, menu mua đồ |
-| `tests` | Vitest: luật trận + bom, kinh tế + mua đồ, sát thương + xuyên, bản đồ, đường ném lựu |
+| `src/main.ts` | Khởi động, màn hình chính, cài đặt, chọn bản đồ, nối chơi online |
+| `src/game/game.ts` | Vòng lặp game: điều khiển, bắn, bom, mua đồ, vẽ |
+| `src/game/weapons.ts`, `damage.ts` | Bảng thông số vũ khí, cách tính sát thương |
+| `src/game/match.ts`, `economy.ts` | Luật vòng, đổi phe, tiền thưởng |
+| `src/game/grenades.ts`, `grenadePhysics.ts`, `items.ts` | Lựu đạn, khói, lửa, súng nằm dưới đất |
+| `src/game/graphics.ts` | Hậu kỳ (bloom, chỉnh màu, khử răng cưa), các mức chất lượng, bầu trời |
+| `src/game/glbCharacter.ts`, `characterModel.ts`, `appearance.ts` | Nhân vật 3D, hoạt ảnh, ngoại hình |
+| `src/game/viewmodel.ts` | Tay và súng ở góc nhìn thứ nhất |
+| `src/game/effects.ts`, `meshes.ts`, `assets.ts` | Hiệu ứng, mô hình phụ, tải tài nguyên .glb |
+| `src/world/` | Dữ liệu bản đồ, dựng cảnh, va chạm, đường đạn xuyên, lưới đường đi, công trình nổi bật |
+| `src/ai/` | Bot cá nhân (`bot.ts`), não đội (`teamBrain.ts`), cảm nhận, chiến thuật, tự học, bộ đàm, kho điểm ném lựu |
+| `src/net/` | Chơi online: phòng, gửi phím, đồng bộ trận |
+| `src/ui/` | HUD, menu mua đồ, ping, chat |
+| `src/audio/` | Âm thanh 3D, giọng báo |
+| `src/app/`, `src/site/` | Launcher PWA và trang giới thiệu |
+| `public/assets/` | Mô hình .glb của bản đồ, nhân vật, súng và tay góc nhìn thứ nhất |
+| `scripts/` | Nhập bản đồ, sinh kho điểm ném, tạo manifest, mô phỏng trận |
+| `tests/` | Kiểm thử Vitest |
 
 ## Để sau
 
-Theo thiết kế: chơi mạng, thêm bản đồ, chế độ đấu tử thần, điện thoại, tài khoản / xếp hạng.
+Chế độ đấu tử thần, hỗ trợ điện thoại, tài khoản và xếp hạng.
+
+---
+
+Made by **Nguyen Duc Hai**
