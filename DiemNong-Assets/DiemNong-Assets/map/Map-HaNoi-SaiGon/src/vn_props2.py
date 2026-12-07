@@ -17,7 +17,9 @@ def flag(x, y, z, yaw, size=1.0):
     F = M @ mat4((0, 0.55*size, 1.5*size)) @ m.ry(90)       # flag plane hangs below the pole tip, along the pole
     w, h = 1.2*size, 0.8*size
     vis.box((0, -h/2, w/2 - 0.05), (0.02, h, w), RED, M=F, mat='cloth')
-    vis.prism([(zz*0.32*size, yy*0.32*size) for zz, yy in star()], -0.016, 0.016, YEL, M=F @ mat4((0, -h/2, w/2 - 0.05)), mat='env')
+    # yellow five-point star in the middle, radius = 1/5 of the flag length; same 'cloth' material as the red field
+    # (the game pulls 'cloth' toward the camera, so a star in another material would hide behind it)
+    vis.prism([(zz*w*0.4, yy*w*0.4) for zz, yy in star(0.5, 0.191)], -0.022, 0.022, YEL, M=F @ mat4((0, -h/2, w/2 - 0.05)), mat='cloth')
 
 def bird_cage(x, y, z):
     vis = m.vis

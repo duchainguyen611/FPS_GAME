@@ -80,6 +80,17 @@ class Kit {
     g.rotateX(Math.PI / 2);
     this.push(g, col, x, y, z);
   }
+  /** Ngôi sao 5 cánh dựng đứng nhìn về +Z (một đỉnh hướng lên), tâm (x, y, z), bán kính đỉnh r, dày d. */
+  star(x: number, y: number, z: number, r: number, d: number, col: number) {
+    const pts: THREE.Vector2[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.382 : r;
+      pts.push(new THREE.Vector2(Math.cos(a) * rr, Math.sin(a) * rr));
+    }
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: d, bevelEnabled: false });
+    g.translate(0, 0, -d / 2);
+    this.push(g, col, x, y, z);
+  }
   /** Vòm nửa vòng (cầu, cổng): bán kính r, ống dày t, nằm trong mặt phẳng x–y. */
   arch(x: number, y: number, z: number, r: number, t: number, col: number, ry = 0) {
     this.push(new THREE.TorusGeometry(r, t, 5, 14, Math.PI), col, x, y, z, ry);
@@ -110,7 +121,8 @@ const TILE = 0x7a3a2a, DARKWOOD = 0x4a2e22, WATER = 0x6f8f8c, RIVER = 0x8a7c5e, 
 function flag(k: Kit, x: number, y: number, z: number, pole: number, size = 1) {
   k.cyl(x, y, z, 0.12 * size, 0.18 * size, pole, 0xd8d8d8, 6);
   k.box(x + 1.6 * size, y + pole - 2.2 * size, z, 3.0 * size, 2.0 * size, 0.1, RED_FLAG);
-  k.box(x + 1.6 * size, y + pole - 1.45 * size, z + 0.08, 0.7 * size, 0.7 * size, 0.06, STAR);
+  // cờ đỏ sao vàng: sao 5 cánh giữa lá cờ, bán kính = 1/5 chiều dài cờ, dày hơn lá cờ để hiện cả hai mặt
+  k.star(x + 1.6 * size, y + pole - 1.2 * size, z, 0.6 * size, 0.16, STAR);
 }
 
 // ─────────────────────────── Hà Nội ───────────────────────────
