@@ -2494,7 +2494,7 @@ ${this.gpuName()}`;
       this.hud.killBanner(att.roundKills, head);
       this.audio.killSound(att.roundKills, head);
     }
-    this.hud.kill(att && att !== vic ? att : null, vic, def.name, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister);
+    this.hud.kill(att && att !== vic ? att : null, vic, def.id, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister);
     if (vic.isPlayer) {
       this.buyMenu.show(false);
       // Giữ bảng sát thương tới hết vòng (đầu vòng sau mới ẩn)

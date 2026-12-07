@@ -89,7 +89,9 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 .kf.mine { border: 1px solid #d33; }
 .kf .blue { color: #6c9dff; } .kf .orange { color: #ff9a4d; }
 .kf .w { color: #ddd; margin: 0 8px; font-size: 12px; }
-.kf .hs { color: #ff5555; font-size: 12px; margin-right: 6px; }
+.kf .w .wi { height: 18px; width: auto; max-width: 90px; vertical-align: middle; }
+.kf { display: flex; align-items: center; }
+.kf .hs { margin: 0 8px 0 -2px; flex: none; filter: drop-shadow(0 0 1px rgba(0,0,0,0.6)); }
 .kf .as { color: #aaa; margin: 0 2px; }
 
 #vitals { position: absolute; left: 20px; bottom: 18px; display: flex; gap: 24px; font-size: 34px; font-weight: 700; }

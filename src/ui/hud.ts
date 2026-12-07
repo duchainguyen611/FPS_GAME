@@ -13,6 +13,20 @@ const $ = (id: string) => document.getElementById(id)!;
 
 /** HUD bằng HTML đặt chồng lên canvas. */
 /** Màu chấm người trên radar / bản đồ lớn theo phe (không theo đội, vì hai đội đổi phe giữa trận): Tấn công cam, Phòng thủ xanh. */
+/**
+ * Biểu tượng hạ bằng phát vào đầu: đầu người trùm kín, lỗ đạn bên trái, vệt đạn xuyên ra bên phải
+ * kèm tia lửa. Lỗ đạn khoét thủng (mask) nên thấy nền phía sau.
+ */
+const HEADSHOT_SVG = `<svg class="hs" viewBox="0 0 40 30" width="30" height="22" aria-label="Trúng đầu">`
+  + `<defs><mask id="hs-hole"><rect width="40" height="30" fill="#fff"/>`
+  + `<path d="M11.8 13.3 L9.7 13.3 L10.4 15.4 L8.8 13.9 L7.9 15.8 L7.9 13.7 L5.8 14.4 L7.3 12.8 L5.4 11.9 L7.5 11.9 L6.8 9.8 L8.4 11.3 L9.3 9.4 L9.3 11.5 L11.4 10.8 L9.9 12.4Z" fill="#000"/>`
+  + `<circle cx="8.6" cy="12.6" r="1.6" fill="#000"/></mask></defs>`
+  + `<path mask="url(#hs-hole)" fill="#fff" d="M13.5 1.5 C20.5 1.5 23.5 6.5 23.2 13 C23 18.5 20.5 22.5 17.2 24 L17.6 28.5 L9.6 28.5 L10 24 C6.6 22.5 4 18.5 3.8 13 C3.5 6.5 6.5 1.5 13.5 1.5Z"/>`
+  + `<g stroke="#fff" stroke-linecap="round" fill="none">`
+  + `<path d="M23.4 11.6 L33.5 9.4" stroke-width="1.8"/>`
+  + `<path d="M35.2 9 L38.6 8.2 M35 7.6 L37.4 5.4 M35.1 10.4 L37.6 12.4 M34.6 6.6 L34.9 4.6" stroke-width="1.2"/>`
+  + `</g></svg>`;
+
 /** Lớp màu theo phe cho bảng Tab / tỉ số: Tấn công cam, Phòng thủ xanh (lớp CSS .orange / .blue). */
 export const sideClass = (side: Side) => (side === 'attack' ? 'orange' : 'blue');
 const sideDot = (c: Character) => (c.side === 'attack' ? '#ff7a1f' : '#3f7dff');
@@ -297,12 +311,15 @@ export class Hud {
     this.centerTimer = dur;
   }
 
-  kill(killer: Character | null, victim: Character, weapon: string, head: boolean, involvesPlayer: boolean, assister: Character | null = null) {
+  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null) {
     const el = document.createElement('div');
+    // Hình khẩu súng / lựu (nòng quay sang phải, về phía người bị hạ); chưa có hình thì ghi tên
+    const name = WEAPONS[weaponId]?.name ?? weaponId, icon = weaponIconUrl(weaponId);
+    const weapon = icon ? `<img class="wi" src="${icon}" alt="${name}" title="${name}">` : `[${name}]`;
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
     el.innerHTML = (killer ? `<span class="${killer.team}">${killer.name}</span>` : '') +
       (killer && assister ? `<span class="as"> + </span><span class="${assister.team}">${assister.name}</span>` : '') +
-      `<span class="w">[${weapon}]</span>${head ? '<span class="hs">◎</span>' : ''}<span class="${victim.team}">${victim.name}</span>`;
+      `<span class="w">${weapon}</span>${head ? HEADSHOT_SVG : ''}<span class="${victim.team}">${victim.name}</span>`;
     this.killfeed.appendChild(el);
     while (this.killfeed.children.length > 6) this.killfeed.firstElementChild!.remove();
     setTimeout(() => el.remove(), 7000);
