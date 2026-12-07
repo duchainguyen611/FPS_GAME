@@ -109,7 +109,7 @@ export interface RosterEntry { id: number; name: string; team: Team; human: bool
 /** Sự kiện hiển thị máy chủ phòng gửi cho các máy khách (tiếng súng, nổ, hạ gục, bom…). */
 export type NetEvent = { t: string; [k: string]: any };
 /** Lệnh giao diện riêng cho một người (thông báo, tiếng mua đồ, dấu trúng đạn…). */
-export type UiMethod = 'msg' | 'money' | 'hit' | 'hurt' | 'hurtSnd' | 'cash' | 'denied' | 'buySound' | 'ringing' | 'beep' | 'whoosh' | 'pin' | 'scopeClick' | 'vm' | 'radio' | 'buyNote';
+export type UiMethod = 'msg' | 'money' | 'hit' | 'hurt' | 'hurtSnd' | 'cash' | 'denied' | 'buySound' | 'ringing' | 'beep' | 'whoosh' | 'pin' | 'scopeClick' | 'vm' | 'buyNote';
 
 /** Không bấm gì (người chơi online đang mở menu tạm dừng). */
 const IDLE_INPUT: InputSource = { isDown: () => false, wasPressed: () => false, wasClicked: () => false, wasRightClicked: () => false, mouseLeft: false, mouseRight: false, locked: true };
@@ -850,7 +850,6 @@ export class Game implements BotWorld {
         if (a[0] === 'throwBomb') this.viewmodel.throwBomb();
         else if (a[0] === 'knifeSwing') this.viewmodel.knifeSwing(!!a[1]);
         break;
-      case 'radio': this.hud.radio(a[0], a[1]); if (a[2]) this.voice.say(a[2], a[3]); break;
       case 'buyNote': if (this.buyMenu.open) this.buyMenu.note(a[0]); else this.hud.message(`<small>${a[0]}</small>`, 1.6); break;
     }
   }
@@ -1565,7 +1564,33 @@ ${this.gpuName()}`;
       .filter((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost)
       .sort((a, b) => b.money - a.money)[0];
     if (!mate) return fail(`Không ai trong team đủ tiền mua cho bạn <small>${this.itemName(id)} $${pre.cost}</small>`);
-    if (this.buy(p, id, false, mate)) this.ui(p, 'radio', mate.name, radioVi(`Dropped you a ${this.itemName(id)}!`), 'Got you a gun!', mate.id);
+    if (this.buy(p, id, false, mate)) this.giftVoice(mate, p, id);
+  }
+
+  /**
+   * Bộ đàm khi đồng đội mua súng hộ (kiểu Valorant), tự động: người mua nói đã mua súng cho bạn,
+   * khoảng 1,6 giây sau người được mua tự nói cảm ơn. Giọng đọc tiếng Anh, chữ hiện tiếng Việt. Cả đội đều nghe / thấy.
+   */
+  private giftVoice(mate: Character, p: Character, id: BuyId) {
+    if (!isWeaponBuy(id)) return;
+    const pick = (a: [string, string][]) => a[Math.floor(Math.random() * a.length)];
+    const noun = ({ rifle: 'rifle', smg: 'SMG', shotgun: 'shotgun', sniper: 'sniper', pistol: 'pistol' } as Record<string, string>)[WEAPONS[id].kind] ?? 'gun';
+    const gun = this.itemName(id);
+    const [en, vi] = pick([
+      [`Got you a ${noun}!`, `Mua cho ông khẩu ${gun} rồi đó!`],
+      [`Here, take this ${noun}!`, `Cầm lấy khẩu ${gun} này!`],
+      [`Buying you a ${noun}, catch!`, `Mua ${gun} cho ông đây, cầm lấy!`],
+      [`I got you. One ${noun}, coming up!`, `Có ngay! Một khẩu ${gun} cho ông!`],
+    ]);
+    this.teamRadio(mate, en, null, true, vi, false);
+    const [ten, tvi] = pick([
+      ['Thanks!', 'Cảm ơn nha!'],
+      ['Thank you!', `Cảm ơn ${mate.name}!`],
+      ['Thanks, buddy!', 'Cảm ơn ông bạn!'],
+      ['Appreciate it!', 'Cảm ơn nhiều!'],
+      ["You're the best!", 'Đỉnh quá, cảm ơn!'],
+    ]);
+    setTimeout(() => { if (this.running && p.alive) this.teamRadio(p, ten, null, true, tvi, false); }, 1600);
   }
 
   /** Giọng dẫn trận tiếng Anh; máy không có giọng thì kêu chuông. */
@@ -1634,13 +1659,13 @@ ${this.gpuName()}`;
   }
 
   /** Bộ đàm của một người trong đội (giọng tiếng Anh, chữ tiếng Việt): người cùng đội thấy. */
-  teamRadio(c: Character, en: string, pingAt?: THREE.Vector3 | null, emit = true) {
+  teamRadio(c: Character, en: string, pingAt?: THREE.Vector3 | null, emit = true, vi?: string, urgent = c.isPlayer) {
     if (c.team === this.player.team) {
-      this.hud.radio(c.name, radioVi(en), c.isPlayer);
-      this.voice.say(en, c.id, c.isPlayer);
+      this.hud.radio(c.name, vi ?? radioVi(en), c.isPlayer);
+      this.voice.say(en, c.id, urgent);
       if (pingAt && !c.human) this.pings.add(pingAt.clone().setY(pingAt.y + 1.2), 'enemy', c.id, `${c.name}: địch`);
     }
-    if (emit) this.emit({ t: 'radio', c: c.id, tx: en, pg: pingAt && !c.human ? v3(pingAt) : undefined });
+    if (emit) this.emit({ t: 'radio', c: c.id, tx: en, pg: pingAt && !c.human ? v3(pingAt) : undefined, vi, ur: urgent });
   }
 
   /** Dấu ping của c (người cùng đội thấy). */

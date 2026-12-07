@@ -511,7 +511,7 @@ export class ClientSession {
       case 'kill': { const v = byId(e.v); if (v && WEAPONS[e.w as WeaponId]) g.presentKill(byId(e.a), v, WEAPONS[e.w as WeaponId], !!e.h, byId(e.as)); break; }
       case 'cs': if (c) g.charSound(c, e.k, e.a, false); break;
       case 'chat': if (c) g.showChat(c, e.tx, e.sc, false); break;
-      case 'radio': if (c) g.teamRadio(c, e.tx, e.pg ? vec(e.pg) : null, false); break;
+      case 'radio': if (c) g.teamRadio(c, e.tx, e.pg ? vec(e.pg) : null, false, typeof e.vi === 'string' ? e.vi : undefined, typeof e.ur === 'boolean' ? e.ur : undefined); break;
       case 'ping': if (c) g.addPing(c, vec(e.p), e.k, e.l, false); break;
       case 'beep': if (c) g.pingBeep(c, !!e.en); break;
       case 'drop': if (WEAPONS[e.w as WeaponId]) g.ground.drop(newWeapon(e.w), vec(e.p), vec(e.v), e.by, g.time, e.i, e.ry, e.sp); break;
