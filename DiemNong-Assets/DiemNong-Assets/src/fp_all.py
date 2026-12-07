@@ -398,7 +398,7 @@ def main(only=None):
         k = A.knife(); p = build_fp_special(team, k, knife_grenade_anims('knife'), style, fp_knife.BASE_T, fp_knife.KR(), fp_knife.FIST); print(p, os.path.getsize(p))
         gan = knife_grenade_anims('grenade')
         for gf in A.OTHERS[1:5]:
-            s = gf(); p = build_fp_special(team, s, gan, style, fp_grenade.BASE_T, fp_grenade.GR()); print(p, os.path.getsize(p))
+            s = gf(); p = build_fp_special(team, s, gan, style, fp_grenade.BASE_T, fp_grenade.GR(), fp_grenade.NADE_FIST); print(p, os.path.getsize(p))
 
 if __name__ == '__main__':
     main(sys.argv[1:] or None)

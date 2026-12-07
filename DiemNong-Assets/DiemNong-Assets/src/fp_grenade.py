@@ -7,24 +7,26 @@ import numpy as np
 from glb import *
 from rig import two_bone, bake
 from character import TEAMS, track, ease
-from fp_arms import RIG, BONES, FLIP, build_mesh, frames
+from fp_arms import RIG, BONES, FLIP, build_mesh, frames, grip_hand
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..') + '/fp_arms'
 FPS = 30
 BASE_T = np.array([0.14, -0.16, -0.38])
-BASE_E = (8, 18, 10)
+BASE_E = (10, 10, 8)
 PIN = np.array([0.014, 0.068, -0.052])          # pin ring position, grenade-local
+# Grenade upright in the fist: lever (+Z) against the palm on the far side, fingers wrapping the near side,
+# forearm in from the lower right, pin ring (-Z) turned toward the left hand
+NADE_YAW = FLIP
+NADE_FIST = (50, 50)                             # knuckle / tip curl wrapping a ~7 cm body
+NADE_HOLE = np.array([0.0, -0.07, -0.06])        # grenade axis inside that fist, hand-local
+NADE_CENTRE = np.array([0.0, 0.01, 0.0])         # body centre, grenade-local
 
 def GR(pitch=0, yaw=0, roll=0):
-    return quat_mul(quat_euler(x=pitch + BASE_E[0], y=yaw + BASE_E[1], z=roll + BASE_E[2]), FLIP)
+    return quat_mul(quat_euler(x=pitch + BASE_E[0], y=yaw + BASE_E[1], z=roll + BASE_E[2]), NADE_YAW)
 
 def right_hand(gt, gr):
-    """palm on the grenade's camera-right side, fingers wrapping round the front"""
-    f = quat_rot(gr, np.array([0.85, -0.35, 0.4])); f /= np.linalg.norm(f)
-    Y = -f; Zh = quat_rot(gr, np.array([0, 1.0, 0.2]))
-    X = np.cross(Y, Zh); X /= np.linalg.norm(X); Z = np.cross(X, Y)
-    palm = gt + quat_rot(gr, np.array([-0.045, -0.005, 0.0]))
-    return palm - f*0.04, quat_from_basis(X, Y, Z)
+    """closed fist round the body: thumb on top by the fuse, palm on the lever, fingers wrapping the front"""
+    return grip_hand(gt, gr, (0, 1, 0), (1, 0, 0), NADE_CENTRE, hole=NADE_HOLE)
 
 def hand_q(fwd, thumb):
     f = np.asarray(fwd, float); f /= np.linalg.norm(f)
@@ -131,7 +133,7 @@ def build(team):
         if par is not None: g.add_children(node_of[par], [node_of[name]])
     ibms = [np.linalg.inv(mat4(RIG.rest_world(n))) for n in RIG.names]
     skin = g.skin([node_of[n] for n in RIG.names], ibms, skeleton=node_of['Root'])
-    mesh = g.mesh_from_builder(f'fp_arms_grenade_{team}', build_mesh(t), skinned=True)
+    mesh = g.mesh_from_builder(f'fp_arms_grenade_{team}', build_mesh(t, NADE_FIST), skinned=True)
     body = g.node('Arms', mesh=mesh, skin=skin)
     ws = node_of['WeaponSocket']
     one = lambda fr: [(ws, 'scale', np.arange(len(fr))/FPS, np.ones((len(fr), 3)))]
