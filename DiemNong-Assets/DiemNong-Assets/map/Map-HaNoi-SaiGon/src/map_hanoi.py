@@ -73,8 +73,8 @@ def deco(M, floors_, wall, rng, gt, nb):
     for f in range(1, floors_):
         y0 = f*m.FLOOR
         for sx in (-1, 1):
-            vis.box((sx*1.45, y0 + 1.65, 0.05), (0.34, 1.7, 0.06), hexc('#3f5e4a'), M=M, mat='env', skip=('-z',))
-            for k in range(6): vis.box((sx*1.45, y0 + 0.95 + k*0.28, 0.085), (0.32, 0.03, 0.02), hexc('#334c3c'), M=M, mat='env', skip=('-z', '-y'))
+            vis.box((sx*1.45, y0 + 1.65, 0.03), (0.34, 1.7, 0.06), hexc('#3f5e4a'), M=M, mat='env', skip=('-z',))      # flat on the wall
+            for k in range(6): vis.box((sx*1.45, y0 + 0.95 + k*0.28, 0.07), (0.32, 0.03, 0.02), hexc('#334c3c'), M=M, mat='env', skip=('-z', '-y'))
 
 THEME.update(floors=floors, roof=tile_roof, deco=deco)
 
@@ -114,7 +114,9 @@ def train(x, z0, cars=3):
         body = hexc('#2f4f6f') if k == 0 else hexc('#3f6f8f')
         vis.box((x, 1.55, zc), (2.6, 2.3, L), body, mat='metal')
         vis.box((x, 2.82, zc), (2.5, 0.25, L - 0.2), hexc('#9aa0a4'), mat='metal')
-        vis.box((x, 1.2, zc), (2.62, 0.25, L), hexc('#d8c24a'), mat='metal')                 # yellow stripe
+        # yellow stripe: protrudes 3 cm on every side (incl. both ends) so no face is coplanar with the body
+        # (GLB positions are quantised to ~2 mm, a 1 cm lip flickered from afar)
+        vis.box((x, 1.2, zc), (2.66, 0.25, L + 0.06), hexc('#d8c24a'), mat='metal')
         for i in range(6):
             for sx in (-1, 1):
                 vis.box((x + sx*1.31, 2.0, zc - L/2 + 1.0 + i*1.4), (0.02, 0.7, 0.9), hexc('#26343c'), mat='glass')
@@ -134,18 +136,23 @@ def xich_lo(x, z, yaw):
     vis.cyl((-0.03, 0.35, -0.75), (0.03, 0.35, -0.75), 0.35, hexc('#2a2a2a'), seg=10, M=M, mat='metal')
     vis.box((0, 0.6, -0.2), (0.06, 0.06, 1.2), hexc('#3a3a3a'), M=M, mat='metal')
     vis.box((0, 1.0, -0.7), (0.3, 0.06, 0.25), hexc('#1a1a1a'), M=M, mat='env')
+    vis.box((0, 0.8, -0.7), (0.04, 0.36, 0.04), hexc('#3a3a3a'), M=M, mat='metal')             # seat post
     m.col((x, 0.7, z), m.rot_aabb(1.1, 1.4, 1.9, yaw), 'vehicle')
 
 def xe_hoa(x, z, yaw):
     """bicycle carrying flowers - a classic Ha Noi street seller"""
     M = m.ry(yaw, (x, 0, z)); vis = m.vis
-    for wz in (-0.55, 0.55): vis.cyl((-0.02, 0.33, wz), (0.02, 0.33, wz), 0.33, hexc('#2a2a2a'), seg=10, M=M, mat='metal')
+    for wz in (-0.55, 0.55): vis.cyl((-0.02, 0.33, wz), (0.02, 0.33, wz), 0.34, hexc('#2a2a2a'), seg=10, M=M, mat='metal')   # 10-gon touches the road
     vis.box((0, 0.75, 0), (0.04, 0.04, 1.1), hexc('#3a5a7a'), M=M, mat='metal')
+    for wz in (-0.55, 0.55): vis.cyl((0, 0.33, wz), (0, 0.76, wz*0.92), 0.02, hexc('#3a5a7a'), seg=5, M=M, mat='metal')   # forks
+    vis.cyl((0, 0.76, 0.5), (0, 1.1, 0.55), 0.02, hexc('#3a5a7a'), seg=5, M=M, mat='metal')                         # handlebar stem
     vis.box((0, 0.9, -0.4), (0.7, 0.25, 0.55), hexc('#8a6a3a'), M=M, mat='env')                # basket rack
     cols_ = [hexc('#c94f7c'), hexc('#e8d24a'), hexc('#f0f0e8'), hexc('#d9452e'), hexc('#9b6ad4')]
     for i in range(14):
         a = i*0.45; r = 0.18 + 0.12*(i % 3)
-        vis.sphere((r*math.cos(a), 1.15 + 0.08*(i % 4), -0.4 + r*math.sin(a)), 0.09, cols_[i % 5], seg=5, rings=3, M=M, mat='env')
+        fx, fy, fz = r*math.cos(a), 1.15 + 0.08*(i % 4), -0.4 + r*math.sin(a)
+        vis.cyl((fx*0.45, 1.0, -0.4 + (fz + 0.4)*0.45), (fx, fy, fz), 0.012, hexc('#4a6a34'), seg=3, M=M, mat='env', caps=False)   # stem from the basket
+        vis.sphere((fx, fy, fz), 0.09, cols_[i % 5], seg=5, rings=3, M=M, mat='env')
     vis.box((0, 1.1, 0.55), (0.55, 0.04, 0.04), hexc('#2a2a2a'), M=M, mat='metal')
     m.col((x, 0.65, z), m.rot_aabb(0.75, 1.3, 1.5, yaw), 'vehicle')
 
@@ -182,14 +189,15 @@ def pavilion(x, z):
     vis = m.vis
     vis.box((x, 0.2, z), (3.6, 0.4, 3.6), hexc('#9a9488'), mat='env', skip=('-y',))
     for i, (w, h) in enumerate(((2.6, 2.4), (2.0, 1.6), (1.4, 1.2))):
-        y = 0.4 + sum(hh for _, hh in ((2.6, 2.4), (2.0, 1.6), (1.4, 1.2))[:i]) + i*0.5
+        y = 0.4 + sum(hh for _, hh in ((2.6, 2.4), (2.0, 1.6), (1.4, 1.2))[:i]) + i*0.45    # each tier stands on the roof below
         vis.box((x, y + h/2, z), (w, h, w), hexc('#c9b58a'), mat='env')
         for sx in (-1, 1):
             vis.box((x + sx*w*0.25, y + h*0.55, z + w/2 + 0.01), (w*0.22, h*0.5, 0.02), hexc('#3a2f28'), mat='glass')
             vis.box((x + w/2 + 0.01, y + h*0.55, z + sx*w*0.25), (0.02, h*0.5, w*0.22), hexc('#3a2f28'), mat='glass')
         vis.prism([(-w/2 - 0.5, 0), (w/2 + 0.5, 0), (w/2 - 0.1, 0.45), (-w/2 + 0.1, 0.45)], -w/2 - 0.5, w/2 + 0.5,
                   hexc('#7a3f2c'), M=m.mat4((x, y + h, z)), mat='env')
-    vis.cyl((x, 7.4, z), (x, 8.1, z), 0.12, hexc('#c9a43e'), r1=0.02, seg=6, mat='env')
+    top = y + h + 0.45
+    vis.cyl((x, top, z), (x, top + 0.7, z), 0.12, hexc('#c9a43e'), r1=0.02, seg=6, mat='env')
     m.col((x, 3.5, z), (2.8, 7.0, 2.8), 'pavilion')
 
 def bia_hoi(x, z):

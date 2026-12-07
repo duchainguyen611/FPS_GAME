@@ -1,5 +1,5 @@
 import type { GrenadeId } from '../game/weapons';
-import type { AABB, BoxKind } from './collision';
+import { setPits, type AABB, type BoxKind, type Pit } from './collision';
 import pho from './maps/phoCho.json';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
@@ -157,7 +157,10 @@ function setBounds(j: MapJson) {
 function readColliders(j: MapJson) {
   const shapes: AABB[] = [];
   const boxes: AABB[] = [];
+  const pits: Pit[] = [];
   for (const c of j.colliders) {
+    // Đáy hồ lội được (Hà Nội): không phải vật cản, chỉ hạ mặt đất trong ô đó xuống đáy hồ
+    if (c.type === 'pond') { pits.push({ minX: c.min[0], maxX: c.max[0], minZ: c.min[2], maxZ: c.max[2], y: c.max[1] }); continue; }
     let maxY = c.max[1];
     // Mặt nước: khối cao 2 m làm tường vô hình chắn tầm nhìn qua hồ → hạ xuống vừa đủ không lội / nhảy lên được
     if (c.type === 'water') maxY = Math.min(maxY, 1.4);
@@ -172,6 +175,7 @@ function readColliders(j: MapJson) {
     else if (c.parts?.length) for (const p of c.parts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind });
     else boxes.push(shape);
   }
+  setPits(pits);
   return { shapes, boxes };
 }
 

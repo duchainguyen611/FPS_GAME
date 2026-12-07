@@ -4719,6 +4719,41 @@
   "site": "B",
   "side": "CT",
   "from": {
+   "x": 52.5,
+   "y": 0,
+   "z": -36
+  },
+  "yaw": 2.9282,
+  "pitch": 0.3568,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": 46,
+   "y": 0,
+   "z": -6
+  },
+  "land": {
+   "x": 46.03,
+   "y": 0.07,
+   "z": -6.13
+  },
+  "flightTime": 1.7,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_choke0_B#1",
+  "purpose": "molly_choke0_B",
+  "type": "luuChay",
+  "site": "B",
+  "side": "CT",
+  "from": {
    "x": 42,
    "y": 0,
    "z": -31.5
@@ -4748,7 +4783,7 @@
   }
  },
  {
-  "id": "molly_choke0_B#1",
+  "id": "molly_choke0_B#2",
   "purpose": "molly_choke0_B",
   "type": "luuChay",
   "site": "B",
@@ -4773,42 +4808,6 @@
    "z": -5.97
   },
   "flightTime": 2.15,
-  "tags": [
-   "stall",
-   "choke",
-   "exposed"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_choke0_B#2",
-  "purpose": "molly_choke0_B",
-  "type": "luuChay",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 46.5,
-   "y": 0,
-   "z": -22.5
-  },
-  "yaw": 3.1113,
-  "pitch": 0.1078,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": 46,
-   "y": 0,
-   "z": -6
-  },
-  "land": {
-   "x": 45.99,
-   "y": 0.06,
-   "z": -5.79
-  },
-  "flightTime": 0.87,
   "tags": [
    "stall",
    "choke",
@@ -6102,6 +6101,40 @@
   "site": "B",
   "side": "CT",
   "from": {
+   "x": 52.5,
+   "y": 0,
+   "z": -36
+  },
+  "yaw": 2.0568,
+  "pitch": 0.3427,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": 26,
+   "y": 0,
+   "z": -22
+  },
+  "land": {
+   "x": 26.13,
+   "y": 0.07,
+   "z": -22.07
+  },
+  "flightTime": 1.65,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_retake3_B#2",
+  "purpose": "molly_retake3_B",
+  "type": "luuChay",
+  "site": "B",
+  "side": "CT",
+  "from": {
    "x": 37.5,
    "y": 0,
    "z": -33
@@ -6121,40 +6154,6 @@
    "z": -21.87
   },
   "flightTime": 0.83,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_retake3_B#2",
-  "purpose": "molly_retake3_B",
-  "type": "luuChay",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 21,
-   "y": 0,
-   "z": -30
-  },
-  "yaw": -2.583,
-  "pitch": -0.0569,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": 26,
-   "y": 0,
-   "z": -22
-  },
-  "land": {
-   "x": 26.04,
-   "y": 0.06,
-   "z": -21.93
-  },
-  "flightTime": 0.48,
   "tags": [
    "retake"
   ],

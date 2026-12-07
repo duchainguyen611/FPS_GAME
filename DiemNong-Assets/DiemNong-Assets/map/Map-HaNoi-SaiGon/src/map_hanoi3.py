@@ -66,6 +66,8 @@ def layout():
 THEME = dict(H.THEME)
 THEME.update(retain=hexc('#8f8676'), floor=dict(H.THEME['floor'], R=hexc('#8f877a'), c=hexc('#6f6a60')),
              ceiling=hexc('#a89f8c'))
+# Hồ Gươm: lội được (đáy −0,65 m, gờ đá thấp quanh bờ); lan can cầu Thê Húc thấp hơn (nhảy qua xuống hồ được)
+THEME.update(wade=True, bridge_rail_h=0.8)
 
 def floors(r, c, rng):
     if 5 <= r <= 16 and 8 <= c <= 20: return 4                   # tall houses around the market
@@ -97,9 +99,13 @@ def props():
             if (i, k) in ((1, 1), (0, 0)): continue
             m.stall(sx, sz, 0 if (i + k) % 2 else 90, rng)
     m.letter('A', cx(13) + 2, cz(12) + 0.5, 3.6, hexc('#9a3a2c'))
-    m.bao_gao(cx(17) + 0.6, cz(11)); m.non_la(cx(17) + 0.5, 1.0, cz(13))
+    m.bao_gao(cx(17) + 0.6, cz(11)); m.non_la(cx(17) + 0.6, 0.85, cz(11))
     m.crates(cx(17) + 0.5, cz(15) + 0.5, 1.2, 1.2, 1.6, m.C['styro']); m.crates(cx(10) - 0.5, cz(14) + 0.6, 1.2, 2.4, 1.2, hexc('#7a5234'))
-    for k in range(4): m.lantern(cx(11) + k*3.2, 4.2, cz(9) - 1.6)
+    lz = cz(9) - 1.6; wz = cz(8) + K.CELL/2 if hasattr(K, 'CELL') else cz(8) + 2.0     # facade face behind the lanterns
+    vis.cyl((cx(11) - 0.3, 4.95, lz), (cx(11) + 3*3.2 + 0.3, 4.95, lz), 0.015, m.C['steel'], seg=5, mat='metal')   # rod along the facade
+    for k in range(4):
+        m.lantern(cx(11) + k*3.2, 4.2, lz)
+        if k: vis.box((cx(11) + k*3.2, 4.95, (lz + wz)/2), (0.03, 0.03, abs(lz - wz) + 0.02), m.C['steel'], mat='metal')   # arm into the wall
     # balcony: planters on the back side, bench
     for k in range(3): at(3.0, m.crates, cx(19) + 1.2, cz(9) - 1.0 + k*3.0, 0.8, 0.8, 0.8, hexc('#6b5238'))
     at(3.0, m.bench, cx(19) + 1.3, cz(11) + 0.5, -90)
@@ -114,8 +120,8 @@ def props():
         m.col((x, 0.45, z), (0.7, 0.9, 0.7), 'barrel', {'penetrable': True})
     m.bao_gao(cx(4) - 0.6, cz(21) + 0.4, 2)
     # ---------------- winding alley / narrow alley
-    for r in (15, 19, 22): m.laundry(cx(2) - 1.9, cz(r) - 0.6, cx(3) + 1.9, cz(r) + 0.6, 4.2)
-    for r in (17, 19): m.laundry(cx(10) - 1.9, cz(r) - 0.6, cx(11) + 1.9, cz(r) + 0.6, 4.2)
+    for r in (15, 19, 22): m.laundry(cx(2) - 2.0, cz(r) - 0.6, cx(3) + 2.0, cz(r) + 0.6, 4.2)   # hooked into both walls
+    for r in (17, 19): m.laundry(cx(10) - 2.0, cz(r) - 0.6, cx(11) + 2.0, cz(r) + 0.6, 4.2)
     m.motorbike(cx(3) + 1.0, cz(16), 0, rng.choice(m.SIGNS)); H.xe_hoa(cx(2) - 0.8, cz(22), 10)
     m.motorbike(cx(5), cz(12) - 1.2, 90, rng.choice(m.SIGNS))
     m.crates(cx(11) + 1.0, cz(17), 1.2, 1.2, 1.2, m.C['styro'])
@@ -152,10 +158,10 @@ def props():
     m.banh_mi_cart(cx(6), cz(25) - 0.8, 15, R['shop'][24])
     # ---------------- signs / banners / plates / decals
     bx, bz = cx(14), (cz(22) + cz(23))/2                          # banner across the zig-zag alley
-    vis.tplane((0, 4.6), 7.6, 0.95, R['banner'][0], 'sign', M=m.ry(90, (bx, 0, bz)), z=0.0)
+    vis.tplane((0, 4.6), 7.8, 0.95, R['banner'][0], 'sign', M=m.ry(90, (bx, 0, bz)), z=0.0)   # tied to both poles
     for z in (bz - 3.9, bz + 3.9): vis.cyl((bx, 0, z), (bx, 5.2, z), 0.06, m.C['steel'], seg=6, mat='metal')
     rx_ = (cx(26) + cx(27))/2                                     # banner over the railway into B
-    vis.tplane((0, 4.6), 7.6, 0.95, R['banner'][1], 'sign', M=m.ry(0, (rx_, 0, cz(22) - 2.0)), z=0.0)
+    vis.tplane((0, 4.6), 7.8, 0.95, R['banner'][1], 'sign', M=m.ry(0, (rx_, 0, cz(22) - 2.0)), z=0.0)
     for x in (rx_ - 3.9, rx_ + 3.9): vis.cyl((x, 0, cz(22) - 2.0), (x, 5.2, cz(22) - 2.0), 0.06, m.C['steel'], seg=6, mat='metal')
     for (y, x, z, yaw, k) in ((1.2, cx(12) + 1.0, cz(3) - 1.4, 0, 0), (1.2, cx(26), cz(3) - 1.4, 0, 1), (0.0, cx(2) - 1.4, cz(14), 90, 3),
                               (0.0, cx(10) - 1.4, cz(19), 90, 2), (0.0, cx(19), cz(18) - 1.4, 0, 7), (0.0, cx(12) - 1.4, cz(24), 90, 5),

@@ -139,6 +139,12 @@ def ground(theme):
                 vis.box((x, -0.35, z), (CELL, 0.02, CELL), theme['water'], mat='water', skip=flat)
                 for sd, ((dr, dc), mine, theirs) in SIDE.items():
                     nb = g(r + dr, c + dc)
+                    if theme.get('wade') and nb == 'b':
+                        # dưới gầm cầu: bờ kè vô hình, không chui từ nước lên mặt cầu
+                        q0, q1 = cpos(r, c, mine[0]), cpos(r, c, mine[1]); bx, bz = (q0[0] + q1[0])/2, (q0[1] + q1[1])/2
+                        hb = CITY.L[r + dr][c + dc]
+                        m.col((bx - 0.1*dc, (hb - 0.72)/2, bz - 0.1*dr), (CELL, hb + 0.72, 0.2) if dc == 0 else (0.2, hb + 0.72, CELL), 'bank')
+                        continue
                     if nb in WALKABLE and nb != 'b':
                         hn = edge_h(r + dr, c + dc, {'N': 'S', 'S': 'N', 'W': 'E', 'E': 'W'}[sd])[0]
                         p0, p1 = cpos(r, c, mine[0]), cpos(r, c, mine[1])
@@ -146,6 +152,20 @@ def ground(theme):
                              ((p0[0] + p1[0])/2 + dc*1.0, hn/2, (p0[1] + p1[1])/2 + dr*1.0))
                         ex, ez = (p0[0] + p1[0])/2, (p0[1] + p1[1])/2
                         along_x = abs(p1[0] - p0[0]) > 0.1
+                        if theme.get('wade') and hn < 0.5:
+                            # hồ lội được: mép bờ là gờ đá thấp (bước qua được rồi nhảy xuống nước); bờ kè va chạm
+                            # cao tới mặt gờ → từ dưới nước phải nhảy mới lên bờ
+                            top = hn + 0.12
+                            cx_, cz_ = (ex, ez + 0.14*dr) if along_x else (ex + 0.14*dc, ez)
+                            sz = (CELL, top + 0.72, 0.28) if along_x else (0.28, top + 0.72, CELL)
+                            vis.box((cx_, top - 0.07, cz_), (sz[0], 0.14, sz[2]), theme['retain'], mat='env', skip=('-y',))
+                            m.col((cx_, (top - 0.72)/2, cz_), sz, 'bank')
+                            continue
+                        if theme.get('wade'):
+                            # bờ cao (sân thượng): tường kè + lan can có va chạm
+                            m.col((ex + 0.14*dc if not along_x else ex, (hn - 0.72)/2, ez + 0.14*dr if along_x else ez),
+                                  (CELL, hn + 0.72, 0.28) if along_x else (0.28, hn + 0.72, CELL), 'bank')
+                            m.col((ex, hn + 0.55, ez), (CELL, 1.1, 0.15) if along_x else (0.15, 1.1, CELL), 'railing')
                         rx_, rz_ = (ex, ez + 0.08*dr) if along_x else (ex + 0.08*dc, ez)
                         if along_x:
                             vis.box((rx_, hn + 0.95, rz_), (CELL, 0.06, 0.06), RAIL, mat='metal')
@@ -153,7 +173,8 @@ def ground(theme):
                         else:
                             vis.box((rx_, hn + 0.95, rz_), (0.06, 0.06, CELL), RAIL, mat='metal')
                             for k in range(5): vis.box((rx_, hn + 0.48, rz_ - 1.6 + k*0.8), (0.05, 0.95, 0.05), RAIL, mat='metal', skip=('-y',))
-                m.col((x, 0.5, z), (CELL, 3.0, CELL), 'water')
+                if theme.get('wade'): m.col((x, -0.675, z), (CELL, 0.05, CELL), 'pond')   # đáy hồ lội được (nước ngập ~30 cm)
+                else: m.col((x, 0.5, z), (CELL, 3.0, CELL), 'water')
                 continue
             base = F.get(ch, F['.'])
             # ---------------- top surface
@@ -190,11 +211,12 @@ def ground(theme):
                             along_x = abs(p1[0] - p0[0]) > 0.1
                             ex -= 0.1*dc; ez -= 0.1*dr
                             sz = (CELL, 0.12, 0.12) if along_x else (0.12, 0.12, CELL)
-                            vis.box((ex, h + 1.0, ez), sz, theme['bridge_rail'], mat='env')
+                            rh = theme.get('bridge_rail_h', 1.0)
+                            vis.box((ex, h + rh, ez), sz, theme['bridge_rail'], mat='env')
                             for k in range(5):
                                 o = -1.6 + k*0.8
-                                vis.box((ex + (o if along_x else 0), h + 0.5, ez + (0 if along_x else o)), (0.12, 1.0, 0.12), theme['bridge_rail'], mat='env', skip=('-y',))
-                            m.col((ex, h + 0.6, ez), (CELL, 1.2, 0.2) if along_x else (0.2, 1.2, CELL), 'railing')
+                                vis.box((ex + (o if along_x else 0), h + rh/2, ez + (0 if along_x else o)), (0.12, rh, 0.12), theme['bridge_rail'], mat='env', skip=('-y',))
+                            m.col((ex, h + (rh + 0.2)/2, ez), (CELL, rh + 0.2, 0.2) if along_x else (0.2, rh + 0.2, CELL), 'railing')
                 elif ch in 'DThAC' or (ch == 'B' and theme.get('tile_B')) or ch == 'c':
                     for i in range(2):
                         for k in range(2):
@@ -380,6 +402,7 @@ def save(name, title, png, callouts, site_labels, out_dir):
     gl.define_material('env', rough=0.9); gl.define_material('metal', rough=0.45, metal=0.5)
     gl.define_material('glass', rough=0.12, metal=0.25); gl.define_material('cloth', rough=0.95, double=True)
     gl.define_material('lamp', rough=0.5, emissive=(1.0, 0.85, 0.6))
+    gl.define_material('lamp_dim', rough=0.6, emissive=(0.34, 0.29, 0.2))      # đèn tủ kính tiệm vàng: ấm, không chói
     gl.define_material('water', rough=0.05, metal=0.2)
     gl.define_material('collision', color=(1, 0, 1, 1), rough=1.0)
     vm, vt, vs = gl.mesh_quantized(f'{name}_visual', m.vis)

@@ -27,6 +27,7 @@ def bird_cage(x, y, z):
         a = 2*math.pi*k/10
         vis.cyl((x + 0.21*math.cos(a), y, z + 0.21*math.sin(a)), (x + 0.21*math.cos(a), y + 0.5, z + 0.21*math.sin(a)), 0.008, hexc('#a07a4a'), seg=3, mat='env', caps=False)
     vis.cyl((x, y + 0.5, z), (x, y + 0.75, z), 0.22, hexc('#a07a4a'), r1=0.02, seg=10, mat='env')
+    vis.cyl((x - 0.21, y + 0.14, z), (x + 0.21, y + 0.14, z), 0.008, hexc('#a07a4a'), seg=3, mat='env', caps=False)   # perch
     vis.sphere((x, y + 0.2, z), 0.05, hexc('#d9b45a'), seg=5, rings=3, mat='env')
 
 def bougainvillea(x, y, z, w=2.4, rr=None, axis='x'):
@@ -36,6 +37,7 @@ def bougainvillea(x, y, z, w=2.4, rr=None, axis='x'):
         a = rr.uniform(-w/2, w/2); b = rr.uniform(-0.25, 0.25)
         px, pz = (x + a, z + b) if axis == 'x' else (x + b, z + a); py = y - rr.uniform(0, 1.4)
         vis.sphere((px, py, pz), rr.uniform(0.22, 0.38), rr.choice([hexc('#b8457a'), hexc('#a63d6c'), hexc('#4e6a3c')]), seg=5, rings=3, mat='env')
+        vis.cyl((px, y, pz), (px, py, pz), 0.02, hexc('#4e5a34'), seg=3, mat='env', caps=False)     # vine down from the wall top
 
 def ba_gac(x, z, yaw, load=None):
     """xe ba gac: cargo tricycle with a stacked load - waist-high cover"""
@@ -47,10 +49,12 @@ def ba_gac(x, z, yaw, load=None):
     vis.box((0, 0.75, -0.75), (0.25, 0.25, 0.7), hexc('#3a3a3a'), M=M, mat='metal')
     vis.box((0, 1.0, -0.6), (0.35, 0.08, 0.4), hexc('#1e1e1e'), M=M, mat='env')
     vis.box((0, 1.15, -1.05), (0.7, 0.04, 0.04), IRON, M=M, mat='metal')
+    vis.cyl((0, 0.3, -1.1), (0, 1.15, -1.05), 0.025, IRON, seg=5, M=M, mat='metal')          # steering stem
+    vis.box((0, 0.92, -0.6), (0.05, 0.1, 0.05), IRON, M=M, mat='metal')                       # seat post
     load = load or [hexc('#a8845a'), hexc('#c9b99a'), hexc('#8a6a42')]
     for i in range(2):
         for k in range(2):
-            vis.box((-0.33 + i*0.66, 0.95 + k*0.5, 0.4), (0.62, 0.48, 1.7), load[(i + k) % len(load)], M=M, mat='env')
+            vis.box((-0.33 + i*0.66, 0.93 + k*0.48, 0.4), (0.62, 0.48, 1.7), load[(i + k) % len(load)], M=M, mat='env')   # stacked on the bed
     m.col((x, 0.75, z), m.rot_aabb(1.5, 1.5, 2.9, yaw), 'vehicle')
 
 def hu_tieu_go(x, z, yaw, rect=None):
@@ -65,14 +69,14 @@ def hu_tieu_go(x, z, yaw, rect=None):
     vis.cyl((0.75, 0.3, 0), (0.75, 1.9, 0), 0.02, m.C['steel'], seg=5, M=M, mat='metal')
     vis.sphere((0.75, 1.95, 0), 0.08, hexc('#fff0c0'), seg=6, rings=3, M=M, mat='lamp')
     if rect is not None:
-        vis.box((-0.3, 1.75, 0), (0.9, 0.26, 0.03), RED, M=M, mat='env')
-        vis.tplane((-0.3, 1.75), 0.88, 0.22, rect, 'sign', M=M, z=0.017); vis.tplane((0.3, 1.75), 0.88, 0.22, rect, 'sign', M=M @ m.ry(180), z=0.017)
+        vis.box((-0.3, 1.67, 0), (0.9, 0.26, 0.03), RED, M=M, mat='env')
+        vis.tplane((-0.3, 1.67), 0.88, 0.22, rect, 'sign', M=M, z=0.017); vis.tplane((0.3, 1.67), 0.88, 0.22, rect, 'sign', M=M @ m.ry(180), z=0.017)
     m.col((x, 0.8, z), m.rot_aabb(1.6, 1.6, 0.8, yaw), 'cart')
 
 def nuoc_mia(x, z, yaw):
     """sugarcane juice cart: press box with a bundle of green canes"""
     vis = m.vis; M = m.ry(yaw, (x, 0, z))
-    vis.box((0, 0.5, 0), (1.2, 0.9, 0.7), hexc('#d8d4c6'), M=M, mat='env')
+    vis.box((0, 0.475, 0), (1.2, 0.95, 0.7), hexc('#d8d4c6'), M=M, mat='env')      # cabinet stands on the ground
     vis.box((0.2, 1.1, 0), (0.45, 0.35, 0.45), hexc('#9aa0a4'), M=M, mat='metal')
     for k in range(9):
         vis.cyl((-0.4 + (k % 3)*0.1, 0.95, -0.12 + (k // 3)*0.1), (-0.38 + (k % 3)*0.1, 2.3, -0.1 + (k // 3)*0.1), 0.03, hexc('#6a8a3a'), seg=5, M=M, mat='env')
@@ -92,20 +96,21 @@ def cage_balcony(x, y, z, yaw, w=3.0):
     for k in range(3):
         vis.box((-w/2 + 0.5 + k*1.0, 0.25, d - 0.2), (0.3, 0.3, 0.3), hexc('#8a5a3a'), M=M, mat='env')
         vis.sphere((-w/2 + 0.5 + k*1.0, 0.55, d - 0.2), 0.25, rr.choice([hexc('#4e6a3c'), hexc('#5a7a42')]), seg=5, rings=3, M=M, mat='env')
-    vis.box((0.4, 1.5, d - 0.1), (1.4, 0.02, 0.02), hexc('#cfcab8'), M=M, mat='metal')
-    for k in range(3): vis.box((-0.1 + k*0.45, 1.25, d - 0.1), (0.3, 0.45, 0.02), rr.choice([hexc('#6a8ab0'), hexc('#d8d2c0'), hexc('#b86a5a')]), M=M, mat='cloth')
+    vis.box((0, 1.5, d - 0.1), (w, 0.02, 0.02), hexc('#cfcab8'), M=M, mat='metal')
+    for k in range(3): vis.box((-0.1 + k*0.45, 1.27, d - 0.1), (0.3, 0.45, 0.02), rr.choice([hexc('#6a8ab0'), hexc('#d8d2c0'), hexc('#b86a5a')]), M=M, mat='cloth')
 
 def mieu(x, z, yaw):
     """small roadside shrine with a tiled roof and incense"""
     vis = m.vis; M = m.ry(yaw, (x, 0, z))
-    vis.box((0, 0.45, 0), (1.1, 0.9, 0.9), hexc('#cbb894'), M=M, mat='env', skip=('-y',))
+    vis.box((0, 0.45, 0.15), (1.1, 0.9, 1.2), hexc('#cbb894'), M=M, mat='env', skip=('-y',))   # base with a front ledge for the offerings
     vis.box((0, 1.35, 0), (0.95, 0.9, 0.75), hexc('#d8c8a0'), M=M, mat='env')
     vis.box((0, 1.3, 0.38), (0.55, 0.6, 0.02), hexc('#7a2a20'), M=M, mat='env')
     vis.prism([(-0.75, 0), (0.75, 0), (0.35, 0.45), (-0.35, 0.45)], -0.7, 0.7, TILE, M=M @ mat4((0, 1.8, 0)) @ m.ry(90), mat='env')
     vis.cyl((0, 0.9, 0.55), (0, 1.0, 0.55), 0.12, hexc('#9a7a4a'), seg=8, M=M, mat='env')
     for k in range(3): vis.cyl((-0.04 + k*0.04, 1.0, 0.55), (-0.04 + k*0.04, 1.3, 0.55), 0.006, hexc('#c04a2a'), seg=3, M=M, mat='env', caps=False)
     for sx in (-0.3, 0.3): vis.cyl((sx, 0.9, 0.55), (sx, 1.1, 0.55), 0.04, RED, seg=6, M=M, mat='lamp_red')
-    m.col((x, 1.0, z), m.rot_aabb(1.2, 2.0, 1.0, yaw), 'shrine')
+    p = M @ np.array([0.0, 1.0, 0.15, 1.0])
+    m.col((p[0], 1.0, p[2]), m.rot_aabb(1.2, 2.0, 1.3, yaw), 'shrine')
 
 def gate_roof(x, y, z, yaw, w, h, depth=0.6, col_=TILE):
     """two-tier tile roof on top of an arch made with citykit2.arch (same x, y, z, yaw; h = arch height)."""
@@ -125,7 +130,8 @@ def star_lantern(x, y, z, col_=RED):
     vis = m.vis
     vis.cyl((x, y + 0.35, z), (x, y + 0.9, z), 0.006, IRON, seg=3, mat='env', caps=False)
     vis.prism([(a*0.7, b*0.7) for a, b in star(0.5, 0.22)], -0.06, 0.06, col_, M=mat4((x, y, z)) @ m.ry(90), mat='lamp_red')
-    for k in range(3): vis.cyl((x - 0.1 + k*0.1, y - 0.3, z), (x - 0.1 + k*0.1, y - 0.75, z), 0.012, YEL, seg=3, mat='env', caps=False)
+    for dx, top in ((-0.206, -0.283), (0.0, -0.154), (0.206, -0.283)):      # tassels from the two lower points and the notch
+        vis.cyl((x + dx, y + top, z), (x + dx, y - 0.75, z), 0.012, YEL, seg=3, mat='env', caps=False)
 
 def cay_bang(x, z, rr=None):
     """Indian-almond tree: layered flat canopy, a few rust-red leaves"""

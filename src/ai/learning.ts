@@ -217,6 +217,13 @@ export class Learner {
     if (died) { g.d++; m.d++; }
     save(this.map);
   }
+  /** Tỉ lệ đi an toàn tới điểm tập kết của một tuyến (kỳ vọng, 0..1; chưa có dữ liệu = 0,5). */
+  routeSafety(site: SiteId, idx: number): number {
+    const key = `${site}${idx}`;
+    const g = load(this.map).routes?.[key] ?? { n: 0, d: 0 }, m = this.matchRoutes[key] ?? { n: 0, d: 0 };
+    const safe = 1 + (g.n - g.d) * W_GLOBAL + (m.n - m.d) * W_MATCH, bad = 1 + g.d * W_GLOBAL + m.d * W_MATCH;
+    return safe / (safe + bad);
+  }
   /** Chọn tuyến: lấy mẫu Thompson theo tỉ lệ đi an toàn tới điểm tập kết. */
   pickRoute(site: SiteId, count: number): number {
     let best = 0, bs = -1;

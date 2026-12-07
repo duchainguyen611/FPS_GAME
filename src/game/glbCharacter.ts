@@ -182,6 +182,28 @@ export class GlbCharacterModel {
   private dead = false;
   private leftShot = false;
   private lastShot = -10;
+  /** Dáng di chuyển đang chạy (có trễ để không đổi qua lại Đi / Chạy mỗi khi tốc độ dao động quanh ngưỡng). */
+  private gait: 'Idle' | 'Walk' | 'Run' = 'Idle';
+  /**
+   * Xương bị chỉnh thêm sau hoạt ảnh (ngực ngẩng / cúi theo góc nhìn, tay khi gỡ bom) cùng tư thế gốc của hoạt ảnh.
+   * AnimationMixer chỉ ghi lại xương khi giá trị hoạt ảnh đổi: với rãnh đứng yên (thân trên khi đứng / đi / nạp đạn)
+   * nó không ghi đè nữa, nên nếu không trả xương về tư thế gốc trước mỗi khung, phần chỉnh thêm cộng dồn
+   * → thân trên (và đầu) cúi gập / ngửa dần ra sau.
+   */
+  private tweaked = new Map<THREE.Object3D, THREE.Quaternion>();
+
+  /** Xoay thêm một xương (sau hoạt ảnh), ghi nhớ tư thế gốc để khung sau trả lại. */
+  private tweak(bone: THREE.Object3D | null, q: THREE.Quaternion) {
+    if (!bone) return;
+    if (!this.tweaked.has(bone)) this.tweaked.set(bone, bone.quaternion.clone());
+    bone.quaternion.multiply(q);
+  }
+
+  /** Trả các xương đã chỉnh về tư thế hoạt ảnh (gọi ngay trước mixer.update). */
+  private untweak() {
+    for (const [bone, base] of this.tweaked) bone.quaternion.copy(base);
+    this.tweaked.clear();
+  }
 
   private outlines: THREE.SkinnedMesh[] = [];
   private outlined = false;
@@ -222,6 +244,7 @@ export class GlbCharacterModel {
     this.mixer = new THREE.AnimationMixer(m.scene);
     this.clips = clipsOf(m.animations);
     this.actions.clear();
+    this.tweaked.clear();
     this.low = this.up = null;
     this.dead = false;
     this.socket = m.scene.getObjectByName('WeaponSocket') ?? m.scene;
@@ -296,6 +319,7 @@ export class GlbCharacterModel {
         this.up?.fadeOut(FADE);
         this.up = null;
       }
+      this.untweak();
       this.mixer.update(dt);
       return;
     }
@@ -316,9 +340,18 @@ export class GlbCharacterModel {
       let rate = 1;
       if (!c.onGround) loco = 'Jump';
       else if (crouch) { loco = sp > 0.3 ? 'CrouchWalk' : 'CrouchIdle'; rate = sp > 0.3 ? Math.max(0.6, sp / 2) : 1; }
-      else if (sp > 3.6) { loco = 'Run'; rate = sp / 5.2; }
-      else if (sp > 0.3) { loco = 'Walk'; rate = Math.max(0.6, sp / 2.6); }
-      else loco = 'Idle';
+      else {
+        // Ngưỡng có trễ: Chạy (người hơi đổ tới, hông thấp) ↔ Đi (thẳng lưng) chỉ đổi khi tốc độ đổi rõ,
+        // tránh thân trên chúi lên chúi xuống liên tục khi tăng / giảm tốc, ôm cua, đi rồi dừng.
+        const g = this.gait;
+        if (c.walking && sp > 0.3) this.gait = 'Walk';
+        else if (sp > (g === 'Run' ? 2.4 : 4.2)) this.gait = 'Run';
+        else if (sp > (g === 'Idle' ? 0.5 : 0.15)) this.gait = g === 'Run' ? 'Run' : 'Walk';
+        else this.gait = 'Idle';
+        loco = this.gait;
+        if (loco === 'Run') rate = Math.max(0.6, sp / 5.2);
+        else if (loco === 'Walk') rate = Math.max(0.6, sp / 2.6);
+      }
       this.play('low', `${loco}_${hold}`, 'low', loco === 'Jump', rate);
       // Thân trên: nạp đạn / bắn / chém / ném chồng lên dáng di chuyển
       const since = time - c.lastShotTime;
@@ -347,16 +380,17 @@ export class GlbCharacterModel {
         this.play('up', `${loco === 'Jump' ? 'Idle' : loco}_${hold}`, 'up', false, rate);
       }
     }
+    this.untweak();
     this.mixer.update(dt);
     // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
     // Cầm / ném lựu: người đứng thẳng, không ngửa ra sau khi ném xa hay cúi khi ném xuống thấp
-    if (this.chest && !c.action && hold !== 'Grenade') this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, -c.pitch * 0.7));
+    if (!c.action && hold !== 'Grenade') this.tweak(this.chest, _q.setFromAxisAngle(_x, -c.pitch * 0.7));
     // Gỡ bom: quỳ như đặt bom nhưng tay phải lần dò, cắt dây (không có bộ gỡ) hoặc giữ hộp gỡ rung nhẹ
     if (defusing) {
       const f = c.kit ? 0.06 : 0.22;
-      this.armR?.quaternion.multiply(_q.setFromAxisAngle(_x, Math.sin(time * 5) * f));
-      this.handR?.quaternion.multiply(_q.setFromAxisAngle(_z, c.kit ? Math.sin(time * 9) * 0.05 : Math.max(0, Math.sin(time * 11)) * 0.45));
-      if (this.chest) this.chest.quaternion.multiply(_q.setFromAxisAngle(_x, 0.12));
+      this.tweak(this.armR, _q.setFromAxisAngle(_x, Math.sin(time * 5) * f));
+      this.tweak(this.handR, _q.setFromAxisAngle(_z, c.kit ? Math.sin(time * 9) * 0.05 : Math.max(0, Math.sin(time * 11)) * 0.45));
+      this.tweak(this.chest, _q.setFromAxisAngle(_x, 0.12));
     }
   }
 

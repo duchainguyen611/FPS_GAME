@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { clamp, lerp } from '../core/math';
-import { moveCharacter, type AABB } from '../world/collision';
+import { inWater, moveCharacter, type AABB } from '../world/collision';
 import type { HitGroup } from './damage';
 import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 
@@ -137,6 +137,8 @@ export class Character {
     if (this.scope > 0 && d.scope) s *= d.scope.speedMul;
     if (this.walking) s *= 0.52;
     if (this.crouchAmt > 0.5) s *= 0.34;
+    // Lội nước: chậm hơn
+    if (inWater(this.pos.x, this.pos.y, this.pos.z)) s *= 0.8;
     return s * (1 - this.tag);
   }
 

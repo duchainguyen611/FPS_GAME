@@ -2600,127 +2600,352 @@
    ]
   },
   {
-   "name": "col_water_0077",
-   "type": "water",
+   "name": "col_bank_0077",
+   "type": "bank",
    "penetrable": false,
    "min": [
     32,
-    -1,
-    -4
+    -0.72,
+    -4.28
    ],
    "max": [
     36,
-    2,
+    0.12,
+    -4
+   ]
+  },
+  {
+   "name": "col_bank_0078",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    31.72,
+    -0.72,
+    -4
+   ],
+   "max": [
+    32,
+    0.12,
     0
    ]
   },
   {
-   "name": "col_water_0078",
-   "type": "water",
+   "name": "col_pond_0079",
+   "type": "pond",
    "penetrable": false,
    "min": [
-    36,
-    -1,
+    32,
+    -0.7,
     -4
    ],
    "max": [
-    40,
-    2,
+    36,
+    -0.65,
     0
    ]
   },
   {
-   "name": "col_water_0079",
-   "type": "water",
+   "name": "col_bank_0080",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    36,
+    -0.72,
+    -4.28
+   ],
+   "max": [
+    40,
+    0.12,
+    -4
+   ]
+  },
+  {
+   "name": "col_pond_0081",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    36,
+    -0.7,
+    -4
+   ],
+   "max": [
+    40,
+    -0.65,
+    0
+   ]
+  },
+  {
+   "name": "col_bank_0082",
+   "type": "bank",
    "penetrable": false,
    "min": [
     40,
-    -1,
+    -0.72,
+    -4.28
+   ],
+   "max": [
+    44,
+    0.12,
+    -4
+   ]
+  },
+  {
+   "name": "col_bank_0083",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    40,
+    -0.72,
+    0
+   ],
+   "max": [
+    44,
+    0.12,
+    0.28
+   ]
+  },
+  {
+   "name": "col_pond_0084",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    40,
+    -0.7,
     -4
    ],
    "max": [
     44,
-    2,
+    -0.65,
     0
    ]
   },
   {
-   "name": "col_water_0080",
-   "type": "water",
+   "name": "col_bank_0085",
+   "type": "bank",
    "penetrable": false,
    "min": [
     44,
-    -1,
+    -0.72,
+    -4.28
+   ],
+   "max": [
+    48,
+    0.12,
+    -4
+   ]
+  },
+  {
+   "name": "col_bank_0086",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    44,
+    -0.72,
+    0
+   ],
+   "max": [
+    48,
+    0.12,
+    0.28
+   ]
+  },
+  {
+   "name": "col_pond_0087",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    44,
+    -0.7,
     -4
    ],
    "max": [
     48,
-    2,
+    -0.65,
     0
    ]
   },
   {
-   "name": "col_water_0081",
-   "type": "water",
+   "name": "col_bank_0088",
+   "type": "bank",
    "penetrable": false,
    "min": [
     48,
-    -1,
+    -0.72,
+    -4.28
+   ],
+   "max": [
+    52,
+    0.12,
+    -4
+   ]
+  },
+  {
+   "name": "col_bank_0089",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    52,
+    -0.72,
+    -4
+   ],
+   "max": [
+    52.28,
+    0.12,
+    0
+   ]
+  },
+  {
+   "name": "col_pond_0090",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    48,
+    -0.7,
     -4
    ],
    "max": [
     52,
-    2,
+    -0.65,
     0
    ]
   },
   {
-   "name": "col_water_0082",
-   "type": "water",
+   "name": "col_bank_0091",
+   "type": "bank",
    "penetrable": false,
    "min": [
     32,
-    -1,
-    0
+    -0.72,
+    3.8
    ],
    "max": [
     36,
-    2,
+    0,
     4
    ]
   },
   {
-   "name": "col_water_0083",
-   "type": "water",
+   "name": "col_bank_0092",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    31.72,
+    -0.72,
+    0
+   ],
+   "max": [
+    32,
+    0.12,
+    4
+   ]
+  },
+  {
+   "name": "col_pond_0093",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    32,
+    -0.7,
+    0
+   ],
+   "max": [
+    36,
+    -0.65,
+    4
+   ]
+  },
+  {
+   "name": "col_bank_0094",
+   "type": "bank",
    "penetrable": false,
    "min": [
     36,
-    -1,
+    -0.72,
+    3.8
+   ],
+   "max": [
+    40,
+    0,
+    4
+   ]
+  },
+  {
+   "name": "col_bank_0095",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    40,
+    -0.72,
+    0
+   ],
+   "max": [
+    40.28,
+    0.12,
+    4
+   ]
+  },
+  {
+   "name": "col_pond_0096",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    36,
+    -0.7,
     0
    ],
    "max": [
     40,
-    2,
+    -0.65,
     4
    ]
   },
   {
-   "name": "col_water_0084",
-   "type": "water",
+   "name": "col_bank_0097",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    47.72,
+    -0.72,
+    0
+   ],
+   "max": [
+    48,
+    0.12,
+    4
+   ]
+  },
+  {
+   "name": "col_bank_0098",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    52,
+    -0.72,
+    0
+   ],
+   "max": [
+    52.28,
+    0.12,
+    4
+   ]
+  },
+  {
+   "name": "col_pond_0099",
+   "type": "pond",
    "penetrable": false,
    "min": [
     48,
-    -1,
+    -0.7,
     0
    ],
    "max": [
     52,
-    2,
+    -0.65,
     4
    ]
   },
   {
-   "name": "col_railing_0085",
+   "name": "col_railing_0100",
    "type": "railing",
    "penetrable": false,
    "min": [
@@ -2730,12 +2955,12 @@
    ],
    "max": [
     36,
-    1.2,
+    1,
     4.2
    ]
   },
   {
-   "name": "col_railing_0086",
+   "name": "col_railing_0101",
    "type": "railing",
    "penetrable": false,
    "min": [
@@ -2745,12 +2970,12 @@
    ],
    "max": [
     36,
-    1.2,
+    1,
     8
    ]
   },
   {
-   "name": "col_railing_0087",
+   "name": "col_railing_0102",
    "type": "railing",
    "penetrable": false,
    "min": [
@@ -2760,12 +2985,12 @@
    ],
    "max": [
     40,
-    1.2,
+    1,
     4.2
    ]
   },
   {
-   "name": "col_railing_0088",
+   "name": "col_railing_0103",
    "type": "railing",
    "penetrable": false,
    "min": [
@@ -2775,147 +3000,402 @@
    ],
    "max": [
     40,
-    1.2,
+    1,
     8
    ]
   },
   {
-   "name": "col_water_0089",
-   "type": "water",
+   "name": "col_bank_0104",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    47.72,
+    -0.72,
+    4
+   ],
+   "max": [
+    48,
+    0.12,
+    8
+   ]
+  },
+  {
+   "name": "col_bank_0105",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    52,
+    -0.72,
+    4
+   ],
+   "max": [
+    52.28,
+    0.12,
+    8
+   ]
+  },
+  {
+   "name": "col_pond_0106",
+   "type": "pond",
    "penetrable": false,
    "min": [
     48,
-    -1,
+    -0.7,
     4
    ],
    "max": [
     52,
-    2,
+    -0.65,
     8
    ]
   },
   {
-   "name": "col_water_0090",
-   "type": "water",
+   "name": "col_bank_0107",
+   "type": "bank",
    "penetrable": false,
    "min": [
     32,
-    -1,
+    -0.72,
     8
    ],
    "max": [
     36,
-    2,
+    0,
+    8.2
+   ]
+  },
+  {
+   "name": "col_bank_0108",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    31.72,
+    -0.72,
+    8
+   ],
+   "max": [
+    32,
+    0.12,
     12
    ]
   },
   {
-   "name": "col_water_0091",
-   "type": "water",
+   "name": "col_pond_0109",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    32,
+    -0.7,
+    8
+   ],
+   "max": [
+    36,
+    -0.65,
+    12
+   ]
+  },
+  {
+   "name": "col_bank_0110",
+   "type": "bank",
    "penetrable": false,
    "min": [
     36,
-    -1,
+    -0.72,
     8
    ],
    "max": [
     40,
-    2,
+    0,
+    8.2
+   ]
+  },
+  {
+   "name": "col_bank_0111",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    40,
+    -0.72,
+    8
+   ],
+   "max": [
+    40.28,
+    0.12,
     12
    ]
   },
   {
-   "name": "col_water_0092",
-   "type": "water",
+   "name": "col_pond_0112",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    36,
+    -0.7,
+    8
+   ],
+   "max": [
+    40,
+    -0.65,
+    12
+   ]
+  },
+  {
+   "name": "col_bank_0113",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    47.72,
+    -0.72,
+    8
+   ],
+   "max": [
+    48,
+    0.12,
+    12
+   ]
+  },
+  {
+   "name": "col_bank_0114",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    52,
+    -0.72,
+    8
+   ],
+   "max": [
+    52.28,
+    0.12,
+    12
+   ]
+  },
+  {
+   "name": "col_pond_0115",
+   "type": "pond",
    "penetrable": false,
    "min": [
     48,
-    -1,
+    -0.7,
     8
    ],
    "max": [
     52,
-    2,
+    -0.65,
     12
    ]
   },
   {
-   "name": "col_water_0093",
-   "type": "water",
+   "name": "col_bank_0116",
+   "type": "bank",
    "penetrable": false,
    "min": [
     32,
-    -1,
+    -0.72,
+    16
+   ],
+   "max": [
+    36,
+    0.12,
+    16.28
+   ]
+  },
+  {
+   "name": "col_bank_0117",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    31.72,
+    -0.72,
+    12
+   ],
+   "max": [
+    32,
+    0.12,
+    16
+   ]
+  },
+  {
+   "name": "col_pond_0118",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    32,
+    -0.7,
     12
    ],
    "max": [
     36,
-    2,
+    -0.65,
     16
    ]
   },
   {
-   "name": "col_water_0094",
-   "type": "water",
+   "name": "col_bank_0119",
+   "type": "bank",
    "penetrable": false,
    "min": [
     36,
-    -1,
+    -0.72,
+    16
+   ],
+   "max": [
+    40,
+    0.12,
+    16.28
+   ]
+  },
+  {
+   "name": "col_pond_0120",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    36,
+    -0.7,
     12
    ],
    "max": [
     40,
-    2,
+    -0.65,
     16
    ]
   },
   {
-   "name": "col_water_0095",
-   "type": "water",
+   "name": "col_bank_0121",
+   "type": "bank",
    "penetrable": false,
    "min": [
     40,
-    -1,
+    -0.72,
+    11.72
+   ],
+   "max": [
+    44,
+    0.12,
+    12
+   ]
+  },
+  {
+   "name": "col_bank_0122",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    40,
+    -0.72,
+    16
+   ],
+   "max": [
+    44,
+    0.12,
+    16.28
+   ]
+  },
+  {
+   "name": "col_pond_0123",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    40,
+    -0.7,
     12
    ],
    "max": [
     44,
-    2,
+    -0.65,
     16
    ]
   },
   {
-   "name": "col_water_0096",
-   "type": "water",
+   "name": "col_bank_0124",
+   "type": "bank",
    "penetrable": false,
    "min": [
     44,
-    -1,
+    -0.72,
+    11.72
+   ],
+   "max": [
+    48,
+    0.12,
+    12
+   ]
+  },
+  {
+   "name": "col_bank_0125",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    44,
+    -0.72,
+    16
+   ],
+   "max": [
+    48,
+    0.12,
+    16.28
+   ]
+  },
+  {
+   "name": "col_pond_0126",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    44,
+    -0.7,
     12
    ],
    "max": [
     48,
-    2,
+    -0.65,
     16
    ]
   },
   {
-   "name": "col_water_0097",
-   "type": "water",
+   "name": "col_bank_0127",
+   "type": "bank",
    "penetrable": false,
    "min": [
     48,
-    -1,
+    -0.72,
+    16
+   ],
+   "max": [
+    52,
+    0.12,
+    16.28
+   ]
+  },
+  {
+   "name": "col_bank_0128",
+   "type": "bank",
+   "penetrable": false,
+   "min": [
+    52,
+    -0.72,
+    12
+   ],
+   "max": [
+    52.28,
+    0.12,
+    16
+   ]
+  },
+  {
+   "name": "col_pond_0129",
+   "type": "pond",
+   "penetrable": false,
+   "min": [
+    48,
+    -0.7,
     12
    ],
    "max": [
     52,
-    2,
+    -0.65,
     16
    ]
   },
   {
-   "name": "col_ceiling_0098",
+   "name": "col_ceiling_0130",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -2930,7 +3410,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0099",
+   "name": "col_ceiling_0131",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -2945,7 +3425,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0100",
+   "name": "col_ceiling_0132",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -2960,7 +3440,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0101",
+   "name": "col_ceiling_0133",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -2975,7 +3455,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0102",
+   "name": "col_ceiling_0134",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -2990,7 +3470,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0103",
+   "name": "col_ceiling_0135",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3005,7 +3485,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0104",
+   "name": "col_ceiling_0136",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3020,7 +3500,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0105",
+   "name": "col_ceiling_0137",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3035,7 +3515,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0106",
+   "name": "col_ceiling_0138",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3050,7 +3530,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0107",
+   "name": "col_ceiling_0139",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3065,7 +3545,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0108",
+   "name": "col_ceiling_0140",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3080,7 +3560,7 @@
    ]
   },
   {
-   "name": "col_ceiling_0109",
+   "name": "col_ceiling_0141",
    "type": "ceiling",
    "penetrable": false,
    "min": [
@@ -3095,7 +3575,7 @@
    ]
   },
   {
-   "name": "col_floor_0110",
+   "name": "col_floor_0142",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3110,7 +3590,7 @@
    ]
   },
   {
-   "name": "col_floor_0111",
+   "name": "col_floor_0143",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3125,7 +3605,7 @@
    ]
   },
   {
-   "name": "col_floor_0112",
+   "name": "col_floor_0144",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3140,7 +3620,7 @@
    ]
   },
   {
-   "name": "col_floor_0113",
+   "name": "col_floor_0145",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3155,7 +3635,7 @@
    ]
   },
   {
-   "name": "col_floor_0114",
+   "name": "col_floor_0146",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3170,7 +3650,7 @@
    ]
   },
   {
-   "name": "col_floor_0115",
+   "name": "col_floor_0147",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3185,7 +3665,7 @@
    ]
   },
   {
-   "name": "col_floor_0116",
+   "name": "col_floor_0148",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3200,7 +3680,7 @@
    ]
   },
   {
-   "name": "col_floor_0117",
+   "name": "col_floor_0149",
    "type": "floor",
    "penetrable": false,
    "min": [
@@ -3215,7 +3695,7 @@
    ]
   },
   {
-   "name": "col_stall_0118",
+   "name": "col_stall_0150",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3288,7 +3768,7 @@
    ]
   },
   {
-   "name": "col_stall_0119",
+   "name": "col_stall_0151",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3329,7 +3809,7 @@
    ]
   },
   {
-   "name": "col_stall_0120",
+   "name": "col_stall_0152",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3370,7 +3850,7 @@
    ]
   },
   {
-   "name": "col_stall_0121",
+   "name": "col_stall_0153",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3427,7 +3907,7 @@
    ]
   },
   {
-   "name": "col_stall_0122",
+   "name": "col_stall_0154",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3508,7 +3988,7 @@
    ]
   },
   {
-   "name": "col_stall_0123",
+   "name": "col_stall_0155",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3573,7 +4053,7 @@
    ]
   },
   {
-   "name": "col_stall_0124",
+   "name": "col_stall_0156",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3614,7 +4094,7 @@
    ]
   },
   {
-   "name": "col_stall_0125",
+   "name": "col_stall_0157",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3630,7 +4110,7 @@
    "parts": [
     [
      -5.584,
-     1.225,
+     1.199,
      -51.925,
      -4.897,
      2.35,
@@ -3655,7 +4135,7 @@
    ]
   },
   {
-   "name": "col_stall_0126",
+   "name": "col_stall_0158",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3704,7 +4184,7 @@
    ]
   },
   {
-   "name": "col_stall_0127",
+   "name": "col_stall_0159",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3809,7 +4289,7 @@
    ]
   },
   {
-   "name": "col_stall_0128",
+   "name": "col_stall_0160",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3890,7 +4370,7 @@
    ]
   },
   {
-   "name": "col_stall_0129",
+   "name": "col_stall_0161",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -3995,7 +4475,7 @@
    ]
   },
   {
-   "name": "col_stall_0130",
+   "name": "col_stall_0162",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4028,7 +4508,7 @@
    ]
   },
   {
-   "name": "col_stall_0131",
+   "name": "col_stall_0163",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4117,7 +4597,7 @@
    ]
   },
   {
-   "name": "col_stall_0132",
+   "name": "col_stall_0164",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4190,7 +4670,7 @@
    ]
   },
   {
-   "name": "col_stall_0133",
+   "name": "col_stall_0165",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4215,7 +4695,7 @@
    ]
   },
   {
-   "name": "col_stall_0134",
+   "name": "col_stall_0166",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4256,7 +4736,7 @@
    ]
   },
   {
-   "name": "col_stall_0135",
+   "name": "col_stall_0167",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4297,7 +4777,7 @@
    ]
   },
   {
-   "name": "col_stall_0136",
+   "name": "col_stall_0168",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4362,7 +4842,7 @@
    ]
   },
   {
-   "name": "col_stall_0137",
+   "name": "col_stall_0169",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4403,7 +4883,7 @@
    ]
   },
   {
-   "name": "col_stall_0138",
+   "name": "col_stall_0170",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4452,7 +4932,7 @@
    ]
   },
   {
-   "name": "col_stall_0139",
+   "name": "col_stall_0171",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4533,7 +5013,7 @@
    ]
   },
   {
-   "name": "col_stall_0140",
+   "name": "col_stall_0172",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4598,7 +5078,7 @@
    ]
   },
   {
-   "name": "col_stall_0141",
+   "name": "col_stall_0173",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4663,7 +5143,7 @@
    ]
   },
   {
-   "name": "col_stall_0142",
+   "name": "col_stall_0174",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4696,7 +5176,7 @@
    ]
   },
   {
-   "name": "col_stall_0143",
+   "name": "col_stall_0175",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4793,7 +5273,7 @@
    ]
   },
   {
-   "name": "col_stall_0144",
+   "name": "col_stall_0176",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4874,7 +5354,7 @@
    ]
   },
   {
-   "name": "col_stall_0145",
+   "name": "col_stall_0177",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4971,7 +5451,7 @@
    ]
   },
   {
-   "name": "col_stall_0146",
+   "name": "col_stall_0178",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -4987,18 +5467,18 @@
    "parts": [
     [
      51.48,
-     1.225,
+     1.215,
      -42.935,
      51.519,
-     1.834,
+     1.824,
      -41.525
     ],
     [
      51.371,
-     1.26,
+     1.199,
      -41.083,
      51.929,
-     1.641,
+     1.6,
      -40.624
     ],
     [
@@ -5012,7 +5492,7 @@
    ]
   },
   {
-   "name": "col_stall_0147",
+   "name": "col_stall_0179",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5069,7 +5549,7 @@
    ]
   },
   {
-   "name": "col_stall_0148",
+   "name": "col_stall_0180",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5126,7 +5606,7 @@
    ]
   },
   {
-   "name": "col_stall_0149",
+   "name": "col_stall_0181",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5183,7 +5663,7 @@
    ]
   },
   {
-   "name": "col_stall_0150",
+   "name": "col_stall_0182",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5280,7 +5760,7 @@
    ]
   },
   {
-   "name": "col_stall_0151",
+   "name": "col_stall_0183",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5312,34 +5792,34 @@
     ],
     [
      -15.321,
-     0.449,
+     0.484,
      -27.88,
      -15.28,
-     1.85,
+     1.885,
      -27.52
     ],
     [
      -14.93,
-     0.449,
+     0.484,
      -27.88,
      -14.889,
-     1.85,
+     1.885,
      -27.52
     ],
     [
      -14.67,
-     0.449,
+     0.484,
      -27.88,
      -14.629,
-     1.85,
+     1.885,
      -27.52
     ],
     [
      -14.411,
-     0.449,
+     0.484,
      -27.88,
      -14.37,
-     1.85,
+     1.885,
      -27.52
     ],
     [
@@ -5361,7 +5841,7 @@
    ]
   },
   {
-   "name": "col_stall_0152",
+   "name": "col_stall_0184",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5402,7 +5882,7 @@
    ]
   },
   {
-   "name": "col_stall_0153",
+   "name": "col_stall_0185",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5435,7 +5915,7 @@
    ]
   },
   {
-   "name": "col_stall_0154",
+   "name": "col_stall_0186",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5476,7 +5956,7 @@
    ]
   },
   {
-   "name": "col_stall_0155",
+   "name": "col_stall_0187",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5533,7 +6013,7 @@
    ]
   },
   {
-   "name": "col_stall_0156",
+   "name": "col_stall_0188",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5614,7 +6094,7 @@
    ]
   },
   {
-   "name": "col_stall_0157",
+   "name": "col_stall_0189",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5719,7 +6199,7 @@
    ]
   },
   {
-   "name": "col_stall_0158",
+   "name": "col_stall_0190",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5784,7 +6264,7 @@
    ]
   },
   {
-   "name": "col_stall_0159",
+   "name": "col_stall_0191",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5825,7 +6305,7 @@
    ]
   },
   {
-   "name": "col_stall_0160",
+   "name": "col_stall_0192",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5866,7 +6346,7 @@
    ]
   },
   {
-   "name": "col_stall_0161",
+   "name": "col_stall_0193",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -5923,7 +6403,7 @@
    ]
   },
   {
-   "name": "col_stall_0162",
+   "name": "col_stall_0194",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6004,7 +6484,7 @@
    ]
   },
   {
-   "name": "col_stall_0163",
+   "name": "col_stall_0195",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6069,7 +6549,7 @@
    ]
   },
   {
-   "name": "col_stall_0164",
+   "name": "col_stall_0196",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6110,7 +6590,7 @@
    ]
   },
   {
-   "name": "col_stall_0165",
+   "name": "col_stall_0197",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6126,7 +6606,7 @@
    "parts": [
     [
      51.474,
-     1.225,
+     1.199,
      -25.585,
      51.925,
      2.35,
@@ -6151,7 +6631,7 @@
    ]
   },
   {
-   "name": "col_stall_0166",
+   "name": "col_stall_0198",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6184,7 +6664,7 @@
    ]
   },
   {
-   "name": "col_stall_0167",
+   "name": "col_stall_0199",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6265,7 +6745,7 @@
    ]
   },
   {
-   "name": "col_stall_0168",
+   "name": "col_stall_0200",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6338,7 +6818,7 @@
    ]
   },
   {
-   "name": "col_stall_0169",
+   "name": "col_stall_0201",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6435,7 +6915,7 @@
    ]
   },
   {
-   "name": "col_stall_0170",
+   "name": "col_stall_0202",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6468,7 +6948,7 @@
    ]
   },
   {
-   "name": "col_stall_0171",
+   "name": "col_stall_0203",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6557,7 +7037,7 @@
    ]
   },
   {
-   "name": "col_stall_0172",
+   "name": "col_stall_0204",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6678,7 +7158,7 @@
    ]
   },
   {
-   "name": "col_stall_0173",
+   "name": "col_stall_0205",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6703,7 +7183,7 @@
    ]
   },
   {
-   "name": "col_stall_0174",
+   "name": "col_stall_0206",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6744,7 +7224,7 @@
    ]
   },
   {
-   "name": "col_stall_0175",
+   "name": "col_stall_0207",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6817,7 +7297,7 @@
    ]
   },
   {
-   "name": "col_stall_0176",
+   "name": "col_stall_0208",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6882,7 +7362,7 @@
    ]
   },
   {
-   "name": "col_stall_0177",
+   "name": "col_stall_0209",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6923,7 +7403,7 @@
    ]
   },
   {
-   "name": "col_stall_0178",
+   "name": "col_stall_0210",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -6980,7 +7460,7 @@
    ]
   },
   {
-   "name": "col_stall_0179",
+   "name": "col_stall_0211",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7061,7 +7541,7 @@
    ]
   },
   {
-   "name": "col_stall_0180",
+   "name": "col_stall_0212",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7126,7 +7606,7 @@
    ]
   },
   {
-   "name": "col_stall_0181",
+   "name": "col_stall_0213",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7191,7 +7671,7 @@
    ]
   },
   {
-   "name": "col_stall_0182",
+   "name": "col_stall_0214",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7224,7 +7704,7 @@
    ]
   },
   {
-   "name": "col_stall_0183",
+   "name": "col_stall_0215",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7321,7 +7801,7 @@
    ]
   },
   {
-   "name": "col_stall_0184",
+   "name": "col_stall_0216",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7402,7 +7882,7 @@
    ]
   },
   {
-   "name": "col_stall_0185",
+   "name": "col_stall_0217",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7491,7 +7971,7 @@
    ]
   },
   {
-   "name": "col_stall_0186",
+   "name": "col_stall_0218",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7507,18 +7987,18 @@
    "parts": [
     [
      -46.476,
-     0.025,
+     0.016,
      -8.52,
      -45.064,
-     0.635,
+     0.625,
      -8.481
     ],
     [
      -47.374,
-     0.061,
+     0,
      -8.629,
      -46.917,
-     0.44,
+     0.4,
      -8.071
     ],
     [
@@ -7532,7 +8012,7 @@
    ]
   },
   {
-   "name": "col_stall_0187",
+   "name": "col_stall_0219",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7589,7 +8069,7 @@
    ]
   },
   {
-   "name": "col_stall_0188",
+   "name": "col_stall_0220",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7646,7 +8126,7 @@
    ]
   },
   {
-   "name": "col_stall_0189",
+   "name": "col_stall_0221",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7703,7 +8183,7 @@
    ]
   },
   {
-   "name": "col_stall_0190",
+   "name": "col_stall_0222",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7800,7 +8280,7 @@
    ]
   },
   {
-   "name": "col_stall_0191",
+   "name": "col_stall_0223",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7841,7 +8321,7 @@
    ]
   },
   {
-   "name": "col_stall_0192",
+   "name": "col_stall_0224",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7882,7 +8362,7 @@
    ]
   },
   {
-   "name": "col_stall_0193",
+   "name": "col_stall_0225",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7931,7 +8411,7 @@
    ]
   },
   {
-   "name": "col_stall_0194",
+   "name": "col_stall_0226",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -7972,7 +8452,7 @@
    ]
   },
   {
-   "name": "col_stall_0195",
+   "name": "col_stall_0227",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8029,7 +8509,7 @@
    ]
   },
   {
-   "name": "col_stall_0196",
+   "name": "col_stall_0228",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8110,7 +8590,7 @@
    ]
   },
   {
-   "name": "col_stall_0197",
+   "name": "col_stall_0229",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8215,7 +8695,7 @@
    ]
   },
   {
-   "name": "col_stall_0198",
+   "name": "col_stall_0230",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8280,7 +8760,7 @@
    ]
   },
   {
-   "name": "col_stall_0199",
+   "name": "col_stall_0231",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8361,7 +8841,7 @@
    ]
   },
   {
-   "name": "col_stall_0200",
+   "name": "col_stall_0232",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8402,7 +8882,7 @@
    ]
   },
   {
-   "name": "col_stall_0201",
+   "name": "col_stall_0233",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8459,7 +8939,7 @@
    ]
   },
   {
-   "name": "col_stall_0202",
+   "name": "col_stall_0234",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8540,7 +9020,7 @@
    ]
   },
   {
-   "name": "col_stall_0203",
+   "name": "col_stall_0235",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8605,7 +9085,7 @@
    ]
   },
   {
-   "name": "col_stall_0204",
+   "name": "col_stall_0236",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8646,7 +9126,7 @@
    ]
   },
   {
-   "name": "col_stall_0205",
+   "name": "col_stall_0237",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8662,7 +9142,7 @@
    "parts": [
     [
      0.897,
-     0.025,
+     0,
      -0.525,
      1.584,
      1.151,
@@ -8687,7 +9167,7 @@
    ]
   },
   {
-   "name": "col_stall_0206",
+   "name": "col_stall_0238",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8720,7 +9200,7 @@
    ]
   },
   {
-   "name": "col_stall_0207",
+   "name": "col_stall_0239",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8801,7 +9281,7 @@
    ]
   },
   {
-   "name": "col_stall_0208",
+   "name": "col_stall_0240",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8882,7 +9362,7 @@
    ]
   },
   {
-   "name": "col_stall_0209",
+   "name": "col_stall_0241",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -8987,7 +9467,7 @@
    ]
   },
   {
-   "name": "col_stall_0210",
+   "name": "col_stall_0242",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9020,7 +9500,7 @@
    ]
   },
   {
-   "name": "col_stall_0211",
+   "name": "col_stall_0243",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9085,7 +9565,7 @@
    ]
   },
   {
-   "name": "col_stall_0212",
+   "name": "col_stall_0244",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9166,7 +9646,7 @@
    ]
   },
   {
-   "name": "col_stall_0213",
+   "name": "col_stall_0245",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9191,7 +9671,7 @@
    ]
   },
   {
-   "name": "col_stall_0214",
+   "name": "col_stall_0246",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9232,7 +9712,7 @@
    ]
   },
   {
-   "name": "col_stall_0215",
+   "name": "col_stall_0247",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9273,7 +9753,7 @@
    ]
   },
   {
-   "name": "col_stall_0216",
+   "name": "col_stall_0248",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9338,7 +9818,7 @@
    ]
   },
   {
-   "name": "col_stall_0217",
+   "name": "col_stall_0249",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9379,7 +9859,7 @@
    ]
   },
   {
-   "name": "col_stall_0218",
+   "name": "col_stall_0250",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9412,7 +9892,7 @@
    ]
   },
   {
-   "name": "col_stall_0219",
+   "name": "col_stall_0251",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9493,7 +9973,7 @@
    ]
   },
   {
-   "name": "col_stall_0220",
+   "name": "col_stall_0252",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9558,7 +10038,7 @@
    ]
   },
   {
-   "name": "col_stall_0221",
+   "name": "col_stall_0253",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9623,7 +10103,7 @@
    ]
   },
   {
-   "name": "col_stall_0222",
+   "name": "col_stall_0254",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9656,7 +10136,7 @@
    ]
   },
   {
-   "name": "col_stall_0223",
+   "name": "col_stall_0255",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9753,7 +10233,7 @@
    ]
   },
   {
-   "name": "col_stall_0224",
+   "name": "col_stall_0256",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9834,7 +10314,7 @@
    ]
   },
   {
-   "name": "col_stall_0225",
+   "name": "col_stall_0257",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9923,7 +10403,7 @@
    ]
   },
   {
-   "name": "col_stall_0226",
+   "name": "col_stall_0258",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -9939,18 +10419,18 @@
    "parts": [
     [
      -15.321,
-     0.025,
+     0.016,
      24.479,
      -13.68,
-     0.635,
+     0.625,
      24.52
     ],
     [
      -13.166,
-     0.061,
+     0,
      24.069,
      -12.633,
-     0.44,
+     0.4,
      24.63
     ],
     [
@@ -9972,7 +10452,7 @@
    ]
   },
   {
-   "name": "col_stall_0227",
+   "name": "col_stall_0259",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10037,7 +10517,7 @@
    ]
   },
   {
-   "name": "col_stall_0228",
+   "name": "col_stall_0260",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10094,7 +10574,7 @@
    ]
   },
   {
-   "name": "col_stall_0229",
+   "name": "col_stall_0261",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10151,7 +10631,7 @@
    ]
   },
   {
-   "name": "col_stall_0230",
+   "name": "col_stall_0262",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10248,7 +10728,7 @@
    ]
   },
   {
-   "name": "col_stall_0231",
+   "name": "col_stall_0263",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10289,7 +10769,7 @@
    ]
   },
   {
-   "name": "col_stall_0232",
+   "name": "col_stall_0264",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10330,7 +10810,7 @@
    ]
   },
   {
-   "name": "col_stall_0233",
+   "name": "col_stall_0265",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10363,7 +10843,7 @@
    ]
   },
   {
-   "name": "col_stall_0234",
+   "name": "col_stall_0266",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10404,7 +10884,7 @@
    ]
   },
   {
-   "name": "col_stall_0235",
+   "name": "col_stall_0267",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10461,7 +10941,7 @@
    ]
   },
   {
-   "name": "col_stall_0236",
+   "name": "col_stall_0268",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10534,7 +11014,7 @@
    ]
   },
   {
-   "name": "col_stall_0237",
+   "name": "col_stall_0269",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10639,7 +11119,7 @@
    ]
   },
   {
-   "name": "col_stall_0238",
+   "name": "col_stall_0270",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10704,7 +11184,7 @@
    ]
   },
   {
-   "name": "col_stall_0239",
+   "name": "col_stall_0271",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10745,7 +11225,7 @@
    ]
   },
   {
-   "name": "col_stall_0240",
+   "name": "col_stall_0272",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10786,7 +11266,7 @@
    ]
   },
   {
-   "name": "col_stall_0241",
+   "name": "col_stall_0273",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10843,7 +11323,7 @@
    ]
   },
   {
-   "name": "col_stall_0242",
+   "name": "col_stall_0274",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10924,7 +11404,7 @@
    ]
   },
   {
-   "name": "col_stall_0243",
+   "name": "col_stall_0275",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -10989,7 +11469,7 @@
    ]
   },
   {
-   "name": "col_stall_0244",
+   "name": "col_stall_0276",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11030,7 +11510,7 @@
    ]
   },
   {
-   "name": "col_stall_0245",
+   "name": "col_stall_0277",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11046,7 +11526,7 @@
    "parts": [
     [
      -15.924,
-     0.025,
+     0,
      28.95,
      -15.475,
      1.151,
@@ -11071,7 +11551,7 @@
    ]
   },
   {
-   "name": "col_stall_0246",
+   "name": "col_stall_0278",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11112,7 +11592,7 @@
    ]
   },
   {
-   "name": "col_stall_0247",
+   "name": "col_stall_0279",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11185,7 +11665,7 @@
    ]
   },
   {
-   "name": "col_stall_0248",
+   "name": "col_stall_0280",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11266,7 +11746,7 @@
    ]
   },
   {
-   "name": "col_stall_0249",
+   "name": "col_stall_0281",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11371,7 +11851,7 @@
    ]
   },
   {
-   "name": "col_stall_0250",
+   "name": "col_stall_0282",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11404,7 +11884,7 @@
    ]
   },
   {
-   "name": "col_stall_0251",
+   "name": "col_stall_0283",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11493,7 +11973,7 @@
    ]
   },
   {
-   "name": "col_stall_0252",
+   "name": "col_stall_0284",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11574,7 +12054,7 @@
    ]
   },
   {
-   "name": "col_stall_0253",
+   "name": "col_stall_0285",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11599,7 +12079,7 @@
    ]
   },
   {
-   "name": "col_stall_0254",
+   "name": "col_stall_0286",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11640,7 +12120,7 @@
    ]
   },
   {
-   "name": "col_stall_0255",
+   "name": "col_stall_0287",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11689,7 +12169,7 @@
    ]
   },
   {
-   "name": "col_stall_0256",
+   "name": "col_stall_0288",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11754,7 +12234,7 @@
    ]
   },
   {
-   "name": "col_stall_0257",
+   "name": "col_stall_0289",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11795,7 +12275,7 @@
    ]
   },
   {
-   "name": "col_stall_0258",
+   "name": "col_stall_0290",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11844,7 +12324,7 @@
    ]
   },
   {
-   "name": "col_stall_0259",
+   "name": "col_stall_0291",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11925,7 +12405,7 @@
    ]
   },
   {
-   "name": "col_stall_0260",
+   "name": "col_stall_0292",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -11990,7 +12470,7 @@
    ]
   },
   {
-   "name": "col_stall_0261",
+   "name": "col_stall_0293",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12071,7 +12551,7 @@
    ]
   },
   {
-   "name": "col_stall_0262",
+   "name": "col_stall_0294",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12104,7 +12584,7 @@
    ]
   },
   {
-   "name": "col_stall_0263",
+   "name": "col_stall_0295",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12201,7 +12681,7 @@
    ]
   },
   {
-   "name": "col_stall_0264",
+   "name": "col_stall_0296",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12282,7 +12762,7 @@
    ]
   },
   {
-   "name": "col_stall_0265",
+   "name": "col_stall_0297",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12371,7 +12851,7 @@
    ]
   },
   {
-   "name": "col_stall_0266",
+   "name": "col_stall_0298",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12387,18 +12867,18 @@
    "parts": [
     [
      -12.52,
-     0.025,
+     0.016,
      44.679,
      -12.481,
-     0.635,
+     0.625,
      46.32
     ],
     [
      -12.629,
-     0.061,
+     0,
      46.833,
      -12.071,
-     0.44,
+     0.4,
      47.367
     ],
     [
@@ -12412,7 +12892,7 @@
    ]
   },
   {
-   "name": "col_stall_0267",
+   "name": "col_stall_0299",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12469,7 +12949,7 @@
    ]
   },
   {
-   "name": "col_stall_0268",
+   "name": "col_stall_0300",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12526,7 +13006,7 @@
    ]
   },
   {
-   "name": "col_stall_0269",
+   "name": "col_stall_0301",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12583,7 +13063,7 @@
    ]
   },
   {
-   "name": "col_stall_0270",
+   "name": "col_stall_0302",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12680,7 +13160,7 @@
    ]
   },
   {
-   "name": "col_stall_0271",
+   "name": "col_stall_0303",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12721,7 +13201,7 @@
    ]
   },
   {
-   "name": "col_stall_0272",
+   "name": "col_stall_0304",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12762,7 +13242,7 @@
    ]
   },
   {
-   "name": "col_stall_0273",
+   "name": "col_stall_0305",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12811,7 +13291,7 @@
    ]
   },
   {
-   "name": "col_stall_0274",
+   "name": "col_stall_0306",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12852,7 +13332,7 @@
    ]
   },
   {
-   "name": "col_stall_0275",
+   "name": "col_stall_0307",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12893,7 +13373,7 @@
    ]
   },
   {
-   "name": "col_stall_0276",
+   "name": "col_stall_0308",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -12974,7 +13454,7 @@
    ]
   },
   {
-   "name": "col_stall_0277",
+   "name": "col_stall_0309",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13079,7 +13559,7 @@
    ]
   },
   {
-   "name": "col_stall_0278",
+   "name": "col_stall_0310",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13144,7 +13624,7 @@
    ]
   },
   {
-   "name": "col_stall_0279",
+   "name": "col_stall_0311",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13193,7 +13673,7 @@
    ]
   },
   {
-   "name": "col_stall_0280",
+   "name": "col_stall_0312",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13250,7 +13730,7 @@
    ]
   },
   {
-   "name": "col_stall_0281",
+   "name": "col_stall_0313",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13307,7 +13787,7 @@
    ]
   },
   {
-   "name": "col_stall_0282",
+   "name": "col_stall_0314",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13404,7 +13884,7 @@
    ]
   },
   {
-   "name": "col_stall_0283",
+   "name": "col_stall_0315",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13469,7 +13949,7 @@
    ]
   },
   {
-   "name": "col_stall_0284",
+   "name": "col_stall_0316",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13526,7 +14006,7 @@
    ]
   },
   {
-   "name": "col_stall_0285",
+   "name": "col_stall_0317",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13542,7 +14022,7 @@
    "parts": [
     [
      -27.05,
-     0.025,
+     0,
      55.474,
      -26.251,
      1.151,
@@ -13567,7 +14047,7 @@
    ]
   },
   {
-   "name": "col_stall_0286",
+   "name": "col_stall_0318",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13608,7 +14088,7 @@
    ]
   },
   {
-   "name": "col_stall_0287",
+   "name": "col_stall_0319",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13681,7 +14161,7 @@
    ]
   },
   {
-   "name": "col_stall_0288",
+   "name": "col_stall_0320",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13762,7 +14242,7 @@
    ]
   },
   {
-   "name": "col_stall_0289",
+   "name": "col_stall_0321",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13859,7 +14339,7 @@
    ]
   },
   {
-   "name": "col_stall_0290",
+   "name": "col_stall_0322",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13892,7 +14372,7 @@
    ]
   },
   {
-   "name": "col_stall_0291",
+   "name": "col_stall_0323",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -13981,7 +14461,7 @@
    ]
   },
   {
-   "name": "col_stall_0292",
+   "name": "col_stall_0324",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14054,7 +14534,7 @@
    ]
   },
   {
-   "name": "col_stall_0293",
+   "name": "col_stall_0325",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14079,7 +14559,7 @@
    ]
   },
   {
-   "name": "col_stall_0294",
+   "name": "col_stall_0326",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14120,7 +14600,7 @@
    ]
   },
   {
-   "name": "col_stall_0295",
+   "name": "col_stall_0327",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14161,7 +14641,7 @@
    ]
   },
   {
-   "name": "col_stall_0296",
+   "name": "col_stall_0328",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14226,7 +14706,7 @@
    ]
   },
   {
-   "name": "col_stall_0297",
+   "name": "col_stall_0329",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14267,7 +14747,7 @@
    ]
   },
   {
-   "name": "col_stall_0298",
+   "name": "col_stall_0330",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14316,7 +14796,7 @@
    ]
   },
   {
-   "name": "col_stall_0299",
+   "name": "col_stall_0331",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14397,7 +14877,7 @@
    ]
   },
   {
-   "name": "col_stall_0300",
+   "name": "col_stall_0332",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14462,7 +14942,7 @@
    ]
   },
   {
-   "name": "col_stall_0301",
+   "name": "col_stall_0333",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -14551,7 +15031,7 @@
    ]
   },
   {
-   "name": "col_building_0302",
+   "name": "col_building_0334",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14566,7 +15046,7 @@
    ]
   },
   {
-   "name": "col_building_0303",
+   "name": "col_building_0335",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14581,7 +15061,7 @@
    ]
   },
   {
-   "name": "col_building_0304",
+   "name": "col_building_0336",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14596,7 +15076,7 @@
    ]
   },
   {
-   "name": "col_building_0305",
+   "name": "col_building_0337",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14611,7 +15091,7 @@
    ]
   },
   {
-   "name": "col_building_0306",
+   "name": "col_building_0338",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14626,7 +15106,7 @@
    ]
   },
   {
-   "name": "col_building_0307",
+   "name": "col_building_0339",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14641,7 +15121,7 @@
    ]
   },
   {
-   "name": "col_building_0308",
+   "name": "col_building_0340",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14656,7 +15136,7 @@
    ]
   },
   {
-   "name": "col_building_0309",
+   "name": "col_building_0341",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14671,7 +15151,7 @@
    ]
   },
   {
-   "name": "col_building_0310",
+   "name": "col_building_0342",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14686,7 +15166,7 @@
    ]
   },
   {
-   "name": "col_building_0311",
+   "name": "col_building_0343",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14701,7 +15181,7 @@
    ]
   },
   {
-   "name": "col_building_0312",
+   "name": "col_building_0344",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14716,7 +15196,7 @@
    ]
   },
   {
-   "name": "col_building_0313",
+   "name": "col_building_0345",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14731,7 +15211,7 @@
    ]
   },
   {
-   "name": "col_building_0314",
+   "name": "col_building_0346",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14746,7 +15226,7 @@
    ]
   },
   {
-   "name": "col_building_0315",
+   "name": "col_building_0347",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14761,7 +15241,7 @@
    ]
   },
   {
-   "name": "col_building_0316",
+   "name": "col_building_0348",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14776,7 +15256,7 @@
    ]
   },
   {
-   "name": "col_building_0317",
+   "name": "col_building_0349",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14791,7 +15271,7 @@
    ]
   },
   {
-   "name": "col_building_0318",
+   "name": "col_building_0350",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14806,7 +15286,7 @@
    ]
   },
   {
-   "name": "col_building_0319",
+   "name": "col_building_0351",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14821,7 +15301,7 @@
    ]
   },
   {
-   "name": "col_building_0320",
+   "name": "col_building_0352",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14836,7 +15316,7 @@
    ]
   },
   {
-   "name": "col_building_0321",
+   "name": "col_building_0353",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14851,7 +15331,7 @@
    ]
   },
   {
-   "name": "col_building_0322",
+   "name": "col_building_0354",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14866,7 +15346,7 @@
    ]
   },
   {
-   "name": "col_building_0323",
+   "name": "col_building_0355",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14881,7 +15361,7 @@
    ]
   },
   {
-   "name": "col_building_0324",
+   "name": "col_building_0356",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14896,7 +15376,7 @@
    ]
   },
   {
-   "name": "col_building_0325",
+   "name": "col_building_0357",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14911,7 +15391,7 @@
    ]
   },
   {
-   "name": "col_building_0326",
+   "name": "col_building_0358",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14926,7 +15406,7 @@
    ]
   },
   {
-   "name": "col_building_0327",
+   "name": "col_building_0359",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14941,7 +15421,7 @@
    ]
   },
   {
-   "name": "col_building_0328",
+   "name": "col_building_0360",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14956,7 +15436,7 @@
    ]
   },
   {
-   "name": "col_building_0329",
+   "name": "col_building_0361",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14971,7 +15451,7 @@
    ]
   },
   {
-   "name": "col_building_0330",
+   "name": "col_building_0362",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -14986,7 +15466,7 @@
    ]
   },
   {
-   "name": "col_building_0331",
+   "name": "col_building_0363",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15001,7 +15481,7 @@
    ]
   },
   {
-   "name": "col_building_0332",
+   "name": "col_building_0364",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15016,7 +15496,7 @@
    ]
   },
   {
-   "name": "col_building_0333",
+   "name": "col_building_0365",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15031,7 +15511,7 @@
    ]
   },
   {
-   "name": "col_building_0334",
+   "name": "col_building_0366",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15046,7 +15526,7 @@
    ]
   },
   {
-   "name": "col_building_0335",
+   "name": "col_building_0367",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15061,7 +15541,7 @@
    ]
   },
   {
-   "name": "col_building_0336",
+   "name": "col_building_0368",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15076,7 +15556,7 @@
    ]
   },
   {
-   "name": "col_building_0337",
+   "name": "col_building_0369",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15091,7 +15571,7 @@
    ]
   },
   {
-   "name": "col_building_0338",
+   "name": "col_building_0370",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15106,7 +15586,7 @@
    ]
   },
   {
-   "name": "col_building_0339",
+   "name": "col_building_0371",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15121,7 +15601,7 @@
    ]
   },
   {
-   "name": "col_building_0340",
+   "name": "col_building_0372",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15136,7 +15616,7 @@
    ]
   },
   {
-   "name": "col_building_0341",
+   "name": "col_building_0373",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15151,7 +15631,7 @@
    ]
   },
   {
-   "name": "col_building_0342",
+   "name": "col_building_0374",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15166,7 +15646,7 @@
    ]
   },
   {
-   "name": "col_building_0343",
+   "name": "col_building_0375",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15181,7 +15661,7 @@
    ]
   },
   {
-   "name": "col_building_0344",
+   "name": "col_building_0376",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15196,7 +15676,7 @@
    ]
   },
   {
-   "name": "col_building_0345",
+   "name": "col_building_0377",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15211,7 +15691,7 @@
    ]
   },
   {
-   "name": "col_building_0346",
+   "name": "col_building_0378",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15226,7 +15706,7 @@
    ]
   },
   {
-   "name": "col_building_0347",
+   "name": "col_building_0379",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15241,7 +15721,7 @@
    ]
   },
   {
-   "name": "col_building_0348",
+   "name": "col_building_0380",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15256,7 +15736,7 @@
    ]
   },
   {
-   "name": "col_building_0349",
+   "name": "col_building_0381",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15271,7 +15751,7 @@
    ]
   },
   {
-   "name": "col_building_0350",
+   "name": "col_building_0382",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15286,7 +15766,7 @@
    ]
   },
   {
-   "name": "col_building_0351",
+   "name": "col_building_0383",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15301,7 +15781,7 @@
    ]
   },
   {
-   "name": "col_building_0352",
+   "name": "col_building_0384",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15316,7 +15796,7 @@
    ]
   },
   {
-   "name": "col_building_0353",
+   "name": "col_building_0385",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15331,7 +15811,7 @@
    ]
   },
   {
-   "name": "col_building_0354",
+   "name": "col_building_0386",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15346,7 +15826,7 @@
    ]
   },
   {
-   "name": "col_building_0355",
+   "name": "col_building_0387",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15361,7 +15841,7 @@
    ]
   },
   {
-   "name": "col_building_0356",
+   "name": "col_building_0388",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15376,7 +15856,7 @@
    ]
   },
   {
-   "name": "col_building_0357",
+   "name": "col_building_0389",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15391,7 +15871,7 @@
    ]
   },
   {
-   "name": "col_building_0358",
+   "name": "col_building_0390",
    "type": "building",
    "penetrable": false,
    "min": [
@@ -15406,7 +15886,7 @@
    ]
   },
   {
-   "name": "col_stall_0359",
+   "name": "col_stall_0391",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15447,7 +15927,7 @@
    ]
   },
   {
-   "name": "col_stall_0360",
+   "name": "col_stall_0392",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15488,7 +15968,7 @@
    ]
   },
   {
-   "name": "col_stall_0361",
+   "name": "col_stall_0393",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15529,7 +16009,7 @@
    ]
   },
   {
-   "name": "col_stall_0362",
+   "name": "col_stall_0394",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15570,7 +16050,7 @@
    ]
   },
   {
-   "name": "col_stall_0363",
+   "name": "col_stall_0395",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15611,7 +16091,7 @@
    ]
   },
   {
-   "name": "col_stall_0364",
+   "name": "col_stall_0396",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15652,7 +16132,7 @@
    ]
   },
   {
-   "name": "col_stall_0365",
+   "name": "col_stall_0397",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -15693,7 +16173,7 @@
    ]
   },
   {
-   "name": "col_crates_0366",
+   "name": "col_crates_0398",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -15722,11 +16202,19 @@
      7.401,
      0.43,
      -17.626
+    ],
+    [
+     6.371,
+     0.85,
+     -18.241,
+     6.828,
+     1.051,
+     -17.76
     ]
    ]
   },
   {
-   "name": "col_crates_0367",
+   "name": "col_crates_0399",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -15751,7 +16239,7 @@
    ]
   },
   {
-   "name": "col_crates_0368",
+   "name": "col_crates_0400",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -15776,7 +16264,7 @@
    ]
   },
   {
-   "name": "col_crates_0369",
+   "name": "col_crates_0401",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -15817,7 +16305,7 @@
    ]
   },
   {
-   "name": "col_crates_0370",
+   "name": "col_crates_0402",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -15858,7 +16346,7 @@
    ]
   },
   {
-   "name": "col_crates_0371",
+   "name": "col_crates_0403",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -15915,7 +16403,7 @@
    ]
   },
   {
-   "name": "col_bench_0372",
+   "name": "col_bench_0404",
    "type": "bench",
    "penetrable": true,
    "min": [
@@ -15980,7 +16468,7 @@
    ]
   },
   {
-   "name": "col_wall_0373",
+   "name": "col_wall_0405",
    "type": "wall",
    "penetrable": false,
    "min": [
@@ -15995,7 +16483,7 @@
    ]
   },
   {
-   "name": "col_crates_0374",
+   "name": "col_crates_0406",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -16020,7 +16508,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0375",
+   "name": "col_vehicle_0407",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -16077,7 +16565,7 @@
    ]
   },
   {
-   "name": "col_barrel_0376",
+   "name": "col_barrel_0408",
    "type": "barrel",
    "penetrable": true,
    "min": [
@@ -16092,7 +16580,7 @@
    ]
   },
   {
-   "name": "col_barrel_0377",
+   "name": "col_barrel_0409",
    "type": "barrel",
    "penetrable": true,
    "min": [
@@ -16107,7 +16595,7 @@
    ]
   },
   {
-   "name": "col_barrel_0378",
+   "name": "col_barrel_0410",
    "type": "barrel",
    "penetrable": true,
    "min": [
@@ -16122,7 +16610,7 @@
    ]
   },
   {
-   "name": "col_barrel_0379",
+   "name": "col_barrel_0411",
    "type": "barrel",
    "penetrable": true,
    "min": [
@@ -16137,7 +16625,7 @@
    ]
   },
   {
-   "name": "col_crates_0380",
+   "name": "col_crates_0412",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -16162,7 +16650,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0381",
+   "name": "col_vehicle_0413",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -16219,7 +16707,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0382",
+   "name": "col_vehicle_0414",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -16242,41 +16730,49 @@
      25.938
     ],
     [
-     -54.972,
-     0.016,
-     25.13,
-     -54.874,
-     0.645,
+     -54.736,
+     0.994,
+     25.721,
+     -54.545,
+     1.317,
+     25.893
+    ],
+    [
+     -54.974,
+     0.006,
+     25.12,
+     -54.875,
+     0.652,
      25.458
     ],
     [
      -54.916,
-     0.016,
+     0.006,
      25.458,
-     -54.818,
-     0.645,
-     25.786
+     -54.816,
+     0.652,
+     25.796
     ],
     [
-     -54.781,
-     0.016,
-     26.214,
+     -54.783,
+     0.006,
+     26.204,
      -54.683,
-     0.645,
+     0.652,
      26.542
     ],
     [
      -54.725,
-     0.016,
+     0.006,
      26.542,
      -54.627,
-     0.645,
-     26.87
+     0.652,
+     26.88
     ]
    ]
   },
   {
-   "name": "col_vehicle_0383",
+   "name": "col_vehicle_0415",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -16349,7 +16845,7 @@
    ]
   },
   {
-   "name": "col_crates_0384",
+   "name": "col_crates_0416",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -16374,7 +16870,7 @@
    ]
   },
   {
-   "name": "col_arch_0385",
+   "name": "col_arch_0417",
    "type": "arch",
    "penetrable": false,
    "min": [
@@ -16389,7 +16885,7 @@
    ]
   },
   {
-   "name": "col_arch_0386",
+   "name": "col_arch_0418",
    "type": "arch",
    "penetrable": false,
    "min": [
@@ -16404,7 +16900,7 @@
    ]
   },
   {
-   "name": "col_arch_0387",
+   "name": "col_arch_0419",
    "type": "arch",
    "penetrable": false,
    "min": [
@@ -16419,7 +16915,7 @@
    ]
   },
   {
-   "name": "col_arch_0388",
+   "name": "col_arch_0420",
    "type": "arch",
    "penetrable": false,
    "min": [
@@ -16434,7 +16930,7 @@
    ]
   },
   {
-   "name": "col_arch_0389",
+   "name": "col_arch_0421",
    "type": "arch",
    "penetrable": false,
    "min": [
@@ -16449,7 +16945,7 @@
    ]
   },
   {
-   "name": "col_arch_0390",
+   "name": "col_arch_0422",
    "type": "arch",
    "penetrable": false,
    "min": [
@@ -16464,7 +16960,7 @@
    ]
   },
   {
-   "name": "col_planter_0391",
+   "name": "col_planter_0423",
    "type": "planter",
    "penetrable": false,
    "min": [
@@ -16593,7 +17089,7 @@
    ]
   },
   {
-   "name": "col_tree_0392",
+   "name": "col_tree_0424",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -16634,7 +17130,7 @@
    ]
   },
   {
-   "name": "col_bench_0393",
+   "name": "col_bench_0425",
    "type": "bench",
    "penetrable": true,
    "min": [
@@ -16683,7 +17179,7 @@
    ]
   },
   {
-   "name": "col_bench_0394",
+   "name": "col_bench_0426",
    "type": "bench",
    "penetrable": true,
    "min": [
@@ -16732,7 +17228,7 @@
    ]
   },
   {
-   "name": "col_stall_0395",
+   "name": "col_stall_0427",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -16789,7 +17285,7 @@
    ]
   },
   {
-   "name": "col_stall_0396",
+   "name": "col_stall_0428",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -16846,7 +17342,7 @@
    ]
   },
   {
-   "name": "col_stall_0397",
+   "name": "col_stall_0429",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -16903,7 +17399,7 @@
    ]
   },
   {
-   "name": "col_barrel_0398",
+   "name": "col_barrel_0430",
    "type": "barrel",
    "penetrable": false,
    "min": [
@@ -16918,7 +17414,7 @@
    ]
   },
   {
-   "name": "col_stall_0399",
+   "name": "col_stall_0431",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -16975,7 +17471,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0400",
+   "name": "col_vehicle_0432",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -17080,7 +17576,7 @@
    ]
   },
   {
-   "name": "col_doorframe_0401",
+   "name": "col_doorframe_0433",
    "type": "doorframe",
    "penetrable": false,
    "min": [
@@ -17095,7 +17591,7 @@
    ]
   },
   {
-   "name": "col_doorframe_0402",
+   "name": "col_doorframe_0434",
    "type": "doorframe",
    "penetrable": false,
    "min": [
@@ -17110,7 +17606,7 @@
    ]
   },
   {
-   "name": "col_doorframe_0403",
+   "name": "col_doorframe_0435",
    "type": "doorframe",
    "penetrable": false,
    "min": [
@@ -17125,7 +17621,7 @@
    ]
   },
   {
-   "name": "col_door_0404",
+   "name": "col_door_0436",
    "type": "door",
    "penetrable": true,
    "min": [
@@ -17140,7 +17636,7 @@
    ]
   },
   {
-   "name": "col_door_0405",
+   "name": "col_door_0437",
    "type": "door",
    "penetrable": true,
    "min": [
@@ -17155,7 +17651,7 @@
    ]
   },
   {
-   "name": "col_crates_0406",
+   "name": "col_crates_0438",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -17180,7 +17676,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0407",
+   "name": "col_vehicle_0439",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -17237,7 +17733,7 @@
    ]
   },
   {
-   "name": "col_pavilion_0408",
+   "name": "col_pavilion_0440",
    "type": "pavilion",
    "penetrable": false,
    "min": [
@@ -17261,40 +17757,48 @@
     ],
     [
      42.999,
-     3.301,
+     3.25,
      5,
      44.999,
-     4.901,
+     4.85,
      7
     ],
     [
      42.499,
-     4.901,
+     4.85,
      4.5,
      45.499,
-     5.35,
+     5.299,
      7.5
     ],
     [
      43.3,
-     5.401,
+     5.299,
      5.301,
      44.701,
-     6.6,
+     6.5,
      6.699
     ],
     [
      42.8,
-     6.6,
+     6.5,
      4.801,
      45.201,
-     7.049,
+     6.95,
      7.199
+    ],
+    [
+     43.896,
+     6.95,
+     5.879,
+     44.105,
+     7.651,
+     6.119
     ]
    ]
   },
   {
-   "name": "col_tree_0409",
+   "name": "col_tree_0441",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -17319,7 +17823,7 @@
    ]
   },
   {
-   "name": "col_tree_0410",
+   "name": "col_tree_0442",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -17344,7 +17848,7 @@
    ]
   },
   {
-   "name": "col_tree_0411",
+   "name": "col_tree_0443",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -17369,7 +17873,7 @@
    ]
   },
   {
-   "name": "col_tree_0412",
+   "name": "col_tree_0444",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -17394,7 +17898,7 @@
    ]
   },
   {
-   "name": "col_tree_0413",
+   "name": "col_tree_0445",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -17419,7 +17923,7 @@
    ]
   },
   {
-   "name": "col_bench_0414",
+   "name": "col_bench_0446",
    "type": "bench",
    "penetrable": true,
    "min": [
@@ -17468,7 +17972,7 @@
    ]
   },
   {
-   "name": "col_bench_0415",
+   "name": "col_bench_0447",
    "type": "bench",
    "penetrable": true,
    "min": [
@@ -17517,7 +18021,7 @@
    ]
   },
   {
-   "name": "col_pole_0416",
+   "name": "col_pole_0448",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17532,7 +18036,7 @@
    ]
   },
   {
-   "name": "col_pole_0417",
+   "name": "col_pole_0449",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17547,7 +18051,7 @@
    ]
   },
   {
-   "name": "col_pole_0418",
+   "name": "col_pole_0450",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17562,7 +18066,7 @@
    ]
   },
   {
-   "name": "col_crates_0419",
+   "name": "col_crates_0451",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -17587,7 +18091,7 @@
    ]
   },
   {
-   "name": "col_crates_0420",
+   "name": "col_crates_0452",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -17612,7 +18116,7 @@
    ]
   },
   {
-   "name": "col_crates_0421",
+   "name": "col_crates_0453",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -17637,7 +18141,7 @@
    ]
   },
   {
-   "name": "col_crates_0422",
+   "name": "col_crates_0454",
    "type": "crates",
    "penetrable": true,
    "min": [
@@ -17662,7 +18166,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0423",
+   "name": "col_vehicle_0455",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -17685,17 +18189,25 @@
      -34.124
     ],
     [
+     49.726,
+     2.194,
+     -34.263,
+     50.271,
+     2.516,
+     -34.064
+    ],
+    [
      49.98,
-     1.217,
-     -34.88,
+     1.207,
+     -34.89,
      50.019,
-     1.844,
-     -33.12
+     1.854,
+     -33.11
     ]
    ]
   },
   {
-   "name": "col_train_0424",
+   "name": "col_train_0456",
    "type": "train",
    "penetrable": false,
    "min": [
@@ -17710,7 +18222,7 @@
    ]
   },
   {
-   "name": "col_train_0425",
+   "name": "col_train_0457",
    "type": "train",
    "penetrable": false,
    "min": [
@@ -17725,7 +18237,7 @@
    ]
   },
   {
-   "name": "col_stall_0426",
+   "name": "col_stall_0458",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -17790,7 +18302,7 @@
    ]
   },
   {
-   "name": "col_stall_0427",
+   "name": "col_stall_0459",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -17855,7 +18367,7 @@
    ]
   },
   {
-   "name": "col_pole_0428",
+   "name": "col_pole_0460",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17870,7 +18382,7 @@
    ]
   },
   {
-   "name": "col_pole_0429",
+   "name": "col_pole_0461",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17885,7 +18397,7 @@
    ]
   },
   {
-   "name": "col_pole_0430",
+   "name": "col_pole_0462",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17900,7 +18412,7 @@
    ]
   },
   {
-   "name": "col_pole_0431",
+   "name": "col_pole_0463",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17915,7 +18427,7 @@
    ]
   },
   {
-   "name": "col_pole_0432",
+   "name": "col_pole_0464",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17930,7 +18442,7 @@
    ]
   },
   {
-   "name": "col_pole_0433",
+   "name": "col_pole_0465",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -17945,7 +18457,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0434",
+   "name": "col_vehicle_0466",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -18010,7 +18522,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0435",
+   "name": "col_vehicle_0467",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -18083,7 +18595,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0436",
+   "name": "col_vehicle_0468",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -18148,7 +18660,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0437",
+   "name": "col_vehicle_0469",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -18205,7 +18717,7 @@
    ]
   },
   {
-   "name": "col_cart_0438",
+   "name": "col_cart_0470",
    "type": "cart",
    "penetrable": false,
    "min": [
@@ -18261,10 +18773,10 @@
     ],
     [
      -37.517,
-     0.07,
+     0,
      37.288,
      -37.153,
-     0.43,
+     0.359,
      37.439
     ],
     [
@@ -18318,7 +18830,7 @@
    ]
   },
   {
-   "name": "col_pole_0439",
+   "name": "col_pole_0471",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18333,7 +18845,7 @@
    ]
   },
   {
-   "name": "col_pole_0440",
+   "name": "col_pole_0472",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18348,7 +18860,7 @@
    ]
   },
   {
-   "name": "col_pole_0441",
+   "name": "col_pole_0473",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18363,7 +18875,7 @@
    ]
   },
   {
-   "name": "col_pole_0442",
+   "name": "col_pole_0474",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18378,7 +18890,7 @@
    ]
   },
   {
-   "name": "col_pole_0443",
+   "name": "col_pole_0475",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18393,7 +18905,7 @@
    ]
   },
   {
-   "name": "col_pole_0444",
+   "name": "col_pole_0476",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18408,7 +18920,7 @@
    ]
   },
   {
-   "name": "col_pole_0445",
+   "name": "col_pole_0477",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18423,7 +18935,7 @@
    ]
   },
   {
-   "name": "col_pole_0446",
+   "name": "col_pole_0478",
    "type": "pole",
    "penetrable": false,
    "min": [
@@ -18438,7 +18950,7 @@
    ]
   },
   {
-   "name": "col_shrine_0447",
+   "name": "col_shrine_0479",
    "type": "shrine",
    "penetrable": false,
    "min": [
@@ -18449,7 +18961,7 @@
    "max": [
     0.6,
     2,
-    15.1
+    15.4
    ],
    "parts": [
     [
@@ -18458,7 +18970,7 @@
      14.151,
      0.551,
      0.9,
-     15.049
+     15.35
     ],
     [
      -0.475,
@@ -18503,7 +19015,7 @@
    ]
   },
   {
-   "name": "col_tree_0448",
+   "name": "col_tree_0480",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -18528,7 +19040,7 @@
    ]
   },
   {
-   "name": "col_tree_0449",
+   "name": "col_tree_0481",
    "type": "tree",
    "penetrable": false,
    "min": [
@@ -18553,7 +19065,7 @@
    ]
   },
   {
-   "name": "col_stall_0450",
+   "name": "col_stall_0482",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -18618,7 +19130,7 @@
    ]
   },
   {
-   "name": "col_stall_0451",
+   "name": "col_stall_0483",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -18691,7 +19203,7 @@
    ]
   },
   {
-   "name": "col_stall_0452",
+   "name": "col_stall_0484",
    "type": "stall",
    "penetrable": false,
    "min": [
@@ -18748,7 +19260,7 @@
    ]
   },
   {
-   "name": "col_vehicle_0453",
+   "name": "col_vehicle_0485",
    "type": "vehicle",
    "penetrable": false,
    "min": [
@@ -18764,34 +19276,18 @@
    "parts": [
     [
      -49.65,
-     0.709,
+     0.69,
      -9.58,
      -47.951,
-     1.19,
+     1.651,
      -8.959
     ],
     [
      -49.65,
-     1.209,
-     -9.58,
-     -47.951,
-     1.69,
-     -8.959
-    ],
-    [
-     -49.65,
-     0.709,
+     0.69,
      -10.241,
      -47.951,
-     1.19,
-     -9.619
-    ],
-    [
-     -49.65,
-     1.209,
-     -10.241,
-     -47.951,
-     1.69,
+     1.651,
      -9.619
     ],
     [
@@ -18853,7 +19349,7 @@
    ]
   },
   {
-   "name": "col_boundary_0454",
+   "name": "col_boundary_0486",
    "type": "boundary",
    "penetrable": false,
    "min": [
@@ -18868,7 +19364,7 @@
    ]
   },
   {
-   "name": "col_boundary_0455",
+   "name": "col_boundary_0487",
    "type": "boundary",
    "penetrable": false,
    "min": [
@@ -18883,7 +19379,7 @@
    ]
   },
   {
-   "name": "col_boundary_0456",
+   "name": "col_boundary_0488",
    "type": "boundary",
    "penetrable": false,
    "min": [
@@ -18898,7 +19394,7 @@
    ]
   },
   {
-   "name": "col_boundary_0457",
+   "name": "col_boundary_0489",
    "type": "boundary",
    "penetrable": false,
    "min": [

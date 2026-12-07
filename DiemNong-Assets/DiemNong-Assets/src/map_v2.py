@@ -178,6 +178,7 @@ def facade(M, floors, wall, rr, ground_type):
             # printed vinyl with photos of what the shop sells, hung across the top of the opening
             bw = 3.2; bh = bw*MENU_ASPECT
             bx((0, 2.4 - bh/2, 0.235), (bw + 0.06, bh + 0.06, 0.03), C['dark'], mat='metal')
+            for sx in (-1.4, 1.4): bx((sx, 2.455, 0.2), (0.03, 0.07, 0.1), C['dark'], mat='metal')   # hooks under the signboard
             tp(0, 2.4 - bh/2, bw, bh, MENU_R[shop_i], 0.252, mat='menu')
             if MA.FOOD[shop_i]: food_cart(M, shop_i)
         bx((0, 2.9, 0.08), (3.5, 0.85, 0.16), shade(wall, 0.6))
@@ -201,7 +202,7 @@ def facade(M, floors, wall, rr, ground_type):
         bx((0, 0.5, 0.015), (3.6, 1.0, 0.03), shade(wall, 0.82))
         tp(0.75, 1.55, 2.0, 0.25, rr.choice(R['decal'][:6]), 0.012, mat='decal')
         if rr.random() < 0.5: tp(0.75, 2.05, 0.5, 0.25, rr.choice(R['paper']), 0.012)
-    tp(-1.55, 2.3 if gt != 'house' and gt != 'wall' else 2.35, 0.3, 0.15, rr.choice(R['number']), 0.03)    # house number
+    tp(-1.55, 2.3 if gt != 'house' and gt != 'wall' else 2.35, 0.3, 0.15, rr.choice(R['number']), {'shutter': 0.065, 'shop': 0.045, 'gate': 0.045}.get(gt, 0.012))    # house number, flat on the shutter / panel / wall
     if rr.random() < 0.15:   # electricity meters
         for k in range(3): bx((1.72, 1.7 + k*0.3, 0.12), (0.18, 0.25, 0.12), hexc('#8c9193'), mat='metal')
     for f in range(1, floors):
@@ -216,6 +217,8 @@ def facade(M, floors, wall, rr, ground_type):
                     bx((px, y0 + 0.3, 0.7), (0.35, 0.36, 0.35), C['rust'])
                     vis.sphere((px, y0 + 0.75, 0.7), 0.3, rr.choice([C['leaf'], C['leaf2']]), seg=5, rings=3, M=M, mat='env')
             elif rr.random() < 0.5:    # clothes drying on the balcony
+                bx((0, y0 + 1.49, 0.95), (3.5, 0.03, 0.03), C['steel'], mat='metal')                 # drying rod
+                for sx in (-1.735, 1.735): bx((sx, y0 + 1.49, 0.48), (0.03, 0.03, 0.96), C['steel'], mat='metal')
                 for k in range(5): bx((-1.4 + k*0.6, y0 + 1.2, 0.95), (0.45, 0.55, 0.02), rr.choice(SIGNS + [C['white']]), mat='cloth', skip=())
             bx((0, y0 + 1.6, 0.03), (2.4, 2.4, 0.06), C['glass'], mat='glass')
             bx((0, y0 + 2.83, 0.06), (2.6, 0.1, 0.08), C['frame'])
@@ -225,8 +228,11 @@ def facade(M, floors, wall, rr, ground_type):
             bx((0, y0 + 1.7, 0.06), (2.0, 0.08, 0.06), C['frame']); bx((0, y0 + 1.7, 0.06), (0.08, 1.6, 0.06), C['frame'])
             bx((0, y0 + 0.92, 0.18), (2.1, 0.08, 0.36), shade(wall, 0.8))
             if rr.random() < 0.6:
-                bx((1.3, y0 + 0.5, 0.3), (0.8, 0.55, 0.3), C['white'], mat='metal')
-                bx((1.3, y0 + 0.5, 0.46), (0.5, 0.4, 0.02), shade(C['white'], 0.7), mat='metal')
+                bx((1.3, y0 + 0.5, 0.17), (0.8, 0.55, 0.3), C['white'], mat='metal')
+                bx((1.3, y0 + 0.5, 0.33), (0.5, 0.4, 0.02), shade(C['white'], 0.7), mat='metal')
+                for sx in (1.0, 1.6):                                                              # L brackets
+                    bx((sx, y0 + 0.205, 0.17), (0.04, 0.04, 0.34), C['dark'], mat='metal')
+                    bx((sx, y0 + 0.1, 0.02), (0.04, 0.25, 0.04), C['dark'], mat='metal')
         bx((0, y0 + 3.15, 0.12), (3.8, 0.12, 0.24), shade(wall, 0.85))
 
 def roof_items(x, z, H, rr):
@@ -296,6 +302,7 @@ def motorbike(x, z, yaw, colr):
     vis.box((0, 0.78, -0.25), (0.32, 0.12, 0.7), C['dark'], M=M, mat='env')                   # seat
     vis.box((0, 0.85, 0.55), (0.32, 0.45, 0.18), colr, M=M @ mat4((0, 0, 0), quat_axis([1, 0, 0], 15)), mat='metal')  # front shield
     vis.box((0, 1.08, 0.6), (0.7, 0.05, 0.05), C['dark'], M=M, mat='metal')                   # handlebar
+    vis.box((0, 1.0, 0.6), (0.04, 0.14, 0.05), C['dark'], M=M, mat='metal')                   # steering stem
     vis.box((0, 0.98, 0.68), (0.18, 0.12, 0.1), C['white'], M=M, mat='metal')                 # headlight
     vis.box((0, 0.42, -0.3), (0.12, 0.1, 0.5), C['steel'], M=M, mat='metal')                  # exhaust
 
@@ -309,7 +316,7 @@ def car(x, z, yaw, colr, truck=False):
         vis.box((0, 2.1, -0.9), (2.24, 0.5, 3.6), C['blue'], M=M, mat='metal')        # stripe
         for wz in (1.9, -1.6, -2.4):
             for wx in (-1.0, 1.0):
-                vis.cyl((wx - 0.15, 0.45, wz), (wx + 0.15, 0.45, wz), 0.45, C['dark'], seg=10, M=M, mat='env')
+                vis.cyl((wx - 0.15, 0.45, wz), (wx + 0.15, 0.45, wz), 0.47, C['dark'], seg=10, M=M, mat='env')   # 10-gon: flat side on the road
         col((x, 1.4, z), rot_aabb(2.3, 2.8, 6.3, yaw), 'vehicle')
     else:
         vis.box((0, 0.65, 0), (1.8, 0.7, 4.2), colr, M=M, mat='metal')
@@ -381,6 +388,7 @@ def bench(x, z, yaw):
     M = ry(yaw, (x, 0, z))
     vis.box((0, 0.45, 0), (1.8, 0.08, 0.5), C['wood'], M=M, mat='env')
     vis.box((0, 0.8, -0.22), (1.8, 0.4, 0.06), C['wood'], M=M, mat='env')
+    for sx in (-0.75, 0.75): vis.box((sx, 0.6, -0.22), (0.06, 0.3, 0.05), C['dark'], M=M, mat='metal')   # backrest posts
     for sx in (-0.75, 0.75): vis.box((sx, 0.22, 0), (0.08, 0.44, 0.45), C['dark'], M=M, mat='metal', skip=('-y',))
 
 def lamp(x, z):
@@ -409,7 +417,7 @@ def laundry(x0, z0, x1, z1, y):
         t = i/n; x = x0 + (x1 - x0)*t; z = z0 + (z1 - z0)*t
         ang = math.degrees(math.atan2(x1 - x0, z1 - z0))
         vis.box((0, 0, 0), (0.02, 0.6, 0.45), rng.choice(SIGNS + [C['white']]),
-                M=ry(ang, (x, y - 0.35 - 0.25*4*t*(1 - t), z)), mat='cloth')
+                M=ry(ang, (x, y - 0.29 - 0.25*4*t*(1 - t), z)), mat='cloth')
 
 def props():
     # --- Site A: market (cho)
@@ -428,7 +436,7 @@ def props():
     vis.box((gx, 5.95, gz), (13.0, 0.2, 0.9), hexc('#5e1c17'), mat='env')
     vis.tplane((gx, 5.0), 6.0, 1.5, R['gate'], 'sign', z=gz + 0.252)
     vis.tplane((0, 5.0), 6.0, 1.5, R['gate'], 'sign', M=ry(180, (gx, 0, gz)), z=0.252)
-    for k in range(6): lantern(gx - 5.0 + k*2.0, 3.85, gz + 0.45)
+    for k in range(6): lantern(gx - 5.0 + k*2.0, 3.4, gz)              # string tied to the beam underside
     crates(-53.0, -38.0, 1.2, 1.2, 1.6, C['styro']); crates(-19.5, -38.5, 2.4, 1.2, 1.2, C['styro'])
     crates(-19.0, -14.5, 1.2, 1.2, 2.0, C['wood']); crates(-54.0, -15.0, 1.2, 2.4, 1.2, C['styro'])
     for p in ((-45.0, -37.0), (-30.0, -37.5), (-52.5, -24.0), (-21.0, -26.0)):
@@ -440,7 +448,7 @@ def props():
     barrier(33.0, -17.0, 0); barrier(35.2, -17.0, 0); barrier(47.0, -36.0, 90)
     crates(51.5, -14.5, 1.2, 1.2, 1.2, C['wood']); crates(20.0, -38.5, 2.4, 1.2, 1.6, C['styro'])
     vis.box((52.0, 1.3, -37.0), (2.4, 2.6, 2.0), C['green'], mat='env', skip=('-y',))       # kiosk
-    vis.box((52.0, 2.75, -37.0), (2.8, 0.15, 2.4), C['red'], mat='env')
+    vis.box((52.0, 2.675, -37.0), (2.8, 0.15, 2.4), C['red'], mat='env')
     vis.box((52.0, 1.6, -35.98), (1.8, 0.9, 0.04), C['glass'], mat='glass')
     col((52.0, 1.3, -37.0), (2.4, 2.6, 2.0), 'kiosk')
     letter('B', 37.0, -27.0, 4.5, hexc('#a0702c'))
@@ -486,7 +494,7 @@ def props():
     # --- Alley (hem nho)
     hx = [(cx(26), cz(r)) for r in range(12, 16)] + [(cx(24), cz(r)) for r in range(16, 19)] + [(cx(26), cz(r)) for r in range(20, 27)]
     for i, (x, z) in enumerate(hx):
-        if i % 3 == 0: laundry(x - 1.9, z - 1.0, x + 1.9, z + 0.8, 4.2)
+        if i % 3 == 0: laundry(x - 2.0, z - 1.0, x + 2.0, z + 0.8, 4.2)   # line hooked into both walls
         if i % 4 == 1: hidden(motorbike, x + 1.1, z, rng.uniform(-10, 10), rng.choice(SIGNS))   # alley kept clear
     hidden(stools, cx(25), cz(19), 3, C['plastic_blue'], rng)
     crates(cx(24) - 0.9, cz(17), 1.2, 1.2, 1.2, C['styro'])
@@ -525,7 +533,7 @@ def banh_mi_cart(x, z, yaw, rect):
     vis.tplane((0, 1.75), 1.28, 0.32, rect, 'sign', M=M, z=0.021)
     vis.tplane((0, 1.75), 1.28, 0.32, rect, 'sign', M=M @ ry(180), z=0.021)
     for sx in (-0.5, 0.5): vis.cyl((sx, 0.25, -0.36), (sx, 0.25, -0.3), 0.25, C['dark'], seg=10, M=M, mat='env')
-    vis.cyl((0.6, 0.25, 0.36), (0.6, 0.25, 0.3), 0.18, C['dark'], seg=8, M=M, mat='env')
+    vis.cyl((0.6, 0.18, 0.36), (0.6, 0.18, 0.3), 0.18, C['dark'], seg=8, M=M, mat='env')
     vis.cyl((0.6, 0.5, 0), (0.6, 2.4, 0), 0.025, C['steel'], seg=5, M=M, mat='metal')
     vis.cyl((0.6, 2.2, 0), (0.6, 2.55, 0), 1.0, hexc('#3b5f40'), r1=0.0, seg=10, M=M, mat='cloth')     # umbrella
     col((x, 0.8, z), rot_aabb(1.4, 1.6, 0.8, yaw), 'cart')
@@ -535,8 +543,8 @@ def ve_so_cart(x, z, yaw):
     vis.box((0, 0.9, 0), (0.6, 0.6, 0.12), hexc('#d8d2c2'), M=M, mat='env')
     for i in range(4):
         for k in range(3): vis.box((-0.22 + i*0.15, 0.75 + k*0.17, 0.065), (0.12, 0.14, 0.01), rr_pick(), M=M, mat='env')
-    vis.tplane((0, 1.32), 0.6, 0.15, R['shop'][39], 'sign', M=M, z=0.0)
-    vis.box((0, 1.32, -0.005), (0.62, 0.17, 0.01), C['red'], M=M, mat='env')
+    vis.tplane((0, 1.285), 0.6, 0.15, R['shop'][39], 'sign', M=M, z=0.0)                  # sign sits on the ticket board
+    vis.box((0, 1.285, -0.005), (0.62, 0.17, 0.01), C['red'], M=M, mat='env')
     vis.cyl((0, 0, 0), (0, 0.6, 0), 0.03, C['steel'], seg=5, M=M, mat='metal')
 
 def rr_pick(): return rng.choice([hexc('#d9b45a'), hexc('#c96a5a'), hexc('#6a9ac9'), hexc('#8ac97a')])
@@ -562,7 +570,7 @@ def ganh_hang(x, z, yaw, rr=None):
         for q in range(4):
             vis.sphere((rr.uniform(-0.12, 0.12), 0.4, sz + rr.uniform(-0.12, 0.12)), 0.09, rr.choice([hexc('#d9b45a'), hexc('#9ac95a'), hexc('#d97a4a')]), seg=6, rings=3, M=M, mat='env')
     vis.box((0, 0.05, 0), (0.05, 0.05, 1.9), hexc('#a8844f'), M=M @ mat4((0, 0.42, 0)) @ rx(8), mat='env')   # don ganh
-    xx, _, zz = (M @ np.array([0.0, 0, 0.65, 1]))[:3]; non_la(xx, 0.62, zz)
+    xx, _, zz = (M @ np.array([0.0, 0, 0.65, 1]))[:3]; non_la(xx, 0.47, zz)
 
 def bao_gao(x, z, n=3):
     for i in range(n):
@@ -577,16 +585,17 @@ def loa_phuong(x, y, z):
 def vn_props():
     # lantern strings across the market
     for zz in (-30.0, -23.0):
-        wire((-55.5, 5.0, zz), (-16.5, 5.0, zz), sag=0.8, n=10, col_=C['wire'])
+        wx0, wx1 = cx(1) - 2.0, cx(10) + 2.0                  # wall faces on both sides of the market
+        wire((wx0, 5.0, zz), (wx1, 5.0, zz), sag=0.8, n=18, col_=C['wire'])
         for k in range(1, 9):
-            x = -55.5 + k*39.0/9; t = k/9; lantern(x, 3.6 - 0.8*4*t*(1 - t), zz)
+            t = k/9; x = wx0 + (wx1 - wx0)*t; lantern(x, 5.0 - 0.75 - 0.8*4*t*(1 - t), zz)
     # banner across the main road
     for (x0, x1, zz) in ((cx(1) - 1.6, cx(4) + 1.6, 28.0),):
         for x in (x0, x1): vis.cyl((x, 0, zz), (x, 6.0, zz), 0.06, C['steel'], seg=6, mat='metal')
-        vis.tplane(((x0 + x1)/2, 5.2), x1 - x0 - 0.3, (x1 - x0 - 0.3)/8, R['banner'][0], 'sign', z=zz + 0.01)
-        vis.tplane((0, 5.2), x1 - x0 - 0.3, (x1 - x0 - 0.3)/8, R['banner'][0], 'sign', M=ry(180, ((x0 + x1)/2, 0, zz)), z=0.01)
+        vis.tplane(((x0 + x1)/2, 5.2), x1 - x0 - 0.1, (x1 - x0 - 0.3)/8, R['banner'][0], 'sign', z=zz + 0.01)
+        vis.tplane((0, 5.2), x1 - x0 - 0.1, (x1 - x0 - 0.3)/8, R['banner'][0], 'sign', M=ry(180, ((x0 + x1)/2, 0, zz)), z=0.01)
     # khai truong banner on the alley side
-    vis.tplane((0, 3.6), 3.6, 0.45, R['banner'][1], 'sign', M=ry(90, (cx(26) - 2.0, 0, cz(22))), z=0.2)
+    vis.tplane((0, 3.6), 3.6, 0.45, R['banner'][1], 'sign', M=ry(90, (cx(26) - 2.0, 0, cz(22))), z=0.165)   # stretched across the pilasters
     # street name plates
     for (x, z, yaw, k) in ((cx(1) + 0.6, cz(12) + 0.2, 0, 0), (cx(26) - 1.4, cz(26) + 1.6, 0, 1), (cx(7) + 0.4, cz(3) - 1.2, 90, 2),
                            (cx(14) - 1.6, cz(4) + 0.3, 0, 3), (cx(23) + 1.4, cz(3) + 1.2, 90, 4), (cx(11) - 1.4, cz(13) - 1.4, 90, 5),
@@ -604,9 +613,8 @@ def vn_props():
         (hidden if (x, z) in ((-9.0, 10.3), (cx(26) + 0.4, cz(21)), (cx(15), cz(26))) else (lambda f, *a: f(*a)))(quan_coc, x, z)
     for (x, z, yaw) in ((-44.0, -16.0, 20), (-23.0, -36.5, 80), (10.0, 10.3, 0), (cx(3), 10.0, 90)):
         hidden(ganh_hang, x, z, yaw)                     # shoulder-pole baskets lying on the walkways removed
-    for (x, z) in ((-50.5, -36.0), (-27.0, -38.5), (-38.0, -38.5)): bao_gao(x, z)
-    for (x, y, z) in ((-55.0, 1.0, -22.0), (-55.0, 1.0, -30.0), (-30.0, 1.05, -31.5)):
-        non_la(x, y - 0.95 + 0.9, z)
+    for (x, z) in ((-50.5, -36.0), (-27.0, -38.5), (-38.0, -38.5)):
+        bao_gao(x, z); non_la(x, 0.85, z)                 # non la left on top of the sacks
     for (x, h, z) in POLES[1::2]: loa_phuong(x, h - 1.0, z)
     for (x, h, z) in POLES:       # electricity meter clusters on poles
         for k in range(4): vis.box((x + 0.2, 2.0 + k*0.32, z + (k % 2)*0.22 - 0.11), (0.16, 0.26, 0.18), hexc('#8c9193'), mat='metal')

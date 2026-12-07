@@ -385,6 +385,27 @@ export class Audio3D {
     this.noiseBurst(d, t + 0.07, 0.04, 2200, 3, 0.25 * loud);
   }
 
+  /** Bước lội nước: tiếng "lõm bõm" (nước xao + bọt li ti). */
+  wade(pos: Vector3 | null, loud: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const d = this.out(pos, 2.2);
+    this.noiseBurst(d, t, 0.16, 650 + Math.random() * 250, 0.9, 0.42 * loud, 'lowpass');
+    this.noiseBurst(d, t + 0.03, 0.12, 1900 + Math.random() * 600, 2.5, 0.22 * loud);
+    this.tone(d, t + 0.02, 0.07, 520 + Math.random() * 160, 300, 0.07 * loud, 'sine');
+  }
+
+  /** Nhảy / rơi xuống nước: tiếng "tõm" + nước bắn. */
+  splash(pos: Vector3 | null, loud: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const d = this.out(pos, 3);
+    this.tone(d, t, 0.14, 240, 90, 0.35 * loud, 'sine');
+    this.noiseBurst(d, t, 0.35, 900, 0.7, 0.6 * loud, 'lowpass');
+    this.noiseBurst(d, t + 0.05, 0.3, 2600, 1.5, 0.3 * loud);
+    for (let k = 0; k < 3; k++) this.tone(d, t + 0.12 + k * 0.07, 0.05, 700 + Math.random() * 500, 400, 0.06 * loud, 'sine');
+  }
+
   footstep(pos: Vector3 | null, loud: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

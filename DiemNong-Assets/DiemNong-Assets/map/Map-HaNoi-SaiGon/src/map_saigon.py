@@ -55,8 +55,10 @@ def floors(r, c, rng):
 def roof(x, z, H, rng, faces):
     m.roof_items(x, z, H, rng)
     if rng.random() < 0.25:     # rooftop garden / bougainvillea
-        for k in range(3): m.vis.sphere((x - 1.2 + k*1.2, H + 0.9, z + rng.uniform(-1, 1)), 0.6,
-                                        rng.choice([hexc('#3e6533'), hexc('#b0486a')]), seg=6, rings=3, mat='env')
+        for k in range(3):      # bushes sit in brick planters on the roof slab
+            px, pz = x - 1.2 + k*1.2, z + rng.uniform(-1, 1)
+            m.vis.box((px, H + 0.2, pz), (1.0, 0.4, 1.0), hexc('#8a5a3c'), mat='env', skip=('-y',))
+            m.vis.sphere((px, H + 0.75, pz), 0.6, rng.choice([hexc('#3e6533'), hexc('#b0486a')]), seg=6, rings=3, mat='env')
 
 def deco(M, floors_, wall, rng, gt, nb):
     """window security cages (chuong cop) and hanging plants on upper floors"""
@@ -106,7 +108,7 @@ SIGNS = dict(
 def container(x, z, yaw, col_, stack=1):
     vis = m.vis; M = m.ry(yaw, (x, 0, z))
     for s in range(stack):
-        y = 1.3 + s*2.62
+        y = 1.3 + s*2.6                       # stacked boxes rest on each other
         vis.box((0, y, 0), (2.44, 2.6, 6.06), col_ if s == 0 else shade(col_, 0.85), M=M, mat='metal')
         for k in range(12): vis.box((1.23, y, -2.75 + k*0.5), (0.02, 2.4, 0.18), shade(col_, 0.8), M=M, mat='metal')
         for k in range(12): vis.box((-1.23, y, -2.75 + k*0.5), (0.02, 2.4, 0.18), shade(col_, 0.8), M=M, mat='metal')
@@ -157,7 +159,7 @@ def clock_tower(r, c):
         for sz in (-1.95, 1.95): vis.box((x + sx, H/2, z + sz), (0.6, H, 0.6), hexc('#cbbd96'), mat='env', skip=('-y',))
     for yaw in (0, 90, 180, 270):
         M = m.ry(yaw, (x, 0, z))
-        vis.tplane((0, 14.0), 2.4, 2.4, m.R['clock'], 'sign', M=M, z=2.24)
+        vis.tplane((0, 14.0), 2.4, 2.4, m.R['clock'], 'sign', M=M, z=2.215)
         vis.box((0, 14.0, 2.18), (2.8, 2.8, 0.06), hexc('#6a5a3a'), M=M, mat='env')
         vis.box((0, 9.0, 2.17), (1.0, 2.2, 0.04), hexc('#34474f'), M=M, mat='glass')
     vis.cyl((x, H, z), (x, H + 3.5, z), 2.9, hexc('#8e2b22'), r1=0.0, seg=4, mat='env', phase=math.pi/4)
@@ -182,6 +184,7 @@ def bus_stop(x, z, yaw):
     vis.box((0, 2.65, 0), (3.2, 0.1, 1.4), hexc('#2d4f78'), M=M, mat='metal')
     vis.box((0, 1.4, -0.55), (3.0, 1.6, 0.04), hexc('#7c98a8'), M=M, mat='glass')
     vis.box((0, 0.45, -0.3), (2.4, 0.08, 0.4), hexc('#9aa0a4'), M=M, mat='metal')
+    for sx in (-1.0, 1.0): vis.box((sx, 0.205, -0.3), (0.06, 0.41, 0.3), hexc('#3a3d3f'), M=M, mat='metal', skip=('-y',))   # bench legs
     m.col((x, 1.3, z), m.rot_aabb(3.2, 2.6, 1.4, yaw), 'shelter')
 
 def ca_phe_bet(x, z, n, step=(0.9, 0), rng=None):

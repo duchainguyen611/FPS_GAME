@@ -69,16 +69,39 @@ function cutBefore(ps: Pt[], r: Rect, margin: number, back: number): Pt[] | null
   return [ps[0]];
 }
 
-/** Khoảng cách từ điểm tới đường gấp khúc (mặt phẳng xz). */
-function distToPath(p: { x: number; z: number }, ps: Pt[]): number {
-  let best = Infinity;
+/** Số tuyến Tấn công tối đa cho mỗi khu. */
+const MAX_ROUTES = 3;
+
+/** Các điểm cách nhau ~step m dọc đường gấp khúc, bỏ `skipStart` m đầu và `skipEnd` m cuối. */
+function samples(ps: Pt[], step: number, skipStart = 0, skipEnd = 0): Pt[] {
+  const total = lengthOf(ps), out: Pt[] = [];
+  let walked = 0;
   for (let i = 1; i < ps.length; i++) {
-    const a = ps[i - 1], b = ps[i];
-    const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2));
-    best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t));
+    const a = ps[i - 1], b = ps[i], seg = d2(a, b);
+    for (let t = 0; t < seg; t += step) {
+      const s = walked + t;
+      if (s >= skipStart && s <= total - skipEnd) {
+        const k = t / (seg || 1);
+        out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+      }
+    }
+    walked += seg;
   }
-  return best;
+  return out;
+}
+
+/** Tỉ lệ điểm của đường a nằm sát đường b (≤ rad m theo mặt bằng, cùng tầng). */
+function overlap(a: Pt[], b: Pt[], rad: number, skipStart = 0, skipEnd = 0): number {
+  const sa = samples(a, 2, skipStart, skipEnd), sb = samples(b, 1);
+  if (!sa.length) return 0;
+  let n = 0;
+  for (const p of sa) if (sb.some((q) => Math.abs(q.x - p.x) <= rad && Math.abs(q.z - p.z) <= rad && d2(p, q) <= rad && Math.abs(q.y - p.y) < 2)) n++;
+  return n / sa.length;
+}
+
+/** Hai tuyến trùng lối bao nhiêu (0..1): bỏ đoạn đầu chung ở chỗ xuất phát và đoạn cuối sát khu. */
+function routeOverlap(a: Pt[], b: Pt[]): number {
+  return Math.max(overlap(a, b, 5, 14, 6), overlap(b, a, 5, 14, 6));
 }
 
 /** Đường gấp khúc có đi qua vùng chữ nhật không (lấy mẫu mỗi mét). */
@@ -132,30 +155,42 @@ function deriveTactics(map: MapData, nav: NavGrid) {
     const c = map.siteCenters[site];
     const center: Pt = { x: c.x, y: c.y ?? 0, z: c.z };
 
-    // ── Tuyến đường của phe Tấn công: ngắn nhất, rồi một đường vòng qua vị trí có tên ở xa đường đó ──
+    // ── Tuyến đường của phe Tấn công: đường ngắn nhất + các đường vòng qua từng vị trí có tên,
+    // giữ tối đa MAX_ROUTES tuyến khác hẳn nhau (ít đoạn trùng), ưu tiên tuyến không đi qua giữa map ──
     const routes: Pt[][] = [];
     const main = pathOf(nav, tSpawn, center);
+    const midZone = map.zones.find((z) => z.id === 'mid');
     if (main) {
-      const cut = cutBefore(main, r, 2, 5);
-      if (cut) routes.push(resample(cut, 10));
       const mainLen = lengthOf(main);
-      let best: { ps: Pt[]; len: number } | null = null;
+      const cands: { ps: Pt[]; score: number }[] = [];
+      const cutMain = cutBefore(main, r, 2, 5);
+      if (cutMain) cands.push({ ps: cutMain, score: 1 + (midZone && crosses(cutMain, midZone) ? 0.5 : 0) });
       for (const co of named) {
-        if (inRect(grow(r, 4), co.x, co.z) || distToPath(co, main) < 10) continue;
+        if (inRect(grow(r, 4), co.x, co.z)) continue;
         if (map.zones.some((z) => (z.id === 'T' || z.id === 'D') && inRect(z, co.x, co.z))) continue;
         const a = pathOf(nav, tSpawn, co), b = a && pathOf(nav, co, center);
         if (!a || !b) continue;
         const ps = [...a, ...b.slice(1)];
-        // Không đi xuyên qua chỗ xuất phát của phe Phòng thủ
-        // và không đi xuyên qua khu bom khác
+        // Không đi xuyên qua chỗ xuất phát của phe Phòng thủ, không đi xuyên qua khu bom khác
         if ((dZone && crosses(ps, dZone)) || map.sites.some((o) => o !== site && crosses(ps, map.bombsites[o]))) continue;
         const len = lengthOf(ps);
-        if (len > mainLen * 1.7 || (best && len >= best.len)) continue;
-        const cutAlt = cutBefore(ps, r, 2, 5);
-        if (!cutAlt || !routes[0] || d2(cutAlt[cutAlt.length - 1], routes[0][routes[0].length - 1]) < 8) continue;
-        best = { ps: cutAlt, len };
+        if (len > mainLen * 2.0) continue;
+        const cut = cutBefore(ps, r, 2, 5);
+        if (!cut || cut.length < 2 || lengthOf(cut) < 8) continue;
+        // Không vòng vèo: đoạn đi tới vị trí rồi quay ngược lại gần như cùng đường thì bỏ
+        if (overlap(a, b, 4) > 0.5) continue;
+        cands.push({ ps: cut, score: len / mainLen + (midZone && crosses(cut, midZone) ? 0.5 : 0) });
       }
-      if (best) routes.push(resample(best.ps, 10));
+      cands.sort((p, q) => p.score - q.score);
+      const picked: Pt[][] = [];
+      for (const c of cands) {
+        if (picked.length >= MAX_ROUTES) break;
+        if (picked.some((o) => routeOverlap(o, c.ps) > 0.45 || d2(o[o.length - 1], c.ps[c.ps.length - 1]) < 4 && routeOverlap(o, c.ps) > 0.3)) continue;
+        picked.push(c.ps);
+      }
+      // Tuyến 0 giữ là đường ngắn nhất (nếu có) cho các chỗ dùng routes[0]
+      picked.sort((p, q) => lengthOf(p) - lengthOf(q));
+      for (const ps of picked) routes.push(resample(ps, 10));
     }
     map.routes[site] = routes.map((rt) => rt.map(pt));
     const entries = routes.map((rt) => rt[rt.length - 1]);

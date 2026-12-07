@@ -59,6 +59,26 @@ const CALLOUT_EN: Record<string, string> = {
 const NADE_SAY: Record<GrenadeId, string> = { luuKhoi: 'Smoke', luuChop: 'Flash', luuNo: 'Nade', luuChay: 'Molly' };
 const ROLE_ORDER: Role[] = ['support', 'flex', 'entry', 'lurker', 'sniper'];
 
+/** Khoảng cách mặt bằng từ điểm tới đường gấp khúc. */
+function distToPolyline(p: P, ps: P[]): number {
+  if (ps.length === 1) return Math.hypot(p.x - ps[0].x, p.z - ps[0].z);
+  let best = Infinity;
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1], b = ps[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2));
+    best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t));
+  }
+  return best;
+}
+/** Hai tuyến trùng lối bao nhiêu (0..1): tỉ lệ điểm (bỏ điểm cuối sát khu) nằm trong 7 m của tuyến kia. */
+function pathSimilarity(a: P[], b: P[]): number {
+  const frac = (x: P[], y: P[]) => {
+    const pts = x.length > 1 ? x.slice(0, -1) : x;
+    return pts.filter((p) => distToPolyline(p, y) < 7).length / (pts.length || 1);
+  };
+  return Math.max(frac(a, b), frac(b, a));
+}
+
 /** Tầng đội: kế hoạch vòng, chia người, mua đồ, bom, trí nhớ chung về vị trí địch. */
 export class TeamBrain {
   side: Side = 'attack';
@@ -673,8 +693,15 @@ export class TeamBrain {
     // Cả đội đi chung một đường (để tập kết và ập vào cùng lúc), người đánh lén đi đường còn lại.
     // Chia quân (split): 2 người một mũi, 3 người mũi kia (người mang bom ở mũi đông), vào cùng lúc.
     // Tuyến chính: đã học tuyến nào hay mất người trước khi ập khu thì ít chọn (§10)
-    const main = direct ? this.mainRoute % routes.length : this.learner.pickRoute(site, routes.length);
-    if (!direct) { this.mainRoute = main; this.routeSite = site; }
+    const main = direct ? this.mainRoute % routes.length : this.pickAttackRoute(site);
+    if (!direct) {
+      this.mainRoute = main; this.routeSite = site; this.lastAttackPath = routes[main] ?? null;
+      const rt = routes[main];
+      if (rt?.length && bots[0] && routes.length > 1) {
+        const m = rt[Math.floor((rt.length - 1) / 2)];
+        this.say(bots[0].c, `Route: via ${this.placeName(m.x, m.z)}.`);
+      }
+    }
     const split = this.attackStyle === 'split' && !direct && routes.length > 1;
     const splitGroup = new Map<number, number>();
     if (split) {
@@ -713,6 +740,28 @@ export class TeamBrain {
   /** Khu của tuyến chính vòng này (null: chưa giao tuyến) và có người chết trên đường trước khi ập khu chưa. */
   private routeSite: SiteId | null = null;
   private routeDied = false;
+  /** Tuyến chính vòng Tấn công trước (để vòng sau đi lối khác). */
+  private lastAttackPath: P[] | null = null;
+
+  /**
+   * Chọn tuyến chính cho vòng này: ngẫu nhiên trong các tuyến KHÔNG trùng lối với vòng trước
+   * (vd. vòng trước đi giữa → vòng này đi đường vòng), nghiêng nhẹ về tuyến hay đi an toàn (đã học).
+   */
+  private pickAttackRoute(site: SiteId): number {
+    const routes = this.map.routes[site];
+    if (routes.length <= 1) return 0;
+    const all = routes.map((_, i) => i);
+    const prev = this.lastAttackPath;
+    const fresh = prev ? all.filter((i) => pathSimilarity(routes[i], prev) < 0.5) : all;
+    const pool = fresh.length ? fresh : all.filter((i) => routes[i] !== prev);
+    // Tuyến đi qua giữa map bị giảm trọng số (giữa vốn là chỗ đông người nhất)
+    const mid = this.map.zones.find((z) => z.id === 'mid');
+    const viaMid = (rt: P[]) => !!mid && rt.slice(0, -1).some((p) => p.x >= mid.minX && p.x <= mid.maxX && p.z >= mid.minZ && p.z <= mid.maxZ);
+    const w = pool.map((i) => (0.4 + this.learner.routeSafety(site, i)) * (viaMid(routes[i]) ? 0.6 : 1));
+    let r = Math.random() * w.reduce((s, v) => s + v, 0);
+    for (let k = 0; k < pool.length; k++) if ((r -= w[k]) <= 0) return pool[k];
+    return pool[pool.length - 1];
+  }
   private teamRoute(): P[] {
     const routes = this.map.routes[this.plan];
     return (routes[this.mainRoute % routes.length] ?? []).map((q) => ({ x: q.x + rand(-1, 1), z: q.z + rand(-1, 1) }));

@@ -17,7 +17,7 @@ import { Hud } from '../ui/hud';
 import { Chat } from '../ui/chat';
 import { enemyReply, parseCommand, roundEndChat, teamReply, type ChatScope } from '../ai/chatBot';
 import { Pings } from '../ui/pings';
-import { lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
+import { inWater, lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
 import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap } from '../world/mapAuto';
 import { buildMapMeshes } from '../world/mapBuilder';
@@ -1203,16 +1203,22 @@ ${this.gpuName()}`;
       if (c.footTimer > 0.36) {
         c.footTimer = 0;
         step = true;
-        if (c.isPlayer) this.audio.footstep(null, 0.35);
-        else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.footstep(c.pos, c.team === this.player.team ? 0.5 : 1);
+        // Lội trong hồ: tiếng nước thay cho tiếng giày
+        const wet = inWater(c.pos.x, c.pos.y, c.pos.z);
+        if (c.isPlayer) (wet ? this.audio.wade(null, 0.5) : this.audio.footstep(null, 0.35));
+        else if (c.pos.distanceTo(this.camera.position) < 30) {
+          const loud = c.team === this.player.team ? 0.5 : 1;
+          if (wet) this.audio.wade(c.pos, loud); else this.audio.footstep(c.pos, loud);
+        }
       }
     } else c.footTimer = 0.25;
     // Tiếp đất sau khi nhảy / rơi: có tiếng (cả khi đang đi bộ)
     if (c.landImpact > 0) {
       land = clamp((c.landImpact - 3) / 7, 0.25, 1);
       c.landImpact = 0;
-      if (c.isPlayer) this.audio.land(null, land * 0.6);
-      else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.land(c.pos, land);
+      const wet = inWater(c.pos.x, c.pos.y, c.pos.z);
+      if (c.isPlayer) (wet ? this.audio.splash(null, Math.max(0.5, land)) : this.audio.land(null, land * 0.6));
+      else if (c.pos.distanceTo(this.camera.position) < 30) (wet ? this.audio.splash(c.pos, Math.max(0.5, land)) : this.audio.land(c.pos, land));
     }
     return { step, land };
   }

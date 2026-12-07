@@ -96,16 +96,19 @@ def props():
     S.clock_tower(9, 7)
     at(1.2, m.letter, 'B', cx(5) + 1.0, cz(6) + 0.5, 3.2, hexc('#a0702c'))
     at(1.2, m.bao_gao, cx(2) - 0.5, cz(8)); at(1.2, m.crates, cx(8) + 0.6, cz(3) - 0.6, 1.2, 1.2, 1.6, m.C['styro'])
-    at(1.2, m.non_la, cx(2), 1.0, cz(3))
+    at(1.2, m.non_la, cx(2) - 0.5, 0.85, cz(8))
     # ---------------- site C: canal wharf (goods, crates, a small container)
     S.container(cx(12), cz(10), 90, hexc('#8a6a2c'), 1)
     m.crates(cx(10) + 0.4, cz(8) + 0.4, 1.2, 2.4, 1.6, hexc('#7a5234')); m.crates(cx(14) + 0.6, cz(12) + 0.6, 1.2, 1.2, 1.2, m.C['styro'])
     m.bao_gao(cx(10), cz(12)); m.ganh_hang(cx(13), cz(8) + 1.4, 0)
     m.letter('C', cx(11), cz(11) + 0.5, 3.0, hexc('#9a3a2c'))
+    # chắn đường ngắm thẳng sân cảnh sát -> khu C -> quảng trường -> khu ăn trộm (cột 13): đống hàng trên bến
+    m.crates(-11.2, -16.5, 2.4, 1.4, 2.4, hexc('#7a5234')); m.crates(-8.7, -16.5, 2.6, 1.4, 2.0, m.C['styro'])
     # ---------------- mid street + square (cover in the open square)
     S.ca_phe_bet(cx(15) - 1.4, cz(10), 5, step=(0, 0.9)); m.crates(cx(17) + 1.0, cz(11), 1.2, 1.2, 1.6, hexc('#7a5234'))
     S.container(cx(15), cz(16) + 1.0, 90, hexc('#3a5a78'), 1)
     S.container(cx(19) + 1.0, cz(19), 0, hexc('#8a3a2c'), 1)
+    S.container(-9.0, cz(18), 90, hexc('#4a6a3a'), 1)            # nằm ngang giữa quảng trường: cắt đường ngắm 2 khu xuất phát
     m.crates(cx(13), cz(19) + 0.6, 2.4, 1.2, 1.2, hexc('#7a5234')); m.crates(cx(17), cz(20), 1.2, 1.2, 1.6, m.C['styro'])
     for (r, c_) in ((14, 12), (21, 21), (21, 12)): S.tall_tree(cx(c_) + 0.4, cz(r) + 0.4, rng)
     for (x, z) in ((cx(12) - 1.6, cz(16)), (cx(21) + 1.6, cz(15))): m.lamp(x, z)
@@ -115,11 +118,11 @@ def props():
     for r in (10, 11): at(1.8, m.crates, cx(21) + 1.2, cz(r), 1.0, 1.0, 1.0, hexc('#8a7a5a'))
     at(1.8, m.lamp, cx(20) - 1.6, cz(10))
     # ---------------- side street / tunnels / alley
-    for c_ in (7, 10): m.laundry(cx(c_) - 0.6, cz(16) - 1.9, cx(c_) + 0.6, cz(17) + 1.9, 4.4)
+    for c_ in (7, 10): m.laundry(cx(c_) - 0.6, cz(16) - 2.0, cx(c_) + 0.6, cz(17) + 2.0, 4.4)   # hooked into both walls
     m.motorbike(cx(8), cz(16) - 1.0, 90, rng.choice(m.SIGNS)); m.quan_coc(cx(10), cz(17) + 1.0)
     for r in (17, 20, 25): m.motorbike(cx(4) - 1.0, cz(r), rng.uniform(-8, 8), rng.choice(m.SIGNS))
     for c_ in (8, 11): m.motorbike(cx(c_), cz(22) - 0.9, 90, rng.choice(m.SIGNS))
-    for r in (11, 13): m.laundry(cx(4) - 1.9, cz(r) - 0.6, cx(5) + 1.9, cz(r) + 0.6, 4.4)
+    for r in (11, 13): m.laundry(cx(4) - 2.0, cz(r) - 0.6, cx(5) + 2.0, cz(r) + 0.6, 4.4)
     m.quan_coc(cx(5) + 0.6, cz(12))
     # ---------------- boulevard: trees, car, bus stop, cart
     for r in range(12, 25, 3): S.tall_tree(cx(26) - 1.3, cz(r), rng); S.tall_tree(cx(28) + 1.3, cz(r) + 1.5, rng)
@@ -130,13 +133,15 @@ def props():
     m.crates(cx(25), cz(26), 1.2, 1.2, 1.6, m.C['styro'])
     # ---------------- double-door street, T spawn
     K.door_pair(cx(19), 0.0, (cz(27) + cz(28))/2, 90, hexc('#3a5a78'), w=8.0, h=3.6, open_a=70, open_b=-14)
+    # thùng hàng chồng sát tường đông của phố T -> quảng trường (chừa lối 3,6 m phía tây), che tầm nhìn từ sân cảnh sát
+    m.crates(-7.8, 37.0, 1.2, 1.2, 2.4, m.C['styro']); m.crates(-5.6, 37.0, 3.2, 1.2, 2.0, hexc('#7a5234'))
     for x in (cx(9), cx(14)): m.motorbike(x, cz(29) + 1.0, 0, rng.choice(m.SIGNS))
     m.banh_mi_cart(cx(15) + 1.0, cz(26) - 0.8, 10, R['shop'][8]); m.ve_so_cart(cx(8) - 0.5, cz(26) - 0.6, 200)
     # ---------------- signage
     bx = (cx(13) + cx(14))/2                                       # banner over T -> square street
-    vis.tplane((0, 5.2), 7.6, 0.95, R['banner'][0], 'sign', M=m.ry(180, (bx, 0, cz(24))), z=0.0)
+    vis.tplane((0, 5.2), 7.8, 0.95, R['banner'][0], 'sign', M=m.ry(180, (bx, 0, cz(24))), z=0.0)   # tied to both poles
     for x in (bx - 3.9, bx + 3.9): vis.cyl((x, 0, cz(24)), (x, 5.8, cz(24)), 0.06, m.C['steel'], seg=6, mat='metal')
-    vis.tplane((0, 6.4), 7.6, 0.95, R['banner'][1], 'sign', M=m.ry(180, (cx(27), 0, cz(11))), z=0.0)
+    vis.tplane((0, 6.4), 7.8, 0.95, R['banner'][1], 'sign', M=m.ry(180, (cx(27), 0, cz(11))), z=0.0)
     for x in (cx(27) - 3.9, cx(27) + 3.9): vis.cyl((x, 0, cz(11)), (x, 7.0, cz(11)), 0.06, m.C['steel'], seg=6, mat='metal')
     for (y, x, z, yaw, k) in ((0.0, cx(26) - 1.4, cz(25), 0, 0), (1.8, cx(22) + 1.4, cz(3) - 1.0, 0, 5), (0.0, cx(15) - 1.6, cz(9), 0, 1),
                               (0.0, cx(4) - 1.4, cz(27) - 1.4, 0, 4), (0.0, cx(4) - 1.4, cz(12), 90, 2), (0.0, cx(12) - 1.6, cz(13), 90, 6),
@@ -155,7 +160,7 @@ def themed():
     # chuong cop balconies on the apartment walls
     for x in (cx(10), cx(12) + 1.0):
         for y in (3.9, 7.3): P.cage_balcony(x, y, cz(29) + 2.0, 180, 3.0)
-    for z in (cz(20), cz(24)): P.cage_balcony(cx(26) - 2.0, 4.2, z, 90, 3.0)
+    for z in (cz(21), cz(24)): P.cage_balcony(cx(26) - 2.0, 4.2, z, 90, 3.0)   # on house walls (row 20 is the canal)
     P.hu_tieu_go(cx(14) + 1.0, cz(23), 90, R['shop'][0])
     P.nuoc_mia(cx(21), cz(28) + 0.6, 0)
     P.plastic_chairs_cafe(cx(6), cz(28) + 0.9, 3, 0)

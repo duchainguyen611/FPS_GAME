@@ -120,6 +120,8 @@ def k_grill(f, rr):
     f.box((-0.9, 0.7, 0.35), (1.2, 0.1, 0.36), C['dark'], 'metal')
     f.box((-0.9, 0.76, 0.35), (1.1, 0.03, 0.28), C['coal'], 'lamp_red')
     f.box((-0.9, 0.8, 0.35), (1.15, 0.01, 0.32), C['inox'], 'metal', skip=('-y',))       # vỉ nướng
+    for sx in (-1.45, -0.35):
+        for sz in (0.21, 0.49): f.box((sx, 0.775, sz), (0.03, 0.05, 0.03), C['inox'], 'metal')   # chân đỡ vỉ
     for k in range(8): f.box((-1.35 + k*0.13, 0.83, 0.35), (0.07, 0.045, 0.3), rr.choice([C['brown'], hexc('#8a4a2a')]))   # thịt / chả trên vỉ
     # quầy cơm / bún, khay đồ ăn
     f.box((0.45, 0.4, 0.3), (0.9, 0.8, 0.5), C['wood2'])
@@ -136,7 +138,7 @@ def k_fry(f, rr):
         f.cyl((x, 0.74, 0.35), (x, 0.82, 0.35), 0.17, C['black'], r1=0.2, seg=12, mat='metal')
         f.cyl((x, 0.76, 0.35), (x, 0.79, 0.35), 0.15, rr.choice([C['yellow'], C['orange'], C['tan']]), seg=10)
     cabinet(f, 0.65, 0.75, 0.8, 0.4, 0.45, 0.3)
-    f.box((0.65, 0.4, 0.3), (0.8, 0.75, 0.45), C['wood2'])
+    f.box((0.65, 0.375, 0.3), (0.8, 0.75, 0.45), C['wood2'])
     for k in range(6): f.sph((0.4 + (k % 3)*0.25, 0.82, 0.22 + (k // 3)*0.16), 0.06, rr.choice([C['orange'], C['tan'], C['yellow']]), seg=5, rings=3)
     stool(f, 1.35, 0.7, rr.choice(PLASTIC))
     return 0.9, 1.2
@@ -185,7 +187,7 @@ def k_juice(f, rr):
         x = -0.6 + k*0.13
         f.cyl((x, 0.9, 0.32), (x, 1.08, 0.32), 0.04, rr.choice([C['orange'], C['pink'], C['yellow'], C['green'], C['tan']]), r1=0.05, seg=8)
         f.cyl((x, 1.08, 0.32), (x, 1.11, 0.32), 0.05, C['white'], seg=8)
-    for k in range(5): f.sph((0.25 + k*0.12, 0.96, 0.28), 0.06, rr.choice([C['orange'], C['yellow'], C['green'], C['red']]), seg=5, rings=3)
+    for k in range(5): f.sph((0.1 + k*0.1, 0.96, 0.42), 0.06, rr.choice([C['orange'], C['yellow'], C['green'], C['red']]), seg=5, rings=3)
     menu_board(f, -0.5, 1.75, rr)
     stool(f, 1.2, 0.4, rr.choice(PLASTIC), h=0.3); stool(f, 1.2, 0.8, rr.choice(PLASTIC), h=0.3)
     return 0.95, 1.3
@@ -213,7 +215,7 @@ def k_che(f, rr, ice=False):
         else:
             f.cyl((x, 0.86, z), (x, 1.0, z), 0.1, C['inox'], seg=8, mat='metal')
             f.cyl((x, 0.99, z), (x, 1.0, z), 0.09, rr.choice([C['green'], C['yellow'], C['brown'], C['pink'], C['white'], C['red']]), seg=8)
-    glasses(f, 0.55, 1.22, 0.32, 4, C['pink'])
+    glasses(f, -0.05, 1.22, 0.32, 4, C['pink'])                                   # ly chè trên nóc tủ
     stool(f, 1.0, 0.8, rr.choice(PLASTIC), h=0.3); stool(f, 1.4, 0.55, rr.choice(PLASTIC), h=0.3)
     return 0.98, 1.4
 
@@ -242,7 +244,7 @@ def k_rolls(f, rr):
         x = -1.25 + k*0.3
         f.box((x, 0.82, 0.25), (0.26, 0.03, 0.2), C['white'])
         for j in range(3): f.cyl((x - 0.08 + j*0.08, 0.86, 0.25), (x - 0.08 + j*0.08, 0.86, 0.33), 0.03, rr.choice([C['cream'], C['white'], hexc('#e0c8b0')]), seg=6)
-    for k in range(3): f.sph((-1.1 + k*0.35, 0.88, 0.45), 0.1, C['leaf'], seg=6, rings=3, sy=0.6)
+    for k in range(3): f.sph((-1.1 + k*0.35, 0.86, 0.45), 0.1, C['leaf'], seg=6, rings=3, sy=0.6)
     for k in range(5): f.cyl((0.4, 0.8 + k*0.012, 0.45), (0.4, 0.81 + k*0.012, 0.45), 0.13, C['cream'], seg=10)
     stool(f, 1.0, 0.5, rr.choice(PLASTIC), h=0.3); stool(f, 1.4, 0.75, rr.choice(PLASTIC), h=0.3)
     return 0.92, 1.0
@@ -254,7 +256,7 @@ def k_banhmi(f, rr):
     for k in range(14):
         x = -1.15 + (k % 7)*0.23; y = 0.92 + (k // 7)*0.1
         f.cyl((x - 0.1, y, 0.3), (x + 0.1, y, 0.3), 0.045, C['tan'], seg=6)
-    for k, col in enumerate([C['pink'], C['brown'], hexc('#c9905a')]): f.box((0.0 + k*0.18, 1.13, 0.38), (0.15, 0.06, 0.15), col)
+    for k, col in enumerate([C['pink'], C['brown'], hexc('#c9905a')]): f.box((0.0 + k*0.18, 1.37, 0.38), (0.15, 0.06, 0.15), col)   # trên nóc tủ
     f.box((1.1, 0.5, 0.35), (0.5, 0.06, 0.4), C['inox'], 'metal'); f.box((1.1, 0.25, 0.35), (0.06, 0.5, 0.06), C['inox'], 'metal')
     return 0.6, 1.4
 
@@ -316,6 +318,7 @@ def k_fruit(f, rr):
             f.cyl((x, y, z), (x, y + 0.08, z), 0.15, hexc('#a8844f'), r1=0.17, seg=8)
             for j in range(4): f.sph((x - 0.06 + (j % 2)*0.12, y + 0.12 + (j // 2)*0.05, z - 0.04 + (j % 2)*0.06), 0.07, col, seg=5, rings=3)
     f.box((0.0, 2.25, 0.4), (3.0, 0.04, 0.04), C['dark'], 'metal')
+    for x in (-1.48, 1.48): f.box((x, 2.25, 0.2), (0.04, 0.04, 0.42), C['dark'], 'metal')       # giá bắt vào tường
     for x in (-1.0, 0.0, 1.0):
         f.box((x, 2.25 - 0.22, 0.4), (0.02, 0.44, 0.02), C['dark'])
         for j in range(6): f.cyl((x - 0.1 + (j % 3)*0.1, 1.85 - (j // 3)*0.15, 0.4), (x - 0.12 + (j % 3)*0.1, 1.72 - (j // 3)*0.15, 0.44), 0.035, C['yellow'], seg=5)
@@ -348,18 +351,19 @@ def k_pharmacy(f, rr):
     f.box((0.0, 0.42, 0.55), (2.6, 0.84, 0.4), C['white'], 'metal')
     cabinet(f, 0.0, 0.0, 2.6, 0.84, 0.4, 0.55, frame=C['silver'])
     for k in range(10): f.box((-1.1 + k*0.24, 0.5, 0.55), (0.14, 0.1, 0.2), rr.choice([hexc('#5a9ad9'), C['white'], hexc('#5ad98a')]))
-    f.box((1.35, 1.0, 0.8), (0.12, 0.42, 0.06), hexc('#2aa05a'))                    # dấu thập xanh trên quầy
-    f.box((1.35, 1.0, 0.8), (0.42, 0.12, 0.06), hexc('#2aa05a'))
+    f.box((1.05, 1.05, 0.55), (0.12, 0.42, 0.06), hexc('#2aa05a'))                   # dấu thập xanh đứng trên quầy
+    f.box((1.05, 1.05, 0.55), (0.42, 0.12, 0.06), hexc('#2aa05a'))
     return 0.85, 2.1
 
 def k_gold(f, rr, silver=False):
-    # nền đỏ, tủ kính sáng đèn, trang sức vàng / bạc
-    f.box((0.0, 1.5, 0.03), (3.2, 1.3, 0.02), hexc('#8a1a1a'))
-    item = C['silver'] if silver else C['gold']
+    # nền đỏ, tủ kính đèn ấm, trang sức vàng / bạc (màu trầm, đèn dịu để không chói giữa phố)
+    f.box((0.0, 1.5, 0.03), (3.2, 1.3, 0.02), hexc('#7a1616'))
+    item = hexc('#a9a49b') if silver else hexc('#a8842e')
+    frame = hexc('#8c7030')
     for x in (-0.8, 0.8):
         f.box((x, 0.4, 0.45), (1.4, 0.8, 0.5), hexc('#5a1a14'))
-        cabinet(f, x, 0.8, 1.4, 0.35, 0.5, 0.45, frame=C['gold'])
-        f.box((x, 0.83, 0.45), (1.3, 0.02, 0.44), hexc('#f0e0b0'), 'lamp')
+        cabinet(f, x, 0.8, 1.4, 0.35, 0.5, 0.45, frame=frame)
+        f.box((x, 0.83, 0.45), (1.3, 0.02, 0.44), hexc('#c8b890'), 'lamp_dim')
         for k in range(10):
             xx = x - 0.55 + (k % 5)*0.27; zz = 0.33 + (k // 5)*0.22
             if k % 3: f.cyl((xx, 0.85, zz), (xx, 0.87, zz), 0.07, item, seg=10, mat='metal')
@@ -376,14 +380,15 @@ def hanger_rail(f, rr, x0, x1, y, z, kind='shirt'):
     for i in range(n):
         x = x0 + 0.07 + i*0.13
         col = rr.choice(BRIGHT + [hexc('#2a2a4a'), hexc('#e8c8d8')])
-        if kind == 'aodai': f.box((x, y - 0.75, z), (0.04, 1.4, 0.36), col, 'cloth')
-        else: f.box((x, y - 0.38, z), (0.04, 0.68, 0.42), col, 'cloth')
+        if kind == 'aodai': f.box((x, y - 0.715, z), (0.04, 1.4, 0.36), col, 'cloth')
+        else: f.box((x, y - 0.355, z), (0.04, 0.68, 0.42), col, 'cloth')
 
 def mannequin(f, x, z, col):
     f.cyl((x, 0.0, z), (x, 0.06, z), 0.15, C['dark'], seg=8)
     f.box((x, 0.4, z), (0.03, 0.75, 0.03), C['dark'], 'metal')
     f.cyl((x, 0.75, z), (x, 1.45, z), 0.16, col, r1=0.13, seg=8, mat='cloth')                  # thân áo
     f.box((x, 0.95, z), (0.42, 0.95, 0.03), col, 'cloth')                                     # tà áo dài
+    f.cyl((x, 1.44, z), (x, 1.5, z), 0.04, hexc('#e0d0c0'), seg=6)                         # cổ
     f.sph((x, 1.58, z), 0.1, hexc('#e0d0c0'), seg=6, rings=4)
 
 def k_clothes(f, rr):
@@ -428,10 +433,11 @@ def k_shoes(f, rr):
 def k_lantern(f, rr):
     # đèn lồng treo kín cửa, đèn ông sao, mặt nạ, đồ chơi Trung thu
     f.box((0.0, 2.3, 0.35), (3.2, 0.04, 0.04), C['dark'], 'metal')
+    for x in (-1.58, 1.58): f.box((x, 2.3, 0.175), (0.04, 0.04, 0.37), C['dark'], 'metal')       # giá bắt vào tường
     for i in range(9):
         x = -1.45 + i*0.36; y = 1.75 + (i % 2)*0.18
         col = rr.choice([C['red'], C['yellow'], C['orange'], hexc('#2a6ab0'), hexc('#b02a6a')])
-        f.box((x, (y + 2.3)/2 + 0.15, 0.35), (0.01, 2.3 - y - 0.3, 0.01), C['dark'])
+        f.box((x, (y + 0.22 + 2.3)/2, 0.35), (0.01, 2.3 - y - 0.22, 0.01), C['dark'])            # dây treo tới nắp đèn
         f.sph((x, y, 0.35), 0.16, col, seg=8, rings=5, mat='lamp_red' if col == C['red'] else 'env', sy=1.2)
         f.cyl((x, y + 0.18, 0.35), (x, y + 0.22, 0.35), 0.06, C['gold'], seg=6, mat='metal')
         f.cyl((x, y - 0.22, 0.35), (x, y - 0.18, 0.35), 0.06, C['gold'], seg=6, mat='metal')
@@ -463,6 +469,9 @@ def k_bronze(f, rr):
         col = rr.choice(brass); k = rr.random()
         if k < 0.35:                                                                          # lư hương 3 chân
             f.cyl((x, y + 0.06, z), (x, y + 0.2, z), 0.11, col, r1=0.09, seg=8, mat='metal')
+            for a in range(3):                                                                # 3 chân
+                lx, lz = x + 0.07*math.cos(a*2.094), z + 0.07*math.sin(a*2.094)
+                f.cyl((lx, y, lz), (lx, y + 0.07, lz), 0.015, col, seg=5, mat='metal')
             f.cyl((x, y + 0.2, z), (x, y + 0.27, z), 0.05, col, seg=6, mat='metal')
         elif k < 0.7:                                                                         # chân nến
             f.cyl((x, y, z), (x, y + 0.03, z), 0.06, col, seg=6, mat='metal')
@@ -490,13 +499,14 @@ def k_paintings(f, rr):
 
 def k_bike(f, rr):
     # xe đạp đang sửa, chồng lốp, hộp đồ nghề, bơm
-    def wheel(x, z, y=0.33, r=0.32):
+    def wheel(x, z, y=0.32, r=0.32):
         f.cyl((x, y, z - 0.02), (x, y, z + 0.02), r, C['black'], seg=14, caps=True)
         f.cyl((x, y, z - 0.025), (x, y, z + 0.025), r - 0.05, hexc('#5a5a5a'), seg=14, mat='metal')
     wheel(-1.0, 0.5); wheel(0.0, 0.5)
     f.vis.box((0, 0, 0), (1.0, 0.04, 0.04), C['blue'], M=f.M @ mat4((-0.5, 0.55, 0.5), quat_axis([0, 0, 1], 12)), mat='metal')
     f.box((-0.7, 0.75, 0.5), (0.25, 0.05, 0.1), C['black'])
-    for k in range(4): f.cyl((1.1, 0.06 + k*0.1, 0.35), (1.1, 0.14 + k*0.1, 0.35), 0.28, C['black'], seg=12)  # chồng lốp
+    f.box((-0.7, 0.62, 0.5), (0.03, 0.24, 0.03), C['dark'], 'metal')                           # cọc yên
+    for k in range(4): f.cyl((1.1, k*0.1, 0.35), (1.1, 0.1 + k*0.1, 0.35), 0.28, C['black'], seg=12)  # chồng lốp (xếp từ đất)
     f.box((0.55, 0.12, 0.3), (0.4, 0.22, 0.22), C['red'], 'metal')                             # hộp đồ nghề
     f.box((1.5, 0.3, 0.7), (0.05, 0.6, 0.05), C['inox'], 'metal')                              # bơm
     for k in range(4): f.box((-1.4 + k*0.25, 1.6, 0.05), (0.04, 0.35, 0.03), C['dark'], 'metal')   # đồ nghề treo
@@ -508,15 +518,15 @@ def k_moto(f, rr):
         for k in range(4): f.cyl((x, 0.07 + k*0.12, 0.35), (x, 0.17 + k*0.12, 0.35), 0.24, C['black'], seg=12)
     f.cyl((-0.15, 0.3, 0.25), (0.45, 0.3, 0.25), 0.2, C['red'], seg=10, mat='metal')             # máy nén khí
     f.box((0.15, 0.62, 0.25), (0.3, 0.25, 0.22), C['dark'], 'metal')
-    for k in range(6): f.box((0.75 + (k % 3)*0.18, 0.12 + (k // 3)*0.24, 0.3), (0.14, 0.22, 0.1), rr.choice([C['yellow'], C['red'], C['blue'], C['green']]))  # can nhớt
+    for k in range(6): f.box((0.75 + (k % 3)*0.18, 0.11 + (k // 3)*0.22, 0.3), (0.14, 0.22, 0.1), rr.choice([C['yellow'], C['red'], C['blue'], C['green']]))  # can nhớt
     shelves(f, -1.5, 1.5, [1.4, 1.8], 0.25, col=C['dark'])
-    for k in range(10): f.box((-1.35 + k*0.3, 1.5, 0.15), (0.2, 0.15, 0.12), rr.choice(BRIGHT))
+    for k in range(10): f.box((-1.35 + k*0.3, 1.49, 0.15), (0.2, 0.15, 0.12), rr.choice(BRIGHT))
     return 0.6, 1.85
 
 def k_wash(f, rr):
     # rửa xe: thùng nước, vòi cuộn, xô, chai nước rửa
     f.cyl((-1.1, 0.0, 0.4), (-1.1, 0.85, 0.4), 0.3, C['blue'], seg=12)
-    f.cyl((-0.3, 0.6, 0.06), (-0.3, 0.6, 0.2), 0.25, C['yellow'], seg=12)                       # cuộn vòi
+    f.cyl((-0.3, 0.6, 0.04), (-0.3, 0.6, 0.2), 0.25, C['yellow'], seg=12)                       # cuộn vòi
     f.cyl((-0.3, 0.6, 0.2), (-0.3, 0.6, 0.22), 0.12, C['dark'], seg=10)
     f.box((0.35, 0.35, 0.3), (0.5, 0.7, 0.4), C['inox'], 'metal')                              # máy xịt rửa
     for k in range(3): f.cyl((0.9 + k*0.25, 0.0, 0.5), (0.9 + k*0.25, 0.25, 0.5), 0.12, rr.choice([C['red'], C['blue'], C['yellow']]), r1=0.14, seg=8)
@@ -527,11 +537,11 @@ def k_wash(f, rr):
 def k_keys(f, rr):
     # bảng phôi chìa khóa + máy cắt trên bàn nhỏ
     f.box((-0.6, 1.45, 0.04), (1.5, 0.9, 0.04), hexc('#3a3a3a'))
-    for k in range(48): f.box((-1.25 + (k % 12)*0.12, 1.15 + (k // 12)*0.2, 0.08), (0.03, 0.09, 0.01), rr.choice([C['gold'], C['silver']]), 'metal')
+    for k in range(48): f.box((-1.25 + (k % 12)*0.12, 1.15 + (k // 12)*0.2, 0.065), (0.03, 0.09, 0.01), rr.choice([C['gold'], C['silver']]), 'metal')
     f.box((0.6, 0.4, 0.45), (0.7, 0.8, 0.45), C['wood'])
     f.box((0.6, 0.92, 0.45), (0.35, 0.22, 0.25), C['dark'], 'metal')
-    f.cyl((0.5, 0.95, 0.6), (0.5, 0.95, 0.62), 0.08, C['inox'], seg=10, mat='metal')
-    for k in range(6): f.box((-0.9 + k*0.25, 0.9, 0.06), (0.15, 0.2, 0.04), rr.choice(BRIGHT))   # ổ khóa treo
+    f.cyl((0.5, 0.95, 0.575), (0.5, 0.95, 0.6), 0.08, C['inox'], seg=10, mat='metal')     # đĩa cắt gắn vào máy
+    for k in range(6): f.box((-1.15 + k*0.24, 0.95, 0.06), (0.15, 0.2, 0.04), rr.choice(BRIGHT))   # ổ khóa treo dưới mép bảng
     stool(f, 1.3, 0.5, rr.choice(PLASTIC))
     return 0.75, 1.9
 
@@ -558,12 +568,12 @@ def k_appliance(f, rr):
     f.box((-1.02, 1.0, 0.66), (0.03, 0.5, 0.03), C['inox'], 'metal')
     for x in (-0.6, -0.2):                                                                      # quạt đứng
         f.cyl((x, 0.0, 0.5), (x, 0.04, 0.5), 0.17, C['white'], seg=10)
-        f.box((x, 0.6, 0.5), (0.03, 1.1, 0.03), C['white'], 'metal')
+        f.box((x, 0.59, 0.5), (0.03, 1.1, 0.03), C['white'], 'metal')
         f.cyl((x, 1.2, 0.47), (x, 1.2, 0.55), 0.22, rr.choice([C['blue'], C['white'], hexc('#5ab0d9')]), seg=12)
     for i in range(4):
-        f.box((0.4 + (i % 2)*0.55, 0.25 + (i // 2)*0.5, 0.35), (0.5, 0.48, 0.55), rr.choice([hexc('#d8cfb8'), hexc('#c9b89a')]))
-        f.box((0.4 + (i % 2)*0.55, 0.3 + (i // 2)*0.5, 0.63), (0.3, 0.15, 0.01), C['blue'])
-    f.box((0.67, 1.45, 0.3), (1.0, 0.6, 0.06), C['black'], 'glass')                             # TV trên đống thùng
+        f.box((0.4 + (i % 2)*0.55, 0.24 + (i // 2)*0.48, 0.35), (0.5, 0.48, 0.55), rr.choice([hexc('#d8cfb8'), hexc('#c9b89a')]))
+        f.box((0.4 + (i % 2)*0.55, 0.29 + (i // 2)*0.48, 0.63), (0.3, 0.15, 0.01), C['blue'])
+    f.box((0.67, 1.26, 0.3), (1.0, 0.6, 0.06), C['black'], 'glass')                             # TV trên đống thùng
     return 0.66, 1.8
 
 def k_barber(f, rr):
@@ -578,6 +588,7 @@ def k_barber(f, rr):
     for k in range(8):
         f.cyl((1.4, 0.9 + k*0.12, 0.25), (1.4, 1.02 + k*0.12, 0.25), 0.09, [C['red'], C['white'], C['blue']][k % 3], seg=10)
     f.sph((1.4, 1.9, 0.25), 0.09, C['white'], seg=6, rings=4)
+    for y in (0.95, 1.85): f.box((1.4, y, 0.1), (0.03, 0.03, 0.14), C['inox'], 'metal')        # giá bắt vào tường
     return 0.92, 2.0
 
 def k_hotel(f, rr, karaoke=False):
@@ -610,9 +621,9 @@ def k_chicken(f, rr):
     # tủ kính gà luộc vàng treo, nồi cơm, đĩa
     f.box((-0.6, 0.42, 0.32), (1.6, 0.84, 0.52), C['white'], 'metal')
     cabinet(f, -0.6, 0.84, 1.6, 0.7, 0.48, 0.32, frame=C['red'])
-    f.box((-0.6, 1.48, 0.32), (1.5, 0.03, 0.03), C['inox'], 'metal')
+    f.box((-0.6, 1.495, 0.32), (1.5, 0.03, 0.03), C['inox'], 'metal')                        # thanh treo sát nóc tủ
     for x in (-1.15, -0.8, -0.45, -0.1):
-        f.box((x, 1.42, 0.32), (0.01, 0.1, 0.01), C['dark'])
+        f.box((x, 1.43, 0.32), (0.01, 0.1, 0.01), C['dark'])
         f.sph((x, 1.24, 0.32), 0.12, hexc('#e0a83a'), seg=7, rings=4, sy=1.3)
     f.cyl((0.6, 0.0, 0.35), (0.6, 0.55, 0.35), 0.25, C['inox'], seg=12, mat='metal')             # nồi cơm
     bowl_stack(f, 0.6, 0.56, 0.35, 3)

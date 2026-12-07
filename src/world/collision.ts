@@ -82,6 +82,21 @@ export interface Vec3 { x: number; y: number; z: number }
 /** Bậc cao nhất nhân vật tự bước lên được (bậc cầu thang); dốc thoải đi lên được nhờ bước lên từng chút. */
 export const STEP_HEIGHT = 0.45;
 
+/** Vùng mặt đất thấp hơn 0 (hồ nước lội được): trong vùng, mặt đất ở độ cao `y` thay vì 0. */
+export interface Pit { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
+let pits: Pit[] = [];
+/** Đặt các vùng nước lội được của bản đồ đang chơi (gọi khi dựng dữ liệu bản đồ). */
+export function setPits(p: Pit[]) { pits = p; }
+/** Độ cao mặt đất tại (x, z): 0, hoặc đáy hồ nếu đứng trong vùng nước lội được. */
+export function floorAt(x: number, z: number): number {
+  for (const p of pits) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p.y;
+  return 0;
+}
+/** Đang lội nước (chân dưới mặt đất thường, trong vùng hồ). */
+export function inWater(x: number, y: number, z: number): boolean {
+  return y < -0.15 && floorAt(x, z) < -0.1;
+}
+
 export interface RayHit {
   t: number;
   nx: number; ny: number; nz: number;
@@ -260,7 +275,8 @@ function overlaps(x: number, y: number, z: number, r: number, h: number, b: AABB
 
 /** Mặt đỡ cao nhất dưới chân trong khoảng [y − below, y + above] (mặt đất y = 0, mặt hộp, mặt dốc); -Infinity nếu không có. */
 export function supportBelow(boxes: AABB[], x: number, y: number, z: number, r: number, below: number, above = 0.02): number {
-  let best = y - below <= 0 && y + above >= 0 ? 0 : -Infinity;
+  const fl = floorAt(x, z);
+  let best = y - below <= fl && y + above >= fl ? fl : -Infinity;
   for (const b of boxes) {
     if (!(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ)) continue;
     const top = b.ramp ? topIn(b, x, z, r) : b.maxY;
@@ -306,7 +322,8 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
   // Trục Y
   pos.y += vel.y * dt;
   let grounded = false;
-  if (pos.y <= 0) { pos.y = 0; if (vel.y < 0) vel.y = 0; grounded = true; }
+  const fl = floorAt(pos.x, pos.z);
+  if (pos.y <= fl) { pos.y = fl; if (vel.y < 0) vel.y = 0; grounded = true; }
   for (const b of boxes) {
     if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
     const top = b.ramp ? topIn(b, pos.x, pos.z, r) : b.maxY;

@@ -1,4 +1,4 @@
-import { insideSolid, rampNormal, type AABB, type Vec3 } from '../world/collision';
+import { floorAt, insideSolid, rampNormal, type AABB, type Vec3 } from '../world/collision';
 import type { GrenadeId } from './weapons';
 
 /**
@@ -90,7 +90,7 @@ export function integrateGrenade(pos: Vec3, vel: Vec3, dt: number, boxes: AABB[]
       }
       // Đi tiếp theo hướng mới (trượt dọc mặt dốc) nếu không đâm vào gì
       pos.x += vel.x * h; pos.y += vel.y * h; pos.z += vel.z * h;
-      if (hitsBox(boxes, pos) || pos.y < R) { pos.x = px; pos.y = py; pos.z = pz; }
+      if (hitsBox(boxes, pos) || pos.y < floorAt(pos.x, pos.z) + R) { pos.x = px; pos.y = py; pos.z = pz; }
       continue;
     }
     pos.x += vel.x * h;
@@ -99,9 +99,10 @@ export function integrateGrenade(pos: Vec3, vel: Vec3, dt: number, boxes: AABB[]
     if (hitsBox(boxes, pos)) { pos.z -= vel.z * h; bounce = Math.max(bounce, Math.abs(vel.z)); vel.z *= -0.45; vel.x *= 0.8; vel.y *= 0.8; }
     pos.y += vel.y * h;
     const box = hitsBox(boxes, pos);
-    if (pos.y < R || box) {
+    const fl = floorAt(pos.x, pos.z) + R;   // mặt đất (đáy hồ lội được thấp hơn 0)
+    if (pos.y < fl || box) {
       const down = vel.y < 0;
-      if (box) pos.y -= vel.y * h; else pos.y = R;
+      if (box) pos.y -= vel.y * h; else pos.y = fl;
       if (down) landed = true;
       if (Math.abs(vel.y) > 1.5) bounce = Math.max(bounce, Math.abs(vel.y));
       vel.y *= down ? -0.3 : -0.2;
