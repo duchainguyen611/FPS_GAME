@@ -11,6 +11,16 @@ export interface AABB {
   ramp?: { axis: 'x' | 'z'; up: 1 | -1 };
   /** Chỉ chặn người đi (mép hồ nước, phần trên nóc nhà): đạn, tầm nhìn, tiếng động đi qua. */
   noShot?: boolean;
+  /** Chỉ chặn đạn / lựu (bộ hộp khoét sát hình nhà): người đi đã có hộp gốc của nhà chặn, bỏ qua khi tính di chuyển. */
+  shotOnly?: boolean;
+}
+
+// Danh sách hộp dùng cho di chuyển (bỏ hộp shotOnly), nhớ theo mảng hộp; mảng chỉ thêm phần tử nên so độ dài là đủ
+const moveLists = new WeakMap<AABB[], { len: number; list: AABB[] }>();
+function solidOf(boxes: AABB[]): AABB[] {
+  let m = moveLists.get(boxes);
+  if (!m || m.len !== boxes.length) { m = { len: boxes.length, list: boxes.filter((b) => !b.shotOnly) }; moveLists.set(boxes, m); }
+  return m.list;
 }
 
 /** Độ cao mặt dốc tại (x, z) (đã kẹp trong phạm vi khối). */
@@ -206,7 +216,7 @@ function rayGridOf(boxes: AABB[]): RayGrid {
   const nx = Math.max(1, Math.ceil((maxX - minX) / RAY_CELL)), nz = Math.max(1, Math.ceil((maxZ - minZ) / RAY_CELL));
   const lists: number[][] = Array.from({ length: nx * nz }, () => []);
   boxes.forEach((b, i) => {
-    if (b.noShot) return;
+    if (b.noShot || b.kind === 'boundary') return;   // tường mép bản đồ vô hình: chỉ chặn người đi / lựu, đạn bay ra ngoài
     const c0 = Math.max(0, Math.floor((b.minX - minX) / RAY_CELL)), c1 = Math.min(nx - 1, Math.floor((b.maxX - minX) / RAY_CELL));
     const r0 = Math.max(0, Math.floor((b.minZ - minZ) / RAY_CELL)), r1 = Math.min(nz - 1, Math.floor((b.maxZ - minZ) / RAY_CELL));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) lists[r * nx + c].push(i);
@@ -221,7 +231,7 @@ function rayGridOf(boxes: AABB[]): RayGrid {
  */
 function rayCandidates(boxes: AABB[], o: Vec3, d: Vec3, maxT: number): AABB[] {
   _cand.length = 0;
-  if (boxes.length < 64) { for (const b of boxes) if (!b.noShot) _cand.push(b); return _cand; }
+  if (boxes.length < 64) { for (const b of boxes) if (!b.noShot && b.kind !== 'boundary') _cand.push(b); return _cand; }
   const g = rayGridOf(boxes);
   if (++g.tick >= 0xffffffff) { g.stamp.fill(0); g.tick = 1; }
   const W = g.nx * RAY_CELL, H = g.nz * RAY_CELL;
@@ -333,6 +343,7 @@ function overlaps(x: number, y: number, z: number, r: number, h: number, b: AABB
 
 /** Mặt đỡ cao nhất dưới chân trong khoảng [y − below, y + above] (mặt đất y = 0, mặt hộp, mặt dốc); -Infinity nếu không có. */
 export function supportBelow(boxes: AABB[], x: number, y: number, z: number, r: number, below: number, above = 0.02): number {
+  boxes = solidOf(boxes);
   const fl = floorAt(x, z);
   let best = y - below <= fl && y + above >= fl ? fl : -Infinity;
   for (const b of boxes) {
@@ -350,6 +361,7 @@ export function supportBelow(boxes: AABB[], x: number, y: number, z: number, r: 
  * dốc / xuống bậc thì bám theo mặt (không nảy lơ lửng từng nấc).
  */
 export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r: number, h: number, wasGrounded: boolean): boolean {
+  boxes = solidOf(boxes);
   const eps = 1e-4;
   const stepUp = (b: AABB) => {
     if (!wasGrounded) return false;
@@ -399,6 +411,7 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
 }
 
 export function blockedAt(boxes: AABB[], x: number, y: number, z: number, r: number, h: number): boolean {
+  boxes = solidOf(boxes);
   for (const b of boxes) if (overlaps(x, y, z, r, h, b)) return true;
   return false;
 }

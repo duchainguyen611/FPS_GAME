@@ -566,7 +566,7 @@ function phuCam(k: Kit) {
 
 /** Cầu ngói Thanh Toàn: cầu gỗ có mái ngói vắt qua mương, hai đầu bậc gạch. */
 function cauNgoi(k: Kit) {
-  k.flat(-20, -6, 20, 6, 0.06, 0x5f8a86);
+  k.box(0, 0, 0, 40, 0.06, 12, 0x5f8a86);   // mương nước dưới cầu (theo khung công trình; flat() dùng tọa độ thế giới nên rơi vào giữa bản đồ)
   k.box(0, 0, 0, 18, 1.4, 4.4, 0x8a8478);
   k.box(0, 1.4, 0, 17, 0.3, 4, 0x6a4a30);
   for (let i = 0; i < 7; i++) for (const sz of [-1.8, 1.8]) k.box(-8 + i * 2.66, 1.7, sz, 0.3, 2.6, 0.3, 0x5a3a22);
@@ -625,7 +625,7 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; keepout: Keepo
     at(132, 118, 4.0, khaiDinh, 70, 180);                 // lăng Khải Định (đông nam, trục dài dọc bắc–nam để không lấn vào bản đồ)
     at(-128, 22, 4.2, hienLamCac, 50);                    // Hiển Lâm Các (tây)
     at(128, 8, 1.8, phuCam, 45);                          // nhà thờ Phủ Cam (đông)
-    at(-105, 128, 4.0, cauNgoi, 40);                     // cầu ngói Thanh Toàn (tây nam)                        // cầu ngói Thanh Toàn (đông)
+    at(-105, 128, 4.0, cauNgoi, 40);                     // cầu ngói Thanh Toàn (tây nam)
   } else return null;
   const geo = mergeGeometries(k.geos)!;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));

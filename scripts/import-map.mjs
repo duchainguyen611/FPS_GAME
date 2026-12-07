@@ -422,11 +422,14 @@ let shotIn = 0, shotOut = 0;
 for (const c of colliders) {
   if (c.type !== 'building') continue;
   const top = Math.min(c.max[1], SHOT_H);
+  const conv = (f) => f.map((b) => [round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
   const f = fitBox(c.min, [c.max[0], top, c.max[2]], 0, { res: 0.1, recess: 0.15 });
-  if (!f) continue;
-  const res = f.map((b) => [round(b.lo[0]), round(Math.max(0, b.lo[1])), round(b.lo[2]), round(b.hi[0]), round(b.hi[1]), round(b.hi[2])]);
-  if (res.length === 1 && res[0].every((v, k) => Math.abs(v - [c.min[0], c.min[1], c.min[2], c.max[0], top, c.max[2]][k]) < 0.01)) continue;
-  if (c.max[1] > top) res.push([c.min[0], top, c.min[2], c.max[0], c.max[1], c.max[2]]);
+  const res = f ? conv(f) : [];
+  // Phần trên 10 m (tầng trên lùi vào, mái dốc, tum): cũng đúc theo hình thật (thô hơn) thay vì một khối đặc phủ
+  // cả mặt bằng nhà → bắn lên tầng trên / qua mép mái không còn trúng khoảng không
+  if (c.max[1] > top) { const u = fitBox([c.min[0], top, c.min[2]], c.max, 0, { res: 0.15, recess: 0.2 }); if (u) res.push(...conv(u)); }
+  if (!res.length) continue;
+  if (res.length === 1 && res[0].every((v, k) => Math.abs(v - [...c.min, ...c.max][k]) < 0.01)) continue;
   shotIn++; shotOut += res.length;
   c.shotParts = res;
 }

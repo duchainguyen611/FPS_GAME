@@ -6,7 +6,7 @@ import { buildMapData, type MapId } from '../src/world/mapData';
 function bruteRay(boxes: AABB[], o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, maxT: number) {
   let best = maxT, hit: AABB | null = null;
   if (d.y < -1e-6) { const t = -o.y / d.y; if (t >= 0 && t < best) best = t; }
-  for (const b of boxes) { if (b.noShot) continue; const t = rayAABB(o, d, b, best); if (t >= 0 && t < best) { best = t; hit = b; } }
+  for (const b of boxes) { if (b.noShot || b.kind === 'boundary') continue; const t = rayAABB(o, d, b, best); if (t >= 0 && t < best) { best = t; hit = b; } }
   return { t: best, hit };
 }
 
@@ -28,7 +28,7 @@ describe('lưới chia ô cho tia (đạn, tầm nhìn)', () => {
         const got = raycastWorld(map.boxes, o, d, maxT);
         expect(got ? got.t : maxT).toBeCloseTo(want.t, 6);
         const p = { x: o.x + d.x * maxT, y: o.y + d.y * maxT, z: o.z + d.z * maxT };
-        const losWant = !map.boxes.some((b) => !b.noShot && rayAABB(o, d, b, maxT) >= 0);
+        const losWant = !map.boxes.some((b) => !b.noShot && b.kind !== 'boundary' && rayAABB(o, d, b, maxT) >= 0);
         expect(lineOfSight(map.boxes, o, p)).toBe(losWant);
         // Đạn không xuyên (sức xuyên 0) dừng đúng chỗ tia chạm đầu tiên
         expect(traceBullet(map.boxes, o, d, maxT, 0).stopT).toBeCloseTo(want.t, 6);

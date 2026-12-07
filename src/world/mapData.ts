@@ -180,7 +180,7 @@ function readColliders(j: MapJson) {
     else if (c.shotParts?.length) {
       // Nhà có hốc lõm (lô gia, hiên, cửa hàng thụt vào): hộp gốc chặn người đi, đạn dùng hộp đã khoét
       boxes.push({ ...shape, noShot: true });
-      for (const p of c.shotParts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind });
+      for (const p of c.shotParts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind, shotOnly: true });
     }
     else boxes.push(shape);
     // Mặt nước: chỉ chặn lội / nhảy xuống hồ, đạn và tầm nhìn bay qua mặt hồ (không thành tường ẩn cao 1,4 m)
