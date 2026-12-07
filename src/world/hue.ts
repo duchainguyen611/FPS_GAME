@@ -244,3 +244,132 @@ export function buildHueLanterns(map: MapData): THREE.Object3D {
   if (wire.length) group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wire), new THREE.LineBasicMaterial({ color: 0x1a1410 })));
   return group;
 }
+
+// ───────────────────────────── đài phun nước giữa công viên ─────────────────────────────
+// Hình bồn và trụ có sẵn trong .glb: bồn tâm (0, 0), mặt nước cao ~0,65 m, bán kính ~1,95 m; trụ giữa bán kính
+// 0,35 m, đỉnh cao 1,8 m. Ở đây chỉ thêm phần nước động, tính hoàn toàn trong shader theo thời gian (không cần
+// vòng lặp của game): tia nước phun từ đỉnh trụ tỏa ra bốn phía rơi xuống bồn, cột nước nhỏ vọt thẳng lên giữa,
+// bọt bắn lên chỗ nước rơi, gợn sóng và bọt trắng trên mặt bồn. Không có hộp va chạm: đạn, người đi xuyên qua.
+const FOUNTAIN = { x: 0, z: 0, top: 1.8, colR: 0.35, water: 0.655, basinR: 1.9 };
+
+const DROP_VS = `
+uniform float uTime, uViewH;
+attribute vec4 aSeed;          // x: góc, y: lệch pha, z: tốc độ ngang (0..1), w: loại (0 tia, 1 cột giữa, 2 bọt)
+varying float vAlpha;
+const float G = 9.8;
+void main() {
+  float ang = aSeed.x, kind = aSeed.w;
+  vec3 p; float life;
+  if (kind < 0.5) {
+    // Tia tỏa: bắn từ mép đỉnh trụ, hơi chếch lên, rơi xuống mặt bồn
+    float vh = mix(1.25, 1.7, aSeed.z), vy = mix(1.7, 2.2, aSeed.z);
+    float h0 = ${FOUNTAIN.top.toFixed(2)} + 0.06, drop = h0 - ${FOUNTAIN.water.toFixed(3)};
+    float tl = (vy + sqrt(vy * vy + 2.0 * G * drop)) / G;
+    float t = fract(uTime / tl + aSeed.y) * tl;
+    float r = ${FOUNTAIN.colR.toFixed(2)} * 0.7 + vh * t;
+    p = vec3(cos(ang) * r, h0 + vy * t - 0.5 * G * t * t, sin(ang) * r);
+    life = t / tl;
+    vAlpha = 0.75 * smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.92, 1.0, life));
+  } else if (kind < 1.5) {
+    // Cột nước giữa: vọt thẳng lên ~0,9 m rồi rơi lại đỉnh trụ
+    float vy = mix(3.6, 4.3, aSeed.z), tl = 2.0 * vy / G;
+    float t = fract(uTime / tl + aSeed.y) * tl;
+    float rr = 0.03 + 0.11 * t / tl;
+    p = vec3(cos(ang) * rr, ${FOUNTAIN.top.toFixed(2)} + 0.05 + vy * t - 0.5 * G * t * t, sin(ang) * rr);
+    life = t / tl;
+    vAlpha = 0.65 * (1.0 - smoothstep(0.85, 1.0, life));
+  } else {
+    // Bọt bắn lên chỗ tia nước rơi xuống
+    float tl = 0.32, t = fract(uTime / tl + aSeed.y) * tl;
+    float r = mix(1.33, 1.78, aSeed.z) + 0.25 * t;
+    p = vec3(cos(ang) * r, ${FOUNTAIN.water.toFixed(3)} + 1.6 * t - 0.5 * G * t * t, sin(ang) * r);
+    life = t / tl;
+    vAlpha = 0.55 * (1.0 - life);
+  }
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float size = kind > 1.5 ? 0.035 : kind > 0.5 ? 0.055 : 0.06;
+  gl_PointSize = clamp(size * projectionMatrix[1][1] * uViewH * 0.5 / -mv.z, 1.0, 28.0);
+}`;
+const DROP_FS = `
+varying float vAlpha;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float d = dot(q, q);
+  if (d > 1.0) discard;
+  gl_FragColor = vec4(mix(vec3(0.93, 0.98, 1.0), vec3(0.62, 0.8, 0.9), d), vAlpha * (1.0 - d * 0.6));
+}`;
+const RIPPLE_VS = `
+varying vec2 vP;
+void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const RIPPLE_FS = `
+uniform float uTime;
+varying vec2 vP;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float r = length(vP), a = atan(vP.y, vP.x);
+  // Vòng bọt chỗ tia nước rơi, chập chờn theo góc và thời gian
+  float band = smoothstep(0.28, 0.0, abs(r - 1.55));
+  float foam = band * smoothstep(0.35, 0.8, n(vec2(a * 9.0, r * 6.0 - uTime * 3.0)) * 0.7 + n(vec2(a * 23.0 + uTime * 2.0, r * 14.0)) * 0.5);
+  // Gợn sóng lan ra từ vòng nước rơi (cả vào trong lẫn ra ngoài) và quanh chân trụ
+  float w1 = sin((abs(r - 1.55) - uTime * 0.45) * 38.0 + n(vec2(a * 5.0, uTime)) * 3.0);
+  float w2 = sin((r - uTime * 0.3) * 30.0);
+  float rip = smoothstep(0.75, 1.0, w1) * 0.35 * (1.0 - smoothstep(0.0, 0.9, abs(r - 1.55)))
+            + smoothstep(0.8, 1.0, w2) * 0.25 * (1.0 - smoothstep(0.35, 0.9, r));
+  float edge = 1.0 - smoothstep(${(FOUNTAIN.basinR - 0.08).toFixed(2)}, ${FOUNTAIN.basinR.toFixed(2)}, r);
+  float alpha = clamp(foam * 0.8 + rip, 0.0, 0.85) * edge * step(${FOUNTAIN.colR.toFixed(2)}, r);
+  gl_FragColor = vec4(vec3(0.9, 0.97, 1.0), alpha);
+}`;
+
+/** Đài phun nước động giữa công viên Huế. */
+export function buildHueFountain(): THREE.Object3D {
+  const g = new THREE.Group();
+  g.name = 'hue_fountain';
+  g.position.set(FOUNTAIN.x, 0, FOUNTAIN.z);
+  const time = { value: 0 }, viewH = { value: 720 };
+  const _v = new THREE.Vector2();
+  const tick = (r: THREE.WebGLRenderer) => { time.value = performance.now() / 1000; viewH.value = r.getDrawingBufferSize(_v).y; };
+
+  // Giọt nước
+  const JETS = 16, PER_JET = 110, CENTER = 220, SPLASH = 320;
+  const seeds: number[] = [];
+  let s = 7;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let j = 0; j < JETS; j++) for (let i = 0; i < PER_JET; i++) {
+    const v = rnd();
+    seeds.push((j / JETS) * Math.PI * 2 + (rnd() - 0.5) * 0.06, i / PER_JET + rnd() * 0.02, v, 0);
+  }
+  for (let i = 0; i < CENTER; i++) seeds.push(rnd() * Math.PI * 2, rnd(), rnd(), 1);
+  for (let i = 0; i < SPLASH; i++) {
+    const j = Math.floor(rnd() * JETS);
+    seeds.push((j / JETS) * Math.PI * 2 + (rnd() - 0.5) * 0.25, rnd(), rnd(), 2);
+  }
+  const n = seeds.length / 4;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(seeds), 4));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 2.6);
+  const drops = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uViewH: viewH }, vertexShader: DROP_VS, fragmentShader: DROP_FS,
+    transparent: true, depthWrite: false,
+  }));
+  drops.renderOrder = 2;
+  drops.onBeforeRender = (r) => tick(r);
+  g.add(drops);
+
+  // Gợn sóng, bọt trên mặt bồn
+  // Đĩa nằm trong mặt x–y rồi xoay nằm ngang: shader đọc tọa độ mặt bằng qua position.xy
+  const flat = new THREE.CircleGeometry(FOUNTAIN.basinR, 48);
+  const ripple = new THREE.Mesh(flat, new THREE.ShaderMaterial({
+    uniforms: { uTime: time }, vertexShader: RIPPLE_VS, fragmentShader: RIPPLE_FS,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = FOUNTAIN.water + 0.004;
+  ripple.renderOrder = 1;
+  ripple.onBeforeRender = (r) => tick(r);
+  g.add(ripple);
+  return g;
+}
