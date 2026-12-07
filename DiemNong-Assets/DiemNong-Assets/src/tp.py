@@ -133,7 +133,12 @@ def build_mesh(st, R):
     part('Hips', (0, 0.05, 0.106), (0.05, 0.035, 0.008), hexc('#9c8a4a'), mat='metal')
     for side, sx in (('L', 1), ('R', -1)):
         part(f'UpperLeg_{side}', (0, -0.21, 0), (0.155, 0.44, 0.165), st['pants'])
+        part(f'UpperLeg_{side}', (0, 0.0, 0), (0.12, 0.1, 0.15), st['pants'])              # top of thigh tucked into the hips
         part(f'LowerLeg_{side}', (0, -0.18, 0), (0.125, 0.38, 0.135), st['pants'])
+        # knee: octagonal block on the joint so a bent knee has no wedge gap
+        # (sized to stay inside the shin when the leg is straight)
+        for deg, a in ((0, 0.13), (45, 0.095)):
+            part(f'LowerLeg_{side}', (0, 0, 0), (0.13, a, a), st['pants'], M=mat4((0, 0, 0), quat_axis([1, 0, 0], deg)))
         part(f'LowerLeg_{side}', (0, -0.36, 0), (0.135, 0.13, 0.15), st['boots'], mat='gear')
         if st.get('kneepad'): part(f'LowerLeg_{side}', (0, -0.04, 0.07), (0.11, 0.1, 0.035), hexc('#1d2026'), mat='gear')
         part(f'Foot_{side}', (0, -0.035, 0.045), (0.125, 0.07, 0.26), st['boots'], mat='gear')
@@ -142,7 +147,10 @@ def build_mesh(st, R):
         part('Hips', (-0.17, -0.06, 0.02), (0.05, 0.13, 0.08), dark, mat='gear')            # holster
         part('Hips', (0.16, 0.0, 0.05), (0.04, 0.08, 0.04), dark, mat='gear')               # radio pouch
     # torso
-    part('Spine', (0, 0.1, 0), (0.3, 0.2, 0.19), st['shirt'])
+    # waist: belly reaches down onto the belt and up into the chest; a filler on the hips (hidden when standing)
+    # closes the gap when the torso leans forward / twists while running or crouching
+    part('Spine', (0, 0.0925, 0), (0.3, 0.255, 0.19), st['shirt'])
+    part('Hips', (0, 0.1, 0), (0.29, 0.13, 0.18), st['shirt'])
     part('Chest', (0, 0.1, 0), (0.37, 0.26, 0.21), st['shirt'])
     if st.get('tank'):
         for sx in (1, -1): part('Chest', (sx*0.17, 0.18, 0), (0.1, 0.1, 0.16), skin, mat='skin')

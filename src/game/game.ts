@@ -49,6 +49,8 @@ export interface Settings {
   chSize: 'small' | 'normal' | 'large';
   hitFx: 'on' | 'off';
   showFps: 'on' | 'off';
+  /** Giới hạn khung hình/giây ('off' = không giới hạn: trình duyệt vẫn khóa theo tần số quét màn hình, launcher thì không). */
+  fpsCap: '60' | '120' | '180' | 'off';
   voice: 'on' | 'off';
   ambient: 'on' | 'off';
   /** Bắn trúng đồng đội (nửa sát thương, hạ đồng đội bị phạt tiền). */
@@ -70,7 +72,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   side: 'random', difficulty: 'normal', sensitivity: 1.8, volume: 0.7, quality: 'medium',
-  fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', voice: 'on', ambient: 'on', ff: 'off',
+  fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', fpsCap: 'off', voice: 'on', ambient: 'on', ff: 'off',
   chThick: '2', chGap: 'normal', chDot: 'on', chStyle: 'cross', chOutline: 'on', chDynamic: 'on',
   vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on', map: 'pho_cho',
 };
@@ -207,6 +209,8 @@ export class Game implements BotWorld {
   private fpsFrames = 0;
   private fpsWorst = 0;
   private fpsLast = 0;
+  /** Mốc thời gian được vẽ khung kế tiếp khi có giới hạn FPS. */
+  private nextFrameAt = 0;
   private fireAcc = new Map<number, number>();
   /** Tiền đặt lại cho vòng tới (đổi phe hết hiệp một / vào hiệp phụ), null = không đặt lại. */
   private resetEconomy: number | null = null;
@@ -1011,6 +1015,14 @@ export class Game implements BotWorld {
 
   private frame(now: number) {
     requestAnimationFrame((t) => this.frame(t));
+    // Giới hạn FPS: bỏ qua lần gọi đến sớm. Ở menu / tạm dừng luôn tối đa 60 cho đỡ nóng máy.
+    const cap = this.running && !this.paused && this.settings.fpsCap !== 'off' ? Number(this.settings.fpsCap)
+      : this.running && !this.paused ? 0 : 60;
+    if (cap > 0) {
+      const iv = 1000 / cap;
+      if (now < this.nextFrameAt - 2) return; // chừa 2 ms vì nhịp gọi lệch nhẹ
+      this.nextFrameAt = now - this.nextFrameAt > iv ? now + iv : this.nextFrameAt + iv;
+    }
     const rawDt = (now - this.lastFrame) / 1000 || 0;
     const dt = Math.min(0.1, rawDt);
     this.lastFrame = now;

@@ -28,6 +28,9 @@ app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Bỏ khóa FPS theo tần số quét màn hình (vsync) để chọn được 120 / 180 / không giới hạn; game tự hãm theo cài đặt.
+app.commandLine.appendSwitch('disable-frame-rate-limit');
+app.commandLine.appendSwitch('disable-gpu-vsync');
 
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();
