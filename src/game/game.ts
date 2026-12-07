@@ -1019,36 +1019,20 @@ export class Game implements BotWorld {
     return this.settings.fpsCap === 'off' ? 0 : Number(this.settings.fpsCap);
   }
 
-  /** Kênh tin nhắn để gọi khung kế tiếp ngay (setTimeout lồng nhau bị trình duyệt hãm tối thiểu 4 ms). */
-  private loopPort: MessagePort | null = null;
-
   /**
-   * Hẹn khung kế tiếp. requestAnimationFrame bị trình duyệt khóa theo tần số quét màn hình (màn 60Hz → tối đa 60 FPS),
-   * nên khi chọn trên 60 thì game tự hẹn giờ: chờ bằng setTimeout, còn vài ms cuối thì gọi qua MessageChannel cho đúng nhịp.
-   * Tab bị ẩn → quay về requestAnimationFrame (trình duyệt tự dừng, đỡ tốn pin).
+   * Luôn vẽ theo requestAnimationFrame. Trên trình duyệt nó chạy đúng tần số quét màn hình (60/144Hz…);
+   * vẽ nhanh hơn mức đó bằng setTimeout/MessageChannel thì khung thừa không bao giờ hiện lên, còn khung được hiện
+   * lại cách nhau không đều → giật hơn cả 60 FPS. Launcher tắt vsync nên rAF ở đó không bị khóa, giới hạn 120/180 vẫn có tác dụng.
    */
-  private scheduleFrame(cap: number) {
-    if ((cap > 0 && cap <= 60) || document.hidden) { requestAnimationFrame((t) => this.frame(t)); return; }
-    if (!this.loopPort) {
-      const ch = new MessageChannel();
-      ch.port1.onmessage = () => this.frame(performance.now());
-      this.loopPort = ch.port2;
-    }
-    const wait = cap > 0 ? this.nextFrameAt - performance.now() : 0;
-    if (wait > 6) setTimeout(() => this.frame(performance.now()), wait - 4);
-    else this.loopPort.postMessage(0);
-  }
-
   private frame(now: number) {
-    // Giới hạn FPS: lần gọi đến sớm thì bỏ qua và hẹn lại
+    requestAnimationFrame((t) => this.frame(t));
+    // Giới hạn FPS: bỏ qua lần gọi đến sớm (chừa 2 ms vì nhịp gọi lệch nhẹ)
     const cap = this.frameCap();
     if (cap > 0) {
       const iv = 1000 / cap;
-      // rAF: chừa 2 ms vì nhịp gọi lệch nhẹ; tự hẹn giờ thì gọi được sát mốc
-      if (now < this.nextFrameAt - (cap <= 60 ? 2 : 0.2)) { this.scheduleFrame(cap); return; }
+      if (now < this.nextFrameAt - 2) return;
       this.nextFrameAt = now - this.nextFrameAt > iv ? now + iv : this.nextFrameAt + iv;
     }
-    this.scheduleFrame(cap);
     const rawDt = (now - this.lastFrame) / 1000 || 0;
     const dt = Math.min(0.1, rawDt);
     this.lastFrame = now;
