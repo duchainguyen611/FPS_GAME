@@ -1,5 +1,5 @@
 // Chụp ảnh đồ họa ở các vị trí cố định + đo thời gian vẽ mỗi khung, để so trước / sau khi nâng cấp đồ họa.
-// Chạy: node scripts/gfx-shots.mjs <nhãn> [--map=pho_cho] [--q=medium,high,ultra] [--surf=off]
+// Chạy: node scripts/gfx-shots.mjs <nhãn> [--map=pho_cho] [--q=medium,high,ultra] [--surf=off] [--only=hue_]
 // Ra: production/qa/evidence/gfx/<nhãn>/<map>_<mức>_<vị trí>.png và bảng thời gian vẽ (in ra + timing.json).
 //
 // Vị trí lấy từ dữ liệu bản đồ (khu xuất phát, tâm khu bom) nên chạy lại luôn ra đúng chỗ cũ. Ảnh chụp trong
@@ -11,6 +11,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 const label = process.argv[2] ?? 'truoc';
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);   // chỉ chụp chỗ có tên bắt đầu bằng
 const map = process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'pho_cho';
 const qualities = (process.argv.find((a) => a.startsWith('--q='))?.slice(4) ?? 'medium,high,ultra').split(',');
 // --surf=off: tắt ảnh bề mặt (bước 2) để đo chênh lệch trong cùng một lần chạy
@@ -59,18 +60,48 @@ try {
       for (const s of m.sites) out.push({ name: 'khu_' + s, at: P(m.siteCenters[s]), look: P(m.spawns.attack[0]) });
       // Huế: đài phun nước giữa công viên (mặt nước, bước 3)
       if (m.id === 'pho_cho') out.push({ name: 'dai_phun', at: { x: 3.2, y: 0, z: 3.2 }, look: { x: 0, y: 0, z: 0 } });
+      // Huế (world/hue/layout.ts): back 0 = đứng đúng chỗ (trong hầm / trên hiên không lùi được)
+      if (m.id === 'pho_cho') out.push(
+        { name: 'hue_san_dien', at: { x: -36, y: 2, z: -26 }, look: { x: -50, y: 2, z: -48 }, back: 0 },
+        { name: 'hue_doc_hao', at: { x: -52, y: 0, z: 4 }, look: { x: -52, y: 2, z: -24 }, back: 0 },
+        { name: 'hue_duong_hao', at: { x: -50, y: 0, z: 44 }, look: { x: -50, y: 0, z: 0 }, back: 0 },
+        { name: 'hue_ham_thanh', at: { x: -43, y: 0, z: -5 }, look: { x: -43, y: 2, z: -22 }, back: 0 },
+        { name: 'hue_hien_cao', at: { x: -27, y: 2, z: 2 }, look: { x: -40, y: 2, z: 2 }, back: 0 },
+        { name: 'hue_hien_doc', at: { x: -38, y: 2, z: 1 }, look: { x: -38, y: 2, z: -18 }, back: 0 },
+        { name: 'hue_hien_dau', at: { x: -38, y: 2, z: -18 }, look: { x: -28, y: 2, z: -18 }, back: 0 },
+        { name: 'hue_binh_phong', at: { x: 0, y: 0, z: 30 }, look: { x: 0, y: 0, z: 8 }, back: 0 },
+        { name: 'hue_ho_sen', at: { x: 0, y: 0, z: 3 }, look: { x: 0, y: 1.5, z: -24 }, back: 0 },
+        { name: 'hue_cong_ngo', at: { x: 0, y: 0, z: -24 }, look: { x: 0, y: 0, z: -56 }, back: 0 },
+        { name: 'hue_ngu_dao', at: { x: 0, y: 0, z: 36 }, look: { x: 0, y: 0, z: 0 }, back: 0 },
+        { name: 'hue_cho_mai', at: { x: 34, y: 0, z: -22 }, look: { x: 50, y: 0, z: -50 }, back: 0 },
+        { name: 'hue_san_gieng', at: { x: 25, y: 0, z: -10 }, look: { x: 36, y: 0, z: -10 }, back: 0 },
+        { name: 'hue_ham_duoi', at: { x: 43, y: 0, z: 39 }, look: { x: 43, y: 0, z: 16 }, back: 0 },
+        { name: 'hue_ham_tren', at: { x: 43, y: 1.6, z: 11 }, look: { x: 43, y: 0, z: -14 }, back: 0 },
+        { name: 'hue_cua_so_ham', at: { x: 42, y: 1.6, z: -6 }, look: { x: 30, y: 1.6, z: -6 }, back: 0 },
+        { name: 'hue_dai_noi', at: { x: 0, y: 0, z: -70 }, look: { x: -30, y: 0, z: -64 }, back: 0 },
+        // Cửa hàng (world/hue/frontage.ts): phố cổ, dãy chợ đông, phố bến sông
+        { name: 'hue_pho_co', at: { x: -58, y: 0, z: 36 }, look: { x: -24, y: 1.6, z: 36 }, back: 0 },
+        { name: 'hue_day_cho', at: { x: 54, y: 0, z: -12 }, look: { x: 59, y: 1.6, z: -40 }, back: 0 },
+        { name: 'hue_pho_ben', at: { x: 22, y: 0, z: 37 }, look: { x: 44, y: 1.6, z: 37 }, back: 0 },
+      );
+      // Hà Nội: hồ có đảo + cầu giữa bản đồ (ô hồ x 32–52, z −4–16)
+      if (m.id === 'ha_noi') out.push(
+        { name: 'ho_bac', at: { x: 42, y: 0, z: -8 }, look: { x: 42, y: 0, z: 6 } },
+        { name: 'ho_tay', at: { x: 28, y: 0, z: 6 }, look: { x: 44, y: 0, z: 6 } },
+      );
       return out;
     });
     const rows = [];
-    for (const s of spots) {
+    for (const s of spots.filter((x) => !only || x.name.startsWith(only))) {
       await page.evaluate((s) => {
         const g = window.__game, p = g.player;
         // Lùi 4 m về phía sau hướng nhìn để thấy cả khung cảnh
         const dx = s.look.x - s.at.x, dz = s.look.z - s.at.z, d = Math.hypot(dx, dz) || 1;
-        p.pos.set(s.at.x - (dx / d) * 4, s.at.y, s.at.z - (dz / d) * 4);
+        const back = s.back ?? 4;
+        p.pos.set(s.at.x - (dx / d) * back, s.at.y, s.at.z - (dz / d) * back);
         p.vel?.set?.(0, 0, 0);
         p.yaw = Math.atan2(-dx, -dz);
-        p.pitch = -0.04;
+        p.pitch = Math.atan2((s.look.y ?? 0) - s.at.y, d) * 0.8 - 0.04;
         g.match.timeLeft = Math.max(g.match.timeLeft, 10);   // giữ thời gian đứng yên đầu vòng
       }, s);
       await page.waitForTimeout(400);

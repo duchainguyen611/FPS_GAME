@@ -1,3 +1,4 @@
+import { lineOfSight } from '../src/world/collision';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ATTACK_PLAYS, Learner, resetLearning, roundReward } from '../src/ai/learning';
 import { AngleChecker, TeamAngles } from '../src/ai/tactics/angleCheck';
@@ -111,8 +112,10 @@ describe('bản đồ chiến thuật và kiểm tra góc', () => {
 
   it('bot ngắm góc nguy hiểm phía trước, kiểm tra xong thì chuyển; đồng đội không ngắm trùng góc', () => {
     const team = new TeamAngles();
-    // Một góc cụ thể và một chỗ đứng nhìn thấy nó
-    const target = tm.corners.find((c) => Math.abs(c.x) < 50 && Math.abs(c.z) < 40)!;
+    // Một góc cụ thể và một chỗ đứng (đi được, cách 8 m về phía nam) nhìn thấy nó
+    const nav = new NavGrid(map.boxes);
+    const target = tm.corners.find((c) => Math.abs(c.x) < 50 && Math.abs(c.z) < 40 && nav.isFree(c.x, c.z + 8)
+      && lineOfSight(map.boxes, { x: c.x, y: 1.6, z: c.z + 8 }, { x: c.x, y: 1.2, z: c.z }))!;
     const eye = { x: target.x, y: 1.6, z: target.z + 8 };
     const ctx = (me: number, yaw: number, t: number) => ({ t, elapsed: 200, me, eye, groundY: 0, yaw, moveYaw: 0, enemySide: 'defend' as const, rearmost: false });
     const a = new AngleChecker(); a.reset(0);

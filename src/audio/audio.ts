@@ -1,6 +1,9 @@
 import type { Vector3 } from 'three';
 import type { ShotSound } from '../game/weapons';
 
+/** Khoảng cách tối thiểu (giây) giữa hai tiếng bị trúng đòn. */
+const HURT_GAP = 0.3;
+
 /** Âm thanh 3D tổng hợp bằng Web Audio API (HRTF) — chưa cần file âm thanh. */
 export class Audio3D {
   ctx: AudioContext | null = null;
@@ -396,13 +399,23 @@ export class Audio3D {
   }
 
   /** Bước lội nước: tiếng "lõm bõm" (nước xao + bọt li ti). */
+  /**
+   * Bước lội nước: ì oạp trầm (chân rẽ nước), nước bắn xèo nhẹ, vài giọt nước rơi lại "tách tách"
+   * (giọt: nốt sin vút lên rất ngắn — dấu hiệu dễ nhận ra nhất của tiếng nước).
+   */
   wade(pos: Vector3 | null, loud: number) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const d = this.out(pos, 2.2);
-    this.noiseBurst(d, t, 0.16, 650 + Math.random() * 250, 0.9, 0.42 * loud, 'lowpass');
-    this.noiseBurst(d, t + 0.03, 0.12, 1900 + Math.random() * 600, 2.5, 0.22 * loud);
-    this.tone(d, t + 0.02, 0.07, 520 + Math.random() * 160, 300, 0.07 * loud, 'sine');
+    const d = this.out(pos, 2.6);
+    this.noiseBurst(d, t, 0.3, 420 + Math.random() * 180, 0.8, 0.75 * loud, 'lowpass');
+    this.tone(d, t, 0.18, 150 + Math.random() * 40, 75, 0.22 * loud, 'sine');
+    this.noiseBurst(d, t + 0.04, 0.2, 1500 + Math.random() * 700, 1.6, 0.38 * loud);
+    this.noiseBurst(d, t + 0.08, 0.14, 3800 + Math.random() * 900, 2.2, 0.14 * loud);
+    const drops = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < drops; i++) {
+      const at = t + 0.12 + Math.random() * 0.3, f = 900 + Math.random() * 900;
+      this.tone(d, at, 0.05, f, f * 1.9, 0.1 * loud, 'sine');
+    }
   }
 
   /** Nhảy / rơi xuống nước: tiếng "tõm" + nước bắn. */
@@ -438,11 +451,18 @@ export class Audio3D {
     else this.noiseBurst(this.master, t, 0.06, 1200, 2, 0.4);
   }
 
+  /**
+   * Tiếng bị trúng đòn. Lửa gây sát thương từng điểm (~40 lần/giây): phát mỗi lần thì hàng chục tiếng răng cưa
+   * chồng lên nhau thành tiếng rè, nên cách nhau ít nhất HURT_GAP giây.
+   */
   hurt() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    if (t - this.lastHurt < HURT_GAP) return;
+    this.lastHurt = t;
     this.tone(this.master, t, 0.15, 200, 90, 0.5, 'sawtooth');
   }
+  private lastHurt = -1;
 
   reload(pos: Vector3 | null) {
     if (!this.ctx) return;

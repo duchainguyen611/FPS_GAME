@@ -46,6 +46,7 @@ export function loadMapModel(id: MapId, onProgress?: (frac: number) => void): Pr
   let p = mapLoads.get(id);
   if (!p) {
     const file = MAPS.find((m) => m.id === id)!.file;
+    if (!file) return Promise.resolve();   // bản đồ dựng bằng code
     p = new GLTFLoader().loadAsync(new URL('../assets/', location.href).href + 'map/' + file,
       (e) => { if (e.total) onProgress?.(e.loaded / e.total); })
       .then((g) => { prep(g.scene); maps.set(id, g); })

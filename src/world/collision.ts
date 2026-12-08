@@ -104,6 +104,12 @@ export function floorAt(x: number, z: number): number {
   for (const p of pits) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p.y;
   return 0;
 }
+/**
+ * Lội nước (hồ Hà Nội): speedMul — tốc độ tối đa nhân hệ số này; stepInterval — giây giữa hai bước chân
+ * (trên cạn 0,36: lội thì bước nặng, thưa hơn).
+ */
+export const WADE = { speedMul: 0.6, stepInterval: 0.48 };
+
 /** Đang lội nước (chân dưới mặt đất thường, trong vùng hồ). */
 export function inWater(x: number, y: number, z: number): boolean {
   return y < -0.15 && floorAt(x, z) < -0.1;

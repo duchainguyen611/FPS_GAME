@@ -88,17 +88,19 @@ function save(map: MapId) {
   }, 500));
 }
 
-/** Xoá toàn bộ kinh nghiệm bot đã học (mọi bản đồ). */
+/** Xoá toàn bộ kinh nghiệm bot đã học (mọi bản đồ): lối chơi, từng quyết định, hồ sơ đối thủ. */
 export function resetLearning() {
   for (const m of ['pho_cho', 'ha_noi', 'sai_gon'] as MapId[]) {
     stores.set(m, empty());
-    try { localStorage.removeItem(keyOf(m)); } catch { /* bỏ qua */ }
+    try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); } catch { /* bỏ qua */ }
   }
+  // Học từng quyết định (ai/decisions.ts)
+  try { localStorage.removeItem('diemNong.botDecisions.v1'); } catch { /* bỏ qua */ }
 }
 
 
 /** Lấy mẫu gần đúng từ phân phối Beta(a, b) (đủ dùng để chọn lối chơi). */
-function sampleBeta(a: number, b: number) {
+export function sampleBeta(a: number, b: number) {
   const m = a / (a + b);
   const sd = Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1)));
   return m + gauss() * sd;

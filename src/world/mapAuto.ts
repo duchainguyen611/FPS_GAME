@@ -248,6 +248,8 @@ function deriveTactics(map: MapData, nav: NavGrid) {
   }
 
   // ── Giữ giữa: phía Phòng thủ của khu giữa, nhìn được tâm khu giữa ──
+  // (bản đồ đã ghi sẵn chỗ giữ giữa — vd. Huế: sau bia đá — thì giữ nguyên)
+  if (map.holds.mid.length) return;
   const mid = map.zones.find((z) => z.id === 'mid')!;
   const mc: Pt = { x: (mid.minX + mid.maxX) / 2, z: (mid.minZ + mid.maxZ) / 2, y: 0 };
   mc.y = nav.heightsAt(mc.x, mc.z)[0] ?? 0;

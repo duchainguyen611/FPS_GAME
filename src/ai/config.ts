@@ -66,19 +66,35 @@ export const MEMORY = {
   calloutRepeat: 5,
 };
 
+/**
+ * Độ liều của bot (người chơi muốn bot không nhát):
+ * - aggressionMin: tính cách liều lĩnh ngẫu nhiên trong [aggressionMin, 1] thay vì [0, 1].
+ * - attackSave: phe Tấn công có rút về giữ súng trước khi đặt bom không (tắt: luôn cố vào đặt bom).
+ * - clutchRush: phe Tấn công chỉ còn 1 người sống (chưa đặt bom) thì vào khu đặt bom ngay, không chờ.
+ * - attackCommitTime: phe Tấn công còn dưới chừng này giây (chưa đặt bom) thì không rút lui nữa.
+ * - maxWait: chờ tập kết tối đa (giây) theo lối đánh trước khi ập vào khu.
+ */
+export const COURAGE = {
+  aggressionMin: 0.4,
+  attackSave: false,
+  clutchRush: true,
+  attackCommitTime: 45,
+  maxWait: { fast: 22, default: 40, slow: 55 } as Record<string, number>,
+};
+
 /** Rút lui & lượng sức (§7.1). */
 export const RETREAT = {
   allyRadius: 15,
   enemyRadius: 26,
-  ratio: 0.6,
-  lowHp: 35,
+  ratio: 0.45,
+  lowHp: 22,
   weaponFactor: { sniper: 1.4, rifle: 1, smg: 0.8, shotgun: 0.85, pistol: 0.6, knife: 0.3, grenade: 0.3, bomb: 0.3 } as Record<string, number>,
   armorFactor: 1.15,
   /** Giữ súng khi P(thắng) dưới ngưỡng và súng đắt hơn ngưỡng. */
-  savePWin: 0.15,
+  savePWin: 0.06,
   saveMinPrice: 2700,
   /** Mỗi bot rút tối đa bao nhiêu lần trong một vòng. */
-  maxPerRound: 3,
+  maxPerRound: 2,
 };
 
 /** Kiểm tra góc (§7.2). */
@@ -135,6 +151,58 @@ export const BANDIT = {
   lossStreak: 2,
 };
 
+/**
+ * Học từng quyết định (ai/decisions.ts): mỗi lựa chọn chấm điểm theo những gì xảy ra trong `window` giây sau đó
+ * (hạ được địch = 1, bị hạ = 0, không có gì = `neutral` của lựa chọn đó).
+ * - ruleN: số "vòng ảo" nghiêng về lựa chọn mà luật sẵn có khuyên (ruleShare thắng) — chưa có dữ liệu thì bot
+ *   vẫn chơi gần như cũ, chỉ thử lựa chọn kia khoảng 1/5 số lần.
+ * - coarseWeight: kinh nghiệm của tình huống thô (chỉ phe + thế quân) góp vào tình huống chi tiết.
+ * - decay: kinh nghiệm cũ phai dần mỗi lần ghi (theo kịp khi người chơi đổi cách chơi).
+ * - cooldown: một bot không hỏi lại cùng loại quyết định trong chừng này giây.
+ */
+export const DECISION_LEARN = {
+  window: 6,
+  ruleN: 8,
+  ruleShare: 0.6,
+  coarseWeight: 0.5,
+  decay: 0.998,
+  cooldown: 3,
+  neutral: { push: 0.45, hold: 0.55, fight: 0.45, retreat: 0.55, go: 0.45, stay: 0.55 } as Record<string, number>,
+};
+
+/**
+ * Hồ sơ đối thủ (ai/opponents.ts): chỗ từng đối thủ hay đứng bắn hạ người, khu hay đánh.
+ * Người chơi thật được nhớ qua các trận (lưu máy, theo bản đồ); bot đối thủ chỉ nhớ trong trận.
+ * - spotsMax: giữ bao nhiêu chỗ bắn gần nhất mỗi phe; clusterR: các chỗ cách nhau dưới chừng này (m) là một chỗ quen.
+ * - minLean / minLeanRounds: tỉ lệ đánh một khu và số vòng tối thiểu để coi là thói quen.
+ * - siteR: thấy đối thủ (phe Công) trong bán kính này quanh tâm khu (m) thì tính là đánh khu đó.
+ * - warnChance: xác suất đầu vòng bot nhắc đồng đội về chỗ quen của đối thủ.
+ */
+export const OPPONENTS = {
+  spotsMax: 30,
+  clusterR: 4,
+  minLean: 0.6,
+  minLeanRounds: 3,
+  siteR: 22,
+  warnChance: 0.35,
+  stackBonus: 0.12,
+};
+
+/**
+ * Phòng thủ canh bom rơi (phe Công mất người cầm bom, bom nằm dưới đất): một bot Thủ đứng cách bom `dist` m,
+ * nhìn vào bom, không cho địch nhặt (giữ tới hết giờ là thắng vòng).
+ * - Đội Thủ biết chỗ bom khi tự tay hạ người cầm bom, hoặc có người đứng trong `knowRadius` m quanh bom.
+ * - guards: số bot canh; guardsAhead: khi đội đang hơn ≥ 2 người.
+ */
+/**
+ * Chiếm lại khu sau khi bom đặt (Phòng thủ): điểm tập trung cách bom `stageDist` m trên đường tới bom.
+ * Có lối thứ hai (đường tránh vùng `avoidR` quanh đoạn cuối lối thứ nhất, cách điểm tập trung đầu ≥ `minApart` m,
+ * dài không quá `maxLenRatio` lần + `maxLenExtra` m) và đủ `minGroup` người thì chia hai nhánh, vào cùng lúc.
+ */
+export const RETAKE = { stageDist: 14, avoidR: 6, avoidFrom: 4, avoidTo: 24, minApart: 10, maxLenRatio: 1.5, maxLenExtra: 12, minGroup: 3 };
+
+export const BOMB_GUARD = { dist: 7, knowRadius: 30, guards: 1, guardsAhead: 2 };
+
 /** Tần số các lớp (Hz) (§2). */
 /** Người mang bom (phe Tấn công). */
 export const CARRIER = {
@@ -143,7 +211,7 @@ export const CARRIER = {
   /** Như trên khi đội đang hơn người. */
   quietAhead: 0.35,
   /** Hệ số tăng độ dễ rút lui của người mang bom (giữ bom sống quan trọng hơn đọ súng). */
-  retreatBias: 1.6,
+  retreatBias: 1.2,
   /** Người mang bom đứng lùi sau điểm tập kết bao nhiêu mét. */
   stagingBack: 6,
   /** Đọ súng xa hơn tầm này (m) mà không có đồng đội trong escortRange thì người mang bom tránh mặt. */

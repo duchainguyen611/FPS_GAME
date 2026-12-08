@@ -16,6 +16,7 @@ const CASES: [string, string][] = [
   ['Leaving A, rotating B!', 'Bỏ A, rotate B!'],
   ['Hải down, Alley! Trade!', 'Hải chết ở Hẻm! Trade đi!'],
   ["Bomb's down A! Group up for the retake!", 'Bom cắm ở A rồi! Gom lại retake!'],
+  ['Split the retake, two sides!', 'Chia hai hướng retake!'],
   ['Too many (3)! Smoking, falling back, need help!', 'Đông quá (3 địch)! Smoke, lùi lại, cần hỗ trợ!'],
   ['Enemy spotted, Park!', 'Địch ở Công viên!'],
   ['Go B site, with me!', 'Đi site B, theo tôi!'],

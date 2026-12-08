@@ -81,6 +81,12 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 .ping em { font-style: normal; color: #ddd; font-size: 11px; }
 .ping.enemy i { background: rgba(255,60,50,0.9); box-shadow: 0 0 10px rgba(255,60,50,0.95); }
 .ping.enemy span { color: #ff6a5a; }
+.ping.help i { background: rgba(90,180,255,0.9); box-shadow: 0 0 10px rgba(90,180,255,0.95); }
+.ping.help span { color: #8cc8ff; }
+.ping.clear i { background: rgba(107,220,122,0.9); box-shadow: 0 0 10px rgba(107,220,122,0.95); }
+.ping.clear span { color: #8ee89a; }
+.ping.plant i { background: rgba(255,154,60,0.9); box-shadow: 0 0 10px rgba(255,154,60,0.95); }
+.ping.plant span { color: #ffb070; }
 .ping.edge span { display: none; }
 @keyframes pingPop { from { transform: rotate(45deg) scale(2.4); opacity: 0; } to { transform: rotate(45deg) scale(1); opacity: 1; } }
 @keyframes rdIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
@@ -267,6 +273,8 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 #scoreboard .sb-gear { line-height: 0; }
 #scoreboard .sb-gear > * { display: inline-block; vertical-align: middle; line-height: normal; }
 #scoreboard .sb-gun { width: 74px; text-align: center; }
+/* Tiêu đề cột Vũ khí: cùng bề ngang ô súng để chữ nằm giữa ngay trên hình súng */
+#scoreboard .sb-gun-th { display: inline-block; width: 74px; text-align: center; font-weight: inherit; }
 #scoreboard .sb-w { height: 24px; max-width: 74px; object-fit: contain; }
 #scoreboard .sb-armor { width: 30px; margin-left: 6px; }
 #scoreboard .sb-ico svg { height: 22px; width: 30px; display: block; }

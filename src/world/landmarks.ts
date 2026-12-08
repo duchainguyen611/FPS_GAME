@@ -609,23 +609,23 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; keepout: Keepo
     at(52, 125, 2.0, benThanh, 55);                      // Chợ Bến Thành (nam)
     at(122, 92, 1.7, ubnd, 55);                          // UBND Thành phố (đông nam)
   } else if (mapId === 'pho_cho') {
-    // Huế: sông Hương chảy ngang ngay sau dãy nhà phía bắc; bên kia sông là tường Kinh thành, Kỳ Đài (xây trên
-    // tường thành) và Ngọ Môn. Công trình phóng to, đặt gần như Hà Nội / Sài Gòn để nhìn thấy từ trong trận.
-    k.flat(-330, -112, 330, -64, 0.04, 0x5f8a86);
-    k.flat(-330, -124, 330, -112, 0.05, 0x6a8a4a);                                      // bãi cỏ bờ bắc
-    keep.push({ x: 0, z: -90, r: 30 });
+    // Huế: Kinh thành, Kỳ Đài, Ngọ Môn phía bắc (sau Đại Nội); sông Hương chảy ngang phía nam, ngay sau Bến sông.
+    // Công trình phóng to, đặt gần như Hà Nội / Sài Gòn để nhìn thấy từ trong trận.
+    k.flat(-330, 84, 330, 132, 0.04, 0x5f8a86);                                          // sông Hương
+    k.flat(-330, 132, 330, 144, 0.05, 0x6a8a4a);                                         // bãi cỏ bờ nam
+    keep.push({ x: 0, z: 108, r: 30 });
     k.place(0, -124, 1); k.box(0, 0, 0, 640, 8, 6, 0x6f6a5c, 0);                         // tường Kinh thành
     at(-75, -150, 2.4, kyDai, 45);                        // Kỳ Đài (bắc, cột cờ cao nhất)
     at(62, -195, 3.4, ngoMon, 100);                        // Ngọ Môn (đông bắc, sau tường thành)
-    at(-70, -86, 2.6, phuVanLau, 22);                     // Phu Văn Lâu (bờ sông trước Kỳ Đài)
-    at(150, -88, 3.0, truongTien, 0, 90);                 // cầu Trường Tiền vắt qua sông
-    at(-150, -86, 3.2, thienMu, 45);                      // chùa Thiên Mụ (bờ sông, phía tây bắc)
-    for (const [x, z, f] of [[20, -84, 80], [-115, -98, 100], [95, -100, 260]] as const) at(x, z, 2.0, thuyenRong, 0, f);   // thuyền rồng
-    at(-10, 178, 2.2, nguBinh, 90);                       // núi Ngự Bình (nam)
-    at(132, 118, 4.0, khaiDinh, 70, 180);                 // lăng Khải Định (đông nam, trục dài dọc bắc–nam để không lấn vào bản đồ)
-    at(-128, 22, 4.2, hienLamCac, 50);                    // Hiển Lâm Các (tây)
-    at(128, 8, 1.8, phuCam, 45);                          // nhà thờ Phủ Cam (đông)
-    at(-105, 128, 4.0, cauNgoi, 40);                     // cầu ngói Thanh Toàn (tây nam)
+    at(-70, 96, 2.6, phuVanLau, 22);                      // Phu Văn Lâu (bờ bắc sông Hương)
+    at(150, 108, 3.0, truongTien, 0, 90);                 // cầu Trường Tiền vắt qua sông
+    at(-150, 100, 3.2, thienMu, 45);                      // chùa Thiên Mụ (bờ sông, phía tây)
+    for (const [x, z, f] of [[20, 104, 80], [-115, 118, 100], [95, 120, 260]] as const) at(x, z, 2.0, thuyenRong, 0, f);   // thuyền rồng
+    at(-10, 190, 2.2, nguBinh, 90);                       // núi Ngự Bình (nam, bên kia sông)
+    at(150, 170, 4.0, khaiDinh, 70, 180);                 // lăng Khải Định (đông nam, bên kia sông)
+    at(-135, 22, 4.2, hienLamCac, 50);                    // Hiển Lâm Các (tây)
+    at(135, -20, 1.8, phuCam, 45);                        // nhà thờ Phủ Cam (đông)
+    at(-120, 165, 4.0, cauNgoi, 40);                     // cầu ngói Thanh Toàn (tây nam, bên kia sông)
   } else return null;
   const geo = mergeGeometries(k.geos)!;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));

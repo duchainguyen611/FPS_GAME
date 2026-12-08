@@ -3,6 +3,12 @@ import { moveCharacter, type AABB } from '../world/collision';
 import type { WeaponState } from './character';
 import { weaponObject } from './meshes';
 
+/**
+ * Tự nhặt đồ khi đi qua (mét / giây). Bom: phe Tấn công đi gần là nhặt, không cần bấm E (bấm E nhặt được tới 2 m).
+ * Súng: chỉ khi ô đó trống, bán kính hẹp để không vô tình nhặt. regrabDelay: đồ mình vừa vứt chưa tự nhặt lại ngay.
+ */
+export const AUTO_PICKUP = { bombRadius: 1.6, gunRadius: 0.9, regrabDelay: 1.5 };
+
 export interface GroundItem {
   id: number;
   w: WeaponState;

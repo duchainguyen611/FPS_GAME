@@ -61,7 +61,8 @@ const STREETS = ['ĐƯỜNG LÊ LỢI', 'KIỆT 42', 'KIỆT CHỢ', 'ĐƯỜNG 
 
 const FONT = "'Segoe UI', Arial, sans-serif";
 
-function paintAtlas(g: CanvasRenderingContext2D) {
+/** Vẽ đè biển quán, băng rôn, biển tên đường kiểu Huế lên ảnh biển hiệu gốc (2048 × 2048, chưa lật). */
+export function paintAtlas(g: CanvasRenderingContext2D) {
   const text = (s: string, x: number, y: number, size: number, color: string, maxW: number) => {
     g.font = `bold ${size}px ${FONT}`;
     g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';

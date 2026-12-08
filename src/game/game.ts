@@ -16,8 +16,12 @@ import { BuyMenu } from '../ui/buyMenu';
 import { Hud } from '../ui/hud';
 import { Chat } from '../ui/chat';
 import { enemyReply, parseCommand, roundEndChat, teamReply, type ChatScope } from '../ai/chatBot';
-import { Pings } from '../ui/pings';
-import { inWater, lineOfSight, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
+import { Pings, type PingKind } from '../ui/pings';
+import { DecisionLearner } from '../ai/decisions';
+import { OpponentBook } from '../ai/opponents';
+import { browserKV } from '../ai/store';
+import { wheelDrag, wheelPick, type MapPingKind } from '../ui/pingWheel';
+import { inWater, lineOfSight, WADE, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
 import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap } from '../world/mapAuto';
 import { buildMapMeshes } from '../world/mapBuilder';
@@ -32,7 +36,7 @@ import { computeDamage, type HitGroup } from './damage';
 import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
 import { Effects } from './effects';
 import { GRENADE_RULES, Grenades } from './grenades';
-import { GroundItems, type GroundItem } from './items';
+import { AUTO_PICKUP, GroundItems, type GroundItem } from './items';
 import { BOMB_BLAST, Match, RULES } from './match';
 import { weaponObject } from './meshes';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
@@ -166,6 +170,13 @@ export class Game implements BotWorld {
   player!: Character;
   bots: Bot[] = [];
   brains: Record<Team, TeamBrain>;
+  /** Bộ học từng quyết định của bot: dùng chung mọi trận / bản đồ, lưu máy. */
+  private decisions = new DecisionLearner(browserKV());
+  /** Hai bộ não đội, dùng chung bộ học quyết định và hồ sơ đối thủ của bản đồ đang chơi. */
+  private makeBrains(): Record<Team, TeamBrain> {
+    const book = new OpponentBook(this.map.id, browserKV());
+    return { blue: new TeamBrain('blue', this.map, this.decisions, book), orange: new TeamBrain('orange', this.map, this.decisions, book) };
+  }
   models = new Map<number, CharacterModel | GlbCharacterModel>();
   match!: Match;
   sounds: SoundEvent[] = [];
@@ -318,6 +329,12 @@ export class Game implements BotWorld {
     };
     this.buyMenu.onRequest = (id) => {
       if (!this.canPlayerBuy()) return;
+      // Chuột phải vào lựu / giáp / bộ gỡ bom vừa mua trong vòng: hoàn tác (súng thì vẫn là nhờ đồng đội mua)
+      const gear = !isWeaponBuy(id) || WEAPONS[id].kind === 'grenade';
+      if (gear && this.undoable(this.player, id)) {
+        if (this.netCmd) this.netCmd({ k: 'sell', id, u: 1 }); else this.sell(this.player, id, true);
+        return;
+      }
       if (this.netCmd) this.netCmd({ k: 'req', id }); else this.requestBuy(this.player, id);
     };
     this.buyMenu.onRebuy = () => { if (this.netCmd) this.netCmd({ k: 'rebuy' }); else this.rebuy(this.player); };
@@ -337,7 +354,7 @@ export class Game implements BotWorld {
       smokePop: (pos) => this.audio.smoke(pos),
       fireSound: (pos) => { if (pos.distanceTo(this.camera.position) < 35) this.audio.fire(pos); },
     });
-    this.brains = { blue: new TeamBrain('blue', this.map), orange: new TeamBrain('orange', this.map) };
+    this.brains = this.makeBrains();
 
     this.bombMesh = weaponObject('bom');
     this.bombLed = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(4) }));
@@ -392,7 +409,7 @@ export class Game implements BotWorld {
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
     this.hud.setMap(this.map);
-    this.brains = { blue: new TeamBrain('blue', this.map), orange: new TeamBrain('orange', this.map) };
+    this.brains = this.makeBrains();
     this.prewarmAI();
   }
 
@@ -637,7 +654,7 @@ export class Game implements BotWorld {
     let side = this.settings.side;
     if (side === 'random') side = Math.random() < 0.5 ? 'attack' : 'defend';
     this.match = new Match(side);
-    this.brains = { blue: new TeamBrain('blue', this.map), orange: new TeamBrain('orange', this.map) };
+    this.brains = this.makeBrains();
     // Bản đồ chiến thuật (góc nguy hiểm, thời gian chạy) tính sẵn một lần, không để khựng giữa trận
     tacticalMapFor(this.map, this.nav);
     for (const t of ['blue', 'orange'] as Team[]) {
@@ -731,13 +748,18 @@ export class Game implements BotWorld {
     const okId = (id: unknown): id is BuyId => typeof id === 'string' && BUY_ITEMS.some((i) => i.id === id);
     switch (cmd.k) {
       case 'buy': if (okId(cmd.id) && this.canBuyNow(c)) this.buy(c, cmd.id, true); break;
-      case 'sell': if (okId(cmd.id) && this.canBuyNow(c) && this.sellable(c, cmd.id)) this.sell(c, cmd.id, true); break;
+      case 'sell': if (okId(cmd.id) && this.canBuyNow(c) && (cmd.u ? this.undoable(c, cmd.id) : this.sellable(c, cmd.id))) this.sell(c, cmd.id, true); break;
       case 'req': if (okId(cmd.id) && this.canBuyNow(c)) this.requestBuy(c, cmd.id); break;
       case 'rebuy': this.rebuy(c); break;
       case 'quick': this.quickBuy(c, cmd.q === 'light' ? 'light' : 'full'); break;
       case 'chat': if (typeof cmd.tx === 'string' && cmd.tx.trim()) this.humanChat(c, cmd.tx, cmd.sc === 'all' ? 'all' : 'team'); break;
       case 'ping': this.playerPing(c); break;
-      case 'mping': this.playerMapPing(c, Number(cmd.x) || 0, Number(cmd.z) || 0, !!cmd.en); break;
+      case 'mping': {
+        const kinds: MapPingKind[] = ['enemy', 'help', 'clear', 'plant', 'go'];
+        const kind = kinds.includes(cmd.pk) ? cmd.pk as MapPingKind : cmd.en ? 'enemy' : 'go';
+        this.playerMapPing(c, Number(cmd.x) || 0, Number(cmd.z) || 0, kind);
+        break;
+      }
     }
   }
 
@@ -751,10 +773,8 @@ export class Game implements BotWorld {
     if (!p.alive) {
       if (this.buyMenu.open) this.buyMenu.show(false);
       // Chết rồi vẫn giữ M ping bản đồ để chỉ huy đồng đội
-      if (this.mapOpen) {
-        if (inp.wasClicked()) this.netCmd?.({ k: 'mping', x: this.mapCursor.x, z: this.mapCursor.z, en: true });
-        if (inp.wasRightClicked()) this.netCmd?.({ k: 'mping', x: this.mapCursor.x, z: this.mapCursor.z, en: false });
-      } else if (inp.wasClicked()) this.specIdx++;
+      if (this.mapOpen) this.mapPingInput(inp, (x, z, kind) => this.netCmd?.({ k: 'mping', x, z, en: kind === 'enemy', pk: kind }));
+      else if (inp.wasClicked()) this.specIdx++;
       return { move: true, press: true, fire: true };
     }
     if (inp.wasPressed('KeyB')) {
@@ -775,8 +795,7 @@ export class Game implements BotWorld {
     if (inp.wasPressed('F2')) this.netCmd?.({ k: 'quick', q: 'light' });
     if (inp.wasPressed('KeyZ') || inp.wasPressed('KeyX')) this.netCmd?.({ k: 'ping' });
     if (this.mapOpen) {
-      if (inp.wasClicked()) this.netCmd?.({ k: 'mping', x: this.mapCursor.x, z: this.mapCursor.z, en: true });
-      if (inp.wasRightClicked()) this.netCmd?.({ k: 'mping', x: this.mapCursor.x, z: this.mapCursor.z, en: false });
+      this.mapPingInput(inp, (x, z, kind) => this.netCmd?.({ k: 'mping', x, z, en: kind === 'enemy', pk: kind }));
       return { move: false, press: false, fire: true };
     }
     return { move: false, press: false, fire: false };
@@ -1058,9 +1077,11 @@ export class Game implements BotWorld {
 
   // ───────────────────────── Vòng lặp ─────────────────────────
 
-  /** Số khung/giây tối đa đang áp dụng (0 = không giới hạn). Ở menu / tạm dừng luôn tối đa 60 cho đỡ nóng máy. */
+  /**
+   * Số khung/giây tối đa đang áp dụng (0 = không giới hạn): theo "Giới hạn FPS" trong Cài đặt, ở mọi màn hình
+   * (trong trận, tạm dừng, menu chính) để FPS người chơi thấy luôn đúng mức đã chọn.
+   */
   private frameCap(): number {
-    if (!this.running || this.paused) return 60;
     return this.settings.fpsCap === 'off' ? 0 : Number(this.settings.fpsCap);
   }
 
@@ -1196,6 +1217,8 @@ ${this.gpuName()}`;
     if (this.buyMenu.open) { this.buyMenu.moveCursor(d.x, d.y, this.input.locked); this.frameMouse = { x: 0, y: 0 }; return; }
     // Bản đồ lớn (giữ M): chuột điều khiển con trỏ ảo trên bản đồ, không xoay góc nhìn
     if (this.mapOpen) {
+      // Đang giữ chuột trái: chuột kéo tay chỉ của vòng ping, con trỏ đứng yên
+      if (this.wheel) { wheelDrag(this.wheel, d.x, d.y); this.frameMouse = { x: 0, y: 0 }; return; }
       const k = MAP_SIZE / 850;
       this.mapCursor.x = clamp(this.mapCursor.x + d.x * k, ORIGIN, ORIGIN + MAP_SIZE);
       this.mapCursor.z = clamp(this.mapCursor.z + d.y * k, ORIGIN, ORIGIN + MAP_SIZE);
@@ -1270,11 +1293,11 @@ ${this.gpuName()}`;
     let step = false, land = 0;
     if (footstepRadius({ onGround: c.onGround, speed: c.hSpeed(), walking: c.walking, crouch: c.crouchAmt }) > 0) {
       c.footTimer += dt;
-      if (c.footTimer > 0.36) {
+      // Lội trong hồ: bước nặng, thưa hơn; tiếng nước thay cho tiếng giày
+      const wet = inWater(c.pos.x, c.pos.y, c.pos.z);
+      if (c.footTimer > (wet ? WADE.stepInterval : 0.36)) {
         c.footTimer = 0;
         step = true;
-        // Lội trong hồ: tiếng nước thay cho tiếng giày
-        const wet = inWater(c.pos.x, c.pos.y, c.pos.z);
         if (c.isPlayer) (wet ? this.audio.wade(null, 0.5) : this.audio.footstep(null, 0.35));
         else if (c.pos.distanceTo(this.camera.position) < 40) {
           const loud = c.team === this.player.team ? 0.6 : 1.4;
@@ -1343,10 +1366,8 @@ ${this.gpuName()}`;
       if (local) {
         if (this.buyMenu.open) this.buyMenu.show(false);
         // Chết rồi vẫn giữ M ping bản đồ để chỉ huy đồng đội (click không đổi người xem)
-        if (this.mapOpen) {
-          if (inp.wasClicked()) this.playerMapPing(p, this.mapCursor.x, this.mapCursor.z, true);
-          if (inp.wasRightClicked()) this.playerMapPing(p, this.mapCursor.x, this.mapCursor.z, false);
-        } else if (inp.wasClicked()) this.specIdx++;
+        if (this.mapOpen) this.mapPingInput(inp, (x, z, kind) => this.playerMapPing(p, x, z, kind));
+        else if (inp.wasClicked()) this.specIdx++;
       }
       return;
     }
@@ -1386,12 +1407,8 @@ ${this.gpuName()}`;
       if (inp.wasPressed('F1')) this.quickBuy(p, 'full');
       if (inp.wasPressed('F2')) this.quickBuy(p, 'light');
       if (inp.wasPressed('KeyZ') || inp.wasPressed('KeyX')) this.playerPing(p);
-      // Giữ M: click lên bản đồ lớn để ping (không bắn)
-      if (this.mapOpen) {
-        if (inp.wasClicked()) this.playerMapPing(p, this.mapCursor.x, this.mapCursor.z, true);
-        if (inp.wasRightClicked()) this.playerMapPing(p, this.mapCursor.x, this.mapCursor.z, false);
-        return;
-      }
+      // Giữ M: vòng ping / click lên bản đồ lớn để ping (không bắn)
+      if (this.mapOpen) { this.mapPingInput(inp, (x, z, kind) => this.playerMapPing(p, x, z, kind)); return; }
     }
 
     // E: gỡ bom > đặt bom > nhặt súng
@@ -1499,8 +1516,8 @@ ${this.gpuName()}`;
   /** Món c mua trong vòng này (còn bán lại được), kèm ô súng nếu là súng. */
   private purchaseOf(c: Character, id: BuyId): { p: Purchase; slot?: 'primary' | 'secondary' } | null {
     const round = this.match.round;
-    if (isWeaponBuy(id) && WEAPONS[id].kind === 'grenade') return null;
-    if (isWeaponBuy(id)) {
+    if (isWeaponBuy(id) && WEAPONS[id].kind === 'grenade' && !c.grenades.includes(id as GrenadeId)) return null;
+    if (isWeaponBuy(id) && WEAPONS[id].kind !== 'grenade') {
       const slot = WEAPONS[id].slot as 'primary' | 'secondary';
       const w = c.slots[slot];
       return w?.def.id === id && w.bought?.round === round ? { p: w.bought, slot } : null;
@@ -1508,7 +1525,16 @@ ${this.gpuName()}`;
     const g = [...c.gearBuys].reverse().find((x) => x.id === id && x.round === round);
     return g ? { p: g } : null;
   }
-  sellable(c: Character, id: BuyId) { return !!this.purchaseOf(c, id); }
+  /**
+   * Click trái vào món này là bán lại (hoàn tác) chứ không mua. Lựu: chỉ khi không mua thêm loại đó được nữa,
+   * để vẫn mua được quả thứ hai; chuột phải thì luôn hoàn tác (`undoable`).
+   */
+  sellable(c: Character, id: BuyId) {
+    if (!this.purchaseOf(c, id)) return false;
+    return !(isWeaponBuy(id) && WEAPONS[id].kind === 'grenade' && this.checkFor(c, id).ok);
+  }
+  /** Món mua trong vòng này còn hoàn tác được (chuột phải trong menu mua: lựu, giáp, bộ gỡ bom). */
+  undoable(c: Character, id: BuyId) { return !!this.purchaseOf(c, id); }
 
   /** Kiểm tra mua như lúc mua thật: đổi súng cùng ô đã mua trong vòng thì tính cả tiền được hoàn. */
   private checkFor(c: Character, id: BuyId) {
@@ -1547,14 +1573,28 @@ ${this.gpuName()}`;
       c.gearBuys.splice(c.gearBuys.indexOf(pc), 1);
       if (id === 'kit') c.kit = false;
       else if (id === 'vestHelmet') {
-        c.helmet = false;
-        if (!c.gearBuys.some((x) => x.id === 'vest' && x.round === pc.round)) c.armor = 0;
+        // Trả lại giáp / mũ như trước khi mua (giáp mang từ vòng trước không bị mất)
+        if (pc.prev) { c.armor = pc.prev.armor; c.helmet = pc.prev.helmet; }
+        else {
+          c.helmet = false;
+          if (!c.gearBuys.some((x) => x.id === 'vest' && x.round === pc.round)) c.armor = 0;
+        }
       } else if (id === 'vest') {
         // Bán giáp thì bán luôn mũ mua thêm trong vòng
         const helm = c.gearBuys.find((x) => x.id === 'vestHelmet' && x.round === pc.round);
         if (helm) { c.gearBuys.splice(c.gearBuys.indexOf(helm), 1); this.refund(helm); }
-        c.armor = 0;
-        c.helmet = false;
+        c.armor = pc.prev?.armor ?? 0;
+        c.helmet = pc.prev?.helmet ?? false;
+      } else {
+        // Lựu: bỏ một quả loại đó (quả mua trong vòng này)
+        c.grenades.splice(c.grenades.lastIndexOf(id as GrenadeId), 1);
+        const held = c.current === 'grenade';
+        c.refreshGrenadeSlot(held ? c.slots.grenade?.def.id as GrenadeId : undefined);
+        if (held && !c.slots.grenade) {
+          c.pinPulled = false;
+          c.current = c.bestSlot();
+          c.drawEnd = this.time + c.weapon.def.drawTime;
+        }
       }
     }
     if (isPlayer) { this.ui(c, 'cash'); this.ui(c, 'msg', `<small>Đã bán ${this.itemName(id)} · hoàn $${pc.cost}</small>`, 1.2); }
@@ -1586,6 +1626,7 @@ ${this.gpuName()}`;
     if (swap) this.refund(swap);
     payer.money -= chk.cost;
     const pc: Purchase = { id, cost: chk.cost, payer, round };
+    if (id === 'vest' || id === 'vestHelmet') pc.prev = { armor: c.armor, helmet: c.helmet };
     if (id === 'vest') { c.armor = 100; c.gearBuys.push(pc); }
     else if (id === 'vestHelmet') { c.armor = 100; c.helmet = true; c.gearBuys.push(pc); }
     else if (id === 'kit') { c.kit = true; c.gearBuys.push(pc); }
@@ -1593,6 +1634,7 @@ ${this.gpuName()}`;
       const def = WEAPONS[id];
       if (def.kind === 'grenade') {
         c.grenades.push(id as GrenadeId);
+        c.gearBuys.push(pc); // để hoàn tác được trong vòng
         c.refreshGrenadeSlot();
       } else {
         const slot = def.slot as 'primary' | 'secondary';
@@ -1672,6 +1714,22 @@ ${this.gpuName()}`;
   /** Con trỏ ảo trên bản đồ lớn (toạ độ thế giới) và bản đồ lớn đang hiện hay không. */
   private mapCursor = { x: 0, z: 0 };
   private mapShown = false;
+  /** Vòng ping đang mở (giữ chuột trái trên bản đồ lớn): chỗ ping và độ kéo chuột (pixel). */
+  private wheel: { x: number; z: number; dx: number; dy: number } | null = null;
+
+  /**
+   * Chuột trên bản đồ lớn: nhấn trái mở vòng ping tại con trỏ, thả ra thì ping theo hướng kéo (không kéo: Địch);
+   * chuột phải: đi tới đây.
+   */
+  private mapPingInput(inp: InputSource, send: (x: number, z: number, kind: MapPingKind) => void) {
+    if (inp.wasClicked() && !this.wheel) this.wheel = { x: this.mapCursor.x, z: this.mapCursor.z, dx: 0, dy: 0 };
+    if (this.wheel && !inp.mouseLeft) {
+      const w = this.wheel;
+      this.wheel = null;
+      send(w.x, w.z, wheelPick(w.dx, w.dy) ?? 'enemy');
+    }
+    if (inp.wasRightClicked() && !this.wheel) send(this.mapCursor.x, this.mapCursor.z, 'go');
+  }
   /** Đang giữ M để xem bản đồ lớn. */
   /** Phím số trên menu mua: chọn cột rồi chọn món; Backspace bỏ chọn cột. */
   private buyMenuKeys() {
@@ -1736,7 +1794,7 @@ ${this.gpuName()}`;
   }
 
   /** Dấu ping của c (người cùng đội thấy). */
-  addPing(c: Character, at: THREE.Vector3, kind: 'enemy' | 'spot', label: string, emit = true) {
+  addPing(c: Character, at: THREE.Vector3, kind: PingKind, label: string, emit = true) {
     if (c.team === this.player.team) this.pings.add(at, kind, c.id, label);
     if (emit) this.emit({ t: 'ping', c: c.id, p: v3(at), k: kind, l: label });
   }
@@ -1747,27 +1805,59 @@ ${this.gpuName()}`;
   }
 
   /**
-   * Ping trên bản đồ lớn. Chuột trái: báo có địch ở đó (phe Thủ: cả đội về thủ khu đó); chuột phải: đi / đánh tới đó (phe Công: cả đội đánh khu phía đó).
-   * Cả hai: đồng đội AI gần nhất tới cùng; ping vào khu bom khi đang tấn công thì cả đội đánh khu đó.
+   * Ping trên bản đồ lớn (giữ M). Đồng đội AI làm theo:
+   * - enemy (click / kéo lên): báo địch ở đó — phe Thủ ping gần khu bom thì cả đội về thủ khu đó; không thì 2 đồng đội gần nhất tới.
+   * - go (chuột phải): đi / đánh tới đó — phe Công ping vào khu / đường vào khu thì cả đội đánh khu đó.
+   * - help (kéo phải): "Hỗ trợ tôi" — 2 đồng đội gần nhất tới, không đổi kế hoạch đội.
+   * - clear (kéo xuống): "Site clear" — chỉ báo tin, bot đáp lại.
+   * - plant (kéo trái): phe Công "Đặt bom" — cả đội đánh khu đó (như go); phe Thủ "Bom ở đây" — cả đội về khu đó (như enemy).
    */
-  playerMapPing(p: Character, x: number, z: number, enemy: boolean) {
+  playerMapPing(p: Character, x: number, z: number, kind: MapPingKind) {
     const h = this.humanOf(p);
     const now = performance.now();
     if (!h || now - (this.lastPing.get(p.id) ?? 0) < 400) return;
     this.lastPing.set(p.id, now);
     const brain = this.brains[p.team];
     const at = new THREE.Vector3(x, 1.2, z);
-    const place = brain.placeName(x, z);
-    this.addPing(p, at, enemy ? 'enemy' : 'spot', enemy ? 'Địch' : placeVi(place));
-    const coming = brain.playerCall(this, p, at, enemy);
-    // Đã chết: chỉ huy từ xa (không "đi cùng tôi")
-    const en = p.alive ? (enemy ? `Enemy ${place}! Come with me!` : `Go ${place}, with me!`) : (enemy ? `Enemy ${place}! Go help!` : `Go ${place}!`);
-    this.teamRadio(p, en);
-    this.pingBeep(p, enemy);
-    this.emit({ t: 'beep', c: p.id, en: enemy });
-    const m = coming.find((c) => !c.human);
+    const place = brain.placeName(x, z), vi = placeVi(place);
+    const attack = this.match.sideOf[p.team] === 'attack';
+    let coming: Character[] = [];
+    let en: string, viText: string | undefined, label: string, pk: PingKind, loud: boolean;
+    switch (kind) {
+      case 'enemy':
+      case 'go': {
+        const enemy = kind === 'enemy';
+        coming = brain.playerCall(this, p, at, enemy);
+        // Đã chết: chỉ huy từ xa (không "đi cùng tôi")
+        en = p.alive ? (enemy ? `Enemy ${place}! Come with me!` : `Go ${place}, with me!`) : (enemy ? `Enemy ${place}! Go help!` : `Go ${place}!`);
+        label = enemy ? 'Địch' : vi; pk = enemy ? 'enemy' : 'spot'; loud = enemy;
+        break;
+      }
+      case 'help':
+        coming = brain.playerHelp(this, p, at);
+        en = `Need backup, ${place}!`; viText = `Cần hỗ trợ ở ${vi}!`;
+        label = 'Hỗ trợ tôi'; pk = 'help'; loud = false;
+        break;
+      case 'clear':
+        en = `${place} is clear!`; viText = `${vi} trống, không có địch!`;
+        label = `${vi} trống`; pk = 'clear'; loud = false;
+        break;
+      case 'plant':
+        coming = brain.playerCall(this, p, at, !attack);
+        en = attack ? `Plant the bomb at ${place}!` : `Bomb's at ${place}!`;
+        viText = attack ? `Đặt bom ở ${vi}!` : `Bom ở ${vi}! Về đây!`;
+        label = attack ? 'Đặt bom' : 'Bom ở đây'; pk = 'plant'; loud = true;
+        break;
+    }
+    this.addPing(p, at, pk, label);
+    this.teamRadio(p, en, null, true, viText);
+    this.pingBeep(p, loud);
+    this.emit({ t: 'beep', c: p.id, en: loud });
+    const mates = this.chars.filter((c) => c.team === p.team && !c.human && c.alive);
+    const m = coming.find((c) => !c.human) ?? (kind === 'clear' && Math.random() < 0.6 ? mates[Math.floor(Math.random() * mates.length)] : undefined);
     if (!m) return;
-    const ren = coming.length >= 3 ? `Copy, all of us going ${place}!` : enemy ? `Copy, coming to ${place}!` : `On my way to ${place}!`;
+    const ren = kind === 'clear' ? 'Copy that!'
+      : coming.length >= 3 ? `Copy, all of us going ${place}!` : kind === 'go' ? `On my way to ${place}!` : `Copy, coming to ${place}!`;
     setTimeout(() => { if (m.alive && this.running) this.teamRadio(m, ren); }, 700);
   }
 
@@ -2162,9 +2252,13 @@ ${this.gpuName()}`;
   private autoPickup() {
     for (const c of this.chars) {
       if (!c.alive) continue;
-      const it = this.ground.nearest(c.pos.x, c.pos.y, c.pos.z, 0.9, (i) =>
-        !(i.droppedBy === c.id && this.time - i.droppedAt < 1.5) &&
-        (i.w.def.kind === 'bomb' ? c.side === 'attack' : !c.slots[i.w.def.slot]));
+      const fresh = (i: GroundItem) => !(i.droppedBy === c.id && this.time - i.droppedAt < AUTO_PICKUP.regrabDelay);
+      // Bom: phe Tấn công đi ngang qua là nhặt, không cần bấm E (bán kính rộng hơn súng)
+      const it = (c.side === 'attack' && !c.hasBomb
+        ? this.ground.nearest(c.pos.x, c.pos.y, c.pos.z, AUTO_PICKUP.bombRadius, (i) => i.w.def.kind === 'bomb' && fresh(i))
+        : null)
+        ?? this.ground.nearest(c.pos.x, c.pos.y, c.pos.z, AUTO_PICKUP.gunRadius, (i) =>
+          i.w.def.kind !== 'bomb' && fresh(i) && !c.slots[i.w.def.slot]);
       if (it) this.takeItem(c, it, false);
     }
   }
@@ -2555,7 +2649,10 @@ ${this.gpuName()}`;
     vic.vel.set(0, 0, 0);
     this.cancelAction(vic);
     // Rơi bom và súng tốt nhất
+    const hadBomb = vic.hasBomb;
     if (vic.hasBomb) this.dropItem(vic, 'bomb', 1);
+    // Hạ người cầm bom: đội hạ biết bom rơi chỗ đó (bot phe Thủ ra canh bom)
+    if (hadBomb && att && att !== vic && att.team !== vic.team) this.brains[att.team].onEnemyBombDrop();
     if (vic.slots.primary) this.dropItem(vic, 'primary', 1.5);
     else if (vic.slots.secondary) this.dropItem(vic, 'secondary', 1.5);
     let assister: Character | null = null;
@@ -2630,16 +2727,23 @@ ${this.gpuName()}`;
     return !this.chars.some((c) => c.alive && c.team === team);
   }
 
-  /** Camera thứ ba khi đội thua: bay lên cao, xoay chậm quanh xác người chơi, nhìn xuống. */
-  deathCam = { active: false, angle: 0, pos: new THREE.Vector3() };
+  /**
+   * Camera thứ ba khi đội thua / hết người: bay lên cao, xoay chậm, nhìn xuống.
+   * Bom chưa đặt: xoay quanh xác người chơi; bom đã đặt: xoay quanh quả bom (chuyển êm khi bom vừa được đặt).
+   */
+  deathCam = { active: false, angle: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
   private updateDeathCam(p: Character, dt: number) {
     const dc = this.deathCam;
-    const body = _w.set(p.pos.x, p.pos.y + 0.3, p.pos.z);
+    const bomb = this.match.bombPlanted && this.bombMesh.visible ? this.bombMesh.position : null;
+    const focus = bomb ? _n.set(bomb.x, bomb.y + 0.3, bomb.z) : _n.set(p.pos.x, p.pos.y + 0.3, p.pos.z);
     if (!dc.active) {
       dc.active = true;
       dc.angle = p.yaw;
       dc.pos.copy(this.camera.position);
+      dc.look.copy(focus);
     }
+    dc.look.lerp(focus, Math.min(1, dt * 2.2));
+    const body = _w.copy(dc.look);
     dc.angle += dt * 0.18;
     // Hướng từ xác lên chỗ đặt camera (chếch 50°), lùi lại nếu vướng tường/mái
     _dir.set(Math.sin(dc.angle) * 0.64, 0.77, Math.cos(dc.angle) * 0.64);
@@ -2728,7 +2832,10 @@ ${this.gpuName()}`;
       // Súng ngắm cũng có tâm khi chưa bật ống (khoảng hở của tâm cho thấy độ tản); dao cũng có tâm
       this.hud.setCrosshair(view.inaccuracy(), this.camera.fov, view.alive && !lens && k !== 'bomb' && !this.buyMenu.open);
       this.hud.scope(lens, dot);
-      this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người` : this.deathCam.active ? 'Đội bạn đã thua vòng này' : '');
+      this.hud.setSpectate(!p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người`
+        : !this.deathCam.active ? ''
+          : this.match.bombPlanted && this.match.phase === 'live' && this.bombMesh.visible ? 'Đội bạn đã hết người · Đang xem quả bom'
+            : 'Đội bạn đã thua vòng này');
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');
       this.hud.scoreboard(this.input.isDown('Tab'), this.chars, this.match, p.team, { mode: this.online ? 'Trực tuyến' : `Đấu bot · ${({ easy: 'Dễ', normal: 'Thường', hard: 'Khó' } as Record<string, string>)[this.botDifficulty] ?? ''}`, map: this.map.name });
@@ -2745,7 +2852,9 @@ ${this.gpuName()}`;
         this.hud.showBigMap(open, this.match.sideOf[p.team]);
         if (open) { this.mapCursor.x = view.pos.x; this.mapCursor.z = view.pos.z; }
       }
-      if (open) this.hud.drawBigMap(p, this.chars, (c) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.mapCursor);
+      if (!open) this.wheel = null;
+      const wheel = this.wheel ? { dx: this.wheel.dx, dy: this.wheel.dy, side: this.match.sideOf[p.team] } : null;
+      if (open) this.hud.drawBigMap(p, this.chars, (c) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.mapCursor, wheel);
       // Thanh tiến trình đặt / gỡ bom
       const a = view.action;
       if (a) this.hud.progress(a.kind === 'plant' ? 'Đang đặt bom…' : `Đang gỡ bom…${view.kit ? ' (bộ gỡ bom)' : ''}`, (this.time - a.start) / (a.end - a.start));
@@ -2757,7 +2866,7 @@ ${this.gpuName()}`;
         const cur = p.slots[p.current]?.def;
         this.buyMenu.held = cur && cur.damage > 0 && cur.kind !== 'knife' && cur.kind !== 'grenade' && cur.kind !== 'bomb' ? cur.id : (p.slots.primary ?? p.slots.secondary)?.def.id ?? null;
       }
-      if (this.buyMenu.open) this.buyMenu.refresh(this.buyerOf(p), buyLeft, (id) => p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id, (id) => this.purchaseOf(p, id)?.p.cost ?? 0, (id) => this.checkFor(p, id));
+      if (this.buyMenu.open) this.buyMenu.refresh(this.buyerOf(p), buyLeft, (id) => p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id, (id) => (this.sellable(p, id) ? this.purchaseOf(p, id)!.p.cost : 0), (id) => this.checkFor(p, id));
       // Lóa mắt
       const blindLeft = view.blindUntil - this.time;
       this.hud.flash(blindLeft > 0 ? Math.min(1, blindLeft / Math.min(1.5, view.blindDur)) * (view.blindDur > 1 ? 1 : 0.7) : 0);

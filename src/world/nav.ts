@@ -42,7 +42,11 @@ export class NavGrid {
   private pad: number;
   private onTop: Map<AABB, AABB[]>;
 
+  /** Góc −X −Z của lưới (chụp lúc dựng: nhiều bản đồ có thể dựng trước khi dùng). */
+  readonly origin = ORIGIN;
+
   constructor(boxes: AABB[], agentRadius = 0.45) {
+    const ORIGIN = this.origin;
     const n = this.n = Math.round(MAP_SIZE / this.res);
     const N = n * n;
     this.pad = agentRadius + 0.05;
@@ -238,14 +242,14 @@ export class NavGrid {
   }
 
   cellOf(x: number, z: number): number {
-    const i = Math.min(this.n - 1, Math.max(0, Math.floor((x - ORIGIN) / this.res)));
-    const j = Math.min(this.n - 1, Math.max(0, Math.floor((z - ORIGIN) / this.res)));
+    const i = Math.min(this.n - 1, Math.max(0, Math.floor((x - this.origin) / this.res)));
+    const j = Math.min(this.n - 1, Math.max(0, Math.floor((z - this.origin) / this.res)));
     return j * this.n + i;
   }
 
   centerOf(idx: number) {
     const i = idx % this.n, j = Math.floor(idx / this.n);
-    return { x: ORIGIN + (i + 0.5) * this.res, z: ORIGIN + (j + 0.5) * this.res };
+    return { x: this.origin + (i + 0.5) * this.res, z: this.origin + (j + 0.5) * this.res };
   }
 
   /** Nút của ô c có độ cao gần y nhất (y bỏ trống: nút thấp nhất); -1 nếu ô không có nút. */
@@ -351,8 +355,10 @@ export class NavGrid {
   /**
    * Tìm đường A*; trả về danh sách điểm (đã làm mượt, có độ cao mặt đứng), không gồm điểm xuất phát.
    * sy: độ cao chân lúc xuất phát; ty: độ cao điểm đến (bỏ trống: tầng thấp nhất ở đó, thường là mặt đất).
+   * avoid: vùng tròn nên tránh (đi qua tốn gấp `avoidCost` lần) — vd. tìm lối thứ hai không trùng lối đã có.
    */
-  findPath(sx: number, sz: number, tx: number, tz: number, sy?: number, ty?: number): NavPoint[] | null {
+  findPath(sx: number, sz: number, tx: number, tz: number, sy?: number, ty?: number,
+    avoid?: { x: number; z: number; r: number }[], avoidCost = 8): NavPoint[] | null {
     const n = this.n;
     const sc = this.nearestFree(sx, sz, sy), gc = this.nearestFree(tx, tz, ty);
     const start = this.nodeAt(sc, sy ?? 0), goal = this.nodeAt(gc, ty);
@@ -380,7 +386,11 @@ export class NavGrid {
       for (let e = this.edgeStart[cur]; e < this.edgeStart[cur + 1]; e++) {
         const k = this.edgeTo[e];
         if (this.state[k] === 2) continue;
-        const ng = this.g[cur] + this.edgeCost[e];
+        let ng = this.g[cur] + this.edgeCost[e];
+        if (avoid) {
+          const c = this.centerOf(this.nodeCell[k]);
+          if (avoid.some((a) => (c.x - a.x) ** 2 + (c.z - a.z) ** 2 < a.r * a.r)) ng += this.edgeCost[e] * (avoidCost - 1);
+        }
         if (this.state[k] === 1 && ng >= this.g[k]) continue;
         this.g[k] = ng;
         this.f[k] = ng + hfn(k);

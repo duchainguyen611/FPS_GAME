@@ -3,10 +3,11 @@ import { LineupDB, type Lineup } from '../src/ai/lineups';
 import data from '../src/ai/lineups_pho_cho.json';
 import { generateLineups } from '../src/ai/sim/genLineups';
 import { simulateGrenade } from '../src/game/grenadePhysics';
-import { buildMapData } from '../src/world/mapData';
+import { prepareMap } from '../src/world/mapAuto';
 import { NavGrid } from '../src/world/nav';
 
-const map = buildMapData();
+// Huế tự tính chiến thuật từ lưới đường đi (như game và scripts/gen-lineups.mjs)
+const { map } = prepareMap('pho_cho');
 const list = data as Lineup[];
 
 /** Ném lại đúng như game: hướng bay từ yaw/pitch, tốc độ 4 + 15 × lực, ra từ mắt + 0,35 m. */

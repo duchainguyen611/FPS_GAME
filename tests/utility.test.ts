@@ -9,7 +9,7 @@ const eyeAt = (p: { x: number; z: number }) => ({ x: p.x, y: 1.65, z: p.z });
 describe('bot tính đường ném lựu', () => {
   it('ném khói qua chỗ trống rơi đúng chỗ', () => {
     const eye = { x: 2.5, y: 1.65, z: 34 };
-    const target = { x: 0, y: 0, z: 18 }; // giữa bản đồ, khoảng trống
+    const target = { x: 0, y: 0, z: 24 }; // khoảng trống trước mặt (Huế: bình phong ở z 20)
     const s = solveThrow(map.boxes, eye, target, 'luuKhoi');
     expect(s).not.toBeNull();
     expect(s!.err).toBeLessThan(1.5);

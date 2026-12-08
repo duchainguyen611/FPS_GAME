@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { clamp, lerp } from '../core/math';
-import { inWater, moveCharacter, type AABB } from '../world/collision';
+import { inWater, moveCharacter, WADE, type AABB } from '../world/collision';
 import type { HitGroup } from './damage';
 import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 
@@ -11,7 +11,8 @@ export type Side = 'attack' | 'defend';
 export const SIDE_NAME: Record<Side, string> = { attack: 'Kẻ trộm', defend: 'Cảnh sát' };
 
 /** Món mua trong vòng: còn trong thời gian mua thì bán lại / đổi được, hoàn tiền cho người trả. */
-export interface Purchase { id: string; cost: number; payer: Character; round: number }
+/** prev: giáp / mũ trước khi mua giáp (chỉ máy chủ phòng giữ) — bán lại thì trả về đúng như cũ. */
+export interface Purchase { id: string; cost: number; payer: Character; round: number; prev?: { armor: number; helmet: boolean } }
 
 export interface WeaponState { def: WeaponDef; mag: number; reserve: number; bought?: Purchase }
 
@@ -138,7 +139,7 @@ export class Character {
     if (this.walking) s *= 0.52;
     if (this.crouchAmt > 0.5) s *= 0.34;
     // Lội nước: chậm hơn
-    if (inWater(this.pos.x, this.pos.y, this.pos.z)) s *= 0.8;
+    if (inWater(this.pos.x, this.pos.y, this.pos.z)) s *= WADE.speedMul;
     return s * (1 - this.tag);
   }
 

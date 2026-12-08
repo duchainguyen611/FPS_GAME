@@ -1,6 +1,6 @@
 import type { GrenadeId } from '../game/weapons';
+import { buildHueMapData } from './hue/build';
 import { setPits, type AABB, type BoxKind, type Pit } from './collision';
-import pho from './maps/phoCho.json';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
 
@@ -15,8 +15,9 @@ import saiGon from './maps/saiGon.json';
 export type MapId = 'pho_cho' | 'ha_noi' | 'sai_gon';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
-export const MAPS: { id: MapId; name: string; file: string }[] = [
-  { id: 'pho_cho', name: 'Huế', file: 'map_pho_cho.glb' },
+/** file: mô hình .glb của bản đồ; Huế dựng bằng code (world/hue/), không có file. */
+export const MAPS: { id: MapId; name: string; file: string | null }[] = [
+  { id: 'pho_cho', name: 'Huế', file: null },
   { id: 'ha_noi', name: 'Hà Nội', file: 'map_ha_noi.glb' },
   { id: 'sai_gon', name: 'Sài Gòn', file: 'map_sai_gon.glb' },
 ];
@@ -86,8 +87,23 @@ export interface MapData {
   /** Vùng mua đồ (khu xuất phát mỗi phe). */
   buyZones: { attack: Rect; defend: Rect };
   /** Tên khu vực để hiện trên radar/HUD. */
-  callouts: { name: string; x: number; z: number }[];
+  callouts: { name: string; x: number; z: number; label?: { x: number; z: number } }[];
+  /** Huế: phần nhà bị đục (giao của khối đục với nhà, kèm hộp nhà) để vẽ vách / trần trong cổng, hầm. */
+  cutLining?: { inner: AABB; house: AABB }[];
+  /**
+   * Mặt bằng chính xác cho radar (bản đồ dựng bằng code): sàn đi lại, phần có trần che, mặt nước.
+   * Không có thì radar vẽ theo lưới ô `grid`.
+   */
+  radar?: { floor: Rect[]; covered: Rect[]; water: Rect[] };
+  /** Cửa hàng mặt phố (map dựng bằng code): vẽ ở phần hình, mái hiên có hộp va chạm trong `boxes`. */
+  shops?: ShopFront[];
 }
+
+/**
+ * Cửa hàng mặt phố: tâm gian sát tường (x, z), pháp tuyến ra phố (nx, nz), mặt nền y, bề ngang w,
+ * loại quán (ô biển hiệu / hàng hóa), kiểu bày hàng 0..2, màu mái hiên (null: không mái hiên).
+ */
+export interface ShopFront { x: number; z: number; nx: number; nz: number; y: number; w: number; shop: number; goods: number; awning: number | null }
 
 /** Điểm trên bản đồ; y: độ cao mặt đứng (tầng trên, đầu cầu thang…), bỏ trống là mặt đất. */
 export interface P { x: number; z: number; y?: number }
@@ -147,7 +163,12 @@ interface MapJson {
   colliders: ColliderJson[];
   markers: Record<string, { x: number; y: number; z: number; extras: { size?: number[]; label?: string } }>;
 }
-const JSONS: Record<MapId, MapJson> = { pho_cho: pho as MapJson, ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson };
+const JSONS: Record<Exclude<MapId, 'pho_cho'>, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson };
+
+/** Đặt kích thước bản đồ đang chơi (bản đồ dựng bằng code). */
+export function setMapBounds(cell: number, grid: number, origin: number) {
+  CELL = cell; GRID = grid; ORIGIN = origin; MAP_SIZE = cell * grid;
+}
 
 /** Đặt kích thước bản đồ đang chơi theo lưới của file bản đồ. */
 function setBounds(j: MapJson) {
@@ -192,103 +213,10 @@ function readColliders(j: MapJson) {
   return { shapes, boxes };
 }
 
-/** Dữ liệu bản đồ. Bản đồ mới (Hà Nội, Sài Gòn): phần chiến thuật cho bot tính sau bằng prepareMap (mapAuto.ts). */
+/** Dữ liệu bản đồ. Huế dựng bằng code (world/hue/); Hà Nội, Sài Gòn từ file: phần chiến thuật cho bot tính sau bằng prepareMap (mapAuto.ts). */
 export function buildMapData(id: MapId = 'pho_cho'): MapData {
-  if (id !== 'pho_cho') return buildGenericMap(id);
-  setBounds(pho as MapJson);
-  const marker = (name: string) => (pho.markers as Record<string, { x: number; z: number; extras: { size?: number[] } }>)[name];
-  const markerRect = (name: string): Rect => {
-    const m = marker(name), [w, , d] = m.extras.size!;
-    return { minX: m.x - w / 2, minZ: m.z - d / 2, maxX: m.x + w / 2, maxZ: m.z + d / 2 };
-  };
-  const grid = pho.navGrid.rows.map((r) => r.split(''));
-  const { shapes, boxes } = readColliders(pho as MapJson);
-  const glbShapes = shapes.length;
-  const extra = (b: AABB) => { boxes.push(b); shapes.push(b); };
-  // Bảng quảng cáo gỗ so le giữa đường Tấn công → giữa: chặn tầm nhìn thẳng giữa hai chỗ xuất phát
-  // (đạn xuyên được). Vẽ riêng trong mapBuilder.
-  extra({ minX: -4, minY: 0, minZ: 29.925, maxX: 0.5, maxY: 2.4, maxZ: 30.075, kind: 'wood' });
-  extra({ minX: -0.5, minY: 0, minZ: 21.925, maxX: 4, maxY: 2.4, maxZ: 22.075, kind: 'wood' });
-  // Thùng hàng trong Công viên giúp phe Tấn công băng qua giữa (đạn xuyên được một phần). Vẽ riêng trong mapBuilder.
-  // - Dãy thùng trước miệng lối Giữa của phe Thủ: người giữ giữa không còn nhìn thẳng xuyên Công viên.
-  // - Hai đống thùng hai bên: che đường băng sang Nối A / Nối B khỏi tầm bắn chéo từ trong khu A / B.
-  extra({ minX: -3, minY: 0, minZ: -9.2, maxX: 3, maxY: 2.2, maxZ: -8, kind: 'crate' });
-  extra({ minX: 10, minY: 0, minZ: -7, maxX: 13, maxY: 2.2, maxZ: -5.8, kind: 'crate' });
-  extra({ minX: -13, minY: 0, minZ: -7, maxX: -10, maxY: 2.2, maxZ: -5.8, kind: 'crate' });
-
-  const spawns = (t: string) => [1, 2, 3, 4, 5].map((i) => { const m = marker(`spawn_${t}_${i}`); return P(m.x, m.z); });
-  const A = markerRect('site_A'), B = markerRect('site_B');
-  const zone = (id: ZoneId, name: string, r: Rect): Zone => ({ id, name, ...r });
-
-  return {
-    id: 'pho_cho',
-    name: 'Huế',
-    origin: ORIGIN,
-    size: MAP_SIZE,
-    glbShapes,
-    auto: false,
-    sites: ['A', 'B'],
-    midName: 'Công viên',
-    grid,
-    boxes,
-    shapes,
-    zones: [
-      zone('A', 'Khu A · Chợ Đông Ba', A),
-      zone('B', 'Khu B · Ngã tư', B),
-      zone('D', 'Xuất phát Phòng thủ', { minX: -16, minZ: -56, maxX: 16, maxZ: -44 }),
-      zone('T', 'Xuất phát Tấn công', { minX: -16, minZ: 40, maxX: 16, maxZ: 56 }),
-      zone('mid', 'Giữa · Công viên', { minX: -16, minZ: -12, maxX: 16, maxZ: 12 }),
-    ],
-    spawns: { defend: spawns('CT'), attack: spawns('T') },
-    holds: <SiteRec<P[]> & { mid: P[] }>{
-      A: [P(-52, -36), P(-20, -36), P(-44, -28.5), P(-22, -20)],
-      B: [P(52, -33), P(37, -36), P(44.5, -25), P(20, -36)],
-      mid: [P(0, -20), P(-2, -14), P(2, -30)],
-    },
-    routes: <SiteRec<P[][]>>{
-      A: [
-        [P(-48, 46), P(-48, 10), P(-48, -6)],             // Đường lớn
-        [P(2.5, 34), P(0, 4), P(-8, -3), P(-26, -7)],      // Giữa → Nối A
-      ],
-      B: [
-        [P(40, 48), P(46, 30), P(46, 18), P(38, 15), P(38, 5), P(46, 2), P(46, -6)], // Hẻm nhỏ (tập kết sát cửa B)
-        [P(2.5, 34), P(8, -2), P(24, -7)],                  // Giữa → Nối B
-      ],
-    },
-    siteCenters: <SiteRec<P>>{ A: P(marker('site_A').x, marker('site_A').z), B: P(marker('site_B').x, marker('site_B').z) },
-    utility: <SiteRec<UtilSpot[]>>{
-      A: [
-        { type: 'luuKhoi', at: P(-40, -40), y: 0, name: 'Market Gate' },
-        { type: 'luuKhoi', at: P(-20, -16), y: 0, name: 'A Connector corner' },
-        { type: 'luuChay', at: P(-52, -36), y: 0, name: 'back of A' },
-        { type: 'luuChop', at: P(-36, -26), y: 2.5, name: 'A site' },
-        { type: 'luuChop', at: P(-46, -20), y: 2.5, name: 'deep A' },
-      ],
-      B: [
-        { type: 'luuKhoi', at: P(38, -41), y: 0, name: 'defender path to B' },
-        { type: 'luuKhoi', at: P(37, -36), y: 0, name: 'behind the truck' },
-        { type: 'luuChay', at: P(52, -33), y: 0, name: 'kiosk corner' },
-        { type: 'luuChop', at: P(36, -26), y: 3, name: 'B site' },
-        { type: 'luuChop', at: P(24, -20), y: 3, name: 'deep B' },
-      ],
-    },
-    bombsites: <SiteRec<Rect>>{ A, B },
-    plantSpots: <SiteRec<P[]>>{
-      A: [P(-37, -28.5), P(-30, -22), P(-50, -22), P(-44, -36)],
-      B: [P(38, -28), P(46, -28), P(30, -30), P(26, -22)],
-    },
-    buyZones: { defend: markerRect('buyzone_CT'), attack: markerRect('buyzone_T') },
-    callouts: [
-      { name: 'A · Chợ Đông Ba', ...P(-36, -26) },
-      { name: 'Cổng chợ', ...P(-38, -40) },
-      { name: 'B · Ngã tư', ...P(36, -26) },
-      { name: 'Công viên', ...P(0, 0) },
-      { name: 'Đường lớn', ...P(-48, 18) },
-      { name: 'Hẻm nhỏ', ...P(46, 26) },
-      { name: 'Nối A', ...P(-24, -8) },
-      { name: 'Nối B', ...P(24, -8) },
-    ],
-  };
+  if (id === 'pho_cho') return buildHueMapData();
+  return buildGenericMap(id);
 }
 
 export const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;

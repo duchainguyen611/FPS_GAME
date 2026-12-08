@@ -8,6 +8,7 @@ import { RULES, type Match, type RoundEnd } from '../game/match';
 import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
+import { drawWheel, PING_COLOR } from './pingWheel';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -73,13 +74,13 @@ export class Hud {
     this.radarBg = this.buildRadarBg();
   }
 
-  /** Hiện / ẩn bản đồ lớn; dòng hướng dẫn 2 loại ping theo phe đang chơi. */
+  /** Hiện / ẩn bản đồ lớn; dòng hướng dẫn các loại ping theo phe đang chơi. */
   showBigMap(v: boolean, side?: 'attack' | 'defend') {
     this.bigMap.parentElement!.classList.toggle('hidden', !v);
     if (!v) return;
     const hint = side === 'attack'
-      ? '<b>Chuột phải</b>: đánh phía này — ping vào khu A / B hoặc đường vào khu: cả đội đánh khu đó cùng bạn<br><b>Chuột trái</b>: báo địch ở đây (2 đồng đội gần nhất tới cùng)'
-      : '<b>Chuột trái</b>: địch ở đây — ping gần một khu bom: cả đội kéo về thủ khu đó cùng bạn<br><b>Chuột phải</b>: đi tới đây (2 đồng đội gần nhất tới cùng)';
+      ? '<b>Giữ chuột trái + kéo</b>: ↑ Địch · → Hỗ trợ tôi · ↓ Site clear · ← Đặt bom (cả đội đánh khu đó) — click nhanh: Địch<br><b>Chuột phải</b>: đánh phía này — ping vào khu A / B hoặc đường vào khu: cả đội đánh khu đó cùng bạn'
+      : '<b>Giữ chuột trái + kéo</b>: ↑ Địch (gần khu bom: cả đội về thủ) · → Hỗ trợ tôi · ↓ Site clear · ← Bom ở đây (cả đội về khu đó) — click nhanh: Địch<br><b>Chuột phải</b>: đi tới đây (2 đồng đội gần nhất tới cùng)';
     if (this.bigMapHint.innerHTML !== hint) this.bigMapHint.innerHTML = hint;
   }
 
@@ -87,7 +88,8 @@ export class Hud {
    * Vẽ bản đồ lớn nhìn từ trên xuống (Bắc ở trên): đồng đội, địch đã thấy, bom, ping, tên khu vực,
    * con trỏ ảo (toạ độ thế giới `cursor`).
    */
-  drawBigMap(me: Character, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number }) {
+  drawBigMap(me: Character, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number },
+    wheel: { dx: number; dy: number; side: 'attack' | 'defend' } | null = null) {
     const g = this.bctx, W = this.bigMap.width, s = W / MAP_SIZE;
     const X = (x: number) => (x - ORIGIN) * s, Z = (z: number) => (z - ORIGIN) * s;
     g.clearRect(0, 0, W, W);
@@ -97,9 +99,10 @@ export class Hud {
     g.textAlign = 'center';
     for (const c of this.map.callouts) {
       g.fillStyle = 'rgba(0,0,0,0.55)';
-      g.fillText(c.name, X(c.x) + 1, Z(c.z) + 1);
+      const at = c.label ?? c;
+      g.fillText(c.name, X(at.x) + 1, Z(at.z) + 1);
       g.fillStyle = 'rgba(255,255,255,0.85)';
-      g.fillText(c.name, X(c.x), Z(c.z));
+      g.fillText(c.name, X(at.x), Z(at.z));
     }
     // Khu bom
     g.font = '800 34px system-ui, sans-serif';
@@ -136,7 +139,7 @@ export class Hud {
     }
     for (const pg of pings) {
       const x = X(pg.pos.x), z = Z(pg.pos.z), r = 11 + Math.sin(performance.now() / 120) * 2;
-      g.fillStyle = pg.kind === 'enemy' ? '#ff3c32' : '#ffd27a';
+      g.fillStyle = PING_COLOR[pg.kind] ?? PING_COLOR.spot;
       g.strokeStyle = '#000'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke();
     }
@@ -148,6 +151,11 @@ export class Hud {
     g.moveTo(cx, cz - 18); g.lineTo(cx, cz - 5); g.moveTo(cx, cz + 5); g.lineTo(cx, cz + 18);
     g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cz, 2, 0, Math.PI * 2); g.fill();
+    // Vòng ping (đang giữ chuột trái): toạ độ canvas, bề ngang canvas 800 ứng với cỡ hiện trên màn hình
+    if (wheel) {
+      const px = W / this.bigMap.getBoundingClientRect().width || 1;
+      drawWheel(g, cx, cz, wheel.dx * px, wheel.dy * px, wheel.side);
+    }
   }
 
   show(v: boolean) { this.root.classList.toggle('hidden', !v); }
@@ -364,7 +372,7 @@ export class Hud {
     const list = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
     const side = match.sideOf[team];
     const alive = list.filter((c) => c.alive).length;
-    const head = own ? `<div class="sbx-row sbx-th"><span></span><span></span><span>Vũ khí</span><span>Máu</span><span>Tiền</span><span>Hạ</span><span>Chết</span><span>Hỗ trợ</span><span>% đầu</span><span>Sát thương</span></div>` : '';
+    const head = own ? `<div class="sbx-row sbx-th"><span></span><span></span><span><b class="sb-gun-th">Vũ khí</b></span><span>Máu</span><span>Tiền</span><span>Hạ</span><span>Chết</span><span>Hỗ trợ</span><span>% đầu</span><span>Sát thương</span></div>` : '';
     let rows = '';
     for (const c of list) {
       const img = portraitUrl(outfitOf(c.side), c.id);
@@ -539,13 +547,29 @@ export class Hud {
     g.fillStyle = 'rgba(70,70,70,0.9)';
     g.fillRect(0, 0, 400, 400);
     g.fillStyle = 'rgba(160,155,145,0.85)';
-    const cell = 400 / this.map.grid.length;
-    this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#' && ch !== 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
-    // Mặt nước (hồ, kênh, sông)
-    g.fillStyle = 'rgba(70,110,140,0.9)';
-    this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch === 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+    const rect = (r: { minX: number; minZ: number; maxX: number; maxZ: number }) => g.fillRect((r.minX - ORIGIN) * s, (r.minZ - ORIGIN) * s, (r.maxX - r.minX) * s, (r.maxZ - r.minZ) * s);
+    const plan = this.map.radar;
+    if (plan) {
+      // Mặt bằng chính xác (map dựng bằng code): sàn, nền cao (sáng hơn), tường / nhà đứng trên sàn hoặc nền cao,
+      // phần có trần (tối hơn), nước. Mái / nhà phía trên hầm không vẽ (đi bên dưới được).
+      for (const r of plan.floor) rect(r);
+      g.fillStyle = 'rgba(200,192,178,0.9)';
+      for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY < 0.5 && b.maxY > 0.5 && b.maxY <= 2.1) rect(b);
+      g.fillStyle = 'rgba(70,70,70,0.95)';
+      for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY <= 2.1 && b.maxY - b.minY > 2.1) rect(b);
+      g.fillStyle = 'rgba(120,116,108,0.9)';
+      for (const r of plan.covered) rect(r);
+      g.fillStyle = 'rgba(70,110,140,0.9)';
+      for (const r of plan.water) rect(r);
+    } else {
+      const cell = 400 / this.map.grid.length;
+      this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#' && ch !== 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+      // Mặt nước (hồ, kênh, sông)
+      g.fillStyle = 'rgba(70,110,140,0.9)';
+      this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch === 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+    }
     g.fillStyle = 'rgba(60,60,60,0.9)';
-    for (const b of this.map.shapes) if (b.kind !== 'wall' && b.maxY > 0.5) g.fillRect((b.minX - ORIGIN) * s, (b.minZ - ORIGIN) * s, (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
+    for (const b of this.map.shapes) if (b.kind !== 'wall' && b.maxY > 0.5 && (!plan || b.minY < 2.6)) rect(b);
     g.fillStyle = 'rgba(255,70,50,0.9)';
     g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const k of this.map.sites) {
@@ -609,7 +633,7 @@ export class Hud {
       const d = Math.hypot(rx, rz);
       if (d > R - 8) { rx *= (R - 8) / d; rz *= (R - 8) / d; }
       const s = 6 + Math.sin(performance.now() / 120) * 1.5;
-      g.fillStyle = pg.kind === 'enemy' ? '#ff3c32' : '#ffd27a';
+      g.fillStyle = PING_COLOR[pg.kind] ?? PING_COLOR.spot;
       g.strokeStyle = '#000'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(rx, rz - s); g.lineTo(rx + s, rz); g.lineTo(rx, rz + s); g.lineTo(rx - s, rz); g.closePath(); g.fill(); g.stroke();
     }

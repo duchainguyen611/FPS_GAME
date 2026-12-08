@@ -111,6 +111,9 @@ export class TacticalMap {
     // Gộp các góc quá gần nhau
     const merged: typeof pts = [];
     for (const p of pts) if (!merged.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2)) merged.push(p);
+    // Bỏ góc không phe nào đi tới được (đất trống sau lan can, mặt nước…): không ai đứng đó để mà ngắm
+    const reach = merged.filter((p) => Number.isFinite(this.eta('attack', p.x, p.z)) || Number.isFinite(this.eta('defend', p.x, p.z)));
+    merged.length = 0; merged.push(...reach);
     const holds = [...this.map.sites.flatMap((s) => [...this.map.holds[s], ...this.map.plantSpots[s]]), ...this.map.holds.mid];
     merged.forEach((p, id) => {
       const nearHold = holds.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 5);

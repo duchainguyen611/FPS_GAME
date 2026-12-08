@@ -598,6 +598,7 @@ export function toPBR(m: THREE.MeshLambertMaterial): THREE.MeshStandardMaterial 
     color: m.color, map: m.map, vertexColors: m.vertexColors,
     emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
     flatShading: m.flatShading, transparent: m.transparent, opacity: m.opacity, side: m.side,
+    polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
     roughness: (m.userData.roughness as number | undefined) ?? (m.map ? 0.9 : 0.72),
     metalness: (m.userData.metalness as number | undefined) ?? 0,
     roughnessMap: (m.userData.roughnessMap as THREE.Texture | undefined) ?? null,
