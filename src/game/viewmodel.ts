@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { clamp } from '../core/math';
 import { fpModel, weaponFile, outfitOf, type Outfit } from './assets';
 import { muzzleFlashTexture } from './graphics';
+import { buildFlameProngs, flameTexture } from './effects';
 import type { Character } from './character';
 import { GRENADE_COLOR, GUN_LOOK, lookParts } from './meshes';
 import { WEAPONS, type WeaponId } from './weapons';
@@ -87,6 +88,7 @@ interface VmGun { g: THREE.Group; muzzle: THREE.Vector3; kick: number; bomb?: Bo
 const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _fwd = new THREE.Vector3();
+const _zUnit = new THREE.Vector3(0, 0, 1);
 /** Động tác một lần chạy cho hết (không bị cắt khi không còn lý do giữ). */
 const FINISH = new Set(['Fire', 'FireLeft', 'ReloadEnd', 'Slash', 'Slash2', 'Stab', 'Throw', 'Lob']);
 
@@ -114,6 +116,9 @@ export class ViewModel {
   private shown: WeaponId | null = null;
   private flash: THREE.Mesh;
   private flashTime = 0;
+  private prongs: THREE.Group;
+  /** Hiệu ứng chiến đấu kiểu mới (mức Cao / Cực cao). */
+  fancy = false;
   /** Ánh lửa đầu nòng hắt lên tay và thân súng (luôn có trong cảnh, cường độ 0 khi tắt — không phải dịch lại shader). */
   private flashLight = new THREE.PointLight(0xffa040, 0, 0.9, 2);
   /** Hướng nòng (toạ độ của root) để đẩy chớp lửa ra phía trước đầu nòng. */
@@ -156,6 +161,11 @@ export class ViewModel {
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), flashMat);
     this.flash.visible = false;
     this.root.add(this.flash);
+    // Bước 4 (Cao / Cực cao): ngọn lửa phụt dọc nòng
+    const prongMat = new THREE.MeshBasicMaterial({ map: flameTexture(), color: new THREE.Color(1, 0.85, 0.6).multiplyScalar(3.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    this.prongs = buildFlameProngs(prongMat);
+    this.prongs.visible = false;
+    this.root.add(this.prongs);
   }
 
   setSleeve(color: number) {
@@ -830,6 +840,7 @@ export class ViewModel {
       const a = c.action!;
       if (this.shown) this.guns.get(this.shown)!.g.visible = false;
       this.flash.visible = false;
+      this.prongs.visible = false;
       this.flashLight.intensity = 0;
       this.root.position.copy(this.offset);
       this.root.rotation.set(0, 0, 0);
@@ -982,7 +993,15 @@ export class ViewModel {
     const big = def.kind === 'shotgun' || def.kind === 'sniper' || (def.kind === 'rifle' && def.sound === 'heavy');
     const reach = (big ? 0.085 : 0.06) * (0.9 + Math.random() * 0.2);
     this.flash.position.copy(v.muzzle).addScaledVector(this.barrelDir, reach);
-    this.flash.scale.setScalar(big ? 1.25 : def.kind === 'pistol' || def.kind === 'smg' ? 0.85 : 1);
+    this.flash.scale.setScalar((big ? 1.25 : def.kind === 'pistol' || def.kind === 'smg' ? 0.85 : 1) * (this.fancy ? 0.8 : 1));
+    this.prongs.visible = this.fancy && this.flash.visible;
+    if (this.prongs.visible) {
+      this.prongs.position.copy(v.muzzle).addScaledVector(this.barrelDir, 0.01);
+      this.prongs.quaternion.setFromUnitVectors(_zUnit, this.barrelDir);
+      this.prongs.rotateZ(this.flash.rotation.z);
+      const len = (big ? 0.3 : def.kind === 'pistol' ? 0.16 : 0.22) * (0.85 + Math.random() * 0.3);
+      this.prongs.scale.set(len * 0.45, len * 0.45, len);
+    }
     // Ánh nóng: sáng nhất ngay lúc bắn rồi tắt nhanh, đặt sát đầu nòng để hắt lên nòng, ốp tay và găng tay trái
     const lit = this.flash.visible ? Math.max(0, this.flashTime / 0.05) : 0;
     this.flashLight.position.copy(v.muzzle).addScaledVector(this.barrelDir, 0.02);

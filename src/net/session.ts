@@ -136,7 +136,7 @@ export class HostSession {
   private lastSeen = new Map<string, number>();
   private timer: ReturnType<typeof setInterval>;
 
-  constructor(private game: Game, readonly room: HostRoom, public me: { name: string; team: Team }, public map: MapId = 'pho_cho') {
+  constructor(private game: Game, readonly room: HostRoom, public me: { name: string; team: Team }, public map: MapId = 'hue') {
     room.onMessage = (key, msg) => { this.lastSeen.set(key, Date.now()); this.onMessage(key, msg); };
     room.onJoin = (key) => this.lastSeen.set(key, Date.now());
     room.onLeave = (key) => this.onLeave(key);
@@ -355,7 +355,7 @@ export class ClientSession {
       case 'err': this.onError(msg.msg); break;
       case 'bye': this.lost(); break;
       case 'start': {
-        const map: MapId = isMapId(msg.map) ? msg.map : 'pho_cho';
+        const map: MapId = isMapId(msg.map) ? msg.map : 'hue';
         if (!mapReady(map)) {
           // Chưa tải xong bản đồ: chờ tải, giữ lại các tin tới trong lúc đó
           this.held = [];
@@ -523,7 +523,7 @@ export class ClientSession {
 
 // ───────────── Tạo / vào phòng ─────────────
 
-export async function hostRoom(game: Game, me: { name: string; team: Team }, map: MapId = 'pho_cho') {
+export async function hostRoom(game: Game, me: { name: string; team: Team }, map: MapId = 'hue') {
   const room = await HostRoom.create();
   return new HostSession(game, room, me, map);
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHTING, PostFX, SunShadows, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
+import { LIGHTING, PostFX, SunShadows, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
 import { TeamBrain } from '../ai/teamBrain';
 import { LINEUPS, SOUND } from '../ai/config';
@@ -25,6 +25,8 @@ import { inWater, lineOfSight, WADE, rayAABB, raycastWorld, traceBullet, traceMu
 import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap } from '../world/mapAuto';
 import { buildMapMeshes } from '../world/mapBuilder';
+import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
+import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
 import { hasCharacterModels } from './assets';
@@ -78,7 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   side: 'random', difficulty: 'normal', sensitivity: 1.8, volume: 0.7, quality: 'medium',
   fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', fpsCap: 'off', voice: 'on', ambient: 'on', ff: 'off',
   chThick: '2', chGap: 'normal', chDot: 'on', chStyle: 'cross', chOutline: 'on', chDynamic: 'on',
-  vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on', map: 'pho_cho',
+  vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on', map: 'hue',
 };
 /** Sương thẳng của mức Thấp / Trung bình (m). Cao / Cực cao dùng sương không khí (graphics.ts ATMOSPHERE). */
 const FOG_NEAR = 95, FOG_FAR = 280;
@@ -217,6 +219,14 @@ export class Game implements BotWorld {
   private sky: THREE.Object3D | null = null;
   /** Nhóm chứa toàn bộ hình của bản đồ đang chơi (đổi bản đồ thì gỡ cả nhóm). */
   private mapRoot!: THREE.Object3D;
+  /** Phản chiếu thật trên mặt hồ / kênh (Cao / Cực cao). */
+  private water = new WaterReflection();
+  /** Hoạt ảnh của bản đồ .glb (null nếu không có). */
+  private mapMixer: THREE.AnimationMixer | null = null;
+  /** Nhân vật đang được nhìn góc thứ nhất (ẩn trong cảnh chính, chỉ hiện trong ảnh phản chiếu mặt nước). */
+  private selfModel: { c: Character; m: CharacterModel | GlbCharacterModel } | null = null;
+  /** Ai đang đứng trong nước ở khung trước (bước xuống nước → tiếng "tõm"). */
+  private wetPrev = new Map<number, boolean>();
   private roundLog: { winner: Team; reason: string; winnerSide: Side }[] = [];
   /** Phe của đội người chơi lúc dựng ảnh đại diện (đổi phe → dựng lại: cảnh sát ↔ kẻ trộm). */
   private portraitSide: Side | null = null;
@@ -227,6 +237,8 @@ export class Game implements BotWorld {
   /** Mốc thời gian được vẽ khung kế tiếp khi có giới hạn FPS. */
   private nextFrameAt = 0;
   private fireAcc = new Map<number, number>();
+  /** Lúc được kêu đau tiếp theo của từng người đang đứng trong lửa. */
+  private painAt = new Map<number, number>();
   /** Tiền đặt lại cho vòng tới (đổi phe hết hiệp một / vào hiệp phụ), null = không đặt lại. */
   private resetEconomy: number | null = null;
   /** Người đặt / gỡ bom trong vòng (id nhân vật, 0 = chưa có). */
@@ -294,7 +306,7 @@ export class Game implements BotWorld {
     vmSun.position.set(-1, 2, 1);
     this.vmScene.add(vmSun);
 
-    if (!isMapId(this.settings.map)) this.settings.map = 'pho_cho';
+    if (!isMapId(this.settings.map)) this.settings.map = 'hue';
     ({ map: this.map, nav: this.nav } = prepareMap(this.settings.map));
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
@@ -340,6 +352,7 @@ export class Game implements BotWorld {
     this.buyMenu.onRebuy = () => { if (this.netCmd) this.netCmd({ k: 'rebuy' }); else this.rebuy(this.player); };
     this.buyMenu.onQuick = (k) => { if (this.netCmd) this.netCmd({ k: 'quick', q: k }); else this.quickBuy(this.player, k); };
     this.effects = new Effects(this.scene);
+    this.effects.setSurfaces(this.mapRoot);
     this.viewmodel = new ViewModel(this.vmCamera, 0x2a3752); // tay áo theo đồng phục Đội Xanh
     this.ground = new GroundItems(this.scene);
     this.ground.onLand = (it, fall) => {
@@ -394,6 +407,12 @@ export class Game implements BotWorld {
       meshes[0].material = this.skyMat;
       if (sunDisc) sunDisc.visible = false;
     }
+    this.water.attach(root);
+    // Hoạt ảnh có sẵn trong file bản đồ (Huế: cá koi, đèn lồng…)
+    this.mapMixer = null;
+    root.traverse((o) => { if (o.userData.mixer) this.mapMixer = o.userData.mixer as THREE.AnimationMixer; });
+    // Bù sáng chỗ có mái che rộng (chợ khu B Sài Gòn), chỉ có hiệu lực ở Cao / Cực cao
+    setLocalFill(marketFill(this.map.id));
     return root;
   }
 
@@ -402,12 +421,13 @@ export class Game implements BotWorld {
    * chiến thuật của bản đồ mới. Hình .glb của bản đồ phải tải xong trước (loadMapModel).
    */
   useMap(id: MapId) {
-    if (!isMapId(id)) id = 'pho_cho';
+    if (!isMapId(id)) id = 'hue';
     if (this.map.id === id) return;
     this.scene.remove(this.mapRoot);
     ({ map: this.map, nav: this.nav } = prepareMap(id));
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
+    this.effects?.setSurfaces(this.mapRoot);
     this.hud.setMap(this.map);
     this.brains = this.makeBrains();
     this.prewarmAI();
@@ -511,6 +531,12 @@ export class Game implements BotWorld {
     // Đổi mức đồ họa → thử lại đầy đủ hiệu ứng (bậc giảm tải tính lại từ đầu)
     if (this.appliedQuality !== q) { this.appliedQuality = q; this.postfx?.setPerf(0); }
     this.postfx?.setQuality(q, this.weakGpu());
+    // Bước 4: hiệu ứng chiến đấu kiểu mới (lỗ đạn theo vật liệu, bụi, tia lửa, khói nòng) chỉ ở Cao / Cực cao
+    this.effects.setFancy(q === 'high' || q === 'ultra');
+    this.viewmodel.fancy = q === 'high' || q === 'ultra';
+    // Mặt nước phản chiếu thật (thấy cả bóng mình) chỉ ở Cao / Cực cao
+    this.water.enabled = q === 'high' || q === 'ultra';
+    this.water.scale = this.weakGpu() ? LAKE.reflect.scale.weak : q === 'ultra' ? LAKE.reflect.scale.ultra : LAKE.reflect.scale.high;
     this.applyShadows();
     this.applySurfaceTextures();
     this.audio.setVolume(this.settings.volume);
@@ -695,7 +721,7 @@ export class Game implements BotWorld {
   }
 
   /** Máy khách: dựng trận theo danh sách người của máy chủ phòng (trạng thái trận sẽ tới qua mạng). */
-  startClient(roster: RosterEntry[], myId: number, blueSide: Side, map: MapId = 'pho_cho') {
+  startClient(roster: RosterEntry[], myId: number, blueSide: Side, map: MapId = 'hue') {
     this.useMap(map);
     this.resetMatch();
     this.mode = 'client';
@@ -903,7 +929,7 @@ export class Game implements BotWorld {
       case 'msg': this.hud.message(a[0], a[1]); break;
       case 'money': this.hud.moneyGain(a[0]); break;
       case 'hit': this.hud.hit(a[0], a[1]); this.audio.hit(a[0]); break;
-      case 'hurt': this.hud.hurt(a[0], a[1], performance.now() / 1000); this.audio.hurt(); break;
+      case 'hurt': this.hud.hurt(a[0], a[1], performance.now() / 1000); if (!a[2]) this.audio.hurt(); break;
       case 'hurtSnd': this.audio.hurt(); break;
       case 'cash': this.audio.cash(); break;
       case 'denied': this.audio.buyDenied(); break;
@@ -925,9 +951,10 @@ export class Game implements BotWorld {
    * Tiếng phát ra từ một nhân vật: người trên máy này nghe như tiếng của mình (không định vị),
    * người khác nghe từ chỗ nhân vật đó. Máy chủ phòng gửi luôn cho các máy khách.
    */
-  charSound(c: Character, kind: 'click' | 'reload' | 'knife' | 'defuse', arg = 0, emit = true) {
+  charSound(c: Character, kind: 'click' | 'reload' | 'knife' | 'defuse' | 'pain', arg = 0, emit = true) {
     const at = c.isPlayer ? null : c.pos;
-    if (kind === 'click') this.audio.click(at, arg);
+    if (kind === 'pain') { if (c.isPlayer || c.pos.distanceTo(this.camera.position) < 40) this.audio.painCry(at, c.id); }
+    else if (kind === 'click') this.audio.click(at, arg);
     else if (kind === 'reload') this.audio.reload(at);
     else if (kind === 'knife') this.audio.shot('knife', at);
     else if (kind === 'defuse') this.audio.defuseTick(at, arg);
@@ -1286,11 +1313,39 @@ ${this.gpuName()}`;
   }
 
   /**
+   * Mặt nước: vòng gợn quanh người đang lội, rồi vẽ ảnh phản chiếu (Cao / Cực cao, chỉ khi mặt nước trong tầm nhìn).
+   * Nhân vật đang nhìn góc thứ nhất bình thường ẩn; trong ảnh phản chiếu thì hiện → đứng bờ / lội nước thấy bóng mình.
+   */
+  private renderWater(alpha: number, dt: number) {
+    if (!this.water.present) return;
+    const cam = this.camera.position, waders: Wader[] = [];
+    for (const c of this.chars) {
+      if (!c.alive || !inWater(c.pos.x, c.pos.y, c.pos.z)) continue;
+      waders.push({ x: c.pos.x, z: c.pos.z, speed: c.hSpeed(), seed: c.id });
+    }
+    waders.sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z));
+    this.water.setWaders(waders);
+    const self = this.selfModel;
+    this.water.enabled = (this.settings.quality === 'high' || this.settings.quality === 'ultra') && this.postfx.perf < 2;
+    this.water.render(this.renderer, this.scene, this.camera,
+      self ? () => { self.m.root.visible = true; self.m.update(self.c, alpha, dt, this.time); } : undefined,
+      self ? () => { self.m.root.visible = false; } : undefined);
+  }
+
+  /**
    * Tiếng bước chân / tiếp đất của c trên máy này (máy nào cũng tự tính từ chuyển động, không cần gửi qua mạng).
    * Trả về có bước chân không và độ mạnh tiếp đất (0 = không) để máy chủ báo cho AI nghe.
    */
   feet(c: Character, dt: number): { step: boolean; land: number } {
     let step = false, land = 0;
+    // Bước xuống nước (đi / chạy từ bờ xuống hồ): tiếng "tõm" một lần; nhảy xuống thì đã có tiếng tiếp đất dưới nước
+    const wetNow = c.alive && inWater(c.pos.x, c.pos.y, c.pos.z);
+    if (wetNow && !this.wetPrev.get(c.id) && c.landImpact <= 0) {
+      const loud = WADE.enterLoud * Math.min(1, 0.4 + c.hSpeed() / 5);
+      if (c.isPlayer) this.audio.splash(null, loud);
+      else if (c.pos.distanceTo(this.camera.position) < 30) this.audio.splash(c.pos, loud * (c.team === this.player.team ? 0.7 : 1.2));
+    }
+    this.wetPrev.set(c.id, wetNow);
     if (footstepRadius({ onGround: c.onGround, speed: c.hSpeed(), walking: c.walking, crouch: c.crouchAmt }) > 0) {
       c.footTimer += dt;
       // Lội trong hồ: bước nặng, thưa hơn; tiếng nước thay cho tiếng giày
@@ -2383,6 +2438,11 @@ ${this.gpuName()}`;
       const whole = Math.floor(acc);
       this.fireAcc.set(c.id, acc - whole);
       if (whole > 0) {
+        // Kêu đau khi bị cháy (thay tiếng rè), mỗi người cách nhau ~0,7–1,1 giây
+        if (this.time >= (this.painAt.get(c.id) ?? 0)) {
+          this.painAt.set(c.id, this.time + 0.7 + Math.random() * 0.4);
+          this.charSound(c, 'pain', 0);
+        }
         this.applyDamage(f.owner, c, WEAPONS.luuChay, whole, 1, 'legs', 0, true);
         if (c.team !== f.owner.team) this.brains[f.owner.team].fireHit(f.owner);
       }
@@ -2506,11 +2566,16 @@ ${this.gpuName()}`;
       if (!c.isPlayer || Math.random() < 0.35) this.effects.tracer(muzzle, end);
       // Ánh lửa đầu nòng chiếu lên cảnh xung quanh (tường, đất) như khi bot bắn
       if (def.sound !== 'silenced') this.effects.muzzleLight(muzzle);
+      // Khói mỏng đầu nòng (mức Cao / Cực cao)
+      this.effects.muzzleSmoke(muzzle, _dir.copy(end).sub(muzzle).normalize());
       this.audio.shot(def.sound, null);
     } else {
       model.muzzleWorld(muzzle);
       this.effects.tracer(muzzle, end);
-      if (!this.isSpectating(c) && def.sound !== 'silenced') this.effects.muzzleFlash(muzzle, this.camera);
+      if (!this.isSpectating(c) && def.sound !== 'silenced') {
+        const big = def.kind === 'shotgun' || def.kind === 'sniper' || (def.kind === 'rifle' && def.sound === 'heavy');
+        this.effects.muzzleFlash(muzzle, this.camera, _dir.copy(end).sub(muzzle).normalize(), big);
+      }
       this.audio.shot(def.sound, this.isSpectating(c) ? null : muzzle);
     }
   }
@@ -2637,7 +2702,7 @@ ${this.gpuName()}`;
     if (att.team !== vic.team && att !== vic) this.brains[vic.team].report(att, this.guessFrom(vic, att), this.time, 'hurt');
     const killed = vic.health <= 0;
     if (att !== vic) this.ui(att, 'hit', group === 'head', killed);
-    this.ui(vic, 'hurt', att.pos.x, att.pos.z);
+    this.ui(vic, 'hurt', att.pos.x, att.pos.z, raw ? 1 : 0); // lửa: không phát tiếng trúng đòn (đã có tiếng kêu đau)
     if (killed) this.kill(att, vic, def, group === 'head' && !raw);
   }
 
@@ -2810,9 +2875,10 @@ ${this.gpuName()}`;
       // Nhân vật (địch đang dưới tâm ngắm có viền đỏ mảnh)
       const aimed = view.alive && !this.mapOpen ? this.aimTarget(view) : null;
       setOutlineScale(this.camera.fov, this.renderer.domElement.clientHeight || window.innerHeight);
+      this.selfModel = null;
       for (const c of this.chars) {
         const m = this.models.get(c.id)!;
-        if (c === view && c.alive) { m.root.visible = false; continue; }
+        if (c === view && c.alive) { m.root.visible = false; this.selfModel = { c, m }; continue; }
         if (c.isPlayer && c.alive) { m.root.visible = false; continue; }
         if ('setOutline' in m) m.setOutline(c === aimed);
         m.update(c, alpha, dt, this.time);
@@ -2875,6 +2941,7 @@ ${this.gpuName()}`;
       // Âm thanh: tai người nghe ở camera
       dirFromAngles(view.yaw, 0, _dir);
       this.audio.setListener(this.camera.position, _dir.x, _dir.y, _dir.z);
+      this.effects.setViewport(this.renderer.domElement.height, this.camera.fov);
       this.effects.update(dt);
     }
     this.renderer.info.autoReset = false;
@@ -2890,6 +2957,8 @@ ${this.gpuName()}`;
     this.shadows.track(this.scene);
     this.sky?.position.copy(this.camera.position);
     if (this.skyMat) this.skyMat.uniforms.time.value = performance.now() / 1000;
+    this.mapMixer?.update(dt);
+    this.renderWater(alpha, dt);
     this.postfx.render(this.running, performance.now() / 1000);
     this.blackWatch();
   }

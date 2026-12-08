@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bulletHoleTexture, muzzleFlashTexture } from './graphics';
+import { SurfaceGrid } from './surfaceGrid';
 
 /** Kiểu hạt khi đạn trúng từng loại vật liệu. */
 interface ImpactStyle { color: number; count: number; speed: number; size: number; life: number; gravity: number; decal: boolean; spark?: number }
@@ -15,6 +16,304 @@ export const IMPACT: Record<string, ImpactStyle> = {
   truck: { color: 0xffd27a, count: 7, speed: 6.5, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 },
   moto: { color: 0xffd27a, count: 6, speed: 6, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 },
 };
+
+// ───────────────────────── Bước 4: hiệu ứng chiến đấu (chỉ mức Cao / Cực cao) ─────────────────────────
+
+/** Loại lỗ đạn theo vật liệu trúng. */
+type HoleKind = 'plaster' | 'floor' | 'wood' | 'metal';
+const HOLE_OF: Record<string, HoleKind> = { wall: 'plaster', boundary: 'plaster', planter: 'plaster', floor: 'floor', wood: 'wood', crate: 'wood', stall: 'wood', car: 'metal', truck: 'metal', moto: 'metal' };
+
+/**
+ * Thông số hiệu ứng chiến đấu mức Cao / Cực cao (chỉnh ở đây).
+ * holeSize: cạnh lỗ đạn (m); holes: số lỗ giữ lại mỗi loại; dust: bụi bung ra khi trúng (màu, cỡ đầu → cuối m, đời s, độ đặc);
+ * sparks: số tia lửa (kim loại / đá), xác suất có tia lửa ở tường đá; muzzleSmoke: khói đầu nòng sau mỗi phát.
+ */
+export const COMBAT_FX = {
+  holes: 260,
+  holeSize: { plaster: 0.17, floor: 0.16, wood: 0.15, metal: 0.13 } as Record<HoleKind, number>,
+  dust: {
+    plaster: { color: 0xd8cbb2, size: [0.16, 0.85], life: 1.2, alpha: 0.65, n: 3 },
+    floor: { color: 0xb5ad9e, size: [0.14, 0.75], life: 1.1, alpha: 0.6, n: 3 },
+    wood: { color: 0xa98058, size: [0.1, 0.45], life: 0.8, alpha: 0.35, n: 2 },
+    metal: { color: 0x6c6a66, size: [0.08, 0.4], life: 0.6, alpha: 0.28, n: 2 },
+  } as Record<HoleKind, { color: number; size: [number, number]; life: number; alpha: number; n: number }>,
+  sparks: { metal: 12, stoneChance: 0.3, stone: 3 },
+  muzzleSmoke: { size: [0.06, 0.4] as [number, number], life: 0.9, alpha: 0.16 },
+};
+
+/** Vẽ ảnh vuông có kênh trong suốt (canvas → texture sRGB). */
+function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, h = size) {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = h;
+  draw(c.getContext('2d')!, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Hạt ngẫu nhiên cố định (lỗ đạn vẽ một lần, giống nhau mỗi lần tải). */
+function rng(seed: number) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+
+/** Đa giác méo quanh tâm (miệng hố vỡ lởm chởm). */
+function jagged(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, rough: number, n: number, R: () => number) {
+  g.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2, rr = r * (1 - rough + R() * rough * 2);
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.closePath();
+}
+
+/**
+ * Lỗ đạn theo vật liệu: vữa (hố vỡ sáng màu vữa, lõi đen, vết nứt), nền (hố xám, cháy xém), gỗ (lỗ dẹt, dăm gỗ
+ * theo thớ), kim loại (lỗ nhỏ tròn, viền kim loại sáng bị móp, quầng xém).
+ */
+export function holeTexture(kind: HoleKind) {
+  return canvasTex(128, (g, s) => {
+    const R = rng(kind.length * 7919 + 13), c = s / 2;
+    if (kind === 'metal') {
+      const sc = g.createRadialGradient(c, c, 0, c, c, c * 0.95);
+      sc.addColorStop(0, 'rgba(20,18,16,0.55)'); sc.addColorStop(0.5, 'rgba(30,26,22,0.25)'); sc.addColorStop(1, 'rgba(30,26,22,0)');
+      g.fillStyle = sc; g.fillRect(0, 0, s, s);
+      const ring = g.createRadialGradient(c, c, c * 0.18, c, c, c * 0.48);
+      ring.addColorStop(0, 'rgba(235,235,240,0.95)'); ring.addColorStop(0.55, 'rgba(160,162,168,0.8)'); ring.addColorStop(1, 'rgba(120,120,125,0)');
+      g.fillStyle = ring; g.beginPath(); g.arc(c, c, c * 0.48, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(8,8,8,1)'; jagged(g, c, c, c * 0.2, 0.12, 14, R); g.fill();
+      return;
+    }
+    if (kind === 'wood') {
+      // Dăm gỗ theo thớ (dọc trục y của ảnh)
+      g.strokeStyle = 'rgba(214,176,124,0.85)'; g.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        const x = c + (R() - 0.5) * c * 0.55, len = c * (0.35 + R() * 0.5), w = 1.5 + R() * 3;
+        g.lineWidth = w; g.beginPath(); g.moveTo(x, c - len); g.lineTo(x + (R() - 0.5) * 6, c + len); g.stroke();
+      }
+      const sh = g.createRadialGradient(c, c, 0, c, c, c * 0.5);
+      sh.addColorStop(0, 'rgba(25,16,8,0.9)'); sh.addColorStop(1, 'rgba(40,26,12,0)');
+      g.fillStyle = sh; g.save(); g.translate(c, c); g.scale(0.7, 1.15); g.beginPath(); g.arc(0, 0, c * 0.5, 0, Math.PI * 2); g.restore(); g.fill();
+      g.fillStyle = 'rgba(6,4,2,1)'; g.save(); g.translate(c, c); g.scale(0.75, 1.25); jagged(g, 0, 0, c * 0.17, 0.25, 12, R); g.restore(); g.fill();
+      return;
+    }
+    // Vữa / nền: hố vỡ lởm chởm, đáy hố tối dần vào lõi, vài vết nứt
+    const floor = kind === 'floor';
+    g.fillStyle = floor ? 'rgba(70,66,60,0.35)' : 'rgba(40,34,28,0.18)';
+    jagged(g, c, c, c * 0.92, 0.3, 22, R); g.fill();
+    g.fillStyle = floor ? 'rgba(205,200,190,0.75)' : 'rgba(240,232,214,0.9)';
+    jagged(g, c, c, c * 0.62, 0.32, 18, R); g.fill();
+    const pit = g.createRadialGradient(c, c, c * 0.08, c, c, c * 0.5);
+    pit.addColorStop(0, 'rgba(10,9,8,1)'); pit.addColorStop(0.35, 'rgba(60,54,46,0.95)'); pit.addColorStop(1, 'rgba(150,140,124,0)');
+    g.fillStyle = pit; jagged(g, c, c, c * 0.5, 0.25, 16, R); g.fill();
+    g.strokeStyle = 'rgba(30,26,22,0.75)'; g.lineWidth = 1.4;
+    for (let i = 0; i < 5; i++) {
+      let a = R() * Math.PI * 2, x = c + Math.cos(a) * c * 0.3, y = c + Math.sin(a) * c * 0.3;
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { a += (R() - 0.5) * 0.9; x += Math.cos(a) * c * 0.12; y += Math.sin(a) * c * 0.12; g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(4,4,4,1)'; jagged(g, c, c, c * 0.13, 0.2, 12, R); g.fill();
+  });
+}
+
+/** Ngọn lửa đầu nòng nhìn ngang: gốc sáng trắng, thon dài ra trước, viền cam, vài tia lởm chởm. Trục dài = trục y ảnh (gốc ở dưới). */
+export function flameTexture() {
+  return canvasTex(64, (g, s) => {
+    const w = s, h = s * 4, R = rng(4242);
+    for (let layer = 0; layer < 3; layer++) {
+      const k = 1 - layer * 0.3;
+      const grd = g.createLinearGradient(0, h, 0, h * (0.05 + layer * 0.15));
+      grd.addColorStop(0, layer === 2 ? 'rgba(255,255,240,1)' : 'rgba(255,230,160,1)');
+      grd.addColorStop(0.35, layer === 0 ? 'rgba(255,150,50,0.85)' : 'rgba(255,210,120,0.9)');
+      grd.addColorStop(1, 'rgba(255,110,30,0)');
+      g.fillStyle = grd;
+      g.beginPath(); g.moveTo(w / 2 - w * 0.16 * k, h);
+      const steps = 8;
+      for (let i = 1; i <= steps; i++) { const t = i / steps; g.lineTo(w / 2 - w * 0.42 * k * Math.sin(t * Math.PI) * (0.7 + R() * 0.5), h - t * h * (0.95 - layer * 0.15)); }
+      for (let i = steps; i >= 1; i--) { const t = i / steps; g.lineTo(w / 2 + w * 0.42 * k * Math.sin(t * Math.PI) * (0.7 + R() * 0.5), h - t * h * (0.95 - layer * 0.15)); }
+      g.lineTo(w / 2 + w * 0.16 * k, h); g.closePath(); g.fill();
+    }
+  }, 256);
+}
+
+/** Ảnh khói mềm (đốm tròn mờ có vân), dùng cho bụi trúng đạn và khói đầu nòng. */
+function puffTexture() {
+  return canvasTex(64, (g, s) => {
+    const R = rng(99), c = s / 2;
+    for (let i = 0; i < 14; i++) {
+      const x = c + (R() - 0.5) * s * 0.42, y = c + (R() - 0.5) * s * 0.42, r = s * (0.14 + R() * 0.2);
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, s, s);
+    }
+  });
+}
+
+/** Ngọn lửa phụt dọc theo nòng: 2 tấm bắt chéo chứa trục nòng (nhìn ngang thấy lửa thon dài, nhìn thẳng thấy chữ thập). */
+export function buildFlameProngs(mat: THREE.Material): THREE.Group {
+  const grp = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.translate(0, 0.5, 0);      // gốc ở đầu nòng, kéo dài theo +y
+  geo.rotateX(Math.PI / 2);      // trục dài → +z
+  for (const rz of [0, Math.PI / 2]) {
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.z = rz;
+    grp.add(m);
+  }
+  return grp;
+}
+
+const PUFF_VS = `
+attribute float aSize;
+attribute float aAlpha;
+attribute vec3 aColor;
+attribute float aRot;
+varying float vAlpha;
+varying vec3 vColor;
+varying float vRot;
+uniform float uScale;
+void main() {
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = min(aSize * uScale / max(0.1, -mv.z), 512.0);
+  vAlpha = aAlpha; vColor = aColor; vRot = aRot;
+}`;
+const PUFF_FS = `
+uniform sampler2D map;
+varying float vAlpha;
+varying vec3 vColor;
+varying float vRot;
+void main() {
+  vec2 p = gl_PointCoord - 0.5;
+  float c = cos(vRot), s = sin(vRot);
+  p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
+  float a = texture2D(map, p).a * vAlpha;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vColor, a);
+  #include <colorspace_fragment>
+}`;
+
+/** Bụi / khói mềm: một Points (1 lệnh vẽ), mỗi hạt to dần, mờ dần, trôi chậm. */
+class Puffs {
+  readonly N = 160;
+  points: THREE.Points;
+  private pos: Float32Array; private vel: Float32Array; private size: Float32Array; private alpha: Float32Array;
+  private color: Float32Array; private rot: Float32Array;
+  private s0 = new Float32Array(this.N); private s1 = new Float32Array(this.N); private a0 = new Float32Array(this.N);
+  private life = new Float32Array(this.N); private max = new Float32Array(this.N); private spin = new Float32Array(this.N);
+  private idx = 0;
+  private col = new THREE.Color();
+  constructor(scene: THREE.Scene) {
+    const g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(this.N * 3); this.vel = new Float32Array(this.N * 3);
+    this.size = new Float32Array(this.N); this.alpha = new Float32Array(this.N); this.color = new Float32Array(this.N * 3); this.rot = new Float32Array(this.N);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aColor', new THREE.BufferAttribute(this.color, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aRot', new THREE.BufferAttribute(this.rot, 1).setUsage(THREE.DynamicDrawUsage));
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: PUFF_VS, fragmentShader: PUFF_FS, transparent: true, depthWrite: false,
+      uniforms: { map: { value: puffTexture() }, uScale: { value: 800 } },
+    });
+    this.points = new THREE.Points(g, mat);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 2;
+    scene.add(this.points);
+  }
+  /** Cỡ hạt tính theo chiều cao khung hình (điểm ảnh trên 1 m ở khoảng cách 1 m). */
+  setViewport(heightPx: number, fovDeg: number) {
+    (this.points.material as THREE.ShaderMaterial).uniforms.uScale.value = heightPx / (2 * Math.tan((fovDeg * Math.PI) / 360));
+  }
+  emit(p: THREE.Vector3, v: THREE.Vector3, color: number, s0: number, s1: number, life: number, alpha: number) {
+    const i = this.idx++ % this.N;
+    this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
+    this.vel[i * 3] = v.x; this.vel[i * 3 + 1] = v.y; this.vel[i * 3 + 2] = v.z;
+    // Bụi ngoài trời nhận ánh sáng chung: làm tối nhẹ để không phát sáng trong chỗ râm
+    this.col.set(color).convertSRGBToLinear().multiplyScalar(0.8);
+    this.color[i * 3] = this.col.r; this.color[i * 3 + 1] = this.col.g; this.color[i * 3 + 2] = this.col.b;
+    this.s0[i] = s0; this.s1[i] = s1; this.a0[i] = alpha; this.life[i] = this.max[i] = life * (0.8 + Math.random() * 0.4);
+    this.rot[i] = Math.random() * Math.PI * 2; this.spin[i] = (Math.random() - 0.5) * 1.2;
+    this.size[i] = s0; this.alpha[i] = alpha;
+  }
+  update(dt: number) {
+    let any = false;
+    for (let i = 0; i < this.N; i++) {
+      if (this.life[i] <= 0) continue;
+      any = true;
+      this.life[i] -= dt;
+      const t = 1 - Math.max(0, this.life[i]) / this.max[i];       // 0 → 1
+      const j = i * 3, drag = Math.max(0, 1 - dt * 2.5);
+      this.vel[j] *= drag; this.vel[j + 2] *= drag; this.vel[j + 1] = this.vel[j + 1] * drag + dt * 0.25;  // bụi bốc lên nhẹ
+      this.pos[j] += this.vel[j] * dt; this.pos[j + 1] += this.vel[j + 1] * dt; this.pos[j + 2] += this.vel[j + 2] * dt;
+      this.size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * (1 - (1 - t) * (1 - t));
+      this.alpha[i] = this.life[i] > 0 ? this.a0[i] * Math.min(1, t * 8) * (1 - t) * (1 - t) : 0;
+      this.rot[i] += this.spin[i] * dt;
+    }
+    if (!any) return;
+    const a = this.points.geometry.attributes;
+    a.position.needsUpdate = a.aSize.needsUpdate = a.aAlpha.needsUpdate = a.aColor.needsUpdate = a.aRot.needsUpdate = true;
+  }
+  clear() { this.life.fill(0); this.alpha.fill(0); (this.points.geometry.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true; }
+}
+
+/** Tia lửa: đoạn thẳng sáng (HDR, cộng màu → bloom) kéo dài theo hướng bay, rơi theo trọng lực. */
+class Sparks {
+  readonly N = 120;
+  lines: THREE.LineSegments;
+  private pos: Float32Array; private col: Float32Array;
+  private p = new Float32Array(this.N * 3); private v = new Float32Array(this.N * 3);
+  private life = new Float32Array(this.N); private max = new Float32Array(this.N);
+  private idx = 0;
+  constructor(scene: THREE.Scene) {
+    const g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(this.N * 6); this.col = new Float32Array(this.N * 6);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.lines.frustumCulled = false;
+    scene.add(this.lines);
+  }
+  emit(at: THREE.Vector3, n: THREE.Vector3, count: number, speed: number) {
+    for (let k = 0; k < count; k++) {
+      const i = this.idx++ % this.N, j = i * 3;
+      this.p[j] = at.x; this.p[j + 1] = at.y; this.p[j + 2] = at.z;
+      // Bật ra theo pháp tuyến, toả hình nón rộng
+      const sp = speed * (0.5 + Math.random() * 0.7);
+      this.v[j] = (n.x * 0.8 + (Math.random() - 0.5) * 1.3) * sp;
+      this.v[j + 1] = (n.y * 0.8 + (Math.random() - 0.2) * 1.1) * sp;
+      this.v[j + 2] = (n.z * 0.8 + (Math.random() - 0.5) * 1.3) * sp;
+      this.life[i] = this.max[i] = 0.18 + Math.random() * 0.3;
+    }
+  }
+  update(dt: number) {
+    let any = false;
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3, o = i * 6;
+      if (this.life[i] <= 0) {
+        if (this.col[o] !== 0) { this.col.fill(0, o, o + 6); any = true; }
+        continue;
+      }
+      any = true;
+      this.life[i] -= dt;
+      this.v[j + 1] -= 9.8 * dt;
+      this.p[j] += this.v[j] * dt; this.p[j + 1] += this.v[j + 1] * dt; this.p[j + 2] += this.v[j + 2] * dt;
+      // Đuôi = vị trí lùi lại theo vận tốc (vệt nhoè chuyển động ~ 22 ms)
+      const tail = 0.022;
+      this.pos[o] = this.p[j]; this.pos[o + 1] = this.p[j + 1]; this.pos[o + 2] = this.p[j + 2];
+      this.pos[o + 3] = this.p[j] - this.v[j] * tail; this.pos[o + 4] = this.p[j + 1] - this.v[j + 1] * tail; this.pos[o + 5] = this.p[j + 2] - this.v[j + 2] * tail;
+      const f = Math.max(0, this.life[i] / this.max[i]);
+      // Trắng vàng → cam đỏ khi nguội
+      const r = 6 * f + 1.2, gg = 4.2 * f * f + 0.35, b = 2.2 * f * f * f;
+      this.col[o] = r * f; this.col[o + 1] = gg * f; this.col[o + 2] = b * f;
+      this.col[o + 3] = r * f * 0.25; this.col[o + 4] = gg * f * 0.2; this.col[o + 5] = 0;
+    }
+    if (!any) return;
+    const a = this.lines.geometry.attributes;
+    a.position.needsUpdate = a.color.needsUpdate = true;
+  }
+  clear() { this.life.fill(0); }
+}
 
 /** Vết dao: vài đường khía sẫm, mép sáng (vữa/gỗ lộ ra), hai đầu thon nhọn. */
 function slashTexture() {
@@ -42,6 +341,8 @@ function slashTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+const _zAxis = new THREE.Vector3(0, 0, 1);
 
 /** Vết đạn, tia lửa/mảnh vụn, đường đạn, lửa đầu nòng (gom pool để không tạo rác). */
 export class Effects {
@@ -72,6 +373,32 @@ export class Effects {
   private s = new THREE.Vector3();
   private v = new THREE.Vector3();
   private col = new THREE.Color();
+  /** Mức Cao / Cực cao: lỗ đạn theo vật liệu (có nhận sáng / bóng), bụi mềm, tia lửa, khói nòng, lửa nòng dọc. */
+  private fancy = false;
+  private holes = new Map<HoleKind, { mesh: THREE.InstancedMesh; idx: number }>();
+  private puffs: Puffs;
+  private sparks: Sparks;
+  private prongs: { g: THREE.Group; life: number }[] = [];
+  private prongIdx = 0;
+  /** Lưới tam giác hình bản đồ: dời lỗ đạn ra đúng mặt tường nhìn thấy (dựng dần khi ở mức Cao / Cực cao). */
+  private surfRoot: THREE.Object3D | null = null;
+  private grid: SurfaceGrid | null = null;
+  private _hp = new THREE.Vector3();
+  private _hn = new THREE.Vector3();
+
+  /** Hình bản đồ đang chơi (đổi bản đồ thì gọi lại). */
+  setSurfaces(root: THREE.Object3D | null) { this.surfRoot = root; this.grid = null; }
+
+  /** Bật / tắt hiệu ứng chiến đấu kiểu mới (bước 4). Tắt thì y như cũ. */
+  setFancy(on: boolean) {
+    if (on === this.fancy) return;
+    this.fancy = on;
+    this.clearDecals();
+  }
+  get isFancy() { return this.fancy; }
+
+  /** Cỡ hạt bụi / khói theo khung hình (gọi khi đổi cỡ cửa sổ / FOV). */
+  setViewport(heightPx: number, fovDeg: number) { this.puffs.setViewport(heightPx, fovDeg); }
 
   constructor(scene: THREE.Scene) {
     const dGeo = new THREE.PlaneGeometry(0.14, 0.14);
@@ -118,11 +445,83 @@ export class Effects {
     }
     this.light = new THREE.PointLight(0xffb050, 0, 8, 2);
     scene.add(this.light);
+
+    // ── Bước 4 ──
+    for (const k of ['plaster', 'floor', 'wood', 'metal'] as HoleKind[]) {
+      const mat = new THREE.MeshStandardMaterial({
+        map: holeTexture(k), transparent: true, depthWrite: false, roughness: k === 'metal' ? 0.5 : 0.95, metalness: k === 'metal' ? 0.15 : 0,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      });
+      const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, COMBAT_FX.holes);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      this.holes.set(k, { mesh, idx: 0 });
+    }
+    this.puffs = new Puffs(scene);
+    this.sparks = new Sparks(scene);
+    const prongMat = new THREE.MeshBasicMaterial({ map: flameTexture(), color: new THREE.Color(1, 0.85, 0.6).multiplyScalar(3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    for (let i = 0; i < 12; i++) {
+      const g = buildFlameProngs(prongMat);
+      g.visible = false;
+      scene.add(g);
+      this.prongs.push({ g, life: 0 });
+    }
+  }
+
+  /** Lỗ đạn kiểu mới: theo vật liệu, cỡ và góc xoay ngẫu nhiên. */
+  private hole(p: THREE.Vector3, n: THREE.Vector3, k: HoleKind) {
+    const h = this.holes.get(k)!;
+    const i = h.idx++ % COMBAT_FX.holes;
+    const d = this.dummy;
+    d.position.copy(p).addScaledVector(n, 0.005);
+    d.lookAt(this.v.copy(d.position).add(n));
+    // Gỗ: dăm theo thớ đứng (không xoay ngẫu nhiên hết vòng)
+    d.rotateZ(k === 'wood' ? (Math.random() - 0.5) * 0.4 : Math.random() * Math.PI * 2);
+    d.scale.setScalar(COMBAT_FX.holeSize[k] * (0.8 + Math.random() * 0.45));
+    d.updateMatrix();
+    h.mesh.setMatrixAt(i, d.matrix);
+    h.mesh.count = Math.min(COMBAT_FX.holes, Math.max(h.mesh.count, i + 1));
+    h.mesh.instanceMatrix.needsUpdate = true;
+    d.scale.set(1, 1, 1);
+  }
+
+  /** Bụi bung ra từ chỗ đạn trúng + tia lửa (kim loại; đá thỉnh thoảng). */
+  private impactFancy(p: THREE.Vector3, n: THREE.Vector3, k: HoleKind) {
+    const du = COMBAT_FX.dust[k];
+    for (let i = 0; i < du.n; i++) {
+      this.v.set(n.x * (0.5 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.5, n.y * 0.6 + Math.random() * 0.35, n.z * (0.5 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.5);
+      this.s.copy(p).addScaledVector(n, 0.05 + i * 0.04);
+      this.puffs.emit(this.s, this.v, du.color, du.size[0] * (0.8 + Math.random() * 0.4), du.size[1] * (0.7 + Math.random() * 0.6), du.life, du.alpha);
+    }
+    if (k === 'metal') this.sparks.emit(p, n, COMBAT_FX.sparks.metal, 7);
+    else if ((k === 'plaster' || k === 'floor') && Math.random() < COMBAT_FX.sparks.stoneChance) this.sparks.emit(p, n, COMBAT_FX.sparks.stone, 5);
+  }
+
+  /** Khói mỏng bốc ra đầu nòng sau phát bắn. */
+  muzzleSmoke(p: THREE.Vector3, dir: THREE.Vector3 | null) {
+    if (!this.fancy) return;
+    const m = COMBAT_FX.muzzleSmoke;
+    this.v.set((Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.2);
+    if (dir) this.v.addScaledVector(dir, 0.6);
+    this.puffs.emit(p, this.v, 0xbcb8b0, m.size[0], m.size[1], m.life, m.alpha);
   }
 
   /** Đạn trúng vật: vết đạn + hạt theo vật liệu (bụi gạch, mảnh gỗ, tia lửa kim loại). */
   impact(p: THREE.Vector3, n: THREE.Vector3, kind: string, decal = true) {
     const st = IMPACT[kind] ?? IMPACT.wall;
+    if (this.fancy) {
+      const k = HOLE_OF[kind] ?? 'plaster';
+      // Hộp va chạm nằm lùi sau mặt tường nhìn thấy: dời chỗ trúng ra mặt thật (lưới tam giác), theo pháp tuyến mặt đó
+      const off = this.grid?.probe(p, n, this._hn) ?? null;
+      if (off !== null) { p = this._hp.copy(p).addScaledVector(n, off); n = this._hn; }
+      if (decal && st.decal) this.hole(p, n, k);
+      // Mảnh vụn ít và nhỏ hơn (bụi mềm làm phần chính), kim loại không bắn vụn
+      if (k !== 'metal') this.burst(p, n, this.col.set(st.color).multiplyScalar(0.7).getHex(), Math.ceil(st.count * 0.6), st.speed * 1.2, st.size * 0.6, st.life, Math.max(st.gravity, 8));
+      this.impactFancy(p, n, k);
+      return;
+    }
     if (decal && st.decal) {
       const i = this.decalIdx++ % this.D;
       const d = this.dummy;
@@ -180,13 +579,26 @@ export class Effects {
     t.life = 0.07;
   }
 
-  muzzleFlash(p: THREE.Vector3, camera: THREE.Camera) {
+  muzzleFlash(p: THREE.Vector3, camera: THREE.Camera, dir: THREE.Vector3 | null = null, big = false) {
     const f = this.flashes[this.flashIdx++ % this.flashes.length];
     f.mesh.position.copy(p);
     f.mesh.quaternion.copy(camera.quaternion);
     f.mesh.rotateZ(Math.random() * Math.PI);
     f.mesh.visible = true;
     f.life = 0.05;
+    if (this.fancy && dir) {
+      // Lửa phụt dọc nòng (nhìn ngang thấy ngọn lửa dài), lõi tròn nhỏ lại
+      f.mesh.scale.setScalar(0.55 + Math.random() * 0.2);
+      const pr = this.prongs[this.prongIdx++ % this.prongs.length];
+      pr.g.position.copy(p);
+      pr.g.quaternion.setFromUnitVectors(_zAxis, dir);
+      pr.g.rotateZ(Math.random() * Math.PI);
+      const len = (big ? 0.55 : 0.38) * (0.8 + Math.random() * 0.4);
+      pr.g.scale.set(len * 0.42, len * 0.42, len);
+      pr.g.visible = true;
+      pr.life = 0.05;
+      this.muzzleSmoke(p, dir);
+    } else f.mesh.scale.setScalar(1);
     this.light.position.copy(p);
     this.light.intensity = 6;
     this.lightLife = 0.05;
@@ -199,7 +611,11 @@ export class Effects {
     this.lightLife = 0.05;
   }
 
-  clearDecals() { this.decals.count = 0; this.decalIdx = 0; this.slashes.count = 0; this.slashIdx = 0; }
+  clearDecals() {
+    this.decals.count = 0; this.decalIdx = 0; this.slashes.count = 0; this.slashIdx = 0;
+    for (const h of this.holes.values()) { h.mesh.count = 0; h.idx = 0; }
+    this.puffs?.clear(); this.sparks?.clear();
+  }
 
   update(dt: number) {
     let any = false;
@@ -229,6 +645,18 @@ export class Effects {
       if (f.life <= 0) continue;
       f.life -= dt;
       if (f.life <= 0) f.mesh.visible = false;
+    }
+    for (const pr of this.prongs) {
+      if (pr.life <= 0) continue;
+      pr.life -= dt;
+      if (pr.life <= 0) pr.g.visible = false;
+    }
+    this.puffs.update(dt);
+    this.sparks.update(dt);
+    // Dựng dần lưới tam giác (~20 nghìn tam giác mỗi khung) khi ở mức Cao / Cực cao
+    if (this.fancy && this.surfRoot) {
+      this.grid ??= new SurfaceGrid(this.surfRoot);
+      if (!this.grid.ready) this.grid.build(20000);
     }
     if (this.lightLife > 0) {
       this.lightLife -= dt;

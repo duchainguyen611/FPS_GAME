@@ -5,7 +5,7 @@ import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
 import type { P } from '../world/mapData';
-import { CARRIER, COURAGE, DECISION_LEARN, LINEUPS, RETREAT, VISION } from './config';
+import { CARRIER, COURAGE, DECISION_LEARN, LINEUPS, QUIET, RETREAT, SNIPER_THREAT, SURVIVAL, VISION } from './config';
 import type { DecisionCtx, DecisionKind } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -138,6 +138,8 @@ export class Bot {
   private peekNext = 0;
   private peekUntil = 0;
   private peekDir = 1;
+  /** Lần cuối tâm nằm trong người địch (đủ chuẩn để bắn). */
+  private aimOnAt = -10;
 
   // Phòng thủ: ra sớm, đổi chỗ, canh cùng người chơi, khói rút lui
   private contact = false;          // vòng này đã chạm trán địch
@@ -231,6 +233,8 @@ export class Bot {
     this.angles.reset(0);
     this.angleAim = null;
     this.retreatR = Infinity;
+    this.aimOnAt = -10;
+    this.tradeAt = -10;
   }
 
   // ───────────────────────── Lựu đạn ─────────────────────────
@@ -463,8 +467,11 @@ export class Bot {
     this.state = 'search';
     this.lastSeenPos.copy(pos);
     this.setPath(w, { x: pos.x, z: pos.z, y: pos.y });
+    this.tradeAt = w.time;
     return true;
   }
+  /** Lúc lao lên đổi mạng: vài giây sau đó chạy, không đi bộ. */
+  private tradeAt = -10;
 
   onNewAssignment() {
     this.stage = 0;
@@ -569,7 +576,11 @@ export class Bot {
       }
       if (!c.action) this.state = 'engage';
     } else if (this.target) {
-      if (!this.target.alive) { this.target = null; this.state = 'move'; }
+      if (!this.target.alive) {
+        this.target = null; this.state = 'move';
+        // Bị đông hơn: vừa bắn hạ một người là lộ chỗ — đổi góc ngay, đừng đứng chờ đứa tiếp theo ló vào
+        if (this.survival(w)) { this.exposed = true; this.repositionAt = Math.min(this.repositionAt, t + rand(...SURVIVAL.moveAfterKill)); }
+      }
       else if (t - this.targetSeenAt > 0.6) {
         // Mất dấu → đi tìm (liều thì đuổi, thận trọng thì canh; máu thấp thì nấp chờ)
         this.target = null;
@@ -578,9 +589,11 @@ export class Bot {
         const lowHp = c.health < RETREAT.lowHp && this.traits.aggression < 0.85 && !clutch;
         // Phòng thủ vừa lộ vị trí: phần lớn sẽ đổi chỗ thay vì đứng nguyên góc cũ
         if (this.brain.side === 'defend' && this.traits.patience < 0.8) { this.exposed = true; this.repositionAt = Math.min(this.repositionAt, t + rand(1.2, 2.8)); }
-        let push = !lowHp && !this.fallingBack(t) && (!this.isCarrier || clutch) && (clutch || this.traits.aggression > 0.35 || this.brain.side === 'attack');
+        // Bị đông hơn (phòng thủ, bom chưa đặt): không đuổi — canh tại chỗ rồi đổi góc
+        const surv = this.survival(w);
+        let push = !surv && !lowHp && !this.fallingBack(t) && (!this.isCarrier || clutch) && (clutch || this.traits.aggression > 0.35 || this.brain.side === 'attack');
         // Học: đuổi hay canh trong tình huống này lần trước ra sao (chỉ còn mình / máu thấp / mang bom thì theo luật)
-        if (!clutch && !lowHp && !this.fallingBack(t) && !this.isCarrier && this.brain.decisions.canAsk(c.id, 'chase', t)) push = this.learnChoice(w, 'chase', push, 'push', 'hold');
+        if (!surv && !clutch && !lowHp && !this.fallingBack(t) && !this.isCarrier && this.brain.decisions.canAsk(c.id, 'chase', t)) push = this.learnChoice(w, 'chase', push, 'push', 'hold');
         if (push) {
           this.state = 'search';
           this.setPath(w, { x: this.lastSeenPos.x, z: this.lastSeenPos.z, y: this.lastSeenPos.y });
@@ -612,7 +625,7 @@ export class Bot {
       const enemy = w.chars.find((ch) => ch.id === s.sourceId);
       if (enemy) this.brain.report(enemy, guess, t, 'heard');
       // Liều lĩnh + gần → chủ động đi tìm
-      if (s.kind === 'shot' && dist < 28 && this.state !== 'search' && !this.fallingBack(t) && !this.isCarrier
+      if (s.kind === 'shot' && dist < 28 && this.state !== 'search' && !this.fallingBack(t) && !this.isCarrier && !this.survival(w)
         && this.brain.decisions.canAsk(c.id, 'investigate', t) && this.learnChoice(w, 'investigate', this.traits.aggression > 0.55, 'go', 'stay')) {
         this.state = 'search';
         this.lastSeenPos.copy(guess);
@@ -637,10 +650,14 @@ export class Bot {
     // 3c. Tự ném lựu vào chỗ địch vừa được báo mà không thấy
     if (!this.jobs.length && this.state !== 'engage' && !c.action && t >= this.nextNade) {
       this.nextNade = t + 1;
-      const m = this.brain.freshest(c.pos, t, 1.5, 28);
-      if (m && m.distanceTo(c.pos) > 9 && Math.random() < this.d.utility * 0.2) {
-        const type: GrenadeId | null = this.hasNade('luuNo') ? 'luuNo' : this.brain.side === 'defend' && this.hasNade('luuChay') ? 'luuChay' : null;
-        if (type) this.queueThrow(type, m, t + 2.5, type === 'luuNo' ? 'Fire in the hole!' : 'Molly out!');
+      // Bị đông hơn: lựu là thứ giữ mạng — ném vào chỗ địch vừa được báo (tin mới hơn, gần hơn), thiếu lựu nổ thì khói chắn
+      const surv = this.survival(w);
+      const m = this.brain.freshest(c.pos, t, surv ? 2.5 : 1.5, 28);
+      if (m && m.distanceTo(c.pos) > (surv ? 7 : 9) && Math.random() < (surv ? SURVIVAL.nadeChance : this.d.utility * 0.2)) {
+        let type: GrenadeId | null = this.hasNade('luuNo') ? 'luuNo' : this.brain.side === 'defend' && this.hasNade('luuChay') ? 'luuChay' : null;
+        if (!type && surv && this.hasNade('luuKhoi') && this.knownNear(w, 20) >= SURVIVAL.smokeWhen) type = 'luuKhoi';
+        const say = type === 'luuNo' ? 'Fire in the hole!' : type === 'luuChay' ? 'Molly out!' : 'Smoking them off!';
+        if (type) this.queueThrow(type, type === 'luuKhoi' ? _tp.copy(c.pos).lerp(m, 0.6) : m, t + 2.5, say);
       }
     }
 
@@ -726,6 +743,46 @@ export class Bot {
       }
     }
     if (this.state === 'move' || this.state === 'hold') this.followPlan(w);
+    if (!this.sneak && this.walkQuiet(w)) this.sneak = true;
+  }
+
+  /**
+   * Bị đông hơn mà bom chưa đặt (phòng thủ): chơi để sống lâu — không đuổi, ném lựu từ chỗ nấp, ló lấy tin, bắn xong đổi chỗ.
+   */
+  private survival(w: BotWorld): boolean {
+    if (this.brain.side !== 'defend' || w.bomb.state === 'planted') return false;
+    const adv = this.brain.advantage;
+    return adv <= SURVIVAL.outnumbered || (this.matesAlive(w) === 0 && adv <= SURVIVAL.aloneOutnumbered);
+  }
+
+  /** Số địch đội biết đang ở trong r mét. */
+  private knownNear(w: BotWorld, r: number): number {
+    const c = this.c;
+    let n = 0;
+    for (const [, m] of this.brain.memory.live(w.time, 0.25)) if (Math.hypot(m.pos.x - c.pos.x, m.pos.z - c.pos.z) < r) n++;
+    return n;
+  }
+
+  /**
+   * Đi bộ cho khỏi tiếng bước chân: đã chạm địch gần đây (mình thấy / đồng đội báo trong QUIET.radius m),
+   * hoặc đã vào khu bom mà vòng này đội biết có địch trong khu. Chưa chạm địch (đang trên đường tới khu) thì cứ chạy.
+   * Không đi bộ khi cần nhanh: chạy khỏi bom, đang rút, đi nhặt bom, gỡ bom gấp, sắp hết giờ.
+   */
+  private walkQuiet(w: BotWorld): boolean {
+    const c = this.c, t = w.time;
+    if (this.state !== 'move' && this.state !== 'search') return false;
+    if (this.escaping || this.fallingBack(t) || this.jobs.length) return false;
+    const a = this.brain.assignments.get(c.id);
+    if (a?.kind === 'fetchBomb' || a?.kind === 'save') return false;
+    if (w.bomb.state === 'planted' && (this.brain.side === 'defend' ? w.bombTimeLeft < (c.kit ? 5 : 10) + 8 : w.bombTimeLeft < 12)) return false;
+    if (this.brain.side === 'attack' && w.bomb.state !== 'planted' && w.timeLeft < 25) return false;
+    // Lao lên đổi mạng đồng đội vừa ngã: chạy
+    if (t - this.tradeAt < 4) return false;
+    if (this.state === 'search' && c.pos.distanceTo(this.lastSeenPos) > QUIET.radius) return false;
+    if (t - this.targetSeenAt < QUIET.fresh && c.pos.distanceTo(this.lastSeenPos) < QUIET.radius) return true;
+    if (this.brain.freshest(c.pos, t, QUIET.fresh, QUIET.radius)) return true;
+    const site = w.inBombsite(c.pos.x, c.pos.z);
+    return !!site && !!this.brain.freshest(c.pos, t, QUIET.siteFresh, QUIET.radius * 1.6);
   }
 
   /** Không còn viên đạn nào: súng chính (nếu có) đã cạn, súng lục cũng cạn hoặc không có. */
@@ -1012,7 +1069,7 @@ export class Bot {
       if (a.kind === 'attack' && !a.plant && t - this.arrivedAt > waitFor) this.stage = 2;
       // Phe phòng thủ liều lĩnh: cuối vòng có thể đi tìm địch đã biết
       // (hoặc đang hơn người thì chủ động dồn lên)
-      if (a.kind === 'hold' && ((this.traits.aggression > 0.8 && w.roundElapsed > 60) || (this.brain.advantage >= 2 && this.traits.aggression > 0.4 && w.roundElapsed > 30))) {
+      if (a.kind === 'hold' && !this.survival(w) && ((this.traits.aggression > 0.8 && w.roundElapsed > 60) || (this.brain.advantage >= 2 && this.traits.aggression > 0.4 && w.roundElapsed > 30))) {
         const m = this.brain.freshest(c.pos, t, 8, 40);
         if (m) { this.state = 'search'; this.lastSeenPos.copy(m); this.setPath(w, { x: m.x, z: m.z, y: m.y }); }
       }
@@ -1130,9 +1187,9 @@ export class Bot {
    * Thủ khi bom sắp nổ hoặc mình là người duy nhất có thể gỡ.
    */
   private committed(w: BotWorld): boolean {
-    // Chỉ còn mình: không ai để lùi về, phải đánh
-    if (this.matesAlive(w) === 0) return true;
     const side = this.brain.side;
+    // Chỉ còn mình: không ai để lùi về, phải đánh — trừ phòng thủ khi bom chưa đặt (lùi về góc khác để sống)
+    if (this.matesAlive(w) === 0 && !(side === 'defend' && w.bomb.state !== 'planted')) return true;
     if (side === 'attack') return w.bomb.state === 'planted' || w.timeLeft < COURAGE.attackCommitTime;
     if (w.bomb.state !== 'planted') return false;
     return w.bombTimeLeft < 15;
@@ -1339,7 +1396,7 @@ export class Bot {
     const c = this.c, t = w.time;
     if (!this.fallbackGoal) return false;
     const allies = w.chars.filter((ch) => ch !== c && ch.alive && ch.team === c.team && ch.pos.distanceTo(c.pos) < 12).length;
-    const alone = this.matesAlive(w) === 0;
+    const alone = this.matesAlive(w) === 0 && !this.survival(w);
     if (t >= this.fallbackUntil || w.bomb.state === 'planted' || allies >= 2 || alone) {
       if (allies >= 2 && t < this.fallbackUntil) this.brain.say(c, "Help's here, pushing back!");
       this.fallbackGoal = null;
@@ -1458,8 +1515,18 @@ export class Bot {
   private setPath(w: BotWorld, goal: P) {
     this.pathGoal = goal;
     this.lastRepath = w.time;
-    this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y) ?? [];
+    const avoid = this.brain.threatAvoid(w.time);
+    this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y, avoid.length ? avoid : undefined, SNIPER_THREAT.avoidCost) ?? [];
     this.pathIdx = 0;
+  }
+
+  /** Góc chết mới (đội báo): đường đang đi cắt qua vùng đó thì tìm đường khác (tránh vùng chưa có khói che). */
+  dodgeThreat(w: BotWorld) {
+    if (!this.pathGoal || this.pathIdx >= this.path.length || this.state === 'engage') return;
+    const zones = this.brain.threatAvoid(w.time);
+    const rest = this.path.slice(this.pathIdx);
+    if (rest.some((q) => zones.some((z) => (q.x - z.x) ** 2 + (q.z - z.z) ** 2 < z.r * z.r)
+      || this.brain.waitingSmoke(q.x, q.z, w.time))) this.setPath(w, this.pathGoal);
   }
 
   /** Các hướng cần canh khi đứng giữ: theo đường địch có thể tới. */
@@ -1632,6 +1699,8 @@ export class Bot {
     const size = this.aimHead ? 0.14 : 0.28;
     const tol = Math.atan(size / Math.max(1, dist)) * this.d.fireTolerance + 0.004;
     if (errY > tol * 1.6 || errP > tol * 2) return;
+    // Tâm đã vào người địch: updateMove sẽ khựng lại (counter-strafe) nếu súng cần đứng yên mới bắn chuẩn
+    this.aimOnAt = t;
 
     const kind = c.weapon.def.kind;
     // Súng bắn tỉa: phải đứng yên và ngắm ống
@@ -1667,7 +1736,7 @@ export class Bot {
     const c = this.c;
     const t = w.time;
     let wx = 0, wz = 0;
-    c.walking = this.sneak && this.state === 'move';
+    c.walking = this.sneak && (this.state === 'move' || this.state === 'search');
     c.wantCrouch = false;
     if (c.action) {
       c.wantCrouch = true;
@@ -1685,7 +1754,15 @@ export class Bot {
       const dist = Math.hypot(dx, dz) || 1;
       const shooting = t - c.lastShotTime < 0.25;
       const kind = c.weapon.def.kind;
-      if ((this.escaping || this.fallingBack(t)) && this.path.length && this.pathIdx < this.path.length && (dist > 7 || this.escaping)) {
+      // Tâm đã vào địch mà súng cần đứng yên (súng trường dừng-bắn, bắn tỉa): khựng lại bắn, kể cả đang rút lui —
+      // trước đây bot cứ chạy (lắc / lùi) nên không bao giờ đủ chậm để bóp cò
+      const aimOn = t - this.aimOnAt < 0.2 && t - this.targetSeenAt < 0.25;
+      const mustStop = aimOn && !this.escaping && (kind === 'sniper' || (this.stopToShoot && kind === 'rifle' && dist > 6));
+      if (mustStop) {
+        // Bấm ngược hướng đang trôi cho dừng nhanh (counter-strafe)
+        const sp = Math.hypot(c.vel.x, c.vel.z);
+        if (sp > 1) { wx = -c.vel.x / sp; wz = -c.vel.z / sp; }
+      } else if ((this.escaping || this.fallingBack(t)) && this.path.length && this.pathIdx < this.path.length && (dist > 7 || this.escaping)) {
         // Rút lui / chạy khỏi bom khi đang giao tranh: đi theo đường rút, mặt vẫn hướng về địch
         while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], 0.7)) this.pathIdx++;
         const n = this.path[Math.min(this.pathIdx, this.path.length - 1)];
@@ -1744,11 +1821,12 @@ export class Bot {
         wx = n.x - c.pos.x; wz = n.z - c.pos.z;
         const l = Math.hypot(wx, wz) || 1;
         wx /= l; wz /= l;
-      } else if (this.attention && t < this.attentionUntil && this.traits.aggression > 0.45 && c.weapon.def.kind !== 'sniper') {
-        // Ló góc: bước ngang ra nhìn một chút rồi rút lại
+      } else if (this.attention && t < this.attentionUntil && (this.traits.aggression > 0.45 || this.survival(w)) && c.weapon.def.kind !== 'sniper') {
+        // Ló góc: bước ngang ra nhìn một chút rồi rút lại (bị đông hơn: ló nhanh lấy thông tin rồi núp)
         if (t > this.peekNext) {
-          this.peekNext = t + rand(1.4, 2.8);
-          this.peekUntil = t + rand(0.22, 0.35);
+          const surv = this.survival(w);
+          this.peekNext = t + (surv ? rand(...SURVIVAL.peekEvery) : rand(1.4, 2.8));
+          this.peekUntil = t + (surv ? rand(...SURVIVAL.peekLen) : rand(0.22, 0.35));
           this.peekDir = Math.random() < 0.5 ? -1 : 1;
         }
         const out = t < this.peekUntil ? 1 : t < this.peekUntil + 0.25 ? -1 : 0;
@@ -1759,6 +1837,9 @@ export class Bot {
       }
     }
 
+    // Góc chết đang chờ khói nở: đứng ngoài chờ, không bước vào đường bắn (đang đứng trong thì đi tiếp cho ra)
+    if ((wx || wz) && this.state !== 'engage' && !this.brain.waitingSmoke(c.pos.x, c.pos.z, t)
+      && this.brain.waitingSmoke(c.pos.x + wx * 1.5, c.pos.z + wz * 1.5, t)) { wx = 0; wz = 0; }
     // Không bước vào vùng lửa (đang đứng trong lửa thì đi tiếp cho ra)
     if ((wx || wz) && !w.inFire(c.pos.x, c.pos.y, c.pos.z) && w.inFire(c.pos.x + wx * 1.3, c.pos.y, c.pos.z + wz * 1.3)) { wx = 0; wz = 0; }
 

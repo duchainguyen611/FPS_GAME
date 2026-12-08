@@ -608,7 +608,7 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; keepout: Keepo
     at(-48, 128, 1.7, dinhDocLap, 70);                   // Dinh Độc Lập (nam)
     at(52, 125, 2.0, benThanh, 55);                      // Chợ Bến Thành (nam)
     at(122, 92, 1.7, ubnd, 55);                          // UBND Thành phố (đông nam)
-  } else if (mapId === 'pho_cho') {
+  } else if (mapId === 'hue') {
     // Huế: Kinh thành, Kỳ Đài, Ngọ Môn phía bắc (sau Đại Nội); sông Hương chảy ngang phía nam, ngay sau Bến sông.
     // Công trình phóng to, đặt gần như Hà Nội / Sài Gòn để nhìn thấy từ trong trận.
     k.flat(-330, 84, 330, 132, 0.04, 0x5f8a86);                                          // sông Hương

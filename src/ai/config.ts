@@ -82,6 +82,29 @@ export const COURAGE = {
   maxWait: { fast: 22, default: 40, slow: 55 } as Record<string, number>,
 };
 
+/**
+ * Phòng thủ bị đông hơn (vd. 1 chọi 3–5) trước khi bom được đặt: chơi để sống — không đuổi theo, không lao đi
+ * tìm tiếng động, canh góc rồi ló nhanh lấy thông tin, ném lựu từ chỗ nấp vào chỗ địch đã biết, bắn xong đổi chỗ.
+ */
+export const SURVIVAL = {
+  /** Hơn kém người (đội mình − địch) từ mức này trở xuống thì vào chế độ sống sót. */
+  outnumbered: -2,
+  /** Chỉ còn mình thì kém từ mức này đã vào (1 chọi 2). */
+  aloneOutnumbered: -1,
+  /** Xác suất mỗi giây ném lựu vào chỗ địch vừa được báo (thay 0,2 × utility lúc thường). */
+  nadeChance: 0.7,
+  /** Ném khói chắn khi biết ≥ ngần này địch trong 20 m (không còn lựu nổ / lửa). */
+  smokeWhen: 2,
+  /** Khoảng giữa hai lần ló lấy thông tin (giây) và thời gian ló ra (giây). */
+  peekEvery: [1.2, 2.4] as [number, number],
+  peekLen: [0.18, 0.28] as [number, number],
+  /** Hạ được địch / lộ vị trí: đổi chỗ sau khoảng (giây). */
+  moveAfterKill: [0.6, 1.4] as [number, number],
+};
+
+/** Đi bộ (không tiếng bước chân) khi đã chạm địch: biết địch trong bán kính này (m), tin còn mới trong bấy nhiêu giây. */
+export const QUIET = { radius: 22, fresh: 6, siteFresh: 12 };
+
 /** Rút lui & lượng sức (§7.1). */
 export const RETREAT = {
   allyRadius: 15,
@@ -143,6 +166,28 @@ export const ROTATE = {
   maxStrong: 7,
 };
 
+/**
+ * Góc chết (bắn tỉa / góc giữ): đồng đội bị hạ bởi súng bắn tỉa, hoặc một góc hạ liền nhiều người → không lao lên
+ * đổi mạng theo cùng một đường nữa. Có khói thì ném che đường bắn và đứng chờ khói nở rồi mới đi qua; không có khói
+ * thì cả đội tìm đường vòng tránh vùng đó, phe Công chưa vào khu thì đổi sang khu khác.
+ */
+export const SNIPER_THREAT = {
+  /** Loại súng coi là "một phát chết" (kẻ hạ đồng đội cầm loại này). */
+  oneShotKinds: ['sniper'] as string[],
+  /** Hoặc cùng một chỗ hạ ≥ repeatKills đồng đội trong repeatWindow giây, chỗ ngã cách nhau ≤ repeatR m. */
+  repeatKills: 2, repeatWindow: 12, repeatR: 9,
+  /** Vùng nguy hiểm: quanh chỗ đồng đội ngã và giữa đường bắn (bán kính m), giữ trong zoneTime giây. */
+  zoneR: 5, zoneTime: 20,
+  /** Đi qua vùng nguy hiểm tốn gấp avoidCost lần khi tìm đường (có lối khác thì đi lối khác). */
+  avoidCost: 12,
+  /** Chỗ ném khói dọc đường bắn: 0 = chỗ đồng đội ngã, 1 = chỗ kẻ bắn. Người ném đứng trong smokeMaxD m. */
+  smokeAlong: 0.6, smokeMaxD: 40,
+  /** Từ lúc giao việc ném tới khi khói nở đủ che (giây): trước đó không ai bước vào vùng. */
+  smokeWait: 4.5,
+  /** Phe Công đổi khu khi không có khói, còn ít nhất chừng này bot và chưa bắt đầu vào khu. */
+  switchMinAlive: 2,
+};
+
 /** Bandit chọn chiến thuật (§10.1). */
 export const BANDIT = {
   /** Không dùng một bài quá N vòng liên tiếp (trừ khi bài đó thắng liên tục). */
@@ -198,10 +243,12 @@ export const OPPONENTS = {
  * Chiếm lại khu sau khi bom đặt (Phòng thủ): điểm tập trung cách bom `stageDist` m trên đường tới bom.
  * Có lối thứ hai (đường tránh vùng `avoidR` quanh đoạn cuối lối thứ nhất, cách điểm tập trung đầu ≥ `minApart` m,
  * dài không quá `maxLenRatio` lần + `maxLenExtra` m) và đủ `minGroup` người thì chia hai nhánh, vào cùng lúc.
+ * minApart 10 → 9 (2026-12-08): Huế từ map_hue.glb có thêm vật quanh khu A, hai lối vào A còn tách nhau 9,9 m.
  */
-export const RETAKE = { stageDist: 14, avoidR: 6, avoidFrom: 4, avoidTo: 24, minApart: 10, maxLenRatio: 1.5, maxLenExtra: 12, minGroup: 3 };
+export const RETAKE = { stageDist: 14, avoidR: 6, avoidFrom: 4, avoidTo: 24, minApart: 9, maxLenRatio: 1.5, maxLenExtra: 12, minGroup: 3 };
 
-export const BOMB_GUARD = { dist: 7, knowRadius: 30, guards: 1, guardsAhead: 2 };
+/** Canh bom địch làm rơi. radii: các vòng (m) quanh bom để tìm chỗ đứng nhìn thấy bom. */
+export const BOMB_GUARD = { dist: 7, radii: [7, 5, 9, 4, 11, 13], knowRadius: 30, guards: 1, guardsAhead: 2 };
 
 /** Tần số các lớp (Hz) (§2). */
 /** Người mang bom (phe Tấn công). */

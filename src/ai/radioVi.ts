@@ -23,6 +23,8 @@ const NUM: Record<string, string> = { One: '1', Two: '2', Three: '3', Four: '4',
 /** Tên nơi tiếng Anh → tiếng Việt (không có trong bảng thì giữ nguyên). */
 export const placeVi = (p: string) => PLACE[p.trim()] ?? p.trim();
 const nade = (n: string) => NADE[n] ?? n;
+/** Góc chết: "Sniper X" → "AWP ở X", "They hold X" → "Tụi nó giữ góc X". */
+const threatVi = (who: string, at: string) => (who === 'Sniper' ? `AWP ở ${placeVi(at)}` : `Tụi nó giữ góc ${placeVi(at)}`);
 const play = (name: string) => {
   const m = /^(A|B|C) — (.+)$/.exec(name);
   return m ? `${m[1]} — ${PLAY[m[2]] ?? m[2]}` : PLAY[name] ?? name;
@@ -87,6 +89,9 @@ const RULES: Rule[] = [
   [/^Last one, going in (.+)!$/, (m) => `Còn mình tôi, vào ${placeVi(m[1])} đặt bom!`],
   [/^Go (.+)! Go go go!$/, (m) => `Vào ${placeVi(m[1])}! Go go go!`],
   [/^(.+) down, (.+)! Trade!$/, (m) => `${m[1]} chết ở ${placeVi(m[2])}! Trade đi!`],
+  [/^(Sniper|They hold) (.+)! Smoke it, wait for it!$/, (m) => `${threatVi(m[1], m[2])}! Smoke đi, chờ khói rồi qua!`],
+  [/^(Sniper|They hold) (.+), no smoke! Switching to (A|B|C)!$/, (m) => `${threatVi(m[1], m[2])}, hết khói! Đổi sang đánh ${m[3]}!`],
+  [/^(Sniper|They hold) (.+)! Don't peek it, go around!$/, (m) => `${threatVi(m[1], m[2])}! Đừng peek, đi đường vòng!`],
   [/^Bomb's down (.+)! Group up for the retake!$/, (m) => `Bom cắm ở ${placeVi(m[1])} rồi! Gom lại retake!`],
   [/^Split the retake, two sides!$/, () => 'Chia hai hướng retake!'],
   [/^(\d+) versus (\d+), no time, saving!$/, (m) => `${m[1]} vs ${m[2]}, hết giờ, save súng!`],

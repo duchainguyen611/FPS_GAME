@@ -106,9 +106,9 @@ export function floorAt(x: number, z: number): number {
 }
 /**
  * Lội nước (hồ Hà Nội): speedMul — tốc độ tối đa nhân hệ số này; stepInterval — giây giữa hai bước chân
- * (trên cạn 0,36: lội thì bước nặng, thưa hơn).
+ * (trên cạn 0,36: lội thì bước nặng, thưa hơn); enterLoud — độ to tiếng "tõm" khi bước từ bờ xuống nước.
  */
-export const WADE = { speedMul: 0.6, stepInterval: 0.48 };
+export const WADE = { speedMul: 0.6, stepInterval: 0.48, enterLoud: 0.8 };
 
 /** Đang lội nước (chân dưới mặt đất thường, trong vùng hồ). */
 export function inWater(x: number, y: number, z: number): boolean {

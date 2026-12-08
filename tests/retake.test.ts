@@ -5,7 +5,7 @@ import { prepareMap } from '../src/world/mapAuto';
 
 // Chiếm lại khu (AI_BOT_SPEC §5.4): bản đồ có lối thứ hai vào bom thì Thủ chia hai nhánh.
 describe('retakeStages', () => {
-  const { map, nav } = prepareMap('pho_cho');
+  const { map, nav } = prepareMap('hue');
   const sp = map.spawns.defend[2];
 
   it('Huế: bom ở mỗi khu có hai điểm tập trung cách nhau đủ xa, đều cách bom đúng khoảng tập trung', () => {

@@ -2,7 +2,7 @@ import type { GrenadeId } from '../game/weapons';
 import type { Vec3 } from '../world/collision';
 import type { MapId, P, SiteId } from '../world/mapData';
 import { LINEUPS } from './config';
-import phoCho from './lineups_pho_cho.json';
+import hueLineups from './lineups_hue.json';
 import haNoi from './lineups_ha_noi.json';
 import saiGon from './lineups_sai_gon.json';
 
@@ -142,15 +142,15 @@ export class LineupDB {
 
 const shared = new Map<MapId, LineupDB>();
 /** Kho điểm ném sinh sẵn của từng bản đồ (npm run gen:lineups -- <bản đồ>). */
-const LISTS: Record<MapId, Lineup[]> = { pho_cho: phoCho as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[] };
+const LISTS: Record<MapId, Lineup[]> = { hue: hueLineups as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[] };
 /**
  * Kho điểm ném của bản đồ (nạp một lần, dùng chung cho cả hai đội). Không có điểm ném hợp thì bot tự tính
  * đường ném lúc chơi.
  */
-export function lineupDB(map: MapId = 'pho_cho'): LineupDB {
+export function lineupDB(map: MapId = 'hue'): LineupDB {
   let db = shared.get(map);
   // Phố Chợ giữ khóa cũ (không mất kết quả đã học)
-  if (!db) shared.set(map, db = new LineupDB(LISTS[map] ?? [], storage(), map === 'pho_cho' ? KEY : `${KEY}.${map}`));
+  if (!db) shared.set(map, db = new LineupDB(LISTS[map] ?? [], storage(), map === 'hue' ? KEY : `${KEY}.${map}`));
   return db;
 }
 

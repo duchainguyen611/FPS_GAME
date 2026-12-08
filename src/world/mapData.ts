@@ -12,12 +12,15 @@ import saiGon from './maps/saiGon.json';
  * Bắc (-Z) là phe Phòng thủ, Nam (+Z) là phe Tấn công.
  * Tọa độ "ô" (c, r): c tăng theo +X, r tăng theo +Z. Thế giới: x = ORIGIN + c*CELL.
  */
-export type MapId = 'pho_cho' | 'ha_noi' | 'sai_gon';
+export type MapId = 'hue' | 'ha_noi' | 'sai_gon';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
-/** file: mô hình .glb của bản đồ; Huế dựng bằng code (world/hue/), không có file. */
+/**
+ * file: mô hình .glb của bản đồ. Huế: hình + hộp va chạm lấy từ map_hue.glb (hộp va chạm đọc sẵn ra
+ * world/hue/hueColliders.json bằng scripts/import-hue-glb.mjs); khu bom, điểm xuất phát, tên vị trí vẫn theo world/hue/layout.ts.
+ */
 export const MAPS: { id: MapId; name: string; file: string | null }[] = [
-  { id: 'pho_cho', name: 'Huế', file: null },
+  { id: 'hue', name: 'Huế', file: 'map_hue.glb' },
   { id: 'ha_noi', name: 'Hà Nội', file: 'map_ha_noi.glb' },
   { id: 'sai_gon', name: 'Sài Gòn', file: 'map_sai_gon.glb' },
 ];
@@ -163,7 +166,7 @@ interface MapJson {
   colliders: ColliderJson[];
   markers: Record<string, { x: number; y: number; z: number; extras: { size?: number[]; label?: string } }>;
 }
-const JSONS: Record<Exclude<MapId, 'pho_cho'>, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson };
+const JSONS: Record<Exclude<MapId, 'hue'>, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson };
 
 /** Đặt kích thước bản đồ đang chơi (bản đồ dựng bằng code). */
 export function setMapBounds(cell: number, grid: number, origin: number) {
@@ -196,7 +199,7 @@ function readColliders(j: MapJson) {
     shapes.push(shape);
     // Cầu thang: chia thành các bậc đặc (mỗi bậc là một hộp từ đáy lên tới mặt bậc)
     if (c.stairs) boxes.push(...stairBoxes(shape, c.stairs));
-    // Đồ vật trên đường: dùng các hộp sát hình (scripts/import-pho-cho.mjs) thay cho hộp bọc ngoài
+    // Đồ vật trên đường: dùng các hộp sát hình (scripts/import-map.mjs) thay cho hộp bọc ngoài
     else if (c.parts?.length) for (const p of c.parts) boxes.push({ minX: p[0], minY: p[1], minZ: p[2], maxX: p[3], maxY: p[4], maxZ: p[5], kind });
     else if (c.shotParts?.length) {
       // Nhà có hốc lõm (lô gia, hiên, cửa hàng thụt vào): hộp gốc chặn người đi, đạn dùng hộp đã khoét
@@ -214,8 +217,8 @@ function readColliders(j: MapJson) {
 }
 
 /** Dữ liệu bản đồ. Huế dựng bằng code (world/hue/); Hà Nội, Sài Gòn từ file: phần chiến thuật cho bot tính sau bằng prepareMap (mapAuto.ts). */
-export function buildMapData(id: MapId = 'pho_cho'): MapData {
-  if (id === 'pho_cho') return buildHueMapData();
+export function buildMapData(id: MapId = 'hue'): MapData {
+  if (id === 'hue') return buildHueMapData();
   return buildGenericMap(id);
 }
 
@@ -246,7 +249,7 @@ const LABELS: Record<string, string> = {
 };
 
 /** Tên khu bom và khu giữa của từng bản đồ mới. */
-const META: Record<Exclude<MapId, 'pho_cho'>, Partial<Record<SiteId, string>> & { mid: string }> = {
+const META: Record<Exclude<MapId, 'hue'>, Partial<Record<SiteId, string>> & { mid: string }> = {
   ha_noi: { A: 'Khu A · Chợ', B: 'Khu B · Bờ Hồ', mid: 'Cây đa' },
   sai_gon: { A: 'Khu A · Bến Cảng', B: 'Khu B · Chợ', C: 'Khu C · Bến Kênh', mid: 'Quảng trường giữa' },
 };
@@ -255,7 +258,7 @@ const META: Record<Exclude<MapId, 'pho_cho'>, Partial<Record<SiteId, string>> & 
  * Bản đồ dựng từ điểm mốc trong file (.glb): khu bom, điểm xuất phát, vùng mua, tên vị trí đều có sẵn kèm độ cao.
  * Chỗ giữ, tuyến đường, chỗ đặt bom, lựu ném vào khu: để trống, prepareMap tính từ lưới đường đi.
  */
-function buildGenericMap(id: Exclude<MapId, 'pho_cho'>): MapData {
+function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
   const j = JSONS[id];
   setBounds(j);
   const meta = META[id];

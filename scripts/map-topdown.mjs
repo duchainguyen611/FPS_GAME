@@ -1,5 +1,5 @@
 // Chụp bản đồ nhìn thẳng từ trên xuống (camera trực giao), để thiết kế / duyệt bố cục.
-// Chạy: node scripts/map-topdown.mjs <nhãn> [--map=pho_cho] [--size=1600] [--boxes]
+// Chạy: node scripts/map-topdown.mjs <nhãn> [--map=hue] [--size=1600] [--boxes]
 //   --boxes: vẽ đè hộp va chạm (màu theo độ cao mặt trên) và khu bom / điểm xuất phát lên ảnh.
 // Ảnh ra: production/qa/evidence/map/<nhãn>/<map>_topdown.png (Bắc / −Z ở trên, +X sang phải).
 import { createServer } from 'vite';
@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const label = process.argv[2] ?? 'topdown';
-const map = process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'pho_cho';
+const map = process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'hue';
 const size = Number(process.argv.find((a) => a.startsWith('--size='))?.slice(7) ?? 1600);
 const boxes = process.argv.includes('--boxes');
 const dir = `production/qa/evidence/map/${label}`;

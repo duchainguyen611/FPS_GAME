@@ -6,8 +6,9 @@ import type { Match } from '../game/match';
 import { RULES } from '../game/match';
 import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
+import { lineOfSight } from '../world/collision';
 import { ROLE_NAME, type Bot, type Role } from './bot';
-import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SPLIT } from './config';
+import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT } from './config';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
 import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
@@ -100,6 +101,11 @@ export class TeamBrain {
   private fakedRotations = 0;
   /** Đồng đội vừa ngã (vị trí, lúc) — tín hiệu một khu đang bị đánh. */
   private recentDeaths: { x: number; z: number; time: number }[] = [];
+  /**
+   * Góc chết đang biết (SNIPER_THREAT): chỗ đồng đội ngã + hướng kẻ bắn. smokeAt: lúc khói che xong (null = không
+   * có khói → tránh vùng tới hết hạn).
+   */
+  private threats: { x: number; z: number; kx: number; kz: number; until: number; smokeAt: number | null }[] = [];
   /** Lần ném theo điểm ném đang chờ kết quả để học (§10.4). */
   private pendingLineups: PendingLineup[] = [];
   /** Đếm cho mô phỏng: số lần ném theo điểm ném, số lần thành công. */
@@ -209,17 +215,53 @@ export class TeamBrain {
     const free = alive.filter((b) => !this.bombGuards.has(b.c.id) && !b.c.action && b.state !== 'engage' && !this.assignments.get(b.c.id)?.defuse)
       .sort((a, b) => a.c.pos.distanceTo(bomb.pos) - b.c.pos.distanceTo(bomb.pos));
     for (const b of free.slice(0, want - this.bombGuards.size)) {
-      // Đứng lùi về phía mình tới (hướng từ bom tới bot), cách bom BOMB_GUARD.dist m, trên ô đi được
-      const dx = b.c.pos.x - bomb.pos.x, dz = b.c.pos.z - bomb.pos.z, d = Math.hypot(dx, dz) || 1;
-      const k = Math.min(d, BOMB_GUARD.dist) / d;
-      const cell = w.nav.nearestFree(bomb.pos.x + dx * k, bomb.pos.z + dz * k);
-      const g = w.nav.centerOf(cell);
+      // Chỗ đứng nhìn thẳng thấy bom (không bị tường che), gần đường bot tới nhất
+      const g = this.bombWatchSpot(w, b.c.pos);
       this.bombGuards.set(b.c.id, this.assignments.get(b.c.id));
       const site = this.nearestSite(bomb.pos.x, bomb.pos.z).s;
       this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal: { x: g.x, z: g.z }, watchBomb: true });
       b.onNewAssignment();
       if (this.bombGuards.size === 1) this.say(b.c, `Bomb's down ${this.placeName(bomb.pos.x, bomb.pos.z)}, I'm watching it!`);
     }
+  }
+
+  /**
+   * Chỗ đứng canh bom rơi: trên ô đi được, cách bom khoảng BOMB_GUARD.dist m, từ tầm mắt NHÌN THẤY bom
+   * (tia dò không bị hộp va chạm nào che). Trong các chỗ đạt, lấy chỗ có đường đi ngắn nhất từ bot.
+   * Không chỗ nào thấy bom thì lùi về cách cũ (điểm trên đường thẳng từ bom về phía bot).
+   */
+  private bombWatchSpot(w: BotWorld, from: Vector3): P {
+    const bp = w.bomb.pos;
+    const target = new Vector3(bp.x, bp.y + 0.25, bp.z);
+    const eye = new Vector3();
+    const cands: { x: number; z: number; d: number }[] = [];
+    for (const r of BOMB_GUARD.radii) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = bp.x + Math.cos(a) * r, z = bp.z + Math.sin(a) * r;
+        if (!w.nav.isFree(x, z, bp.y)) continue;
+        const g = w.nav.centerOf(w.nav.nearestFree(x, z, bp.y));
+        if (Math.hypot(g.x - x, g.z - z) > 0.8) continue;
+        eye.set(g.x, bp.y + 1.6, g.z);
+        if (!lineOfSight(w.boxes, eye, target)) continue;
+        // Đứng giữa trống ngay sát bom thì dễ chết: ưu tiên chỗ cách đúng BOMB_GUARD.dist
+        cands.push({ x: g.x, z: g.z, d: Math.hypot(g.x - from.x, g.z - from.z) + Math.abs(r - BOMB_GUARD.dist) * 1.5 });
+      }
+    }
+    cands.sort((p, q) => p.d - q.d);
+    let best: P | null = null, bestLen = Infinity;
+    for (const c of cands.slice(0, 5)) {
+      const path = w.nav.findPath(from.x, from.z, c.x, c.z);
+      if (!path) continue;
+      let len = 0, px = from.x, pz = from.z;
+      for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
+      if (len < bestLen) { bestLen = len; best = { x: c.x, z: c.z }; }
+    }
+    if (best) return best;
+    const dx = from.x - bp.x, dz = from.z - bp.z, d = Math.hypot(dx, dz) || 1;
+    const k = Math.min(d, BOMB_GUARD.dist) / d;
+    const g = w.nav.centerOf(w.nav.nearestFree(bp.x + dx * k, bp.z + dz * k));
+    return { x: g.x, z: g.z };
   }
 
   /** Các khu bom của bản đồ đang chơi. */
@@ -316,6 +358,7 @@ export class TeamBrain {
     this.callouts.reset();
     this.groupDelay.clear();
     this.recentDeaths = [];
+    this.threats = [];
     // Góc học được: chỗ địch đã bắn chết đồng đội (trong trận) + góc hay chết đã lưu (phe Công)
     const learned = side === 'attack' ? this.sites.map((s) => this.learner.hotspot(s)).filter((p): p is P => !!p) : [];
     // Hồ sơ đối thủ: chỗ quen của từng người bên kia (phe họ chơi vòng này) — mỗi chỗ tính 2 lần cho nặng ký
@@ -1068,7 +1111,7 @@ export class TeamBrain {
       if (player && player.alive && !this.followDecided && elapsed > 4 && elapsed < 15) {
         const x = player.pos.x, z = player.pos.z;
         let site: SiteId | null = null;
-        if (this.map.id === 'pho_cho') {
+        if (this.map.id === 'hue') {
           if (x < -38 || (x < -12 && z < -4)) site = 'A';      // Đường lớn hoặc lối ngắn
           else if (x > 30 || (x > 12 && z < 0)) site = 'B';    // Hẻm hoặc lối giữa → B
         } else if (this.nearestSite(x, z).d < 40) site = this.sideOf({ x, z }, 12);   // đã tới gần hẳn một khu
@@ -1447,12 +1490,78 @@ export class TeamBrain {
         if (Math.hypot(killer.pos.x - c0.x, killer.pos.z - c0.z) < 30) { this.learner.danger(s, { x: killer.pos.x, z: killer.pos.z }); break; }
       }
     }
+    if (this.onThreat(w, bots, victim, killer, guess)) return;
     const near = bots.filter((b) => b.c.alive && b.c !== victim && b.c.pos.distanceTo(victim.pos) < 25 && b.traits.aggression > 0.25)
       .sort((a, b) => a.c.pos.distanceTo(victim.pos) - b.c.pos.distanceTo(victim.pos)).slice(0, 2);
     let said = false;
     for (const b of near) {
       if (b.trade(w, guess) && !said) { said = true; this.say(b.c, `${victim.name} down, ${this.placeName(victim.pos.x, victim.pos.z)}! Trade!`); }
     }
+  }
+
+  /**
+   * Đồng đội ngã vì góc chết (súng bắn tỉa, hoặc cùng chỗ hạ liền nhiều người): ghi vùng nguy hiểm, không lao lên
+   * đổi mạng. Có khói → người gần ném che đường bắn, cả đội chờ khói nở; không có → đi đường vòng, phe Công chưa
+   * vào khu thì đổi khu. Trả về true nếu đã xử lý (bỏ qua đổi mạng thường).
+   */
+  private onThreat(w: BotWorld, bots: Bot[], victim: Character, killer: Character, guess: Vector3): boolean {
+    const T = SNIPER_THREAT, time = w.time;
+    const oneShot = T.oneShotKinds.includes(killer.weapon.def.kind);
+    const repeat = this.recentDeaths.filter((d) => time - d.time <= T.repeatWindow && Math.hypot(d.x - victim.pos.x, d.z - victim.pos.z) <= T.repeatR).length >= T.repeatKills;
+    if (!oneShot && !repeat) return false;
+    const at = { x: victim.pos.x, z: victim.pos.z };
+    const known = this.threats.find((z) => time < z.until && Math.hypot(z.x - at.x, z.z - at.z) <= T.repeatR);
+    const zone = known ?? { x: at.x, z: at.z, kx: guess.x, kz: guess.z, until: 0, smokeAt: null as number | null };
+    zone.until = time + T.zoneTime;
+    zone.kx = guess.x; zone.kz = guess.z;
+    if (!known) this.threats.push(zone);
+    const alive = bots.filter((b) => b.c.alive && b.c !== victim);
+    if (!alive.length) return true;
+    const place = this.placeName(guess.x, guess.z);
+    const what = oneShot ? 'Sniper' : 'They hold';
+    // Khói che đường bắn (chưa có khói nào đang che vùng này)
+    if (zone.smokeAt === null || time > zone.smokeAt + 15) {
+      const target = new Vector3(at.x + (guess.x - at.x) * T.smokeAlong, 0, at.z + (guess.z - at.z) * T.smokeAlong);
+      const t = this.thrower(alive, ['luuKhoi'], target, T.smokeMaxD);
+      if (t && this.throwAt(t.b, t.type, target, time + 4, `${what} ${place}! Smoke it, wait for it!`)) zone.smokeAt = time + T.smokeWait;
+    }
+    const smoked = zone.smokeAt !== null && zone.smokeAt > time;
+    if (!smoked) {
+      const human = w.chars.some((c) => c.alive && c.human && c.team === this.team);
+      const crew = alive.filter((b) => this.assignments.get(b.c.id)?.kind === 'attack');
+      // Phe Công chưa vào khu, không ai có khói: bỏ khu này, đánh khu khác (có người chơi thì để người chơi dẫn)
+      const hitSite = this.nearestSite(at.x, at.z);
+      if (this.side === 'attack' && !this.planted && !human && this.executeAt === null && crew.length >= T.switchMinAlive
+        && hitSite.s === this.plan && this.sites.length > 1) {
+        const other = this.sites.filter((s) => s !== this.plan)
+          .sort((p, q) => Math.hypot(this.map.siteCenters[p].x - at.x, this.map.siteCenters[p].z - at.z) - Math.hypot(this.map.siteCenters[q].x - at.x, this.map.siteCenters[q].z - at.z)).pop()!;
+        this.say(alive[0].c, `${what} ${place}, no smoke! Switching to ${other}!`);
+        this.plan = other;
+        this.fake = false;
+        this.play = `${other}-${this.attackStyle}`;
+        this.assignAttack(crew, null, []);
+      } else this.say(alive[0].c, `${what} ${place}! Don't peek it, go around!`);
+    }
+    // Ai đang đi ngang vùng đó thì tìm đường khác / dừng chờ khói
+    for (const b of alive) b.dodgeThreat(w);
+    return true;
+  }
+
+  /** Vùng cần tránh khi tìm đường: góc chết còn hạn mà chưa có khói che. */
+  threatAvoid(time: number): { x: number; z: number; r: number }[] {
+    const r = SNIPER_THREAT.zoneR, out: { x: number; z: number; r: number }[] = [];
+    for (const z of this.threats) {
+      if (time > z.until || (z.smokeAt !== null && time >= z.smokeAt)) continue;
+      out.push({ x: z.x, z: z.z, r }, { x: (z.x + z.kx) / 2, z: (z.z + z.kz) / 2, r });
+    }
+    return out;
+  }
+
+  /** (x, z) nằm trong góc chết đang chờ khói nở → chưa được bước vào. */
+  waitingSmoke(x: number, z: number, time: number): boolean {
+    const r = SNIPER_THREAT.zoneR;
+    return this.threats.some((t) => time < t.until && t.smokeAt !== null && time < t.smokeAt
+      && (Math.hypot(x - t.x, z - t.z) < r || Math.hypot(x - (t.x + t.kx) / 2, z - (t.z + t.kz) / 2) < r));
   }
 
   /** Bom vừa đặt: phe Tấn công đứng canh quanh bom, phe Phòng thủ dồn về gỡ. */

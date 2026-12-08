@@ -67,7 +67,7 @@ function empty(): Store { return { v: 1, attack: {}, defend: {}, holds: {}, dang
  * Kinh nghiệm lâu dài lưu riêng từng bản đồ: chỗ giữ ("A:2"), tuyến đường ("A0"), góc nguy hiểm (toạ độ) chỉ có
  * nghĩa trên đúng bản đồ đó. Phố Chợ giữ khóa cũ (không mất kinh nghiệm đã học).
  */
-const keyOf = (map: MapId) => (map === 'pho_cho' ? KEY : `${KEY}.${map}`);
+const keyOf = (map: MapId) => (map === 'hue' ? KEY : `${KEY}.${map}`);
 const stores = new Map<MapId, Store>();
 function load(map: MapId): Store {
   let st = stores.get(map);
@@ -90,7 +90,7 @@ function save(map: MapId) {
 
 /** Xoá toàn bộ kinh nghiệm bot đã học (mọi bản đồ): lối chơi, từng quyết định, hồ sơ đối thủ. */
 export function resetLearning() {
-  for (const m of ['pho_cho', 'ha_noi', 'sai_gon'] as MapId[]) {
+  for (const m of ['hue', 'ha_noi', 'sai_gon'] as MapId[]) {
     stores.set(m, empty());
     try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); } catch { /* bỏ qua */ }
   }
@@ -109,7 +109,7 @@ export function sampleBeta(a: number, b: number) {
 /** Bộ học của một đội trong một trận. */
 export class Learner {
   /** map: bản đồ đang chơi (kinh nghiệm lâu dài đọc / ghi theo bản đồ này). */
-  constructor(readonly map: MapId = 'pho_cho') {}
+  constructor(readonly map: MapId = 'hue') {}
 
   private match: { attack: Record<string, Stat>; defend: Record<string, Stat> } = { attack: {}, defend: {} };
   private matchRoutes: Record<string, { n: number; d: number }> = {};

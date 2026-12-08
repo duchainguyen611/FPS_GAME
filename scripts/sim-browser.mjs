@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 
 const rounds = Number(process.argv[2] ?? 10);
 const quiet = process.argv.includes('--quiet');
-// Bản đồ: --map=pho_cho | ha_noi | sai_gon (mặc định: bản đồ đang chọn trong cài đặt)
+// Bản đồ: --map=hue | ha_noi | sai_gon (mặc định: bản đồ đang chọn trong cài đặt)
 const mapArg = process.argv.find((a) => a.startsWith('--map='))?.slice(6);
 
 const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });

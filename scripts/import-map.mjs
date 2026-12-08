@@ -1,13 +1,12 @@
 // Đọc map .glb, ghi phần dữ liệu chơi (va chạm, điểm mốc, lưới đường đi) ra file .json trong src/world/maps/
 // để game dựng MapData đồng bộ (không cần chờ tải mô hình). Chạy lại khi map .glb thay đổi:
-//   node scripts/import-map.mjs public/assets/map/map_pho_cho.glb src/world/maps/phoCho.json
 //   node scripts/import-map.mjs public/assets/map/map_ha_noi.glb src/world/maps/haNoi.json
 //   node scripts/import-map.mjs public/assets/map/map_sai_gon.glb src/world/maps/saiGon.json
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
-const src = process.argv[2] ?? 'public/assets/map/map_pho_cho.glb';
-const dest = process.argv[3] ?? 'src/world/maps/phoCho.json';
+const src = process.argv[2] ?? 'public/assets/map/map_ha_noi.glb';
+const dest = process.argv[3] ?? 'src/world/maps/haNoi.json';
 const buf = readFileSync(src);
 if (buf.readUInt32LE(0) !== 0x46546c67) throw new Error('Không phải file .glb');
 const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));

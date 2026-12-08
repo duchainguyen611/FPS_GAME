@@ -3,3 +3,13 @@ dist
 release
 __pycache__/
 *.pyc
+
+# === Claude Code Game Studios (local, not committed) ===
+.claude/settings.local.json
+CLAUDE.local.md
+project.local.yaml
+production/session-logs/
+production/session-state/
+.scratch/
+.claude/agent-memory/
+.claude/worktrees/

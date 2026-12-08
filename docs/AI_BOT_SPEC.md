@@ -32,7 +32,7 @@ Bạn là kỹ sư AI game, đang làm việc trên một game **FPS chiến thu
 
 ## 1. Dữ liệu sẵn có trong game (dùng, đừng tạo lại)
 
-Map `map_pho_cho.glb`, kích thước 120 × 120 m, phía bắc là −Z:
+Map `map_hue.glb`, kích thước 120 × 120 m, phía bắc là −Z:
 
 - **Node `Collision`**: các hộp `col_<loại>_<số>`, dùng khối lập phương đơn vị có scale. Trường `extras.type` gồm `building`, `vehicle`, `stall`, `crates`, `barrier`, `tree`, `pole`, `planter`, `fountain`, `kiosk`, `gate`, `cart`, `boundary`. Riêng thùng hàng có `extras.penetrable = true`, nghĩa là đạn xuyên qua được.
 - **Node `Markers`** gồm:
@@ -383,7 +383,7 @@ Dùng **đúng vật lý trong game**: trọng lực, vận tốc ném của `Th
 
 ### 8.2 Kho điểm ném (`LineupDB`)
 
-**Sinh sẵn** bằng script `npx tsx src/ai/sim/genLineups.ts`, chạy một lần lúc build, kết quả lưu vào `lineups_pho_cho.json`.
+**Sinh sẵn** bằng script `npx tsx src/ai/sim/genLineups.ts`, chạy một lần lúc build, kết quả lưu vào `lineups_hue.json`.
 
 **Mục tiêu cần tìm điểm ném:**
 - Khói: chắn đường nhìn từ khu xuất phát Phòng thủ sang khu bom, chắn cửa ải chính, chắn tầm nhìn từ góc giữ quen thuộc.
@@ -528,7 +528,7 @@ Script `runSim.ts --selfplay --rounds 2000` cho bot đấu bot.
 - Mục tiêu là tỉ lệ thắng trước một bản bot cố định làm mốc.
 - **Không bao giờ** được chỉnh thời gian phản xạ hay độ chính xác ngắm vượt bảng độ khó.
 
-**Kết quả:** bộ tham số tốt nhất lưu vào `src/ai/tuned_pho_cho.json`, được commit cùng code.
+**Kết quả:** bộ tham số tốt nhất lưu vào `src/ai/tuned_hue.json`, được commit cùng code.
 
 **Báo cáo sau mỗi lần chạy** gồm: tỉ lệ thắng từng phe, tỉ lệ đặt bom, thời gian trung bình tới lúc đặt bom, số lần gây lóa đồng đội, số lần chết khi đi một mình, tỉ lệ bắn trả thành công, và tỉ lệ thành công của từng chiến thuật.
 

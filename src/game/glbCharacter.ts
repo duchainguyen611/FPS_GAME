@@ -21,6 +21,7 @@ function clipsOf(anims: THREE.AnimationClip[]) {
       });
     }
     uprightThrows(m);
+    deathClips(m);
     splitCache.set(anims, m);
   }
   return m;
@@ -55,6 +56,58 @@ function uprightThrows(m: Map<string, { up: THREE.AnimationClip; low: THREE.Anim
     };
     fix(e.full);
     fix(e.up);
+  }
+}
+
+/**
+ * Hoạt ảnh ngã xuống dựng bằng code (thay clip Death gốc: đổ cứng như tấm ván, tay dang chữ T, chân co chổng lên trời).
+ * Hai pha: khuỵu gối, thân gập (0–0,35 s) → đổ xuống đất, đầu giật theo, tay buông (0,35–0,8 s) → nằm duỗi, nảy nhẹ.
+ * Bốn kiểu: ngửa ra sau / úp về trước, mỗi kiểu vặn người sang trái hoặc phải.
+ * Trục mô hình: mặt hướng +Z; xoay X âm ở đùi = đá chân ra trước, ở hông = ngả ra sau; xoay X dương ở cẳng chân = gập gối.
+ */
+export const DEATH_CLIPS = ['DeathBack_L', 'DeathBack_R', 'DeathFwd_L', 'DeathFwd_R'];
+function deathClips(m: Map<string, { up: THREE.AnimationClip; low: THREE.AnimationClip; full: THREE.AnimationClip }>) {
+  const T = [0, 0.18, 0.36, 0.56, 0.72, 0.84, 1.05];
+  const q = new THREE.Quaternion(), e = new THREE.Euler();
+  const rot = (bone: string, xs: number[], ys: number[] = [], zs: number[] = []) => {
+    const v: number[] = [];
+    for (let i = 0; i < T.length; i++) { q.setFromEuler(e.set(xs[i] ?? 0, ys[i] ?? 0, zs[i] ?? 0, 'XYZ')); v.push(q.x, q.y, q.z, q.w); }
+    return new THREE.QuaternionKeyframeTrack(bone + '.quaternion', T, v);
+  };
+  const pos = (bone: string, ys: number[], zs: number[]) => new THREE.VectorKeyframeTrack(bone + '.position', T, T.flatMap((_, i) => [0, ys[i], zs[i]]));
+  const k = (n: number) => T.map(() => n);
+  for (const fwd of [false, true]) for (const side of [-1, 1]) {
+    const s = fwd ? 1 : -1;            // hướng ngã: +1 úp về trước, −1 ngửa ra sau
+    const tw = side;                   // vặn người sang trái / phải
+    const tracks: THREE.KeyframeTrack[] = [
+      rot('Root', k(0)),
+      // Hông: tụt xuống khi khuỵu, rồi đổ; nảy nhẹ khi chạm đất
+      pos('Hips', [0.98, 0.84, 0.62, 0.3, 0.2, 0.16, 0.15], [0, s * 0.02, s * 0.12, s * 0.38, s * 0.5, s * 0.53, s * 0.53]),
+      rot('Hips', [0, s * 0.1, s * 0.42, s * 1.15, s * 1.5, s * 1.45, s * 1.5], [0, tw * 0.1, tw * 0.22, tw * 0.3, tw * 0.32, tw * 0.32, tw * 0.32], [0, 0, tw * 0.06, tw * 0.12, tw * 0.15, tw * 0.15, tw * 0.15]),
+      // Thân gập về trước khi khuỵu, rồi duỗi ra nằm phẳng
+      rot('Spine', [0, 0.18, 0.22, s * 0.05, -0.05, 0.02, 0]),
+      rot('Chest', [0, 0.22, 0.2, s * 0.08, -0.06, 0.03, 0], [0, -tw * 0.08, -tw * 0.15, -tw * 0.2, -tw * 0.22, -tw * 0.22, -tw * 0.22]),
+      // Đầu trễ nhịp: gục theo rồi giật khi chạm đất, cuối cùng nghiêng sang một bên
+      rot('Neck', [0, 0.2, 0.28, fwd ? -0.35 : 0.1, fwd ? -0.45 : -0.25, fwd ? -0.4 : -0.15, fwd ? -0.42 : -0.18]),
+      rot('Head', [0, 0.1, 0.15, 0, fwd ? -0.1 : -0.15, -0.05, fwd ? -0.1 : -0.08], [0, 0, tw * 0.2, tw * 0.5, tw * 0.75, tw * 0.8, tw * 0.8]),
+      // Chân: khuỵu gối → đổ → duỗi gần thẳng nằm sát đất
+      rot('UpperLeg_L', [0, -0.42, -0.62, fwd ? -0.35 : -0.5, fwd ? 0.02 : -0.12, -0.04, fwd ? 0.04 : -0.06], [], [0, 0.04, 0.08, 0.12, 0.14, 0.14, 0.14]),
+      rot('UpperLeg_R', [0, -0.3, -0.5, fwd ? -0.3 : -0.42, fwd ? 0.04 : -0.08, -0.02, fwd ? 0.06 : -0.03], [], [0, -0.04, -0.07, -0.1, -0.12, -0.12, -0.12]),
+      rot('LowerLeg_L', [0, 0.85, 1.15, fwd ? 0.8 : 0.7, fwd ? 0.25 : 0.22, fwd ? 0.14 : 0.28, fwd ? 0.08 : 0.15]),
+      rot('LowerLeg_R', [0, 0.7, 1.0, fwd ? 0.65 : 0.6, fwd ? 0.2 : 0.15, fwd ? 0.1 : 0.2, fwd ? 0.05 : 0.1]),
+      rot('Foot_L', [0, 0.1, 0.15, 0.1, fwd ? 0.5 : -0.2, fwd ? 0.5 : -0.25, fwd ? 0.55 : -0.3]),
+      rot('Foot_R', [0, 0.1, 0.12, 0.1, fwd ? 0.45 : -0.15, fwd ? 0.45 : -0.2, fwd ? 0.5 : -0.25]),
+      // Tay: buông súng, vung theo quán tính rồi rơi xuống cạnh người
+      rot('UpperArm_L', [0, -0.35, -0.6, fwd ? -1.0 : -0.75, fwd ? -0.5 : -0.25, -0.2, fwd ? -0.3 : -0.12], [], [0, 0.15, 0.3, 0.45, 0.38, 0.32, 0.34]),
+      rot('UpperArm_R', [0, -0.3, -0.5, fwd ? -0.9 : -0.6, fwd ? -0.4 : -0.2, -0.15, fwd ? -0.25 : -0.1], [], [0, -0.12, -0.25, -0.4, -0.32, -0.28, -0.3]),
+      rot('LowerArm_L', [0, -0.35, -0.55, -0.6, -0.4, -0.35, -0.38]),
+      rot('LowerArm_R', [0, -0.3, -0.5, -0.55, -0.35, -0.3, -0.32]),
+      rot('Hand_L', k(0), [], [0, 0, 0.2, 0.3, 0.3, 0.3, 0.3]),
+      rot('Hand_R', k(0), [], [0, 0, -0.2, -0.3, -0.3, -0.3, -0.3]),
+    ];
+    const name = `Death${fwd ? 'Fwd' : 'Back'}_${side < 0 ? 'L' : 'R'}`;
+    const full = new THREE.AnimationClip(name, T[T.length - 1], tracks);
+    m.set(name, { full, up: full, low: full });
   }
 }
 
@@ -315,10 +368,15 @@ export class GlbCharacterModel {
       // Chết: cả người ngã (hoạt ảnh chạy một lần rồi nằm yên)
       if (!this.dead) {
         this.dead = true;
-        this.play('low', 'Death', 'full', true);
+        // Kiểu ngã ngẫu nhiên (ngửa / úp, vặn trái / phải); thiếu thì dùng clip gốc
+        const name = DEATH_CLIPS[Math.floor(Math.random() * DEATH_CLIPS.length)];
+        this.play('low', this.clips.has(name) ? name : 'Death', 'full', true);
         this.up?.fadeOut(FADE);
         this.up = null;
       }
+      // Súng đã rơi xuống đất (vật phẩm riêng): không để súng dính trên tay xác
+      if (shown) { shown.g.visible = false; if (shown.left) shown.left.visible = false; }
+      if (this.backpack) this.backpack.visible = false;
       this.untweak();
       this.mixer.update(dt);
       return;

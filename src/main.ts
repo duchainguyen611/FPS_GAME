@@ -191,7 +191,7 @@ let host: HostSession | null = null;
 let client: ClientSession | null = null;
 let clientPlayers: { name: string; team: Team; host?: boolean }[] = [];
 let clientBots: BotCounts | undefined;
-let clientMap: MapId = 'pho_cho';
+let clientMap: MapId = 'hue';
 let busy = false;
 const status = (t: string) => { $('on-status').textContent = t; };
 const myName = () => {
@@ -236,7 +236,7 @@ function leaveOnline(msg = '') {
   host = client = null;
   clientPlayers = [];
   clientBots = undefined;
-  clientMap = 'pho_cho';
+  clientMap = 'hue';
   if (was && game.mode !== 'solo') { game.quit(); pause.classList.add('hidden'); end.classList.add('hidden'); }
   renderLobby();
   status(msg);

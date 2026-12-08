@@ -9,7 +9,7 @@ import { NavGrid, type NavPoint } from './nav';
  * - chỗ đứng giữ của phe Phòng thủ (nhìn được lối vào, có chỗ nấp, ưu tiên chỗ cao),
  * - chỗ đặt bom (sát chỗ nấp, xa lối vào), lựu ném khi ập vào khu (khói lối tiếp viện, lửa góc, chớp đầu khu).
  */
-export function prepareMap(id: MapId = 'pho_cho'): { map: MapData; nav: NavGrid } {
+export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
   const map = buildMapData(id);
   const nav = new NavGrid(map.boxes);
   if (map.auto) deriveTactics(map, nav);

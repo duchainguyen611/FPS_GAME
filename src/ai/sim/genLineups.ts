@@ -9,7 +9,7 @@ import { solveThrow, THROW } from '../utility';
 
 /**
  * Sinh kho điểm ném (§8.2). Chạy một lần lúc build: `npm run gen:lineups`
- * (scripts/gen-lineups.mjs nạp file này qua Vite rồi ghi src/ai/lineups_pho_cho.json).
+ * (scripts/gen-lineups.mjs nạp file này qua Vite rồi ghi src/ai/lineups_hue.json).
  *
  * Với mỗi mục tiêu: lấy mẫu chỗ đứng trên lưới 1,5 m quanh khu vực của phe ném, giữ những chỗ
  * khuất tầm nhìn các vị trí địch hay đứng, giải cách ném bằng mô phỏng vật lý thật,

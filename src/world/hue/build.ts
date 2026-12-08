@@ -4,7 +4,9 @@ import type { AABB } from '../collision';
 import { LAKE, lakeWaterMaterial } from '../lakeWater';
 import { setMapBounds, siteRec, stairBoxes, type MapData, type SiteId, type P, type Rect, type Zone } from '../mapData';
 import { awningBoxes, planShops } from './frontage';
-import { BUY, CALLOUTS, HUE_MAP, MID, MID_HOLDS, OPEN, SITES, SOLIDS, SPAWNS, WALLS, WATER, WINDOW_SILL, type Mat, type Solid } from './layout';
+import HUE_COLLIDERS from './hueColliders.json';
+import { ngoMonBoxes } from './ngoMon';
+import { BUY, CALLOUTS, HUE_MAP, HUE_Y, MID, MID_HOLDS, OPEN, SITES, SOLIDS, SPAWNS, WALLS, WATER, WINDOW_SILL, type Mat, type Solid } from './layout';
 
 /**
  * Bản đồ Huế dựng bằng code từ layout.ts: hộp va chạm, lưới ô (radar) và hình.
@@ -72,6 +74,52 @@ function houses(): AABB[] {
 
 const inR = (r: { x0: number; z0: number; x1: number; z1: number }, x: number, z: number) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
 
+/**
+ * Hộp va chạm từ map_hue.glb (đã sửa ngoài game: thêm / bớt vật). File chỉ giữ loại + kích thước hộp, nên hộp nào
+ * trùng (sai lệch < match m) với hộp dựng bằng code thì dùng lại hộp code (giữ dốc, cờ chặn đạn…); hộp mới là khối
+ * đặc thường. Vật cao hơn blockH (đứng trên mặt đất) chiếm tâm ô lưới thì ô đó thành tường trong lưới đường đi.
+ */
+export const HUE_GLB = { match: 0.02, blockH: 0.5 };
+
+type GlbBox = [string, number, number, number, number, number, number];
+
+/**
+ * Hộp trong file bỏ đi theo yêu cầu người dùng (hình đi kèm sửa ở mapBuilder.ts). Bệ bát giác giữa cầu đá: khối đặc
+ * cao 1,8 m phủ cả lối đi z −14,2…−5,8 nên hai đầu bệ thành bậc nhô trên mặt dốc; các hộp dốc cầu đã đủ chỗ đứng.
+ */
+export const HUE_COL_DROP: GlbBox[] = [
+  ['wall', -3.4, 0, -14.2, 3.4, 1.8, -5.8],
+];
+
+function useGlbColliders(boxes: AABB[], shapes: AABB[]): { boxes: AABB[]; shapes: AABB[]; added: AABB[]; removed: AABB[] } {
+  const same6 = (a: GlbBox, b: GlbBox) => a[0] === b[0] && a.slice(1).every((v, i) => Math.abs((v as number) - (b[i + 1] as number)) < 1e-3);
+  const list = (HUE_COLLIDERS as unknown as { boxes: GlbBox[] }).boxes?.filter((b) => !HUE_COL_DROP.some((d) => same6(b, d)));
+  if (!list?.length) return { boxes, shapes, added: [], removed: [] };
+  const q = (v: number) => Math.round(v / HUE_GLB.match);
+  const key = (k: string, a: number, b: number, c: number, d: number, e: number, f: number) => [k, q(a), q(b), q(c), q(d), q(e), q(f)].join(',');
+  const pool = new Map<string, AABB[]>();
+  for (const b of boxes) {
+    if (b.kind === 'boundary') continue;
+    const k = key(b.kind, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
+    pool.set(k, [...(pool.get(k) ?? []), b]);
+  }
+  const out: AABB[] = [], added: AABB[] = [], kept = new Set<AABB>();
+  for (const [kind, x0, y0, z0, x1, y1, z1] of list) {
+    const same = pool.get(key(kind, x0, y0, z0, x1, y1, z1))?.pop();
+    if (same) { out.push(same); kept.add(same); continue; }
+    const b: AABB = { minX: x0, minY: y0, minZ: z0, maxX: x1, maxY: y1, maxZ: z1, kind: kind as AABB['kind'] };
+    out.push(b); added.push(b);
+  }
+  // Hộp bọc ngoài (radar, chỗ nấp của bot): giữ cái còn hộp code nằm trong, thêm các hộp mới
+  const inside = (s: AABB, b: AABB) => b.minX >= s.minX - 1e-3 && b.maxX <= s.maxX + 1e-3 && b.minZ >= s.minZ - 1e-3 && b.maxZ <= s.maxZ + 1e-3
+    && b.minY >= s.minY - 1e-3 && b.maxY <= s.maxY + 1e-3;
+  const keptList = [...kept];
+  const keptShapes = shapes.filter((s) => keptList.some((b) => inside(s, b)));
+  // Hộp code không còn trong file: vật đã bị xoá trong trình sửa (cổng mở, khối bỏ đi)
+  const removed = [...pool.values()].flat();
+  return { boxes: out, shapes: [...keptShapes, ...added], added, removed };
+}
+
 /** Dữ liệu bản đồ Huế (phần chiến thuật cho bot tính sau bằng prepareMap). */
 export function buildHueMapData(): MapData {
   const { origin, grid: n, cell } = HUE_MAP;
@@ -87,6 +135,14 @@ export function buildHueMapData(): MapData {
   // Cửa hàng mặt phố: mái hiên là vật cản thật (chặn đạn, lựu, đụng đầu khi nhảy) — chỉ thêm vào boxes
   const shops = planShops(shapes.slice(0, shapes.length - SOLIDS.length), boxes);
   for (const sh of shops) boxes.push(...awningBoxes(sh));
+  // Hộp va chạm thật theo map_hue.glb
+  const glb = useGlbColliders(boxes, shapes);
+  boxes.length = 0; boxes.push(...glb.boxes);
+  shapes.length = 0; shapes.push(...glb.shapes);
+  // Cổng Ngọ dựng lại (world/hue/ngoMon.ts): bệ dày hơn, lầu phía trên, cánh cửa trái
+  const ngo = ngoMonBoxes();
+  glb.boxes.push(...ngo.boxes); glb.added.push(...ngo.boxes);
+  boxes.push(...ngo.boxes); shapes.push(...ngo.shapes);
   const E = origin + size;
   for (const r of [[origin - 1, origin - 1, E + 1, origin], [origin - 1, E, E + 1, E + 1], [origin - 1, origin - 1, origin, E + 1], [E, origin - 1, E + 1, E + 1]])
     boxes.push({ minX: r[0], minY: 0, minZ: r[1], maxX: r[2], maxY: 20, maxZ: r[3], kind: 'boundary' });
@@ -95,7 +151,26 @@ export function buildHueMapData(): MapData {
   const grid = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => {
     const x = origin + (c + 0.5) * cell, z = origin + (r + 0.5) * cell;
     if (WATER.some((w) => inR(w, x, z))) return 'w';
-    if (OPEN.some((o) => o.name !== WINDOW_SILL.name && inR(o, x, z))) return '.';
+    // Vật cản (cao ≥ blockH tính từ mặt đứng) che quá nửa ô (lấy mẫu 4 × 4 điểm) → ô không đi được
+    const coveredBy = (list: AABB[]) => {
+      const blockAt = (px: number, pz: number) => {
+        // Mặt đứng tại điểm: nóc sân / bậc / dốc cao nhất (không tính vật mới thêm), không có thì mặt đất
+        let floor = 0;
+        for (const k of glb.boxes) if (!glb.added.includes(k) && k.maxY <= HUE_Y.terrace + 0.01 && px > k.minX && px < k.maxX && pz > k.minZ && pz < k.maxZ) floor = Math.max(floor, k.maxY);
+        return list.some((k) => k.kind !== 'boundary' && k.maxY > HUE_Y.terrace + 0.01 - (glb.added.includes(k) ? 99 : 0)
+          && px > k.minX && px < k.maxX && pz > k.minZ && pz < k.maxZ
+          && k.minY <= floor + 0.45 && k.maxY - Math.max(k.minY, floor) >= HUE_GLB.blockH);
+      };
+      let covered = 0;
+      if (list.length) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++)
+        if (blockAt(x + ((i + 0.5) / 4 - 0.5) * cell, z + ((k + 0.5) / 4 - 0.5) * cell)) covered++;
+      return covered > 8;
+    };
+    if (OPEN.some((o) => o.name !== WINDOW_SILL.name && inR(o, x, z))) return coveredBy(glb.added) ? '#' : '.';
+    // Ngoài vùng trống theo bố cục: chỗ vật đã bị xoá trong map_hue.glb (cổng mở, khối bỏ đi) mà nay không còn
+    // vật cản nào che quá nửa ô → đi được
+    const h = cell / 2;
+    if (glb.removed.some((k) => k.maxY > 0.3 && k.minX < x + h && k.maxX > x - h && k.minZ < z + h && k.maxZ > z - h)) return coveredBy(glb.boxes) ? '#' : '.';
     return '#';
   }));
 
@@ -104,11 +179,11 @@ export function buildHueMapData(): MapData {
   const zone = (id: Zone['id'], name: string, r: Rect): Zone => ({ id, name, ...r });
   const grow = (r: Rect, g: number): Rect => ({ minX: r.minX - g, minZ: r.minZ - g, maxX: r.maxX + g, maxZ: r.maxZ + g });
   return {
-    id: 'pho_cho',
+    id: 'hue',
     name: 'Huế',
     origin,
     size,
-    glbShapes: 0,
+    glbShapes: shapes.length,
     auto: true,
     midName: MID.name,
     grid,

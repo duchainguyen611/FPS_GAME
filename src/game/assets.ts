@@ -10,7 +10,7 @@ import { WEAPONS, type WeaponId } from './weapons';
  * - characters/: 5 cảnh sát (phe Phòng thủ), 5 ăn trộm (phe Tấn công), tp_animations.glb (hoạt ảnh dùng chung)
  * - weapons/: súng góc nhìn thứ ba (gốc = tay phải cầm, nòng +Z)
  * - fp/<police|thief>/: tay + súng góc nhìn thứ nhất kèm hoạt ảnh của từng vũ khí (camera ở gốc, nhìn −Z)
- * - map/: map_pho_cho.glb, map_ha_noi.glb, map_sai_gon.glb (chỉ tải bản đồ sắp chơi, loadMapModel)
+ * - map/: map_hue.glb, map_ha_noi.glb, map_sai_gon.glb (chỉ tải bản đồ sắp chơi, loadMapModel)
  * Tải hết trước khi vào game. Nếu không tải được (mất file, chạy test), mọi nơi dùng tự quay về
  * mô hình dựng bằng code như cũ.
  */
@@ -36,7 +36,7 @@ const maps = new Map<MapId, GLTF>();
 const mapLoads = new Map<MapId, Promise<void>>();
 
 export const hasCharacterModels = () => !!tpAnims && chars.police.some(Boolean) && chars.thief.some(Boolean);
-export const mapModel = (id: MapId = 'pho_cho') => maps.get(id) ?? null;
+export const mapModel = (id: MapId = 'hue') => maps.get(id) ?? null;
 
 /** Tải mô hình bản đồ (một lần; gọi lại khi đã tải thì xong ngay). Lỗi chỉ ghi log: bản đồ dựng tạm bằng code. */
 /** Hình .glb của bản đồ đã tải xong chưa. */
@@ -200,7 +200,7 @@ export function fpModel(outfit: Outfit, id: WeaponId): { scene: THREE.Object3D; 
 }
 
 /** Tải toàn bộ mô hình. onProgress(đã xong, tổng). Lỗi từng file chỉ ghi log, không chặn game. */
-export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'pho_cho') {
+export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'hue') {
   const base = new URL('../assets/', location.href).href;
   const loader = new GLTFLoader();
   const jobs: [string, (g: GLTF) => void][] = [];

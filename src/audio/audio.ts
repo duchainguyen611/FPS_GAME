@@ -263,12 +263,64 @@ export class Audio3D {
     this.noiseBurst(this.out(pos, 4), this.ctx.currentTime, 1.6, 1800, 0.4, 0.5, 'highpass');
   }
 
-  fire(pos: Vector3) {
+  /**
+   * Tiếng lửa cháy: đã tắt (tiếng lép bép tổng hợp từ nhiễu nghe như tiếng rè).
+   * Người đứng trong lửa kêu đau thay vào (painCry).
+   */
+  fire(_pos: Vector3) { /* tắt */ }
+
+  /**
+   * Tiếng người kêu đau "Aaa!" tổng hợp bằng formant: dây thanh (răng cưa, cao độ vút lên rồi rơi, rung nhẹ)
+   * cộng hơi thở, lọc qua 3 formant của nguyên âm. seed giữ giọng riêng của từng người; pos null = chính mình.
+   */
+  painCry(pos: Vector3 | null, seed: number) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const d = this.out(pos, 3);
-    this.noiseBurst(d, t, 0.25, 900 + Math.random() * 600, 1.5, 0.35);
-    this.noiseBurst(d, t + Math.random() * 0.15, 0.05, 3000, 3, 0.25);
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const dest = this.out(pos, 3);
+    const base = 105 + ((seed * 37) % 7) * 9;            // giọng nam trầm → cao tuỳ người
+    const dur = 0.42 + Math.random() * 0.28;
+    // Nguyên âm "a" hoặc "ơ" / "ô" xen kẽ cho đỡ lặp
+    const vowels: [number, number, number][] = [[750, 1200, 2600], [550, 1350, 2500], [500, 900, 2450]];
+    const [f1, f2, f3] = vowels[Math.floor(Math.random() * vowels.length)];
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.9, t + 0.035);
+    out.gain.setValueAtTime(0.9, t + dur * 0.55);
+    out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3800;
+    out.connect(lp).connect(dest);
+    // Dây thanh
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    const peak = base * (1.55 + Math.random() * 0.35);
+    o.frequency.setValueAtTime(base * 1.15, t);
+    o.frequency.exponentialRampToValueAtTime(peak, t + 0.08);
+    o.frequency.exponentialRampToValueAtTime(base * 0.85, t + dur);
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 6 + Math.random() * 3;
+    const vibG = ctx.createGain();
+    vibG.gain.value = base * 0.06;
+    vib.connect(vibG).connect(o.frequency);
+    // Hơi thở (khàn)
+    const br = ctx.createBufferSource();
+    br.buffer = this.noise;
+    const brG = ctx.createGain();
+    brG.gain.value = 0.18;
+    br.connect(brG);
+    const src = ctx.createGain();
+    o.connect(src);
+    brG.connect(src);
+    for (const [f, q, g] of [[f1, 6, 1], [f2, 8, 0.55], [f3, 10, 0.22]] as const) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const gg = ctx.createGain();
+      gg.gain.value = g * 0.55;
+      src.connect(bp).connect(gg).connect(out);
+    }
+    o.start(t); vib.start(t); br.start(t, Math.random() * 0.5);
+    o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05); br.stop(t + dur + 0.05);
   }
 
   bounce(pos: Vector3) {

@@ -1,5 +1,5 @@
 // Chụp ảnh đồ họa ở các vị trí cố định + đo thời gian vẽ mỗi khung, để so trước / sau khi nâng cấp đồ họa.
-// Chạy: node scripts/gfx-shots.mjs <nhãn> [--map=pho_cho] [--q=medium,high,ultra] [--surf=off] [--only=hue_]
+// Chạy: node scripts/gfx-shots.mjs <nhãn> [--map=hue] [--q=medium,high,ultra] [--surf=off] [--refl=off] [--only=hue_]
 // Ra: production/qa/evidence/gfx/<nhãn>/<map>_<mức>_<vị trí>.png và bảng thời gian vẽ (in ra + timing.json).
 //
 // Vị trí lấy từ dữ liệu bản đồ (khu xuất phát, tâm khu bom) nên chạy lại luôn ra đúng chỗ cũ. Ảnh chụp trong
@@ -12,10 +12,12 @@ import { chromium } from 'playwright';
 
 const label = process.argv[2] ?? 'truoc';
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);   // chỉ chụp chỗ có tên bắt đầu bằng
-const map = process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'pho_cho';
+const map = process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'hue';
 const qualities = (process.argv.find((a) => a.startsWith('--q='))?.slice(4) ?? 'medium,high,ultra').split(',');
 // --surf=off: tắt ảnh bề mặt (bước 2) để đo chênh lệch trong cùng một lần chạy
 const surfOff = process.argv.includes('--surf=off');
+// --refl=off: tắt phản chiếu thật trên mặt nước (đo chênh lệch)
+const reflOff = process.argv.includes('--refl=off');
 const dir = `production/qa/evidence/gfx/${label}`;
 mkdirSync(dir, { recursive: true });
 
@@ -48,6 +50,7 @@ try {
     if (!gpu) { gpu = await page.evaluate(() => window.__game.gpuName()); console.log('Card đồ họa:', gpu); }
     await page.click('#play', { timeout: 120000 });
     await page.waitForFunction(() => window.__game.running, null, { timeout: 60000 });
+    if (reflOff) await page.evaluate(() => { window.__game.water.forceOff = true; });
     if (surfOff) await page.evaluate(() => { const g = window.__game; g.detailRemoved = true; g.applySettings(); });
     await page.waitForTimeout(2500);   // ảnh bề mặt tải xong, shader biên dịch xong
     const spots = await page.evaluate(() => {
@@ -59,9 +62,9 @@ try {
       ];
       for (const s of m.sites) out.push({ name: 'khu_' + s, at: P(m.siteCenters[s]), look: P(m.spawns.attack[0]) });
       // Huế: đài phun nước giữa công viên (mặt nước, bước 3)
-      if (m.id === 'pho_cho') out.push({ name: 'dai_phun', at: { x: 3.2, y: 0, z: 3.2 }, look: { x: 0, y: 0, z: 0 } });
+      if (m.id === 'hue') out.push({ name: 'dai_phun', at: { x: 3.2, y: 0, z: 3.2 }, look: { x: 0, y: 0, z: 0 } });
       // Huế (world/hue/layout.ts): back 0 = đứng đúng chỗ (trong hầm / trên hiên không lùi được)
-      if (m.id === 'pho_cho') out.push(
+      if (m.id === 'hue') out.push(
         { name: 'hue_san_dien', at: { x: -36, y: 2, z: -26 }, look: { x: -50, y: 2, z: -48 }, back: 0 },
         { name: 'hue_doc_hao', at: { x: -52, y: 0, z: 4 }, look: { x: -52, y: 2, z: -24 }, back: 0 },
         { name: 'hue_duong_hao', at: { x: -50, y: 0, z: 44 }, look: { x: -50, y: 0, z: 0 }, back: 0 },
@@ -83,11 +86,29 @@ try {
         { name: 'hue_pho_co', at: { x: -58, y: 0, z: 36 }, look: { x: -24, y: 1.6, z: 36 }, back: 0 },
         { name: 'hue_day_cho', at: { x: 54, y: 0, z: -12 }, look: { x: 59, y: 1.6, z: -40 }, back: 0 },
         { name: 'hue_pho_ben', at: { x: 22, y: 0, z: 37 }, look: { x: 44, y: 1.6, z: 37 }, back: 0 },
+        // Nhìn ra di tích / công trình ngoài bản đồ (map_hue.glb): nam (sông Hương), bắc, đông, tây
+        { name: 'hue_ngoai_nam', at: { x: 0, y: 0, z: 46 }, look: { x: 0, y: 30, z: 160 }, back: 0 },
+        { name: 'hue_ngoai_bac', at: { x: 0, y: 0, z: -66 }, look: { x: 0, y: 30, z: -200 }, back: 0 },
+        { name: 'hue_ngoai_dong', at: { x: 56, y: 0, z: 37 }, look: { x: 200, y: 30, z: 80 }, back: 0 },
+        { name: 'hue_ngoai_tay', at: { x: -58, y: 0, z: 36 }, look: { x: -200, y: 30, z: 80 }, back: 0 },
+      );
+      // Sài Gòn: kênh (ô nước x 24–40, z −4–4 và 12–20; x 24–56, z −56–−52), mái chợ khu B
+      if (m.id === 'sai_gon') out.push(
+        { name: 'kenh_bac', at: { x: 20, y: 1.8, z: 8 }, look: { x: 34, y: 0, z: 0 }, back: 0 },
+        { name: 'kenh_nam', at: { x: 22, y: 1.8, z: -48 }, look: { x: 40, y: 0, z: -54 }, back: 0 },
+        // Đứng sát lan can giữa hai kênh nhìn xuống nước (bóng mình dưới nước), đầu kênh phía đông
+        { name: 'kenh_sat', at: { x: 32, y: 0, z: 4.6 }, look: { x: 32, y: -3, z: 2.6 }, back: 0 },
+        { name: 'kenh_dong', at: { x: 46, y: 0, z: 0 }, look: { x: 24, y: 0, z: 0 }, back: 0 },
+        { name: 'cho_B_trong', at: { x: -42, y: 1.2, z: -36 }, look: { x: -42, y: 1.2, z: -48 }, back: 0 },
+        { name: 'cho_B_loi', at: { x: -46, y: 0, z: -18 }, look: { x: -42, y: 1.2, z: -40 }, back: 0 },
       );
       // Hà Nội: hồ có đảo + cầu giữa bản đồ (ô hồ x 32–52, z −4–16)
       if (m.id === 'ha_noi') out.push(
         { name: 'ho_bac', at: { x: 42, y: 0, z: -8 }, look: { x: 42, y: 0, z: 6 } },
         { name: 'ho_tay', at: { x: 28, y: 0, z: 6 }, look: { x: 44, y: 0, z: 6 } },
+        // Lội trong hồ nhìn xuống nước (bóng mình dưới nước)
+        { name: 'ho_loi', at: { x: 35, y: -0.65, z: -2 }, look: { x: 37, y: -3.6, z: -1 }, back: 0 },
+        { name: 'ho_loi_chan', at: { x: 35, y: -0.65, z: -2 }, look: { x: 35.3, y: -30, z: -1.9 }, back: 0 },
       );
       return out;
     });

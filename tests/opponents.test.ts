@@ -13,7 +13,7 @@ function memKV(): KV {
 
 describe('hồ sơ đối thủ', () => {
   it('hạ người nhiều lần ở cùng một chỗ thì thành chỗ quen', () => {
-    const book = new OpponentBook('pho_cho');
+    const book = new OpponentBook('hue');
     book.noteKill(HUMAN, 'defend', { x: 10, z: 10 });
     book.noteKill(HUMAN, 'defend', { x: 11, z: 10.5 });
     book.noteKill(HUMAN, 'defend', { x: -30, z: 5 });
@@ -24,14 +24,14 @@ describe('hồ sơ đối thủ', () => {
   });
 
   it('chỗ quen tính riêng theo phe đối thủ đang chơi', () => {
-    const book = new OpponentBook('pho_cho');
+    const book = new OpponentBook('hue');
     book.noteKill(HUMAN, 'defend', { x: 10, z: 10 });
     book.noteKill(HUMAN, 'defend', { x: 10, z: 10 });
     expect(book.habits([HUMAN], 'attack')).toHaveLength(0);
   });
 
   it('hay đánh một khu thì ra thói quen kèm tên người đánh', () => {
-    const book = new OpponentBook('pho_cho');
+    const book = new OpponentBook('hue');
     for (let i = 0; i < OPPONENTS.minLeanRounds; i++) book.noteAttack(HUMAN, 'B');
     book.noteAttack(HUMAN, 'A');
     const lean = book.siteLean([HUMAN]);
@@ -40,7 +40,7 @@ describe('hồ sơ đối thủ', () => {
   });
 
   it('chưa đủ số vòng hoặc đánh đều hai khu thì chưa coi là thói quen', () => {
-    const book = new OpponentBook('pho_cho');
+    const book = new OpponentBook('hue');
     book.noteAttack(HUMAN, 'A');
     expect(book.siteLean([HUMAN])).toBeNull();
     book.noteAttack(HUMAN, 'B');

@@ -15,7 +15,7 @@ let seed = 12345;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 0x100000000);
 
 describe('lưới chia ô cho tia (đạn, tầm nhìn)', () => {
-  for (const id of ['pho_cho', 'ha_noi', 'sai_gon'] as MapId[]) {
+  for (const id of ['hue', 'ha_noi', 'sai_gon'] as MapId[]) {
     it(`${id}: cho cùng kết quả với duyệt hết hộp`, () => {
       const map = buildMapData(id);
       const half = map.size / 2, c = map.origin + half;

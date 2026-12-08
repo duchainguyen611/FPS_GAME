@@ -89,7 +89,8 @@ export class SunShadows {
         const prev = mt.onBeforeCompile;
         csm.setupMaterial(mt);
         const csmHook = mt.onBeforeCompile;
-        mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); };
+        // Cùng lúc gắn phần bù sáng vùng có mái che (localFill): chỉ có khi bóng nhiều tầng bật (Cao / Cực cao)
+        mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); patchLocalFill(sh); };
         mt.needsUpdate = true;
         this.hooked.set(mt, prev);
       }
@@ -118,6 +119,51 @@ export class SunShadows {
     this.csm.dispose();
     this.csm = null;
   }
+}
+
+// ───────────────────────── Bù sáng vùng có mái che ─────────────────────────
+
+/** Một vùng bù sáng: hộp thế giới (min, max), màu, độ mạnh, độ mềm mép (m). */
+export interface LocalFill { min: [number, number, number]; max: [number, number, number]; color: number; strength: number; soft: number }
+
+const fillU = {
+  lfOn: { value: 0 }, lfSoft: { value: 1 },
+  lfMin: { value: new THREE.Vector3() }, lfMax: { value: new THREE.Vector3() }, lfCol: { value: new THREE.Color() },
+};
+
+/**
+ * Đặt vùng bù sáng của bản đồ (null = không có). Chỗ có mái che rộng (chợ khu B Sài Gòn) chỉ nhận ánh trời hắt nên
+ * tối hẳn từ bước 1 → cộng thêm ánh sáng tán xạ đều (như đèn ống treo dưới mái) cho mọi bề mặt và nhân vật trong hộp,
+ * mép hộp mờ dần. Tính trong shader bằng một phép thử hộp: rẻ hơn nhiều so với đèn điểm (đèn điểm bắt mọi điểm ảnh
+ * của cả bản đồ tính thêm ánh sáng). Gắn cùng bóng nhiều tầng nên chỉ có ở Cao / Cực cao.
+ */
+export function setLocalFill(f: LocalFill | null) {
+  fillU.lfOn.value = f ? 1 : 0;
+  if (!f) return;
+  fillU.lfMin.value.set(...f.min); fillU.lfMax.value.set(...f.max);
+  fillU.lfCol.value.set(f.color).multiplyScalar(f.strength);
+  fillU.lfSoft.value = f.soft;
+}
+
+function patchLocalFill(sh: THREE.WebGLProgramParametersWithUniforms) {
+  if (!sh.fragmentShader.includes('#include <lights_fragment_end>')) return;
+  Object.assign(sh.uniforms, fillU);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform float lfOn, lfSoft;
+uniform vec3 lfMin, lfMax, lfCol;`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (lfOn > 0.5) {
+    // Vị trí thế giới từ vị trí trong không gian camera (không cần thêm biến nội suy)
+    vec3 lfW = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
+    vec3 lfD = max(lfMin - lfW, lfW - lfMax);
+    float lfK = 1.0 - smoothstep(0.0, lfSoft, max(max(lfD.x, lfD.y), lfD.z));
+    if (lfK > 0.0) {
+      // Đèn ở trên: mặt ngửa lên sáng hơn mặt đứng, mặt úp xuống tối nhất
+      float lfUp = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+      reflectedLight.indirectDiffuse += lfCol * lfK * (0.7 + 0.3 * lfUp) * BRDF_Lambert(material.diffuseColor);
+    }
+  }`);
 }
 
 // ───────────────────────── Hậu kỳ ─────────────────────────

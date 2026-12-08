@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GRID, cx, cz, type MapData } from './mapData';
 
 /**
- * Bản đồ Huế (dựng trên hình của map_pho_cho.glb):
+ * Bản đồ Huế (dựng trên hình của map_hue.glb):
  * - Vẽ lại ảnh biển hiệu của .glb bằng tên quán, đặc sản, tên đường của Huế. Mỗi ô giữ đúng chỗ cũ trong ảnh,
  *   và mỗi biển được chọn cho khớp với hình hàng hóa sẵn có bên trong quán (ảnh "menu" của .glb).
  * - Dây đèn lồng giăng ngang các con phố.
