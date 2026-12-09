@@ -1110,10 +1110,7 @@ export function applyMetalEnv(root: THREE.Object3D, env: THREE.Texture) {
  * Tìm các cột như vậy: hình mảnh (≤ 0,8 m) cao ≥ 2,2 m đứng từ mặt đất mà không chạm hộp va chạm nào.
  */
 export const GLB_REMOVE: Partial<Record<MapId, number[][]>> = {
-  ha_noi: [
-    // Cột biển "Phố Đường Tàu" cạnh dãy bàn trà đá (gần chỗ xuất phát Tấn công) + lồng chim treo trên tay đòn
-    [-27.0, -0.05, 45.85, -26.04, 2.7, 46.35],
-  ],
+  // Hà Nội: cột lồng chim của quán trà đá có hộp va chạm ngay trong bộ sinh map từ bản thi đấu thử (2026-12-09)
   sai_gon: [
     // Cột biển tên phố + lồng chim treo
     [-39.0, -0.05, 49.75, -38.04, 2.7, 50.25],

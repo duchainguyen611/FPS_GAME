@@ -250,7 +250,7 @@ const LABELS: Record<string, string> = {
   Cay_da: 'Cây đa', Doc_canh_sat: 'Dốc cảnh sát', San_thuong_ho: 'Sân thượng hồ', Bo_ho: 'Bờ hồ', Cau_do: 'Cầu đỏ',
   Dao_giua_ho: 'Đảo giữa hồ', Pho_duong_tau: 'Phố đường tàu', Ngo_tau: 'Ngõ tàu', Cua_B: 'Cửa B',
   Cau_thang_ban_cong: 'Cầu thang ban công', Ngo_san_thuong: 'Ngõ sân thượng', Ngo_quanh_co: 'Ngõ quanh co',
-  Ngo_hep: 'Ngõ hẹp', Ngo_zic_zac: 'Ngõ zíc zắc',
+  Ngo_hep: 'Ngõ hẹp', Ngo_zic_zac: 'Ngõ zíc zắc', Ngo_canh: 'Ngõ canh', Go_cao: 'Gờ cao', Ngo_cua_nam: 'Ngõ cửa nam',
   // Sài Gòn
   Ben_cang: 'Bến cảng', Cau_cang: 'Cầu cảng', Doc_cang: 'Dốc cảng', Dai_lo: 'Đại lộ', Cua_dai_lo: 'Cửa đại lộ',
   Bo_ke: 'Bờ kè', Cau_thang_bo_ke: 'Cầu thang bờ kè', Giua: 'Giữa', Cua_giua: 'Cửa giữa', Cau_kenh: 'Cầu kênh',
