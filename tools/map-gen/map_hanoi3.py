@@ -164,12 +164,18 @@ def props():
     for x in (cx(14) - 1.0, cx(19) + 1.0): at(1.2, m.motorbike, x, cz(2) - 1.0, 180, rng.choice(m.SIGNS))
     m.banh_mi_cart(cx(17), cz(26) - 0.8, 15, R['shop'][24])
     # ---------------- biển, băng rôn, biển tên phố, vết dán
-    bx, bz = cx(12) + 2.0, cz(24)                                 # băng rôn ngang ngõ zíc zắc
-    vis.tplane((0, 4.6), 7.8, 0.95, R['banner'][0], 'sign', M=m.ry(0, (bx, 0, bz)), z=0.0)
-    for x in (bx - 3.9, bx + 3.9): vis.cyl((x, 0, bz), (x, 5.2, bz), 0.06, m.C['steel'], seg=6, mat='metal')
-    rx_ = (cx(27) + cx(28))/2                                     # băng rôn trên đường tàu vào B
-    vis.tplane((0, 4.6), 7.8, 0.95, R['banner'][1], 'sign', M=m.ry(0, (rx_, 0, cz(20) - 2.0)), z=0.0)
-    for x in (rx_ - 3.9, rx_ + 3.9): vis.cyl((x, 0, cz(20) - 2.0), (x, 5.2, cz(20) - 2.0), 0.06, m.C['steel'], seg=6, mat='metal')
+    # Băng rôn ngang ngõ 8 m: treo dưới ban công tầng 1 (sàn ban công 3,4 m chìa 1,1 m, cũ treo 4,6 m bị ban công cắt
+    # mất hai đầu chữ), trên mái hiên (2,45 m); hai mặt; dây buộc bốn góc vào mặt tiền hai bên
+    BAN = dict(w=7.0, h=0.875, y=2.89, wall=4.0)
+    def bang_ron(x0, z0, rect):
+        w, h, y = BAN['w'], BAN['h'], BAN['y']
+        for M in (m.ry(0, (x0, 0, z0)), m.ry(180, (x0, 0, z0))):
+            vis.tplane((0, y), w, h, rect, 'sign', M=M, z=0.01)
+        for sx in (-1, 1):
+            for yy in (y - h/2 + 0.04, y + h/2 - 0.04):
+                vis.cyl((x0 + sx*w/2, yy, z0), (x0 + sx*(BAN['wall'] - 0.17), yy + 0.04, z0), 0.012, m.C['dark'], seg=4, mat='metal')
+    bang_ron(cx(12) + 2.0, cz(24), R['banner'][0])                # ngõ zíc zắc
+    bang_ron((cx(27) + cx(28))/2, cz(20), R['banner'][1])         # đường tàu vào B
     for (y, x, z, yaw, k) in ((1.2, cx(8) + 1.0, cz(2) - 1.4, 0, 0), (1.2, cx(26), cz(3) - 1.4, 0, 1), (0.0, cx(2) - 1.4, cz(14), 90, 3),
                               (0.0, cx(8) - 1.4, cz(19), 90, 2), (0.0, cx(21), cz(20) - 1.4, 0, 7), (0.0, cx(12) - 1.4, cz(25), 90, 5),
                               (0.0, cx(28) + 1.4, cz(24), 90, 6), (0.0, cx(9), cz(27) - 1.4, 0, 4)):

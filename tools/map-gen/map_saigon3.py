@@ -140,13 +140,13 @@ def props():
     m.banh_mi_cart(cx(15) + 1.0, cz(26) - 0.8, 10, R['shop'][8]); m.ve_so_cart(cx(8) - 0.5, cz(26) - 0.6, 200)
     # ---------------- signage
     bx = (cx(13) + cx(14))/2                                       # banner over T -> square street
-    vis.tplane((0, 5.2), 7.8, 0.95, R['banner'][0], 'sign', M=m.ry(180, (bx, 0, cz(24))), z=0.0)   # tied to both poles
+    for yw in (180, 0): vis.tplane((0, 5.2), 7.8, 0.95, R['banner'][0], 'sign', M=m.ry(yw, (bx, 0, cz(24))), z=0.01)   # tied to both poles, two-sided
     for x in (bx - 3.9, bx + 3.9): vis.cyl((x, 0, cz(24)), (x, 5.8, cz(24)), 0.06, m.C['steel'], seg=6, mat='metal')
-    vis.tplane((0, 6.4), 7.8, 0.95, R['banner'][1], 'sign', M=m.ry(180, (cx(27), 0, cz(11))), z=0.0)
+    for yw in (180, 0): vis.tplane((0, 6.4), 7.8, 0.95, R['banner'][1], 'sign', M=m.ry(yw, (cx(27), 0, cz(11))), z=0.01)
     for x in (cx(27) - 3.9, cx(27) + 3.9): vis.cyl((x, 0, cz(11)), (x, 7.0, cz(11)), 0.06, m.C['steel'], seg=6, mat='metal')
     for (y, x, z, yaw, k) in ((0.0, cx(26) - 1.4, cz(25), 0, 0), (1.8, cx(22) + 1.4, cz(3) - 1.0, 0, 5), (0.0, cx(15) - 1.6, cz(9), 0, 1),
                               (0.0, cx(4) - 1.4, cz(27) - 1.4, 0, 4), (0.0, cx(4) - 1.4, cz(12), 90, 2), (0.0, cx(12) - 1.6, cz(13), 90, 6),
-                              (1.2, cx(9), cz(4) - 1.4, 90, 7), (1.8, cx(20) - 1.4, cz(9) - 1.2, 90, 3)):
+                              (1.2, cx(9), cz(4) - 0.4, 90, 7), (1.8, cx(20) - 1.4, cz(9) - 1.2, 90, 3)):
         at(y, m.street_plate, x, z, yaw, R['street'][k])
     vis.tplane((0, 4.4), 5.0, 0.625, R['decal'][6], 'decal', M=m.ry(-90, (cx(28) + 2.0, 0, cz(17))), z=0.02)
     vis.tplane((0, 2.8), 5.0, 0.625, R['decal'][7], 'decal', M=m.ry(90, (cx(4) - 2.0, 0, cz(12))), z=0.02)

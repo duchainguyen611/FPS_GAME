@@ -79,7 +79,10 @@ def build_atlas(cfg):
     for i, t in enumerate(cfg['streets'][:8]):
         x = i*256; d.rectangle([x, y1, x + 255, y1 + 63], fill=(28, 74, 150, 255))
         d.rectangle([x + 4, y1 + 4, x + 251, y1 + 59], outline=(240, 240, 240, 255), width=2)
-        f = _fit(d, t, FBC, 236, 34); d.text((x + (256 - d.textlength(t, font=f))/2, y1 + 12), t, font=f, fill=(250, 250, 250, 255))
+        # chữ hoa có hai dấu chồng (Ố, Ổ, Ỗ) cao vượt đầu chữ: cũ vẽ ở y1 + 12 cỡ 34 thì dấu chạm viền trắng trên, nhìn
+        # xa "PHỐ" thành "PHÓ" (người dùng 2026-12-09) → cỡ 30, căn giữa theo hộp bao thật của cả dòng (tính dấu)
+        f = _fit(d, t, FBC, 228, 30); bb = d.textbbox((0, 0), t, font=f)
+        d.text((x + (256 - (bb[2] - bb[0]))/2 - bb[0], y1 + (64 - (bb[3] - bb[1]))/2 - bb[1]), t, font=f, fill=(250, 250, 250, 255))
         R['street'].append(rect(x, y1, 256, 64))
     y2 = y1 + 64
     for i, (t, sub, col) in enumerate(cfg['decals'][:8]):

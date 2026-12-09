@@ -500,9 +500,10 @@ def non_la(x, y, z):
 def street_plate(x, z, yaw, rect):
     vis.cyl((x, 0, z), (x, 2.7, z), 0.04, C['steel'], seg=6, mat='metal')
     M = ry(yaw, (x, 0, z))
-    vis.box((0, 2.5, 0), (0.92, 0.25, 0.03), hexc('#1c4a96'), M=M, mat='env')
-    vis.tplane((0, 2.5), 0.9, 0.225, rect, 'sign', M=M, z=0.016)
-    vis.tplane((0, 2.5), 0.9, 0.225, rect, 'sign', M=M @ ry(180), z=0.016)
+    # tấm nền dày 10 cm bọc lấy cột (bán kính 4 cm): cột không chọc qua mặt chữ (người dùng 2026-12-09: biển mất chữ ở giữa)
+    vis.box((0, 2.5, 0), (0.92, 0.25, 0.1), hexc('#1c4a96'), M=M, mat='env')
+    vis.tplane((0, 2.5), 0.9, 0.225, rect, 'sign', M=M, z=0.051)
+    vis.tplane((0, 2.5), 0.9, 0.225, rect, 'sign', M=M @ ry(180), z=0.051)
     col((x, 1.35, z), (0.12, 2.7, 0.12), 'pole')
 
 def banh_mi_cart(x, z, yaw, rect):

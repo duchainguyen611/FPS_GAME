@@ -9,6 +9,7 @@ import { buildHueLanterns } from './hue';
 import { buildNgoMon } from './hue/ngoMon';
 import { buildHueMeshes } from './hue/build';
 import { buildHueDecor, buildRowHouses } from './hue/decor';
+import { fixHuePlates } from './hue/plates';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
 import { buildMarketLights } from './marketLights';
@@ -699,6 +700,8 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
   hideHueLandmarkStrays(glb);
   replaceHueFlags(glb);
   liftHueSigns(glb, map);
+  // Biển tên đường bị cột vữa của vỏ nhà mới che mất đầu chữ → trượt dọc tường tới chỗ thấy hết
+  fixHuePlates(glb);
   // Bước 3 như Hà Nội / Sài Gòn: hồ sen và hào nước thành nước phản chiếu (Cao / Cực cao; Thấp / Trung bình giữ
   // mặt nước cũ của file)
   applyLakeWater(glb, { names: ['hue-water'], deep: HUE_WATER.deep, hqOnly: true });
