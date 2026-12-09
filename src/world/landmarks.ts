@@ -134,9 +134,9 @@ class Kit {
 // ─────────────────────────── màu ───────────────────────────
 const TILE = 0x7a3a2a, DARKWOOD = 0x4a2e22, WATER = 0x6f8f8c, RIVER = 0x8a7c5e, GRASS = 0x6a8a4a;
 
-/** Cờ: cột nghiêng theo chiều cờ bay, lá cờ gợn sóng như bay trong gió (giống ảnh cờ cắm nghiêng). */
+/** Cờ: cột (thẳng hoặc nghiêng theo chiều cờ bay — tilt), lá cờ gợn sóng như bay trong gió. */
 export const FLAG = {
-  tilt: 15,          // độ: cột nghiêng về phía cờ bay
+  tilt: 0,           // độ: cột nghiêng về phía cờ bay (0 = cột thẳng đứng)
   aspect: 1.5,       // dài : rộng của lá cờ đỏ sao vàng
   wave: 0.17,        // biên độ gợn (lồi lõm) ở mép ngoài, theo chiều rộng lá cờ = 1
   waves: 5.5,        // số pha sóng dọc lá cờ
