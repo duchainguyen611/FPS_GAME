@@ -20,7 +20,7 @@ export class SurfaceGrid {
   private _e1 = new THREE.Vector3(); private _e2 = new THREE.Vector3(); private _p = new THREE.Vector3(); private _q = new THREE.Vector3(); private _s = new THREE.Vector3();
   ready = false;
 
-  /** Gom các mặt đặc của hình bản đồ (bỏ bầu trời, vật trong suốt, cây lá, mesh nhân bản). */
+  /** Gom các mặt đặc của hình bản đồ (bỏ bầu trời, vật trong suốt, mesh nhân bản). */
   constructor(root: THREE.Object3D) {
     let total = 0;
     root.updateMatrixWorld(true);
@@ -112,6 +112,37 @@ export class SurfaceGrid {
       }
     }
     return best === Infinity ? null : front - best;
+  }
+
+  /**
+   * Mặt hiện ra đầu tiên dọc tia o + d·t, t ∈ [0, max] (d đơn vị): dùng cho lỗ đạn xuyên vật — hộp va chạm của vật
+   * (tán cây, sạp…) thường to hơn hình, nên tìm chỗ đạn chạm hình thật trong đoạn đạn đi qua hộp.
+   * Trả về t và pháp tuyến tam giác (quay về phía tia tới), hoặc null nếu đoạn đó chỉ xuyên qua khoảng trống.
+   */
+  along(o: THREE.Vector3, d: THREE.Vector3, max: number, outN: THREE.Vector3): number | null {
+    if (!this.ready) return null;
+    const { cell } = this;
+    const steps = Math.max(1, Math.ceil(max / (cell * 0.5)));
+    const seen = new Set<number>();
+    const back = this._q.copy(d).negate();
+    let best = Infinity;
+    for (let s = 0; s <= steps; s++) {
+      const q = this._p.copy(o).addScaledVector(d, (max * s) / steps);
+      const key = this.key(Math.floor(q.x / cell), Math.floor(q.y / cell), Math.floor(q.z / cell));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const id of this.cells.get(key) ?? []) {
+        const t = this.rayTri(o, back, id, max);
+        if (t === null || t >= best) continue;
+        best = t;
+        const k = id * 9, tr = this.tri;
+        this._e1.set(tr[k + 3] - tr[k], tr[k + 4] - tr[k + 1], tr[k + 5] - tr[k + 2]);
+        this._e2.set(tr[k + 6] - tr[k], tr[k + 7] - tr[k + 1], tr[k + 8] - tr[k + 2]);
+        outN.crossVectors(this._e1, this._e2).normalize();
+        if (outN.dot(d) > 0) outN.negate();
+      }
+    }
+    return best === Infinity ? null : best;
   }
 
   /** Tia o + d·t (d = −n) cắt tam giác id trong [0, max] (Möller–Trumbore, hai mặt). */

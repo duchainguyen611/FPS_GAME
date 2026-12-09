@@ -19,6 +19,14 @@ const $ = (id: string) => document.getElementById(id)!;
  * Biểu tượng hạ bằng phát vào đầu: đầu người trùm kín với vết đạn lớn toác ra trên đầu.
  * Vết đạn khoét thủng (mask) nên thấy nền phía sau.
  */
+/** Biểu tượng bắn xuyên (hạ địch bằng phát đạn đã đi qua vật): tấm vách có lỗ thủng, viên đạn bay ra kèm tia vụn. */
+const WALLBANG_SVG = `<svg class="hs wb" viewBox="0 0 34 30" width="25" height="22" aria-label="Bắn xuyên">`
+  + `<defs><mask id="wb-hole"><rect width="34" height="30" fill="#fff"/><ellipse cx="8.2" cy="13.5" rx="3.2" ry="4.4" fill="#000"/></mask></defs>`
+  + `<path mask="url(#wb-hole)" fill="#fff" d="M2 4.5 L14 1 L14 29 L2 25.5Z"/>`
+  + `<path fill="#fff" d="M17 13.4 L26.2 13.4 L28 14.6 L26.2 15.8 L17 15.8Z"/>`
+  + `<path stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" d="M29.6 10.4 L31.2 8.6 M30.6 14.6 L33 14.6 M29.6 18.8 L31.2 20.6 M27.7 9.4 L28 7.6 M27.7 19.8 L28 21.6"/>`
+  + `</svg>`;
+
 const HEADSHOT_SVG = `<svg class="hs" viewBox="0 0 27 30" width="22" height="24" aria-label="Trúng đầu">`
   + `<defs><mask id="hs-hole"><rect width="27" height="30" fill="#fff"/>`
   + `<path d="M20.2 13.2 L15.7 13.7 L17.1 17.3 L13.8 15.4 L12.7 19.8 L11.4 15.4 L8.1 17.5 L9.4 13.9 L4.9 13.5 L8.9 11.5 L6.4 8.6 L10.1 9.3 L9.7 4.7 L12.4 8.4 L14.7 5.4 L14.7 9.2 L19.2 7.9 L16.0 11.3Z" fill="#000"/>`
@@ -330,7 +338,7 @@ export class Hud {
     this.centerTimer = dur;
   }
 
-  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null) {
+  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null, wallbang = false) {
     const el = document.createElement('div');
     // Hình khẩu súng / lựu (nòng quay sang phải, về phía người bị hạ); chưa có hình thì ghi tên
     const name = WEAPONS[weaponId]?.name ?? weaponId, icon = weaponIconUrl(weaponId);
@@ -338,7 +346,7 @@ export class Hud {
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
     el.innerHTML = (killer ? `<span class="${killer.team}">${killer.name}</span>` : '') +
       (killer && assister ? `<span class="as"> + </span><span class="${assister.team}">${assister.name}</span>` : '') +
-      `<span class="w">${weapon}</span>${head ? HEADSHOT_SVG : ''}<span class="${victim.team}">${victim.name}</span>`;
+      `<span class="w">${weapon}</span>${wallbang ? WALLBANG_SVG : ''}${head ? HEADSHOT_SVG : ''}<span class="${victim.team}">${victim.name}</span>`;
     this.killfeed.appendChild(el);
     while (this.killfeed.children.length > 6) this.killfeed.firstElementChild!.remove();
     setTimeout(() => el.remove(), 7000);

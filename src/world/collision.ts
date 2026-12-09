@@ -1,4 +1,4 @@
-export type BoxKind = 'wall' | 'crate' | 'car' | 'truck' | 'planter' | 'stall' | 'wood' | 'moto' | 'boundary';
+export type BoxKind = 'wall' | 'crate' | 'car' | 'truck' | 'planter' | 'stall' | 'wood' | 'moto' | 'foliage' | 'boundary';
 
 export interface AABB {
   minX: number; minY: number; minZ: number;
@@ -192,10 +192,10 @@ export function rayAABBSpan(o: Vec3, d: Vec3, b: AABB, maxT: number): [number, n
 }
 
 /**
- * Vật liệu xuyên được: hệ số độ dày cho phép (gỗ mỏng dễ xuyên nhất).
- * Tường, xe, bồn hoa thì chặn hẳn.
+ * Vật liệu xuyên được: hệ số độ dày cho phép (gỗ mỏng dễ xuyên nhất; tán lá cây cảnh rất dễ: súng lục bắn xiên
+ * qua tán 1,5 m vẫn lọt). Tường, xe, bồn hoa thì chặn hẳn.
  */
-export const PENETRABLE: Partial<Record<BoxKind, number>> = { wood: 1, stall: 0.6, crate: 0.35, moto: 0.45 };
+export const PENETRABLE: Partial<Record<BoxKind, number>> = { wood: 1, stall: 0.6, crate: 0.35, moto: 0.45, foliage: 4 };
 
 export interface TraceLayer { box: AABB; tIn: number; tOut: number; nIn: Vec3; nOut: Vec3 }
 export interface BulletTrace {

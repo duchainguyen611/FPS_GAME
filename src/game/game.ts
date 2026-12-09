@@ -131,7 +131,7 @@ const round3 = (v: THREE.Vector3) => v.set(Math.round(v.x * 1000) / 1000, Math.r
 const impactRec = (at: THREE.Vector3, n: { x: number; y: number; z: number }, kind: string, sound: boolean): (number | string)[] =>
   [...v3(at), Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100, Math.round(n.z * 100) / 100, kind, sound ? 1 : 0];
 /** Hiệu ứng của một phát bắn (gửi cho máy khách vẽ lại). */
-export interface ShotFx { imp: (number | string)[][]; blood: number[][] }
+export interface ShotFx { imp: (number | string)[][]; blood: number[][]; /** Lớp vật đạn xuyên: điểm vào, điểm ra, loại, ra hết (1) hay dừng trong vật (0). */ pen?: (number | string)[][] }
 
 const _dir = new THREE.Vector3();
 const _eye = new THREE.Vector3();
@@ -911,7 +911,12 @@ export class Game implements BotWorld {
     const mySide = m.sideOf[this.player.team];
     const goal = mySide === 'attack' ? 'Tấn công — đặt bom ở khu A hoặc B' : 'Phòng thủ — giữ hai khu bom, gỡ bom nếu bị đặt';
     const carrierNote = mySide === 'attack' ? '<br>Bom nằm dưới đất ở chỗ xuất phát: đi qua để nhặt · vào khu A/B, giữ E để đặt' : '';
-    this.hud.message(`Vòng ${m.round}${m.pistolRound ? ' · Vòng súng lục' : ''}<small>${goal} · Bấm B để mua đồ${carrierNote}</small>`, carrierNote ? 5 : 3.5);
+    // Vòng cuối trước khi đổi phe: báo trước để người chơi biết tiền / súng sắp về lại từ đầu (hiệp phụ thì giữ)
+    const switchNote = !m.lastRoundBeforeSwitch ? ''
+      : m.overtime ? '<br><b>Hết vòng này đổi phe</b> · giữ nguyên tiền và súng'
+      : '<br><b>Vòng cuối hiệp một — hết vòng này hai đội đổi phe</b> · tiền và súng về lại từ đầu, cứ tiêu hết tiền';
+    this.hud.message(`Vòng ${m.round}${m.pistolRound ? ' · Vòng súng lục' : ''}<small>${goal} · Bấm B để mua đồ${carrierNote}${switchNote}</small>`, carrierNote || switchNote ? 5 : 3.5);
+    if (switchNote) setTimeout(() => this.announce(m.overtime ? 'Sides switch after this round.' : 'Last round of the first half.'), 1200);
   }
 
   /** Máy chủ phòng: gửi sự kiện hiển thị cho các máy khách. */
@@ -2537,12 +2542,15 @@ ${this.gpuName()}`;
     }
 
     this.presentShot(c, def, end, fx);
-    this.emit({ t: 'shot', c: c.id, w: def.id, e: v3(end), i: fx.imp, b: fx.blood });
+    this.emit({ t: 'shot', c: c.id, w: def.id, e: v3(end), i: fx.imp, b: fx.blood, p: fx.pen });
     this.sounds.push({ pos: c.pos.clone(), radius: def.sound === 'silenced' ? SOUND.silenced : def.soundRadius, team: c.team, sourceId: c.id, time: t, kind: 'shot' });
   }
 
   /** Hiển thị một phát bắn (mọi máy): lỗ đạn, máu, vệt đạn, lửa đầu nòng, tiếng súng. */
   presentShot(c: Character, def: WeaponDef, end: THREE.Vector3, fx: ShotFx) {
+    for (const p of fx.pen ?? []) {
+      this.effects.pierce(_v.set(p[0] as number, p[1] as number, p[2] as number), _n.set(p[3] as number, p[4] as number, p[5] as number), p[6] as string, !!p[7]);
+    }
     for (const i of fx.imp) {
       _v.set(i[0] as number, i[1] as number, i[2] as number);
       _n.set(i[3] as number, i[4] as number, i[5] as number);
@@ -2600,17 +2608,19 @@ ${this.gpuName()}`;
         if (tt >= 0 && tt < maxT) { maxT = tt; victim = o; group = hb.group; }
       }
     }
-    // Lỗ đạn ở các lớp gỗ đã xuyên qua
+    // Lỗ đạn ở các lớp vật đã xuyên qua (vẽ lên mặt hình thật trong đoạn đạn đi qua hộp: Effects.pierce)
     for (const l of tr.layers) {
       if (l.tIn > maxT) break;
-      fx.imp.push(impactRec(_v.copy(eye).addScaledVector(dir, l.tIn), l.nIn, l.box.kind, false));
-      if (l.tOut < maxT) fx.imp.push(impactRec(_v.copy(eye).addScaledVector(dir, l.tOut), l.nOut, l.box.kind, false));
+      const out = l.tOut < maxT;
+      (fx.pen ??= []).push([...v3(_v.copy(eye).addScaledVector(dir, l.tIn)), ...v3(_v.copy(eye).addScaledVector(dir, Math.min(l.tOut, maxT))), l.box.kind, out ? 1 : 0]);
     }
     const end = new THREE.Vector3().copy(eye).addScaledVector(dir, maxT);
     if (victim) {
       fx.blood.push([...v3(end), ...v3(_n.copy(dir).negate()), victim.team === 'orange' ? 1 : 0, group === 'head' ? 1 : 0]);
       const mul = traceMulAt(tr, maxT);
-      this.applyDamage(c, victim, def, def.damage * mul, def.armorPen, group, maxT);
+      // Bắn xuyên: đạn đã đi qua ít nhất một vật trước khi trúng (biểu tượng xuyên vật trên bảng hạ gục)
+      const wallbang = tr.layers.some((l) => l.tOut <= maxT);
+      this.applyDamage(c, victim, def, def.damage * mul, def.armorPen, group, maxT, false, wallbang);
     } else if (tr.stopHit) {
       fx.imp.push(impactRec(end, { x: tr.stopHit.nx, y: tr.stopHit.ny, z: tr.stopHit.nz }, tr.stopHit.box?.kind ?? 'floor', sound));
     }
@@ -2676,7 +2686,7 @@ ${this.gpuName()}`;
   }
 
   /** Gây sát thương; raw = bỏ qua vùng trúng và giáp (lửa). */
-  private applyDamage(att: Character, vic: Character, def: WeaponDef, base: number, armorPen: number, group: HitGroup, dist: number, raw = false) {
+  private applyDamage(att: Character, vic: Character, def: WeaponDef, base: number, armorPen: number, group: HitGroup, dist: number, raw = false, wallbang = false) {
     if (!vic.alive) return;
     if (att !== vic && att.team === vic.team && !raw) base *= 0.5; // bắn trúng đồng đội: nửa sát thương
     const r = raw ? { health: Math.floor(base), armor: 0 }
@@ -2706,10 +2716,10 @@ ${this.gpuName()}`;
     const killed = vic.health <= 0;
     if (att !== vic) this.ui(att, 'hit', group === 'head', killed);
     this.ui(vic, 'hurt', att.pos.x, att.pos.z, raw ? 1 : 0); // lửa: không phát tiếng trúng đòn (đã có tiếng kêu đau)
-    if (killed) this.kill(att, vic, def, group === 'head' && !raw);
+    if (killed) this.kill(att, vic, def, group === 'head' && !raw, wallbang);
   }
 
-  private kill(att: Character | null, vic: Character, def: WeaponDef, head: boolean) {
+  private kill(att: Character | null, vic: Character, def: WeaponDef, head: boolean, wallbang = false) {
     vic.alive = false;
     vic.health = 0;
     vic.deaths++;
@@ -2751,18 +2761,18 @@ ${this.gpuName()}`;
       att.money = Math.max(0, att.money - TEAMKILL_PENALTY);
       this.ui(att, 'msg', `<span style="color:#ff6b5b">Bạn đã hạ đồng đội</span><small>Phạt -$${TEAMKILL_PENALTY}</small>`, 2.5);
     }
-    this.presentKill(att, vic, def, head, assister);
-    this.emit({ t: 'kill', a: att?.id ?? 0, v: vic.id, w: def.id, h: head ? 1 : 0, as: assister?.id ?? 0 });
+    this.presentKill(att, vic, def, head, assister, wallbang);
+    this.emit({ t: 'kill', a: att?.id ?? 0, v: vic.id, w: def.id, h: head ? 1 : 0, as: assister?.id ?? 0, p: wallbang ? 1 : 0 });
   }
 
   /** Hiển thị một lần hạ gục (mọi máy): bảng hạ gục, biểu tượng, bảng sát thương, thông báo. */
-  presentKill(att: Character | null, vic: Character, def: WeaponDef, head: boolean, assister: Character | null) {
+  presentKill(att: Character | null, vic: Character, def: WeaponDef, head: boolean, assister: Character | null, wallbang = false) {
     // Biểu tượng hạ gục: của mình, hoặc của người đang được xem khi mình đã chết
     if (att && att !== vic && att.team !== vic.team && (att.isPlayer || this.isSpectating(att))) {
       this.hud.killBanner(att.roundKills, head);
       this.audio.killSound(att.roundKills, head);
     }
-    this.hud.kill(att && att !== vic ? att : null, vic, def.id, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister);
+    this.hud.kill(att && att !== vic ? att : null, vic, def.id, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister, wallbang);
     if (vic.isPlayer) {
       this.buyMenu.show(false);
       // Giữ bảng sát thương tới hết vòng (đầu vòng sau mới ẩn)

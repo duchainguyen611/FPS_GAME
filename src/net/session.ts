@@ -502,13 +502,13 @@ export class ClientSession {
         if (this.lastMine) { g.player.yaw = this.lastMine[7]; g.player.pitch = this.lastMine[8]; }
         break;
       case 'match': g.presentMatchEvent(e.e, e.info ?? {}); break;
-      case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, WEAPONS[e.w as WeaponId], vec(e.e), { imp: e.i ?? [], blood: e.b ?? [] }); break;
+      case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, WEAPONS[e.w as WeaponId], vec(e.e), { imp: e.i ?? [], blood: e.b ?? [], pen: e.p }); break;
       case 'melee': if (c) g.presentMelee(c, !!e.h, e.s ?? null); break;
       case 'nade': if (c) { g.grenades.throw(c, e.ty, vec(e.o), vec(e.v)); g.presentThrow(c, e.ty); } break;
       case 'plant': if (c) g.presentPlant(c, vec(e.p), e.s); break;
       case 'defuse': g.presentDefuse(); break;
       case 'boom': g.presentExplode(vec(e.p)); break;
-      case 'kill': { const v = byId(e.v); if (v && WEAPONS[e.w as WeaponId]) g.presentKill(byId(e.a), v, WEAPONS[e.w as WeaponId], !!e.h, byId(e.as)); break; }
+      case 'kill': { const v = byId(e.v); if (v && WEAPONS[e.w as WeaponId]) g.presentKill(byId(e.a), v, WEAPONS[e.w as WeaponId], !!e.h, byId(e.as), !!e.p); break; }
       case 'cs': if (c) g.charSound(c, e.k, e.a, false); break;
       case 'chat': if (c) g.showChat(c, e.tx, e.sc, false); break;
       case 'radio': if (c) g.teamRadio(c, e.tx, e.pg ? vec(e.pg) : null, false, typeof e.vi === 'string' ? e.vi : undefined, typeof e.ur === 'boolean' ? e.ur : undefined); break;

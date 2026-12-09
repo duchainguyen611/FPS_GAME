@@ -50,6 +50,12 @@ export class Match {
   /** Vòng súng lục: vòng đầu mỗi hiệp. */
   get pistolRound() { return this.round === 1 || this.round === RULES.halfRounds + 1; }
 
+  /** Hết vòng này hai đội đổi phe (vòng cuối hiệp một, hoặc vòng cuối một hiệp phụ). */
+  get lastRoundBeforeSwitch() {
+    const H = RULES.halfRounds, ot = this.round - H * 2;
+    return this.round === H || (ot > 0 && ot % RULES.otHalfRounds === 0);
+  }
+
   /** Đang đá hiệp phụ (sau vòng 24 khi hòa 12–12). */
   get overtime() { return this.round > RULES.halfRounds * 2; }
 

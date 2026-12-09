@@ -11,6 +11,7 @@ export const IMPACT: Record<string, ImpactStyle> = {
   wood: { color: 0x9b6b3c, count: 7, speed: 3.2, size: 0.045, life: 0.6, gravity: 11, decal: true },     // mảnh gỗ
   crate: { color: 0x8a5a2b, count: 7, speed: 3.2, size: 0.045, life: 0.6, gravity: 11, decal: true },
   stall: { color: 0x8a5a2b, count: 6, speed: 2.8, size: 0.04, life: 0.5, gravity: 11, decal: true },
+  foliage: { color: 0x3f6b2e, count: 8, speed: 2.2, size: 0.05, life: 0.7, gravity: 4, decal: true },   // lá vụn
   planter: { color: 0x6b5a40, count: 6, speed: 2, size: 0.05, life: 0.5, gravity: 9, decal: true },    // đất
   car: { color: 0xffd27a, count: 7, speed: 6.5, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 }, // tia lửa kim loại
   truck: { color: 0xffd27a, count: 7, speed: 6.5, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 },
@@ -21,7 +22,7 @@ export const IMPACT: Record<string, ImpactStyle> = {
 
 /** Loại lỗ đạn theo vật liệu trúng. */
 type HoleKind = 'plaster' | 'floor' | 'wood' | 'metal';
-const HOLE_OF: Record<string, HoleKind> = { wall: 'plaster', boundary: 'plaster', planter: 'plaster', floor: 'floor', wood: 'wood', crate: 'wood', stall: 'wood', car: 'metal', truck: 'metal', moto: 'metal' };
+const HOLE_OF: Record<string, HoleKind> = { foliage: 'wood', wall: 'plaster', boundary: 'plaster', planter: 'plaster', floor: 'floor', wood: 'wood', crate: 'wood', stall: 'wood', car: 'metal', truck: 'metal', moto: 'metal' };
 
 /**
  * Thông số hiệu ứng chiến đấu mức Cao / Cực cao (chỉnh ở đây).
@@ -509,12 +510,41 @@ export class Effects {
   }
 
   /** Đạn trúng vật: vết đạn + hạt theo vật liệu (bụi gạch, mảnh gỗ, tia lửa kim loại). */
-  impact(p: THREE.Vector3, n: THREE.Vector3, kind: string, decal = true) {
+  /**
+   * Đạn xuyên qua một vật (hộp va chạm từ a tới b theo hướng d): để lỗ vào ở mặt hình thật đầu tiên đạn chạm,
+   * lỗ ra ở mặt hình thật cuối cùng (dò ngược từ b). exit = false: đạn dừng trong vật (trúng người ở giữa) → chỉ lỗ vào.
+   * Chưa có lưới mặt hình (đang dựng) thì đặt ở mặt hộp như cũ.
+   */
+  pierce(a: THREE.Vector3, b: THREE.Vector3, kind: string, exit: boolean) {
+    const d = this._pd.copy(b).sub(a);
+    const len = d.length();
+    if (len < 1e-4) return;
+    d.divideScalar(len);
+    const grid = this.grid?.ready ? this.grid : null;
+    const m = 0.06;   // dò rộng hơn hộp một chút (hình có thể nhô ra ngoài hộp)
+    if (!grid) {
+      this.impact(a, this._pn.copy(d).negate(), kind);
+      if (exit) this.impact(b, this._pn.copy(d), kind);
+      return;
+    }
+    const o = this._po.copy(a).addScaledVector(d, -m);
+    const t = grid.along(o, d, len + 2 * m, this._pn);
+    if (t === null) return;   // đạn lọt qua khoảng trống giữa các phần của vật (tán cây nhiều tầng)
+    this.impact(this._pp.copy(o).addScaledVector(d, t), this._pn, kind, true, true);
+    if (!exit) return;
+    const o2 = this._po.copy(b).addScaledVector(d, m), back = this._pb.copy(d).negate();
+    const t2 = grid.along(o2, back, len + 2 * m, this._pn);
+    if (t2 !== null && t2 < len + 2 * m - t - 0.01) this.impact(this._pp.copy(o2).addScaledVector(back, t2), this._pn, kind, true, true);
+  }
+  private _pd = new THREE.Vector3(); private _po = new THREE.Vector3(); private _pp = new THREE.Vector3(); private _pn = new THREE.Vector3(); private _pb = new THREE.Vector3();
+
+  /** placed: chỗ trúng đã nằm đúng trên mặt hình (không dò lại theo pháp tuyến). */
+  impact(p: THREE.Vector3, n: THREE.Vector3, kind: string, decal = true, placed = false) {
     const st = IMPACT[kind] ?? IMPACT.wall;
     if (this.fancy) {
       const k = HOLE_OF[kind] ?? 'plaster';
       // Hộp va chạm nằm lùi sau mặt tường nhìn thấy: dời chỗ trúng ra mặt thật (lưới tam giác), theo pháp tuyến mặt đó
-      const off = this.grid?.probe(p, n, this._hn) ?? null;
+      const off = placed ? null : this.grid?.probe(p, n, this._hn) ?? null;
       if (off !== null) { p = this._hp.copy(p).addScaledVector(n, off); n = this._hn; }
       if (decal && st.decal) this.hole(p, n, k);
       // Mảnh vụn ít và nhỏ hơn (bụi mềm làm phần chính), kim loại không bắn vụn
@@ -653,8 +683,9 @@ export class Effects {
     }
     this.puffs.update(dt);
     this.sparks.update(dt);
-    // Dựng dần lưới tam giác (~20 nghìn tam giác mỗi khung) khi ở mức Cao / Cực cao
-    if (this.fancy && this.surfRoot) {
+    // Dựng dần lưới tam giác (~20 nghìn tam giác mỗi khung): mức Cao / Cực cao đặt mọi lỗ đạn lên mặt hình thật;
+    // mọi mức dùng nó để đặt lỗ đạn xuyên vật (pierce)
+    if (this.surfRoot) {
       this.grid ??= new SurfaceGrid(this.surfRoot);
       if (!this.grid.ready) this.grid.build(20000);
     }

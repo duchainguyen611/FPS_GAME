@@ -3,6 +3,7 @@ import { buildHueMapData } from './hue/build';
 import { setPits, type AABB, type BoxKind, type Pit } from './collision';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
+import HOLE_PATCH from './maps/holePatch.json';
 
 /**
  * Các bản đồ, lấy từ file .glb trong public/assets/map/ (scripts/import-map.mjs xuất hộp va chạm,
@@ -216,6 +217,15 @@ function readColliders(j: MapJson) {
   return { shapes, boxes };
 }
 
+/**
+ * Hộp bù chỗ hở va chạm (scripts/map-holes.mjs --write): vật có hình mà thiếu hộp, hay hộp chỉ là lớp vỏ mỏng
+ * (bồn cây rỗng ruột, cột cổng, rễ cây đa…) → bắn xiên / đi xuyên được. Hộp sát hình, chặn người, đạn, lựu như vật thật.
+ */
+export function holePatchBoxes(id: MapId): AABB[] {
+  const list = (HOLE_PATCH as unknown as Record<MapId, [BoxKind, number, number, number, number, number, number][]>)[id] ?? [];
+  return list.map(([kind, minX, minY, minZ, maxX, maxY, maxZ]) => ({ minX, minY, minZ, maxX, maxY, maxZ, kind }));
+}
+
 /** Dữ liệu bản đồ. Huế dựng bằng code (world/hue/); Hà Nội, Sài Gòn từ file: phần chiến thuật cho bot tính sau bằng prepareMap (mapAuto.ts). */
 export function buildMapData(id: MapId = 'hue'): MapData {
   if (id === 'hue') return buildHueMapData();
@@ -269,6 +279,7 @@ function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
     return { minX: m.x - w / 2 - grow, minZ: m.z - d / 2 - grow, maxX: m.x + w / 2 + grow, maxZ: m.z + d / 2 + grow };
   };
   const { shapes, boxes } = readColliders(j);
+  boxes.push(...holePatchBoxes(id));
   const spawns = (t: string) => [1, 2, 3, 4, 5].map((i) => at(`spawn_${t}_${i}`));
   const callouts = Object.keys(j.markers).filter((k) => k.startsWith('callout_')).map((k) => {
     const key = k.slice('callout_'.length);

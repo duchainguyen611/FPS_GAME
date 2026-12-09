@@ -146,4 +146,25 @@ describe('đặt bom / gỡ bom', () => {
     next(true);
     expect(m.lossStreak.blue).toBe(4); // thua tiếp vẫn nhận lại $3400
   });
+
+  it('báo trước vòng cuối trước khi đổi phe: đúng vòng 12 và mỗi vòng hiệp phụ, đổi phe ngay sau vòng đó', () => {
+    const m = new Match('attack');
+    const flagged: number[] = [];
+    for (let r = 1; r <= RULES.halfRounds; r++) {
+      if (m.lastRoundBeforeSwitch) flagged.push(m.round);
+      const before = m.sideOf.blue;
+      playRound(m, r % 2 ? 'blue' : 'orange');
+      run(m, RULES.endTime + 0.2);
+      expect(m.sideOf.blue !== before).toBe(m.round - 1 === RULES.halfRounds);
+    }
+    expect(flagged).toEqual([RULES.halfRounds]);
+    // Hòa 12–12 → hiệp phụ: vòng 24 chưa đổi phe, từ vòng 25 vòng nào cũng đổi
+    for (let r = 1; r <= RULES.halfRounds; r++) {
+      expect(m.lastRoundBeforeSwitch).toBe(false);
+      playRound(m, r % 2 ? 'orange' : 'blue');
+      run(m, RULES.endTime + 0.2);
+    }
+    expect(m.overtime).toBe(true);
+    expect(m.lastRoundBeforeSwitch).toBe(true);
+  });
 });

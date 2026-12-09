@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AABB } from '../collision';
 import { LAKE, lakeWaterMaterial } from '../lakeWater';
-import { setMapBounds, siteRec, stairBoxes, type MapData, type SiteId, type P, type Rect, type Zone } from '../mapData';
+import { holePatchBoxes, setMapBounds, siteRec, stairBoxes, type MapData, type SiteId, type P, type Rect, type Zone } from '../mapData';
 import { awningBoxes, planShops } from './frontage';
 import HUE_COLLIDERS from './hueColliders.json';
 import { ngoMonBoxes } from './ngoMon';
@@ -128,9 +128,10 @@ export const HUE_SOLID_ADD: AABB[] = [
   ...([[-45.15, -35.28, -42.85, -35.18], [-46.82, -39.15, -46.72, -36.85], [-45.15, -40.82, -42.85, -40.72], [-41.28, -39.15, -41.18, -36.85]] as const)
     .map(([x0, z0, x1, z1]) => ({ ...HB('wood', x0, 2, z0, x1, 2.79, z1), noShot: true })),
   // Bốn cây bonsai trên chậu viền xanh (khu A): hộp chậu chỉ cao tới 3 m, thân + tán (3–4,22 m) đi xuyên được
-  // → nhảy lên chậu là đứng lọt trong tán. Hộp phủ thân + tán
-  HB('planter', -50.09, 3, -42.39, -48.58, 4.22, -41.34), HB('planter', -39.09, 3, -42.39, -37.58, 4.22, -41.34),
-  HB('planter', -39.09, 3, -34.89, -37.58, 4.22, -33.84), HB('planter', -55.59, 3, -24.89, -54.08, 4.22, -23.84),
+  // → nhảy lên chậu là đứng lọt trong tán. Hộp phủ thân + tán: chặn người, nhưng là tán lá (foliage) nên bắn xiên
+  // qua được (mất bớt sát thương); chậu bên dưới vẫn chặn đạn
+  HB('foliage', -50.09, 3, -42.39, -48.58, 4.22, -41.34), HB('foliage', -39.09, 3, -42.39, -37.58, 4.22, -41.34),
+  HB('foliage', -39.09, 3, -34.89, -37.58, 4.22, -33.84), HB('foliage', -55.59, 3, -24.89, -54.08, 4.22, -23.84),
 ];
 
 function useGlbColliders(boxes: AABB[], shapes: AABB[]): { boxes: AABB[]; shapes: AABB[]; added: AABB[]; removed: AABB[] } {
@@ -187,6 +188,7 @@ export function buildHueMapData(): MapData {
   boxes.push(...ngo.boxes); shapes.push(...ngo.shapes);
   boxes.push(...HUE_RAIL_GUARD.map((b) => ({ ...b })));
   boxes.push(...HUE_SOLID_ADD.map((b) => ({ ...b })));
+  boxes.push(...holePatchBoxes('hue'));
   const E = origin + size;
   for (const r of [[origin - 1, origin - 1, E + 1, origin], [origin - 1, E, E + 1, E + 1], [origin - 1, origin - 1, origin, E + 1], [E, origin - 1, E + 1, E + 1]])
     boxes.push({ minX: r[0], minY: 0, minZ: r[1], maxX: r[2], maxY: 20, maxZ: r[3], kind: 'boundary' });
