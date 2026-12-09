@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AABB } from '../collision';
 import { LAKE, lakeWaterMaterial } from '../lakeWater';
 import { holePatchBoxes, setMapBounds, siteRec, stairBoxes, type MapData, type SiteId, type P, type Rect, type Zone } from '../mapData';
-import { awningBoxes, planShops } from './frontage';
+import { awningBoxes, DAI_NOI_HOUSES, DAI_NOI_SHOPS, planShops } from './frontage';
 import HUE_COLLIDERS from './hueColliders.json';
 import { ngoMonBoxes } from './ngoMon';
 import { BUY, CALLOUTS, HUE_MAP, HUE_Y, MID, MID_HOLDS, OPEN, SITES, SOLIDS, SPAWNS, WALLS, WATER, WINDOW_SILL, type Mat, type Solid } from './layout';
@@ -188,6 +188,9 @@ export function buildHueMapData(): MapData {
   boxes.push(...ngo.boxes); shapes.push(...ngo.shapes);
   boxes.push(...HUE_RAIL_GUARD.map((b) => ({ ...b })));
   boxes.push(...HUE_SOLID_ADD.map((b) => ({ ...b })));
+  // Dãy nhà phố dựng thêm trước tường bắc Đại Nội: thân nhà + mái hiên cửa hàng
+  boxes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })), ...DAI_NOI_SHOPS.flatMap(awningBoxes));
+  shapes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })));
   boxes.push(...holePatchBoxes('hue'));
   const E = origin + size;
   for (const r of [[origin - 1, origin - 1, E + 1, origin], [origin - 1, E, E + 1, E + 1], [origin - 1, origin - 1, origin, E + 1], [E, origin - 1, E + 1, E + 1]])

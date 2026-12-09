@@ -38,17 +38,23 @@
     <div id="round-summary"></div>
     <div id="dmgreport"></div>
 
-    <div id="vitals">
-      <div class="vital"><span class="ico">✚</span><span id="hp">100</span></div>
-      <div class="vital"><span class="ico">⛨</span><span id="ap">100</span></div>
+    <!-- Dải đáy giữa: giáp, máu | vạch — huy hiệu nhân vật (thẻ bài mỗi mạng hạ trong vòng) — vạch | đạn -->
+    <div id="hudbar">
+      <i class="line"></i>
+      <div id="vitals">
+        <div class="vital ap"><span class="shield"><span id="ap">100</span></span></div>
+        <div class="vital hp"><span id="hp">100</span></div>
+      </div>
+      <div id="kcards"></div>
+      <div id="emblem"></div>
+      <div id="ammo"><span id="mag">30</span><span id="reserve">90</span><span class="rounds"><i></i><i></i><i></i></span></div>
     </div>
-    <div id="wslots"></div>
+    <div id="money-box"><div id="money-row"><span id="money">$800</span><span id="money-gain"></span></div><div id="side-label"></div></div>
+    <!-- Cột vũ khí cạnh phải: hình súng, số phím, tên món đang cầm -->
     <div id="weaponbox">
-      <div id="inventory"></div>
+      <div id="wslots"></div>
       <div id="wname">Đại Bàng</div>
-      <div><span id="mag">30</span><span id="reserve"> / 90</span></div>
-      <div id="money-row"><span id="money">$800</span><span id="money-gain"></span></div>
-      <div id="side-label"></div>
+      <div id="inventory"></div>
     </div>
 
     <div id="progress" class="hidden"><div id="progress-label"></div><div class="bar"><div id="progress-fill"></div></div></div>

@@ -388,6 +388,8 @@ export class Effects {
   private _hn = new THREE.Vector3();
 
   /** Hình bản đồ đang chơi (đổi bản đồ thì gọi lại). */
+  /** Lưới hình bản đồ khi đã dựng xong (đối chiếu đường đạn với hình thật), null khi chưa có. */
+  get surfaces(): SurfaceGrid | null { return this.grid?.ready ? this.grid : null; }
   setSurfaces(root: THREE.Object3D | null) { this.surfRoot = root; this.grid = null; }
 
   /** Bật / tắt hiệu ứng chiến đấu kiểu mới (bước 4). Tắt thì y như cũ. */

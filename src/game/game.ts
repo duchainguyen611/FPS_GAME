@@ -21,7 +21,7 @@ import { DecisionLearner } from '../ai/decisions';
 import { OpponentBook } from '../ai/opponents';
 import { browserKV } from '../ai/store';
 import { wheelDrag, wheelPick, type MapPingKind } from '../ui/pingWheel';
-import { inWater, lineOfSight, WADE, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB } from '../world/collision';
+import { inWater, lineOfSight, WADE, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB, type ShapeCheck } from '../world/collision';
 import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap } from '../world/mapAuto';
 import { buildMapMeshes } from '../world/mapBuilder';
@@ -38,11 +38,23 @@ import { computeDamage, type HitGroup } from './damage';
 import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
 import { Effects } from './effects';
 import { GRENADE_RULES, Grenades } from './grenades';
-import { AUTO_PICKUP, GroundItems, type GroundItem } from './items';
+import { AUTO_PICKUP, bombSpawnPoint, GroundItems, type GroundItem } from './items';
+
+/** Hướng nhìn của phe Tấn công lúc đầu vòng (phe Thủ quay ngược lại). */
+const ATTACK_YAW = 0;
 import { BOMB_BLAST, Match, RULES } from './match';
 import { weaponObject } from './meshes';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
 import { currentRpm, DEFAULT_PISTOL, patternAt, WEAPONS, type GrenadeId, type Slot, type WeaponDef } from './weapons';
+
+/**
+ * Vị trí tay súng (cộng thêm vào chỗ đặt gốc của từng súng, m trong khung camera): x lệch phải, [y, z] theo khoảng
+ * cách. Mặc định: súng lệch hẳn sang phải, hơi cao và gần, nòng chĩa vào giữa (thân súng chiếm góc dưới phải).
+ */
+export const VIEWMODEL_POS = {
+  x: { center: -0.04, normal: 0.05, right: 0.09 } as Record<string, number>,
+  z: { near: [0.02, 0.06], normal: [0.012, 0.02], far: [-0.01, -0.06] } as Record<string, [number, number]>,
+};
 
 export interface Settings {
   side: Side | 'random';
@@ -509,11 +521,8 @@ export class Game implements BotWorld {
     this.hud.chGap = CH_GAP[st.chGap] ?? 4;
     this.hud.chDynamic = st.chDynamic !== 'off';
     // Tay súng
-    this.viewmodel.offset.set(
-      { center: -0.06, normal: 0, right: 0.04 }[st.vmX] ?? 0,
-      { near: 0.01, normal: 0, far: -0.015 }[st.vmZ] ?? 0,
-      { near: 0.05, normal: 0, far: -0.07 }[st.vmZ] ?? 0,
-    );
+    const vx = VIEWMODEL_POS.x[st.vmX] ?? VIEWMODEL_POS.x.normal, vz = VIEWMODEL_POS.z[st.vmZ] ?? VIEWMODEL_POS.z.normal;
+    this.viewmodel.offset.set(vx, vz[0], vz[1]);
     this.viewmodel.bobScale = { normal: 1, low: 0.4, off: 0 }[st.vmBob] ?? 1;
     this.audio.musicOn = st.music !== 'off';
     if (!this.audio.musicOn) this.audio.stopBuyMusic();
@@ -874,13 +883,13 @@ export class Game implements BotWorld {
         c.prepareRound(side, keep);
         c.pos.set(sp.x + (Math.random() - 0.5), sp.y ?? 0, sp.z + (Math.random() - 0.5));
         c.prevPos.copy(c.pos);
-        c.yaw = side === 'attack' ? 0 : Math.PI;
+        c.yaw = side === 'attack' ? ATTACK_YAW : Math.PI;
         c.pitch = 0;
       });
-      // Quả bom: nằm dưới đất giữa chỗ xuất phát phe Tấn công — ai đi qua (hoặc bấm E) thì nhặt
+      // Quả bom: nằm dưới đất ngay trước mặt cả đội Tấn công (BOMB_SPAWN) — ai đi qua (hoặc bấm E) thì nhặt
       if (side === 'attack') {
-        const sp = this.map.spawns.attack;
-        const at = new THREE.Vector3(sp.reduce((s, q) => s + q.x, 0) / sp.length, 0.3, sp.reduce((s, q) => s + q.z, 0) / sp.length);
+        const bp = bombSpawnPoint(this.map.spawns.attack, ATTACK_YAW, (x, z, y) => this.nav.isFree(x, z, y));
+        const at = new THREE.Vector3(bp.x, bp.y + 0.3, bp.z);
         const it = this.ground.drop(newWeapon('bom'), at, new THREE.Vector3(), -1, this.time);
         this.bomb.state = 'dropped';
         this.bomb.carrier = null;
@@ -910,7 +919,7 @@ export class Game implements BotWorld {
     this.hud.roundSummary('');
     const mySide = m.sideOf[this.player.team];
     const goal = mySide === 'attack' ? 'Tấn công — đặt bom ở khu A hoặc B' : 'Phòng thủ — giữ hai khu bom, gỡ bom nếu bị đặt';
-    const carrierNote = mySide === 'attack' ? '<br>Bom nằm dưới đất ở chỗ xuất phát: đi qua để nhặt · vào khu A/B, giữ E để đặt' : '';
+    const carrierNote = mySide === 'attack' ? '<br>Bom nằm ngay trước mặt đội: đi qua để nhặt · vào khu A/B, giữ E để đặt' : '';
     // Vòng cuối trước khi đổi phe: báo trước để người chơi biết tiền / súng sắp về lại từ đầu (hiệp phụ thì giữ)
     const switchNote = !m.lastRoundBeforeSwitch ? ''
       : m.overtime ? '<br><b>Hết vòng này đổi phe</b> · giữ nguyên tiền và súng'
@@ -2591,9 +2600,13 @@ ${this.gpuName()}`;
     }
   }
 
+  private shapeCheck: ShapeCheck = (b, o, d, tIn, tOut, n) => this.effects.surfaces?.shapeHit(b, o, d, tIn, tOut, n);
+
   /** Một đường đạn (có xuyên vật mỏng). Trả về điểm cuối để vẽ vệt đạn. */
   private traceShot(c: Character, def: WeaponDef, eye: THREE.Vector3, dir: THREE.Vector3, sound: boolean, fx: ShotFx): THREE.Vector3 {
-    const tr = traceBullet(this.boxes, eye, dir, def.range, def.penetration);
+    // Hộp thô (tán cây, sạp, thùng…) đối chiếu với hình thật: không có “diện tích ảo” chặn đạn / để lỗ giữa không trung
+    const grid = this.effects.surfaces;
+    const tr = traceBullet(this.boxes, eye, dir, def.range, def.penetration, grid ? this.shapeCheck : undefined);
     let maxT = tr.stopT;
     let victim: Character | null = null, group: HitGroup = 'chest';
     const ff = this.settings.ff === 'on';

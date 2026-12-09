@@ -9,7 +9,7 @@ import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
 import { drawWheel, PING_COLOR } from './pingWheel';
-import { bigMapView, drawBombIcon, forwardXZ, rotXZ, showBombCarrier } from './mapView';
+import { bigMapView, drawBombIcon, forwardXZ, placeLabels, rotXZ, showBombCarrier } from './mapView';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -35,6 +35,18 @@ const HEADSHOT_SVG = `<svg class="hs" viewBox="0 0 27 30" width="22" height="24"
   + `</svg>`;
 
 /** Lớp màu theo phe cho bảng Tab / tỉ số: Tấn công cam, Phòng thủ xanh (lớp CSS .orange / .blue). */
+/** Chữ trên bản đồ lớn (giữ M): tên khu và chữ khu bom (đỏ, không khung), đều có viền tối; h = chiều cao chữ (px). */
+export const BIG_MAP_LABEL = {
+  font: '700 16px system-ui, sans-serif', color: '#fff', outline: 'rgba(0,0,0,0.85)', outlineW: 4, h: 16,
+  siteFont: '900 30px system-ui, sans-serif', site: '#ff4a36', siteH: 30,
+};
+
+/** Radar map từ file: vật cản nhỏ hơn `area` (m² mặt bằng) cách tường nhà dưới `gap` (m) thì không vẽ. */
+export const RADAR_SMALL_PROP = { area: 8, gap: 0.6 };
+
+/** Số thẻ bài tối đa hiện sau huy hiệu (mỗi mạng hạ trong vòng một thẻ). */
+export const HUD_KILL_CARDS = 5;
+
 export const sideClass = (side: Side) => (side === 'attack' ? 'orange' : 'blue');
 const sideDot = (c: Character) => (c.side === 'attack' ? '#ff7a1f' : '#3f7dff');
 const sideDead = (c: Character) => (c.side === 'attack' ? '#ff9a4d' : '#6c9dff');
@@ -51,6 +63,8 @@ export class Hud {
   private radar = $('radar') as HTMLCanvasElement;
   private rctx = this.radar.getContext('2d')!;
   private radarBg: HTMLCanvasElement;
+  /** Nền bản đồ lớn: như radarBg nhưng không có chữ khu bom (bản đồ lớn vẽ chữ đứng thẳng riêng). */
+  private bigBg: HTMLCanvasElement;
   private dmgdirs = $('dmgdirs');
   private dirs: { el: HTMLElement; fromX: number; fromZ: number; time: number }[] = [];
   private portraits = new Map<number, HTMLElement>();
@@ -65,6 +79,7 @@ export class Hud {
 
   constructor(private map: MapData) {
     this.radarBg = this.buildRadarBg();
+    this.bigBg = this.buildRadarBg(false);
     const wrap = document.createElement('div');
     wrap.id = 'bigmap';
     wrap.className = 'hidden';
@@ -81,6 +96,7 @@ export class Hud {
   setMap(map: MapData) {
     this.map = map;
     this.radarBg = this.buildRadarBg();
+    this.bigBg = this.buildRadarBg(false);
   }
 
   /** Hiện / ẩn bản đồ lớn; dòng hướng dẫn các loại ping theo phe đang chơi. */
@@ -113,24 +129,29 @@ export class Hud {
     // Nền + khung khu bom: vẽ trong hệ toạ độ đã xoay
     g.save();
     g.translate(W / 2, W / 2); g.rotate(yaw); g.scale(s, s); g.translate(-v.cx, -v.cz);
-    g.drawImage(this.radarBg, ORIGIN, ORIGIN, MAP_SIZE, MAP_SIZE);
+    g.drawImage(this.bigBg, ORIGIN, ORIGIN, MAP_SIZE, MAP_SIZE);
     g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2 / s;
     for (const k of this.map.sites) { const r = this.map.bombsites[k]; g.strokeRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ); }
     g.restore();
-    // Chữ luôn đứng thẳng
-    g.font = '600 15px system-ui, sans-serif';
-    g.textAlign = 'center';
-    for (const c of this.map.callouts) {
-      const at = v.P((c.label ?? c).x, (c.label ?? c).z);
-      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(c.name, at.x + 1, at.y + 1);
-      g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillText(c.name, at.x, at.y);
+    // Chữ luôn đứng thẳng, có viền tối (đọc được trên nền sáng lẫn tối). Chữ khu bom (A, B…) đỏ, không khung; tên
+    // khu được dời (placeLabels) để không đè lên nhau hay lên chữ khu bom
+    const B = BIG_MAP_LABEL;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = B.siteFont;
+    const siteAt = this.map.sites.map((k) => { const r = this.map.bombsites[k]; return { k, ...v.P((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2) }; });
+    const reserved = siteAt.map((a) => ({ x: a.x, y: a.y, w: g.measureText(a.k).width, h: B.siteH }));
+    for (const a of siteAt) {
+      g.strokeStyle = B.outline; g.lineWidth = B.outlineW + 1; g.strokeText(a.k, a.x, a.y);
+      g.fillStyle = B.site; g.fillText(a.k, a.x, a.y);
     }
-    g.font = '800 34px system-ui, sans-serif';
-    g.fillStyle = 'rgba(255,80,60,0.55)';
-    for (const k of this.map.sites) {
-      const r = this.map.bombsites[k], at = v.P((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2);
-      g.fillText(k, at.x, at.y + 12);
-    }
+    g.font = B.font;
+    const items = this.map.callouts.map((c) => { const p = c.label ?? c, at = v.P(p.x, p.z); return { x: at.x, y: at.y, w: g.measureText(c.name).width, h: B.h }; });
+    placeLabels(items, reserved).forEach((at, i) => {
+      const name = this.map.callouts[i].name;
+      g.strokeStyle = B.outline; g.lineWidth = B.outlineW; g.strokeText(name, at.x, at.y);
+      g.fillStyle = B.color; g.fillText(name, at.x, at.y);
+    });
+    g.textBaseline = 'alphabetic';
     // Người: đồng đội luôn thấy, địch chỉ khi đội vừa thấy
     const shown = chars.filter((c) => c.team === me.team || (c.alive && spotted(c)));
     for (const c of shown) {
@@ -272,11 +293,33 @@ export class Hud {
     this.set('hp', String(Math.max(0, Math.ceil(c.health))));
     $('hp').classList.toggle('low', c.health <= 25);
     this.set('ap', String(Math.ceil(c.armor)));
+    $('ap').classList.toggle('none', c.armor <= 0);
+    // Mua cả mũ: chiếc mũ úp lên đỉnh khiên giáp
+    document.querySelector('#vitals .vital.ap')?.classList.toggle('helmet', c.armor > 0 && !!c.helmet);
+    // Huy hiệu giữa dải đáy: chân dung nhân vật, viền theo phe
+    const emb = `${outfitOf(c.side)}:${c.id}`;
+    if (this.last.emblem !== emb) {
+      this.last.emblem = emb;
+      const el = $('emblem'), u = portraitUrl(outfitOf(c.side), c.id);
+      el.style.backgroundImage = u ? `url("${u}")` : '';
+      el.className = c.side;
+    }
+    // Thẻ bài sau huy hiệu: bao nhiêu mạng hạ trong vòng thì bấy nhiêu thẻ (tối đa HUD_KILL_CARDS)
+    const kc = String(Math.min(HUD_KILL_CARDS, c.roundKills));
+    if (this.last.kcards !== kc) {
+      const n = +kc, el = $('kcards'), had = el.children.length;
+      if (n < had || n === 0) el.innerHTML = '';
+      for (let k = el.children.length; k < n; k++) el.insertAdjacentHTML('beforeend', `<i style="--k:${k}"><s>☠</s><b>${k + 1}</b></i>`);
+      el.style.setProperty('--n', kc);
+      this.last.kcards = kc;
+    }
     const w = c.weapon;
-    this.set('wname', w.def.name + (c.isReloading(time) ? ' · đang nạp…' : ''));
+    const reloading = c.isReloading(time);
+    this.set('wname', w.def.name + (reloading ? ' · đang nạp…' : ''));
+    $('ammo').classList.toggle('reload', reloading);
     const gun = w.def.slot === 'primary' || w.def.slot === 'secondary';
     if (!gun) { this.set('mag', '—'); this.set('reserve', ''); }
-    else { this.set('mag', String(w.mag)); this.set('reserve', ` / ${w.reserve}`); }
+    else { this.set('mag', String(w.mag)); this.set('reserve', String(w.reserve)); }
     $('mag').classList.toggle('low', gun && w.mag <= Math.ceil(w.def.mag * 0.2));
     this.set('side-label', sideLabel);
     this.set('money', `$${c.money}`);
@@ -561,7 +604,8 @@ export class Hud {
     return log.map((r, i) => `<span class="rh ${sideClass(r.winnerSide)}" title="Vòng ${i + 1}: ${SIDE_NAME[r.winnerSide]} · ${title[r.reason]}">${icon[r.reason]}</span>${i + 1 === RULES.halfRounds || (i + 1 >= RULES.halfRounds * 2 && (i + 1 - RULES.halfRounds * 2) % RULES.otHalfRounds === 0) ? '<span class="rh-sep"></span>' : ''}`).join('');
   }
 
-  private buildRadarBg() {
+  /** Nền radar / bản đồ lớn (400 × 400 px cho cả bản đồ). letters: vẽ chữ khu bom lên nền (radar nhỏ). */
+  private buildRadarBg(letters = true) {
     const c = document.createElement('canvas');
     c.width = c.height = 400;
     const g = c.getContext('2d')!;
@@ -584,14 +628,53 @@ export class Hud {
       g.fillStyle = 'rgba(70,110,140,0.9)';
       for (const r of plan.water) rect(r);
     } else {
+      // Map từ file: sàn theo lưới ô. Vẽ đặc lên lớp riêng rồi phủ một lần với độ trong: ô bán trong suốt vẽ chồng
+      // mép nhau thì lộ vạch caro. Mỗi hàng gộp các ô liền nhau thành một dải.
       const cell = 400 / this.map.grid.length;
-      this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch !== '#' && ch !== 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
-      // Mặt nước (hồ, kênh, sông)
-      g.fillStyle = 'rgba(70,110,140,0.9)';
-      this.map.grid.forEach((row, r) => row.forEach((ch, col) => { if (ch === 'w') g.fillRect(col * cell, r * cell, cell + 0.5, cell + 0.5); }));
+      const layer = (want: (ch: string, r: number, c: number) => boolean, color: string, alpha: number) => {
+        const l = document.createElement('canvas');
+        l.width = l.height = 400;
+        const lg = l.getContext('2d')!;
+        lg.fillStyle = color;
+        this.map.grid.forEach((row, r) => {
+          for (let c0 = 0; c0 < row.length; c0++) {
+            if (!want(row[c0], r, c0)) continue;
+            let c1 = c0;
+            while (c1 + 1 < row.length && want(row[c1 + 1], r, c1 + 1)) c1++;
+            lg.fillRect(Math.floor(c0 * cell), Math.floor(r * cell), Math.ceil((c1 + 1) * cell) - Math.floor(c0 * cell), Math.ceil((r + 1) * cell) - Math.floor(r * cell));
+            c0 = c1;
+          }
+        });
+        g.globalAlpha = alpha; g.drawImage(l, 0, 0); g.globalAlpha = 1;
+      };
+      // Làm mịn: ô tường lẻ nhô vào lối đi (cột, ống dọc tường: sàn ở hai bên và phía trước, tường phía sau) vẽ
+      // như sàn — trên radar chúng thành mép răng cưa đứt quãng
+      const G = this.map.grid, open = (r: number, c: number) => { const ch = G[r]?.[c]; return ch !== undefined && ch !== '#'; };
+      const bump = G.map((row, r) => row.map((ch, c) => ch === '#' && (
+        (open(r, c - 1) && open(r, c + 1) && open(r - 1, c) !== open(r + 1, c)) ||
+        (open(r - 1, c) && open(r + 1, c) && open(r, c - 1) !== open(r, c + 1)))));
+      const floorAt = new Set<string>();
+      G.forEach((row, r) => row.forEach((ch, c) => { if ((ch !== '#' && ch !== 'w') || bump[r][c]) floorAt.add(r + ',' + c); }));
+      layer((_ch, r, c) => floorAt.has(r + ',' + c), 'rgb(160,155,145)', 0.85);
+      layer((ch) => ch === 'w', 'rgb(70,110,140)', 0.9);
+      // Nhà thật (hộp va chạm cao, đứng trên mặt đất) vẽ đè lên sàn theo lưới ô 4 m: đường trên radar hẹp đúng như
+      // trong trận (lưới thô coi cả ô là đường dù nhà lấn vào một nửa)
+      g.fillStyle = 'rgb(70,70,70)';
+      for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY < 1 && b.maxY - b.minY > 2.1 && b.maxY > 3) rect(b);
     }
     g.fillStyle = 'rgba(60,60,60,0.9)';
-    for (const b of this.map.shapes) if (b.kind !== 'wall' && b.maxY > 0.5 && (!plan || b.minY < 2.6)) rect(b);
+    // Vật cản (thùng, sạp, xe…). Map từ file: bỏ vật nhỏ dán sát tường nhà (gian hàng, ống, cột mặt tiền) — chúng
+    // thành chuỗi răng cưa dọc mép đường, rối mắt mà không giúp đọc đường đi; vật giữa đường vẫn vẽ
+    const houses = this.map.shapes.filter((h) => h.kind === 'wall' && h.minY < 0.5 && h.maxY - h.minY > 2.1);
+    const g0 = RADAR_SMALL_PROP.gap;
+    const nearWall = (b: { minX: number; minZ: number; maxX: number; maxZ: number }) => houses.some((h) =>
+      b.minX - g0 < h.maxX && b.maxX + g0 > h.minX && b.minZ - g0 < h.maxZ && b.maxZ + g0 > h.minZ);
+    for (const b of this.map.shapes) {
+      if (b.kind === 'wall' || b.maxY <= 0.5 || (plan && b.minY >= 2.6)) continue;
+      if (!plan && (b.maxX - b.minX) * (b.maxZ - b.minZ) < RADAR_SMALL_PROP.area && nearWall(b)) continue;
+      rect(b);
+    }
+    if (!letters) return c;
     g.fillStyle = 'rgba(255,70,50,0.9)';
     g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const k of this.map.sites) {

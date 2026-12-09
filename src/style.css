@@ -101,15 +101,41 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 .kf .hs { margin: 0 8px 0 0; flex: none; filter: drop-shadow(0 0 1px rgba(0,0,0,0.6)); }
 .kf .as { color: #aaa; margin: 0 2px; }
 
-#vitals { position: absolute; left: 20px; bottom: 18px; display: flex; gap: 24px; font-size: 34px; font-weight: 700; }
-.vital .ico { font-size: 22px; margin-right: 6px; color: #ddd; }
-#hp.low { color: #ff4a3a; }
-#weaponbox { position: absolute; right: 24px; bottom: 18px; text-align: right; }
-#wname { font-size: 14px; color: #ddd; }
-#mag { font-size: 40px; font-weight: 800; }
-#mag.low { color: #ff4a3a; }
-#reserve { font-size: 20px; color: #ccc; }
-#side-label { font-size: 12px; color: #bbb; margin-top: 2px; }
+/* ── Dải HUD đáy giữa (tông cát nhạt, chữ có bóng để đọc được trên mọi nền) ── */
+#hud { --sand: #ead6a6; --sand-dim: rgba(234,214,166,0.78); }
+#hudbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, 64vw); height: 60px; pointer-events: none; color: var(--sand); text-shadow: 0 0 2px rgba(0,0,0,0.9), 0 1px 4px rgba(0,0,0,0.8); -webkit-text-stroke: 1px rgba(28,20,8,0.55); paint-order: stroke fill; }
+#hudbar .line { position: absolute; left: 150px; right: 150px; top: 50%; height: 2px; background: var(--sand-dim); }
+#emblem { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid var(--sand); background: #1d1a15 center 18% / 150% no-repeat; box-shadow: 0 0 0 3px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.5); }
+#emblem.attack { border-color: #ffb065; } #emblem.defend { border-color: #8fb4ff; }
+#vitals { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-weight: 800; }
+.vital.hp { font-size: 34px; letter-spacing: 0.5px; padding: 0 2px; line-height: 1; border-bottom: 3px solid var(--sand); }
+.vital.ap .shield { display: grid; place-items: center; width: 34px; height: 38px; font-size: 12px; font-weight: 800; color: var(--sand); background: rgba(20,16,10,0.45); border: 2px solid var(--sand); border-radius: 6px 6px 50% 50% / 6px 6px 60% 60%; }
+#ap.none { opacity: 0.5; }
+.vital.ap { position: relative; }
+.vital.ap.helmet .shield { margin-top: 8px; }
+.vital.ap.helmet::before { content: ''; position: absolute; left: 50%; top: -5px; width: 30px; height: 12px; transform: translateX(-50%); background: var(--sand); border-radius: 15px 15px 3px 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+.vital.ap.helmet::after { content: ''; position: absolute; left: 50%; top: 6px; width: 38px; height: 3px; transform: translateX(-50%); background: var(--sand); border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+#hp.low { color: #ff5a46; }
+#ammo { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; font-weight: 800; padding: 0 4px; }
+#mag { font-size: 34px; }
+#mag.low { color: #ff5a46; }
+#reserve { font-size: 20px; color: var(--sand-dim); padding-left: 8px; border-left: 2px solid var(--sand-dim); }
+#reserve:empty { display: none; }
+#ammo .rounds { display: flex; flex-direction: column; gap: 3px; margin-left: 2px; }
+#ammo .rounds i { display: block; width: 14px; height: 3px; background: var(--sand-dim); border-radius: 0 2px 2px 0; }
+#ammo.reload #mag { animation: hudPulse 0.6s ease-in-out infinite alternate; }
+@keyframes hudPulse { from { opacity: 1; } to { opacity: 0.35; } }
+/* Thẻ bài sau huy hiệu: mỗi mạng hạ trong vòng một thẻ, xoè dần sang phải */
+#kcards { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#kcards i { --a: calc((var(--k) - (var(--n, 1) - 1) / 2) * 30deg); position: absolute; left: -13px; top: -60px; width: 26px; height: 36px; box-sizing: border-box; border: 2px solid var(--sand); border-radius: 3px; background: linear-gradient(160deg, #3a3322, #1d1a12); transform-origin: 13px 60px; transform: rotate(var(--a)); transition: transform 0.2s ease-out; box-shadow: 0 1px 4px rgba(0,0,0,0.6); animation: kcardIn 0.25s ease-out; }
+#kcards i s { position: absolute; left: 2px; top: 1px; font-size: 9px; line-height: 1; text-decoration: none; color: var(--sand); -webkit-text-stroke: 0; }
+#kcards i b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 15px system-ui, sans-serif; color: var(--sand); -webkit-text-stroke: 0; }
+@keyframes kcardIn { from { transform: rotate(var(--a)) translateY(14px); opacity: 0; } }
+#money-box { position: absolute; left: 22px; bottom: 20px; color: var(--sand); text-shadow: 0 0 2px rgba(0,0,0,0.9), 0 1px 4px rgba(0,0,0,0.8); }
+#side-label { font-size: 12px; color: var(--sand-dim); margin-top: 2px; }
+/* ── Cột vũ khí cạnh phải ── */
+#weaponbox { position: absolute; right: 18px; bottom: 96px; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.75); }
+#wname { font-size: 13px; font-weight: 700; color: var(--sand); margin: -2px 4px 8px 0; letter-spacing: 0.5px; }
 
 #killbanner { position: absolute; left: 50%; top: calc(50% + 70px); transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; filter: drop-shadow(0 0 10px rgba(0,0,0,0.6)); }
 #killbanner svg { display: block; margin: 0 auto; overflow: visible; }
@@ -151,20 +177,22 @@ tr.sep td { height: 8px; }
 #scope.dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #ff2a1a; box-shadow: 0 0 4px 1px rgba(255,40,20,0.85); }
 #timer.bomb { color: #ff3b2f; animation: blink var(--blink, 1s) steps(2, start) infinite; }
 @keyframes blink { to { visibility: hidden; } }
-#money-row { font-size: 20px; font-weight: 700; color: #7dff8a; margin-top: 2px; }
-#money-gain { margin-left: 8px; font-size: 16px; color: #b6ffb0; opacity: 0; transition: opacity 0.5s; }
+#money-row { font-size: 24px; font-weight: 800; color: var(--sand); }
+#money-gain { margin-left: 8px; font-size: 16px; color: #c9f2a0; opacity: 0; transition: opacity 0.5s; }
 #money-gain.show { opacity: 1; transition: none; }
 body.fps-on #killfeed { top: var(--fps-h, 80px); }
-#wslots { position: absolute; right: 24px; bottom: 168px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
-#wslots .ws { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 150px; height: 32px; box-sizing: border-box; padding: 3px 10px 3px 8px; border-radius: 4px; background: rgba(0,0,0,0.35); opacity: 0.55; transition: width 0.12s; }
-#wslots .ws.on { width: 190px; opacity: 1; background: rgba(255,170,60,0.25); box-shadow: inset -3px 0 0 #ffaa3c; }
-#wslots .ws img { height: 24px; max-width: 110px; object-fit: contain; }
-#wslots .ws b { font-size: 12px; color: #ddd; font-weight: 600; }
-#wslots .ws kbd { font: 11px Consolas, monospace; color: #bbb; }
-#wslots .ws.bomb img { filter: sepia(1) saturate(4) hue-rotate(-30deg); }
-#inventory { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 4px; font-size: 12px; }
-#inventory span { background: rgba(0,0,0,0.45); padding: 2px 6px; border-radius: 3px; color: #ddd; }
-#inventory span.on { background: rgba(255,170,60,0.85); color: #1a1006; font-weight: 700; }
+#wslots { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+#wslots .ws { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 190px; height: 50px; box-sizing: border-box; padding: 4px 22px 4px 0; opacity: 0.4; transition: opacity 0.12s; }
+#wslots .ws.on { opacity: 1; }
+/* Hình súng tô màu cát (ảnh gốc trắng xám) */
+#wslots .ws img { height: 34px; max-width: 128px; object-fit: contain; filter: brightness(0) invert(0.88) sepia(0.55) saturate(1.3) drop-shadow(0 1px 2px rgba(0,0,0,0.7)); }
+#wslots .ws.on img { height: 40px; }
+#wslots .ws b { font-size: 13px; color: var(--sand); font-weight: 700; }
+#wslots .ws kbd { position: absolute; right: 2px; top: 2px; font: 700 13px system-ui, sans-serif; color: var(--sand); }
+#wslots .ws.bomb img { filter: brightness(0) invert(0.6) sepia(1) saturate(5) hue-rotate(-25deg); }
+#inventory { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; max-width: 220px; font-size: 12px; }
+#inventory span { background: rgba(20,16,10,0.45); padding: 2px 6px; border-radius: 3px; color: var(--sand); }
+#inventory span.on { background: var(--sand); color: #1a1006; font-weight: 700; }
 #inventory span.bomb { background: rgba(200,40,30,0.85); color: #fff; }
 #progress { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); width: 300px; text-align: center; }
 #progress-label { font-size: 15px; margin-bottom: 4px; }
@@ -172,7 +200,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 #progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ffb347, #ff6a1f); }
 #hint { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 15px; color: #fff; background: rgba(0,0,0,0.45); padding: 3px 10px; border-radius: 4px; }
 #hint:empty, #buy-hint:empty { display: none; }
-#buy-hint { position: absolute; left: 20px; bottom: 70px; font-size: 14px; color: #ffd27a; }
+#buy-hint { position: absolute; left: 22px; bottom: 76px; font-size: 14px; color: #ffd27a; }
 /* Dấu người cầm bom: cùng hình với drawBombIcon trên radar/bản đồ lớn (tròn vàng viền đen, bom đen, ngòi đỏ) */
 .portrait.bomb::after, .bomb-ico { content: ''; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 31 22'%3E%3Crect x='0.5' y='0.5' width='28' height='19' rx='3' fill='%23c8c09c' stroke='%23000' stroke-width='2'/%3E%3Crect x='3' y='1.5' width='3.4' height='17' fill='%236f6a55'/%3E%3Crect x='22.6' y='1.5' width='3.4' height='17' fill='%236f6a55'/%3E%3Crect x='8.3' y='4' width='12.4' height='12' fill='%23111'/%3E%3Crect x='9.8' y='6' width='9.4' height='6' fill='%233fd8b4'/%3E%3Ccircle cx='17.5' cy='14' r='1.4' fill='%23ff3b1f'/%3E%3C/svg%3E") center / contain no-repeat; }
 .portrait.bomb::after { position: absolute; top: 1px; right: 1px; width: 18px; height: 13px; }

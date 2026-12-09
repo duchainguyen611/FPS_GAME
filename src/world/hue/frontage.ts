@@ -30,6 +30,27 @@ export const SHOP = {
 /** Phố buôn bán: gian quay ra đây có thể thành cửa hàng / có biển quán. */
 export const SHOP_STREETS = new Set(['Phố cổ', 'Sân giếng', 'hẻm cửa hông', 'Bến sông', 'đường tây', 'đường đông', 'Ngự đạo nam', 'Đường hào', 'Chợ Mái']);
 
+/**
+ * Dãy nhà phố dựng thêm trước tường bắc Đại Nội: bức tường đá 32 m trống trơn ngay trước chỗ xuất phát phe Thủ.
+ * Bốn căn 8 × 4 m (z −72…−68, thẳng hàng với hai căn có sẵn hai bên ở x −24…−16 và 16…24), cao khác nhau, mái ngói.
+ * Tầng trệt mỗi căn hai gian cửa hàng quay về nam (quán chọn sẵn: chỉ số ảnh biển / ảnh hàng, mái hiên hoặc không).
+ * Thân nhà và mái hiên là vật cản thật (build.ts); hình dựng ở decor.ts buildRowHouses.
+ */
+export const DAI_NOI_ROW = {
+  z0: -72, z1: -68,
+  /** [x0, x1, cao] từng căn. */
+  houses: [[-16, -8, 8], [-8, 0, 9.5], [0, 8, 7.5], [8, 16, 9]] as [number, number, number][],
+  /** [quán, kiểu bày hàng, mái hiên (null: không)] từng gian, trái sang phải. */
+  shops: [[3, 0, 0], [17, 1, null], [8, 2, 1], [25, 0, null], [12, 1, 2], [31, 2, null], [21, 0, 3], [36, 1, null]] as [number, number, number | null][],
+};
+export const DAI_NOI_HOUSES: AABB[] = DAI_NOI_ROW.houses.map(([x0, x1, h]) =>
+  ({ minX: x0, minY: 0, minZ: DAI_NOI_ROW.z0, maxX: x1, maxY: h, maxZ: DAI_NOI_ROW.z1, kind: 'wall' }));
+export const DAI_NOI_SHOPS: ShopFront[] = DAI_NOI_ROW.houses.flatMap(([x0, x1]) => [x0 + (x1 - x0) / 4, x0 + (3 * (x1 - x0)) / 4])
+  .map((x, i) => {
+    const [shop, goods, awning] = DAI_NOI_ROW.shops[i];
+    return { x, z: DAI_NOI_ROW.z1, nx: 0, nz: 1, y: 0, w: SHOP.maxW, shop, goods, awning };
+  });
+
 /** Số loại cửa hàng trong ảnh biển hiệu / ảnh hàng hóa (42 quán, mỗi quán 3 kiểu bày hàng). */
 export const SHOP_KINDS = 42;
 

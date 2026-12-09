@@ -27,6 +27,8 @@ export class SurfaceGrid {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || o.name === 'sky') return;
+      // Mesh ẩn (hình va chạm trong file .glb, vật đã gỡ): không phải mặt nhìn thấy
+      for (let p: THREE.Object3D | null = o; p && p !== root.parent; p = p.parent) if (!p.visible) return;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       if (mats.every((mt) => mt.transparent && mt.opacity < 0.95)) return;
       const g = m.geometry;
@@ -143,6 +145,52 @@ export class SurfaceGrid {
       }
     }
     return best === Infinity ? null : best;
+  }
+
+  /**
+   * Hộp có chứa hình nào không (tam giác có hộp bao lấn vào trong hộp, đã thu vào 5 cm để bỏ tường / đất kề bên).
+   * false = vùng này không có hình trong lưới (vật dựng nhân bản, chưa gom): không đối chiếu được.
+   */
+  hasShapeIn(b: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number }): boolean {
+    if (!this.ready) return false;
+    const c = this.boxHas.get(b);
+    if (c !== undefined) return c;
+    const e = 0.05, { cell, tri } = this;
+    const x0 = b.minX + e, y0 = b.minY + e, z0 = b.minZ + e, x1 = b.maxX - e, y1 = b.maxY - e, z1 = b.maxZ - e;
+    let found = false;
+    outer: for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++)
+      for (let j = Math.floor(y0 / cell); j <= Math.floor(y1 / cell); j++)
+        for (let k = Math.floor(z0 / cell); k <= Math.floor(z1 / cell); k++) {
+          for (const id of this.cells.get(this.key(i, j, k)) ?? []) {
+            const o = id * 9;
+            if (Math.max(tri[o], tri[o + 3], tri[o + 6]) < x0 || Math.min(tri[o], tri[o + 3], tri[o + 6]) > x1) continue;
+            if (Math.max(tri[o + 1], tri[o + 4], tri[o + 7]) < y0 || Math.min(tri[o + 1], tri[o + 4], tri[o + 7]) > y1) continue;
+            if (Math.max(tri[o + 2], tri[o + 5], tri[o + 8]) < z0 || Math.min(tri[o + 2], tri[o + 5], tri[o + 8]) > z1) continue;
+            found = true;
+            break outer;
+          }
+        }
+    this.boxHas.set(b, found);
+    return found;
+  }
+  private boxHas = new WeakMap<object, boolean>();
+  private _so = new THREE.Vector3(); private _sd = new THREE.Vector3(); private _sn = new THREE.Vector3();
+
+  /**
+   * Đối chiếu đoạn đạn đi trong hộp va chạm [tIn, tOut] (lề 12 cm hai đầu: mặt hình nằm đúng trên mặt hộp) với hình
+   * thật (dùng cho traceBullet): t chỗ chạm mặt hình, null nếu đoạn đó chỉ qua khoảng trống (phần “ảo” của hộp, hộp
+   * vô hình), undefined khi lưới chưa dựng xong (giữ hộp như cũ).
+   */
+  shapeHit(_b: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number }, o: { x: number; y: number; z: number },
+    d: { x: number; y: number; z: number }, tIn: number, tOut: number, outN: { x: number; y: number; z: number }): number | null | undefined {
+    if (!this.ready) return undefined;
+    const m = 0.12, start = Math.max(0, tIn - m);
+    this._so.set(o.x + d.x * start, o.y + d.y * start, o.z + d.z * start);
+    this._sd.set(d.x, d.y, d.z);
+    const t = this.along(this._so, this._sd, tOut + m - start, this._sn);
+    if (t === null) return null;
+    outN.x = this._sn.x; outN.y = this._sn.y; outN.z = this._sn.z;
+    return start + t;
   }
 
   /** Tia o + d·t (d = −n) cắt tam giác id trong [0, max] (Möller–Trumbore, hai mặt). */

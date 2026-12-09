@@ -264,8 +264,22 @@ function rayCandidates(boxes: AABB[], o: Vec3, d: Vec3, maxT: number): AABB[] {
   return _cand;
 }
 
-/** Đường đạn có xuyên: power = sức xuyên của súng (CS: súng trường 2). */
-export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number): BulletTrace {
+/**
+ * Đạn đối chiếu MỌI hộp với hình thật (khi lưới hình đã dựng): hộp chỉ là vỏ bọc thô — tán cây, tượng, vạc, sạp
+ * to hơn hình; tường vô hình chặn người đi (mép sân thượng), hộp bù lỗ va chạm không có hình. Đạn chỉ dừng / để lỗ
+ * ở chỗ chạm hình thật; đoạn trong hộp không có hình thì bay qua. Hộp mép bản đồ (boundary) không chặn đạn sẵn.
+ */
+export function shapeChecked(b: AABB): boolean {
+  return b.kind !== 'boundary';
+}
+/**
+ * Đối chiếu một đoạn đạn đi trong hộp [tIn, tOut] với hình thật. Trả về t chỗ chạm mặt hình (pháp tuyến ghi vào
+ * outN), null nếu đoạn đó chỉ đi qua khoảng trống (hộp “ảo”: bỏ qua), hoặc undefined nếu không biết (giữ hộp).
+ */
+export type ShapeCheck = (box: AABB, o: Vec3, d: Vec3, tIn: number, tOut: number, outN: Vec3) => number | null | undefined;
+
+/** Đường đạn có xuyên: power = sức xuyên của súng (CS: súng trường 2). shape: đối chiếu hộp thô với hình thật. */
+export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number, shape?: ShapeCheck): BulletTrace {
   const spans: { b: AABB; t0: number; t1: number }[] = [];
   let floorT = Infinity;
   if (d.y < -1e-6) floorT = -o.y / d.y;
@@ -278,11 +292,19 @@ export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, po
   const muls: number[] = [];
   let mul = 1;
   let left = power;
+  const sn = { x: 0, y: 0, z: 0 };
   for (const s of spans) {
+    // Hộp thô: đạn chỉ dừng / xuyên ở chỗ chạm hình thật; đoạn trong hộp mà không chạm hình thì bay thẳng qua
+    let real: number | null | undefined;
+    if (shape && shapeChecked(s.b)) {
+      real = shape(s.b, o, d, s.t0, s.t1, sn);
+      if (real === null) continue;
+    }
     const k = PENETRABLE[s.b.kind];
     const thick = s.t1 - s.t0;
     const allowed = left * 0.55 * (k ?? 0);
     if (!k || thick > allowed || layers.length >= 2) {
+      if (real != null) return { stopT: real, stopHit: { t: real, nx: sn.x, ny: sn.y, nz: sn.z, box: s.b }, layers, muls };
       const n = { x: 0, y: 0, z: 0 };
       rayAABB(o, d, s.b, maxDist, n);
       return { stopT: s.t0, stopHit: { t: s.t0, nx: n.x, ny: n.y, nz: n.z, box: s.b }, layers, muls };

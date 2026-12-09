@@ -4,6 +4,7 @@ import { setPits, type AABB, type BoxKind, type Pit } from './collision';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
 import HOLE_PATCH from './maps/holePatch.json';
+import { MAP_PROPS, type MapProp } from './maps/mapProps';
 
 /**
  * Các bản đồ, lấy từ file .glb trong public/assets/map/ (scripts/import-map.mjs xuất hộp va chạm,
@@ -101,6 +102,8 @@ export interface MapData {
   radar?: { floor: Rect[]; covered: Rect[]; water: Rect[] };
   /** Cửa hàng mặt phố (map dựng bằng code): vẽ ở phần hình, mái hiên có hộp va chạm trong `boxes`. */
   shops?: ShopFront[];
+  /** Vật cản thêm bằng code (map .glb): hình dựng ở mapBuilder, hộp đã nằm trong shapes / boxes. */
+  props?: MapProp[];
 }
 
 /**
@@ -279,7 +282,14 @@ function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
     return { minX: m.x - w / 2 - grow, minZ: m.z - d / 2 - grow, maxX: m.x + w / 2 + grow, maxZ: m.z + d / 2 + grow };
   };
   const { shapes, boxes } = readColliders(j);
+  const glbShapes = shapes.length;
   boxes.push(...holePatchBoxes(id));
+  const props = MAP_PROPS[id] ?? [];
+  for (const p of props) {
+    const b: AABB = { minX: p.min[0], minY: p.min[1], minZ: p.min[2], maxX: p.max[0], maxY: p.max[1], maxZ: p.max[2], kind: p.kind };
+    shapes.push(b);
+    boxes.push({ ...b });
+  }
   const spawns = (t: string) => [1, 2, 3, 4, 5].map((i) => at(`spawn_${t}_${i}`));
   const callouts = Object.keys(j.markers).filter((k) => k.startsWith('callout_')).map((k) => {
     const key = k.slice('callout_'.length);
@@ -294,7 +304,7 @@ function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
     name: MAPS.find((m) => m.id === id)!.name,
     origin: ORIGIN,
     size: MAP_SIZE,
-    glbShapes: shapes.length,
+    glbShapes,
     auto: true,
     midName: meta.mid,
     grid: j.navGrid.rows.map((r) => r.split('')),
@@ -316,5 +326,6 @@ function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
     plantSpots: siteRec(sites, () => []),
     buyZones: { defend: rect('buyzone_CT'), attack: rect('buyzone_T') },
     callouts,
+    props,
   };
 }

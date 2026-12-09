@@ -7,11 +7,13 @@ import { buildDecals } from './decals';
 import { buildHueLanterns } from './hue';
 import { buildNgoMon } from './hue/ngoMon';
 import { buildHueMeshes } from './hue/build';
-import { buildHueDecor } from './hue/decor';
+import { buildHueDecor, buildRowHouses } from './hue/decor';
+import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
 import { buildMarketLights } from './marketLights';
 import HUE_FLOAT_FIX from './hue/hueFloatFix.json';
 import HUE_LANDMARK_FIX from './hue/hueLandmarkFix.json';
+import type { MapProp } from './maps/mapProps';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
 const SIGNS = ['Tạp Hóa Bình An', 'Cơm Tấm Ba Hưng', 'Phở Gánh', 'Cà Phê Sáng', 'Sửa Xe Hai Lúa', 'Bánh Mì Cô Ba', 'Thuốc Tây Hòa Bình', 'Điện Thoại Minh Phát', 'Bún Bò Dì Năm', 'Nhà Nghỉ Hoa Mai'];
@@ -271,8 +273,9 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   const ids = new Set(map.shapes.slice(0, map.glbShapes).map((_, i) => i));
   const plank = new THREE.MeshLambertMaterial({ map: plankTexture() });
   const crate = new THREE.MeshLambertMaterial({ map: crateTexture() });
+  const propFrom = map.shapes.length - (map.props?.length ?? 0);
   map.shapes.forEach((b, i) => {
-    if (ids.has(i) || (b.kind !== 'wood' && b.kind !== 'crate')) return;
+    if (ids.has(i) || i >= propFrom || (b.kind !== 'wood' && b.kind !== 'crate')) return;
     const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
     const m = b.kind === 'wood'
       ? new THREE.Mesh(boxGeoWorldUV(w, h, d, 1, 1), plank)
@@ -281,6 +284,8 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   });
+  // Vật cản thêm để cân bằng map (maps/mapProps.ts)
+  for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : buildCrateStack(p, crate));
   // Hà Nội: mặt hồ có đảo + cầu đỏ; Sài Gòn: kênh (vật liệu "water" của .glb) thành nước thật
   if (map.id === 'ha_noi' || map.id === 'sai_gon') applyLakeWater(glb);
   // Sài Gòn: đèn treo dưới mái chợ khu B (Cao / Cực cao)
@@ -290,6 +295,56 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   group.add(buildDecals(map, glb.getObjectByName('Visual') ?? null));
   buildBackdrop(scene, map.id);
   return group;
+}
+
+/**
+ * Container hàng: thân sóng tôn (gân đứng nhô 4 cm dọc hai mặt dài), khung + cửa hai cánh ở hai đầu, xà nóc / đáy.
+ * Hình nằm trọn trong hộp va chạm (gân không nhô ra ngoài hộp: không có “diện tích ảo”).
+ */
+function buildContainer(p: MapProp): THREE.Mesh {
+  const [x0, y0, z0] = p.min, [x1, y1, z1] = p.max;
+  const alongX = x1 - x0 >= z1 - z0;
+  const L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0, H = y1 - y0;
+  const rib = 0.04, frame = 0.12;
+  const geos: THREE.BufferGeometry[] = [];
+  const col = new THREE.Color(p.color ?? 0x8a5a3a), dark = col.clone().multiplyScalar(0.62);
+  const add = (w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.Color) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.translate(x, y, z);
+    const a = new Float32Array(g.attributes.position.count * 3);
+    for (let k = 0; k < a.length; k += 3) { a[k] = c.r; a[k + 1] = c.g; a[k + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    geos.push(g);
+  };
+  // Khung cục bộ: dài theo x, rộng theo z, gốc ở giữa đáy
+  add(L - 2 * frame, H - 2 * frame, W - 2 * rib, 0, H / 2, 0, col);
+  for (let x = -L / 2 + frame + 0.15; x < L / 2 - frame - 0.1; x += 0.3)
+    for (const sz of [-1, 1]) add(0.12, H - 2 * frame, rib, x, H / 2, sz * (W / 2 - rib / 2), col);
+  // Khung: xà nóc, xà đáy, cột góc; cửa hai đầu
+  for (const sy of [frame / 2, H - frame / 2]) for (const sz of [-1, 1]) add(L, frame, frame, 0, sy, sz * (W / 2 - frame / 2), dark);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) add(frame, H, frame, sx * (L / 2 - frame / 2), H / 2, sz * (W / 2 - frame / 2), dark);
+    add(frame * 0.6, H - 2 * frame, W - 2 * frame, sx * (L / 2 - frame * 0.3), H / 2, 0, col.clone().multiplyScalar(0.85));
+    // Thanh khoá cửa
+    for (const z of [-W / 4, -W / 12, W / 12, W / 4]) add(0.05, H - 2 * frame - 0.2, 0.05, sx * (L / 2 - 0.02), H / 2, z, dark);
+  }
+  const g = mergeGeometries(geos)!;
+  if (!alongX) g.rotateY(Math.PI / 2);
+  g.translate((x0 + x1) / 2, y0, (z0 + z1) / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.castShadow = m.receiveShadow = true;
+  m.name = 'map-prop';
+  return m;
+}
+
+/** Chồng thùng gỗ phủ kín hộp va chạm. */
+function buildCrateStack(p: MapProp, mat: THREE.Material): THREE.Mesh {
+  const [x0, y0, z0] = p.min, [x1, y1, z1] = p.max;
+  const m = new THREE.Mesh(boxGeoWorldUV(x1 - x0, y1 - y0, z1 - z0, 1.1, 1.1), mat);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  m.castShadow = m.receiveShadow = true;
+  m.name = 'map-prop';
+  return m;
 }
 
 /** Dựng toàn bộ hình của bản đồ (kể cả bầu trời, phố xa) trong một nhóm: đổi bản đồ chỉ cần gỡ nhóm này. */
@@ -311,6 +366,7 @@ function buildMapInto(map: MapData, scene: THREE.Object3D) {
     group.add(buildHueLanterns(map));
     group.add(buildHueDecor(map));
     group.add(buildNgoMon());
+    group.add(...buildRowHouses(DAI_NOI_HOUSES, DAI_NOI_SHOPS));
     group.add(buildDecals(map, null));
     buildBackdrop(scene, map.id);
     return group;
@@ -633,6 +689,7 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
     }
   });
   paintHueGlb(glb);
+  const plinth = hueGatePlinthStyle(glb);
   removeHueGlb(glb);
   attachHueFloating(glb);
   hideHueLandmarkStrays(glb);
@@ -643,8 +700,14 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
   applyLakeWater(glb, { names: ['hue-water'], deep: HUE_WATER.deep, hqOnly: true });
   fixHueDecals(glb);
   group.add(glb);
-  group.add(buildNgoMon());
+  // Dãy nhà phố trước tường bắc Đại Nội: nhà chỉnh màu cùng map; cửa hàng thêm sau gradeHue (ảnh biển quán tải
+  // không đồng bộ, chỉnh màu lúc ảnh chưa tải sẽ chép ra ảnh đen)
+  const [rowHouses, rowShops] = buildRowHouses(DAI_NOI_HOUSES, DAI_NOI_SHOPS);
+  group.add(buildNgoMon(), rowHouses);
+  // Chân tường Cổng gỗ dựng lại: màu đọc từ hình gốc trước khi chỉnh màu → chỉnh cùng lượt với cả map
+  if (plinth) group.add(buildHueGatePlinth(plinth));
   gradeHue(group);
+  group.add(rowShops);
   if (clips.length) {
     const mixer = new THREE.AnimationMixer(glb);
     for (const c of clips) mixer.clipAction(c).play();
@@ -790,6 +853,10 @@ const HUE_REMOVE: { name: string; box: number[] }[] = [
   // Ngạch đá cao 0,8 m chắn ngang lối cổng bình phong (hai đầu cổng): nhìn như vật cản nhưng đi xuyên được
   { name: 'ngạch bắc cổng bình phong', box: [-12.2, -0.05, 11.8, 12.2, 0.85, 12.02] },
   { name: 'ngạch nam cổng bình phong', box: [-12.2, -0.05, 19.95, 12.2, 0.85, 20.2] },
+  // Chân tường Cổng gỗ (Đường hào): dải đá cao 0,6 m chạy liền cả bức tường hai mặt, đoạn ngang lòng cổng trông như
+  // ngạch chắn mà đi xuyên được → bỏ cả dải, dựng lại phần sát tường hai bên lòng cổng (HUE_GATE_PLINTH)
+  { name: 'chân tường nam Cổng gỗ', box: [-56.65, -0.05, 12.55, -45.95, 0.65, 12.77] },
+  { name: 'chân tường bắc Cổng gỗ', box: [-56.65, -0.05, 11.23, -45.95, 0.65, 11.45] },
   // Gờ ngang giữa tầng (cao 3,27–3,43 m, nhô 0,14 m) đi ngang qua biển quán: bỏ những đoạn cắt chữ trên biển
   ...([
     [-64.01, 3.26, -20.02, -59.99, 3.44, -19.86], [-64.01, 3.26, 39.86, -11.94, 3.44, 40.02],
@@ -822,6 +889,45 @@ const HUE_SET_Y: { name: string; box: number[]; y: number }[] = [
   { name: 'mép bắc bệ giữa cầu', box: [-4.21, 1.79, -14.21, 4.21, 1.82, -14.19], y: 1.64 },
   { name: 'mép nam bệ giữa cầu', box: [-4.21, 1.79, -5.81, 4.21, 1.82, -5.79], y: 1.64 },
 ];
+
+/**
+ * Phần chân tường Cổng gỗ dựng lại (đã bỏ đoạn ngang lòng cổng x −52,9…−49,7): [x0, x1, z0, z1], cao 0,6 m.
+ * Cùng vật liệu đá và màu đỉnh của dải gốc trong map_hue.glb (lấy từ chính mảnh hình đó lúc dựng).
+ */
+const HUE_GATE_PLINTH = { h: 0.6, segs: [[-56.6, -52.9, 12.6, 12.72], [-49.7, -46, 12.6, 12.72], [-56.6, -52.9, 11.28, 11.4], [-49.7, -46, 11.28, 11.4]] };
+
+/** Màu đỉnh của dải chân tường Cổng gỗ trong khối hue2_static_1 (đọc trước khi bỏ) và vật liệu của nó. */
+function hueGatePlinthStyle(glb: THREE.Object3D): { mat: THREE.Material; color: number[] } | null {
+  const m = glb.getObjectByName('hue2_static_1') as THREE.Mesh | undefined;
+  if (!m?.isMesh || m.geometry.index || Array.isArray(m.material)) return null;
+  const pos = m.geometry.getAttribute('position'), col = m.geometry.getAttribute('color');
+  if (!col) return null;
+  m.updateWorldMatrix(true, false);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) {
+    let ok = true;
+    for (let k = 0; k < 3 && ok; k++) {
+      v.fromBufferAttribute(pos, i + k).applyMatrix4(m.matrixWorld);
+      ok = Math.abs(v.z - 12.72) < 0.01 && v.y <= 0.61;
+    }
+    if (ok) return { mat: m.material, color: [col.getX(i), col.getY(i), col.getZ(i)] };
+  }
+  return null;
+}
+
+function buildHueGatePlinth(style: { mat: THREE.Material; color: number[] }): THREE.Mesh {
+  const geos = HUE_GATE_PLINTH.segs.map(([x0, x1, z0, z1]) => {
+    const g = new THREE.BoxGeometry(x1 - x0, HUE_GATE_PLINTH.h, z1 - z0).toNonIndexed();
+    g.translate((x0 + x1) / 2, HUE_GATE_PLINTH.h / 2, (z0 + z1) / 2);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => style.color).flat(), 3));
+    g.deleteAttribute('uv');
+    return g;
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(geos)!, style.mat);
+  mesh.name = 'hue-gate-plinth';
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
 
 /**
  * Ẩn mảnh lơ lửng giữa trời ở cảnh xa của map_hue.glb (khối "landmarks": đầu đao, mái lạc khỏi công trình, hở > 1,5 m

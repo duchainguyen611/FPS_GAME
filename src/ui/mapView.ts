@@ -8,7 +8,39 @@ import type { Character } from '../game/character';
 export const MAP_VIEW = {
   /** Lề quanh vùng có nội dung khi tính cỡ bản đồ lớn (m). */
   bigMargin: 8,
+  /** Các chỗ thử dời tên khu (px, theo thứ tự ưu tiên) khi tên đè lên chữ khác. */
+  labelNudge: [[0, 0], [0, 16], [0, -16], [0, 30], [0, -30], [-40, 0], [40, 0], [-40, 16], [40, 16], [-40, -16], [40, -16]] as [number, number][],
+  /** Khoảng hở tối thiểu giữa hai tên (px). */
+  labelGap: 3,
 };
+
+/** Khung chữ trên canvas: tâm (x, y), rộng w, cao h. */
+export interface LabelBox { x: number; y: number; w: number; h: number }
+
+/**
+ * Xếp tên khu trên bản đồ lớn không chồng nhau: mỗi tên thử lần lượt các chỗ dời trong MAP_VIEW.labelNudge, lấy
+ * chỗ đầu tiên không đè lên tên đã đặt / vùng giữ chỗ (`reserved`, ví dụ chữ khu bom); không chỗ nào trống thì lấy
+ * chỗ đè ít nhất. Trả về tâm mới của từng tên (cùng thứ tự).
+ */
+export function placeLabels(labels: LabelBox[], reserved: LabelBox[] = [], nudge = MAP_VIEW.labelNudge, gap = MAP_VIEW.labelGap): { x: number; y: number }[] {
+  const placed: LabelBox[] = [...reserved];
+  const overlap = (a: LabelBox, b: LabelBox) => {
+    const ox = (a.w + b.w) / 2 + gap - Math.abs(a.x - b.x), oy = (a.h + b.h) / 2 + gap - Math.abs(a.y - b.y);
+    return ox > 0 && oy > 0 ? ox * oy : 0;
+  };
+  return labels.map((l) => {
+    let best = l, bestCost = Infinity;
+    for (const [dx, dy] of nudge) {
+      const c = { ...l, x: l.x + dx, y: l.y + dy };
+      let cost = 0;
+      for (const p of placed) cost += overlap(c, p);
+      if (cost < bestCost) { best = c; bestCost = cost; }
+      if (cost === 0) break;
+    }
+    placed.push(best);
+    return { x: best.x, y: best.y };
+  });
+}
 
 /** Hướng nhìn của nhân vật trên mặt phẳng (x, z): yaw 0 nhìn về −z. */
 export const forwardXZ = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });

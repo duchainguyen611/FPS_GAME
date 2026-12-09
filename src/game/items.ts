@@ -9,6 +9,30 @@ import { weaponObject } from './meshes';
  */
 export const AUTO_PICKUP = { bombRadius: 1.6, gunRadius: 0.9, regrabDelay: 1.5 };
 
+/**
+ * Chỗ đặt bom đầu vòng: trước mặt cả đội Tấn công — cách hàng người đứng đầu tiên `ahead` mét theo hướng cả đội nhìn,
+ * ngang giữa đội (4 m: nhìn thẳng là thấy, gần hơn thì bom nằm dưới mép khung nhìn). Chỗ đó vướng vật thì lùi dần từng `step` mét (tệ nhất là giữa đội như cũ).
+ */
+export const BOMB_SPAWN = { ahead: 4, step: 0.5 };
+
+/**
+ * Điểm đặt bom đầu vòng (BOMB_SPAWN). spawns: chỗ xuất phát phe Công; yaw: hướng cả đội nhìn lúc đầu vòng
+ * (phía trước = (−sin yaw, −cos yaw)); free(x, z, y): đứng được ở đó không.
+ */
+export function bombSpawnPoint(spawns: { x: number; z: number; y?: number }[], yaw: number, free: (x: number, z: number, y: number) => boolean, cfg = BOMB_SPAWN) {
+  const n = spawns.length;
+  const cx = spawns.reduce((s, q) => s + q.x, 0) / n, cz = spawns.reduce((s, q) => s + q.z, 0) / n;
+  const y = spawns.reduce((s, q) => s + (q.y ?? 0), 0) / n;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  // Người đứng trên cùng theo hướng nhìn: bom phải nằm trước cả người này
+  const front = Math.max(...spawns.map((q) => (q.x - cx) * fx + (q.z - cz) * fz));
+  for (let d = front + cfg.ahead; d > 0; d -= cfg.step) {
+    const x = cx + fx * d, z = cz + fz * d;
+    if (free(x, z, y)) return { x, y, z };
+  }
+  return { x: cx, y, z: cz };
+}
+
 export interface GroundItem {
   id: number;
   w: WeaponState;
