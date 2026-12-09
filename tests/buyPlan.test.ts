@@ -6,32 +6,27 @@ import { Learner, resetLearning } from '../src/ai/learning';
 const team = (money: number, n = 5): BuyMember[] => Array.from({ length: n }, () => ({ money, hasGood: false, armorOk: false }));
 const FULL = 2700 + 1000;
 
-describe('bot tính tiền: eco để vòng sau full buy', () => {
+describe('bot tính tiền: không eco, thiếu tiền thì force', () => {
   it('đủ tiền thì full buy', () => {
     expect(buyPlan({ members: team(4500), fullCost: FULL, lossStreak: 0, lastChance: false }).mode).toBe('full');
   });
 
-  it('thiếu tiền nhưng eco một vòng là đủ full → eco, báo vòng sau full', () => {
-    // 2000 − 300 tiêu eco + 2400 tiền thua (chuỗi thua lên 3) = 4100 ≥ 3700
+  it('thiếu tiền dù eco một vòng là đủ full → vẫn force, không giữ tiền', () => {
     const p = buyPlan({ members: team(2000), fullCost: FULL, lossStreak: 2, lastChance: false });
-    expect(p.mode).toBe('eco');
-    expect(p.fullNext).toBe(true);
+    expect(p.mode).toBe('force');
+    expect(p.contested).toBe(false);
   });
 
-  it('vòng cuối hiệp / địch match point → force hết, không giữ tiền', () => {
+  it('vòng cuối hiệp / địch match point → force', () => {
     expect(buyPlan({ members: team(2000), fullCost: FULL, lossStreak: 2, lastChance: true }).mode).toBe('force');
   });
 
-  it('nghèo mà eco một vòng vẫn chưa đủ → vẫn eco (dồn tiền)', () => {
-    const p = buyPlan({ members: team(800), fullCost: FULL, lossStreak: 0, lastChance: false });
-    expect(p.mode).toBe('eco');
-    expect(p.fullNext).toBe(false);
+  it('nghèo (800) → force bằng súng lục / giáp, không eco', () => {
+    expect(buyPlan({ members: team(800), fullCost: FULL, lossStreak: 0, lastChance: false }).mode).toBe('force');
   });
 
-  it('khá tiền mà eco cũng không đủ full vòng sau → force', () => {
-    const p = buyPlan({ members: team(2500), fullCost: FULL, lossStreak: 0, lastChance: false });
-    expect(p.fullNext).toBe(false);
-    expect(p.mode).toBe('force');
+  it('vừa thắng vòng, tiền khá nhưng chưa đủ full → force, không eco', () => {
+    expect(buyPlan({ members: team(2500), fullCost: FULL, lossStreak: 0, lastChance: false }).mode).toBe('force');
   });
 
   it('người giàu drop súng bù cho đồng đội thiếu', () => {

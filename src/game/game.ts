@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { LIGHTING, PostFX, SunShadows, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
-import { TeamBrain } from '../ai/teamBrain';
+import { TeamBrain, type BrainKind } from '../ai/teamBrain';
+import { ProTeamBrain } from '../ai/pro/proTeamBrain';
 import { LINEUPS, SOUND } from '../ai/config';
 import { footstepRadius, hear } from '../ai/perception/hearing';
 import { tacticalMapFor } from '../ai/world/tacticalMap';
+import { hiddenPlantFor } from '../ai/tactics/hiddenPlant';
 import { solveThrow } from '../ai/utility';
 import type { BombView, BotWorld, Difficulty, SiteId, SoundEvent } from '../ai/types';
 import { Audio3D } from '../audio/audio';
@@ -24,7 +26,7 @@ import { wheelDrag, wheelPick, type MapPingKind } from '../ui/pingWheel';
 import { inWater, lineOfSight, WADE, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB, type ShapeCheck } from '../world/collision';
 import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap } from '../world/mapAuto';
-import { buildMapMeshes } from '../world/mapBuilder';
+import { applyMetalEnv, buildMapMeshes } from '../world/mapBuilder';
 import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
@@ -187,9 +189,15 @@ export class Game implements BotWorld {
   /** Bộ học từng quyết định của bot: dùng chung mọi trận / bản đồ, lưu máy. */
   private decisions = new DecisionLearner(browserKV());
   /** Hai bộ não đội, dùng chung bộ học quyết định và hồ sơ đối thủ của bản đồ đang chơi. */
+  /** Loại não từng đội: game luôn dùng não cũ; chỉ script so não (scripts/brain-duel.mjs) ghi 'pro' vào đây. */
+  brainKinds: Partial<Record<Team, BrainKind>> | null = null;
   private makeBrains(): Record<Team, TeamBrain> {
     const book = new OpponentBook(this.map.id, browserKV());
-    return { blue: new TeamBrain('blue', this.map, this.decisions, book), orange: new TeamBrain('orange', this.map, this.decisions, book) };
+    const make = (t: Team) => {
+      const Brain = this.brainKinds?.[t] === 'pro' ? ProTeamBrain : TeamBrain;
+      return new Brain(t, this.map, this.decisions, book);
+    };
+    return { blue: make('blue'), orange: make('orange') };
   }
   models = new Map<number, CharacterModel | GlbCharacterModel>();
   match!: Match;
@@ -425,6 +433,8 @@ export class Game implements BotWorld {
     root.traverse((o) => { if (o.userData.mixer) this.mapMixer = o.userData.mixer as THREE.AnimationMixer; });
     // Bù sáng chỗ có mái che rộng (chợ khu B Sài Gòn), chỉ có hiệu lực ở Cao / Cực cao
     setLocalFill(marketFill(this.map.id));
+    // Kim loại của map (đồ bạc, đồng, khung) phản chiếu môi trường riêng đủ mạnh, không thì ra xám đen trong bóng râm
+    applyMetalEnv(root, viewModelEnvironment(this.renderer));
     return root;
   }
 
@@ -621,6 +631,7 @@ export class Game implements BotWorld {
     cv.addEventListener('webglcontextrestored', () => {
       if (this.lostTimer) { clearTimeout(this.lostTimer); this.lostTimer = null; }
       this.vmScene.environment = this.scene.environment = viewModelEnvironment(this.renderer, true);
+      applyMetalEnv(this.mapRoot, this.scene.environment);
       this.applySettings();
       this.hud?.message('Đã khôi phục card đồ họa.', 2);
     });
@@ -692,6 +703,8 @@ export class Game implements BotWorld {
     this.brains = this.makeBrains();
     // Bản đồ chiến thuật (góc nguy hiểm, thời gian chạy) tính sẵn một lần, không để khựng giữa trận
     tacticalMapFor(this.map, this.nav);
+    // Chỗ đặt bom khuất lối vào của Thủ (người mang bom đặt ở đó)
+    hiddenPlantFor(this.map, this.nav);
     for (const t of ['blue', 'orange'] as Team[]) {
       this.brains[t].onSay = (c, text, pingAt) => {
         if (c.human || !c.alive) return;
@@ -717,7 +730,7 @@ export class Game implements BotWorld {
       for (let i = humans, k = 0; i < size; i++, k++) {
         const c = new Character(names[k] ?? `Bot ${k + 1}`, team, false);
         add(c);
-        this.bots.push(new Bot(c, this.botDifficulty, this.brains[team]));
+        this.bots.push(this.brains[team].createBot(c, this.botDifficulty));
       }
     }
     for (const c of this.chars) {
@@ -771,7 +784,7 @@ export class Game implements BotWorld {
     c.human = false;
     c.pinPulled = false;
     this.cancelAction(c);
-    const b = new Bot(c, this.botDifficulty, this.brains[c.team]);
+    const b = this.brains[c.team].createBot(c, this.botDifficulty);
     b.newRound();
     this.bots.push(b);
     this.hud.message(`<small>${c.name} đã rời phòng — bot chơi thay</small>`, 2.5);
@@ -2238,6 +2251,16 @@ ${this.gpuName()}`;
     }
     if (c.current === slot) { c.current = c.bestSlot(); c.drawEnd = this.time + c.weapon.def.drawTime; c.scope = 0; }
     return it;
+  }
+
+  /** Bot ném bom về hướng `yaw` (về phía đồng đội) mà không cần quay người: cẩm nang T-BOM-06. */
+  dropBomb(c: Character, yaw: number): boolean {
+    if (!c.alive || !c.hasBomb || c.human) return false;
+    const y0 = c.yaw, p0 = c.pitch;
+    c.yaw = yaw; c.pitch = 0.25;
+    const it = this.dropItem(c, 'bomb', 7, true);
+    c.yaw = y0; c.pitch = p0;
+    return !!it;
   }
 
   /** Phím G: vứt vũ khí đang cầm (không vứt được dao, lựu). */

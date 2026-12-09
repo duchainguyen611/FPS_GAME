@@ -7,7 +7,7 @@ import { RULES } from '../game/match';
 import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { lineOfSight } from '../world/collision';
-import { ROLE_NAME, type Bot, type Role } from './bot';
+import { Bot, ROLE_NAME, type Role } from './bot';
 import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
 import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
@@ -19,9 +19,10 @@ import { confidence, TeamMemory, type InfoSource } from './perception/memory';
 import { TeamAngles } from './tactics/angleCheck';
 import { estimateWinProb } from './tactics/forceRatio';
 import { buyPlan } from './tactics/buyPlan';
+import { pickHiddenPlant } from './tactics/hiddenPlant';
 import { retakeStages } from './tactics/retake';
 import { CalloutQueue, hurtText, killText } from './team/callouts';
-import type { BotWorld, SiteId, SoundEvent } from './types';
+import type { BotWorld, Difficulty, SiteId, SoundEvent } from './types';
 
 export type { SiteId };
 
@@ -87,8 +88,15 @@ function pathSimilarity(a: P[], b: P[]): number {
   return Math.max(frac(a, b), frac(b, a));
 }
 
+/** Loại não bot: bộ cũ hoặc bộ mới theo cẩm nang (để so ai thông minh hơn). */
+export type BrainKind = 'classic' | 'pro';
+
 /** Tầng đội: kế hoạch vòng, chia người, mua đồ, bom, trí nhớ chung về vị trí địch. */
 export class TeamBrain {
+  /** Não nào đang chơi: 'classic' (bot cũ) hoặc 'pro' (src/ai/pro, theo cẩm nang bot pro). */
+  readonly kind: BrainKind = 'classic';
+  /** Tạo bot cá nhân đi kèm não đội này (não pro tạo ProBot). */
+  createBot(c: Character, difficulty: Difficulty): Bot { return new Bot(c, difficulty, this); }
   side: Side = 'attack';
   /** Bảng thông tin chung: địch đã biết (thấy / nghe / đồng đội báo), độ tin cậy giảm dần. */
   memory = new TeamMemory();
@@ -144,10 +152,10 @@ export class TeamBrain {
   rotatedTo: SiteId | null = null;
   private rotatedAt = 0;
   private rushed = false;
-  private planted = false;
+  protected planted = false;
   /** Đã có người hô chạy khỏi bom trong vòng này. */
   escapeCalled = false;
-  private saving = false;
+  protected saving = false;
   private carrierId: number | null = null;
   /** Thời điểm cả đội bắt đầu ập vào khu (null: chưa). */
   executeAt: number | null = null;
@@ -201,13 +209,13 @@ export class TeamBrain {
    * decisions: bộ học từng quyết định (dùng chung hai đội); opponents: hồ sơ từng đối thủ (dùng chung hai đội,
    * mỗi đội tra hồ sơ người bên kia). Không truyền: chỉ nhớ trong bộ nhớ (test).
    */
-  constructor(public team: Team, private map: MapData,
+  constructor(public team: Team, protected map: MapData,
     readonly decisions = new DecisionLearner(), private opponents = new OpponentBook(map.id)) {
     this.learner = new Learner(map.id);
   }
 
   /** Người bên kia (cập nhật mỗi nhịp từ thế giới game). */
-  private enemies: Character[] = [];
+  protected enemies: Character[] = [];
   /** Phòng thủ: đối thủ phe Công đã bị thấy gần khu nào trong vòng (để ghi khu họ hay đánh). */
   private attackSeen = new Map<number, SiteId>();
   private get enemySide(): Side { return this.side === 'attack' ? 'defend' : 'attack'; }
@@ -521,7 +529,7 @@ export class TeamBrain {
    * - Vòng trước thua khi chưa đặt được bom (bị bắt bài ở khu) → thử fake / chia quân.
    * - Vòng trước đặt được bom mà vẫn thua (bị chiếm lại) → đánh khu đó tiếp nhưng chia quân / có người lurk để giữ bom.
    */
-  private attackPrior(): Partial<Record<AttackPlay, number>> {
+  protected attackPrior(): Partial<Record<AttackPlay, number>> {
     const prior: Partial<Record<AttackPlay, number>> = {};
     const add = (f: (site: SiteId, style: AttackStyle) => number) => {
       for (const p of attackPlays(this.sites)) {
@@ -549,7 +557,7 @@ export class TeamBrain {
    *   đứng đều và ra sớm lấy thông tin.
    * - Vòng trước thua vì địch rush (đặt bom mà ta chưa hạ được ai đáng kể) → lùi chắc, đỡ bị ập.
    */
-  private defendPrior(habit: SiteId | null): Partial<Record<DefendPlay, number>> {
+  protected defendPrior(habit: SiteId | null): Partial<Record<DefendPlay, number>> {
     const prior: Partial<Record<DefendPlay, number>> = {};
     const add = (p: DefendPlay, v: number) => { prior[p] = (prior[p] ?? 0) + v; };
     if (habit) add(`stack${habit}` as DefendPlay, 0.15);
@@ -903,7 +911,7 @@ export class TeamBrain {
       const holds = this.map.holds[site];
       const base = holds[i % holds.length];
       const carrier = b.c.hasBomb;
-      const goal = carrier ? pick(this.map.plantSpots[site]) : { x: base.x + rand(-1.2, 1.2), z: base.z + rand(-1.2, 1.2) };
+      const goal = carrier ? this.plantGoal(site) : { x: base.x + rand(-1.2, 1.2), z: base.z + rand(-1.2, 1.2) };
       if (carrier) this.carrierId = b.c.id;
       const follow = !carrier && followIds.includes(b.c.id);
       // Điểm tập kết giữ nguyên (không lệch) để ai cũng đứng sau góc
@@ -921,6 +929,12 @@ export class TeamBrain {
       });
       b.onNewAssignment();
     });
+  }
+
+  /** Chỗ người mang bom sẽ đặt: chỗ khuất lối vào của Thủ (HIDDEN_PLANT), chưa tính sẵn thì điểm đặt mặc định. */
+  private plantGoal(site: SiteId): P {
+    const h = pickHiddenPlant(this.map, site);
+    return h ? { x: h.x, z: h.z, y: h.y } : pick(this.map.plantSpots[site]);
   }
 
   /** Đường đi chung của đội tấn công vòng này (các điểm, lệch nhẹ). */
@@ -1204,7 +1218,7 @@ export class TeamBrain {
           // Chưa ập khu: đi theo đường chung của đội, chờ ở điểm tập kết như mọi người
           const keepRoute = this.executeAt === null && !this.rushed;
           const route = keepRoute ? (prev?.kind === 'attack' && prev.route.length ? prev.route : this.teamRoute()) : [];
-          this.assignments.set(carrier.id, { kind: 'attack', site: this.plan, route, goal: pick(this.map.plantSpots[this.plan]), plant: true, wait: keepRoute && route.length > 0 });
+          this.assignments.set(carrier.id, { kind: 'attack', site: this.plan, route, goal: this.plantGoal(this.plan), plant: true, wait: keepRoute && route.length > 0 });
           b.onNewAssignment();
           if (keepRoute) this.say(carrier, 'I have the bomb!');
         }
@@ -1376,7 +1390,7 @@ export class TeamBrain {
    * Giữ súng (§7.1): chỉ người cầm súng đắt (> 2.700) rút về chỗ địch khó tới nhất; người cầm súng rẻ
    * vẫn chơi tiếp (không có gì để mất).
    */
-  private startSave(alive: Bot[], spots: P[], text: string) {
+  protected startSave(alive: Bot[], spots: P[], text: string) {
     this.saving = true;
     let said = false;
     for (const b of alive) {

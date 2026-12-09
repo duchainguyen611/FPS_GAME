@@ -50,6 +50,8 @@ export interface BotWorld {
   smokeBlocks(a: Vector3, b: Vector3): boolean;
   inFire(x: number, y: number, z: number): boolean;
   inBombsite(x: number, z: number): SiteId | null;
+  /** Ném bom về hướng yaw (không bắt buộc: thế giới giả trong test có thể không có). */
+  dropBomb?(c: Character, yaw: number): boolean;
 }
 
 export interface DiffParams {

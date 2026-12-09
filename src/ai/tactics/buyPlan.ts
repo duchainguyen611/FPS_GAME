@@ -56,27 +56,18 @@ export function teamCanFull(members: BuyMember[], fullCost: number, extra = 0): 
 }
 
 /**
- * Đội mua gì vòng này:
+ * Đội mua gì vòng này (người dùng 2026-12-09: bot KHÔNG eco nữa — đội vừa thắng mà vẫn eco trông rất vô lý):
  * - Đủ full buy → full.
- * - Vòng cuối của tiền (cuối hiệp / địch match point) → force hết.
- * - Eco vòng này mà vòng sau đủ full buy → eco (giữ tiền để vòng sau mua súng xịn lật kèo).
- * - Không thì: tiền trung bình ≥ ECO.forceMin → force, ít hơn → eco (save dồn nhiều vòng).
- * Ca lưỡng lự (eco được nhưng force cũng có súng ra hồn) để bộ học chọn theo kinh nghiệm.
+ * - Không đủ → force: mua được gì mua nấy (súng rẻ / SMG / súng lục + giáp), không bao giờ ngồi giữ tiền.
+ * fullNext / key vẫn tính để ghi nhật ký; không còn ca lưỡng lự cho bộ học.
  */
 export function buyPlan(inp: BuyPlanInput): BuyPlan {
-  const { members, fullCost, lossStreak, lastChance } = inp;
+  const { members, fullCost, lossStreak } = inp;
   const avg = members.reduce((s, m) => s + m.money, 0) / Math.max(1, members.length);
   const fullNow = teamCanFull(members, fullCost);
-  // Eco rồi thua: mỗi người tiêu tối đa ECO.ecoSpend, nhận tiền thưởng thua của chuỗi thua kế tiếp
   const income = lossBonus(Math.min(5, lossStreak + 1));
   const fullNext = teamCanFull(members.map((m) => ({ ...m, money: Math.max(0, m.money - ECO.ecoSpend) })), fullCost, income);
   const tier = avg >= fullCost ? 'rich' : avg >= ECO.forceMin ? 'mid' : 'poor';
   const key = `${fullNext ? 'next' : 'far'}|${tier}`;
-  if (fullNow) return { mode: 'full', fullNow, fullNext, contested: false, key };
-  if (lastChance) return { mode: 'force', fullNow, fullNext, contested: false, key };
-  const canForce = avg >= ECO.forceMin;
-  const mode: BuyMode = fullNext ? 'eco' : canForce ? 'force' : 'eco';
-  // Lưỡng lự: eco được (vòng sau full) mà force cũng có súng ra hồn, hoặc force được nhưng sát ngưỡng
-  const contested = canForce && (fullNext || avg < ECO.forceMin * 1.35);
-  return { mode, fullNow, fullNext, contested, key };
+  return { mode: fullNow ? 'full' : 'force', fullNow, fullNext, contested: false, key };
 }

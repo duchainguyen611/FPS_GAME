@@ -58,7 +58,7 @@ try {
       g.humans = []; // không còn người thật: nhân vật người chơi do bot điều khiển
       g.player.human = false;
       g.player.isPlayer = false;
-      g.bots.push(new BotClass(g.player, g.settings.difficulty, g.brains[g.player.team]));
+      g.bots.push(g.brains[g.player.team].createBot(g.player, g.settings.difficulty));
       for (const t of ['blue', 'orange']) g.brains[t].onSay = (c, text) => log.push(`${at()} [${t}] ${c.name}: ${text}`);
     };
     setup();

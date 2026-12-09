@@ -4,8 +4,8 @@ import type { Character } from '../game/character';
 import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
-import type { P } from '../world/mapData';
-import { CARRIER, COURAGE, DECISION_LEARN, DUEL, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, VISION } from './config';
+import type { P, SiteId } from '../world/mapData';
+import { CARRIER, COURAGE, DECISION_LEARN, DUEL, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, VISION } from './config';
 import type { DecisionCtx, DecisionKind } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -15,6 +15,7 @@ import { awarenessRate, sampleReaction } from './perception/awareness';
 import { hear } from './perception/hearing';
 import { seeEnemy, type SightResult } from './perception/vision';
 import { AngleChecker } from './tactics/angleCheck';
+import { pickHiddenPlant } from './tactics/hiddenPlant';
 import { bombSafeRadius, defuseNeed, shouldEscape } from './tactics/bombEscape';
 import { duelScore, duelVerdict, gunEdge, type DuelInput, type DuelVerdict } from './tactics/duelScore';
 import { estimateWinProb, fallbackReason, localForceRatio, type ForceUnit } from './tactics/forceRatio';
@@ -94,8 +95,8 @@ export class Bot {
   private arrivedAt = 0;
 
   target: Character | null = null;
-  private targetSeenAt = 0;
-  private lastSeenPos = new Vector3();
+  protected targetSeenAt = 0;
+  protected lastSeenPos = new Vector3();
   private reactAt = 0;
   private aimHead = false;
   private errYaw = 0;
@@ -168,8 +169,8 @@ export class Bot {
   // Phòng thủ: ra sớm, đổi chỗ, canh cùng người chơi, khói rút lui
   private contact = false;          // vòng này đã chạm trán địch
   private earlyDone = false;
-  private repositionAt = Infinity;  // lúc đổi sang điểm đứng khác
-  private exposed = false;          // vừa lộ vị trí sau giao tranh → đổi chỗ ngay cả khi địch còn gần
+  protected repositionAt = Infinity;  // lúc đổi sang điểm đứng khác
+  protected exposed = false;          // vừa lộ vị trí sau giao tranh → đổi chỗ ngay cả khi địch còn gần
   private guardSpot: P | null = null;
   private guardSide = 1;
   private guardNext = 0;
@@ -1044,6 +1045,17 @@ export class Bot {
     const inSite = a.plant && c.hasBomb ? w.inBombsite(c.pos.x, c.pos.z) : null;
     if (a.plant && c.hasBomb && (this.stage >= 1 || inSite)) {
       if (inSite) {
+        // Chỗ đặt khuất (HIDDEN_PLANT): đã vào khu nhưng chưa tới chỗ khuất lối vào của Thủ → đi tiếp tới đó.
+        // Đặt luôn tại chỗ khi: sắp hết giờ, vừa chạm trán địch, hoặc không đi tới được chỗ đó.
+        const goal = a.goal;
+        const far = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z) > HIDDEN_PLANT.reachTol;
+        const rush = w.timeLeft < HIDDEN_PLANT.minTimeLeft || t - this.quietSince < HIDDEN_PLANT.contactPlant;
+        const stuck = this.pathGoal === goal && this.pathIdx >= this.path.length && t - this.lastRepath > 1;
+        if (far && !rush && !stuck && w.inBombsite(goal.x, goal.z) === inSite) {
+          this.state = 'move';
+          if (this.pathGoal !== goal) this.setPath(w, goal);
+          return;
+        }
         this.state = 'hold';
         // Yên ≥ 1 giây (đang hơn người thì 0,6 giây) mới đặt
         const quiet = this.brain.advantage >= 1 ? CARRIER.quietAhead : CARRIER.quiet;
@@ -1053,7 +1065,8 @@ export class Bot {
       // Lệch khỏi vùng đặt bom → đi thẳng vào tâm khu
       this.stage = 0;
       this.routeIdx = a.route.length;
-      a.goal = pick2(w.map.plantSpots[a.site === 'mid' ? 'A' : a.site]);
+      const ps: SiteId = a.site === 'mid' ? 'A' : a.site;
+      a.goal = pickHiddenPlant(w.map, ps) ?? pick2(w.map.plantSpots[ps]);
     }
 
     // Đi theo yểm trợ người chơi
@@ -1243,7 +1256,7 @@ export class Bot {
    * Đã bị cam kết, không được rút (§7.1): Công khi bom đã đặt hoặc sắp hết giờ phải vào;
    * Thủ khi bom sắp nổ hoặc mình là người duy nhất có thể gỡ.
    */
-  private committed(w: BotWorld): boolean {
+  protected committed(w: BotWorld): boolean {
     const side = this.brain.side;
     // Chỉ còn mình: không ai để lùi về, phải đánh — trừ phòng thủ khi bom chưa đặt (lùi về góc khác để sống)
     if (this.matesAlive(w) === 0 && !(side === 'defend' && w.bomb.state !== 'planted')) return true;
@@ -1334,7 +1347,7 @@ export class Bot {
    * Điểm giao tranh D1 khi định ló / đuổi / đi tìm địch ở `p` (`e`: địch cụ thể nếu biết là ai).
    * star = true: chỉ nhờ điểm ngôi sao mới đủ đánh → là một pha ngôi sao (chấm kết quả để cập nhật phong độ).
    */
-  private duelCheck(w: BotWorld, p: Vector3, e: Character | null): { verdict: DuelVerdict; star: boolean; score: number } {
+  protected duelCheck(w: BotWorld, p: Vector3, e: Character | null): { verdict: DuelVerdict; star: boolean; score: number } {
     const c = this.c, t = w.time;
     const dist = Math.hypot(p.x - c.pos.x, p.z - c.pos.z);
     let enemiesNear = 0;
@@ -1403,7 +1416,7 @@ export class Bot {
     return r;
   }
 
-  private matesAlive(w: BotWorld): number {
+  protected matesAlive(w: BotWorld): number {
     let n = 0;
     for (const ch of w.chars) if (ch !== this.c && ch.alive && ch.team === this.c.team) n++;
     return n;

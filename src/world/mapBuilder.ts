@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fixZFighting } from './zFight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
@@ -269,7 +270,10 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   scene.add(group);
   for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
   glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
+  removeGlbBoxes(glb, GLB_REMOVE[map.id] ?? []);
+  tuneGlbMetal(glb);
   group.add(glb);
+  fixGlbZFighting(glb);
   const ids = new Set(map.shapes.slice(0, map.glbShapes).map((_, i) => i));
   const plank = new THREE.MeshLambertMaterial({ map: plankTexture() });
   const crate = new THREE.MeshLambertMaterial({ map: crateTexture() });
@@ -700,10 +704,12 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
   applyLakeWater(glb, { names: ['hue-water'], deep: HUE_WATER.deep, hqOnly: true });
   fixHueDecals(glb);
   group.add(glb);
+  fixGlbZFighting(glb);
   // Dãy nhà phố trước tường bắc Đại Nội: nhà chỉnh màu cùng map; cửa hàng thêm sau gradeHue (ảnh biển quán tải
   // không đồng bộ, chỉnh màu lúc ảnh chưa tải sẽ chép ra ảnh đen)
   const [rowHouses, rowShops] = buildRowHouses(DAI_NOI_HOUSES, DAI_NOI_SHOPS);
   group.add(buildNgoMon(), rowHouses);
+  fixZFighting(rowHouses);
   // Chân tường Cổng gỗ dựng lại: màu đọc từ hình gốc trước khi chỉnh màu → chỉnh cùng lượt với cả map
   if (plinth) group.add(buildHueGatePlinth(plinth));
   gradeHue(group);
@@ -1045,6 +1051,107 @@ function attachHueFloating(glb: THREE.Object3D) {
   });
   }
   if (skipped) console.warn(`Huế: ${skipped} vật lơ lửng không khớp map_hue.glb — chạy lại node scripts/hue-float.mjs`);
+}
+
+/**
+ * Chống nhấp nháy mặt trùng nhau trong hình .glb (zFight.ts). Hình .glb được giữ lại khi đổi map → chỉ sửa lần
+ * đầu (lần sau mặt đã tách nhau, quét lại chỉ tốn thời gian). Vết dán bỏ qua: đã có polygonOffset riêng.
+ */
+function fixGlbZFighting(glb: THREE.Object3D) {
+  if (glb.userData.zFixed) return;
+  glb.userData.zFixed = true;
+  glb.updateWorldMatrix(true, true);
+  fixZFighting(glb, (m) => m.name === 'decals' || m.name.startsWith('col_'));
+}
+
+/**
+ * Vật liệu "metal" của map_ha_noi.glb / map_sai_gon.glb (trang sức bạc, khung treo tường, đồ đồng, xe, lan can):
+ * phần lớn ánh sáng của kim loại là phản chiếu, mà môi trường chung của cảnh chỉ 0,24 (LIGHTING) → đồ bạc sáng
+ * (màu đỉnh 0,66–0,76) trong bóng râm ra xám đen. Gắn môi trường riêng (applyMetalEnv) với cường độ envIntensity,
+ * bỏ lớp ảnh bề mặt kim loại (vân + che khuất làm tối thêm vật nhỏ) — người dùng 2026-12-09.
+ */
+export const GLB_METAL = { names: ['metal'], metalness: 0.5, roughness: 0.35, envIntensity: 0.6 };
+
+function isGlbMetal(mt: THREE.Material) { return GLB_METAL.names.includes(mt.name); }
+
+function tuneGlbMetal(glb: THREE.Object3D) {
+  glb.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
+      if (!isGlbMetal(mt) || mt.userData.metalTuned) continue;
+      mt.metalness = GLB_METAL.metalness;
+      mt.roughness = GLB_METAL.roughness;
+      mt.userData.metalTuned = true;
+    }
+  });
+}
+
+/**
+ * Gắn ảnh môi trường riêng cho kim loại của map: vật liệu có envMap riêng thì three dùng envMapIntensity của nó
+ * thay cho scene.environmentIntensity. Gọi lại khi ảnh môi trường được nướng lại (mất ngữ cảnh WebGL).
+ */
+export function applyMetalEnv(root: THREE.Object3D, env: THREE.Texture) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mt of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
+      if (!mt.userData.metalTuned || mt.envMap === env) continue;
+      mt.envMap = env;
+      mt.envMapIntensity = GLB_METAL.envIntensity;
+      mt.needsUpdate = true;
+    }
+  });
+}
+
+/**
+ * Vật trong hình .glb của Hà Nội / Sài Gòn bị xóa: cột không có hộp va chạm (người đi xuyên qua, đạn bay qua) —
+ * người dùng 2026-12-09. Mỗi hộp [minX, minY, minZ, maxX, maxY, maxZ]: tam giác nằm gọn trong hộp bị xóa.
+ * Tìm các cột như vậy: hình mảnh (≤ 0,8 m) cao ≥ 2,2 m đứng từ mặt đất mà không chạm hộp va chạm nào.
+ */
+export const GLB_REMOVE: Partial<Record<MapId, number[][]>> = {
+  ha_noi: [
+    // Cột biển "Phố Đường Tàu" cạnh dãy bàn trà đá (gần chỗ xuất phát Tấn công) + lồng chim treo trên tay đòn
+    [-27.0, -0.05, 45.85, -26.04, 2.7, 46.35],
+  ],
+  sai_gon: [
+    // Cột biển tên phố + lồng chim treo
+    [-39.0, -0.05, 49.75, -38.04, 2.7, 50.25],
+    // Hai cột cao 7 m đứng trơ hai bên đường
+    [41.98, -0.05, -18.12, 42.22, 7.05, -17.88],
+    [49.78, -0.05, -18.12, 50.02, 7.05, -17.88],
+  ],
+};
+
+/** Xóa (dồn về một điểm) mọi tam giác nằm gọn trong một trong các hộp. */
+function removeGlbBoxes(glb: THREE.Object3D, boxes: number[][]) {
+  if (!boxes.length) return;
+  const v = new THREE.Vector3();
+  glb.updateMatrixWorld(true);
+  glb.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !o.visible || m.name.startsWith('col_')) return;
+    const pos = m.geometry.getAttribute('position');
+    if (!pos) return;
+    const idx = m.geometry.index;
+    const inside = (i: number, b: number[]) => {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      return v.x >= b[0] && v.y >= b[1] && v.z >= b[2] && v.x <= b[3] && v.y <= b[4] && v.z <= b[5];
+    };
+    const n = (idx ? idx.count : pos.count) / 3;
+    let hit = false;
+    for (let t = 0; t < n; t++) {
+      const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      if (!boxes.some((bx) => inside(a, bx) && inside(b, bx) && inside(c, bx))) continue;
+      if (idx) { idx.setX(t * 3 + 1, a); idx.setX(t * 3 + 2, a); }
+      else { pos.setXYZ(b, pos.getX(a), pos.getY(a), pos.getZ(a)); pos.setXYZ(c, pos.getX(a), pos.getY(a), pos.getZ(a)); }
+      hit = true;
+    }
+    if (hit) {
+      if (idx) idx.needsUpdate = true; else pos.needsUpdate = true;
+      m.geometry.computeBoundingSphere();
+    }
+  });
 }
 
 function removeHueGlb(glb: THREE.Object3D) {

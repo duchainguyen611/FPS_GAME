@@ -231,10 +231,9 @@ export const SMOKE_SPRAY = {
 };
 
 /**
- * Tiền của đội (ai/tactics/buyPlan.ts) — eco để vòng sau full buy lật kèo.
+ * Tiền của đội (ai/tactics/buyPlan.ts) — bot không eco: đủ thì full buy, thiếu thì force.
  * - minReady: cần ít nhất chừng này người đủ súng tốt + giáp (tự mua hoặc được đồng đội drop) thì mới full buy.
- * - forceMin: tiền trung bình ≥ chừng này mới đáng force (SMG / súng trường rẻ + giáp); dưới thì eco.
- * - ecoSpend: eco vẫn tiêu tối đa chừng này mỗi người (súng lục rẻ / giáp) khi tính tiền vòng sau.
+ * - forceMin, ecoSpend: chỉ còn dùng để phân loại tình huống (khoá ghi nhật ký), không còn quyết định eco.
  * - learnRounds: số vòng đã ghi (đã phai) để kinh nghiệm force / eco được tin hơn luật.
  */
 export const ECO = {
@@ -293,6 +292,32 @@ export const CARRIER = {
   /** Đọ súng xa hơn tầm này (m) mà không có đồng đội trong escortRange thì người mang bom tránh mặt. */
   avoidRange: 20,
   escortRange: 12,
+};
+
+/**
+ * Chỗ đặt bom khuất (ai/tactics/hiddenPlant.ts): người mang bom đặt ở chỗ lối vào của phe Thủ không nhìn thấy.
+ * - step: lấy mẫu lối vào của Thủ mỗi chừng này mét; approachRange: chỉ xét điểm lối vào cách mép khu ≤ chừng này (m).
+ * - grid / margin: lưới ô ứng viên trong khu (m) và chừa mép khu (vùng đặt bom tính theo hình chữ nhật).
+ * - targetY: độ cao ngực người đang đặt bom (m) — điểm Thủ phải nhìn thấy để bắn.
+ * - maxFloorDiff: chỉ xét chỗ cùng tầng với tâm khu (lệch độ cao ≤ chừng này m).
+ * - depthCost: phạt mỗi giây phải chạy sâu thêm vào khu (so với chỗ gần lối Công nhất).
+ * - pickSlack / pickTop: chọn ngẫu nhiên trong tối đa pickTop chỗ có điểm không kém chỗ tốt nhất quá pickSlack.
+ * - reachTol: tới gần chỗ đã chọn chừng này (m) thì đặt; minTimeLeft: còn ít giờ hơn thì đặt ngay tại chỗ đang đứng.
+ * - contactPlant: vừa thấy địch trong chừng này giây mà đã đứng trong khu thì đặt luôn (không đi lòng vòng giữa đạn).
+ */
+export const HIDDEN_PLANT = {
+  step: 2,
+  approachRange: 22,
+  grid: 1,
+  margin: 0.6,
+  targetY: 1.1,
+  maxFloorDiff: 1.2,
+  depthCost: 0.5,
+  pickSlack: 0.5,
+  pickTop: 3,
+  reachTol: 1.2,
+  minTimeLeft: 20,
+  contactPlant: 2,
 };
 
 /** Kho điểm ném (§8.2, §10.4). */
