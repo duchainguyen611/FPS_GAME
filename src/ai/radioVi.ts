@@ -32,6 +32,8 @@ const play = (name: string) => {
 
 const EXACT: Record<string, string> = {
   'Got the last one!': 'Hạ địch cuối cùng rồi!',
+  "I'm taking this fight, trade me!": 'Để tao peek, trade tao!',
+  'Leave it to me, I got this!': 'Để tao clutch!',
   'Full buy: rifles, armor, nades!': 'Full buy: súng trường, giáp, nade!',
   'Too many losses, force buy!': 'Thua nhiều quá, force buy!',
   'Eco round, play your saved guns.': 'Eco, ai còn súng thì dùng.',

@@ -8,7 +8,8 @@ import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { lineOfSight } from '../world/collision';
 import { ROLE_NAME, type Bot, type Role } from './bot';
-import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT } from './config';
+import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
+import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
 import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
@@ -176,6 +177,25 @@ export class TeamBrain {
   /** Các bot của đội (cập nhật mỗi vòng / mỗi nhịp). */
   private bots: Bot[] = [];
   botOf(c: Character): Bot | undefined { return this.bots.find((b) => b.c === c); }
+
+  /** Vòng quyết định (cuối hiệp, match point của một trong hai đội, hiệp phụ) — cửa sổ ngôi sao Q-WIN-03, L6. */
+  keyRound = false;
+  /** Đội đang eco vòng này (cửa sổ ngôi sao Q-WIN-01). */
+  get ecoRound() { return this.buyMode === 'eco'; }
+  /** Theo dõi trong vòng để chấm phong độ (Q6): số người đã ngã (cả hai bên, theo đội này thấy), người chết đầu tiên. */
+  private roundKillsSeen = 0;
+  private firstDeath: { id: number; time: number; traded: boolean } | null = null;
+  private openingKiller: number | null = null;
+
+  /** Chia mức ngôi sao (Q1) cho các bot chưa có: cả đội lần đầu (1–2 ngôi sao), bot vào thay người chơi giữa trận thì mức thường. */
+  private ensureStars(bots: Bot[]) {
+    const fresh = bots.filter((b) => !b.star);
+    if (!fresh.length) return;
+    if (fresh.length === bots.length) {
+      const st = assignStars(bots.map((b) => b.traits.aim * 0.6 + b.traits.aggression * 0.4), bots.map((b) => b.role));
+      bots.forEach((b, i) => { b.star = st[i]; });
+    } else for (const b of fresh) b.star = normalStar(b.role);
+  }
 
   /**
    * decisions: bộ học từng quyết định (dùng chung hai đội); opponents: hồ sơ từng đối thủ (dùng chung hai đội,
@@ -360,7 +380,8 @@ export class TeamBrain {
     if (side === 'attack' && bots.length >= 4 && (lurk ?? Math.random() < 0.45)) {
       const l = take((b) => b.traits.patience * 0.6 + (1 - b.traits.aggression) * 0.4); if (l) l.role = 'lurker';
     }
-    for (const b of bots) b.c.roleName = ROLE_NAME[b.role];
+    this.ensureStars(bots);
+    for (const b of bots) b.c.roleName = ROLE_NAME[b.role] + (b.star && b.star.rating >= STAR.starMin ? ' ★' : '');
   }
 
   newRound(side: Side, bots: Bot[], player: Character | null) {
@@ -389,6 +410,9 @@ export class TeamBrain {
       this.say(b.c, `Careful, ${warn.name} likes to sit ${place}!`);
     }
     this.assignments.clear();
+    this.roundKillsSeen = 0;
+    this.firstDeath = null;
+    this.openingKiller = null;
     this.followDecided = false;
     this.rotatedTo = null;
     this.rushed = false;
@@ -688,6 +712,8 @@ export class TeamBrain {
   buyRound(bots: Bot[], match: Match, buy: (c: Character, id: BuyId, payer?: Character) => boolean) {
     const side = this.side;
     const members = bots.map((b) => b.c);
+    const foe: Team = this.team === 'blue' ? 'orange' : 'blue';
+    this.keyRound = match.round === RULES.halfRounds || match.isMatchPoint(foe) || match.isMatchPoint(this.team) || match.overtime;
     if (!members.length) return;
     const rifle: BuyId = side === 'attack' ? 'ak47' : 'm4a4';
     const riflePrice = WEAPONS[rifle as 'ak47'].price;
@@ -761,7 +787,9 @@ export class TeamBrain {
 
     if (mode === 'full') {
       // Bot có tay ngắm tốt nhất được ưu tiên cầm súng bắn tỉa
-      const sniper = [...bots].sort((a, b) => b.traits.aim - a.traits.aim)[0]?.c;
+      // Ngôi sao kiểu AWP được ưu tiên cầm AWP (Q-TEAM-01)
+      const awpStar = bots.find((b) => b.star?.archetype === 'awp' && b.star.rating >= STAR.starMin);
+      const sniper = (awpStar ?? [...bots].sort((a, b) => b.traits.aim - a.traits.aim)[0])?.c;
       // 1. Tự mua súng chính (người giữ súng từ vòng trước thì bỏ qua), luôn chừa tiền giáp
       for (const c of members) {
         if (hasGood(c)) continue;
@@ -771,8 +799,9 @@ export class TeamBrain {
         else if (c.money >= riflePrice + 650 + keep && r > 0.97) buy(c, 'm249');
         else if (c.money >= riflePrice + keep) choose(c, rifles, keep);
       }
-      // 2. Đồng đội giàu mua súng trường giúp người còn thiếu (sau khi đã lo đủ cho mình)
-      for (const c of members) {
+      // 2. Đồng đội giàu mua súng trường giúp người còn thiếu (sau khi đã lo đủ cho mình) — ngôi sao được drop trước (Q-TEAM-01)
+      const starOf = (c: Character) => botOf(c).star?.rating ?? 0;
+      for (const c of [...members].sort((x, y) => starOf(y) - starOf(x))) {
         if (hasGood(c)) continue;
         const payer = members
           .filter((m) => m !== c && hasGood(m) && m.money >= riflePrice + armorNeed(m) + 300)
@@ -1494,6 +1523,8 @@ export class TeamBrain {
   /** Đồng đội vừa ngã: 1–2 người gần nhất lao tới đổi mạng. */
   onDeath(w: BotWorld, bots: Bot[], victim: Character, killer: Character | null, killerGuess?: Vector3) {
     this.decisions.death(victim.id, w.time);
+    this.botOf(victim)?.starResult(false);
+    if (this.roundKillsSeen++ === 0) this.firstDeath = { id: victim.id, time: w.time, traded: false };
     if (!killer || killer.team === this.team) return;
     // Hồ sơ đối thủ: chỗ người này đứng khi bắn hạ (theo phe họ đang chơi)
     this.opponents.noteKill(killer, this.enemySide, { x: killer.pos.x, z: killer.pos.z });
@@ -1636,10 +1667,35 @@ export class TeamBrain {
   /** Đồng đội vừa hạ một địch: Thủ ghi điểm cho chỗ đứng đó. */
   onKill(killer: Character, w?: BotWorld) {
     if (w) this.decisions.kill(killer.id, w.time);
+    if (killer.team === this.team) {
+      this.botOf(killer)?.starResult(true);
+      if (this.roundKillsSeen === 0) this.openingKiller = killer.id;
+      // Đổi mạng cho người chết đầu tiên trong STAR.tradeWindow giây
+      const fd = this.firstDeath;
+      if (w && fd && !fd.traded && w.time - fd.time <= STAR.tradeWindow) fd.traded = true;
+      this.roundKillsSeen++;
+    }
     if (w && !killer.human && killer.team === this.team) this.killCall(w, killer);
     if (this.side !== 'defend' || this.planted) return;
     const a = this.assignments.get(killer.id);
     if (a?.holdKey && Math.hypot(killer.pos.x - a.goal.x, killer.pos.z - a.goal.z) < 6) this.learner.holdKill(a.holdKey);
+  }
+
+  /** Cuối vòng: cập nhật phong độ từng bot (Q6). */
+  private updateStarForm(won: boolean) {
+    for (const b of this.bots) {
+      if (!b.star) continue;
+      const fd = this.firstDeath;
+      b.star = updateForm(b.star, {
+        openingKill: this.openingKiller === b.c.id,
+        kills: b.c.roundKills,
+        clutchWon: won && b.c.alive && b.wasClutch,
+        diedFirstUntraded: !!fd && fd.id === b.c.id && !fd.traded,
+        damage: b.c.damageDealt - b.dmgAtStart,
+        starWins: b.starWins,
+        starFails: b.starFails,
+      });
+    }
   }
 
   /**
@@ -1647,6 +1703,7 @@ export class TeamBrain {
    * (và Công đặt được bom). Vòng tiết kiệm / mua liều ít ý nghĩa hơn nên học nhẹ tay.
    */
   roundResult(won: boolean, info: { enemyDead: number; enemyTotal: number; planted: boolean; allyDead?: number; defused?: boolean; reason?: string } = { enemyDead: 0, enemyTotal: 1, planted: false }) {
+    this.updateStarForm(won);
     const objective = this.side === 'attack' ? info.planted : !!info.defused;
     const reward = roundReward(won, info.enemyDead, info.allyDead ?? 0, objective);
     const weight = { full: 1, pistol: 0.8, force: 0.7, eco: 0.35 }[this.buyMode];

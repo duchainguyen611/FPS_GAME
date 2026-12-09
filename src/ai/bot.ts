@@ -5,7 +5,7 @@ import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
 import type { P } from '../world/mapData';
-import { CARRIER, COURAGE, DECISION_LEARN, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, SURVIVAL, VISION } from './config';
+import { CARRIER, COURAGE, DECISION_LEARN, DUEL, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, VISION } from './config';
 import type { DecisionCtx, DecisionKind } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -16,7 +16,9 @@ import { hear } from './perception/hearing';
 import { seeEnemy, type SightResult } from './perception/vision';
 import { AngleChecker } from './tactics/angleCheck';
 import { bombSafeRadius, defuseNeed, shouldEscape } from './tactics/bombEscape';
-import { fallbackReason, localForceRatio, type ForceUnit } from './tactics/forceRatio';
+import { duelScore, duelVerdict, gunEdge, type DuelInput, type DuelVerdict } from './tactics/duelScore';
+import { estimateWinProb, fallbackReason, localForceRatio, type ForceUnit } from './tactics/forceRatio';
+import { notePlay, starBonus, type StarCtx, type StarProfile } from './star';
 import { nadeSafe, type Mate } from './tactics/nadeSafety';
 import type { Assignment, TeamBrain } from './teamBrain';
 import { DIFFICULTY, type BotWorld, type Difficulty, type DiffParams } from './types';
@@ -124,6 +126,17 @@ export class Bot {
   private sneak = false;
 
   role: Role = 'flex';
+  /** Kỹ năng ngôi sao (Phần Q) — TeamBrain chia khi bot vào trận. */
+  star: StarProfile | null = null;
+  /** Pha ngôi sao đang chờ kết quả tới lúc này (0: không có). */
+  private starPlayUntil = 0;
+  /** Trong vòng: số pha ngôi sao thành công / thất bại, sát thương lúc đầu vòng, đã từng phải clutch chưa. */
+  starWins = 0;
+  starFails = 0;
+  dmgAtStart = 0;
+  wasClutch = false;
+  /** Nghe tiếng nạp đạn của địch (id, lúc) — điểm yếu hợp lệ cho D1. */
+  private heardReload = new Map<number, number>();
   /** Đã tới điểm tập kết, chờ cả đội ập vào. */
   atStaging = false;
   private goJitter = 0;
@@ -249,6 +262,12 @@ export class Bot {
     this.retreatR = Infinity;
     this.aimOnAt = -10;
     this.tradeAt = -10;
+    this.starPlayUntil = 0;
+    this.starWins = 0;
+    this.starFails = 0;
+    this.dmgAtStart = this.c.damageDealt;
+    this.wasClutch = false;
+    this.heardReload.clear();
   }
 
   // ───────────────────────── Lựu đạn ─────────────────────────
@@ -486,6 +505,8 @@ export class Bot {
   }
   /** Lúc lao lên đổi mạng: vài giây sau đó chạy, không đi bộ. */
   private tradeAt = -10;
+  /** Địch vừa mất dấu (để D1 biết mình đã bắn nó bao nhiêu). */
+  private lostTargetId = -1;
 
   onNewAssignment() {
     this.stage = 0;
@@ -538,6 +559,8 @@ export class Bot {
     const c = this.c;
     const t = w.time;
     const dtThink = Math.min(0.25, Math.max(0, t - this.lastThinkT));
+    // Đã từng phải 1 chọi nhiều (để chấm "thắng clutch" cuối vòng, Q6)
+    if (!this.wasClutch && this.brain.advantage < 0 && this.matesAlive(w) === 0) this.wasClutch = true;
     this.lastThinkT = t;
 
     // 1. Nhìn: phát hiện tích luỹ dần (awareness 0 → 1), chỉ khi đủ 1 mới coi là thấy địch
@@ -597,18 +620,25 @@ export class Bot {
       }
       else if (t - this.targetSeenAt > 0.6) {
         // Mất dấu → đi tìm (liều thì đuổi, thận trọng thì canh; máu thấp thì nấp chờ)
+        this.lostTargetId = this.target.id;
         this.target = null;
         // Chỉ còn mình: không còn ai để chờ, đi tìm địch mà bắn (kể cả máu thấp)
         const clutch = this.matesAlive(w) === 0;
+        // Điểm giao tranh D1 (+ điểm ngôi sao nếu cửa sổ mở): ló lại / đuổi theo địch vừa khuất
+        const lost = w.chars.find((e) => e.id === this.lostTargetId) ?? null;
+        const duel = this.duelCheck(w, this.lastSeenPos, lost);
         const lowHp = c.health < RETREAT.lowHp && this.traits.aggression < 0.85 && !clutch;
         // Phòng thủ vừa lộ vị trí: phần lớn sẽ đổi chỗ thay vì đứng nguyên góc cũ
-        if (this.brain.side === 'defend' && this.traits.patience < 0.8) { this.exposed = true; this.repositionAt = Math.min(this.repositionAt, t + rand(1.2, 2.8)); }
+        if (this.brain.side === 'defend' && (this.traits.patience < 0.8 || c.weapon.def.kind === 'sniper')) { this.exposed = true; this.repositionAt = Math.min(this.repositionAt, t + rand(1.2, 2.8)); }
         // Bị đông hơn (phòng thủ, bom chưa đặt): không đuổi — canh tại chỗ rồi đổi góc
         const surv = this.survival(w);
-        let push = !surv && !lowHp && !this.fallingBack(t) && (!this.isCarrier || clutch) && (clutch || this.traits.aggression > 0.35 || this.brain.side === 'attack');
+        const hardNo = surv || lowHp || this.fallingBack(t) || (this.isCarrier && !clutch);
+        let push = !hardNo && (duel.verdict === 'fight' || (duel.verdict === 'maybe' && (clutch || this.traits.aggression > 0.35 || this.brain.side === 'attack')));
         // Học: đuổi hay canh trong tình huống này lần trước ra sao (chỉ còn mình / máu thấp / mang bom thì theo luật)
-        if (!surv && !clutch && !lowHp && !this.fallingBack(t) && !this.isCarrier && this.brain.decisions.canAsk(c.id, 'chase', t)) push = this.learnChoice(w, 'chase', push, 'push', 'hold');
+        // Học chỉ quyết ca D1 lưng chừng; D1 rõ ràng (đánh / tránh) thì theo D1
+        if (duel.verdict === 'maybe' && !hardNo && !clutch && this.brain.decisions.canAsk(c.id, 'chase', t)) push = this.learnChoice(w, 'chase', push, 'push', 'hold');
         if (push) {
+          if (duel.star) this.beginStarPlay(w);
           this.state = 'search';
           this.setPath(w, { x: this.lastSeenPos.x, z: this.lastSeenPos.z, y: this.lastSeenPos.y });
           // Chớp trước khi ló vào góc địch vừa khuất
@@ -631,6 +661,7 @@ export class Bot {
       const h = hear(w.boxes, _eye, s.pos, s.radius);
       if (!h) continue;
       if (s.kind === 'defuse') this.heardDefuseAt = t;
+      if (s.kind === 'reload') this.heardReload.set(s.sourceId, t);
       if (this.state === 'engage') continue;
       const guess = new Vector3(h.pos.x, s.pos.y, h.pos.z);
       const dist = h.dist;
@@ -640,7 +671,7 @@ export class Bot {
       if (enemy) this.brain.report(enemy, guess, t, 'heard');
       // Liều lĩnh + gần → chủ động đi tìm
       if (s.kind === 'shot' && dist < 28 && this.state !== 'search' && !this.fallingBack(t) && !this.isCarrier && !this.survival(w)
-        && this.brain.decisions.canAsk(c.id, 'investigate', t) && this.learnChoice(w, 'investigate', this.traits.aggression > 0.55, 'go', 'stay')) {
+        && this.brain.decisions.canAsk(c.id, 'investigate', t) && this.investigate(w, guess, enemy ?? null)) {
         this.state = 'search';
         this.lastSeenPos.copy(guess);
         this.setPath(w, { x: guess.x, z: guess.z, y: guess.y });
@@ -708,9 +739,14 @@ export class Bot {
       }
     } else if (!isGun && c.current !== 'knife') {
       w.switchWeapon(c, c.bestSlot());
+    } else if (wpn.def.kind === 'sniper' && this.state === 'engage' && this.target && this.target.pos.distanceTo(c.pos) < DUEL.awpSwapDist && (c.slots.secondary?.mag ?? 0) > 0) {
+      // AWP bị áp sát: đổi súng lục thay vì cố quick-scope (K-AWP-04)
+      w.switchWeapon(c, 'secondary');
     }
     const prim = c.slots.primary;
-    if (!c.action && this.state !== 'engage' && c.current !== 'primary' && prim && (prim.mag > 0 || prim.reserve > 0) && !c.isReloading(t)) {
+    // Còn chiến với địch sát bên khi cầm AWP thì giữ súng lục
+    const awpClose = prim?.def.kind === 'sniper' && c.current === 'secondary' && t - this.targetSeenAt < 2 && this.lastSeenPos.distanceTo(c.pos) < DUEL.awpSwapDist * 1.5;
+    if (!c.action && this.state !== 'engage' && !awpClose && c.current !== 'primary' && prim && (prim.mag > 0 || prim.reserve > 0) && !c.isReloading(t)) {
       w.switchWeapon(c, 'primary');
     } else if (!c.action && this.state !== 'engage' && c.current === 'knife' && c.slots.secondary && (c.slots.secondary.mag > 0 || c.slots.secondary.reserve > 0)) {
       w.switchWeapon(c, 'secondary');
@@ -1088,7 +1124,11 @@ export class Bot {
       // (hoặc đang hơn người thì chủ động dồn lên)
       if (a.kind === 'hold' && !this.survival(w) && ((this.traits.aggression > 0.8 && w.roundElapsed > 60) || (this.brain.advantage >= 2 && this.traits.aggression > 0.4 && w.roundElapsed > 30))) {
         const m = this.brain.freshest(c.pos, t, 8, 40);
-        if (m) { this.state = 'search'; this.lastSeenPos.copy(m); this.setPath(w, { x: m.x, z: m.z, y: m.y }); }
+        const duel = m ? this.duelCheck(w, m, null) : null;
+        if (m && duel!.verdict !== 'avoid') {
+          if (duel!.star) this.beginStarPlay(w);
+          this.state = 'search'; this.lastSeenPos.copy(m); this.setPath(w, { x: m.x, z: m.z, y: m.y });
+        }
       }
     } else {
       // Đi săn: tới vị trí địch đã biết, nếu không thì đi về các điểm giữ của địch
@@ -1255,6 +1295,106 @@ export class Bot {
     this.sprayHard = defusing;
     this.sprayUntil = t + 0.6;
     return true;
+  }
+
+  // ───────────────────────── Điểm giao tranh D1 & ngôi sao (Phần Q) ─────────────────────────
+
+  /** Nghe tiếng súng gần: đi tìm hay giữ chỗ — D1 quyết rõ ràng, ca lưng chừng để luật + bộ học. */
+  private investigate(w: BotWorld, at: Vector3, enemy: Character | null): boolean {
+    const duel = this.duelCheck(w, at, enemy);
+    if (duel.verdict === 'avoid') return false;
+    const go = duel.verdict === 'fight' || this.learnChoice(w, 'investigate', this.traits.aggression > 0.55, 'go', 'stay');
+    if (go && duel.star) this.beginStarPlay(w);
+    return go;
+  }
+
+  /** Tình huống để xét cửa sổ ngôi sao (Q3, Q7). Chỉ dùng thông tin hợp lệ (số người sống, thời gian, bom ai cũng thấy). */
+  private starCtx(w: BotWorld, enemyWeak: boolean): StarCtx {
+    const c = this.c, side = this.brain.side;
+    const my = this.matesAlive(w) + 1, enemy = Math.max(0, my - this.brain.advantage);
+    const planted = w.bomb.state === 'planted';
+    const winProb = estimateWinProb({ side, my, enemy, timeLeft: w.timeLeft, planted, bombTimeLeft: w.bombTimeLeft, defuseNeed: c.kit ? 5 : 10 });
+    return {
+      ecoPistol: this.brain.ecoRound && !c.slots.primary,
+      lastAlive: my === 1,
+      keyRound: this.brain.keyRound,
+      winProb,
+      enemyWeak,
+      openingRole: this.role === 'sniper' || this.role === 'entry',
+      roundElapsed: w.roundElapsed,
+      carrier: this.isCarrier,
+      advantage: this.brain.advantage,
+      gunPrice: c.slots.primary?.def.price ?? 0,
+      // Thủ không còn kịp gỡ (B1, J6): không pha ngôi sao nào cứu được
+      timeForbids: side === 'defend' && planted && w.bombTimeLeft < (c.kit ? 5 : 10),
+    };
+  }
+
+  /**
+   * Điểm giao tranh D1 khi định ló / đuổi / đi tìm địch ở `p` (`e`: địch cụ thể nếu biết là ai).
+   * star = true: chỉ nhờ điểm ngôi sao mới đủ đánh → là một pha ngôi sao (chấm kết quả để cập nhật phong độ).
+   */
+  private duelCheck(w: BotWorld, p: Vector3, e: Character | null): { verdict: DuelVerdict; star: boolean; score: number } {
+    const c = this.c, t = w.time;
+    const dist = Math.hypot(p.x - c.pos.x, p.z - c.pos.z);
+    let enemiesNear = 0;
+    for (const [, m] of this.brain.memory.live(t, 0.25)) if (Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < DUEL.areaRadius) enemiesNear++;
+    enemiesNear = Math.max(1, enemiesNear);
+    let alliesNear = 1, tradeable = false;
+    for (const m of w.chars) {
+      if (m === c || !m.alive || m.team !== c.team) continue;
+      const d = m.pos.distanceTo(c.pos);
+      if (d < DUEL.areaRadius) alliesNear++;
+      if (d < DUEL.tradeDist) tradeable = true;
+    }
+    // Điểm yếu địch: chỉ khi vừa thấy (≤ 1 giây) hoặc nghe được (tiếng nạp đạn, tiếng gỡ bom)
+    const seenRecently = !!e && t - this.targetSeenAt < 1;
+    const enemyWeak = (!!e && seenRecently && (e.isReloading(t) || e.isBlind(t) || !!e.action))
+      || (!!e && t - (this.heardReload.get(e.id) ?? -10) < 2)
+      || t - this.heardDefuseAt < 1.5;
+    const flash = this.jobs.some((j) => j.type === 'luuChop')
+      || w.flashesInAir().some((f) => f.owner.team === c.team && f.pos.distanceTo(p) < 12);
+    const myKind = c.weapon.def.kind;
+    const theirKind = e && seenRecently ? e.weapon.def.kind : myKind;
+    const look = Math.abs(wrapAngle(yawTo(p.x - c.pos.x, p.z - c.pos.z) - c.yaw));
+    const inp: DuelInput = {
+      flash,
+      tradeable,
+      preaimed: look < 10 * DEG,
+      enemyWeak,
+      // Máu địch: chỉ biết qua sát thương chính mình đã gây (C-FAIR-02)
+      enemyLowHp: !!e && (e.damageThisRound.get(c.id) ?? 0) >= 50,
+      hp: c.health,
+      gunEdge: gunEdge(myKind, theirKind, dist),
+      angles: enemiesNear,
+      extraEnemies: enemiesNear - alliesNear,
+      peeker: true,
+      carrier: this.isCarrier,
+      awpNoExit: myKind === 'sniper' && dist < DUEL.awpSwapDist * 1.5,
+      mustFight: this.committed(w),
+    };
+    const base = duelScore(inp);
+    const bonus = this.star ? starBonus(this.star, this.starCtx(w, enemyWeak)) : 0;
+    const score = base + bonus;
+    const verdict = duelVerdict(score);
+    return { verdict, score, star: bonus > 0 && verdict === 'fight' && duelVerdict(base) !== 'fight' };
+  }
+
+  /** Bắt đầu một pha ngôi sao: gọi pha trước khi làm (Q9), chấm kết quả trong STAR.playWindow giây. */
+  private beginStarPlay(w: BotWorld) {
+    if (w.time < this.starPlayUntil) return;
+    this.starPlayUntil = w.time + STAR.playWindow;
+    const alone = this.matesAlive(w) === 0;
+    this.brain.say(this.c, alone ? 'Leave it to me, I got this!' : "I'm taking this fight, trade me!");
+    if (DEBUG_DECISIONS.on) console.debug(`[bot ${this.c.name}] pha ngôi sao (${this.star?.archetype}, rating ${this.star?.rating.toFixed(2)}, form ${this.star?.form.toFixed(2)})`);
+  }
+
+  /** TeamBrain báo: bot vừa hạ được địch (true) / vừa bị hạ (false) — chấm pha ngôi sao đang chờ. */
+  starResult(success: boolean) {
+    if (!this.star || this.starPlayUntil <= 0 || this.lastThinkT > this.starPlayUntil) return;
+    this.starPlayUntil = 0;
+    if (success) this.starWins++; else this.starFails++;
+    this.star = notePlay(this.star, success);
   }
 
   private learnChoice(w: BotWorld, d: DecisionKind, ruleYes: boolean, yes: string, no: string): boolean {

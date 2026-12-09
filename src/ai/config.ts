@@ -342,3 +342,69 @@ export const PLAYER_CALL = {
   memory: 8,
 };
 
+
+/**
+ * Điểm giao tranh (cẩm nang D1): cộng điểm trước khi peek / đuổi / đi tìm địch.
+ * Đấu khi tổng ≥ fight, cân nhắc ở khoảng (avoid, fight), tránh khi ≤ avoid (trừ khi bị buộc phải đánh).
+ */
+export const DUEL = {
+  fight: 2,
+  avoid: -1,
+  w: {
+    flash: 2,          // có chớp hỗ trợ (tự ném / đồng đội vừa ném vào đó)
+    trade: 2,          // đồng đội đủ gần để đổi mạng
+    preaim: 1,         // tâm đã đặt sẵn vào chỗ địch có thể đứng
+    enemyWeak: 3,      // địch đang nạp đạn / bị lóa / đang đặt-gỡ bom (mình thấy / nghe được)
+    enemyLowHp: 2,     // địch dưới 50 máu (mình đã bắn trúng)
+    selfLowHp: -2,     // mình dưới 50 máu
+    gunBetter: 1,
+    gunWorse: -2,
+    multiAngle: -3,    // bị nhìn từ ≥ 2 hướng
+    perExtraEnemy: -1, // mỗi địch dư trong khu vực
+    peeker: 1,         // mình là người ló ra
+    carrier: -2,       // đang mang bom
+    awpNoExit: -2,     // cầm AWP mà địch đã áp sát
+    mustFight: 3,      // không đánh thì mất khu / mất bom / hết giờ
+  },
+  /** Đồng đội trong bán kính này (m) coi là đổi mạng được (≈ 2 giây chạy). */
+  tradeDist: 10,
+  /** Đếm địch / đồng đội trong bán kính này (m). */
+  areaRadius: 22,
+  /** Dưới khoảng này (m) coi là tầm gần, trên farRange là tầm xa. */
+  closeRange: 10,
+  farRange: 25,
+  /** Cầm AWP mà địch gần hơn khoảng này (m): đổi súng lục (K-AWP-04). */
+  awpSwapDist: 6,
+};
+
+/**
+ * Kỹ năng ngôi sao (cẩm nang Phần Q). Mỗi đội có 1–2 ngôi sao (rating ≥ starMin), còn lại rating thấp.
+ * Điểm ngôi sao = round(rating × 2 + form), kẹp [0, 3], chỉ cộng vào D1 khi đang trong cửa sổ ngôi sao.
+ */
+export const STAR = {
+  starMin: 0.7,
+  /** Số ngôi sao mỗi đội [ít nhất, nhiều nhất]. */
+  perTeam: [1, 2] as [number, number],
+  starRating: [0.7, 0.95] as [number, number],
+  normalRating: [0.2, 0.5] as [number, number],
+  maxPoints: 3,
+  /** Cửa sổ Q-WIN-05: xác suất thắng vòng dưới mức này. */
+  desperateP: 0.35,
+  /** Cửa sổ Q-WIN-04: phong độ từ mức này. */
+  hotForm: 0.5,
+  /** Cửa sổ Q-WIN-07: đầu vòng (giây đã chơi). */
+  openingTime: 25,
+  /** Q-LIM-02: hơn từ chừng này người thì thôi làm pha ngôi sao. */
+  limAdvantage: 2,
+  /** Q-LIM-05: súng từ giá này là "súng đắt". */
+  expensiveGun: 4000,
+  /** Pha ngôi sao được chấm trong bấy nhiêu giây (hạ được = thành công, bị hạ = thất bại). */
+  playWindow: 4,
+  /** Q6: thay đổi phong độ. */
+  form: { openingKill: 0.15, extraKill: 0.1, clutchWin: 0.3, starWin: 0.1, firstDeathUntraded: -0.15, starFail: -0.2, noDamage: -0.05, regress: 0.1 },
+  /** Đổi mạng cho người chết đầu tiên trong bấy nhiêu giây thì không tính "chết không ai đổi". */
+  tradeWindow: 3,
+  /** Q-FORM-01: thất bại liên tiếp bấy nhiêu lần thì khoá cửa sổ ngôi sao bấy nhiêu vòng. */
+  brakeFails: 2,
+  brakeRounds: 2,
+};
