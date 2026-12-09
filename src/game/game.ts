@@ -31,7 +31,7 @@ import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
-import { hasCharacterModels } from './assets';
+import { hasCharacterModels, mapReady } from './assets';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
 import { placeVi, radioVi } from '../ai/radioVi';
@@ -152,6 +152,15 @@ const _eye = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _occ = new THREE.Vector3();
+/** Hình đã dựng của một bản đồ (nhóm gốc, bầu trời, hoạt ảnh), giữ lại để đổi bản đồ ở menu khỏi dựng lại. */
+interface MapScene {
+  root: THREE.Object3D;
+  sky: THREE.Object3D | null;
+  skyMat: THREE.ShaderMaterial | null;
+  mixer: THREE.AnimationMixer | null;
+  /** Đã gỡ chi tiết bề mặt (card không biên dịch được shader chi tiết). */
+  noDetail: boolean;
+}
 /** Tiền phạt khi hạ đồng đội. */
 const TEAMKILL_PENALTY = 300;
 const _w = new THREE.Vector3();
@@ -410,32 +419,94 @@ export class Game implements BotWorld {
     requestAnimationFrame((t) => this.frame(t));
   }
 
-  /** Dựng hình bản đồ hiện tại: khối nhà, bầu trời có mây, chi tiết bề mặt. */
-  private buildMapScene() {
-    const root = buildMapMeshes(this.map, this.scene);
-    this.sky = root.getObjectByName('sky') ?? null;
-    this.skyMat = null;
+  /**
+   * Hình đã dựng của từng bản đồ (chỉ khi dựng từ .glb). Đổi qua lại ở menu thì gắn lại hình cũ, không dựng
+   * lại (~1 giây chặn luồng chính) và không để hình bản đồ cũ nằm mãi trong bộ nhớ card đồ họa.
+   */
+  private mapScenes = new Map<MapId, MapScene>();
+
+  /** Dựng hình một bản đồ (chưa gắn vào cảnh): khối nhà, bầu trời có mây, chi tiết bề mặt. */
+  private buildMapRoot(map: MapData): MapScene {
+    const root = buildMapMeshes(map, this.scene);
+    this.scene.remove(root);
+    const sky = root.getObjectByName('sky') ?? null;
+    let skyMat: THREE.ShaderMaterial | null = null;
     // Đồ họa: vết bẩn / nhám theo nhiễu cho mọi khối tĩnh, bầu trời có mây và quầng nắng
     if (this.detailRemoved) removeSurfaceDetail(root); else detailStatic(root);
-    // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao (userData.lq: bản thay thế cho Thấp / Trung bình)
-    const hq = this.surfaceOn();
-    root.traverse((o) => { if (o.userData.hq) o.visible = hq; else if (o.userData.lq) o.visible = !hq; });
-    if (this.sky) {
-      const meshes = this.sky.children as THREE.Mesh[];
+    if (sky) {
+      const meshes = sky.children as THREE.Mesh[];
       const sunDisc = meshes[1];
-      this.skyMat = skyMaterial(sunDisc ? sunDisc.position.clone() : new THREE.Vector3(-190, 150, 133));
-      meshes[0].material = this.skyMat;
+      skyMat = skyMaterial(sunDisc ? sunDisc.position.clone() : new THREE.Vector3(-190, 150, 133));
+      meshes[0].material = skyMat;
       if (sunDisc) sunDisc.visible = false;
     }
-    this.water.attach(root);
     // Hoạt ảnh có sẵn trong file bản đồ (Huế: cá koi, đèn lồng…)
-    this.mapMixer = null;
-    root.traverse((o) => { if (o.userData.mixer) this.mapMixer = o.userData.mixer as THREE.AnimationMixer; });
-    // Bù sáng chỗ có mái che rộng (chợ khu B Sài Gòn), chỉ có hiệu lực ở Cao / Cực cao
-    setLocalFill(marketFill(this.map.id));
+    let mixer: THREE.AnimationMixer | null = null;
+    root.traverse((o) => { if (o.userData.mixer) mixer = o.userData.mixer as THREE.AnimationMixer; });
     // Kim loại của map (đồ bạc, đồng, khung) phản chiếu môi trường riêng đủ mạnh, không thì ra xám đen trong bóng râm
     applyMetalEnv(root, viewModelEnvironment(this.renderer));
-    return root;
+    return { root, sky, skyMat, mixer, noDetail: this.detailRemoved };
+  }
+
+  /** Hình của bản đồ `map`: lấy hình đã dựng nếu có, không thì dựng (và giữ lại nếu đã có .glb). */
+  private mapSceneOf(map: MapData): MapScene {
+    let s = this.mapScenes.get(map.id);
+    if (!s) {
+      s = this.buildMapRoot(map);
+      if (mapReady(map.id)) this.mapScenes.set(map.id, s);
+    }
+    return s;
+  }
+
+  /** Gắn hình bản đồ vào cảnh và áp mức đồ họa hiện tại (có thể đã đổi từ lúc dựng). */
+  private attachMapScene(s: MapScene) {
+    this.scene.add(s.root);
+    this.sky = s.sky;
+    this.skyMat = s.skyMat;
+    this.mapMixer = s.mixer;
+    // Card không biên dịch được shader chi tiết sau lúc hình này được dựng → gỡ luôn ở hình này
+    if (this.detailRemoved && !s.noDetail) { removeSurfaceDetail(s.root); s.noDetail = true; }
+    // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao (userData.lq: bản thay thế cho Thấp / Trung bình)
+    const hq = this.surfaceOn();
+    s.root.traverse((o) => { if (o.userData.hq) o.visible = hq; else if (o.userData.lq) o.visible = !hq; });
+    this.water.attach(s.root);
+    // Bù sáng chỗ có mái che rộng (chợ khu B Sài Gòn), chỉ có hiệu lực ở Cao / Cực cao
+    setLocalFill(marketFill(this.map.id));
+    if (this.scene.environment) applyMetalEnv(s.root, this.scene.environment);
+    return s.root;
+  }
+
+  /** Dựng hình bản đồ hiện tại và gắn vào cảnh. */
+  private buildMapScene() {
+    return this.attachMapScene(this.mapSceneOf(this.map));
+  }
+
+  /**
+   * Chuẩn bị sẵn các bản đồ khác (đã tải .glb): tính dữ liệu va chạm / đường đi, dựng hình, biên dịch shader
+   * và đưa hình lên card đồ họa — để đổi bản đồ ở menu là đổi ngay, không khựng.
+   * Mỗi bản đồ một nhịp (nhường luồng chính giữa các bản đồ). `onEach` báo sau mỗi bản đồ xong.
+   */
+  async prebuildMaps(ids: MapId[], onEach?: (done: number, total: number) => void) {
+    let done = 0;
+    for (const id of ids) {
+      if (!this.running && id !== this.map.id && !this.mapScenes.has(id) && mapReady(id)) {
+        const s = this.mapSceneOf(prepareMap(id).map);
+        // Biên dịch shader với đèn / môi trường của cảnh chính mà không gắn hình vào cảnh (menu không bị nháy)
+        this.shadows.track(s.root);
+        try {
+          await this.renderer.compileAsync(s.root, this.camera, this.scene);
+          s.root.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+              for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) this.renderer.initTexture(v as THREE.Texture);
+            }
+          });
+        } catch (e) { console.warn('Không biên dịch sẵn được bản đồ', id, e); }
+      }
+      onEach?.(++done, ids.length);
+      await new Promise((r) => setTimeout(r, 0));
+    }
   }
 
   /**

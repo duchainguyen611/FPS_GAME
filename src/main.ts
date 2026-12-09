@@ -31,8 +31,29 @@ warmWeaponIcons(Object.keys(WEAPONS) as WeaponId[]);
 const game = new Game($('game'), settings);
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
+
+// Nơi game đang chạy: launcher .exe (Electron), ứng dụng Điểm Nóng (/app/g/…, game đã tải về máy)
+// hay trang web thường (/play/).
+const inLauncher = navigator.userAgent.includes('Electron/');
+const inApp = location.pathname.includes('/app/g/');
+
+/**
+ * Chuẩn bị sẵn các bản đồ còn lại (tải hình, dựng, biên dịch shader) để đổi bản đồ ở menu là đổi ngay.
+ * Launcher / ứng dụng: file có sẵn trên máy → làm luôn lúc màn hình chờ. Trang web: làm ngầm sau khi menu hiện
+ * (khỏi bắt người chơi chờ tải thêm ~25 MB lúc mở game).
+ */
+const otherMaps = MAPS.map((m) => m.id).filter((id) => id !== settings.map);
+async function prebuildOtherMaps(show?: (done: number, total: number) => void) {
+  await Promise.all(otherMaps.map((id) => loadMapModel(id)));
+  await game.prebuildMaps(otherMaps, show);
+}
+if (inLauncher || inApp) {
+  $('loading-text').textContent = 'Đang chuẩn bị các bản đồ…';
+  await prebuildOtherMaps((d, t) => { $('loading-text').textContent = `Đang chuẩn bị các bản đồ… ${d}/${t}`; });
+}
 // Đã dựng xong cảnh và biên dịch shader → bỏ màn hình chờ
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('hidden')));
+if (!inLauncher && !inApp) setTimeout(() => void prebuildOtherMaps(), 2000);
 // Máy cảm ứng không có chuột: báo trước
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) {
   $('play').insertAdjacentHTML('beforebegin', '<p class="note" style="color:#ffb37a">Game cần chuột và bàn phím — hãy chơi trên máy tính.</p>');
@@ -113,11 +134,6 @@ const openSettings = (from: HTMLElement) => { settingsFrom = from; from.classLis
 $('open-settings').addEventListener('click', () => openSettings($('menu')));
 $('pause-settings').addEventListener('click', () => openSettings($('pause')));
 
-// Nơi game đang chạy: launcher .exe (Electron), ứng dụng Điểm Nóng (/app/g/…, game đã tải về máy)
-// hay trang web thường (/play/).
-const inLauncher = navigator.userAgent.includes('Electron/');
-const inApp = location.pathname.includes('/app/g/');
-
 // Thoát game: trong launcher .exe đóng cửa sổ game (launcher hiện lại); trong ứng dụng thì quay về
 // màn hình launcher. Trang web thường không có nút này (trình duyệt không cho trang tự đóng tab).
 if (inLauncher || inApp) {
@@ -186,6 +202,8 @@ $('again').addEventListener('click', () => {
   end.classList.add('hidden');
   // Chơi online: về phòng chờ, chủ phòng bắt đầu trận mới được
   if (host || client) { onlineEl.classList.remove('hidden'); renderLobby(); return; }
+  // Dọn trận vừa xong (nhân vật, súng rơi, lựu…) và đưa camera về góc nhìn toàn cảnh như lúc mới mở game
+  game.quit();
   menu.classList.remove('hidden');
 });
 
