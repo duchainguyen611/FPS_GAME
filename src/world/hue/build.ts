@@ -127,6 +127,10 @@ export const HUE_SOLID_ADD: AABB[] = [
   // người đi (noShot); chắn từ sàn lên để không chui dưới thanh
   ...([[-45.15, -35.28, -42.85, -35.18], [-46.82, -39.15, -46.72, -36.85], [-45.15, -40.82, -42.85, -40.72], [-41.28, -39.15, -41.18, -36.85]] as const)
     .map(([x0, z0, x1, z1]) => ({ ...HB('wood', x0, 2, z0, x1, 2.79, z1), noShot: true })),
+  // Bốn cây bonsai trên chậu viền xanh (khu A): hộp chậu chỉ cao tới 3 m, thân + tán (3–4,22 m) đi xuyên được
+  // → nhảy lên chậu là đứng lọt trong tán. Hộp phủ thân + tán
+  HB('planter', -50.09, 3, -42.39, -48.58, 4.22, -41.34), HB('planter', -39.09, 3, -42.39, -37.58, 4.22, -41.34),
+  HB('planter', -39.09, 3, -34.89, -37.58, 4.22, -33.84), HB('planter', -55.59, 3, -24.89, -54.08, 4.22, -23.84),
 ];
 
 function useGlbColliders(boxes: AABB[], shapes: AABB[]): { boxes: AABB[]; shapes: AABB[]; added: AABB[]; removed: AABB[] } {

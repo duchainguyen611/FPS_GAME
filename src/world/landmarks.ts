@@ -16,7 +16,24 @@ export interface Keepout { x: number; z: number; r: number }
 
 class Kit {
   geos: THREE.BufferGeometry[] = [];
+  /** Cờ bay (dựng riêng, không gộp vào khối tĩnh): toạ độ thế giới. */
+  flags: FlagSpec[] = [];
   private m = new THREE.Matrix4();
+
+  /**
+   * Cột cờ + cờ đỏ sao vàng bay trong gió, chân cột ở (x, y, z) khung công trình, cột cao `pole`; cờ bay về +x
+   * (rộng 3 × size). Ghi lại để buildFlags dựng (cột nghiêng, lá cờ gợn sóng).
+   */
+  flag(x: number, y: number, z: number, pole: number, size = 1) {
+    const s = new THREE.Vector3().setFromMatrixScale(this.m).x;
+    this.flags.push({
+      base: new THREE.Vector3(x, y, z).applyMatrix4(this.m),
+      height: pole * s,
+      out: new THREE.Vector3(1, 0, 0).transformDirection(this.m).setY(0).normalize(),
+      width: 3.0 * size * s,
+      poleR: 0.15 * size * s,
+    });
+  }
 
   /** Đặt công trình tiếp theo tại (x, z), quay mặt chính về giữa bản đồ (hoặc theo `face` độ), phóng to `s`. */
   place(x: number, z: number, s: number, face?: number) {
@@ -115,14 +132,114 @@ class Kit {
 }
 
 // ─────────────────────────── màu ───────────────────────────
-const RED_FLAG = 0xda251d, STAR = 0xffde00;
 const TILE = 0x7a3a2a, DARKWOOD = 0x4a2e22, WATER = 0x6f8f8c, RIVER = 0x8a7c5e, GRASS = 0x6a8a4a;
 
+/** Cờ: cột nghiêng theo chiều cờ bay, lá cờ gợn sóng như bay trong gió (giống ảnh cờ cắm nghiêng). */
+export const FLAG = {
+  tilt: 15,          // độ: cột nghiêng về phía cờ bay
+  aspect: 1.5,       // dài : rộng của lá cờ đỏ sao vàng
+  wave: 0.17,        // biên độ gợn (lồi lõm) ở mép ngoài, theo chiều rộng lá cờ = 1
+  waves: 5.5,        // số pha sóng dọc lá cờ
+  flutter: 0.05,     // mép ngoài phấp phới lên xuống (đổi dáng viền khi nhìn thẳng)
+  speed: 5,          // tốc độ gợn
+  droop: 0.06,       // mép ngoài rủ xuống chút
+};
+
+/** Một lá cờ cần dựng: chân cột, chiều cao cột, hướng cờ bay (ngang), chiều dài lá cờ, bán kính cột (thế giới). */
+export interface FlagSpec { base: THREE.Vector3; height: number; out: THREE.Vector3; width: number; poleR: number }
+
 function flag(k: Kit, x: number, y: number, z: number, pole: number, size = 1) {
-  k.cyl(x, y, z, 0.12 * size, 0.18 * size, pole, 0xd8d8d8, 6);
-  k.box(x + 1.6 * size, y + pole - 2.2 * size, z, 3.0 * size, 2.0 * size, 0.1, RED_FLAG);
-  // cờ đỏ sao vàng: sao 5 cánh giữa lá cờ, bán kính = 1/5 chiều dài cờ, dày hơn lá cờ để hiện cả hai mặt
-  k.star(x + 1.6 * size, y + pole - 1.2 * size, z, 0.6 * size, 0.16, STAR);
+  k.flag(x, y, z, pole, size);
+}
+
+let flagTex: THREE.Texture | null = null;
+/** Ảnh lá cờ đỏ sao vàng (sao 5 cánh giữa, bán kính = 1/5 chiều dài). */
+function flagTexture(): THREE.Texture {
+  if (flagTex) return flagTex;
+  const W = 300, H = 200;
+  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (!cv) return (flagTex = new THREE.Texture());
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d')!;
+  c.fillStyle = '#da251d'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#ffde00'; c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? (W / 5) * 0.382 : W / 5;
+    c.lineTo(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+  }
+  c.closePath(); c.fill();
+  flagTex = new THREE.CanvasTexture(cv);
+  flagTex.colorSpace = THREE.SRGBColorSpace;
+  flagTex.anisotropy = 4;
+  return flagTex;
+}
+
+const flagTime = { value: 0 };
+/** Vật liệu vải cờ: gợn sóng trong shader (chạy theo thời gian, lệch pha theo vị trí từng lá cờ). */
+function flagMaterial(): THREE.Material {
+  const m = new THREE.MeshLambertMaterial({ map: flagTexture(), side: THREE.DoubleSide });
+  m.name = 'flag-cloth';
+  const F = FLAG;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlagTime = flagTime;
+    sh.vertexShader = ('uniform float uFlagTime;\n' + sh.vertexShader)
+      .replace('#include <beginnormal_vertex>', `
+        float fFx = uv.x;
+        float fPh = fFx * ${F.waves.toFixed(1)} - uFlagTime * ${F.speed.toFixed(1)} + uv.y * 1.5 + modelMatrix[3][0] * 0.13 + modelMatrix[3][2] * 0.07;
+        float fA = ${F.wave.toFixed(3)} * ${F.aspect.toFixed(2)};
+        float fDzDx = (cos(fPh) * ${F.waves.toFixed(1)} * fA * fFx + sin(fPh) * fA) / ${F.aspect.toFixed(2)};
+        float fDzDy = cos(fPh) * 1.5 * fA * fFx;
+        vec3 objectNormal = normalize(vec3(-fDzDx, -fDzDy, 1.0));
+        #ifdef USE_TANGENT
+          vec3 objectTangent = vec3(tangent.xyz);
+        #endif`)
+      .replace('#include <begin_vertex>', `
+        vec3 transformed = vec3(position);
+        transformed.z += sin(fPh) * fA * fFx;
+        transformed.y += sin(fPh * 0.7 + 1.3) * ${F.flutter.toFixed(3)} * fFx - fFx * fFx * ${F.droop.toFixed(3)};
+        transformed.x -= (1.0 - cos(fPh)) * fA * 0.25 * fFx;`);
+  };
+  return m;
+}
+
+/**
+ * Dựng các cột cờ nghiêng + lá cờ bay. Cột nghiêng FLAG.tilt độ về phía cờ bay; mép lá cờ bám dọc cột, đỉnh lá cờ
+ * sát quả cầu đầu cột.
+ */
+export function buildFlags(specs: FlagSpec[]): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'flags';
+  if (!specs.length) return g;
+  const poleGeos: THREE.BufferGeometry[] = [];
+  const cloth = new THREE.PlaneGeometry(FLAG.aspect, 1, 24, 12);
+  cloth.translate(FLAG.aspect / 2, -0.5, 0);
+  const mat = flagMaterial();
+  const up = new THREE.Vector3(0, 1, 0), t = THREE.MathUtils.degToRad(FLAG.tilt);
+  for (const f of specs) {
+    const dir = up.clone().multiplyScalar(Math.cos(t)).addScaledVector(f.out, Math.sin(t)).normalize();
+    const top = f.base.clone().addScaledVector(dir, f.height);
+    const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
+    const pole = new THREE.CylinderGeometry(f.poleR * 0.7, f.poleR, f.height, 8);
+    pole.applyQuaternion(q); pole.translate(...f.base.clone().addScaledVector(dir, f.height / 2).toArray());
+    const ball = new THREE.SphereGeometry(f.poleR * 1.6, 8, 6);
+    ball.translate(...top.toArray());
+    poleGeos.push(pole.toNonIndexed(), ball.toNonIndexed());
+    // Lá cờ: trục y dọc cột, trục x ra phía cờ bay (vuông góc cột)
+    const x = f.out.clone().addScaledVector(dir, -f.out.dot(dir)).normalize(), z = new THREE.Vector3().crossVectors(x, dir);
+    const h = f.width / FLAG.aspect;
+    const m = new THREE.Mesh(cloth, mat);
+    m.matrixAutoUpdate = false;
+    m.matrix.makeBasis(x, dir, z).scale(new THREE.Vector3(h, h, h))
+      .setPosition(top.clone().addScaledVector(dir, -f.poleR * 2));
+    m.onBeforeRender = () => { flagTime.value = performance.now() / 1000; };
+    m.userData.keepMaterial = true;   // giữ shader gợn sóng (không đổi sang PBR / chi tiết bề mặt)
+    g.add(m);
+  }
+  for (const pg of poleGeos) pg.deleteAttribute('uv');
+  const poles = new THREE.Mesh(mergeGeometries(poleGeos)!, new THREE.MeshLambertMaterial({ color: 0xd8d8d8 }));
+  poles.name = 'flag-poles';
+  g.add(poles);
+  return g;
 }
 
 // ─────────────────────────── Hà Nội ───────────────────────────
@@ -444,8 +561,7 @@ function kyDai(k: Kit) {
     for (const s of [-1, 1]) { k.box(0, y, s * d / 2, w, 0.8, 0.4, 0xe8e2d0); k.box(s * w / 2, y, 0, 0.4, 0.8, d, 0xe8e2d0); }
   }
   k.box(0, 0, 15.2, 6, 4, 0.3, 0x2a2420);
-  k.cyl(0, 18, 0, 0.35, 0.6, 30, 0xd8d8d8, 8);
-  flag(k, 0, 30, 0, 18, 2.4);
+  flag(k, 0, 18, 0, 30, 2.4);   // cột cờ cao từ đỉnh tầng ba
 }
 
 /** Phu Văn Lâu: lầu gỗ nhỏ hai tầng mái bên bờ sông Hương. */
@@ -580,7 +696,7 @@ function cauNgoi(k: Kit) {
  * Dựng cảnh nền cho bản đồ; trả về mesh (1 lệnh vẽ) + các vùng không đặt nhà chung chung,
  * hoặc null nếu bản đồ không có cảnh riêng.
  */
-export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; keepout: Keepout[] } | null {
+export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; flags: THREE.Group; keepout: Keepout[] } | null {
   const k = new Kit();
   const keep: Keepout[] = [];
   const at = (x: number, z: number, s: number, fn: (k: Kit) => void, r: number, face?: number) => {
@@ -630,5 +746,5 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; keepout: Keepo
   const geo = mergeGeometries(k.geos)!;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'landmarks';
-  return { mesh, keepout: keep.filter((p) => p.r > 0) };
+  return { mesh, flags: buildFlags(k.flags), keepout: keep.filter((p) => p.r > 0) };
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
-import { buildLandmarks } from './landmarks';
+import { buildFlags, buildLandmarks, type FlagSpec } from './landmarks';
 import { buildDecals } from './decals';
 import { buildHueLanterns } from './hue';
 import { buildNgoMon } from './hue/ngoMon';
@@ -636,6 +636,7 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
   removeHueGlb(glb);
   attachHueFloating(glb);
   hideHueLandmarkStrays(glb);
+  replaceHueFlags(glb);
   liftHueSigns(glb, map);
   // Bước 3 như Hà Nội / Sài Gòn: hồ sen và hào nước thành nước phản chiếu (Cao / Cực cao; Thấp / Trung bình giữ
   // mặt nước cũ của file)
@@ -665,7 +666,7 @@ export const HUE_WATER = { deep: 0x245a50 };
 export const HUE_GRADE = {
   sat: 0.85,
   tint: [0.99, 1, 1.02] as const,
-  skip: /water|glow|lamp|lotus|petal|koi|fin|gold|collision|decal/i,
+  skip: /water|glow|lamp|lotus|petal|koi|fin|gold|collision|decal|flag/i,
 };
 
 /** Điều chỉnh một màu tuyến tính (r, g, b) theo HUE_GRADE, ghi vào out. */
@@ -847,6 +848,50 @@ function hideHueLandmarkStrays(glb: THREE.Object3D) {
 }
 
 /**
+ * Cờ trong cảnh xa của map_hue.glb (cột cờ Kỳ Đài) là khối cứng dựng thẳng: tìm theo màu đỉnh (đỏ cờ, vàng sao,
+ * xám cột — màu của world/landmarks.ts), ẩn đi (dồn tam giác về một điểm) rồi dựng lại bằng buildFlags: cột nghiêng,
+ * cờ bay. Vị trí, chiều cao cột, chiều dài cờ đo từ chính hình trong file.
+ */
+const HUE_FLAG_COL = { red: [0.701, 0.019, 0.012], star: [1, 0.73, 0], pole: [0.687, 0.687, 0.687] };
+function replaceHueFlags(glb: THREE.Object3D) {
+  const m = glb.getObjectByName('landmarks') as THREE.Mesh | undefined;
+  if (!m?.isMesh || m.geometry.index) return;
+  const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute, col = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+  if (!col) return;
+  const near = (i: number, c: number[]) => Math.abs(col.getX(i) - c[0]) < 0.01 && Math.abs(col.getY(i) - c[1]) < 0.01 && Math.abs(col.getZ(i) - c[2]) < 0.01;
+  const red: number[] = [], star: number[] = [], pole: number[] = [];
+  for (let t = 0; t < pos.count / 3; t++) {
+    const i = t * 3;
+    if (near(i, HUE_FLAG_COL.red)) red.push(t); else if (near(i, HUE_FLAG_COL.star)) star.push(t); else if (near(i, HUE_FLAG_COL.pole)) pole.push(t);
+  }
+  if (!red.length) return;
+  const v = new THREE.Vector3(), rc = new THREE.Vector3();
+  for (const t of red) for (let k = 0; k < 3; k++) rc.add(v.fromBufferAttribute(pos, t * 3 + k));
+  rc.divideScalar(red.length * 3);
+  // Cột: tam giác xám cách tâm lá cờ < 15 m (theo mặt bằng)
+  const poleT = pole.filter((t) => Math.hypot(pos.getX(t * 3) - rc.x, pos.getZ(t * 3) - rc.z) < 15);
+  if (!poleT.length) return;
+  const pc = new THREE.Vector3(); let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity;
+  for (const t of poleT) for (let k = 0; k < 3; k++) {
+    v.fromBufferAttribute(pos, t * 3 + k); pc.add(v);
+    y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x);
+  }
+  pc.divideScalar(poleT.length * 3);
+  const out = new THREE.Vector3(rc.x - pc.x, 0, rc.z - pc.z).normalize();
+  let width = 0;
+  for (const t of red) for (let k = 0; k < 3; k++) width = Math.max(width, v.fromBufferAttribute(pos, t * 3 + k).sub(pc).setY(0).dot(out));
+  for (const t of [...red, ...star, ...poleT]) for (let k = 0; k < 3; k++) pos.setXYZ(t * 3 + k, pos.getX(t * 3), pos.getY(t * 3), pos.getZ(t * 3));
+  pos.needsUpdate = true;
+  m.geometry.computeBoundingSphere();
+  const spec: FlagSpec = { base: new THREE.Vector3(pc.x, y0, pc.z), height: y1 - y0, out, width, poleR: (x1 - x0) / 2 * 0.6 };
+  m.updateMatrix();
+  spec.base.applyMatrix4(m.matrix); spec.out.transformDirection(m.matrix);
+  const flags = buildFlags([spec]);
+  flags.matrixAutoUpdate = false;
+  m.parent?.add(flags);
+}
+
+/**
  * Gắn lại vật lơ lửng trong map_hue.glb (danh sách do scripts/hue-float.mjs tính, src/world/hue/hueFloatFix.json):
  * mỗi vật là các đoạn tam giác [đầu, cuối] của một khối hình hue2_*, dời theo `move` (m, toạ độ thế giới) — thả
  * xuống mặt đỡ, nâng lên trần (đồ treo) hoặc áp vào vật gần nhất (tán cây). Hộp bao ghi kèm để chắc đúng vật:
@@ -975,7 +1020,7 @@ function liftHueSigns(glb: THREE.Object3D, map: MapData) {
 /** skyOnly: chỉ bầu trời (bản đồ .glb đã có sẵn công trình và dãy nhà phía xa). */
 function buildBackdrop(scene: THREE.Object3D, mapId: MapId, skyOnly = false) {
   const lm = skyOnly ? null : buildLandmarks(mapId);
-  if (lm) scene.add(lm.mesh);
+  if (lm) scene.add(lm.mesh, lm.flags);
   // Bỏ nhà chung chung nằm trong góc nhìn tới công trình (kể cả nhà đứng chắn phía trước)
   const free = (ang: number) => !lm || lm.keepout.every((p) => {
     const d = Math.hypot(p.x, p.z);

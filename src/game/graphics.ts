@@ -654,11 +654,12 @@ export function toPBR(m: THREE.MeshLambertMaterial): THREE.MeshStandardMaterial 
   return s;
 }
 
-/** Nâng mọi vật liệu tĩnh trong cảnh: Lambert → PBR + chi tiết bề mặt (bỏ qua mesh nhân bản). */
+/** Nâng mọi vật liệu tĩnh trong cảnh: Lambert → PBR + chi tiết bề mặt (bỏ qua mesh nhân bản, mesh userData.keepMaterial). */
 export function detailStatic(root: THREE.Object3D) {
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || (m as any).isInstancedMesh || o.name === 'sky') return;
+    // keepMaterial: vật liệu có shader riêng (cờ bay gợn sóng…) — đổi sang PBR / gắn chi tiết sẽ mất shader đó
+    if (!m.isMesh || (m as any).isInstancedMesh || o.name === 'sky' || m.userData.keepMaterial) return;
     if (m.material instanceof THREE.MeshLambertMaterial) m.material = toPBR(m.material);
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mt of mats) addSurfaceDetail(mt);
