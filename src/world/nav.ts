@@ -9,6 +9,8 @@ const BODY_H = 1.8;
 const SNAP_DOWN = STEP_HEIGHT + 0.05;
 /** Nhảy xuống tối đa (chỉ một chiều: từ trên cao xuống). */
 const MAX_DROP = 3;
+/** Số câu hỏi đường đi nhớ lại (bỏ cái lâu không dùng nhất khi đầy). */
+const NAV_MEMO = 512;
 
 export interface NavPoint { x: number; z: number; y: number }
 
@@ -36,7 +38,11 @@ export class NavGrid {
   private g: Float32Array;
   private f: Float32Array;
   private parent: Int32Array;
-  private state: Uint8Array; // 0 chưa xét, 1 mở, 2 đóng
+  private state: Uint8Array; // 0 chưa xét, 1 mở, 2 đóng (chỉ đúng khi seen[u] = lượt tìm hiện tại)
+  private seen: Uint32Array; // lượt tìm đã chạm nút: khỏi xóa cả mảng state mỗi lần tìm
+  private searchId = 0;
+  /** Nhớ kết quả các câu hỏi đường đi lặp lại y hệt (lưới không đổi nên kết quả không đổi). */
+  private memo = new Map<string, NavPoint[] | null>();
   private heap: Int32Array;
   private heapSize = 0;
   private pad: number;
@@ -59,11 +65,21 @@ export class NavGrid {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.near[j * n + i].push(b);
     }
     // Khối đặt chồng ngay trên mặt mỗi hộp (lát sát hình xếp chồng)
+    // Xếp chỉ số hộp theo đáy (minY) rồi tìm nhị phân: chỉ xét hộp có đáy gần mặt trên của b,
+    // không so mọi cặp (bản đồ file có 10–19 nghìn hộp: so cặp mất 3–7 giây).
     this.onTop = new Map();
+    const byBottom = boxes.map((_, i) => i).sort((p, q) => boxes[p].minY - boxes[q].minY);
     for (const b of boxes) {
       if (b.ramp) continue;
-      const list = boxes.filter((o) => o !== b && Math.abs(o.minY - b.maxY) <= 0.03 && o.maxX > b.minX && o.minX < b.maxX && o.maxZ > b.minZ && o.minZ < b.maxZ);
-      if (list.length) this.onTop.set(b, list);
+      let lo = 0, hi = byBottom.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (boxes[byBottom[mid]].minY < b.maxY - 0.03) lo = mid + 1; else hi = mid; }
+      const hits: number[] = [];
+      for (let s = lo; s < byBottom.length; s++) {
+        const o = boxes[byBottom[s]];
+        if (o.minY > b.maxY + 0.03) break;
+        if (o !== b && Math.abs(o.minY - b.maxY) <= 0.03 && o.maxX > b.minX && o.minX < b.maxX && o.maxZ > b.minZ && o.minZ < b.maxZ) hits.push(byBottom[s]);
+      }
+      if (hits.length) this.onTop.set(b, hits.sort((p, q) => p - q).map((i) => boxes[i]));
     }
 
     // 1. Nút: các mặt đứng được trong từng ô
@@ -168,6 +184,7 @@ export class NavGrid {
     this.f = new Float32Array(M);
     this.parent = new Int32Array(M);
     this.state = new Uint8Array(M);
+    this.seen = new Uint32Array(M);
     this.heap = new Int32Array(Math.max(1, to.length + M));
   }
 
@@ -356,15 +373,39 @@ export class NavGrid {
    * Tìm đường A*; trả về danh sách điểm (đã làm mượt, có độ cao mặt đứng), không gồm điểm xuất phát.
    * sy: độ cao chân lúc xuất phát; ty: độ cao điểm đến (bỏ trống: tầng thấp nhất ở đó, thường là mặt đất).
    * avoid: vùng tròn nên tránh (đi qua tốn gấp `avoidCost` lần) — vd. tìm lối thứ hai không trùng lối đã có.
+   * maxLen: chỉ cần đoạn đầu dài chừng này (nhìn dọc đường, điểm rút…): dừng làm mượt khi đã đủ dài —
+   * đoạn trả về giống hệt phần đầu của đường đầy đủ (làm mượt đi từ đầu tới cuối), chỉ bỏ phần sau.
    */
   findPath(sx: number, sz: number, tx: number, tz: number, sy?: number, ty?: number,
-    avoid?: { x: number; z: number; r: number }[], avoidCost = 8): NavPoint[] | null {
-    const n = this.n;
+    avoid?: { x: number; z: number; r: number }[], avoidCost = 8, maxLen = Infinity): NavPoint[] | null {
     const sc = this.nearestFree(sx, sz, sy), gc = this.nearestFree(tx, tz, ty);
     const start = this.nodeAt(sc, sy ?? 0), goal = this.nodeAt(gc, ty);
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [{ x: tx, z: tz, y: this.nodeY[goal] }];
-    this.state.fill(0);
+    // Câu hỏi y hệt đã gặp (vd. góc canh từ cùng một chỗ đứng qua các vòng): trả bản sao kết quả cũ
+    const key = avoid ? null : `${sx},${sz},${tx},${tz},${sy},${ty},${maxLen}`;
+    if (key !== null) {
+      const hit = this.memo.get(key);
+      if (hit !== undefined) {
+        this.memo.delete(key); this.memo.set(key, hit);   // mới dùng: xếp cuối (bỏ cái lâu không dùng trước)
+        return hit && hit.map((q) => ({ ...q }));
+      }
+    }
+    const out = this.search(start, goal, gc, sx, sz, tx, tz, avoid, avoidCost, maxLen);
+    if (key !== null) {
+      this.memo.set(key, out && out.map((q) => ({ ...q })));
+      if (this.memo.size > NAV_MEMO) this.memo.delete(this.memo.keys().next().value!);
+    }
+    return out;
+  }
+
+  /** A* từ nút start tới nút goal rồi làm mượt (phần thân của findPath). */
+  private search(start: number, goal: number, gc: number, sx: number, sz: number, tx: number, tz: number,
+    avoid: { x: number; z: number; r: number }[] | undefined, avoidCost: number, maxLen: number): NavPoint[] | null {
+    const n = this.n;
+    if (++this.searchId >= 0xffffffff) { this.seen.fill(0); this.searchId = 1; }
+    const sid = this.searchId, seen = this.seen, state = this.state;
+    const stOf = (u: number) => (seen[u] === sid ? state[u] : 0);
     this.heapSize = 0;
     const gi = gc % n, gj = Math.floor(gc / n), gy = this.nodeY[goal];
     const hfn = (u: number) => {
@@ -375,27 +416,29 @@ export class NavGrid {
     this.g[start] = 0;
     this.f[start] = hfn(start);
     this.parent[start] = -1;
-    this.state[start] = 1;
+    seen[start] = sid; state[start] = 1;
     this.push(start);
     let found = false;
     while (this.heapSize > 0) {
       const cur = this.pop();
-      if (this.state[cur] === 2) continue;
-      this.state[cur] = 2;
+      if (stOf(cur) === 2) continue;
+      state[cur] = 2;
       if (cur === goal) { found = true; break; }
       for (let e = this.edgeStart[cur]; e < this.edgeStart[cur + 1]; e++) {
         const k = this.edgeTo[e];
-        if (this.state[k] === 2) continue;
+        const sk = stOf(k);
+        if (sk === 2) continue;
         let ng = this.g[cur] + this.edgeCost[e];
         if (avoid) {
-          const c = this.centerOf(this.nodeCell[k]);
-          if (avoid.some((a) => (c.x - a.x) ** 2 + (c.z - a.z) ** 2 < a.r * a.r)) ng += this.edgeCost[e] * (avoidCost - 1);
+          // Tâm ô (như centerOf, không tạo đối tượng mới mỗi cạnh)
+          const kc = this.nodeCell[k], cx = this.origin + ((kc % n) + 0.5) * this.res, cz = this.origin + (Math.floor(kc / n) + 0.5) * this.res;
+          for (const a of avoid) if ((cx - a.x) ** 2 + (cz - a.z) ** 2 < a.r * a.r) { ng += this.edgeCost[e] * (avoidCost - 1); break; }
         }
-        if (this.state[k] === 1 && ng >= this.g[k]) continue;
+        if (sk === 1 && ng >= this.g[k]) continue;
         this.g[k] = ng;
         this.f[k] = ng + hfn(k);
         this.parent[k] = cur;
-        this.state[k] = 1;
+        seen[k] = sid; state[k] = 1;
         this.push(k);
       }
     }
@@ -408,11 +451,20 @@ export class NavGrid {
     // Làm mượt: bỏ các điểm có thể đi thẳng qua (cùng tầng, không phải nhảy xuống)
     const out: NavPoint[] = [];
     let anchor: NavPoint = { x: sx, z: sz, y: this.nodeY[start] };
-    let i = 0;
-    while (i < pts.length) {
-      let j = Math.min(pts.length - 1, i + 40);
-      while (j > i && !this.walkable(anchor.x, anchor.z, pts[j].x, pts[j].z, anchor.y, pts[j].y)) j--;
+    let i = 0, len = 0;
+    while (i < pts.length && len < maxLen) {
+      // Điểm xa nhất đi thẳng tới được: thử điểm xa nhất trước, không được thì tìm nhị phân (≈6 lần dò
+      // thay vì lùi từng điểm tới 40 lần); điểm chọn luôn được dò đi thẳng được thật.
+      const far = Math.min(pts.length - 1, i + 40);
+      const ok = (k: number) => this.walkable(anchor.x, anchor.z, pts[k].x, pts[k].z, anchor.y, pts[k].y);
+      let j = far;
+      if (far > i && !ok(far)) {
+        let lo = i, hi = far;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) lo = mid; else hi = mid; }
+        j = lo;
+      }
       out.push(pts[j]);
+      len += Math.hypot(pts[j].x - anchor.x, pts[j].z - anchor.z);
       anchor = pts[j];
       i = j + 1;
     }

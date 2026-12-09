@@ -212,7 +212,36 @@ export const DECISION_LEARN = {
   coarseWeight: 0.5,
   decay: 0.998,
   cooldown: 3,
-  neutral: { push: 0.45, hold: 0.55, fight: 0.45, retreat: 0.55, go: 0.45, stay: 0.55 } as Record<string, number>,
+  neutral: { push: 0.45, hold: 0.55, fight: 0.45, retreat: 0.55, go: 0.45, stay: 0.55, spray: 0.5, walk: 0.45 } as Record<string, number>,
+};
+
+/**
+ * Công sau khi đặt bom, Thủ ném khói lên bom rồi gỡ (ai/bot.ts): Công nhớ chỗ bom, đứng ngoài khói xả súng vào.
+ * - maxDist: chỉ xả khi bom cách ≤ chừng này (m) và nhìn thẳng được tới bom (chỉ khói che, không tường).
+ * - aimH: ngắm cao hơn bom chừng này (m) — người gỡ ngồi sát bom; sweep: quét ngang ±m quanh bom.
+ * - habitMin: đội đã học địch hay khói-gỡ (tỉ lệ ≥ chừng này) thì khói vừa phủ bom là bắn thăm dò luôn,
+ *   không đợi nghe tiếng gỡ; tapGap: giây giữa hai phát thăm dò.
+ */
+export const SMOKE_SPRAY = {
+  maxDist: 32,
+  aimH: 0.75,
+  sweep: 0.7,
+  habitMin: 0.45,
+  tapGap: 0.8,
+};
+
+/**
+ * Tiền của đội (ai/tactics/buyPlan.ts) — eco để vòng sau full buy lật kèo.
+ * - minReady: cần ít nhất chừng này người đủ súng tốt + giáp (tự mua hoặc được đồng đội drop) thì mới full buy.
+ * - forceMin: tiền trung bình ≥ chừng này mới đáng force (SMG / súng trường rẻ + giáp); dưới thì eco.
+ * - ecoSpend: eco vẫn tiêu tối đa chừng này mỗi người (súng lục rẻ / giáp) khi tính tiền vòng sau.
+ * - learnRounds: số vòng đã ghi (đã phai) để kinh nghiệm force / eco được tin hơn luật.
+ */
+export const ECO = {
+  minReady: 4,
+  forceMin: 2300,
+  ecoSpend: 300,
+  learnRounds: 6,
 };
 
 /**

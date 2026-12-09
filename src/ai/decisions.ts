@@ -7,6 +7,7 @@ import { debouncedSave, readJson, type KV } from './store';
  * - chase: mất dấu địch → đuổi theo (push) hay đứng canh (hold).
  * - fallback: thế yếu → lùi về đồng đội (retreat) hay đánh tiếp (fight).
  * - investigate: nghe tiếng súng gần → đi tìm (go) hay giữ chỗ (stay).
+ * - smokeDefuse: (Công) khói phủ bom, địch đang gỡ → đứng ngoài xả vào khói (spray) hay đi vào tìm (walk).
  *
  * Mỗi lần chọn ghi lại tình huống (phe, máu, thế quân, loại súng). Trong DECISION_LEARN.window giây sau đó:
  * bot hạ được địch → lựa chọn được 1 điểm; bot bị hạ → 0; không có gì → điểm trung tính của lựa chọn đó.
@@ -14,7 +15,7 @@ import { debouncedSave, readJson, type KV } from './store';
  * khởi đầu nghiêng theo luật sẵn có nên khi chưa học gì bot vẫn chơi gần như cũ.
  * Dùng chung cho mọi bot hai đội (nhiều dữ liệu hơn), lưu máy, phai dần.
  */
-export type DecisionKind = 'chase' | 'fallback' | 'investigate';
+export type DecisionKind = 'chase' | 'fallback' | 'investigate' | 'smokeDefuse';
 
 export interface DecisionCtx {
   side: 'attack' | 'defend';

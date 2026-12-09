@@ -1,5 +1,5 @@
 import { gauss } from '../core/math';
-import { BANDIT } from './config';
+import { BANDIT, ECO } from './config';
 import type { MapId, P } from '../world/mapData';
 import type { SiteId } from './types';
 
@@ -10,6 +10,7 @@ import type { SiteId } from './types';
  * - Hai lớp trí nhớ: kinh nghiệm lâu dài (lưu máy, dùng chung mọi trận, phai dần) và
  *   kinh nghiệm trong trận (riêng từng đội, nặng ký hơn: bắt bài đối thủ đang gặp).
  * - Nhớ điểm đứng giữ nào bên Thủ hạ được nhiều / chết nhiều, góc nào bên Công hay bị bắn chết.
+ * - Nhớ force hay eco thắng nhiều hơn ở từng mức tiền, và Thủ hay ném khói lên bom rồi gỡ không.
  */
 
 export type AttackStyle = 'default' | 'fake' | 'fast' | 'slow' | 'split';
@@ -51,6 +52,10 @@ interface Store {
   danger: Record<SiteId, P[]>;
   /** Tuyến đường của Công (khoá "A0"): số vòng đi (n) và số vòng có người chết trước khi ập khu (d). */
   routes?: Record<string, { n: number; d: number }>;
+  /** Kết quả mua: khoá "attack|next|mid|force" → thắng (w) / số vòng (n). Force chấm vòng đó, eco chấm vòng full buy sau. */
+  buys?: Record<string, Stat>;
+  /** Vòng Công đã đặt bom: số vòng (n) và số vòng Thủ ném khói phủ bom để gỡ (s). */
+  smokeDef?: { s: number; n: number };
   rounds: number;
 }
 
@@ -185,6 +190,63 @@ export class Learner {
     if (this.history[kind].length > 8) this.history[kind].shift();
     s.rounds++;
     save(this.map);
+  }
+
+  // ─── Tiền: force hay eco ───
+
+  private matchBuys: Record<string, Stat> = {};
+
+  /**
+   * Ca lưỡng lự force / eco: lấy mẫu Thompson từ kinh nghiệm (lâu dài + trong trận), bắt đầu nghiêng theo luật
+   * (ruleMode được ECO.learnRounds vòng ảo thắng 55%). Trả về lựa chọn.
+   */
+  chooseBuy(side: 'attack' | 'defend', key: string, ruleMode: 'force' | 'eco'): 'force' | 'eco' {
+    const s = load(this.map).buys ?? {};
+    const pick = (mode: 'force' | 'eco') => {
+      const k = `${side}|${key}|${mode}`;
+      const g = s[k] ?? { w: 0, n: 0 }, m = this.matchBuys[k] ?? { w: 0, n: 0 };
+      const rn = ECO.learnRounds, rw = rn * (mode === ruleMode ? 0.55 : 0.45);
+      return sampleBeta(1 + rw + g.w * W_GLOBAL + m.w * W_MATCH, 1 + (rn - rw) + (g.n - g.w) * W_GLOBAL + (m.n - m.w) * W_MATCH);
+    };
+    return pick('force') >= pick('eco') ? 'force' : 'eco';
+  }
+
+  /** Ghi kết quả một lựa chọn mua (force: vòng đó thắng không; eco: vòng full buy kế tiếp thắng không). */
+  recordBuy(side: 'attack' | 'defend', key: string, mode: 'force' | 'eco', won: boolean) {
+    const s = load(this.map);
+    const buys = s.buys ??= {};
+    for (const st of Object.values(buys)) { st.w *= DECAY; st.n *= DECAY; }
+    const k = `${side}|${key}|${mode}`;
+    for (const t of [buys, this.matchBuys]) { const st = t[k] ??= { w: 0, n: 0 }; st.w += won ? 1 : 0; st.n += 1; }
+    save(this.map);
+  }
+
+  /** Tỉ lệ thắng đã học của một lựa chọn mua (null: chưa đủ dữ liệu) — để bot nói lý do. */
+  buyRate(side: 'attack' | 'defend', key: string, mode: 'force' | 'eco'): number | null {
+    const k = `${side}|${key}|${mode}`;
+    const g = load(this.map).buys?.[k] ?? { w: 0, n: 0 }, m = this.matchBuys[k] ?? { w: 0, n: 0 };
+    const n = g.n * W_GLOBAL + m.n * W_MATCH;
+    return n < 1.5 ? null : (g.w * W_GLOBAL + m.w * W_MATCH) / n;
+  }
+
+  // ─── Thủ khói bom rồi gỡ ───
+
+  private matchSmokeDef = { s: 0, n: 0 };
+
+  /** Cuối một vòng Công đặt được bom: Thủ có ném khói phủ bom không. */
+  noteSmokeDefuse(smoked: boolean) {
+    const s = load(this.map);
+    const st = s.smokeDef ??= { s: 0, n: 0 };
+    st.s = st.s * DECAY + (smoked ? 1 : 0); st.n = st.n * DECAY + 1;
+    this.matchSmokeDef.s += smoked ? 1 : 0; this.matchSmokeDef.n += 1;
+    save(this.map);
+  }
+
+  /** Thủ hay khói bom rồi gỡ cỡ nào (0..1; ít dữ liệu thì kéo về 0,3). */
+  smokeDefuseHabit(): number {
+    const g = load(this.map).smokeDef ?? { s: 0, n: 0 }, m = this.matchSmokeDef;
+    const s = g.s * W_GLOBAL + m.s * W_MATCH, n = g.n * W_GLOBAL + m.n * W_MATCH;
+    return (s + 0.6) / (n + 2);
   }
 
   // ─── Điểm đứng giữ của Thủ ───

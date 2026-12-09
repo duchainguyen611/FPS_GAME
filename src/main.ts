@@ -1,6 +1,8 @@
 import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { isMapId, MAPS, type MapId } from './world/mapData';
 import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
+import { warmWeaponIcons } from './game/weaponIcons';
+import { WEAPONS, type WeaponId } from './game/weapons';
 import type { Team } from './game/character';
 import { hostRoom, joinRoom, type BotCounts, type ClientSession, type HostSession } from './net/session';
 
@@ -24,6 +26,8 @@ if (!gl2) {
 // Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
 await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; }, settings.map);
 $('loading-text').textContent = 'Đang dựng khu phố…';
+// Vẽ sẵn hình súng (bảng hạ gục, menu mua) để không giật khung hình ở lần hạ gục đầu tiên
+warmWeaponIcons(Object.keys(WEAPONS) as WeaponId[]);
 const game = new Game($('game'), settings);
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
@@ -53,10 +57,14 @@ document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
 /** Chọn bản đồ: tải sẵn hình bản đồ ngay (vào trận khỏi chờ), báo cho người trong phòng online. */
 function onMapPicked() {
   const id = settings.map;
-  // Màn hình chính phía sau đổi luôn sang bản đồ vừa chọn
-  void loadMapModel(id).then(() => { if (!game.running && settings.map === id) game.useMap(id); });
+  // Đổi cảnh nền sau khi trình duyệt kịp vẽ nút vừa bấm + dòng "Đang chuyển…" (dựng bản đồ chặn luồng chính ~1 giây lần đầu)
+  const sub = $('menu-sub');
+  if (!game.running) { sub.textContent = `Đang chuyển sang bản đồ ${mapName(id)}…`; sub.classList.add('busy'); }
+  void loadMapModel(id)
+    .then(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))))
+    .then(() => { if (!game.running && settings.map === id) game.useMap(id); })
+    .finally(() => { if (settings.map === id) { sub.classList.remove('busy'); updateMapLabels(); } });
   host?.setMap(id);
-  updateMapLabels();
 }
 const mapName = (id: MapId) => MAPS.find((m) => m.id === id)?.name ?? id;
 function updateMapLabels() {

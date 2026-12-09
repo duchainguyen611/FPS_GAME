@@ -397,9 +397,9 @@ export class Game implements BotWorld {
     this.skyMat = null;
     // Đồ họa: vết bẩn / nhám theo nhiễu cho mọi khối tĩnh, bầu trời có mây và quầng nắng
     if (this.detailRemoved) removeSurfaceDetail(root); else detailStatic(root);
-    // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao
+    // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao (userData.lq: bản thay thế cho Thấp / Trung bình)
     const hq = this.surfaceOn();
-    root.traverse((o) => { if (o.userData.hq) o.visible = hq; });
+    root.traverse((o) => { if (o.userData.hq) o.visible = hq; else if (o.userData.lq) o.visible = !hq; });
     if (this.sky) {
       const meshes = this.sky.children as THREE.Mesh[];
       const sunDisc = meshes[1];
@@ -569,7 +569,7 @@ export class Game implements BotWorld {
     if (on) void loadSurfaceTextures(new URL('../assets/tex/', location.href).href, this.weakGpu() ? 512 : 1024);
     setSurfaceTextures(on);
     setAtmosphere(this.scene.fog as THREE.Fog, on, FOG_NEAR, FOG_FAR);
-    this.mapRoot?.traverse((o) => { if (o.userData.hq) o.visible = on; });
+    this.mapRoot?.traverse((o) => { if (o.userData.hq) o.visible = on; else if (o.userData.lq) o.visible = !on; });
   }
 
   /** Bóng đổ theo mức đồ họa và bậc giảm tải (máy yếu: 2048 → 1024 → tắt). */
@@ -1246,9 +1246,10 @@ ${this.gpuName()}`;
     if (this.mapOpen) {
       // Đang giữ chuột trái: chuột kéo tay chỉ của vòng ping, con trỏ đứng yên
       if (this.wheel) { wheelDrag(this.wheel, d.x, d.y); this.frameMouse = { x: 0, y: 0 }; return; }
-      const k = MAP_SIZE / 850;
-      this.mapCursor.x = clamp(this.mapCursor.x + d.x * k, ORIGIN, ORIGIN + MAP_SIZE);
-      this.mapCursor.z = clamp(this.mapCursor.z + d.y * k, ORIGIN, ORIGIN + MAP_SIZE);
+      // Bản đồ lớn xoay theo hướng nhìn: đổi độ dời chuột (màn hình) về độ dời trong thế giới
+      const v = this.hud.bigMapView(this.mapYaw), k = 800 / 850, w = v.unmove(d.x * k, d.y * k);
+      this.mapCursor.x = clamp(this.mapCursor.x + w.x, ORIGIN, ORIGIN + MAP_SIZE);
+      this.mapCursor.z = clamp(this.mapCursor.z + w.z, ORIGIN, ORIGIN + MAP_SIZE);
       this.frameMouse = { x: 0, y: 0 };
       return;
     }
@@ -1768,6 +1769,8 @@ ${this.gpuName()}`;
   private lastPing = new Map<number, number>();
   /** Con trỏ ảo trên bản đồ lớn (toạ độ thế giới) và bản đồ lớn đang hiện hay không. */
   private mapCursor = { x: 0, z: 0 };
+  /** Hướng xoay bản đồ lớn: hướng nhìn lúc mở (chuột điều khiển con trỏ nên hướng nhìn đứng yên khi đang mở). */
+  private mapYaw = 0;
   private mapShown = false;
   /** Vòng ping đang mở (giữ chuột trái trên bản đồ lớn): chỗ ping và độ kéo chuột (pixel). */
   private wheel: { x: number; z: number; dx: number; dy: number } | null = null;
@@ -2918,9 +2921,13 @@ ${this.gpuName()}`;
         this.hud.showBigMap(open, this.match.sideOf[p.team]);
         if (open) { this.mapCursor.x = view.pos.x; this.mapCursor.z = view.pos.z; }
       }
+      if (open) {
+        // Xem người khác (đã chết) thì hướng nhìn của họ đổi liên tục → bản đồ xoay theo
+        this.mapYaw = view.yaw;
+      }
       if (!open) this.wheel = null;
       const wheel = this.wheel ? { dx: this.wheel.dx, dy: this.wheel.dy, side: this.match.sideOf[p.team] } : null;
-      if (open) this.hud.drawBigMap(p, this.chars, (c) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.mapCursor, wheel);
+      if (open) this.hud.drawBigMap(p, this.mapYaw, this.chars, (c) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.mapCursor, wheel);
       // Thanh tiến trình đặt / gỡ bom
       const a = view.action;
       if (a) this.hud.progress(a.kind === 'plant' ? 'Đang đặt bom…' : `Đang gỡ bom…${view.kit ? ' (bộ gỡ bom)' : ''}`, (this.time - a.start) / (a.end - a.start));

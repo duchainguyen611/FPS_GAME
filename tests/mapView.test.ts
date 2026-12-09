@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { bigMapView, forwardXZ, rotXZ, showBombCarrier, unrotXZ } from '../src/ui/mapView';
+import type { Character } from '../src/game/character';
+
+const box = [{ x: -40, z: -30 }, { x: 40, z: 30 }];
+const W = 800;
+
+describe('bản đồ lớn xoay theo hướng nhìn', () => {
+  it('đặt hướng nhìn của người chơi lên phía trên ở mọi góc', () => {
+    for (const yaw of [0, 0.7, Math.PI / 2, 2.5, -1.2]) {
+      const f = forwardXZ(yaw), d = rotXZ(f.x, f.z, yaw);
+      expect(d.x).toBeCloseTo(0, 6);
+      expect(d.y).toBeCloseTo(-1, 6);
+    }
+  });
+
+  it('điểm phía trước người chơi hiện phía trên điểm người chơi', () => {
+    const yaw = 1.1, v = bigMapView(box, yaw, W), me = { x: 5, z: -3 }, f = forwardXZ(yaw);
+    const a = v.P(me.x, me.z), b = v.P(me.x + f.x * 10, me.z + f.z * 10);
+    expect(b.x).toBeCloseTo(a.x, 4);
+    expect(b.y).toBeLessThan(a.y);
+  });
+
+  it('kéo chuột lên thì con trỏ đi theo hướng nhìn trong thế giới', () => {
+    const yaw = -2.3, v = bigMapView(box, yaw, W), f = forwardXZ(yaw);
+    const w = v.unmove(0, -100);
+    const len = Math.hypot(w.x, w.z);
+    expect(w.x / len).toBeCloseTo(f.x, 6);
+    expect(w.z / len).toBeCloseTo(f.z, 6);
+  });
+
+  it('unrotXZ là ngược của rotXZ', () => {
+    const q = rotXZ(3, -7, 0.9), back = unrotXZ(q.x, q.y, 0.9);
+    expect(back.x).toBeCloseTo(3, 6);
+    expect(back.z).toBeCloseTo(-7, 6);
+  });
+
+  it('cả vùng có nội dung nằm trong khung ở mọi góc xoay', () => {
+    for (const yaw of [0, 0.4, Math.PI / 4, 1.3, 3]) {
+      const v = bigMapView(box, yaw, W);
+      for (const [x, z] of [[-40, -30], [40, -30], [40, 30], [-40, 30]]) {
+        const p = v.P(x, z);
+        expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(W);
+        expect(p.y).toBeGreaterThanOrEqual(0); expect(p.y).toBeLessThanOrEqual(W);
+      }
+    }
+  });
+});
+
+describe('biểu tượng người cầm bom', () => {
+  const ch = (team: string, alive: boolean, hasBomb: boolean) => ({ team, alive, hasBomb }) as unknown as Character;
+  const me = ch('orange', true, false);
+
+  it('hiện cho đồng đội còn sống đang cầm bom', () => {
+    expect(showBombCarrier(ch('orange', true, true), me)).toBe(true);
+  });
+  it('không hiện cho địch cầm bom, người đã chết hay người không cầm bom', () => {
+    expect(showBombCarrier(ch('blue', true, true), me)).toBe(false);
+    expect(showBombCarrier(ch('orange', false, true), me)).toBe(false);
+    expect(showBombCarrier(ch('orange', true, false), me)).toBe(false);
+  });
+});

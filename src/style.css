@@ -10,6 +10,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #111; font
 h1 { font-size: 46px; letter-spacing: 6px; color: #ffb347; text-shadow: 0 2px 0 #7a3c00; }
 h2 { font-size: 26px; margin-bottom: 12px; }
 .sub { color: #c9c2b5; margin: 4px 0 22px; }
+.sub.busy { color: #ffcf33; }
 .row { display: flex; align-items: center; justify-content: space-between; margin: 12px 0; gap: 16px; }
 .row label { color: #ddd; min-width: 150px; }
 .row input[type=range] { flex: 1; accent-color: #ff8a1f; }
@@ -172,7 +173,10 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 #hint { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 15px; color: #fff; background: rgba(0,0,0,0.45); padding: 3px 10px; border-radius: 4px; }
 #hint:empty, #buy-hint:empty { display: none; }
 #buy-hint { position: absolute; left: 20px; bottom: 70px; font-size: 14px; color: #ffd27a; }
-.portrait.bomb::after { content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ff2b2b; box-shadow: 0 0 4px #f00; }
+/* Dấu người cầm bom: cùng hình với drawBombIcon trên radar/bản đồ lớn (tròn vàng viền đen, bom đen, ngòi đỏ) */
+.portrait.bomb::after, .bomb-ico { content: ''; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 31 22'%3E%3Crect x='0.5' y='0.5' width='28' height='19' rx='3' fill='%23c8c09c' stroke='%23000' stroke-width='2'/%3E%3Crect x='3' y='1.5' width='3.4' height='17' fill='%236f6a55'/%3E%3Crect x='22.6' y='1.5' width='3.4' height='17' fill='%236f6a55'/%3E%3Crect x='8.3' y='4' width='12.4' height='12' fill='%23111'/%3E%3Crect x='9.8' y='6' width='9.4' height='6' fill='%233fd8b4'/%3E%3Ccircle cx='17.5' cy='14' r='1.4' fill='%23ff3b1f'/%3E%3C/svg%3E") center / contain no-repeat; }
+.portrait.bomb::after { position: absolute; top: 1px; right: 1px; width: 18px; height: 13px; }
+.bomb-ico { display: inline-block; width: 17px; height: 12px; vertical-align: -1px; margin-left: 4px; }
 
 #buymenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1240px, 96vw); height: min(660px, 92vh); display: flex; flex-direction: column; overflow: hidden; background: rgba(14,15,18,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 10px 14px 10px; z-index: 5; pointer-events: auto; cursor: default; text-shadow: none; backdrop-filter: blur(3px); }
 #bm-note { position: absolute; left: calc(50% - 25px); bottom: 100px; transform: translateX(-50%); padding: 7px 16px; border-radius: 4px; background: rgba(120,28,20,0.94); border: 1px solid rgba(255,120,90,0.55); color: #ffe2d6; font-size: 14px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 2; }

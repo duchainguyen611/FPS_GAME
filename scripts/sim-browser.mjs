@@ -8,6 +8,8 @@ import { chromium } from 'playwright';
 
 const rounds = Number(process.argv[2] ?? 10);
 const quiet = process.argv.includes('--quiet');
+// --profile: đo CPU từng hàm trong AI (bộ lấy mẫu của trình duyệt) + chia thời gian các nhịp nặng theo phương thức
+const profile = process.argv.includes('--profile');
 // Bản đồ: --map=hue | ha_noi | sai_gon (mặc định: bản đồ đang chọn trong cài đặt)
 const mapArg = process.argv.find((a) => a.startsWith('--map='))?.slice(6);
 
@@ -17,7 +19,7 @@ const url = server.resolvedUrls.local[0] + 'play/';
 // Chromium của Playwright; chưa cài thì dùng Edge / Chrome có sẵn trên máy
 let browser;
 for (const channel of [undefined, 'msedge', 'chrome']) {
-  try { browser = await chromium.launch({ channel, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] }); break; }
+  try { browser = await chromium.launch({ channel, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', ...(process.env.SIM_TRACE_GC ? ['--js-flags=--trace-gc'] : [])] }); break; }
   catch { /* thử trình duyệt tiếp theo */ }
 }
 if (!browser) throw new Error('Không mở được trình duyệt');
@@ -34,6 +36,14 @@ try {
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
   await page.click('#play', { timeout: 120000 });
   await page.waitForTimeout(300);
+  let cdp = null;
+  if (profile) {
+    await page.evaluate(() => { window.__simProfile = true; });
+    cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
+    await cdp.send('Profiler.start');
+  }
 
   const out = await page.evaluate(async (rounds) => {
     const g = window.__game;
@@ -67,6 +77,44 @@ try {
     let cur = 0;
     const wrap = (P, name) => { const f = P[name]; P[name] = function (...a) { const s = performance.now(); const r = f.apply(this, a); cur += performance.now() - s; return r; }; };
     wrap(BotP, 'update'); wrap(TeamP, 'update');
+    // --profile: thời gian riêng (trừ hàm con) của từng phương thức, tách riêng các nhịp AI > 2 ms
+    const prof = { all: {}, spike: {}, tickNow: {}, spikes: 0, depth: 0 };
+    if (window.__simProfile) {
+      const stack = [];
+      const deep = (P, tag) => {
+        for (const name of Object.getOwnPropertyNames(P)) {
+          if (name === 'constructor') continue;
+          const d = Object.getOwnPropertyDescriptor(P, name);
+          if (!d || typeof d.value !== 'function') continue;
+          const f = d.value, key = `${tag}.${name}`;
+          P[name] = function (...a) {
+            if (!prof.depth && tag !== 'Bot' && tag !== 'Team') return f.apply(this, a);
+            prof.depth++; const fr = { s: performance.now(), child: 0 }; stack.push(fr);
+            try { return f.apply(this, a); } finally {
+              const el = performance.now() - fr.s; stack.pop(); prof.depth--;
+              if (stack.length) stack[stack.length - 1].child += el;
+              const self = el - fr.child;
+              prof.tickNow[key] = (prof.tickNow[key] ?? 0) + self;
+            }
+          };
+        }
+      };
+      // Ai gọi tìm đường: số lần + tổng thời gian theo hàm gọi
+      const NavP = Object.getPrototypeOf(g.nav), fp0 = NavP.findPath;
+      prof.callers = {};
+      NavP.findPath = function (...a) {
+        const fr = new Error().stack.split('\n').slice(2).find((l) => !/<computed>|P\.\w+ \(|NavP\./.test(l)) ?? '';
+        const who = (fr.match(/at (?:new )?([\w$.]+) /)?.[1] ?? '?') + (a[6] ? '(avoid)' : '');
+        const t0 = performance.now(); const r = fp0.apply(this, a); const el = performance.now() - t0;
+        const e = (prof.callers[who] ??= { n: 0, ms: 0, max: 0, len: 0 }); e.n++; e.ms += el; e.max = Math.max(e.max, el); e.len += r ? r.length : 0;
+        return r;
+      };
+      deep(BotP, 'Bot'); deep(TeamP, 'Team'); deep(Object.getPrototypeOf(g.nav), 'Nav'); deep(Object.getPrototypeOf(g), 'Game');
+      const b0 = g.bots[0];
+      for (const [k, v] of Object.entries(b0)) if (v && typeof v === 'object' && v.constructor && v.constructor !== Object && v.constructor !== Array && !(v instanceof Map) && !(v instanceof Set) && /^[A-Z]/.test(v.constructor.name) && !['Vector3', 'Bot', 'TeamBrain', 'NavGrid', 'Game', 'Character'].includes(v.constructor.name) && !v.constructor.prototype.__wrapped) { v.constructor.prototype.__wrapped = true; deep(v.constructor.prototype, v.constructor.name); }
+      const tb = g.brains.blue;
+      for (const [k, v] of Object.entries(tb)) if (v && typeof v === 'object' && v.constructor && v.constructor !== Object && v.constructor !== Array && !(v instanceof Map) && !(v instanceof Set) && /^[A-Z]/.test(v.constructor.name) && !['Vector3', 'Bot', 'TeamBrain', 'NavGrid', 'Game', 'Character'].includes(v.constructor.name) && !v.constructor.prototype.__wrapped) { v.constructor.prototype.__wrapped = true; deep(v.constructor.prototype, v.constructor.name); }
+    }
     // Đầu dò di chuyển: lực đi thật mỗi nhịp và trạng thái lúc gọi updateMove
     const um = BotP.updateMove;
     BotP.updateMove = function (w, dt) {
@@ -145,6 +193,12 @@ try {
       g.tick(1 / 60);
       g.running = false;
       ai.push(cur);
+      if (window.__simProfile) {
+        const tgt = cur > 2 ? prof.spike : null; if (tgt) prof.spikes++;
+        if (cur > (prof.worstMs ?? 0)) { prof.worstMs = cur; prof.worst = { ...prof.tickNow }; prof.worstAt = `${g.match.round}|${g.match.phase}|${g.match.roundElapsed.toFixed(2)}s`; }
+        for (const k in prof.tickNow) { prof.all[k] = (prof.all[k] ?? 0) + prof.tickNow[k]; if (tgt) tgt[k] = (tgt[k] ?? 0) + prof.tickNow[k]; }
+        prof.tickNow = {};
+      }
       ticks++;
       if (g.match.phase === 'live') {
         endAt = g.match.roundElapsed;
@@ -223,6 +277,7 @@ try {
     reacts.sort((a, b) => a - b);
     return {
       lanes, stuck, holdAt, defDeaths, defPhase, atkPhase,
+      prof: window.__simProfile ? { all: prof.all, spike: prof.spike, spikes: prof.spikes, ticks: ai.length, worst: prof.worst, worstMs: prof.worstMs, worstAt: prof.worstAt, callers: prof.callers } : null,
       log, results, plays: st.plays, carrierLog, lineupDropLog, preExec, preExecDist: preExecDist.sort((a, b) => a - b).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 10)) === 0).map((x) => x.toFixed(0)),
       counts: { rounds: results.length, planted: st.plantedRounds, attackWins: st.attackWins ?? 0, ...why, carrierDeaths, carrierEarly, lineupThrown: lu.thrown, lineupQueued: lu.queued ?? 0 },
       metrics: {
@@ -247,10 +302,62 @@ try {
         aiAvgMs: ai.reduce((s, x) => s + x, 0) / ai.length,
         aiP99Ms: ai[Math.floor(ai.length * 0.99)],
         aiMaxMs: ai[ai.length - 1],
+        aiOver2ms: ai.filter((x) => x > 2).length,
+        aiOver5ms: ai.filter((x) => x > 5).length,
+        aiOver16ms: ai.filter((x) => x > 16).length,
       },
     };
   }, rounds);
 
+  if (cdp) {
+    const { profile: pr } = await cdp.send('Profiler.stop');
+    // Thời gian riêng theo hàm, chỉ trong cây con của Bot.update / TeamBrain.update
+    const byId = new Map(pr.nodes.map((n) => [n.id, n]));
+    const parent = new Map(); for (const n of pr.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+    const inAi = new Map();
+    const isRoot = (n) => n.callFrame.functionName === 'update' && /ai\/(bot|teamBrain)\.ts/.test(n.callFrame.url);
+    const under = (id) => { if (inAi.has(id)) return inAi.get(id); const n = byId.get(id); const p = parent.get(id); const r = isRoot(n) || (p !== undefined && under(p)); inAi.set(id, r); return r; };
+    const self = {}; let tot = 0;
+    for (let i = 0; i < pr.samples.length; i++) {
+      const id = pr.samples[i]; const dt = (pr.timeDeltas[i + 1] ?? 0) / 1000;
+      if (!under(id)) continue;
+      const n = byId.get(id), f = n.callFrame;
+      const k = `${f.functionName || '(anon)'} ${f.url.replace(/^.*\/src\//, '').replace(/\?.*$/, '')}:${f.lineNumber + 1}`;
+      self[k] = (self[k] ?? 0) + dt; tot += dt;
+    }
+    {
+      // Dọn rác (GC) rơi vào giữa lúc AI chạy: mẫu "(garbage collector)" kẹp giữa hai mẫu trong AI
+      let run = 0, before = false; const runs = [];
+      for (let i = 0; i < pr.samples.length; i++) {
+        const id = pr.samples[i], dt = (pr.timeDeltas[i + 1] ?? 0) / 1000, name = byId.get(id).callFrame.functionName;
+        if (name === '(garbage collector)') { run += dt; continue; }
+        const ai = under(id);
+        if (run > 0 && before && ai) runs.push(run);
+        run = 0; before = ai;
+      }
+      runs.sort((a, b) => b - a);
+      // Khoảng trống giữa hai mẫu liên tiếp trong AI (luồng bị hệ điều hành tạm dừng / máy bận việc khác)
+      const gaps = [];
+      for (let i = 1; i < pr.samples.length - 1; i++) { const dt = pr.timeDeltas[i + 1] / 1000; if (dt > 5 && under(pr.samples[i]) && under(pr.samples[i + 1])) gaps.push(dt); }
+      gaps.sort((a, b) => b - a);
+      console.log(`KHOẢNG TRỐNG LẤY MẪU GIỮA LÚC AI CHẠY: > 5 ms: ${gaps.length}, > 16 ms: ${gaps.filter((x) => x > 16).length}, lâu nhất: ${gaps.slice(0, 8).map((x) => x.toFixed(1)).join(' ')}`);
+      console.log(`DỌN RÁC GIỮA LÚC AI CHẠY: ${runs.length} lần, tổng ${runs.reduce((a, b) => a + b, 0).toFixed(0)} ms, > 5 ms: ${runs.filter((x) => x > 5).length}, > 16 ms: ${runs.filter((x) => x > 16).length}, lâu nhất: ${runs.slice(0, 8).map((x) => x.toFixed(1)).join(' ')}`);
+    }
+    console.log(`
+CPU AI (mẫu trình duyệt) tổng ${tot.toFixed(0)} ms — hàm tốn nhất (thời gian riêng):`);
+    for (const [k, v] of Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`  ${(100 * v / tot).toFixed(1).padStart(5)}%  ${v.toFixed(0).padStart(6)} ms  ${k}`);
+  }
+  if (out.prof) {
+    const show = (o, title, per) => { console.log(title); for (const [k, v] of Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${(v / per).toFixed(4).padStart(8)} ms  ${k}`); };
+    show(out.prof.all, `
+PHƯƠNG THỨC (thời gian riêng, ms mỗi nhịp, ${out.prof.ticks} nhịp)`, out.prof.ticks);
+    show(out.prof.spike, `
+NHỊP NẶNG > 2 ms (${out.prof.spikes} nhịp, ms mỗi nhịp nặng)`, Math.max(1, out.prof.spikes));
+    console.log('\nAI GỌI TÌM ĐƯỜNG (số lần · tổng ms · lâu nhất ms · số điểm TB)');
+    for (const [k, v] of Object.entries(out.prof.callers ?? {}).sort((a, b) => b[1].ms - a[1].ms)) console.log(`  ${String(v.n).padStart(6)} · ${v.ms.toFixed(0).padStart(6)} · ${v.max.toFixed(1).padStart(6)} · ${(v.len / v.n).toFixed(1).padStart(5)}  ${k}`);
+    show(out.prof.worst ?? {}, `
+NHỊP NẶNG NHẤT ${out.prof.worstMs?.toFixed(1)} ms (vòng|giai đoạn|thời điểm ${out.prof.worstAt})`, 1);
+  }
   if (process.argv.includes('--json')) console.log('SIMJSON ' + JSON.stringify({ metrics: out.metrics, preExec: out.preExec, counts: out.counts, lineups: out.metrics.lineupSuccess }));
   if (!quiet) console.log(out.log.join('\n'));
   console.log('\nLỐI CHƠI\n' + out.plays.join('\n'));

@@ -17,6 +17,7 @@ import { canHear } from './perception/hearing';
 import { confidence, TeamMemory, type InfoSource } from './perception/memory';
 import { TeamAngles } from './tactics/angleCheck';
 import { estimateWinProb } from './tactics/forceRatio';
+import { buyPlan } from './tactics/buyPlan';
 import { retakeStages } from './tactics/retake';
 import { CalloutQueue, hurtText, killText } from './team/callouts';
 import type { BotWorld, SiteId, SoundEvent } from './types';
@@ -125,6 +126,17 @@ export class TeamBrain {
   /** Thủ chọn lối ra sớm: bot ít lùi hơn. */
   aggro = false;
   private buyMode: 'pistol' | 'full' | 'force' | 'eco' = 'full';
+  /** Lựa chọn mua cần chấm điểm cuối vòng này (force: vòng này; eco: vòng full buy sau eco). */
+  private buyLearn: { key: string; mode: 'force' | 'eco' } | null = null;
+  /** Vừa eco do bộ học chọn: khoá tình huống, chờ vòng full buy kế tiếp để chấm. */
+  private ecoLearn: string | null = null;
+  /** Công: vòng này bot đã thấy khói phủ lên bom đã đặt (Thủ khói rồi gỡ) — học thói quen Thủ. */
+  private bombSmoked = false;
+
+  /** Bot báo: khói đang phủ bom đã đặt. */
+  noteBombSmoked() { if (this.side === 'attack' && this.planted) this.bombSmoked = true; }
+  /** Thủ hay ném khói lên bom rồi gỡ cỡ nào (0..1, đã học qua các vòng / các trận trên bản đồ này). */
+  smokeDefuseHabit() { return this.learner.smokeDefuseHabit(); }
   assignments = new Map<number, Assignment>();
   private followDecided = false;
   private lastPlanCheck = 0;
@@ -251,7 +263,8 @@ export class TeamBrain {
     cands.sort((p, q) => p.d - q.d);
     let best: P | null = null, bestLen = Infinity;
     for (const c of cands.slice(0, 5)) {
-      const path = w.nav.findPath(from.x, from.z, c.x, c.z);
+      // Chỉ cần biết có ngắn hơn bestLen không: dừng làm mượt khi đã dài bằng (kết quả như tính hết đường)
+      const path = w.nav.findPath(from.x, from.z, c.x, c.z, undefined, undefined, undefined, undefined, bestLen);
       if (!path) continue;
       let len = 0, px = from.x, pz = from.z;
       for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
@@ -726,14 +739,25 @@ export class TeamBrain {
     }
 
     const kept = members.filter(hasGood);
-    const ready = members.filter((c) => hasGood(c) || c.money >= fullCost).length;
-    const avg = members.reduce((s, c) => s + c.money, 0) / members.length;
     const enemy: Team = this.team === 'blue' ? 'orange' : 'blue';
-    const desperate = match.lossStreak[this.team] >= 3 || match.isMatchPoint(enemy) || match.round === RULES.halfRounds;
-    void ready; void avg; void desperate;
-    // Không save tiền: vòng nào cũng mua ngay khẩu tốt nhất đủ tiền
-    const mode = 'full' as 'full' | 'force' | 'eco';
+    // Tiền không mang sang vòng sau (cuối hiệp) hoặc thua vòng này là thua trận → dồn hết
+    const lastChance = match.round === RULES.halfRounds || match.isMatchPoint(enemy);
+    const plan = buyPlan({
+      members: members.map((c) => ({ money: c.money, hasGood: hasGood(c), armorOk: c.armor >= 100 })),
+      fullCost, lossStreak: match.lossStreak[this.team], lastChance,
+    });
+    // Ca lưỡng lự: kinh nghiệm force / eco đã học quyết
+    let mode: 'full' | 'force' | 'eco' = plan.mode;
+    if (plan.contested && mode !== 'full') mode = this.learner.chooseBuy(side, plan.key, mode);
     this.buyMode = mode;
+    // Chấm điểm: force chấm ngay vòng này; eco chấm vòng full buy kế tiếp (vòng "lật kèo")
+    this.buyLearn = plan.contested && mode !== 'full' ? { key: plan.key, mode } : null;
+    if (this.ecoLearn) {
+      // Eco xong mà vòng này vẫn không đủ full buy: eco đó không đáng (chấm thua)
+      if (mode === 'full') this.buyLearn = { key: this.ecoLearn, mode: 'eco' };
+      else this.learner.recordBuy(side, this.ecoLearn, 'eco', false);
+      this.ecoLearn = null;
+    }
 
     if (mode === 'full') {
       // Bot có tay ngắm tốt nhất được ưu tiên cầm súng bắn tỉa
@@ -774,7 +798,8 @@ export class TeamBrain {
         this.buyNades(botOf(c), buy, 4);
         if (c.money >= 1500) pistolUpgrade(c, 800);
       }
-      say(kept.length ? `Full buy! ${kept.length} saved guns, just topping up.` : 'Full buy: rifles, armor, nades!');
+      say(this.buyLearn?.mode === 'eco' ? "Saved up, full buy now, let's turn it around!"
+        : kept.length ? `Full buy! ${kept.length} saved guns, just topping up.` : 'Full buy: rifles, armor, nades!');
     } else if (mode === 'force') {
       for (const c of members) {
         if (!c.slots.primary) {
@@ -786,7 +811,7 @@ export class TeamBrain {
         armor(c, hasGood(c));
         this.buyNades(botOf(c), buy, 1);
       }
-      say('Too many losses, force buy!');
+      say(lastChance ? 'Last chance, force buy everything!' : 'Force buy, SMGs and armor!');
     } else {
       for (const c of members) {
         if (hasGood(c)) {
@@ -795,7 +820,8 @@ export class TeamBrain {
           if (c.money >= 1500) this.buyNades(botOf(c), buy, 1);
         } else if (c.money >= 3200 && Math.random() < 0.4) choose(c, pistols, 2500);
       }
-      say(kept.length ? 'Eco round, play your saved guns.' : 'Eco round, save for next!');
+      // Vòng sau đủ full buy: báo cả đội save
+      say(kept.length ? 'Eco round, play your saved guns.' : plan.fullNext ? 'Eco now, full buy next round!' : 'Eco round, save for next!');
     }
   }
 
@@ -1626,6 +1652,15 @@ export class TeamBrain {
     const weight = { full: 1, pistol: 0.8, force: 0.7, eco: 0.35 }[this.buyMode];
     const site = this.side === 'attack' ? this.plan : this.hitSite;
     this.learner.record(this.side, this.play, reward, weight, won, { site, reason: info.reason, planted: info.planted });
+    // Học tiền: force chấm theo vòng này; eco thì đợi vòng full buy sau mới chấm
+    if (this.buyLearn) {
+      if (this.buyLearn.mode === 'force' || this.buyMode === 'full') this.learner.recordBuy(this.side, this.buyLearn.key, this.buyLearn.mode, won);
+      else this.ecoLearn = this.buyLearn.key;
+      this.buyLearn = null;
+    }
+    // Học thói quen Thủ: vòng đã đặt bom, Thủ có ném khói phủ bom không
+    if (this.side === 'attack' && info.planted) this.learner.noteSmokeDefuse(this.bombSmoked);
+    this.bombSmoked = false;
     if (this.side === 'attack' && this.routeSite) this.learner.routeResult(this.routeSite, this.mainRoute, this.routeDied);
     if (this.side === 'attack') {
       // Nhớ khu nào địch dồn người (phai dần để bắt kịp khi địch đổi cách xếp)

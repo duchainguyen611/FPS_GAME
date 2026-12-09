@@ -5,7 +5,7 @@ import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
 import type { P } from '../world/mapData';
-import { CARRIER, COURAGE, DECISION_LEARN, LINEUPS, QUIET, RETREAT, SNIPER_THREAT, SURVIVAL, VISION } from './config';
+import { CARRIER, COURAGE, DECISION_LEARN, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, SURVIVAL, VISION } from './config';
 import type { DecisionCtx, DecisionKind } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -71,6 +71,8 @@ const _eye = new Vector3();
 let lastSolveTick = -1;
 const _tp = new Vector3();
 const _tp2 = new Vector3();
+const _sa = new Vector3();
+const _sb = new Vector3();
 
 /**
  * Tầng cá nhân của bot: nhìn (nón 100° + tia dò), nghe, nhớ, tìm đường,
@@ -135,6 +137,15 @@ export class Bot {
   private retakeFlash = false;
   private retakeSmoke = false;
   private postPlantNade = false;
+  /** Công xả vào khói phủ bom: còn xả tới lúc này, ngắm quanh điểm sprayAt (bom). */
+  private sprayUntil = 0;
+  private sprayAt = new Vector3();
+  /** Xả liên tục (nghe tiếng gỡ) hay bắn thăm dò từng phát (chỉ đoán theo thói quen Thủ). */
+  private sprayHard = false;
+  private sprayNextTap = 0;
+  /** Đã hỏi bộ học cho đám khói này chưa, và nó chọn xả hay không. */
+  private sprayAsked = false;
+  private sprayChoice = false;
   private peekNext = 0;
   private peekUntil = 0;
   private peekDir = 1;
@@ -209,6 +220,9 @@ export class Bot {
     this.retakeFlash = false;
     this.retakeSmoke = false;
     this.postPlantNade = false;
+    this.sprayUntil = 0;
+    this.sprayAsked = false;
+    this.sprayChoice = false;
     this.contact = false;
     this.earlyDone = false;
     this.repositionAt = Infinity;
@@ -689,7 +703,7 @@ export class Bot {
         } else if (wpn.reserve > 0) w.startReload(c);
         else if (c.current === 'primary' && c.slots.secondary) w.switchWeapon(c, 'secondary');
         else w.switchWeapon(c, 'knife');
-      } else if (this.state !== 'engage' && t - this.targetSeenAt > 1.5 && wpn.mag < wpn.def.mag * 0.45 && wpn.reserve > 0) {
+      } else if (this.state !== 'engage' && !(t < this.sprayUntil) && t - this.targetSeenAt > 1.5 && wpn.mag < wpn.def.mag * 0.45 && wpn.reserve > 0) {
         w.startReload(c);
       }
     } else if (!isGun && c.current !== 'knife') {
@@ -822,7 +836,8 @@ export class Bot {
     cands.sort((p, q) => p.d - q.d);
     let best: GroundItem | null = null, bestScore = -Infinity;
     for (const { it } of cands.slice(0, 5)) {
-      const path = w.nav.findPath(c.pos.x, c.pos.z, it.pos.x, it.pos.z);
+      // Chỉ cần biết đường có quá 60 m không: dừng làm mượt khi đã quá (kết quả như tính hết đường)
+      const path = w.nav.findPath(c.pos.x, c.pos.z, it.pos.x, it.pos.z, undefined, undefined, undefined, undefined, 60 + 1e-6);
       if (!path) continue;
       let len = 0, px = c.pos.x, pz = c.pos.z;
       for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
@@ -971,6 +986,8 @@ export class Bot {
       const bomb = w.bomb.pos;
       // Chỉ biết có người gỡ bom khi NGHE tiếng gỡ (hoặc thấy tận mắt)
       const defusing = t - this.heardDefuseAt < 2.5 || (!!this.target && this.target.action?.kind === 'defuse' && t - this.targetSeenAt < 0.5);
+      // Thủ khói phủ bom: nhớ chỗ bom, đứng ngoài khói xả vào
+      if (this.smokeDefuseSpray(w, bomb, defusing)) return;
       if (defusing) {
         if (!this.postPlantNade) {
           this.postPlantNade = true;
@@ -1206,6 +1223,40 @@ export class Bot {
    * Hỏi bộ học quyết định: chọn `yes` hay `no` (ruleYes: luật sẵn có khuyên `yes`). Ghi nhật ký chuyển trạng thái
    * khi bot chọn khác luật (để gỡ lỗi / thấy bot đang học).
    */
+  /**
+   * Công sau khi đặt bom: khói phủ lên bom (Thủ khói rồi gỡ) → nhớ chỗ bom, đứng ngoài khói xả súng vào.
+   * Nghe tiếng gỡ: xả liên tục. Chưa nghe mà đội đã học là Thủ hay khói-gỡ: bắn thăm dò từng phát.
+   * Xả hay đi vào khói tìm là quyết định được học (kind 'smokeDefuse'): xả mà hạ được người gỡ thì lần sau xả nhiều hơn.
+   * Trả về true nếu đang xả (bot đứng yên, không đi tiếp).
+   */
+  private smokeDefuseSpray(w: BotWorld, bomb: Vector3, defusing: boolean): boolean {
+    const c = this.c, t = w.time;
+    _sa.set(bomb.x, bomb.y + 0.3, bomb.z);
+    _sb.set(bomb.x, bomb.y + 1.3, bomb.z);
+    if (!w.smokeBlocks(_sa, _sb)) { this.sprayAsked = false; return false; }
+    this.brain.noteBombSmoked();
+    // Chỉ xả khi có dấu hiệu đang gỡ: nghe tiếng, hoặc Thủ hay khói-gỡ (đã học)
+    const habit = this.brain.smokeDefuseHabit() >= SMOKE_SPRAY.habitMin;
+    if (!defusing && !habit) return false;
+    if (!c.slots.primary && !c.slots.secondary) return false;
+    c.eye(_eye);
+    _tp2.set(bomb.x, bomb.y + SMOKE_SPRAY.aimH, bomb.z);
+    // Phải nhìn thẳng tới bom (chỉ khói che, không tường), trong tầm
+    if (_eye.distanceTo(_tp2) > SMOKE_SPRAY.maxDist || !lineOfSight(w.boxes, _eye, _tp2)) return false;
+    if (!this.sprayAsked) {
+      this.sprayAsked = true;
+      this.sprayChoice = this.learnChoice(w, 'smokeDefuse', true, 'spray', 'walk');
+      if (this.sprayChoice) this.brain.say(c, defusing ? 'Spraying the smoke on the bomb!' : 'Tapping the smoke, they always smoke-defuse!');
+    }
+    if (!this.sprayChoice) return false;
+    this.state = 'hold';
+    this.path = [];
+    this.sprayAt.copy(_tp2);
+    this.sprayHard = defusing;
+    this.sprayUntil = t + 0.6;
+    return true;
+  }
+
   private learnChoice(w: BotWorld, d: DecisionKind, ruleYes: boolean, yes: string, no: string): boolean {
     const r = this.brain.decisions.decide(this.c.id, d, this.decisionCtx(), w.time, yes, no, ruleYes);
     if (r !== ruleYes && DEBUG_DECISIONS.on) console.debug(`[bot ${this.c.name}] ${d}: ${r ? yes : no} (luật: ${ruleYes ? yes : no})`);
@@ -1298,7 +1349,7 @@ export class Bot {
     const home = this.brain.side === 'attack' ? w.map.spawns.attack : w.map.spawns.defend;
     const targets: P[] = [...mates.slice(0, 1).map((m) => ({ x: m.pos.x, z: m.pos.z })), ...home.slice(0, 1)];
     for (const tg of targets) {
-      const path = w.nav.findPath(c.pos.x, c.pos.z, tg.x, tg.z);
+      const path = w.nav.findPath(c.pos.x, c.pos.z, tg.x, tg.z, undefined, undefined, undefined, undefined, 14);   // chỉ cần 14 m đầu
       if (!path || !path.length) continue;
       let px = c.pos.x, pz = c.pos.z, acc = 0, q: P = path[path.length - 1];
       for (const nd of path) {
@@ -1376,7 +1427,8 @@ export class Bot {
     let best: P | null = null, bestLen = Infinity, far: P | null = null, farD = -1, farLen = 0;
     for (const cand of cands) {
       if (Math.hypot(cand.x - bomb.x, cand.z - bomb.z) < R * 0.6) continue;
-      const path = w.nav.findPath(c.pos.x, c.pos.z, cand.x, cand.z);
+      // Đã có lối thoát dài bestLen: đường khác chỉ cần xét tới chừng đó (dài hơn thì chắc chắn không tốt hơn)
+      const path = w.nav.findPath(c.pos.x, c.pos.z, cand.x, cand.z, undefined, undefined, undefined, undefined, bestLen);
       if (!path || !path.length) continue;
       let px = c.pos.x, pz = c.pos.z, len = 0, hit: P | null = null;
       for (const nd of path) {
@@ -1488,7 +1540,7 @@ export class Bot {
 
   /** Hướng nhìn về góc khuất ~7 m dọc đường đi từ at tới to (chỗ địch sẽ ló ra). */
   private lookAlong(w: BotWorld, at: P, to: P): number | null {
-    const path = w.nav.findPath(at.x, at.z, to.x, to.z);
+    const path = w.nav.findPath(at.x, at.z, to.x, to.z, undefined, undefined, undefined, undefined, 8);   // chỉ cần ~7 m đầu
     if (!path || !path.length) return null;
     let px = at.x, pz = at.z, acc = 0, q: P = path[0];
     for (const n of path) {
@@ -1551,7 +1603,7 @@ export class Bot {
           : [w.map.spawns.defend[0], { x: 0, z: -10 }];
     for (const tgt of targets) {
       if (Math.hypot(tgt.x - at.x, tgt.z - at.z) < 12) continue;
-      const path = w.nav.findPath(at.x, at.z, tgt.x, tgt.z);
+      const path = w.nav.findPath(at.x, at.z, tgt.x, tgt.z, undefined, undefined, undefined, undefined, 8);   // chỉ cần ~7 m đầu
       if (!path || !path.length) continue;
       // Điểm cách ~7 m dọc đường đi — chính là góc khuất địch sẽ ló ra
       let px = at.x, pz = at.z, acc = 0, q: P = path[0];
@@ -1618,6 +1670,15 @@ export class Bot {
       speed = this.d.aimSpeed;
     } else if (this.state === 'engage' && this.target) {
       // Chưa phản xạ kịp: vẫn nhìn như cũ
+    } else if (t < this.sprayUntil && this.state === 'hold') {
+      // Xả vào khói phủ bom: quét ngang quanh bom, bù giật như lúc bắn thật
+      const bx = this.sprayAt.x - _eye.x, bz = this.sprayAt.z - _eye.z, len = Math.hypot(bx, bz) || 1;
+      const sw = Math.sin(t * 3.2) * SMOKE_SPRAY.sweep;
+      const dx = bx - (bz / len) * sw, dz = bz + (bx / len) * sw;
+      const [ry, rp] = patternAt(c.weapon.def, c.recoil);
+      wantYaw = yawTo(dx, dz) + ry * DEG * this.d.recoilComp;
+      wantPitch = pitchTo(dx, this.sprayAt.y - _eye.y, dz) - rp * DEG * this.d.recoilComp;
+      speed = this.d.aimSpeed;
     } else if (this.state === 'search') {
       const dx = this.lastSeenPos.x - _eye.x, dz = this.lastSeenPos.z - _eye.z;
       wantYaw = yawTo(dx, dz);
@@ -1656,7 +1717,7 @@ export class Bot {
       wantPitch = 0;
     }
     // Không bắn / không ném thì đứng thẳng: chỉ ngẩng / cúi rất nhẹ
-    if (this.state !== 'engage' && this.state !== 'throw') wantPitch = clamp(wantPitch, -0.1, 0.1);
+    if (this.state !== 'engage' && this.state !== 'throw' && !(t < this.sprayUntil)) wantPitch = clamp(wantPitch, -0.1, 0.1);
     this.lookYaw = wantYaw;
     this.lookPitch = wantPitch;
 
@@ -1680,6 +1741,16 @@ export class Bot {
       c.eye(_eye);
       const dx = this.lastSeenPos.x - _eye.x, dz = this.lastSeenPos.z - _eye.z;
       if (Math.abs(wrapAngle(yawTo(dx, dz) - c.yaw)) < 8 * DEG && c.canFire(t) && (c.weapon.def.automatic || t - c.lastShotTime > 0.35)) w.tryFire(c, true);
+      return;
+    }
+    // Xả vào khói phủ bom (người gỡ khuất trong khói)
+    if (this.state === 'hold' && t < this.sprayUntil && (c.weapon.def.slot === 'primary' || c.weapon.def.slot === 'secondary')) {
+      c.eye(_eye);
+      const dx = this.sprayAt.x - _eye.x, dz = this.sprayAt.z - _eye.z;
+      if (Math.abs(wrapAngle(yawTo(dx, dz) - c.yaw)) < 6 * DEG && c.canFire(t)) {
+        if (this.sprayHard) { if (c.weapon.def.automatic || t - c.lastShotTime > 0.3) w.tryFire(c, true); }
+        else if (t >= this.sprayNextTap) { w.tryFire(c, true); this.sprayNextTap = t + SMOKE_SPRAY.tapGap; }
+      }
       return;
     }
     if (this.state !== 'engage' || !e || !e.alive || t < this.reactAt || t - this.targetSeenAt > 0.25) {

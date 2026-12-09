@@ -95,6 +95,14 @@ export function weaponIconUrl(id: WeaponId): string | null {
   return url;
 }
 
+/**
+ * Vẽ sẵn hình mọi súng một lần lúc màn hình chờ còn hiện (~3 ms mỗi khẩu).
+ * Không vẽ sẵn thì lần đầu ai đó bị hạ bằng một khẩu, bảng hạ gục phải vẽ ngay giữa nhịp game → giật khung hình.
+ */
+export function warmWeaponIcons(ids: WeaponId[]) {
+  for (const id of ids) weaponIconUrl(id);
+}
+
 /** Hình cho đồ không có mô hình 3D (giáp, mũ, bộ gỡ bom). */
 export const GEAR_SVG: Record<string, string> = {
   vest: '<svg viewBox="0 0 60 40"><path d="M20 4 L26 4 L30 9 L34 4 L40 4 L44 12 L43 36 L17 36 L16 12 Z" fill="#c9dcf5"/><path d="M22 16 H38 M22 24 H38" stroke="#5d6b80" stroke-width="2"/></svg>',

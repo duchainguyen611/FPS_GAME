@@ -91,6 +91,44 @@ export const HUE_COL_DROP: GlbBox[] = [
   ['wall', -3.4, 0, -14.2, 3.4, 1.8, -5.8],
 ];
 
+/**
+ * Hào thành (bể cá koi trên Đường hào, lối phe Tấn công sang A): lan can đá cao 1,3 m, nhưng đứng lên cọc gỗ
+ * 2,16 m sát lan can (x −55,5, z 17) rồi nhảy là rơi vào hào → chắn người vô hình phía trên lan can tới 4 m
+ * (đỉnh cú nhảy từ cọc ~3,4 m). Chỉ chặn người đi (noShot): đạn, lựu, tầm nhìn vẫn qua.
+ * Kiểm tra: node scripts/hue-moat-check.mjs
+ */
+export const HUE_RAIL_GUARD: AABB[] = [
+  { minX: -57, minY: 1.3, minZ: -16, maxX: -56.6, maxY: 4, maxZ: 36, kind: 'planter', noShot: true },
+  { minX: -64, minY: 1.3, minZ: -16.4, maxX: -56.6, maxY: 4, maxZ: -16, kind: 'planter', noShot: true },
+  { minX: -64, minY: 1.3, minZ: 36, maxX: -56.6, maxY: 4, maxZ: 36.4, kind: 'planter', noShot: true },
+];
+
+/**
+ * Vật có hình trong map_hue.glb mà chưa có hộp va chạm (đi xuyên được), tìm bằng scripts/hue-audit.mjs:
+ * thêm hộp đúng bằng hình (chặn người, đạn, lựu như vật thật).
+ */
+const HB = (kind: AABB['kind'], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): AABB =>
+  ({ minX: x0, minY: y0, minZ: z0, maxX: x1, maxY: y1, maxZ: z1, kind });
+export const HUE_SOLID_ADD: AABB[] = [
+  // Cột góc nhà (trụ vữa 0,44 m ở góc tường)
+  HB('wall', -16, 0, -56.44, -15.56, 10.5, -56), HB('wall', -16, 0, 8, -15.56, 8.5, 8.44), HB('wall', -16, 0, 23.56, -15.56, 7, 24),
+  HB('wall', 15.56, 0, -56.44, 16, 8, -56), HB('wall', 15.56, 0, 8, 16, 7.5, 8.44), HB('wall', 15.56, 0, 23.56, 16, 9, 24),
+  HB('wall', 35.56, 0, 31.56, 36.44, 10, 32.12), HB('wall', 36, 0, 23.56, 36.44, 10, 24.44),
+  HB('wall', 41.56, 0, 23.56, 42, 8.5, 24.44),
+  // Cột này có mái hiên cửa hàng (cao 2,65–2,75 m) xuyên qua mép: chia hai đoạn dưới / trên mái hiên
+  HB('wall', 41.56, 0, 31.56, 42, 2.65, 32.44), HB('wall', 41.56, 2.75, 31.56, 42, 9, 32.44),
+  // Bốn cột cổng bình phong
+  HB('wall', -8.05, 0, 20.03, -6.95, 6.6, 20.33), HB('wall', -8.05, 0, 11.67, -6.95, 6.6, 11.97),
+  HB('wall', 6.95, 0, 20.03, 8.05, 6.6, 20.33), HB('wall', 6.95, 0, 11.67, 8.05, 6.6, 11.97),
+  // Chợ Mái (B): hai chồng nón lá và năm cuộn vải trên quầy
+  HB('stall', 36.6, 1.1, -47.4, 37.4, 1.7, -46.6), HB('stall', 38.5, 1.1, -47.4, 39.3, 1.6, -46.6),
+  HB('stall', 44.12, 1.1, -39.8, 45.68, 1.38, -36.2),
+  // Đình Sân Điện (A): bốn thanh lan can vàng giữa các cột (cao 2,71–2,79 m, sàn 2 m). Thanh mảnh nên chỉ chặn
+  // người đi (noShot); chắn từ sàn lên để không chui dưới thanh
+  ...([[-45.15, -35.28, -42.85, -35.18], [-46.82, -39.15, -46.72, -36.85], [-45.15, -40.82, -42.85, -40.72], [-41.28, -39.15, -41.18, -36.85]] as const)
+    .map(([x0, z0, x1, z1]) => ({ ...HB('wood', x0, 2, z0, x1, 2.79, z1), noShot: true })),
+];
+
 function useGlbColliders(boxes: AABB[], shapes: AABB[]): { boxes: AABB[]; shapes: AABB[]; added: AABB[]; removed: AABB[] } {
   const same6 = (a: GlbBox, b: GlbBox) => a[0] === b[0] && a.slice(1).every((v, i) => Math.abs((v as number) - (b[i + 1] as number)) < 1e-3);
   const list = (HUE_COLLIDERS as unknown as { boxes: GlbBox[] }).boxes?.filter((b) => !HUE_COL_DROP.some((d) => same6(b, d)));
@@ -143,6 +181,8 @@ export function buildHueMapData(): MapData {
   const ngo = ngoMonBoxes();
   glb.boxes.push(...ngo.boxes); glb.added.push(...ngo.boxes);
   boxes.push(...ngo.boxes); shapes.push(...ngo.shapes);
+  boxes.push(...HUE_RAIL_GUARD.map((b) => ({ ...b })));
+  boxes.push(...HUE_SOLID_ADD.map((b) => ({ ...b })));
   const E = origin + size;
   for (const r of [[origin - 1, origin - 1, E + 1, origin], [origin - 1, E, E + 1, E + 1], [origin - 1, origin - 1, origin, E + 1], [E, origin - 1, E + 1, E + 1]])
     boxes.push({ minX: r[0], minY: 0, minZ: r[1], maxX: r[2], maxY: 20, maxZ: r[3], kind: 'boundary' });

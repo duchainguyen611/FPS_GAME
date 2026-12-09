@@ -347,16 +347,85 @@ function overlaps(x: number, y: number, z: number, r: number, h: number, b: AABB
   return y < (b.ramp ? topIn(b, x, z, r) : b.maxY);
 }
 
+// ───── Lưới chia ô cho di chuyển: mỗi nhân vật chỉ xét các hộp quanh mình ─────
+// Bản đồ có vài nghìn hộp; duyệt hết 3 lần (trục X, Z, Y) cho mỗi nhân vật mỗi nhịp chiếm phần lớn thời gian của bot.
+// Kết quả giống hệt duyệt hết: hộp ngoài vùng hỏi không thể chạm thân, và các hộp vẫn được xét theo đúng thứ tự cũ.
+interface MoveGrid { len: number; cells: Int32Array[]; minX: number; minZ: number; nx: number; nz: number; stamp: Uint32Array; tick: number }
+const MOVE_CELL = 4;
+const moveGrids = new WeakMap<AABB[], MoveGrid>();
+function moveGridOf(list: AABB[]): MoveGrid {
+  let g = moveGrids.get(list);
+  if (g && g.len === list.length) return g;
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (const b of list) { minX = Math.min(minX, b.minX); minZ = Math.min(minZ, b.minZ); maxX = Math.max(maxX, b.maxX); maxZ = Math.max(maxZ, b.maxZ); }
+  const nx = Math.max(1, Math.ceil((maxX - minX) / MOVE_CELL)), nz = Math.max(1, Math.ceil((maxZ - minZ) / MOVE_CELL));
+  const lists: number[][] = Array.from({ length: nx * nz }, () => []);
+  list.forEach((b, i) => {
+    const c0 = Math.max(0, Math.floor((b.minX - minX) / MOVE_CELL)), c1 = Math.min(nx - 1, Math.floor((b.maxX - minX) / MOVE_CELL));
+    const r0 = Math.max(0, Math.floor((b.minZ - minZ) / MOVE_CELL)), r1 = Math.min(nz - 1, Math.floor((b.maxZ - minZ) / MOVE_CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) lists[r * nx + c].push(i);
+  });
+  g = { len: list.length, cells: lists.map((l) => Int32Array.from(l)), minX, minZ, nx, nz, stamp: new Uint32Array(list.length), tick: 0 };
+  moveGrids.set(list, g);
+  return g;
+}
+// Hai bộ đệm: một cho lượt quét trục, một cho câu hỏi lồng bên trong (blockedAt khi bước lên bậc, supportBelow)
+let _passBuf = new Int32Array(256), _pointBuf = new Int32Array(256);
+/**
+ * Chỉ số các hộp có thể giao vùng [x0, x1] × [z0, z1] trên mặt bằng, tăng dần (đúng thứ tự trong list).
+ * Trả về số phần tử trong bộ đệm `which` (0: lượt quét trục, 1: câu hỏi lồng).
+ */
+function nearIdx(list: AABB[], x0: number, z0: number, x1: number, z1: number, which: 0 | 1): number {
+  const g = moveGridOf(list);
+  if (++g.tick >= 0xffffffff) { g.stamp.fill(0); g.tick = 1; }
+  const c0 = Math.max(0, Math.floor((x0 - g.minX) / MOVE_CELL)), c1 = Math.min(g.nx - 1, Math.floor((x1 - g.minX) / MOVE_CELL));
+  const r0 = Math.max(0, Math.floor((z0 - g.minZ) / MOVE_CELL)), r1 = Math.min(g.nz - 1, Math.floor((z1 - g.minZ) / MOVE_CELL));
+  let buf = which ? _pointBuf : _passBuf, n = 0;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    for (const i of g.cells[r * g.nx + c]) {
+      if (g.stamp[i] === g.tick) continue;
+      g.stamp[i] = g.tick;
+      if (n === buf.length) { const nb = new Int32Array(n * 2); nb.set(buf); buf = nb; if (which) _pointBuf = nb; else _passBuf = nb; }
+      buf[n++] = i;
+    }
+  }
+  if (!which && n > 1) buf.subarray(0, n).sort();
+  return n;
+}
+const GRID_MIN = 64;   // ít hộp hơn thế: duyệt hết còn nhanh hơn
+const Q_PAD = 0.05;    // nới vùng hỏi một chút quanh thân
+
+/**
+ * Lượt quét một trục: gọi fn với từng hộp theo đúng thứ tự trong list, nhưng chỉ những hộp quanh vùng hỏi.
+ * Nếu bị đẩy ra khỏi vùng hỏi (hiếm: kẹt sâu trong hộp lớn), các hộp còn lại được xét đủ như cũ.
+ */
+function sweepPass(list: AABB[], pos: Vec3, r: number, x0: number, z0: number, x1: number, z1: number, fn: (b: AABB) => void) {
+  if (list.length < GRID_MIN) { for (const b of list) fn(b); return; }
+  const n = nearIdx(list, x0, z0, x1, z1, 0);
+  const buf = _passBuf;
+  for (let k = 0; k < n; k++) {
+    const i = buf[k];
+    fn(list[i]);
+    if (pos.x - r <= x0 || pos.x + r >= x1 || pos.z - r <= z0 || pos.z + r >= z1) {
+      for (let j = i + 1; j < list.length; j++) fn(list[j]);
+      return;
+    }
+  }
+}
+
 /** Mặt đỡ cao nhất dưới chân trong khoảng [y − below, y + above] (mặt đất y = 0, mặt hộp, mặt dốc); -Infinity nếu không có. */
 export function supportBelow(boxes: AABB[], x: number, y: number, z: number, r: number, below: number, above = 0.02): number {
   boxes = solidOf(boxes);
   const fl = floorAt(x, z);
   let best = y - below <= fl && y + above >= fl ? fl : -Infinity;
-  for (const b of boxes) {
-    if (!(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ)) continue;
+  const test = (b: AABB) => {
+    if (!(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ)) return;
     const top = b.ramp ? topIn(b, x, z, r) : b.maxY;
     if (top <= y + above && top >= y - below && top > best) best = top;
-  }
+  };
+  if (boxes.length < GRID_MIN) { for (const b of boxes) test(b); return best; }
+  const n = nearIdx(boxes, x - r - Q_PAD, z - r - Q_PAD, x + r + Q_PAD, z + r + Q_PAD, 1);
+  for (let k = 0; k < n; k++) test(boxes[_pointBuf[k]]);
   return best;
 }
 
@@ -368,7 +437,7 @@ export function supportBelow(boxes: AABB[], x: number, y: number, z: number, r: 
  */
 export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r: number, h: number, wasGrounded: boolean): boolean {
   boxes = solidOf(boxes);
-  const eps = 1e-4;
+  const eps = 1e-4, m = r + Q_PAD;
   const stepUp = (b: AABB) => {
     if (!wasGrounded) return false;
     // Dốc quá đứng (> 45°) coi như tường: chỉ bước lên được nếu cả khối thấp hơn một bậc
@@ -378,34 +447,36 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
     return true;
   };
   // Trục X
+  const ox = pos.x;
   pos.x += vel.x * dt;
-  for (const b of boxes) {
-    if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
-    if (stepUp(b)) continue;
+  sweepPass(boxes, pos, r, Math.min(ox, pos.x) - m, pos.z - m, Math.max(ox, pos.x) + m, pos.z + m, (b) => {
+    if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) return;
+    if (stepUp(b)) return;
     if (vel.x > 0) pos.x = b.minX - r - eps; else if (vel.x < 0) pos.x = b.maxX + r + eps;
     else pos.x = pos.x < (b.minX + b.maxX) / 2 ? b.minX - r - eps : b.maxX + r + eps;
     vel.x = 0;
-  }
+  });
   // Trục Z
+  const oz = pos.z;
   pos.z += vel.z * dt;
-  for (const b of boxes) {
-    if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
-    if (stepUp(b)) continue;
+  sweepPass(boxes, pos, r, pos.x - m, Math.min(oz, pos.z) - m, pos.x + m, Math.max(oz, pos.z) + m, (b) => {
+    if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) return;
+    if (stepUp(b)) return;
     if (vel.z > 0) pos.z = b.minZ - r - eps; else if (vel.z < 0) pos.z = b.maxZ + r + eps;
     else pos.z = pos.z < (b.minZ + b.maxZ) / 2 ? b.minZ - r - eps : b.maxZ + r + eps;
     vel.z = 0;
-  }
+  });
   // Trục Y
   pos.y += vel.y * dt;
   let grounded = false;
   const fl = floorAt(pos.x, pos.z);
   if (pos.y <= fl) { pos.y = fl; if (vel.y < 0) vel.y = 0; grounded = true; }
-  for (const b of boxes) {
-    if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) continue;
+  sweepPass(boxes, pos, r, pos.x - m, pos.z - m, pos.x + m, pos.z + m, (b) => {
+    if (!overlaps(pos.x, pos.y, pos.z, r, h, b)) return;
     const top = b.ramp ? topIn(b, pos.x, pos.z, r) : b.maxY;
     if (vel.y <= 0 && pos.y > top - 0.6) { pos.y = top; vel.y = 0; grounded = true; }
     else if (vel.y > 0) { pos.y = b.minY - h - eps; vel.y = 0; }
-  }
+  });
   if (!grounded) {
     // Dò mặt đỡ ngay dưới chân; vừa đứng trên đất mà không nhảy lên thì bám xuống mặt thấp hơn một chút
     // (xuống dốc, xuống bậc cầu thang)
@@ -418,6 +489,8 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
 
 export function blockedAt(boxes: AABB[], x: number, y: number, z: number, r: number, h: number): boolean {
   boxes = solidOf(boxes);
-  for (const b of boxes) if (overlaps(x, y, z, r, h, b)) return true;
+  if (boxes.length < GRID_MIN) { for (const b of boxes) if (overlaps(x, y, z, r, h, b)) return true; return false; }
+  const n = nearIdx(boxes, x - r - Q_PAD, z - r - Q_PAD, x + r + Q_PAD, z + r + Q_PAD, 1);
+  for (let k = 0; k < n; k++) if (overlaps(x, y, z, r, h, boxes[_pointBuf[k]])) return true;
   return false;
 }

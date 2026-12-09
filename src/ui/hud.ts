@@ -9,6 +9,7 @@ import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
 import { drawWheel, PING_COLOR } from './pingWheel';
+import { bigMapView, drawBombIcon, forwardXZ, rotXZ, showBombCarrier } from './mapView';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -84,67 +85,80 @@ export class Hud {
     if (this.bigMapHint.innerHTML !== hint) this.bigMapHint.innerHTML = hint;
   }
 
+  /** Khung nhìn bản đồ lớn xoay theo `yaw` (cũng dùng để đổi độ dời chuột thành độ dời con trỏ trong thế giới). */
+  bigMapView(yaw: number) {
+    const m = this.map, pts: { x: number; z: number }[] = [...m.spawns.attack, ...m.spawns.defend, ...m.callouts];
+    for (const k of m.sites) { const r = m.bombsites[k]; pts.push({ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.maxZ }); }
+    return bigMapView(pts, yaw, this.bigMap.width);
+  }
+
   /**
-   * Vẽ bản đồ lớn nhìn từ trên xuống (Bắc ở trên): đồng đội, địch đã thấy, bom, ping, tên khu vực,
-   * con trỏ ảo (toạ độ thế giới `cursor`).
+   * Vẽ bản đồ lớn xoay theo hướng nhìn `yaw` (hướng nhìn luôn ở phía trên, như radar): đồng đội, địch đã thấy,
+   * người cầm bom, bom, ping, tên khu vực, con trỏ ảo (toạ độ thế giới `cursor`).
    */
-  drawBigMap(me: Character, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number },
+  drawBigMap(me: Character, yaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number },
     wheel: { dx: number; dy: number; side: 'attack' | 'defend' } | null = null) {
-    const g = this.bctx, W = this.bigMap.width, s = W / MAP_SIZE;
-    const X = (x: number) => (x - ORIGIN) * s, Z = (z: number) => (z - ORIGIN) * s;
+    const g = this.bctx, W = this.bigMap.width, v = this.bigMapView(yaw), s = v.scale;
     g.clearRect(0, 0, W, W);
-    g.drawImage(this.radarBg, 0, 0, W, W);
-    // Tên khu vực
+    // Phủ màu nền radar cả khung: nền xoay đi không để lộ góc vuông lệch
+    g.fillStyle = 'rgba(70,70,70,0.9)'; g.fillRect(0, 0, W, W);
+    // Nền + khung khu bom: vẽ trong hệ toạ độ đã xoay
+    g.save();
+    g.translate(W / 2, W / 2); g.rotate(yaw); g.scale(s, s); g.translate(-v.cx, -v.cz);
+    g.drawImage(this.radarBg, ORIGIN, ORIGIN, MAP_SIZE, MAP_SIZE);
+    g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2 / s;
+    for (const k of this.map.sites) { const r = this.map.bombsites[k]; g.strokeRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ); }
+    g.restore();
+    // Chữ luôn đứng thẳng
     g.font = '600 15px system-ui, sans-serif';
     g.textAlign = 'center';
     for (const c of this.map.callouts) {
-      g.fillStyle = 'rgba(0,0,0,0.55)';
-      const at = c.label ?? c;
-      g.fillText(c.name, X(at.x) + 1, Z(at.z) + 1);
-      g.fillStyle = 'rgba(255,255,255,0.85)';
-      g.fillText(c.name, X(at.x), Z(at.z));
+      const at = v.P((c.label ?? c).x, (c.label ?? c).z);
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(c.name, at.x + 1, at.y + 1);
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillText(c.name, at.x, at.y);
     }
-    // Khu bom
     g.font = '800 34px system-ui, sans-serif';
+    g.fillStyle = 'rgba(255,80,60,0.55)';
     for (const k of this.map.sites) {
-      const r = this.map.bombsites[k];
-      g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2;
-      g.strokeRect(X(r.minX), Z(r.minZ), (r.maxX - r.minX) * s, (r.maxZ - r.minZ) * s);
-      g.fillStyle = 'rgba(255,80,60,0.55)';
-      g.fillText(k, X((r.minX + r.maxX) / 2), Z((r.minZ + r.maxZ) / 2) + 12);
+      const r = this.map.bombsites[k], at = v.P((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2);
+      g.fillText(k, at.x, at.y + 12);
     }
     // Người: đồng đội luôn thấy, địch chỉ khi đội vừa thấy
-    for (const c of chars) {
-      const ally = c.team === me.team;
-      if (!ally && (!c.alive || !spotted(c))) continue;
-      const x = X(c.pos.x), z = Z(c.pos.z);
+    const shown = chars.filter((c) => c.team === me.team || (c.alive && spotted(c)));
+    for (const c of shown) {
+      const ally = c.team === me.team, { x, y: z } = v.P(c.pos.x, c.pos.z);
       if (!c.alive) {
         g.strokeStyle = sideDead(c); g.lineWidth = 3;
         g.beginPath(); g.moveTo(x - 7, z - 7); g.lineTo(x + 7, z + 7); g.moveTo(x + 7, z - 7); g.lineTo(x - 7, z + 7); g.stroke();
         continue;
       }
-      g.fillStyle = sideDot(c);
-      g.beginPath(); g.arc(x, z, c === me ? 9 : 8, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = c === me ? '#ffe14d' : ally ? '#fff' : '#ff3030'; g.lineWidth = c === me ? 3 : 2; g.stroke();
-      // Hướng nhìn
+      // Hướng nhìn (đã xoay theo bản đồ)
+      const f = forwardXZ(c.yaw), d = rotXZ(f.x, f.z, yaw);
       g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x, z); g.lineTo(x - Math.sin(c.yaw) * 16, z - Math.cos(c.yaw) * 16); g.stroke();
+      g.beginPath(); g.moveTo(x, z); g.lineTo(x + d.x * 18, z + d.y * 18); g.stroke();
+      // Người đang cầm bom: chấm đổi thành khối bom C4 (đặt / làm rơi bom thì về lại chấm)
+      if (showBombCarrier(c, me)) drawBombIcon(g, x, z, 7.5, '#ff3b1f', yaw);
+      else {
+        g.fillStyle = sideDot(c);
+        g.beginPath(); g.arc(x, z, c === me ? 9 : 8, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = c === me ? '#ffe14d' : ally ? '#fff' : '#ff3030'; g.lineWidth = c === me ? 3 : 2; g.stroke();
+      }
       if (ally && c !== me) { g.font = '600 13px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(c.name, x, z - 13); }
     }
     if (bomb) {
+      const at = v.P(bomb.x, bomb.z);
       const on = !bomb.planted || Math.floor(performance.now() / 300) % 2 === 0;
-      g.fillStyle = on ? '#ff2b2b' : '#7a1010';
-      g.fillRect(X(bomb.x) - 9, Z(bomb.z) - 7, 18, 14);
-      g.strokeStyle = '#000'; g.lineWidth = 1.5; g.strokeRect(X(bomb.x) - 9, Z(bomb.z) - 7, 18, 14);
+      if (bomb.planted) { g.fillStyle = on ? 'rgba(255,43,43,0.45)' : 'rgba(255,43,43,0.12)'; g.beginPath(); g.arc(at.x, at.y, 16, 0, Math.PI * 2); g.fill(); }
+      drawBombIcon(g, at.x, at.y, 8.5, on ? '#ff2b2b' : '#4a0d0d', yaw);
     }
     for (const pg of pings) {
-      const x = X(pg.pos.x), z = Z(pg.pos.z), r = 11 + Math.sin(performance.now() / 120) * 2;
+      const { x, y: z } = v.P(pg.pos.x, pg.pos.z), r = 11 + Math.sin(performance.now() / 120) * 2;
       g.fillStyle = PING_COLOR[pg.kind] ?? PING_COLOR.spot;
       g.strokeStyle = '#000'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke();
     }
     // Con trỏ ảo
-    const cx = X(cursor.x), cz = Z(cursor.z);
+    const { x: cx, y: cz } = v.P(cursor.x, cursor.z);
     g.strokeStyle = '#fff'; g.lineWidth = 2;
     g.beginPath(); g.arc(cx, cz, 10, 0, Math.PI * 2);
     g.moveTo(cx - 18, cz); g.lineTo(cx - 5, cz); g.moveTo(cx + 5, cz); g.lineTo(cx + 18, cz);
@@ -380,7 +394,7 @@ export class Hud {
       const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
       rows += `<div class="sbx-row ${sideClass(side)}${c.alive ? '' : ' dead'}${c.isPlayer ? ' me' : ''}">`
         + `<span class="sbx-ava">${ava}</span>`
-        + `<span class="sbx-nm">${c.isPlayer ? 'Bạn' : c.name}${own && c.hasBomb ? ' 💣' : ''}${own && c.roleName ? ` <small>${c.roleName}</small>` : ''}</span>`
+        + `<span class="sbx-nm">${c.isPlayer ? 'Bạn' : c.name}${own && c.hasBomb ? '<i class="bomb-ico"></i>' : ''}${own && c.roleName ? ` <small>${c.roleName}</small>` : ''}</span>`
         + `<span class="sb-gear">${own && c.alive ? this.loadout(c) : ''}</span>`
         + `<span>${c.alive ? Math.ceil(c.health) : '✖'}</span>`
         + `<span class="sb-money">$${own ? c.money : c.roundStartMoney}</span>`
@@ -587,6 +601,7 @@ export class Hud {
     g.clearRect(0, 0, W, W);
     g.save();
     g.beginPath(); g.arc(R, R, R - 2, 0, Math.PI * 2); g.clip();
+    g.fillStyle = 'rgba(70,70,70,0.9)'; g.fillRect(0, 0, W, W);
     g.translate(R, R);
     g.rotate(viewYaw);
     const mx = (me.pos.x - ORIGIN) * (400 / MAP_SIZE), mz = (me.pos.z - ORIGIN) * (400 / MAP_SIZE);
@@ -609,6 +624,8 @@ export class Hud {
         g.beginPath(); g.moveTo(rx * k - 4, rz * k - 4); g.lineTo(rx * k + 4, rz * k + 4); g.moveTo(rx * k + 4, rz * k - 4); g.lineTo(rx * k - 4, rz * k + 4); g.stroke();
         continue;
       }
+      // Người đang cầm bom: chấm đổi thành khối bom C4 (xoay cùng radar)
+      if (showBombCarrier(c, me)) { drawBombIcon(g, rx * k, rz * k, 4.6, '#ff3b1f', viewYaw); continue; }
       g.fillStyle = sideDot(c);
       g.beginPath(); g.arc(rx * k, rz * k, 5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = isAlly ? '#fff' : '#ff3030'; g.lineWidth = 1.5; g.stroke();
@@ -621,9 +638,8 @@ export class Hud {
       const d = Math.hypot(rx, rz);
       if (d > R - 8) { rx *= (R - 8) / d; rz *= (R - 8) / d; }
       const on = !bomb.planted || Math.floor(performance.now() / 300) % 2 === 0;
-      g.fillStyle = on ? '#ff2b2b' : '#7a1010';
-      g.fillRect(rx - 5, rz - 4, 10, 8);
-      g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(rx - 5, rz - 4, 10, 8);
+      if (bomb.planted) { g.fillStyle = on ? 'rgba(255,43,43,0.45)' : 'rgba(255,43,43,0.12)'; g.beginPath(); g.arc(rx, rz, 10, 0, Math.PI * 2); g.fill(); }
+      drawBombIcon(g, rx, rz, 5, on ? '#ff2b2b' : '#4a0d0d', viewYaw);
     }
     // Dấu ping của đội: hình thoi nhấp nháy
     for (const pg of pings) {
@@ -637,9 +653,12 @@ export class Hud {
       g.strokeStyle = '#000'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(rx, rz - s); g.lineTo(rx + s, rz); g.lineTo(rx, rz + s); g.lineTo(rx - s, rz); g.closePath(); g.fill(); g.stroke();
     }
-    // Bản thân: mũi tên
-    g.fillStyle = '#fff';
-    g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill();
+    // Bản thân: mũi tên; đang cầm bom thì thành khối bom C4 (xoay cùng radar)
+    if (showBombCarrier(me, me)) drawBombIcon(g, 0, 0, 5, '#ff3b1f', viewYaw);
+    else {
+      g.fillStyle = '#fff';
+      g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill();
+    }
     g.restore();
   }
 

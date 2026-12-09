@@ -10,11 +10,17 @@ import { NavGrid, type NavPoint } from './nav';
  * - chỗ đặt bom (sát chỗ nấp, xa lối vào), lựu ném khi ập vào khu (khói lối tiếp viện, lửa góc, chớp đầu khu).
  */
 export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
-  const map = buildMapData(id);
-  const nav = new NavGrid(map.boxes);
-  if (map.auto) deriveTactics(map, nav);
-  return { map, nav };
+  // Dữ liệu bản đồ không đổi trong trận → tính một lần mỗi bản đồ, đổi qua lại ở menu khỏi tính lại (~1 giây)
+  let p = prepared.get(id);
+  if (!p) {
+    const map = buildMapData(id);
+    const nav = new NavGrid(map.boxes);
+    if (map.auto) deriveTactics(map, nav);
+    prepared.set(id, p = { map, nav });
+  }
+  return p;
 }
+const prepared = new Map<MapId, { map: MapData; nav: NavGrid }>();
 
 type Pt = { x: number; y: number; z: number };
 

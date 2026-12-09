@@ -10,6 +10,8 @@ import { buildHueMeshes } from './hue/build';
 import { buildHueDecor } from './hue/decor';
 import { applyLakeWater } from './lakeWater';
 import { buildMarketLights } from './marketLights';
+import HUE_FLOAT_FIX from './hue/hueFloatFix.json';
+import HUE_LANDMARK_FIX from './hue/hueLandmarkFix.json';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
 const SIGNS = ['Tạp Hóa Bình An', 'Cơm Tấm Ba Hưng', 'Phở Gánh', 'Cà Phê Sáng', 'Sửa Xe Hai Lúa', 'Bánh Mì Cô Ba', 'Thuốc Tây Hòa Bình', 'Điện Thoại Minh Phát', 'Bún Bò Dì Năm', 'Nhà Nghỉ Hoa Mai'];
@@ -616,7 +618,12 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
     // Cờ "đã gắn chi tiết bề mặt" xuất theo vật liệu nhưng shader thì không → gắn lại trong game
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) delete mt.userData.surfaceDetail;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      delete mt.userData.surfaceDetail;
+      // Mái ngói hue2_* chỉ có một mặt (mặt trên): đứng dưới mái nhìn lên thì mái biến mất, đầu đao ở mép mái
+      // trông như bay giữa trời → vẽ cả hai mặt
+      if (mt.name === 'hue-roof' && m.name.startsWith('hue2_')) mt.side = THREE.DoubleSide;
+    }
     // Vật thêm ngoài game (hue2_*) không có pháp tuyến: tính pháp tuyến phẳng (khối low-poly), không thì ánh sáng
     // và chi tiết bề mặt ra đen
     if (!m.geometry.getAttribute('normal') && !m.userData.flatDone) {
@@ -627,9 +634,16 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
   });
   paintHueGlb(glb);
   removeHueGlb(glb);
+  attachHueFloating(glb);
+  hideHueLandmarkStrays(glb);
   liftHueSigns(glb, map);
+  // Bước 3 như Hà Nội / Sài Gòn: hồ sen và hào nước thành nước phản chiếu (Cao / Cực cao; Thấp / Trung bình giữ
+  // mặt nước cũ của file)
+  applyLakeWater(glb, { names: ['hue-water'], deep: HUE_WATER.deep, hqOnly: true });
+  fixHueDecals(glb);
   group.add(glb);
   group.add(buildNgoMon());
+  gradeHue(group);
   if (clips.length) {
     const mixer = new THREE.AnimationMixer(glb);
     for (const c of clips) mixer.clipAction(c).play();
@@ -637,6 +651,98 @@ function buildHueGlb(scene: THREE.Object3D, glb: THREE.Object3D, clips: THREE.An
   }
   buildBackdrop(scene, 'hue', true);
   return group;
+}
+
+/** Nước Huế (hồ sen giữa map, hào nước phía tây): màu nước sâu xanh ngọc, hợp lá sen hơn xanh lam hồ Hà Nội. */
+export const HUE_WATER = { deep: 0x245a50 };
+
+/**
+ * Chỉnh màu Huế cho cùng tông với Hà Nội / Sài Gòn: file map_hue.glb vàng / cát đậm (đo ảnh mức Cao: độ bão hòa
+ * ~0.6, R−B ~38 so với ~0.42 và ~24 ở hai map kia) → giảm bão hòa và bớt ngả vàng.
+ * sat: giữ lại bao nhiêu phần sắc độ (1 = như cũ); tint: nhân R, G, B sau khi giảm; skip: vật liệu giữ nguyên màu
+ * (nước, đèn, hoa, cá — điểm nhấn nhỏ).
+ */
+export const HUE_GRADE = {
+  sat: 0.85,
+  tint: [0.99, 1, 1.02] as const,
+  skip: /water|glow|lamp|lotus|petal|koi|fin|gold|collision|decal/i,
+};
+
+/** Điều chỉnh một màu tuyến tính (r, g, b) theo HUE_GRADE, ghi vào out. */
+export function gradeHueRGB(r: number, g: number, b: number, out: number[]) {
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b, s = HUE_GRADE.sat, t = HUE_GRADE.tint;
+  out[0] = Math.min(1, (L + (r - L) * s) * t[0]);
+  out[1] = Math.min(1, (L + (g - L) * s) * t[1]);
+  out[2] = Math.min(1, (L + (b - L) * s) * t[2]);
+  return out;
+}
+
+function gradeHueTexture(tex: THREE.Texture) {
+  const img = tex.image as CanvasImageSource & { width: number; height: number };
+  if (!img?.width || typeof document === 'undefined') return;
+  const cv = document.createElement('canvas');
+  cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, cv.width, cv.height), px = d.data, o = [0, 0, 0];
+  // Ảnh lưu sRGB: đổi gần đúng sang tuyến tính (mũ 2.2), chỉnh, rồi đổi lại
+  const lut = new Float32Array(256);
+  for (let i = 0; i < 256; i++) lut[i] = Math.pow(i / 255, 2.2);
+  for (let i = 0; i < px.length; i += 4) {
+    gradeHueRGB(lut[px[i]], lut[px[i + 1]], lut[px[i + 2]], o);
+    px[i] = Math.round(Math.pow(o[0], 1 / 2.2) * 255);
+    px[i + 1] = Math.round(Math.pow(o[1], 1 / 2.2) * 255);
+    px[i + 2] = Math.round(Math.pow(o[2], 1 / 2.2) * 255);
+  }
+  ctx.putImageData(d, 0, 0);
+  tex.image = cv;
+  tex.needsUpdate = true;
+}
+
+function gradeHue(root: THREE.Object3D) {
+  const doneGeo = new WeakSet<THREE.BufferAttribute>(), doneMat = new WeakSet<THREE.Material>(), doneTex = new WeakSet<THREE.Texture>();
+  const o3 = [0, 0, 0];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    if (mats.every((mt) => HUE_GRADE.skip.test(mt.name))) return;
+    const col = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (col && !doneGeo.has(col)) {
+      doneGeo.add(col);
+      for (let i = 0; i < col.count; i++) {
+        gradeHueRGB(col.getX(i), col.getY(i), col.getZ(i), o3);
+        col.setXYZ(i, o3[0], o3[1], o3[2]);
+      }
+      col.needsUpdate = true;
+    }
+    for (const mt of mats as THREE.MeshStandardMaterial[]) {
+      if (doneMat.has(mt) || HUE_GRADE.skip.test(mt.name)) continue;
+      doneMat.add(mt);
+      if (mt.color) { gradeHueRGB(mt.color.r, mt.color.g, mt.color.b, o3); mt.color.setRGB(o3[0], o3[1], o3[2]); }
+      if (mt.map && !doneTex.has(mt.map)) { doneTex.add(mt.map); gradeHueTexture(mt.map); }
+    }
+  });
+}
+
+/**
+ * Vết dán trong map_hue.glb (xuất từ buildDecals) mất thiết lập vẽ khi qua file: không ghi chiều sâu, đẩy lên trước
+ * mặt tường / đất (polygonOffset), vẽ sau → bị nhấp nháy, che nhau. Đặt lại như buildDecals.
+ */
+function fixHueDecals(glb: THREE.Object3D) {
+  const m = glb.getObjectByName('decals') as THREE.Mesh | undefined;
+  if (!m?.isMesh) return;
+  for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+    mt.transparent = true;
+    mt.depthWrite = false;
+    mt.polygonOffset = true;
+    mt.polygonOffsetFactor = -4;
+    mt.polygonOffsetUnits = -4;
+  }
+  m.renderOrder = 1;
+  m.receiveShadow = true;
+  m.castShadow = false;
 }
 
 /**
@@ -715,6 +821,80 @@ const HUE_SET_Y: { name: string; box: number[]; y: number }[] = [
   { name: 'mép bắc bệ giữa cầu', box: [-4.21, 1.79, -14.21, 4.21, 1.82, -14.19], y: 1.64 },
   { name: 'mép nam bệ giữa cầu', box: [-4.21, 1.79, -5.81, 4.21, 1.82, -5.79], y: 1.64 },
 ];
+
+/**
+ * Ẩn mảnh lơ lửng giữa trời ở cảnh xa của map_hue.glb (khối "landmarks": đầu đao, mái lạc khỏi công trình, hở > 1,5 m
+ * so với mọi phần đứng trên đất — danh sách do scripts/hue-landmark-fix.mjs tính, src/world/hue/hueLandmarkFix.json).
+ * Ẩn bằng cách dồn 3 đỉnh tam giác về một điểm (không vẽ ra gì). Đỉnh đầu ghi kèm để chắc đúng file: file .glb đổi
+ * mà chưa chạy lại script thì mảnh không khớp bị bỏ qua (báo trong console), không ẩn nhầm.
+ */
+function hideHueLandmarkStrays(glb: THREE.Object3D) {
+  type Hide = { tris: [number, number][]; first: number[] };
+  const list = (HUE_LANDMARK_FIX as unknown as { mesh: string; hide: Hide[] });
+  const m = glb.getObjectByName(list.mesh) as THREE.Mesh | undefined;
+  if (!m?.isMesh || m.geometry.index) return;
+  const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+  let skipped = 0;
+  for (const h of list.hide) {
+    const i0 = h.tris[0][0] * 3;
+    if (i0 >= pos.count || ![pos.getX(i0), pos.getY(i0), pos.getZ(i0)].every((x, k) => Math.abs(x - h.first[k]) < 0.01)) { skipped++; continue; }
+    for (const [a, b] of h.tris) for (let t = a; t <= b; t++) for (let k = 0; k < 3; k++) pos.setXYZ(t * 3 + k, pos.getX(t * 3), pos.getY(t * 3), pos.getZ(t * 3));
+  }
+  pos.needsUpdate = true;
+  m.geometry.computeBoundingSphere();
+  m.geometry.computeBoundingBox();
+  if (skipped) console.warn(`map_hue.glb: ${skipped} mảnh cảnh xa lơ lửng không khớp danh sách — chạy lại node scripts/hue-landmark-fix.mjs`);
+}
+
+/**
+ * Gắn lại vật lơ lửng trong map_hue.glb (danh sách do scripts/hue-float.mjs tính, src/world/hue/hueFloatFix.json):
+ * mỗi vật là các đoạn tam giác [đầu, cuối] của một khối hình hue2_*, dời theo `move` (m, toạ độ thế giới) — thả
+ * xuống mặt đỡ, nâng lên trần (đồ treo) hoặc áp vào vật gần nhất (tán cây). Hộp bao ghi kèm để chắc đúng vật:
+ * file .glb đổi mà chưa chạy lại script thì vật lệch hộp bị bỏ qua (báo trong console), không dời nhầm.
+ */
+function attachHueFloating(glb: THREE.Object3D) {
+  // scripts/hue-float.mjs đặt cờ này khi tính danh sách (phải đo trên hình gốc chưa dời)
+  if ((globalThis as { __hueRawFloat?: boolean }).__hueRawFloat) return;
+  type Fix = { mesh: string; tris: [number, number][]; min: number[]; max: number[]; move: number[] };
+  // Các lượt áp lần lượt: lượt sau gắn vật tựa lên vật lượt trước vừa dời (hộp bao đo sau lượt trước)
+  const passes = (HUE_FLOAT_FIX as unknown as { passes: Fix[][] }).passes;
+  const v = new THREE.Vector3();
+  let skipped = 0;
+  for (const fixes of passes) {
+  const byMesh = new Map<string, Fix[]>();
+  for (const f of fixes) byMesh.set(f.mesh, [...(byMesh.get(f.mesh) ?? []), f]);
+  glb.traverse((o) => {
+    const m = o as THREE.Mesh;
+    const list = m.isMesh ? byMesh.get(m.name) : undefined;
+    if (!list) return;
+    const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute, idx = m.geometry.index;
+    m.updateWorldMatrix(true, false);
+    const inv = new THREE.Matrix4().copy(m.matrixWorld).invert();
+    for (const f of list) {
+      const verts = new Set<number>();
+      for (const [a, b] of f.tris) for (let t = a; t <= b; t++) for (let k = 0; k < 3; k++) verts.add(idx ? idx.getX(t * 3 + k) : t * 3 + k);
+      // Đúng vật không: hộp bao khớp (sai lệch ≤ 1 cm)
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const i of verts) {
+        if (i >= pos.count) { lo[0] = NaN; break; }
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v.getComponent(k)); hi[k] = Math.max(hi[k], v.getComponent(k)); }
+      }
+      if (![0, 1, 2].every((k) => Math.abs(lo[k] - f.min[k]) < 0.01 && Math.abs(hi[k] - f.max[k]) < 0.01)) { skipped++; continue; }
+      for (const i of verts) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        v.x += f.move[0]; v.y += f.move[1]; v.z += f.move[2];
+        v.applyMatrix4(inv);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+    }
+    pos.needsUpdate = true;
+    m.geometry.computeBoundingSphere();
+    m.geometry.computeBoundingBox();
+  });
+  }
+  if (skipped) console.warn(`Huế: ${skipped} vật lơ lửng không khớp map_hue.glb — chạy lại node scripts/hue-float.mjs`);
+}
 
 function removeHueGlb(glb: THREE.Object3D) {
   const v = new THREE.Vector3();

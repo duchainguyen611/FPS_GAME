@@ -93,14 +93,14 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** Vật liệu nước hồ (dùng chung, đồng hồ chạy theo khung hình). */
-export function lakeWaterMaterial(): THREE.ShaderMaterial {
+/** Vật liệu nước hồ (dùng chung, đồng hồ chạy theo khung hình). deep: màu nước sâu thay LAKE.deep (hồ sen Huế). */
+export function lakeWaterMaterial(deep: number = LAKE.deep): THREE.ShaderMaterial {
   const R = LAKE.reflect;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 }, uWave: { value: LAKE.wave },
       uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() },
-      uDeep: { value: new THREE.Color(LAKE.deep) }, uHorizon: { value: new THREE.Color(LAKE.horizon) },
+      uDeep: { value: new THREE.Color(deep) }, uHorizon: { value: new THREE.Color(LAKE.horizon) },
       uZenith: { value: new THREE.Color(LAKE.zenith) }, uSunCol: { value: new THREE.Color(LAKE.sun) },
       uStreet: { value: new THREE.Color(LAKE.street) },
       uReflOn: { value: 0 }, uRefl: { value: null }, uTexMat: { value: new THREE.Matrix4() },
@@ -113,29 +113,52 @@ export function lakeWaterMaterial(): THREE.ShaderMaterial {
   return mat;
 }
 
+/** Tuỳ chọn thay nước: tên vật liệu nước trong .glb, màu nước sâu, chỉ ở Cao / Cực cao. */
+export interface LakeWaterOpts {
+  names?: string[];
+  deep?: number;
+  /**
+   * true: giữ mặt nước cũ cho Thấp / Trung bình (đánh dấu userData.lq) và thêm bản sao dùng nước hồ chỉ hiện ở
+   * Cao / Cực cao (userData.hq) — game bật / tắt theo mức đồ họa.
+   */
+  hqOnly?: boolean;
+}
+
 /**
  * Thay vật liệu "water" của .glb bản đồ bằng nước hồ. Trả về số mảnh đã thay.
  * Gọi lại nhiều lần không sao (mảnh đã thay thì bỏ qua).
  */
-export function applyLakeWater(glb: THREE.Object3D): number {
+export function applyLakeWater(glb: THREE.Object3D, opts: LakeWaterOpts = {}): number {
+  const names = opts.names ?? ['water'];
   let mat: THREE.ShaderMaterial | null = null;
   let count = 0;
+  const found: THREE.Mesh[] = [];
   glb.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+    if (!m.isMesh || m.userData.lq) return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
-    if (!mats.some((x) => x.name === 'water')) return;
-    mat ??= lakeWaterMaterial();
+    if (mats.some((x) => names.includes(x.name))) found.push(m);
+  });
+  for (const src of found) {
+    mat ??= lakeWaterMaterial(opts.deep);
     const water = mat;
-    m.material = Array.isArray(m.material) ? m.material.map((x) => (x.name === 'water' ? water : x)) : water;
+    let m = src;
+    if (opts.hqOnly) {
+      m = src.clone();
+      src.userData.lq = true;
+      m.userData.hq = true;
+      src.parent!.add(m);
+    }
+    m.material = Array.isArray(m.material) ? m.material.map((x) => (names.includes(x.name) ? water : x)) : water;
     m.receiveShadow = false;
+    m.castShadow = false;
     const prev = m.onBeforeRender;
     m.onBeforeRender = function (...args) {
       water.uniforms.uTime.value = performance.now() / 1000 * LAKE.speed;
       prev.apply(this, args);
     };
     count++;
-  });
+  }
   return count;
 }
 

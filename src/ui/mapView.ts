@@ -1,0 +1,80 @@
+/**
+ * Toán vẽ radar / bản đồ lớn (giữ M): xoay theo hướng nhìn, ai được hiện biểu tượng cầm bom.
+ * Tách khỏi Hud để kiểm thử được không cần canvas.
+ */
+import type { Character } from '../game/character';
+
+/** Số chỉnh bản đồ lớn. */
+export const MAP_VIEW = {
+  /** Lề quanh vùng có nội dung khi tính cỡ bản đồ lớn (m). */
+  bigMargin: 8,
+};
+
+/** Hướng nhìn của nhân vật trên mặt phẳng (x, z): yaw 0 nhìn về −z. */
+export const forwardXZ = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
+
+/** Xoay một vector (x, z) đúng như ctx.rotate(yaw) của canvas — hướng nhìn `yaw` thành hướng lên (0, −1). */
+export function rotXZ(x: number, z: number, yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return { x: x * c - z * s, y: x * s + z * c };
+}
+
+/** Ngược của rotXZ: độ dời trên màn hình → độ dời trong thế giới (dùng cho con trỏ chuột trên bản đồ lớn đã xoay). */
+export function unrotXZ(dx: number, dy: number, yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return { x: dx * c + dy * s, z: -dx * s + dy * c };
+}
+
+/**
+ * Khung nhìn bản đồ lớn xoay theo `yaw`: tâm là giữa vùng có nội dung, cỡ cố định sao cho vòng tròn bao vùng đó
+ * vừa khung W × W ở mọi góc xoay (bản đồ không phóng / thu khi đổi hướng).
+ */
+export function bigMapView(pts: { x: number; z: number }[], yaw: number, W: number, margin = MAP_VIEW.bigMargin) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const r = Math.hypot(x1 - x0, z1 - z0) / 2 + margin;
+  const scale = (W / 2) / r;
+  return {
+    cx, cz, scale, yaw,
+    /** Thế giới → điểm trên canvas. */
+    P(x: number, z: number) {
+      const q = rotXZ((x - cx) * scale, (z - cz) * scale, yaw);
+      return { x: W / 2 + q.x, y: W / 2 + q.y };
+    },
+    /** Pixel canvas dời trên màn hình → mét dời trong thế giới. */
+    unmove(dx: number, dy: number) {
+      const w = unrotXZ(dx, dy, yaw);
+      return { x: w.x / scale, z: w.z / scale };
+    },
+  };
+}
+
+/**
+ * Hiện biểu tượng cầm bom cho người này không: chỉ đồng đội còn sống (phe Phòng thủ không được biết ai cầm bom,
+ * giống quy tắc bom trên radar — Phòng thủ chỉ thấy bom khi đã đặt).
+ */
+export const showBombCarrier = (c: Character, me: Character) => c.alive && c.hasBomb && c.team === me.team;
+
+/**
+ * Biểu tượng bom C4 (khối thuốc nổ màu đất sét, màn hình xanh, đèn đỏ) tâm tại (x, y); `r` là nửa chiều cao.
+ * `led`: màu đèn (bom đã đặt thì nháy đỏ / tối). `angle`: góc xoay của bản đồ, để khối bom xoay cùng bản đồ.
+ */
+export function drawBombIcon(g: CanvasRenderingContext2D, x: number, y: number, r: number, led = '#ff3b1f', angle = 0) {
+  g.save();
+  g.translate(x, y); g.rotate(angle);
+  const w = r * 2.9, h = r * 2, x0 = -w / 2, y0 = -h / 2, lw = Math.max(1, r * 0.28);
+  // Thân khối C4
+  g.fillStyle = '#c8c09c'; g.strokeStyle = '#000'; g.lineWidth = lw;
+  g.beginPath(); g.roundRect(x0, y0, w, h, r * 0.3); g.fill(); g.stroke();
+  // Băng dính quấn ngang hai đầu
+  g.fillStyle = '#6f6a55';
+  g.fillRect(x0 + w * 0.08, y0 + lw / 2, w * 0.12, h - lw); g.fillRect(x0 + w * 0.8, y0 + lw / 2, w * 0.12, h - lw);
+  // Khung đen + màn hình xanh
+  g.fillStyle = '#111'; g.fillRect(x0 + w * 0.28, y0 + h * 0.2, w * 0.44, h * 0.6);
+  g.fillStyle = '#3fd8b4'; g.fillRect(x0 + w * 0.33, y0 + h * 0.3, w * 0.34, h * 0.3);
+  // Đèn
+  g.fillStyle = led;
+  g.beginPath(); g.arc(x0 + w * 0.62, y0 + h * 0.7, Math.max(0.8, r * 0.14), 0, Math.PI * 2); g.fill();
+  g.restore();
+}

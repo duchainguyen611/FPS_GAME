@@ -74,6 +74,8 @@ try {
         { name: 'hue_hien_dau', at: { x: -38, y: 2, z: -18 }, look: { x: -28, y: 2, z: -18 }, back: 0 },
         { name: 'hue_binh_phong', at: { x: 0, y: 0, z: 30 }, look: { x: 0, y: 0, z: 8 }, back: 0 },
         { name: 'hue_ho_sen', at: { x: 0, y: 0, z: 3 }, look: { x: 0, y: 1.5, z: -24 }, back: 0 },
+        { name: 'hue_ho_sen_cau', at: { x: 2.4, y: 1.8, z: -9 }, look: { x: 9, y: -1.2, z: -12 }, back: 0 },
+        { name: 'hue_hao_nuoc', at: { x: -55, y: 0, z: 22 }, look: { x: -61, y: 0.3, z: 2 }, back: 0 },
         { name: 'hue_cong_ngo', at: { x: 0, y: 0, z: -24 }, look: { x: 0, y: 0, z: -56 }, back: 0 },
         { name: 'hue_ngu_dao', at: { x: 0, y: 0, z: 36 }, look: { x: 0, y: 0, z: 0 }, back: 0 },
         { name: 'hue_cho_mai', at: { x: 34, y: 0, z: -22 }, look: { x: 50, y: 0, z: -50 }, back: 0 },
