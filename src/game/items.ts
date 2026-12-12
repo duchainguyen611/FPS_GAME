@@ -33,6 +33,20 @@ export function bombSpawnPoint(spawns: { x: number; z: number; y?: number }[], y
   return { x: cx, y, z: cz };
 }
 
+/**
+ * Hướng cả đội nhìn lúc đầu vòng: từ giữa chỗ xuất phát của mình về phía chỗ xuất phát đội kia,
+ * làm tròn về 1 trong 4 hướng chính (Bắc/Nam/Đông/Tây) cho thẳng phố. Cùng quy ước yaw với bombSpawnPoint.
+ */
+export function spawnYaw(own: { x: number; z: number }[], foe: { x: number; z: number }[]) {
+  const mid = (s: { x: number; z: number }[]) => ({
+    x: s.reduce((a, q) => a + q.x, 0) / s.length, z: s.reduce((a, q) => a + q.z, 0) / s.length,
+  });
+  const a = mid(own), b = mid(foe);
+  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  const q = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+  return Math.abs(q) < 1e-9 ? 0 : q;
+}
+
 export interface GroundItem {
   id: number;
   w: WeaponState;

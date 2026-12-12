@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Side } from './character';
 import { MAPS, type MapId } from '../world/mapData';
 import { WEAPONS, type WeaponId } from './weapons';
@@ -20,7 +21,9 @@ export type Outfit = 'police' | 'thief';
 export const outfitOf = (side: Side): Outfit => (side === 'defend' ? 'police' : 'thief');
 
 /** Tên file mô hình của vũ khí: súng, dao, bom trùng mã vũ khí; lựu đạn đổi luuNo → luu_no. */
-const NADE_FILE: Partial<Record<WeaponId, string>> = { luuNo: 'luu_no', luuKhoi: 'luu_khoi', luuChop: 'luu_chop', luuChay: 'luu_chay' };
+const NADE_FILE: Partial<Record<WeaponId, string>> = { luuNo: 'luu_no', luuKhoi: 'luu_khoi', luuChop: 'luu_chop', luuChay: 'luu_chay', luuMoi: 'luu_moi' };
+/** Mô hình không có file riêng: dựng từ file khác khi file gốc tải xong (lựu mồi = vỏ lựu chớp sơn lại). */
+const DERIVED: Record<string, { from: string; make: (root: THREE.Object3D) => void }> = { luu_moi: { from: 'luu_chop', make: (r) => decoyLook(r) } };
 export const weaponFile = (id: WeaponId) => NADE_FILE[id] ?? id;
 
 const CHARACTERS: Record<Outfit, string[]> = {
@@ -164,6 +167,64 @@ function tuckSleeves(root: THREE.Object3D) {
   }
 }
 
+/**
+ * Lựu mồi: cùng vỏ với lựu chớp (cố ý: địch dễ nhầm là chớp) nhưng thân màu cát, hai đầu đen, vạch đỏ thay vạch xanh
+ * và các lỗ tròn quanh thân. Sửa trên bản sao hình khối nên không đụng lựu chớp.
+ */
+const DECOY_TAN = new THREE.Color(0.62, 0.45, 0.25), DECOY_DARK = new THREE.Color(0.035, 0.03, 0.028), DECOY_RED = new THREE.Color(0.55, 0.06, 0.045);
+function decoyLook(root: THREE.Object3D) {
+  const body = root.getObjectByName('Body');
+  if (!body) return;
+  const meshes: THREE.Mesh[] = [];
+  body.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+  let host: THREE.Mesh | null = null;
+  for (const m of meshes) {
+    m.geometry = m.geometry.clone();
+    const col = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (!col) continue;
+    for (let i = 0; i < col.count; i++) {
+      _c.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+      const blue = _c.b > _c.r * 2;          // vạch xanh của lựu chớp → đỏ
+      const light = _c.r > 0.6;              // thân xám sáng → cát
+      const c = blue ? DECOY_RED : light ? DECOY_TAN : DECOY_DARK;
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+    if (!host && (m.material as THREE.Material).name === 'metal') host = m;
+  }
+  if (!host) return;
+  // Hai đầu đen + ba hàng lỗ tròn (đĩa tối nằm sát mặt thân), gộp thành một khối hình cùng vật liệu tô theo đỉnh
+  host.geometry.computeBoundingBox();
+  const bb = host.geometry.boundingBox!;
+  const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2, y0 = bb.min.y, h = 0.11 * (bb.max.y - bb.min.y);
+  const parts: THREE.BufferGeometry[] = [];
+  const paint = (g: THREE.BufferGeometry, c: THREE.Color) => {
+    const n = g.getAttribute('position').count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    return g.toNonIndexed();
+  };
+  parts.push(paint(new THREE.CylinderGeometry(r * 1.06, r * 1.06, h, 16).translate(0, y0 + h / 2, 0), DECOY_DARK));
+  const top = 0.6 * (bb.max.y - bb.min.y) + y0;
+  parts.push(paint(new THREE.CylinderGeometry(r * 1.06, r * 1.06, h, 16).translate(0, top - h / 2, 0), DECOY_DARK));
+  const span = top - h - (y0 + h);
+  for (const k of [0.18, 0.5, 0.82]) {
+    const y = y0 + h + span * k;
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * Math.PI * 2 + (k === 0.5 ? Math.PI / 6 : 0);
+      const d = new THREE.CylinderGeometry(r * 0.28, r * 0.28, r * 0.08, 10).rotateZ(Math.PI / 2).rotateY(-a)
+        .translate(Math.cos(a) * r * 1.01, y, Math.sin(a) * r * 1.01);
+      parts.push(paint(d, DECOY_DARK));
+    }
+  }
+  const merged = mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g; }));
+  if (!merged) return;
+  const extra = new THREE.Mesh(merged, host.material);
+  extra.name = 'decoy_detail';
+  extra.castShadow = host.castShadow; extra.receiveShadow = true; extra.frustumCulled = host.frustumCulled;
+  host.add(extra);
+}
+
 /** Thông tin `extras` của vũ khí (tp_hold, action, reload…) — GLTFLoader đặt vào userData của node gốc. */
 export interface WeaponInfo { tp_hold?: string; action?: string; reload?: string; dual?: boolean }
 function infoOf(root: THREE.Object3D): WeaponInfo {
@@ -204,9 +265,19 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const base = new URL('../assets/', location.href).href;
   const loader = new GLTFLoader();
   const jobs: [string, (g: GLTF) => void][] = [];
-  const files = new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)));
+  const files = new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)).filter((f) => !DERIVED[f]));
+  /** Dựng các mô hình phái sinh từ file vừa tải (bản sao riêng, không chia hình khối với gốc). */
+  const derive = (f: string, g: GLTF, set: (name: string, d: GLTF) => void) => {
+    for (const [name, d] of Object.entries(DERIVED)) {
+      if (d.from !== f) continue;
+      const scene = cloneSkinned(g.scene);
+      d.make(scene);
+      scene.traverse((o) => { if (o.name.endsWith(f)) o.name = o.name.slice(0, -f.length) + name; });
+      set(name, { ...g, scene: scene as THREE.Group });
+    }
+  };
   for (const f of files) {
-    jobs.push([`weapons/${f}.glb`, (g) => { prep(g.scene); weapons.set(f, g); }]);
+    jobs.push([`weapons/${f}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => weapons.set(n, d)); }]);
     if (f === 'bom') continue;   // bom không có bản góc nhìn thứ nhất (dựng bằng code)
     for (const o of ['police', 'thief'] as Outfit[]) {
       jobs.push([`fp/${o}/${f}.glb`, (g) => {
@@ -216,6 +287,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
         g.scene.traverse((m) => { m.frustumCulled = false; });
         tuckSleeves(g.scene);
         fp[o].set(f, g);
+        derive(f, g, (n, d) => fp[o].set(n, d));
       }]);
     }
   }

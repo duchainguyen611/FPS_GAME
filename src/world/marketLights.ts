@@ -9,22 +9,22 @@ import type { LocalFill } from '../game/graphics';
  *
  * Chỉ ở Cao / Cực cao: vùng bù sáng gắn cùng bóng nhiều tầng; hình đèn gắn userData.hq (game bật / tắt theo mức
  * đồ họa). Thấp / Trung bình giữ như cũ.
- * Mái chợ: mặt dưới y = 7, phủ x −52…−32, z −48…−32; sàn chợ y = 1,2.
- * Huế: Chợ Mái khu B cũng tối dưới mái (bản map_hue.glb) → cùng cách bù sáng.
+ * Mái chợ (Sài Gòn bản thi đấu v5): mặt dưới y = 5,8, phủ x 32…64, z 4…40; sàn chợ y = 0.
+ * Huế: Chợ Mái khu B cũng tối dưới mái → cùng cách bù sáng.
  */
 export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots: [number, number][]; color: number; fill: LocalFill }> = {
   sai_gon: {
-    roofY: 7, lampY: 5.7,
-    /** Vị trí đèn (x, z): lưới 2 × 2 giữa các cột chợ + 1 đèn giữa. */
-    spots: [[-46.5, -43], [-37.5, -43], [-46.5, -37], [-37.5, -37], [-42, -40]],
+    roofY: 5.8, lampY: 4.6,
+    /** Vị trí đèn (x, z): lưới 2 × 2 giữa các dãy sạp + 1 đèn giữa. */
+    spots: [[40, 13], [56, 13], [40, 31], [56, 31], [48, 22]],
     color: 0xfff0d6,
-    /** Hộp bù sáng: dưới mái (mép mờ dần 2,5 m ra ngoài); strength chỉnh bằng mắt qua ảnh choB_sau. */
-    fill: { min: [-52, 0, -48], max: [-32, 7, -32], color: 0xfff0d6, strength: 1.1, soft: 2.5 },
+    /** Hộp bù sáng: dưới mái (mép mờ dần 2,5 m ra ngoài). */
+    fill: { min: [32, 0, 4], max: [64, 5.8, 40], color: 0xfff0d6, strength: 1.1, soft: 2.5 },
   },
-  // Huế (map_hue.glb): Chợ Mái khu B — mái x 32…56, z −52…−24, cao 7 m; đã có đèn lồng nên không thêm hình đèn
+  // Huế v4: Chợ Mái khu B — mái x −60…−36, z 9,2…37,2, cao 7 m; đã có đèn lồng nên không thêm hình đèn
   hue: {
     roofY: 7, lampY: 7, spots: [], color: 0xffe2b8,
-    fill: { min: [32, 0, -52], max: [56, 7, -24], color: 0xffe2b8, strength: 1.0, soft: 2.5 },
+    fill: { min: [-60, 0, 9.2], max: [-36, 7, 37.2], color: 0xffe2b8, strength: 1.0, soft: 2.5 },
   },
 };
 

@@ -389,7 +389,9 @@ def bbox(cs):
     x0, x1 = cx(min(cs_)) - CELL/2, cx(max(cs_)) + CELL/2; z0, z1 = cz(min(rs)) - CELL/2, cz(max(rs)) + CELL/2
     return ((x0 + x1)/2, (z0 + z1)/2), (x1 - x0, z1 - z0)
 
-def save(name, title, png, callouts, site_labels, out_dir):
+def save(name, title, png, callouts, site_labels, out_dir, plant=None):
+    """plant: {khu: (x0, z0, x1, z1)} (m) - vung dat bom nho hon vung o khu (o 'A'/'B'/'C' van giu mau nen);
+    khong co thi lay khung bao cac o khu nhu cu."""
     ext = m.N*CELL/2
     for (c, s) in (((0, 10, -ext - 0.5), (m.N*CELL + 2, 20, 1)), ((0, 10, ext + 0.5), (m.N*CELL + 2, 20, 1)),
                    ((-ext - 0.5, 10, 0), (1, 20, m.N*CELL + 2)), ((ext + 0.5, 10, 0), (1, 20, m.N*CELL + 2))):
@@ -427,7 +429,13 @@ def save(name, title, png, callouts, site_labels, out_dir):
         cs = cells(s)
         if not cs: continue
         (ccx, ccz), (sw, sd) = bbox(cs)
-        mk.append(gl.node(f'site_{s}', t=(ccx, center_h(*cs[len(cs)//2]), ccz), extras={'size': [sw, 6.0, sd], 'label': site_labels[s]}))
+        ch_ = center_h(*cs[len(cs)//2])
+        if plant and s in plant:
+            x0, z0, x1, z1 = plant[s]
+            (ccx, ccz), (sw, sd) = ((x0 + x1) / 2, (z0 + z1) / 2), (x1 - x0, z1 - z0)
+            rc = (int(ccz // CELL + m.N / 2), int(ccx // CELL + m.N / 2))
+            ch_ = center_h(*rc)
+        mk.append(gl.node(f'site_{s}', t=(ccx, ch_, ccz), extras={'size': [sw, 6.0, sd], 'label': site_labels[s]}))
     for nm, (r, c) in callouts.items():
         mk.append(gl.node(f'callout_{nm.replace(" ", "_")}', t=(cx(c), center_h(r, c) if g(r, c) != '#' else 0, cz(r)), extras={'label': nm}))
     markers = gl.node('Markers', children=mk)

@@ -16,7 +16,7 @@ const DESC: Partial<Record<BuyId, string>> = {
   awp: 'Bắn tỉa: 1 phát vào thân là hạ · chuột phải: ống ngắm · thưởng hạ địch 100',
   p250: '13 viên, xuyên giáp khá, rẻ',
   dual_berettas: 'Hai khẩu, 30 viên, bắn nhanh, nhiều đạn',
-  p2000: '13 viên, chính xác, tiếng nổ to hơn Cú Mèo',
+  p2000: '13 viên, chính xác',
   tec9: '18 viên, xuyên giáp tốt, chạy bắn vẫn trúng',
   r8: 'Súng ổ quay 8 viên, cực mạnh nhưng bắn chậm',
   ump45: 'Tiểu liên 25 viên, sát thương cao · thưởng 600',
@@ -47,14 +47,14 @@ const DESC: Partial<Record<BuyId, string>> = {
   luuKhoi: 'Che tầm nhìn khoảng 18 giây',
   luuChop: 'Làm lóa mắt người nhìn vào (tối đa 2)',
   luuChay: 'Vùng lửa chặn lối đi khoảng 7 giây',
+  luuMoi: 'Giả tiếng súng mạnh nhất bạn mang ~15 giây, hiện chấm giả trên radar địch · trông như lựu chớp',
 };
 
-/** Các cột của menu (phím số 1…6 chọn cột, rồi phím số chọn món). */
+/** Các cột của menu (phím số 1…5 chọn cột, rồi phím số chọn món). */
 const COLS: { title: string; groups: BuyGroup[] }[] = [
   { title: 'Trang bị', groups: ['gear'] },
   { title: 'Súng lục', groups: ['pistol'] },
-  { title: 'Tiểu liên', groups: ['smg'] },
-  { title: 'Hạng nặng', groups: ['heavy'] },
+  { title: 'Hạng trung', groups: ['smg', 'heavy'] },
   { title: 'Súng trường', groups: ['rifle', 'sniper'] },
   { title: 'Lựu đạn', groups: ['grenade'] },
 ];
@@ -94,7 +94,7 @@ export class BuyMenu {
     const cols = $('bm-cols');
     COLS.forEach((def, ci) => {
       const col = document.createElement('div');
-      col.className = 'bm-col';
+      col.className = `bm-col c${ci}`;
       col.innerHTML = `<h3><span class="bm-k">${ci + 1}</span>${def.title}</h3>`;
       const list = document.createElement('div');
       list.className = 'bm-list';

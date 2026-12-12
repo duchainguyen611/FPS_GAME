@@ -215,7 +215,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 #bm-money { font-size: 20px; font-weight: 800; color: #7dff8a; min-width: 160px; }
 #bm-time { color: #aaa; font-size: 13px; min-width: 160px; text-align: right; }
 .bm-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
-.bm-cols { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; overflow-y: auto; }
+.bm-cols { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; overflow-y: auto; align-content: start; }
 .bm-col { min-width: 0; }
 .bm-col h3 { font-size: 13px; color: #ddd; margin-bottom: 8px; font-weight: 700; display: flex; align-items: center; gap: 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .bm-k { color: #888; font-weight: 400; font-size: 12px; }
@@ -223,13 +223,16 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .bm-col.picked h3 .bm-k { color: #ffb347; }
 #buymenu.picking .bm-col:not(.picked) { opacity: 0.45; }
 .bm-col.picked .bm-item { border-color: #6a5a40; }
-.bm-item { position: relative; display: block; width: 100%; height: 56px; margin-bottom: 5px; padding: 0; background: linear-gradient(#2a2c33, #1f2026); border: 1px solid #3a3c44; border-radius: 3px; color: #eee; font-family: inherit; cursor: pointer; overflow: hidden; }
-.bm-n { position: absolute; left: 6px; top: 3px; font-size: 11px; color: #9a9ca4; }
-.bm-nm { position: absolute; right: 6px; top: 3px; font-size: 11px; color: #ddd; max-width: 78%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bm-ic { position: absolute; left: 8px; right: 8px; top: 16px; bottom: 14px; display: flex; align-items: center; justify-content: center; }
+.bm-item { position: relative; display: block; width: 100%; height: 92px; margin-bottom: 8px; padding: 0; background: linear-gradient(#2a2c33, #1f2026); border: 1px solid #3a3c44; border-radius: 3px; color: #eee; font-family: inherit; cursor: pointer; overflow: hidden; }
+.bm-n { position: absolute; left: 7px; top: 4px; font-size: 12px; color: #9a9ca4; }
+.bm-nm { position: absolute; right: 7px; top: 4px; font-size: 13px; color: #ddd; max-width: 78%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Hình súng to gần hết ô (ô 92 px): súng dài chạm hai mép trái phải, súng lục / lựu nhỏ hơn một chút cho cân với súng dài */
+.bm-ic { position: absolute; left: 10px; right: 10px; top: 20px; bottom: 18px; display: flex; align-items: center; justify-content: center; }
+.bm-col.c1 .bm-ic img { max-height: 80%; }
+.bm-col.c4 .bm-ic img { max-height: 85%; }
 .bm-ic img, .bm-ic svg { max-width: 100%; max-height: 100%; }
 .bm-ic svg { height: 100%; }
-.bm-item .pr { position: absolute; right: 6px; bottom: 2px; font-size: 11px; color: #9fd8a5; font-weight: 600; }
+.bm-item .pr { position: absolute; right: 7px; bottom: 3px; font-size: 13px; color: #9fd8a5; font-weight: 600; }
 .bm-item.no { opacity: 0.32; }
 .bm-item.own { border-color: #ff9d3b; box-shadow: inset 0 0 0 1px rgba(255,157,59,0.35); }
 .bm-item.sell .pr { color: #ffb347; }
@@ -241,7 +244,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .bm-empty { color: #777; text-align: center; margin-top: 40%; }
 .bm-tag { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #888; }
 .bm-name { font-size: 17px; font-weight: 800; color: #ffb347; }
-.bm-big { height: 54px; display: flex; align-items: center; justify-content: center; margin: 4px 0; }
+.bm-big { height: 120px; display: flex; align-items: center; justify-content: center; margin: 4px 0; }
 .bm-big img, .bm-big svg { max-height: 100%; max-width: 100%; }
 .bm-big svg { height: 100%; }
 .bm-desc { min-height: 0; color: #bbb; line-height: 1.35; }

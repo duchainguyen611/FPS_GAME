@@ -122,7 +122,7 @@ try {
         if (cx < M0 || cx > M1 || cz < M0 || cz > M1) continue;   // ngoài bản đồ (cảnh nền)
         if (sx > 14 || sz > 14 || y0 > 4.5) continue;               // vỏ nhà lớn / mái, vật trên cao
         if (Math.max(sx, sz) < 0.3 || sy < 0.15 || Math.min(sx, sz) < 0.06) continue;   // vật nhỏ, tấm mỏng, dây
-        if (/cloth|awning|glass|lamp|lantern/i.test(c.mat)) continue;   // mái vải, kính, đèn lồng: đạn xuyên qua là đúng
+        if (/cloth|awning|glass|lamp|lantern|hue-leaf/i.test(c.mat)) continue;   // mái vải, kính, đèn lồng, tán cây cảnh Huế: đạn xuyên qua là đúng
         const boxesN = near(x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5);
         const shotN = boxesN.filter((b) => !b.noShot), moveN = boxesN.filter((b) => !b.shotOnly);
         const info = { mesh: c.mesh, min: c.min.map(r2), max: c.max.map(r2), tris: c.t.length / 9 };

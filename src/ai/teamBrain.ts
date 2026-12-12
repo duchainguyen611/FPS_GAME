@@ -12,6 +12,7 @@ import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, R
 import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
+import { DeathMap } from './tactics/deathMap';
 import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
 import { attackPlays, defendPlays, Learner, PLAY_NAME, roundReward, type AttackPlay, type AttackStyle, type DefendPlay } from './learning';
 import { canHear } from './perception/hearing';
@@ -65,7 +66,7 @@ const CALLOUT_EN: Record<string, string> = {
   'A · Chợ Đông Ba': 'A site', 'A · Chợ': 'A site', 'Cổng chợ': 'Market Gate', 'B · Ngã tư': 'B site', 'Công viên': 'Park',
   'Đường lớn': 'Long Street', 'Hẻm nhỏ': 'Alley', 'Nối A': 'A Connector', 'Nối B': 'B Connector',
 };
-const NADE_SAY: Record<GrenadeId, string> = { luuKhoi: 'Smoke', luuChop: 'Flash', luuNo: 'Nade', luuChay: 'Molly' };
+const NADE_SAY: Record<GrenadeId, string> = { luuKhoi: 'Smoke', luuChop: 'Flash', luuNo: 'Nade', luuChay: 'Molly', luuMoi: 'Decoy' };
 const ROLE_ORDER: Role[] = ['support', 'flex', 'entry', 'lurker', 'sniper'];
 
 /** Khoảng cách mặt bằng từ điểm tới đường gấp khúc. */
@@ -210,7 +211,9 @@ export class TeamBrain {
    * mỗi đội tra hồ sơ người bên kia). Không truyền: chỉ nhớ trong bộ nhớ (test).
    */
   constructor(public team: Team, protected map: MapData,
-    readonly decisions = new DecisionLearner(), private opponents = new OpponentBook(map.id)) {
+    readonly decisions = new DecisionLearner(), private opponents = new OpponentBook(map.id),
+    /** Bản đồ chỗ chết theo phe (dùng chung hai đội, lưu máy theo bản đồ). */
+    readonly deaths = new DeathMap(map.id)) {
     this.learner = new Learner(map.id);
   }
 
@@ -318,6 +321,9 @@ export class TeamBrain {
     return { s, d };
   }
 
+  /** Khu hay chết đã có người trong đội cảnh báo / ném chớp vòng này (theo tên khu): cả đội chỉ nhắc một lần. */
+  deathWarned = new Set<string>();
+
   say(c: Character, text: string) {
     const k = c.id + text;
     const now = performance.now();
@@ -393,6 +399,7 @@ export class TeamBrain {
   }
 
   newRound(side: Side, bots: Bot[], player: Character | null) {
+    this.deathWarned.clear();
     this.side = side;
     this.bots = bots;
     this.memory.reset();
@@ -406,7 +413,9 @@ export class TeamBrain {
     // Hồ sơ đối thủ: chỗ quen của từng người bên kia (phe họ chơi vòng này) — mỗi chỗ tính 2 lần cho nặng ký
     const enemySide: Side = side === 'attack' ? 'defend' : 'attack';
     const habits = this.opponents.habits(this.enemies, enemySide).slice(0, 4);
-    this.angles.reset([...learned, ...this.cornerBoost, ...habits.flatMap((h) => [h.at, h.at])]);
+    // Chỗ địch hay đứng bắn chết phe mình (bản đồ chỗ chết, qua nhiều trận)
+    const killers = this.deaths.hotspots(side, 4).map((h) => h.from);
+    this.angles.reset([...learned, ...this.cornerBoost, ...habits.flatMap((h) => [h.at, h.at]), ...killers]);
     this.attackSeen.clear();
     this.bombGuards.clear();
     this.bombDropSeen = false;
@@ -723,7 +732,7 @@ export class TeamBrain {
     const foe: Team = this.team === 'blue' ? 'orange' : 'blue';
     this.keyRound = match.round === RULES.halfRounds || match.isMatchPoint(foe) || match.isMatchPoint(this.team) || match.overtime;
     if (!members.length) return;
-    const rifle: BuyId = side === 'attack' ? 'ak47' : 'm4a4';
+    const rifle: BuyId = side === 'attack' ? 'ak47' : 'm4a1s';
     const riflePrice = WEAPONS[rifle as 'ak47'].price;
     const fullCost = riflePrice + 1000;
     const price = (id: BuyId) => WEAPONS[id as keyof typeof WEAPONS].price;
@@ -736,13 +745,15 @@ export class TeamBrain {
     };
     const rifles: [BuyId, number][] = side === 'attack'
       ? [['ak47', 6], ['sg553', 1], ['galil', 1]]
-      : [['m4a4', 4], ['m4a1s', 3], ['aug', 1], ['famas', 1]];
+      : [['m4a1s', 7], ['aug', 1], ['famas', 1]];
     const cheapRifles: [BuyId, number][] = side === 'attack' ? [['galil', 1]] : [['famas', 1]];
-    const mids: [BuyId, number][] = [
-      ['mp7', 3], ['nova', 1], ['bizon', 1], ['mp5sd', 1], ['xm1014', 0.5], ['negev', 0.3], ['ump45', 1],
-      ...(side === 'attack' ? [['mac10', 3], ['sawedoff', 1]] as [BuyId, number][] : [['mp9', 3], ['mag7', 1]] as [BuyId, number][]),
-    ];
-    const pistols: [BuyId, number][] = [['deagle', 3], ['p250', 2], ['cz75', 1], ['r8', 0.5], ['dual_berettas', 0.5], side === 'attack' ? ['tec9', 1.5] : ['five_seven', 1.5]];
+    // Chỉ món có trong cửa hàng phe mình (economy.ts BUY_ITEMS)
+    const mids: [BuyId, number][] = side === 'attack'
+      ? [['mp7', 3], ['ump45', 2], ['bizon', 1], ['mp5sd', 1], ['p90', 0.5]]
+      : [['mp9', 3], ['mp5sd', 1], ['nova', 1], ['xm1014', 0.5], ['p90', 0.5]];
+    const pistols: [BuyId, number][] = side === 'attack'
+      ? [['deagle', 3], ['p250', 2], ['tec9', 1.5], ['cz75', 1]]
+      : [['deagle', 3], ['p250', 2], ['five_seven', 1.5], ['dual_berettas', 0.5]];
     const hasGood = (c: Character) => !!c.slots.primary && c.slots.primary.def.price >= 2000;
     /** Tiền cần chừa để có giáp đầy (0 nếu giáp còn nguyên). */
     const armorNeed = (c: Character) => (c.armor >= 100 ? 0 : 650);
@@ -803,8 +814,7 @@ export class TeamBrain {
         if (hasGood(c)) continue;
         const keep = armorNeed(c);
         const r = Math.random();
-        if (c === sniper && c.money >= WEAPONS.awp.price + keep + 300 && r < 0.6) buy(c, r < 0.08 ? (side === 'attack' ? 'g3sg1' : 'scar20') : 'awp');
-        else if (c.money >= riflePrice + 650 + keep && r > 0.97) buy(c, 'm249');
+        if (c === sniper && c.money >= WEAPONS.awp.price + keep + 300 && r < 0.6) buy(c, r < 0.08 ? 'ssg08' : 'awp');
         else if (c.money >= riflePrice + keep) choose(c, rifles, keep);
       }
       // 2. Đồng đội giàu mua súng trường giúp người còn thiếu (sau khi đã lo đủ cho mình) — ngôi sao được drop trước (Q-TEAM-01)
@@ -1181,8 +1191,9 @@ export class TeamBrain {
         const x = player.pos.x, z = player.pos.z;
         let site: SiteId | null = null;
         if (this.map.id === 'hue') {
-          if (x < -38 || (x < -12 && z < -4)) site = 'A';      // Đường lớn hoặc lối ngắn
-          else if (x > 30 || (x > 12 && z < 0)) site = 'B';    // Hẻm hoặc lối giữa → B
+          // Huế v4: Phố cổ / hầm ở phía tây (x < −32) → B; Hiên cao / Đường hào / Đường dài phía đông (x > 12) → A
+          if (x < -32) site = 'B';
+          else if (x > 12) site = 'A';
         } else if (this.nearestSite(x, z).d < 40) site = this.sideOf({ x, z }, 12);   // đã tới gần hẳn một khu
         if (site) {
           this.followDecided = true;
@@ -1540,6 +1551,8 @@ export class TeamBrain {
     this.botOf(victim)?.starResult(false);
     if (this.roundKillsSeen++ === 0) this.firstDeath = { id: victim.id, time: w.time, traded: false };
     if (!killer || killer.team === this.team) return;
+    // Bản đồ chỗ chết: phe mình chết ở đây, bị bắn từ chỗ kẻ địch đứng (gồm cả người chơi thật trong đội)
+    this.deaths.note(this.side, { x: victim.pos.x, z: victim.pos.z }, { x: killer.pos.x, z: killer.pos.z });
     // Hồ sơ đối thủ: chỗ người này đứng khi bắn hạ (theo phe họ đang chơi)
     this.opponents.noteKill(killer, this.enemySide, { x: killer.pos.x, z: killer.pos.z });
     this.recentDeaths.push({ x: victim.pos.x, z: victim.pos.z, time: w.time });

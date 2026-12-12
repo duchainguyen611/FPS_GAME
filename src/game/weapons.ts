@@ -5,7 +5,7 @@ export type GunId =
   | 'nova' | 'sawedoff' | 'mag7' | 'xm1014' | 'm249' | 'negev'
   | 'awp' | 'ssg08' | 'g3sg1' | 'scar20'
   | 'glock18' | 'usp_s' | 'p2000' | 'p250' | 'tec9' | 'five_seven' | 'cz75' | 'deagle' | 'r8' | 'dual_berettas';
-export type GrenadeId = 'luuNo' | 'luuKhoi' | 'luuChop' | 'luuChay';
+export type GrenadeId = 'luuNo' | 'luuKhoi' | 'luuChop' | 'luuChay' | 'luuMoi';
 export type WeaponId = GunId | GrenadeId | 'dao' | 'bom';
 export type Slot = 'primary' | 'secondary' | 'knife' | 'grenade' | 'bomb';
 export type WeaponKind = 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'knife' | 'grenade' | 'bomb';
@@ -369,6 +369,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   luuKhoi: grenade('luuKhoi', 'Lựu khói', 300),
   luuChop: grenade('luuChop', 'Lựu chớp', 200),
   luuChay: grenade('luuChay', 'Lựu cháy', 400),
+  luuMoi: grenade('luuMoi', 'Lựu mồi', 50),
   // ─── Bom ───
   bom: {
     id: 'bom', name: 'Bom', slot: 'bomb', kind: 'bomb', price: 0, buySide: 'attack',
@@ -385,12 +386,20 @@ for (const def of Object.values(WEAPONS)) {
   if (gun) def.reserve = def.mag * SPARE_MAGS;
 }
 
-export const GRENADES: GrenadeId[] = ['luuNo', 'luuChop', 'luuKhoi', 'luuChay'];
+export const GRENADES: GrenadeId[] = ['luuNo', 'luuChop', 'luuKhoi', 'luuChay', 'luuMoi'];
 /** Số lựu tối đa mỗi loại (chớp được 2) và tổng tối đa. */
-export const GRENADE_LIMIT: Record<GrenadeId, number> = { luuNo: 1, luuKhoi: 1, luuChop: 2, luuChay: 1 };
+export const GRENADE_LIMIT: Record<GrenadeId, number> = { luuNo: 1, luuKhoi: 1, luuChop: 2, luuChay: 1, luuMoi: 1 };
 export const GRENADE_MAX = 4;
+/**
+ * Lựu mồi giả tiếng súng của khẩu mạnh nhất người ném đang mang: súng chính, không có thì súng lục,
+ * không có súng nào thì súng lục mặc định của phe.
+ */
+export function decoyGun(c: { side: 'attack' | 'defend'; slots: Partial<Record<Slot, { def: WeaponDef }>> }): WeaponId {
+  return (c.slots.primary?.def.id ?? c.slots.secondary?.def.id ?? DEFAULT_PISTOL[c.side]) as WeaponId;
+}
+
 /** Súng lục mặc định theo phe. */
-export const DEFAULT_PISTOL = { attack: 'glock18', defend: 'usp_s' } as const;
+export const DEFAULT_PISTOL = { attack: 'glock18', defend: 'p2000' } as const;
 
 /** Giá theo phe (lựu cháy của phe Phòng thủ đắt hơn). */
 export function priceOf(id: WeaponId, side: 'attack' | 'defend'): number {

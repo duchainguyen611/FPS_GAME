@@ -39,48 +39,46 @@ export interface BuyItem { id: BuyId; name: string; group: BuyGroup; side: 'both
 
 const gun = (id: WeaponId, group: BuyGroup, side: BuyItem['side']): BuyItem => ({ id, name: WEAPONS[id].name, group, side });
 
+/**
+ * Cửa hàng theo ảnh người dùng gửi 2026-12-11: mỗi phe 5 món một cột, thứ tự trong mảng = thứ tự trên bảng
+ * (bảng lọc theo phe nên món riêng của hai phe xen kẽ nhau ở đây).
+ * - Kẻ trộm: Glock-18, P250, CZ75-Auto, Tec-9, Desert Eagle · UMP-45, MP7, PP-Bizon, MP5-SD, P90 · Galil AR, AK-47, SSG 08, SG 553, AWP
+ * - Cảnh sát: P2000, Dual Berettas, P250, Five-SeveN, Desert Eagle · Nova, XM1014, MP5-SD, P90, MP9 · FAMAS, M4A1-S, SSG 08, AUG, AWP
+ * Súng không có trong hai bảng (USP-S, R8, MAC-10, MAG-7, Sawed-Off, Negev, M249, M4A4, G3SG1, SCAR-20) không bán, chỉ còn dữ liệu.
+ */
 export const BUY_ITEMS: BuyItem[] = [
   gun('glock18', 'pistol', 'attack'),
-  gun('usp_s', 'pistol', 'defend'),
   gun('p2000', 'pistol', 'defend'),
+  gun('dual_berettas', 'pistol', 'defend'),
   gun('p250', 'pistol', 'both'),
-  gun('dual_berettas', 'pistol', 'both'),
+  gun('cz75', 'pistol', 'attack'),
   gun('tec9', 'pistol', 'attack'),
   gun('five_seven', 'pistol', 'defend'),
-  gun('cz75', 'pistol', 'both'),
   gun('deagle', 'pistol', 'both'),
-  gun('r8', 'pistol', 'both'),
-  gun('mac10', 'smg', 'attack'),
-  gun('mp9', 'smg', 'defend'),
-  gun('mp7', 'smg', 'both'),
-  gun('bizon', 'smg', 'both'),
+  gun('ump45', 'smg', 'attack'),
+  gun('mp7', 'smg', 'attack'),
+  gun('nova', 'heavy', 'defend'),
+  gun('xm1014', 'heavy', 'defend'),
+  gun('bizon', 'smg', 'attack'),
   gun('mp5sd', 'smg', 'both'),
-  gun('ump45', 'smg', 'both'),
   gun('p90', 'smg', 'both'),
-  gun('nova', 'heavy', 'both'),
-  gun('sawedoff', 'heavy', 'attack'),
-  gun('mag7', 'heavy', 'defend'),
-  gun('xm1014', 'heavy', 'both'),
-  gun('negev', 'heavy', 'both'),
-  gun('m249', 'heavy', 'both'),
+  gun('mp9', 'smg', 'defend'),
   gun('galil', 'rifle', 'attack'),
   gun('famas', 'rifle', 'defend'),
   gun('ak47', 'rifle', 'attack'),
-  gun('m4a4', 'rifle', 'defend'),
   gun('m4a1s', 'rifle', 'defend'),
+  gun('ssg08', 'sniper', 'both'),
   gun('sg553', 'rifle', 'attack'),
   gun('aug', 'rifle', 'defend'),
-  gun('ssg08', 'sniper', 'both'),
   gun('awp', 'sniper', 'both'),
-  gun('g3sg1', 'sniper', 'attack'),
-  gun('scar20', 'sniper', 'defend'),
   { id: 'vest', name: 'Giáp thân', group: 'gear', side: 'both' },
   { id: 'vestHelmet', name: 'Giáp + mũ', group: 'gear', side: 'both' },
   { id: 'kit', name: 'Bộ gỡ bom', group: 'gear', side: 'defend' },
-  { id: 'luuNo', name: 'Lựu nổ', group: 'grenade', side: 'both' },
-  { id: 'luuKhoi', name: 'Lựu khói', group: 'grenade', side: 'both' },
   { id: 'luuChop', name: 'Lựu chớp', group: 'grenade', side: 'both' },
+  { id: 'luuKhoi', name: 'Lựu khói', group: 'grenade', side: 'both' },
+  { id: 'luuNo', name: 'Lựu nổ', group: 'grenade', side: 'both' },
   { id: 'luuChay', name: 'Lựu cháy', group: 'grenade', side: 'both' },
+  { id: 'luuMoi', name: 'Lựu mồi', group: 'grenade', side: 'both' },
 ];
 
 /** Những gì người mua đang có — đủ để kiểm tra quy tắc mua. */

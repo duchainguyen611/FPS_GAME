@@ -5,9 +5,15 @@ import { GRENADE_RULES, integrateGrenade, R } from './grenadePhysics';
 export { GRENADE_RULES, integrateGrenade, simulateGrenade } from './grenadePhysics';
 import type { Character } from './character';
 import { weaponObject } from './meshes';
-import type { GrenadeId } from './weapons';
+import { decoyGun, WEAPONS, type GrenadeId, type WeaponId } from './weapons';
 
-export interface Projectile { type: GrenadeId; owner: Character; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D; age: number; done: boolean }
+export interface Projectile {
+  type: GrenadeId; owner: Character; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D; age: number; done: boolean;
+  /** Lựu mồi: súng sẽ giả tiếng (chốt lúc ném) và đã ném trúng ai chưa (mỗi quả chỉ tính một lần). */
+  gun?: WeaponId; hit?: boolean;
+}
+/** Lựu mồi đang nằm trên đất phát tiếng súng giả. */
+export interface Decoy { pos: THREE.Vector3; owner: Character; gun: WeaponId; start: number; end: number; mesh: THREE.Object3D; nextShot: number; left: number; lastShot: number }
 export interface SmokeCloud { pos: THREE.Vector3; start: number; end: number; mesh: THREE.InstancedMesh; mat: THREE.MeshLambertMaterial; puffs: { o: THREE.Vector3; s: number }[] }
 export interface FireArea { pos: THREE.Vector3; start: number; end: number; owner: Character; mesh: THREE.InstancedMesh; seeds: { x: number; z: number; s: number; p: number }[]; nextSound: number }
 
@@ -16,6 +22,8 @@ export interface GrenadeEvents {
   bounce(pos: THREE.Vector3): void;
   smokePop(pos: THREE.Vector3): void;
   fireSound(pos: THREE.Vector3): void;
+  /** Lựu mồi bắn giả một phát. */
+  decoyShot(pos: THREE.Vector3, owner: Character, gun: WeaponId): void;
 }
 
 const puffGeo = new THREE.IcosahedronGeometry(1, 3); // tròn mịn → khói mềm
@@ -33,6 +41,7 @@ export class Grenades {
   projectiles: Projectile[] = [];
   smokes: SmokeCloud[] = [];
   fires: FireArea[] = [];
+  decoys: Decoy[] = [];
 
   constructor(private scene: THREE.Scene, private ev: GrenadeEvents) {}
 
@@ -40,7 +49,7 @@ export class Grenades {
     const mesh = weaponObject(type);
     mesh.position.copy(origin);
     this.scene.add(mesh);
-    this.projectiles.push({ type, owner, pos: origin.clone(), vel: vel.clone(), mesh, age: 0, done: false });
+    this.projectiles.push({ type, owner, pos: origin.clone(), vel: vel.clone(), mesh, age: 0, done: false, gun: type === 'luuMoi' ? decoyGun(owner) : undefined });
   }
 
   /** Tạo tạm khói (cả dạng đục lẫn mờ) và lửa để biên dịch shader trước. */
@@ -58,6 +67,8 @@ export class Grenades {
     for (const p of this.projectiles) this.scene.remove(p.mesh);
     for (const s of this.smokes) this.scene.remove(s.mesh);
     for (const f of this.fires) this.scene.remove(f.mesh);
+    for (const d of this.decoys) this.scene.remove(d.mesh);
+    this.decoys = [];
     this.projectiles = [];
     this.smokes = [];
     this.fires = [];
@@ -76,11 +87,12 @@ export class Grenades {
       const speed = p.vel.length();
       if ((p.type === 'luuNo' || p.type === 'luuChop') && p.age >= G.fuse) this.detonate(p, time);
       else if (p.type === 'luuKhoi' && p.age > 0.8 && speed < 0.3) this.detonate(p, time);
+      else if (p.type === 'luuMoi' && p.age > 0.8 && speed < 0.3) this.startDecoy(p, time);
       else if (p.type === 'luuChay' && landed && p.age > 0.05) this.detonate(p, time);
       else if (p.type === 'luuChay' && p.age > G.molotovAirTime) { p.done = true; this.ev.detonate('luuChay', p.pos, p.owner, true); }
       else if (p.age > 12) p.done = true;
     }
-    for (const p of this.projectiles) if (p.done) this.scene.remove(p.mesh);
+    for (const p of this.projectiles) if (p.done && p.type !== 'luuMoi') this.scene.remove(p.mesh);
     this.projectiles = this.projectiles.filter((p) => !p.done);
 
     // Hết hạn
@@ -89,6 +101,43 @@ export class Grenades {
     for (const f of this.fires) if (time > f.end) this.scene.remove(f.mesh);
     this.fires = this.fires.filter((f) => time <= f.end);
     for (const f of this.fires) if (time > f.nextSound) { f.nextSound = time + 0.25 + Math.random() * 0.2; this.ev.fireSound(f.pos); }
+    this.updateDecoys(time);
+  }
+
+  /** Lựu mồi nằm yên: giữ hình quả lựu trên đất, bắt đầu bắn giả sau một nhịp ngắn. */
+  private startDecoy(p: Projectile, time: number) {
+    p.done = true;
+    p.mesh.rotation.set(0, p.mesh.rotation.y, Math.PI / 2);   // nằm nghiêng trên đất
+    this.decoys.push({ pos: p.pos.clone(), owner: p.owner, gun: p.gun ?? decoyGun(p.owner), start: time, end: time + GRENADE_RULES.decoyDuration, mesh: p.mesh, nextShot: time + 0.4, left: 0, lastShot: -Infinity });
+  }
+
+  /** Lựu mồi bắn theo loạt như người thật: súng tự động 2–5 viên đúng nhịp bắn, súng bắn từng phát 1–2 viên; hết giờ thì nổ nhỏ. */
+  private updateDecoys(time: number) {
+    const G = GRENADE_RULES;
+    for (const d of this.decoys) {
+      if (time >= d.end) {
+        this.scene.remove(d.mesh);
+        this.ev.detonate('luuMoi', d.pos, d.owner, false);
+        continue;
+      }
+      if (time < d.nextShot) continue;
+      const def = WEAPONS[d.gun];
+      if (d.left <= 0) {
+        const [a, b] = def.automatic ? G.decoyBurst : [1, 2];
+        d.left = a + Math.floor(Math.random() * (b - a + 1));
+      }
+      d.left--;
+      d.lastShot = time;
+      this.ev.decoyShot(d.pos, d.owner, d.gun);
+      const step = Math.max(60 / def.rpm, def.automatic ? 0 : 0.35);
+      d.nextShot = time + (d.left > 0 ? step : G.decoyGap[0] + Math.random() * (G.decoyGap[1] - G.decoyGap[0]));
+    }
+    this.decoys = this.decoys.filter((d) => time < d.end);
+  }
+
+  /** Lựu mồi đang bắn gần điểm này (trong `radius` m, phát cuối chưa quá `within` giây) — để át tiếng bước chân, gỡ bom. */
+  decoyNear(x: number, z: number, time: number, radius = GRENADE_RULES.decoyMaskRadius, within = 0.6): boolean {
+    return this.decoys.some((d) => time - d.lastShot < within && Math.hypot(d.pos.x - x, d.pos.z - z) < radius);
   }
 
   private detonate(p: Projectile, time: number) {

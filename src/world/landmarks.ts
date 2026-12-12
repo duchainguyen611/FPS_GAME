@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MapId } from './mapData';
+import { pavilionGeometry } from './hue/temple';
 
 /**
  * Cảnh nền ngoài bản đồ: các công trình, khu du lịch nổi tiếng của Hà Nội / Sài Gòn / Huế dựng bằng khối đơn giản
@@ -51,6 +52,14 @@ class Kit {
     const n = geo.attributes.position.count, arr = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    this.geos.push(geo);
+  }
+
+  /** Hình dựng sẵn (đã có màu theo đỉnh) đặt theo khung công trình hiện tại. */
+  geo(g: THREE.BufferGeometry) {
+    const geo = g.index ? g.toNonIndexed() : g.clone();
+    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    geo.applyMatrix4(this.m);
     this.geos.push(geo);
   }
 
@@ -522,7 +531,7 @@ function baSon(k: Kit) {
 
 // ─────────────────────────── Huế ───────────────────────────
 
-const YTILE = 0xd9a52a, GTILE = 0x3f7a52, RWOOD = 0x8a2418, HSTONE = 0x8c8576, MOSS = 0x6b6a5c;
+const YTILE = 0xd9a52a, RWOOD = 0x8a2418, HSTONE = 0x8c8576, MOSS = 0x6b6a5c;
 
 /** Mái kiểu cung đình Huế: mái chóp 4 dốc + bờ nóc + 4 đầu đao cong vểnh ở góc. */
 function hueRoof(k: Kit, x: number, y: number, z: number, w: number, d: number, h: number, col: number) {
@@ -655,15 +664,9 @@ function nguBinh(k: Kit) {
   }
 }
 
-/** Hiển Lâm Các: gác gỗ ba tầng mái, mái ngói vàng xen xanh. */
+/** Hiển Lâm Các: gác gỗ ba tầng mái, mái ngói vàng xen xanh, hồ lô đồng trên nóc (hình chi tiết ở hue/temple.ts). */
 function hienLamCac(k: Kit) {
-  k.box(0, 0, 0, 22, 1.4, 18, 0xd8d0bc);
-  k.box(0, 1.4, 0, 14, 6, 10, RWOOD);
-  hueRoof(k, 0, 7.4, 0, 18, 14, 2.8, YTILE);
-  k.box(0, 10.2, 0, 10, 4, 7, RWOOD);
-  hueRoof(k, 0, 14.2, 0, 13, 10, 2.4, GTILE);
-  k.box(0, 16.6, 0, 6, 3, 4.4, RWOOD);
-  hueRoof(k, 0, 19.6, 0, 8.4, 6.8, 2.6, YTILE);
+  k.geo(pavilionGeometry());
 }
 
 /** Nhà thờ chính tòa Phủ Cam: mặt tiền chữ A nhọn cao vút, thánh giá trên đỉnh, gian giữa mái dốc, tháp chuông bên cạnh. */
@@ -713,7 +716,7 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; flags: THREE.G
     at(-185, -62, 0.62, keangnam, 45);                   // Keangnam (tây, xa)
     at(-118, -128, 0.62, lotte, 40);                     // Lotte Center (tây bắc)
   } else if (mapId === 'sai_gon') {
-    k.flat(-330, -260, 330, -64.5, 0.04, 0x5f7f7a);                                      // sông Sài Gòn phía bắc
+    k.flat(-330, -260, 330, -88.5, 0.04, 0x5f7f7a);                                      // sông Sài Gòn phía bắc (map v5 rộng ±84 m)
     keep.push({ x: 0, z: -150, r: 70 });
     at(95, -165, 0.85, landmark81, 45);                  // Landmark 81 (bên kia sông, đông bắc)
     at(-40, -178, 1.35, baSon, 0, 0);                    // cầu Ba Son vắt qua sông
@@ -725,7 +728,8 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; flags: THREE.G
     at(52, 125, 2.0, benThanh, 55);                      // Chợ Bến Thành (nam)
     at(122, 92, 1.7, ubnd, 55);                          // UBND Thành phố (đông nam)
   } else if (mapId === 'hue') {
-    // Huế: Kinh thành, Kỳ Đài, Ngọ Môn phía bắc (sau Đại Nội); sông Hương chảy ngang phía nam, ngay sau Bến sông.
+    // Huế: Kinh thành, Kỳ Đài, Ngọ Môn sau Đại Nội; sông Hương chảy ngang ngay sau Bến sông (toạ độ dưới đây theo
+    // bản cũ: Đại Nội bắc, Bến sông nam; bản v4 xoay cả cảnh 180° ở cuối hàm).
     // Công trình phóng to, đặt gần như Hà Nội / Sài Gòn để nhìn thấy từ trong trận.
     k.flat(-330, 84, 330, 132, 0.04, 0x5f8a86);                                          // sông Hương
     k.flat(-330, 132, 330, 144, 0.05, 0x6a8a4a);                                         // bãi cỏ bờ nam
@@ -739,12 +743,20 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; flags: THREE.G
     for (const [x, z, f] of [[20, 104, 80], [-115, 118, 100], [95, 120, 260]] as const) at(x, z, 2.0, thuyenRong, 0, f);   // thuyền rồng
     at(-10, 190, 2.2, nguBinh, 90);                       // núi Ngự Bình (nam, bên kia sông)
     at(150, 170, 4.0, khaiDinh, 70, 180);                 // lăng Khải Định (đông nam, bên kia sông)
-    at(-135, 22, 4.2, hienLamCac, 50);                    // Hiển Lâm Các (tây)
+    at(-135, 22, 4.2, hienLamCac, 50);                    // Hiển Lâm Các (tây; bản v4 sau xoay: đông, sau Sân Điện)
     at(135, -20, 1.8, phuCam, 45);                        // nhà thờ Phủ Cam (đông)
     at(-120, 165, 4.0, cauNgoi, 40);                     // cầu ngói Thanh Toàn (tây nam, bên kia sông)
   } else return null;
   const geo = mergeGeometries(k.geos)!;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'landmarks';
-  return { mesh, flags: buildFlags(k.flags), keepout: keep.filter((p) => p.r > 0) };
+  const flags = buildFlags(k.flags);
+  // Huế bản v4: Bến sông (phe Công) ở phía bắc, Đại Nội ở phía nam → cả cảnh xa xoay 180° để sông Hương nằm sau
+  // Bến sông, Kinh thành / Kỳ Đài / Ngọ Môn nằm sau Đại Nội
+  if (mapId === 'hue') {
+    geo.rotateY(Math.PI);
+    flags.rotation.y = Math.PI;
+    for (const p of keep) { p.x = -p.x; p.z = -p.z; }
+  }
+  return { mesh, flags, keepout: keep.filter((p) => p.r > 0) };
 }

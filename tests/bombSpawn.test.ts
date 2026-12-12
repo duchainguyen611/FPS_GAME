@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOMB_SPAWN, bombSpawnPoint } from '../src/game/items';
+import { BOMB_SPAWN, bombSpawnPoint, spawnYaw } from '../src/game/items';
+import { prepareMap } from '../src/world/mapAuto';
+import { MAPS, type MapId } from '../src/world/mapData';
 
 // 5 chỗ xuất phát xếp hàng ngang ở z = 0..2; yaw 0 nhìn về phía −z
 const SPAWNS = [{ x: -4, z: 0 }, { x: -2, z: 1 }, { x: 0, z: 2 }, { x: 2, z: 1 }, { x: 4, z: 0 }];
@@ -31,4 +33,29 @@ describe('bom đầu vòng nằm trước mặt đội Công', () => {
     expect(p.x).toBeCloseTo(0);
     expect(p.z).toBeCloseTo(0.8);
   });
+});
+
+describe('hướng nhìn đầu vòng (spawnYaw)', () => {
+  const NORTH = [{ x: -2, z: -50 }, { x: 2, z: -50 }];
+  const SOUTH = [{ x: -2, z: 50 }, { x: 4, z: 52 }];
+
+  it('đội ở nam nhìn về bắc (yaw 0), đội ở bắc nhìn về nam (yaw π)', () => {
+    expect(spawnYaw(SOUTH, NORTH)).toBe(0);
+    expect(Math.abs(spawnYaw(NORTH, SOUTH))).toBeCloseTo(Math.PI);
+  });
+
+  it('đội đối diện lệch chéo thì làm tròn về hướng chính gần nhất', () => {
+    expect(spawnYaw([{ x: 0, z: 0 }], [{ x: -60, z: -10 }])).toBeCloseTo(Math.PI / 2); // nhìn về −x
+  });
+
+  it.each(MAPS.map((m) => m.id))('bản đồ %s: hai đội mở mắt ra là nhìn về phía nhau', (id: MapId) => {
+    const { map } = prepareMap(id);
+    for (const [own, foe] of [[map.spawns.attack, map.spawns.defend], [map.spawns.defend, map.spawns.attack]]) {
+      const yaw = spawnYaw(own, foe);
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const mid = (s: { x: number; z: number }[]) => [s.reduce((a, q) => a + q.x, 0) / s.length, s.reduce((a, q) => a + q.z, 0) / s.length];
+      const [ax, az] = mid(own), [bx, bz] = mid(foe);
+      expect((bx - ax) * fx + (bz - az) * fz).toBeGreaterThan(0);
+    }
+  }, 60000);
 });

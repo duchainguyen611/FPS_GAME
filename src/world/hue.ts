@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LIGHTING } from '../game/graphics';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GRID, cx, cz, type MapData } from './mapData';
+import { CELL, GRID, cx, cz, type MapData } from './mapData';
 
 /**
  * Bản đồ Huế (dựng trên hình của map_hue.glb):
@@ -150,7 +150,8 @@ export function applyHueSigns(glb: THREE.Object3D) {
 }
 
 /**
- * Dây đèn lồng Hội An–Huế giăng ngang những con phố hẹp (2–4 ô giữa hai dãy nhà), không va chạm.
+ * Dây đèn lồng Hội An–Huế giăng ngang những con phố hẹp (3–12 m giữa hai dãy nhà), không va chạm.
+ * Tính theo mét, không theo ô: Huế v4 lưới ô 1,5 m (bản trước 4 m).
  * Một lệnh vẽ cho đèn, một cho dây; đèn hơi tự phát sáng để bloom bắt nhẹ.
  */
 export function buildHueLanterns(map: MapData): THREE.Object3D {
@@ -220,21 +221,24 @@ export function buildHueLanterns(map: MapData): THREE.Object3D {
       lantern(p.x, p.y, p.z, COLORS[Math.floor(hash(seed + i, 11) * COLORS.length)]);
     }
   };
+  /** Bề rộng phố cho phép (m) và xác suất mỗi ô — giữ mật độ dây theo mét như lưới 4 m cũ. */
+  const wide = (cells: number) => cells * CELL >= 3 && cells * CELL <= 12;
+  const P = 0.3 * CELL / 4;
   for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) {
     if (!wall(r, c)) continue;
     // Ngang phố theo Z (từ mặt nam của nhà sang nhà đối diện)
-    if (!wall(r + 1, c) && hash(c, r * 3) < 0.3) {
+    if (!wall(r + 1, c) && hash(c, r * 3) < P) {
       let rr = r + 1;
       while (rr < GRID && !wall(rr, c)) rr++;
       const x = cx(c + 0.5) + (hash(r, c) - 0.5) * 1.5;
-      if (rr < GRID && rr - r - 1 >= 2 && rr - r - 1 <= 4 && !near(x, (cz(r + 1) + cz(rr)) / 2)) string(x, cz(r + 1), x, cz(rr), r * 31 + c);
+      if (rr < GRID && wide(rr - r - 1) && !near(x, (cz(r + 1) + cz(rr)) / 2)) string(x, cz(r + 1), x, cz(rr), r * 31 + c);
     }
     // Ngang phố theo X
-    if (!wall(r, c + 1) && hash(c * 5, r) < 0.3) {
+    if (!wall(r, c + 1) && hash(c * 5, r) < P) {
       let cc = c + 1;
       while (cc < GRID && !wall(r, cc)) cc++;
       const z = cz(r + 0.5) + (hash(c, r * 7) - 0.5) * 1.5;
-      if (cc < GRID && cc - c - 1 >= 2 && cc - c - 1 <= 4 && !near((cx(c + 1) + cx(cc)) / 2, z)) string(cx(c + 1), z, cx(cc), z, c * 37 + r);
+      if (cc < GRID && wide(cc - c - 1) && !near((cx(c + 1) + cx(cc)) / 2, z)) string(cx(c + 1), z, cx(cc), z, c * 37 + r);
     }
   }
   if (lanterns.length) {

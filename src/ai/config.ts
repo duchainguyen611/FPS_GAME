@@ -103,6 +103,52 @@ export const SURVIVAL = {
 };
 
 /** Đi bộ (không tiếng bước chân) khi đã chạm địch: biết địch trong bán kính này (m), tin còn mới trong bấy nhiêu giây. */
+/**
+ * Quả chớp của ĐỊCH đang bay trong tầm mắt: bot có thể quay mặt đi (kể cả đang đấu súng) để khỏi bị lóa.
+ * Lựu mồi trông y như quả chớp (người dùng 2026-12-11: "giả làm lựu chớp") nên bot cũng bị lừa quay đi, trừ khi
+ * kịp nhận ra vạch đỏ (decoySpot). Mỗi quả chỉ xét một lần cho mỗi bot.
+ */
+export const FLASH_READ = {
+  /** Xác suất quay mặt khi thấy quả chớp địch bay tới. */
+  turnChance: 0.6,
+  /** Chỉ xét quả trong khoảng này (m) và đã bay ít nhất minAge giây (kịp nhìn ra). */
+  range: 25,
+  minAge: 0.25,
+  /** Nằm trong nửa trước tầm nhìn (cos góc lệch tối thiểu). */
+  frontCos: 0.3,
+  /** Xác suất nhận ra là lựu mồi (vạch đỏ) nên không quay đi. */
+  decoySpot: 0.15,
+  /** Quay đi bao lâu (giây). */
+  turnTime: 1.3,
+};
+
+/**
+ * Bản đồ chỗ chết (tactics/deathMap.ts, người dùng 2026-12-11): chỗ phe mình hay bị bắn hạ thì đến gần phải cẩn trọng —
+ * đi chậm không tiếng, chĩa súng sẵn về chỗ địch hay đứng bắn, ném chớp mở góc trước, báo đồng đội.
+ */
+export const DEATH_MAP = {
+  /** Cạnh ô lưới gom chỗ chết (m). */
+  cell: 4,
+  /** Cộng các ô trong bán kính này quanh điểm đang xét (m). */
+  radius: 6,
+  /** Từ bao nhiêu lần chết (đã phai) trở lên thì cẩn trọng. */
+  careful: 2,
+  /** Mỗi trận mới, số lần chết đã lưu nhân hệ số này (quên dần). */
+  decay: 0.8,
+  /** Ô phai dưới mức này thì xoá. */
+  forget: 0.3,
+  maxCells: 300,
+  /** Nhìn trước theo hướng đi bao xa để biết sắp vào chỗ hay chết (m). */
+  lookAhead: 5,
+  /** Xác suất (nhân với độ dùng lựu của bot) ném chớp mở góc trước khi vào chỗ hay chết, mỗi chỗ một lần mỗi vòng. */
+  flashChance: 0.8,
+  /** Chỗ kẻ bắn phải cách bot ít nhất / nhiều nhất bao xa mới ném chớp (m). */
+  flashMin: 6,
+  flashMax: 24,
+  /** Mức chết để bot báo đồng đội "chỗ này hay chết". */
+  warnLevel: 3,
+};
+
 export const QUIET = { radius: 22, fresh: 6, siteFresh: 12 };
 
 /** Rút lui & lượng sức (§7.1). */
@@ -271,7 +317,7 @@ export const OPPONENTS = {
  * Chiếm lại khu sau khi bom đặt (Phòng thủ): điểm tập trung cách bom `stageDist` m trên đường tới bom.
  * Có lối thứ hai (đường tránh vùng `avoidR` quanh đoạn cuối lối thứ nhất, cách điểm tập trung đầu ≥ `minApart` m,
  * dài không quá `maxLenRatio` lần + `maxLenExtra` m) và đủ `minGroup` người thì chia hai nhánh, vào cùng lúc.
- * minApart 10 → 9 (2026-12-08): Huế từ map_hue.glb có thêm vật quanh khu A, hai lối vào A còn tách nhau 9,9 m.
+ * minApart 10 → 9 (2026-12-08, Huế bản trước). Huế v4: Thủ xuất phát ở Sân Ngọ → A vào Bậc đá, B vào Cửa chợ, lối thứ hai đều quá dài → mỗi khu một điểm tập trung (từ Đại Nội thì A chia hai nhánh Thềm, Bậc đá).
  */
 export const RETAKE = { stageDist: 14, avoidR: 6, avoidFrom: 4, avoidTo: 24, minApart: 9, maxLenRatio: 1.5, maxLenExtra: 12, minGroup: 3 };
 

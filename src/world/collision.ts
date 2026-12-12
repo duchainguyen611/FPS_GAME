@@ -99,6 +99,8 @@ export interface Pit { minX: number; maxX: number; minZ: number; maxZ: number; y
 let pits: Pit[] = [];
 /** Đặt các vùng nước lội được của bản đồ đang chơi (gọi khi dựng dữ liệu bản đồ). */
 export function setPits(p: Pit[]) { pits = p; }
+/** Các vùng nước lội được đang dùng (để lưu kèm bản đồ đã tính sẵn). */
+export const getPits = (): Pit[] => pits;
 /** Độ cao mặt đất tại (x, z): 0, hoặc đáy hồ nếu đứng trong vùng nước lội được. */
 export function floorAt(x: number, z: number): number {
   for (const p of pits) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p.y;

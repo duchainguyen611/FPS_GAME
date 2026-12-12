@@ -16,6 +16,15 @@ export const GRENADE_RULES = {
   heDamage: 98,
   heRadius: 9,
   molotovAirTime: 2.2,  // bay quá lâu thì nổ trên không, không cháy
+  // Lựu mồi (người dùng 2026-12-11): chạm đất nằm yên thì giả tiếng súng của khẩu mạnh nhất người ném mang theo
+  decoyDuration: 15,    // giây phát tiếng súng giả, hết thì tự nổ nhỏ
+  decoyGap: [0.7, 2.4] as [number, number],   // nghỉ giữa hai loạt bắn giả (giây)
+  decoyBurst: [2, 5] as [number, number],     // số viên mỗi loạt của súng tự động (súng bắn từng phát: 1–2 viên)
+  decoyDamage: 6,       // sát thương tối đa khi tự nổ, đứng sát ngay trên quả lựu
+  decoyRadius: 2.5,     // bán kính tự nổ (m)
+  decoyHitDamage: 1,    // ném trúng thẳng người
+  decoyMaskRadius: 14,  // đứng trong bán kính này lúc lựu đang bắn: tiếng bước chân, gỡ bom bị át
+  decoyBlip: 2,         // chấm giả trên radar địch còn hiện bao lâu sau phát bắn giả cuối (giây)
 };
 
 const _n = { x: 0, y: 0, z: 0 };

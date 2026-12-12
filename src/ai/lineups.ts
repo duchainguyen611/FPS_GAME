@@ -150,7 +150,7 @@ const LISTS: Record<MapId, Lineup[]> = { hue: hueLineups as Lineup[], ha_noi: ha
 export function lineupDB(map: MapId = 'hue'): LineupDB {
   let db = shared.get(map);
   // Phố Chợ giữ khóa cũ (không mất kết quả đã học)
-  if (!db) shared.set(map, db = new LineupDB(LISTS[map] ?? [], storage(), map === 'hue' ? KEY : `${KEY}.${map}`));
+  if (!db) shared.set(map, db = new LineupDB(LISTS[map] ?? [], storage(), map === 'hue' ? `${KEY}.hue4` : `${KEY}.${map}`));
   return db;
 }
 

@@ -154,7 +154,7 @@ export function lookParts(L: GunLook): { parts: Part[]; muzzleZ: number } {
   return { parts, muzzleZ: end };
 }
 
-export const GRENADE_COLOR: Record<string, number> = { luuNo: 0x4c5a2a, luuKhoi: 0x8d9299, luuChop: 0xd8dde3, luuChay: 0x7a4a1f };
+export const GRENADE_COLOR: Record<string, number> = { luuNo: 0x4c5a2a, luuKhoi: 0x8d9299, luuChop: 0xd8dde3, luuChay: 0x7a4a1f, luuMoi: 0xc9a774 };
 
 /** Hình súng góc nhìn thứ ba / nằm dưới đất. Nòng hướng về -Z, gốc ở tay cầm. */
 export function weaponParts(id: WeaponId): Part[] {

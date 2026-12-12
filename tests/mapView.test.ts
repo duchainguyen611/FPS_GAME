@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bigMapView, forwardXZ, rotXZ, showBombCarrier, unrotXZ } from '../src/ui/mapView';
+import { bigMapView, forwardXZ, rotXZ, showBombCarrier, siteLetterSpot, unrotXZ } from '../src/ui/mapView';
 import type { Character } from '../src/game/character';
 
 const box = [{ x: -40, z: -30 }, { x: 40, z: 30 }];
@@ -58,5 +58,18 @@ describe('biểu tượng người cầm bom', () => {
     expect(showBombCarrier(ch('blue', true, true), me)).toBe(false);
     expect(showBombCarrier(ch('orange', false, true), me)).toBe(false);
     expect(showBombCarrier(ch('orange', true, false), me)).toBe(false);
+  });
+});
+
+describe('siteLetterSpot: chữ khu bom không che vật cao', () => {
+  it('giữ ở tâm khu khi không đè lên vật nào', () => {
+    expect(siteLetterSpot({ x: 0, z: 0 }, [{ minX: 20, minZ: 20, maxX: 22, maxZ: 22 }], 3, 4)).toEqual({ x: 0, z: 0 });
+  });
+
+  it('dời đi khi chữ đè lên cột (cột giữa khu C Sài Gòn: tâm khu (−2, 30), cột (−2, 32) rộng 2,8 m)', () => {
+    const pillar = { minX: -3.4, minZ: 30.6, maxX: -0.6, maxZ: 33.4 };
+    const p = siteLetterSpot({ x: -2, z: 30 }, [pillar], 3, 4);
+    // khung chữ ở chỗ mới không còn chạm cột
+    expect(p.x + 3 <= pillar.minX || p.x - 3 >= pillar.maxX || p.z + 4 <= pillar.minZ || p.z - 4 >= pillar.maxZ).toBe(true);
   });
 });

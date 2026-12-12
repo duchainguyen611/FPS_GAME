@@ -12,7 +12,32 @@ export const MAP_VIEW = {
   labelNudge: [[0, 0], [0, 16], [0, -16], [0, 30], [0, -30], [-40, 0], [40, 0], [-40, 16], [40, 16], [-40, -16], [40, -16]] as [number, number][],
   /** Khoảng hở tối thiểu giữa hai tên (px). */
   labelGap: 3,
+  /** Các chỗ thử dời chữ khu bom (m, theo thứ tự ưu tiên) khi chữ đè lên vật cao (cột giữa khu C…). */
+  letterNudge: [[0, 0], [0, -6], [0, 6], [-6, 0], [6, 0], [-6, -6], [6, -6], [-6, 6], [6, 6]] as [number, number][],
 };
+
+/** Hộp mặt bằng (m). */
+export interface Rect2 { minX: number; minZ: number; maxX: number; maxZ: number }
+
+/**
+ * Chỗ đặt chữ khu bom (A, B, C) trên radar / bản đồ lớn: tâm khu, dời đi (MAP_VIEW.letterNudge) nếu chữ — nửa rộng
+ * `hw`, nửa cao `hh` (m) — đè lên vật cao `blockers`, để chữ không che mất vật (cột giữa khu C). Không chỗ nào trống
+ * thì lấy chỗ đè ít nhất.
+ */
+export function siteLetterSpot(c: { x: number; z: number }, blockers: Rect2[], hw: number, hh: number, nudge = MAP_VIEW.letterNudge) {
+  let best = { x: c.x, z: c.z }, bestCost = Infinity;
+  for (const [dx, dz] of nudge) {
+    const x = c.x + dx, z = c.z + dz;
+    let cost = 0;
+    for (const b of blockers) {
+      const ox = Math.min(x + hw, b.maxX) - Math.max(x - hw, b.minX), oz = Math.min(z + hh, b.maxZ) - Math.max(z - hh, b.minZ);
+      if (ox > 0 && oz > 0) cost += ox * oz;
+    }
+    if (cost < bestCost) { best = { x, z }; bestCost = cost; }
+    if (cost === 0) break;
+  }
+  return best;
+}
 
 /** Khung chữ trên canvas: tâm (x, y), rộng w, cao h. */
 export interface LabelBox { x: number; y: number; w: number; h: number }

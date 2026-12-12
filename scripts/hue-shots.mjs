@@ -1,4 +1,4 @@
-// Chụp vài góc map Huế (Đại Nội nhìn bắc, Cổng gỗ, bản đồ lớn) để duyệt sửa đổi.
+// Chụp vài góc map Huế (Đại Nội, Cổng gỗ, bản đồ lớn) để duyệt sửa đổi.
 // Chạy: node scripts/hue-shots.mjs [hậu tố] → production/qa/evidence/hue-fix/<tên><hậu tố>.png
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -7,10 +7,11 @@ import { chromium } from 'playwright';
 const tag = process.argv[2] ?? '';
 // [tên, mắt x y z, nhìn tới x y z]
 const SPOTS = [
-  ['dai_noi_bac', [0, 1.7, -58], [0, 3, -74]],
-  ['dai_noi_bac_xa', [0, 6, -50], [0, 2, -74]],
-  ['cong_go_nam', [-49, 1.7, 18], [-49, 1.7, 8]],
-  ['cong_go_bac', [-49, 1.7, 6], [-49, 1.7, 16]],
+  // Huế v4: Đại Nội ở nam (z 45…58,5), Cổng gỗ trên Đường dài (z −37,5…−35,5)
+  ['dai_noi_nam', [12, 1.7, 40], [18, 3, 54]],
+  ['dai_noi_nam_xa', [12, 6, 34], [18, 2, 54]],
+  ['cong_go_bac', [42, 1.7, -46], [40, 1.7, -36]],
+  ['cong_go_nam', [30, 1.7, -28], [40, 1.7, -36]],
 ];
 const dir = 'production/qa/evidence/hue-fix';
 mkdirSync(dir, { recursive: true });

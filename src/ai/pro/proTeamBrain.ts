@@ -1,4 +1,5 @@
 import type { Character, Side, Team } from '../../game/character';
+import type { DeathMap } from '../tactics/deathMap';
 import type { MapData } from '../../world/mapData';
 import type { Bot } from '../bot';
 import { MEMORY, RETREAT } from '../config';
@@ -29,8 +30,8 @@ export class ProTeamBrain extends TeamBrain {
   private nextProCheck = 0;
   private lastSide: Side | null = null;
 
-  constructor(team: Team, map: MapData, decisions?: DecisionLearner, opponents?: OpponentBook) {
-    super(team, map, decisions, opponents);
+  constructor(team: Team, map: MapData, decisions?: DecisionLearner, opponents?: OpponentBook, deaths?: DeathMap) {
+    super(team, map, decisions, opponents, deaths);
   }
 
   override createBot(c: Character, difficulty: Difficulty): Bot { return new ProBot(c, difficulty, this); }

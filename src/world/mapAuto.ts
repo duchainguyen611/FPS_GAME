@@ -1,5 +1,5 @@
-import { lineOfSight, type AABB } from './collision';
-import { buildMapData, inRect, type MapData, type MapId, type P, type Rect, type UtilSpot } from './mapData';
+import { getPits, lineOfSight, setPits, type AABB, type Pit } from './collision';
+import { buildMapData, CELL, GRID, inRect, ORIGIN, setMapBounds, type MapData, type MapId, type P, type Rect, type UtilSpot } from './mapData';
 import { NavGrid, type NavPoint } from './nav';
 
 /**
@@ -13,14 +13,21 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
   // Dữ liệu bản đồ không đổi trong trận → tính một lần mỗi bản đồ, đổi qua lại ở menu khỏi tính lại (~1 giây)
   let p = prepared.get(id);
   if (!p) {
+    setPits([]);   // bản đồ không có hồ lội được (Huế) không tự đặt → khỏi dính hồ của bản đồ trước
     const map = buildMapData(id);
+    const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
     const nav = new NavGrid(map.boxes);
     if (map.auto) deriveTactics(map, nav);
-    prepared.set(id, p = { map, nav });
+    prepared.set(id, p = { map, nav, bounds, pits });
   }
-  return p;
+  // Kích thước bản đồ (ORIGIN / MAP_SIZE…) và vùng nước lội được là biến chung: lấy bản đã lưu thì phải đặt lại,
+  // không thì còn số của bản đồ dựng sau cùng (dựng sẵn các bản đồ khác ở menu) → radar lệch chỗ, sai tỉ lệ;
+  // đứng ở Sài Gòn mà lún xuống như lội hồ Hà Nội
+  setMapBounds(p.bounds.cell, p.bounds.grid, p.bounds.origin);
+  setPits(p.pits);
+  return { map: p.map, nav: p.nav };
 }
-const prepared = new Map<MapId, { map: MapData; nav: NavGrid }>();
+const prepared = new Map<MapId, { map: MapData; nav: NavGrid; bounds: { cell: number; grid: number; origin: number }; pits: Pit[] }>();
 
 type Pt = { x: number; y: number; z: number };
 

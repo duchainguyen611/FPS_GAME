@@ -100887,24 +100887,24 @@
    "fz": 1,
    "extras": {
     "size": [
-     32,
+     16,
      6,
-     28
+     16
     ],
     "label": "Khu A - Cho Pho Co"
    }
   },
   "site_B": {
-   "x": 40,
-   "y": 0,
+   "x": 42,
+   "y": -0.35,
    "z": -6,
    "fx": 0,
    "fz": 1,
    "extras": {
     "size": [
-     32,
+     16,
      6,
-     44
+     20
     ],
     "label": "Khu B - Bo Ho (co san thuong)"
    }

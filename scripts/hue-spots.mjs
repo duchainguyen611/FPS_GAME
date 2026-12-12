@@ -1,6 +1,6 @@
 // Chụp ảnh các chỗ cụ thể trên bản đồ (để soát vật lơ lửng / đi xuyên). Danh sách chỗ trong file JSON:
 // [{ "name": "...", "at": {x,y,z}, "look": {x,y,z} }]  (at.y: độ cao chân người đứng)
-// Chạy: node scripts/hue-spots.mjs <file.json> <nhãn> [--map=hue] [--raw] → production/qa/evidence/hue-fix/<nhãn>/<name>.png
+// Chạy: node scripts/hue-spots.mjs <file.json> <nhãn> [--map=hue] → production/qa/evidence/hue-fix/<nhãn>/<name>.png
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -17,8 +17,6 @@ for (const channel of [undefined, 'msedge', 'chrome']) { try { browser = await c
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.addInitScript((m) => localStorage.setItem('diem-nong-settings', JSON.stringify({ side: 'attack', quality: 'high', map: m, voice: 'off', music: 'off', ambient: 'off', volume: 0 })), map);
-  // --raw: dựng map như file gốc, không áp danh sách gắn vật lơ lửng (hueFloatFix.json) — để so trước / sau
-  if (process.argv.includes('--raw')) await page.addInitScript(() => { globalThis.__hueRawFloat = true; });
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
   await page.addStyleTag({ content: '#hud, #crosshair, #fps { display: none !important; }' });

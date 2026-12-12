@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { blockedAt } from '../src/world/collision';
 import type { AABB } from '../src/world/collision';
 import { buildHueMapData } from '../src/world/hue/build';
 import { awningBoxes, DAI_NOI_SHOPS, SHOP } from '../src/world/hue/frontage';
@@ -29,7 +30,7 @@ describe('cửa hàng Huế', () => {
   });
 });
 
-describe('dãy cửa hàng tường bắc Đại Nội', () => {
+describe('dãy cửa hàng Đại Nội', () => {
   const map = buildHueMapData();
   it('mái hiên có hộp va chạm, không cắt vào vật khác, cao hơn đầu người', () => {
     const aw = DAI_NOI_SHOPS.flatMap(awningBoxes);
@@ -42,10 +43,17 @@ describe('dãy cửa hàng tường bắc Đại Nội', () => {
   });
 });
 
-describe('Cổng gỗ (Đường hào) giữ hai cánh cửa', () => {
-  it('hai cánh gỗ vẫn là vật cản', () => {
+describe('Cổng gỗ (vắt ngang Đường dài)', () => {
+  // Cổng vòm bản cũ đặt lại ở z −31,9…−28,7: tường kín hai bên lòng cổng (x 24…28,2 và 31,8…36), lòng cổng đi qua được
+  it('tường cổng kín hai bên, chỉ qua được lòng cổng', () => {
     const map = buildHueMapData();
-    const leaves = map.boxes.filter((b) => b.kind === 'wood' && b.minX < -49.6 && b.maxX > -53 && b.minZ < 14 && b.maxZ > 11.8 && b.maxY > 2);
-    expect(leaves.length).toBe(2);
+    const r = 0.35, h = 1.8;
+    for (const x of [25, 27.5, 32.5, 35]) expect(blockedAt(map.boxes, x, 0.01, -30, r, h), `x ${x}`).toBe(true);
+    expect(blockedAt(map.boxes, 29.3, 0.01, -30, r, h)).toBe(false);
+  });
+  it('không còn hai khối gỗ chắn ở khúc rẽ Đường hào', () => {
+    const map = buildHueMapData();
+    const old = map.boxes.filter((b) => b.kind === 'wood' && b.minZ >= -37.6 && b.maxZ <= -35.4 && b.minX >= 34.4 && b.maxX <= 45.1);
+    expect(old).toEqual([]);
   });
 });

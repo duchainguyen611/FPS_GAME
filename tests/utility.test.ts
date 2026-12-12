@@ -8,16 +8,16 @@ const eyeAt = (p: { x: number; z: number }) => ({ x: p.x, y: 1.65, z: p.z });
 
 describe('bot tính đường ném lựu', () => {
   it('ném khói qua chỗ trống rơi đúng chỗ', () => {
-    const eye = { x: 2.5, y: 1.65, z: 34 };
-    const target = { x: 0, y: 0, z: 24 }; // khoảng trống trước mặt (Huế: bình phong ở z 20)
+    const eye = { x: -9, y: 1.65, z: 22 };
+    const target = { x: -9, y: 0, z: 10 }; // khoảng trống trước mặt (Huế: Đường giữa, giữa hai thùng gỗ)
     const s = solveThrow(map.boxes, eye, target, 'luuKhoi');
     expect(s).not.toBeNull();
     expect(s!.err).toBeLessThan(1.5);
   });
 
   it('mô phỏng khớp với kết quả trả về', () => {
-    const eye = { x: 2.5, y: 1.65, z: 34 };
-    const s = solveThrow(map.boxes, eye, { x: 2, y: 0, z: 15 }, 'luuNo')!;
+    const eye = { x: -9, y: 1.65, z: 22 };
+    const s = solveThrow(map.boxes, eye, { x: -12, y: 0, z: 6 }, 'luuNo')!;
     expect(s).not.toBeNull();
     const cp = Math.cos(s.pitch);
     const d = { x: -Math.sin(s.yaw) * cp, y: Math.sin(s.pitch), z: -Math.cos(s.yaw) * cp };

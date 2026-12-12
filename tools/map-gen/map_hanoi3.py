@@ -215,7 +215,9 @@ def main():
                 'Ham kho': (20, 5), 'Ngo hep': (18, 8), 'Ngo cua nam': (16, 13), 'Cay da': (20, 15), 'Cua B': (20, 21),
                 'Ngo zic zac': (23, 14), 'San thuong ho': (9, 25), 'Bo ho': (13, 23), 'Cau do': (15, 24), 'Dao giua ho': (15, 26),
                 'Pho duong tau': (28, 22), 'Ngo tau': (24, 27)}
-    return K.save('map_ha_noi', 'Pho Co Ha Noi', png, callouts, {'A': 'Khu A - Cho Pho Co', 'B': 'Khu B - Bo Ho (co san thuong)'}, OUT)
+    return K.save('map_ha_noi', 'Pho Co Ha Noi', png, callouts, {'A': 'Khu A - Cho Pho Co', 'B': 'Khu B - Bo Ho (co san thuong)'}, OUT,
+                  # vung dat bom thu nho (nguoi dung 2026-12-12): A giua cho; B bo bac ho + cau do + dao
+                  plant={'A': (-40.0, -22.0, -24.0, -6.0), 'B': (34.0, -16.0, 50.0, 4.0)})
 
 if __name__ == '__main__':
     main()

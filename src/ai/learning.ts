@@ -72,7 +72,8 @@ function empty(): Store { return { v: 1, attack: {}, defend: {}, holds: {}, dang
  * Kinh nghiệm lâu dài lưu riêng từng bản đồ: chỗ giữ ("A:2"), tuyến đường ("A0"), góc nguy hiểm (toạ độ) chỉ có
  * nghĩa trên đúng bản đồ đó. Phố Chợ giữ khóa cũ (không mất kinh nghiệm đã học).
  */
-const keyOf = (map: MapId) => (map === 'hue' ? KEY : `${KEY}.${map}`);
+// Huế v4 (2026-12-12) đổi hết vị trí → khoá mới, bỏ kinh nghiệm cũ theo vị trí bản trước
+const keyOf = (map: MapId) => (map === 'hue' ? `${KEY}.hue4` : `${KEY}.${map}`);
 const stores = new Map<MapId, Store>();
 function load(map: MapId): Store {
   let st = stores.get(map);
@@ -97,7 +98,7 @@ function save(map: MapId) {
 export function resetLearning() {
   for (const m of ['hue', 'ha_noi', 'sai_gon'] as MapId[]) {
     stores.set(m, empty());
-    try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); } catch { /* bỏ qua */ }
+    try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); localStorage.removeItem(`diemNong.deathMap.v1.${m}`); } catch { /* bỏ qua */ }
   }
   // Học từng quyết định (ai/decisions.ts)
   try { localStorage.removeItem('diemNong.botDecisions.v1'); } catch { /* bỏ qua */ }

@@ -4,11 +4,12 @@ import type { AABB } from '../collision';
 import type { MapData, ShopFront } from '../mapData';
 import { paintAtlas } from '../hue';
 import { SHOP, SHOP_STREETS } from './frontage';
-import { OPEN, SOLIDS, WATER, WINDOW_SILL, type Open } from './layout';
+import { hueHouses } from './build';
+import { NOT_FLOOR, OPEN, SOLIDS, type Open } from './layout';
 
 /**
  * Trang trí map Huế (bước 3): mặt tiền nhà (cửa, cửa sổ, chân tường, gờ mái, biển quán), mái ngói, đèn trong hầm,
- * đèn lồng dưới mái chợ, lá sen trên hồ.
+ * (lá sen, đèn lồng chợ nay nằm trong hình di tích map_hue.glb).
  *
  * Không thêm hộp va chạm nào và không làm hình to hơn hộp va chạm ở tầm chơi:
  * - mặt tiền là tấm phẳng dán sát tường (cách 2 cm), chỉ đặt ở mặt nhà quay ra chỗ trống;
@@ -36,7 +37,6 @@ export const DECOR = {
   lamp: { every: 5, floorR: 2.6, wallR: 2.2 },
   /** Đèn lồng dưới mái chợ: độ cao đáy đèn, vệt sáng dưới sàn. */
   lantern: { y: 5.4, glowR: 3.2 },
-  lotus: { count: 46, minR: 0.28, maxR: 0.6 },
   /** Giấy dán cạnh cửa sổ, biển tên đường: tỉ lệ gian có. */
   posterChance: 0.14, streetChance: 0.07,
 };
@@ -176,7 +176,7 @@ class Quads {
 
 const inOpen = (o: Open, x: number, z: number) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1;
 /** Vùng trống ngoài trời (không trần, không phải khe cửa sổ) chứa điểm. */
-const openAir = (x: number, z: number) => OPEN.find((o) => o.ceil === undefined && o.name !== WINDOW_SILL.name && inOpen(o, x, z));
+const openAir = (x: number, z: number) => OPEN.find((o) => o.ceil === undefined && !NOT_FLOOR.has(o.name) && inOpen(o, x, z));
 const inBox = (b: AABB, x: number, y: number, z: number) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && y > b.minY && y < b.maxY;
 
 /** Mặt nền tại (x, z): nóc cao nhất của khối thấp (nền đá, hiên, sàn hầm) chứa điểm; null nếu là dốc / bậc thang. */
@@ -196,7 +196,7 @@ function floorAt(boxes: AABB[], x: number, z: number, below = 2.1): number | nul
 export function buildHueDecor(map: MapData): THREE.Group {
   const group = new THREE.Group();
   group.name = 'hue-decor';
-  const houses = map.shapes.slice(0, map.shapes.length - SOLIDS.length);
+  const houses = hueHouses();
   const boxes = map.boxes;
   // Bậc thang tách thành nhiều hộp nhỏ: nền dưới bậc không đều → không đặt mặt tiền
   const stairs = SOLIDS.filter((s) => s.stairs);
@@ -275,7 +275,7 @@ export function buildHueDecor(map: MapData): THREE.Group {
   }
   // Hầm, cổng có trần: chân tường ốp gạch dọc hai vách dài (từng đoạn 2 m theo mặt sàn, bỏ qua đoạn dốc / bậc)
   for (const o of OPEN) {
-    if (o.ceil === undefined || o.name === WINDOW_SILL.name) continue;
+    if (o.ceil === undefined) continue;
     const w = o.x1 - o.x0, d = o.z1 - o.z0, alongX = w >= d, len = Math.max(w, d);
     if (Math.min(w, d) < 1.5) continue;
     const n = Math.max(1, Math.round(len / 2)), seg = len / n;
@@ -315,7 +315,6 @@ export function buildHueDecor(map: MapData): THREE.Group {
   group.add(buildRoofs([...houses, ...highRoofs], boxes));
   group.add(buildShops(map.shops ?? [], small, boxes));
   group.add(buildLights(boxes));
-  group.add(buildLotus());
   return group;
 }
 
@@ -451,7 +450,7 @@ function buildLights(boxes: AABB[]): THREE.Group {
   };
   // Hầm, cổng có trần: đèn dọc theo trục dài, vệt sáng trên sàn, hai vách và trần
   for (const o of OPEN) {
-    if (o.ceil === undefined || o.name === WINDOW_SILL.name) continue;
+    if (o.ceil === undefined) continue;
     const w = o.x1 - o.x0, d = o.z1 - o.z0, alongX = w >= d, len = Math.max(w, d);
     if (Math.min(w, d) < 1.5) continue;   // khe cửa hẹp: không đèn
     const n = Math.max(1, Math.round(len / DECOR.lamp.every));
@@ -514,38 +513,6 @@ function buildLights(boxes: AABB[]): THREE.Group {
     g.add(m);
   }
   return g;
-}
-
-/** Lá sen và vài bông sen trên hồ (phẳng trên mặt nước, chừa lối cầu đá). */
-function buildLotus(): THREE.Object3D {
-  const pond = WATER.find((w) => w.name === 'Hồ sen');
-  const parts: THREE.BufferGeometry[] = [];
-  if (!pond) return new THREE.Group();
-  const L = DECOR.lotus;
-  const color = (geo: THREE.BufferGeometry, hex: number) => {
-    const n = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(hex), a = new Float32Array(n.attributes.position.count * 3);
-    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-    n.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    if (n.attributes.uv) n.deleteAttribute('uv');
-    return n;
-  };
-  for (let i = 0; i < L.count; i++) {
-    const x = pond.x0 + 0.8 + hash(i, 1) * (pond.x1 - pond.x0 - 1.6), z = pond.z0 + 0.8 + hash(i, 2) * (pond.z1 - pond.z0 - 1.6);
-    if (Math.abs(x) < 3.6) continue;   // lối cầu đá
-    const r = L.minR + hash(i, 3) * (L.maxR - L.minR);
-    // Lá: hình tròn khuyết một múi
-    const leaf = new THREE.CircleGeometry(r, 14, hash(i, 4) * 6.28, 5.7);
-    leaf.rotateX(-Math.PI / 2); leaf.translate(x, 0.045 + hash(i, 6) * 0.01, z);
-    parts.push(color(leaf, hash(i, 5) < 0.5 ? 0x4f7a3a : 0x5f8a42));
-    if (hash(i, 7) < 0.22) {
-      const bud = new THREE.ConeGeometry(0.09, 0.22, 6); bud.translate(x + r * 0.3, 0.16, z);
-      parts.push(color(bud, 0xe88aa8));
-    }
-  }
-  if (!parts.length) return new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  mat.name = 'hue-lotus';
-  return new THREE.Mesh(mergeGeometries(parts)!, mat);
 }
 
 // ───────────────────────── Cửa hàng (ảnh biển hiệu + ảnh hàng hóa của map Huế cũ) ─────────────────────────

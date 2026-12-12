@@ -8,7 +8,7 @@ Map `public/assets/map/map_ha_noi.glb` và `map_sai_gon.glb` được dựng ho�
 Bố cục nằm ở hàm `layout()`:
 
 - Hà Nội: `map_hanoi3.py`
-- Sài Gòn: `map_saigon3.py`
+- Sài Gòn: `map_saigon5.py` (bản thi đấu v5, lưới 42×42; `map_saigon3.py` là bản cũ, giữ để tham khảo)
 
 Các lệnh trên lưới (xem `citykit2.py`):
 

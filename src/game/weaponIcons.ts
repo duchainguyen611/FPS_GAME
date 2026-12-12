@@ -6,7 +6,7 @@ import type { WeaponId } from './weapons';
  * Hình súng trên menu mua đồ: chụp ngang chính mô hình .glb của súng (nòng quay sang phải),
  * tô một màu sáng như hình bóng. Chụp một lần mỗi súng rồi giữ lại dạng ảnh PNG (data URL).
  */
-const W = 240, H = 96;
+const W = 360, H = 144;   // to gấp rưỡi chỗ hiện lớn nhất (khung thông tin bảng mua) cho khỏi mờ
 const cache = new Map<WeaponId, string | null>();
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;

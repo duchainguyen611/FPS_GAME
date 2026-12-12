@@ -61,38 +61,23 @@ try {
         { name: 'xuatphat_thu', at: P(m.spawns.defend[0]), look: P(m.siteCenters[m.sites[m.sites.length - 1]]) },
       ];
       for (const s of m.sites) out.push({ name: 'khu_' + s, at: P(m.siteCenters[s]), look: P(m.spawns.attack[0]) });
-      // Huế: đài phun nước giữa công viên (mặt nước, bước 3)
-      if (m.id === 'hue') out.push({ name: 'dai_phun', at: { x: 3.2, y: 0, z: 3.2 }, look: { x: 0, y: 0, z: 0 } });
-      // Huế (world/hue/layout.ts): back 0 = đứng đúng chỗ (trong hầm / trên hiên không lùi được)
+      // Huế v4 (world/hue/layout.ts): back 0 = đứng đúng chỗ (trong hầm / trên hiên không lùi được)
       if (m.id === 'hue') out.push(
-        { name: 'hue_san_dien', at: { x: -36, y: 2, z: -26 }, look: { x: -50, y: 2, z: -48 }, back: 0 },
-        { name: 'hue_doc_hao', at: { x: -52, y: 0, z: 4 }, look: { x: -52, y: 2, z: -24 }, back: 0 },
-        { name: 'hue_duong_hao', at: { x: -50, y: 0, z: 44 }, look: { x: -50, y: 0, z: 0 }, back: 0 },
-        { name: 'hue_ham_thanh', at: { x: -43, y: 0, z: -5 }, look: { x: -43, y: 2, z: -22 }, back: 0 },
-        { name: 'hue_hien_cao', at: { x: -27, y: 2, z: 2 }, look: { x: -40, y: 2, z: 2 }, back: 0 },
-        { name: 'hue_hien_doc', at: { x: -38, y: 2, z: 1 }, look: { x: -38, y: 2, z: -18 }, back: 0 },
-        { name: 'hue_hien_dau', at: { x: -38, y: 2, z: -18 }, look: { x: -28, y: 2, z: -18 }, back: 0 },
-        { name: 'hue_binh_phong', at: { x: 0, y: 0, z: 30 }, look: { x: 0, y: 0, z: 8 }, back: 0 },
-        { name: 'hue_ho_sen', at: { x: 0, y: 0, z: 3 }, look: { x: 0, y: 1.5, z: -24 }, back: 0 },
-        { name: 'hue_ho_sen_cau', at: { x: 2.4, y: 1.8, z: -9 }, look: { x: 9, y: -1.2, z: -12 }, back: 0 },
-        { name: 'hue_hao_nuoc', at: { x: -55, y: 0, z: 22 }, look: { x: -61, y: 0.3, z: 2 }, back: 0 },
-        { name: 'hue_cong_ngo', at: { x: 0, y: 0, z: -24 }, look: { x: 0, y: 0, z: -56 }, back: 0 },
-        { name: 'hue_ngu_dao', at: { x: 0, y: 0, z: 36 }, look: { x: 0, y: 0, z: 0 }, back: 0 },
-        { name: 'hue_cho_mai', at: { x: 34, y: 0, z: -22 }, look: { x: 50, y: 0, z: -50 }, back: 0 },
-        { name: 'hue_san_gieng', at: { x: 25, y: 0, z: -10 }, look: { x: 36, y: 0, z: -10 }, back: 0 },
-        { name: 'hue_ham_duoi', at: { x: 43, y: 0, z: 39 }, look: { x: 43, y: 0, z: 16 }, back: 0 },
-        { name: 'hue_ham_tren', at: { x: 43, y: 1.6, z: 11 }, look: { x: 43, y: 0, z: -14 }, back: 0 },
-        { name: 'hue_cua_so_ham', at: { x: 42, y: 1.6, z: -6 }, look: { x: 30, y: 1.6, z: -6 }, back: 0 },
-        { name: 'hue_dai_noi', at: { x: 0, y: 0, z: -70 }, look: { x: -30, y: 0, z: -64 }, back: 0 },
-        // Cửa hàng (world/hue/frontage.ts): phố cổ, dãy chợ đông, phố bến sông
-        { name: 'hue_pho_co', at: { x: -58, y: 0, z: 36 }, look: { x: -24, y: 1.6, z: 36 }, back: 0 },
-        { name: 'hue_day_cho', at: { x: 54, y: 0, z: -12 }, look: { x: 59, y: 1.6, z: -40 }, back: 0 },
-        { name: 'hue_pho_ben', at: { x: 22, y: 0, z: 37 }, look: { x: 44, y: 1.6, z: 37 }, back: 0 },
-        // Nhìn ra di tích / công trình ngoài bản đồ (map_hue.glb): nam (sông Hương), bắc, đông, tây
-        { name: 'hue_ngoai_nam', at: { x: 0, y: 0, z: 46 }, look: { x: 0, y: 30, z: 160 }, back: 0 },
-        { name: 'hue_ngoai_bac', at: { x: 0, y: 0, z: -66 }, look: { x: 0, y: 30, z: -200 }, back: 0 },
-        { name: 'hue_ngoai_dong', at: { x: 56, y: 0, z: 37 }, look: { x: 200, y: 30, z: 80 }, back: 0 },
-        { name: 'hue_ngoai_tay', at: { x: -58, y: 0, z: 36 }, look: { x: -200, y: 30, z: 80 }, back: 0 },
+        { name: 'hue_ho_sen', at: { x: -9, y: 0, z: -6 }, look: { x: -9, y: 0.5, z: -20 }, back: 0 },
+        { name: 'hue_binh_phong', at: { x: -9, y: 0, z: -29.5 }, look: { x: -9, y: 1.5, z: -42 }, back: 0 },
+        { name: 'hue_cong_ngo', at: { x: -6, y: 0, z: 38 }, look: { x: -9, y: 2, z: 28 }, back: 0 },
+        { name: 'hue_duong_giua', at: { x: -9, y: 0, z: 12 }, look: { x: -9, y: 1, z: 0 }, back: 0 },
+        { name: 'hue_cho_mai', at: { x: -25, y: 0, z: 27 }, look: { x: -45, y: 1, z: 25 }, back: 0 },
+        { name: 'hue_sap_cao', at: { x: -48, y: 0, z: 26 }, look: { x: -60, y: 0.5, z: 33 }, back: 0 },
+        { name: 'hue_san_dien', at: { x: 30, y: 2, z: 20 }, look: { x: 55, y: 3, z: 20 }, back: 0 },
+        { name: 'hue_hien_cao', at: { x: 14, y: 2, z: 8 }, look: { x: 14, y: 2, z: -18 }, back: 0 },
+        { name: 'hue_bac_nhay', at: { x: 24, y: 2, z: 33.7 }, look: { x: 18, y: 0, z: 34 }, back: 0 },
+        { name: 'hue_duong_hao', at: { x: 40, y: 0, z: -58 }, look: { x: 56, y: 0, z: -40 }, back: 0 },
+        { name: 'hue_ham_tren', at: { x: -59, y: 0, z: -50 }, look: { x: -59, y: 1, z: -30 }, back: 0 },
+        { name: 'hue_dai_noi', at: { x: 12, y: 0, z: 40 }, look: { x: 18, y: 2, z: 52 }, back: 0 },
+        { name: 'hue_them', at: { x: 52.5, y: 0, z: 50 }, look: { x: 52, y: 2, z: 32 }, back: 0 },
+        { name: 'hue_pho_co', at: { x: -60, y: 0, z: -58 }, look: { x: -36, y: 1.6, z: -58 }, back: 0 },
+        { name: 'hue_ngoai_bac', at: { x: -9, y: 0, z: -58 }, look: { x: -9, y: 30, z: -200 }, back: 0 },
       );
       // Sài Gòn: kênh (ô nước x 24–40, z −4–4 và 12–20; x 24–56, z −56–−52), mái chợ khu B
       if (m.id === 'sai_gon') out.push(

@@ -45,9 +45,11 @@ export interface BotWorld {
   pickupItem(c: Character, item: GroundItem): boolean;
   /** Ném quả lựu đang cầm theo hướng nhìn hiện tại, lực 0..1. */
   throwFor(c: Character, strength: number): void;
-  /** Lựu chớp đang bay (để bot quay mặt đi khi đồng đội ném). */
+  /** Lựu chớp và lựu mồi (trông như chớp) đang bay: bot quay mặt đi khi đồng đội ném chớp, hoặc thấy địch ném. */
   flashesInAir(): { pos: Vector3; owner: Character; age: number; type: GrenadeId }[];
   smokeBlocks(a: Vector3, b: Vector3): boolean;
+  /** Có lựu mồi đang bắn gần điểm này không (tiếng súng giả át tiếng bước chân, gỡ bom). Không bắt buộc: thế giới giả trong test có thể không có. */
+  decoyNear?(x: number, z: number): boolean;
   inFire(x: number, y: number, z: number): boolean;
   inBombsite(x: number, z: number): SiteId | null;
   /** Ném bom về hướng yaw (không bắt buộc: thế giới giả trong test có thể không có). */

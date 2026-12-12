@@ -18,8 +18,8 @@ export type MapId = 'hue' | 'ha_noi' | 'sai_gon';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
 /**
- * file: mô hình .glb của bản đồ. Huế: hình + hộp va chạm lấy từ map_hue.glb (hộp va chạm đọc sẵn ra
- * world/hue/hueColliders.json bằng scripts/import-hue-glb.mjs); khu bom, điểm xuất phát, tên vị trí vẫn theo world/hue/layout.ts.
+ * file: mô hình .glb của bản đồ. Huế: nhà phố, va chạm, khu bom, tên vị trí dựng bằng code (world/hue/layout.ts);
+ * map_hue.glb chỉ còn hình các di tích (hộp va chạm của chúng ở world/hue/monuments.json).
  */
 export const MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'hue', name: 'Huế', file: 'map_hue.glb' },
@@ -259,12 +259,15 @@ const LABELS: Record<string, string> = {
   Song: 'Sông', Doc_len_A: 'Dốc lên A', Goc_dai_lo: 'Góc đại lộ', Cua_doi: 'Cửa đôi', Quang_truong_giua: 'Quảng trường giữa',
   Doc_giua: 'Dốc giữa', Pho_giua: 'Phố giữa', Ben_kenh: 'Bến kênh', 'Loi_B-C': 'Lối B-C', Hem_len_B: 'Hẻm lên B',
   Pho_hong: 'Phố hông',
+  // Sài Gòn bản thi đấu v5 (2026-12-11)
+  Khuc_gay: 'Khúc gãy', Nga_tu_kenh: 'Ngã tư kênh', Kenh: 'Kênh', Cau_tau: 'Cầu tàu', Kho_hang: 'Kho hàng',
+  Hem_C: 'Hẻm C', San_sau: 'Sân sau', Hem_ca: 'Hẻm cá', Ngo_thu_B: 'Ngõ thủ B', Cua_sau_B: 'Cửa sau B',
 };
 
 /** Tên khu bom và khu giữa của từng bản đồ mới. */
 const META: Record<Exclude<MapId, 'hue'>, Partial<Record<SiteId, string>> & { mid: string }> = {
   ha_noi: { A: 'Khu A · Chợ', B: 'Khu B · Bờ Hồ', mid: 'Cây đa' },
-  sai_gon: { A: 'Khu A · Bến Cảng', B: 'Khu B · Chợ', C: 'Khu C · Bến Kênh', mid: 'Quảng trường giữa' },
+  sai_gon: { A: 'Khu A · Bến Cảng Sông', B: 'Khu B · Chợ', C: 'Khu C · Bến Kênh', mid: 'Quảng trường giữa' },
 };
 
 /**

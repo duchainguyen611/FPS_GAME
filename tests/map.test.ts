@@ -14,18 +14,21 @@ describe('bản đồ Phố Chợ', () => {
     }
   });
   it('mỗi phe tới được cả hai khu bom; Phòng thủ tới nhanh hơn nhiều', () => {
-    const t = map.spawns.attack[0], d = map.spawns.defend[0];
+    // Huế v4, chạy ~5,5 m/s tới tâm khu: Tấn công ~19–22 s, Phòng thủ ~11–13,5 s (đo 2026-12-12)
+    const secs = (s: { x: number; z: number }, c: { x: number; z: number }) => {
+      const p = nav.findPath(s.x, s.z, c.x, c.z);
+      expect(p, `${s.x},${s.z} → ${c.x},${c.z}`).not.toBeNull();
+      return NavGrid.pathLength(s.x, s.z, p!) / 5.5;
+    };
+    const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
     for (const site of ['A', 'B'] as const) {
       const c = map.siteCenters[site];
-      const pa = nav.findPath(t.x, t.z, c.x, c.z);
-      const pd = nav.findPath(d.x, d.z, c.x, c.z);
-      expect(pa).not.toBeNull();
-      expect(pd).not.toBeNull();
-      const la = NavGrid.pathLength(t.x, t.z, pa!), ld = NavGrid.pathLength(d.x, d.z, pd!);
-      // Chạy ~5,5 m/s: Tấn công 20–25 s, Phòng thủ 8–10 s (cho phép dung sai)
-      expect(la / 5.5).toBeGreaterThan(14);
-      expect(la / 5.5).toBeLessThan(30);
-      expect(ld / 5.5).toBeLessThan(12);
+      const ta = map.spawns.attack.map((s) => secs(s, c));
+      const td = map.spawns.defend.map((s) => secs(s, c));
+      for (const t of ta) { expect(t).toBeGreaterThan(14); expect(t).toBeLessThan(30); }
+      for (const t of td) expect(t).toBeLessThan(14.5);
+      expect(avg(td)).toBeLessThan(13);
+      expect(avg(ta) - avg(td), `khu ${site}`).toBeGreaterThanOrEqual(5);
     }
   });
   it('mọi điểm tuyến đường và điểm giữ đều đi tới được', () => {
