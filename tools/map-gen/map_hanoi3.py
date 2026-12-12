@@ -32,12 +32,13 @@ def layout():
     c.ramp_(5, 8, 9, 10, 'r', 1.2, 0.0, 'stairs')                # Cầu thang chợ
     c.ramp_(5, 8, 12, 13, 'r', 1.2, 3.0, 'stairs')               # cầu thang lên ban công
     c.carve(9, 12, 12, 13, '.', 3.0)                             # Ban công 3 m nhìn xuống chợ
-    # Ngõ canh (mới): từ chỗ Cảnh sát đi thẳng xuống, lên cầu thang tới gờ 2 m trên Cây đa / Ngõ cửa nam
-    c.carve(5, 13, 19, 20, 'h', 1.2)
-    c.ramp_(14, 15, 19, 20, 'r', 1.2, 2.0, 'stairs')
-    c.carve(16, 18, 17, 20, 'h', 2.0)                            # gờ cao 2 m: chỉ nhảy xuống
-    for r in range(16, 19): c.no_rail.add((r, 17, 'W'))          # mép tây → Ngõ cửa nam
-    for cc in (17, 18): c.no_rail.add((18, cc, 'S'))             # mép nam → Cây đa
+    # Ngõ canh: từ chỗ Cảnh sát đi thẳng xuống, lên cầu thang tới gờ 2 m bên sườn đông Cây đa (chỉ nhảy xuống);
+    # giữa ngõ có lối ngang sang sân thượng hồ (Thủ xoay B <-> giữa nhanh) - 2026-12-12 cân thời gian ra giữa
+    c.carve(5, 11, 19, 20, 'h', 1.2)
+    c.carve(9, 10, 21, 21, 'h', 1.2)                             # lối ngang Ngõ canh -> Sân thượng hồ
+    c.ramp_(12, 13, 19, 20, 'r', 1.2, 2.0, 'stairs')
+    c.carve(14, 16, 18, 20, 'h', 2.0)                            # gờ cao 2 m: chỉ nhảy xuống
+    for r in range(14, 17): c.no_rail.add((r, 18, 'W'))          # mép tây -> Cây đa
     # ---------------- khu A
     c.carve(9, 15, 4, 11, 'A', 0.0)
     # ---------------- tây: ngõ quanh co, nhà xuyên, hầm kho, ngõ hẹp
@@ -47,12 +48,14 @@ def layout():
     c.cover(20, 21, 4, 7, 'c', 0.0, 2.6)                         # Hầm kho thấp, tối
     c.carve(16, 21, 8, 9, 'h', 0.0)                              # Ngõ hẹp
     # ---------------- giữa
-    c.carve(16, 16, 11, 16, 'h', 0.0)                            # Ngõ cửa nam
-    c.carve(17, 18, 15, 16, 'h', 0.0)
-    c.carve(19, 22, 13, 18, 'p', 0.0)                            # Cây đa
+    # Cây đa nằm giữa hai chỗ xuất phát (2026-12-12: trước ở sát chỗ Ăn trộm, Công ra giữa 6 s, Thủ 15 s)
+    c.carve(16, 16, 11, 12, 'h', 0.0)                            # Ngõ cửa nam (Cây đa -> góc đông nam chợ)
+    c.carve(14, 18, 13, 17, 'p', 0.0)                            # Cây đa
+    # Ngõ zíc zắc: chỗ Ăn trộm -> tây -> đông -> lên Cây đa; giữa đường rẽ đông ra Cửa B
+    c.carve(25, 25, 12, 13, '.', 0.0)
+    c.carve(23, 24, 12, 18, '.', 0.0)
+    c.carve(19, 22, 17, 18, '.', 0.0)
     c.carve(20, 21, 19, 23, '.', 0.0)                            # Cửa B
-    c.carve(23, 23, 12, 16, '.', 0.0)                            # Ngõ zíc zắc
-    c.carve(24, 25, 12, 13, '.', 0.0)
     # ---------------- xuất phát Ăn trộm
     c.carve(26, 29, 12, 18, 'T', 0.0)
     # ---------------- khu B: hồ, đảo (nước bao quanh), cầu đỏ, sân thượng
@@ -133,15 +136,15 @@ def props():
     m.crates(cx(9) + 1.0, cz(18), 1.2, 1.2, 1.2, m.C['styro'])
     P.gate(cx(2) + 2.0, 0.0, cz(22) + 2.0, 0, hexc('#b89a68'), w=8.0, h=5.4, hole_w=6.0, spring=3.0)   # cổng ô (ô cửa ô)
     # ---------------- Cây đa
-    mx, mz = (cx(15) + cx(16))/2, (cz(20) + cz(21))/2
+    mx, mz = cx(15), cz(16)
     H.cay_da(mx, mz - 1.0)
-    m.bench(cx(13) - 0.5, cz(21), 90); m.bench(cx(18) + 0.5, cz(21) + 0.5, -90)
-    H.bia_hoi(cx(18), cz(22) + 0.6); m.quan_coc(cx(14) + 0.2, cz(19) - 0.8)
-    H.xich_lo(cx(16), cz(19) - 0.6, 80)
+    m.bench(cx(13) - 0.5, cz(17), 90); m.bench(cx(17) + 0.5, cz(17) + 0.5, -90)
+    H.bia_hoi(cx(17), cz(18) + 0.6); m.quan_coc(cx(14) + 0.2, cz(14) - 0.8)
+    H.xich_lo(cx(16), cz(14) - 0.6, 80)
     # cửa đôi giữa Cây đa và phố sang B
     K.door_pair(cx(20), 0.0, (cz(20) + cz(21))/2, 90, hexc('#3f5e4a'), w=8.0, h=3.6, open_a=65, open_b=-20)
     # gờ: vài thùng cho Cảnh sát nấp trước khi nhảy
-    at(2.0, m.crates, cx(20) + 1.0, cz(17), 1.2, 1.2, 1.0, hexc('#7a5234'))
+    at(2.0, m.crates, cx(20) + 1.0, cz(15), 1.2, 1.2, 1.0, hexc('#7a5234'))
     # ngõ zíc zắc
     m.crates(cx(16) + 0.9, cz(23), 1.2, 1.2, 1.6, m.C['styro']); m.motorbike(cx(12) - 0.8, cz(24) + 1.0, 0, rng.choice(m.SIGNS))
     # ---------------- khu B: sân thượng, bờ hồ, cầu, đảo, liễu
@@ -174,7 +177,7 @@ def props():
         for sx in (-1, 1):
             for yy in (y - h/2 + 0.04, y + h/2 - 0.04):
                 vis.cyl((x0 + sx*w/2, yy, z0), (x0 + sx*(BAN['wall'] - 0.17), yy + 0.04, z0), 0.012, m.C['dark'], seg=4, mat='metal')
-    bang_ron(cx(12) + 2.0, cz(24), R['banner'][0])                # ngõ zíc zắc
+    bang_ron(cx(17) + 2.0, cz(22), R['banner'][0])                # ngõ zíc zắc
     bang_ron((cx(27) + cx(28))/2, cz(20), R['banner'][1])         # đường tàu vào B
     for (y, x, z, yaw, k) in ((1.2, cx(8) + 1.0, cz(2) - 1.4, 0, 0), (1.2, cx(26), cz(3) - 1.4, 0, 1), (0.0, cx(2) - 1.4, cz(14), 90, 3),
                               (0.0, cx(8) - 1.4, cz(19), 90, 2), (0.0, cx(21), cz(20) - 1.4, 0, 7), (0.0, cx(12) - 1.4, cz(25), 90, 5),
@@ -188,9 +191,9 @@ def props():
 def themed():
     """Ha Noi details - kept sparse so sight lines stay readable"""
     cx, cz = K.cx, K.cz; at = K.at
-    mx, mz = (cx(15) + cx(16))/2, (cz(20) + cz(21))/2
+    mx, mz = cx(15), cz(16)
     P.mieu(mx, mz + 2.6, 0)                                       # miếu dưới gốc đa
-    P.cay_bang(cx(13) - 0.6, cz(22) + 0.6)
+    P.cay_bang(cx(13) - 0.6, cz(18) + 0.6)
     # đèn lồng ngôi sao Hàng Mã giăng ngang phố sang B
     for k, c_ in enumerate((20, 21, 22)):
         m.wire((cx(c_), 4.6, cz(20) - 2.0), (cx(c_), 4.6, cz(21) + 2.0), sag=0.4)
@@ -211,8 +214,8 @@ def main():
     n = K.connectivity(); print('reachable cells', n)
     K.ground(THEME); K.buildings(THEME); K.building_collision(); props(); themed()
     callouts = {'Cho Pho Co': (12, 7), 'Doc pho': (3, 7), 'Cau thang cho': (6, 9), 'Cau thang ban cong': (6, 12), 'Ban cong': (10, 12),
-                'Ngo san thuong': (6, 27), 'Ngo canh': (9, 19), 'Go cao': (17, 18), 'Nha xuyen': (16, 4), 'Ngo quanh co': (19, 2),
-                'Ham kho': (20, 5), 'Ngo hep': (18, 8), 'Ngo cua nam': (16, 13), 'Cay da': (20, 15), 'Cua B': (20, 21),
+                'Ngo san thuong': (6, 27), 'Ngo canh': (9, 19), 'Go cao': (15, 19), 'Nha xuyen': (16, 4), 'Ngo quanh co': (19, 2),
+                'Ham kho': (20, 5), 'Ngo hep': (18, 8), 'Ngo cua nam': (16, 11), 'Cay da': (16, 15), 'Cua B': (20, 21),
                 'Ngo zic zac': (23, 14), 'San thuong ho': (9, 25), 'Bo ho': (13, 23), 'Cau do': (15, 24), 'Dao giua ho': (15, 26),
                 'Pho duong tau': (28, 22), 'Ngo tau': (24, 27)}
     return K.save('map_ha_noi', 'Pho Co Ha Noi', png, callouts, {'A': 'Khu A - Cho Pho Co', 'B': 'Khu B - Bo Ho (co san thuong)'}, OUT,

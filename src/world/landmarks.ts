@@ -657,12 +657,26 @@ function khaiDinh(k: Kit) {
 function nguBinh(k: Kit) {
   k.cyl(0, 0, 0, 22, 70, 46, 0x5a7a44, 20, 1.4, 0.7);
   k.cyl(0, 46, 0, 18, 22, 3, 0x6a8a4a, 20, 1.4, 0.7);
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4, rr = 20 + (i % 4) * 9;
-    const y = 46 * (1 - (rr - 22) / 48) - 1;
-    k.cyl(Math.cos(a) * rr * 1.4, Math.max(0, y), Math.sin(a) * rr * 0.7, 0, 3.2, 9, 0x2f5a32, 6);   // thông
+  // Rừng thông phủ kín sườn (người dùng 2026-12-12: núi ít cây quá): rải theo dãy số đều (không ngẫu nhiên, lần nào dựng cũng như nhau); chân cây chìm vào sườn cho khỏi lơ lửng
+  const PINE = [0x2f5a32, 0x264d2b, 0x3a6a3a], BROAD = [0x4a7a3a, 0x3f6e34];
+  const slopeY = (rr: number) => 46 * (70 - rr) / 48;                        // mặt sườn ở bán kính rr (chưa co dãn)
+  for (let i = 0; i < NGU_BINH_TREES.slope; i++) {
+    // dãy R2 (góc, bán kính độc lập nhau): rải đều mặt sườn, không xếp thành vệt xoắn
+    const a = ((i * 0.7548777) % 1) * Math.PI * 2, f = (i * 0.5698403 + 0.5) % 1;
+    const rr = 23 + 45 * f;                                                  // đều theo bán kính: sườn trên cũng dày
+    const x = Math.cos(a) * rr * 1.4, z = Math.sin(a) * rr * 0.7, y = slopeY(rr) - 1.2;
+    const s = 0.8 + ((i * 7) % 5) * 0.12;
+    if (i % 5 === 4) { k.cyl(x, y, z, 0.35, 0.45, 3 * s, 0x5a4030, 5); k.sph(x, y + 3 * s + 2 * s, z, 2.6 * s, BROAD[i % 2]); }   // cây tán tròn
+    else k.cyl(x, y, z, 0, 3.2 * s, 9 * s, PINE[i % 3], 6);                                                                   // thông
+  }
+  // Mấy cây trên đỉnh bằng (đỉnh cao 49, mặt đỉnh bán kính ~18)
+  for (let i = 0; i < NGU_BINH_TREES.top; i++) {
+    const a = ((i * 0.7548777 + 0.3) % 1) * Math.PI * 2, rr = 4 + 12 * ((i * 0.5698403) % 1);
+    k.cyl(Math.cos(a) * rr * 1.4, 48.4, Math.sin(a) * rr * 0.7, 0, 2.8, 8 + (i % 3), PINE[i % 3], 6);
   }
 }
+/** Số cây trên núi Ngự Bình: sườn, đỉnh. */
+const NGU_BINH_TREES = { slope: 360, top: 30 };
 
 /** Hiển Lâm Các: gác gỗ ba tầng mái, mái ngói vàng xen xanh, hồ lô đồng trên nóc (hình chi tiết ở hue/temple.ts). */
 function hienLamCac(k: Kit) {
