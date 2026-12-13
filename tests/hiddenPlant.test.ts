@@ -7,7 +7,7 @@ import { defenderApproaches, hiddenPlantFor, pickHiddenPlant } from '../src/ai/t
 
 // Người mang bom đặt ở chỗ khuất lối vào của phe Thủ (HIDDEN_PLANT).
 
-describe.each(['hue', 'ha_noi', 'sai_gon'] as MapId[])('chỗ đặt bom khuất — %s', (id) => {
+describe.each(['hue', 'ha_noi', 'sai_gon', 'da_nang'] as MapId[])('chỗ đặt bom khuất — %s', (id) => {
   const { map, nav } = prepareMap(id);
   const t0 = performance.now();
   const all = hiddenPlantFor(map, nav);

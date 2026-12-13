@@ -5,7 +5,7 @@ import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
 import type { P, SiteId } from '../world/mapData';
-import { CARRIER, COURAGE, DEATH_MAP, DECISION_LEARN, DUEL, FLASH_READ, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, VISION } from './config';
+import { CARRIER, COURAGE, DEATH_MAP, DECISION_LEARN, DUEL, FLASH_READ, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, VISION, WITNESS } from './config';
 import type { DecisionCtx, DecisionKind } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -16,6 +16,7 @@ import { hear } from './perception/hearing';
 import { seeEnemy, type SightResult } from './perception/vision';
 import { AngleChecker } from './tactics/angleCheck';
 import { pickHiddenPlant } from './tactics/hiddenPlant';
+import { pursuitPoint } from './tactics/pathFollow';
 import { bombSafeRadius, defuseNeed, shouldEscape } from './tactics/bombEscape';
 import { duelScore, duelVerdict, gunEdge, type DuelInput, type DuelVerdict } from './tactics/duelScore';
 import { estimateWinProb, fallbackReason, localForceRatio, type ForceUnit } from './tactics/forceRatio';
@@ -120,6 +121,8 @@ export class Bot {
   private holdLookIdx = 0;
   private nextHoldLook = 0;
   private stuckTime = 0;
+  /** Chỗ đứng lúc tìm đường (đầu đoạn đầu tiên của đường đi). */
+  private pathStart = { x: 0, z: 0 };
   private jumpNext = false;
   private fetchItem: GroundItem | null = null;
   private nextItemScan = 0;
@@ -222,6 +225,8 @@ export class Bot {
     this.stage = 0;
     this.routeIdx = 0;
     this.attention = null;
+    this.witnessStopUntil = this.witnessTurnUntil = this.witnessReactUntil = 0;
+    this.witnessKiller = -1;
     this.holdLooks = [];
     this.burst = 0;
     this.nextThink = 0;
@@ -514,6 +519,53 @@ export class Bot {
   private tradeAt = -10;
   /** Địch vừa mất dấu (để D1 biết mình đã bắn nó bao nhiêu). */
   private lostTargetId = -1;
+
+  /**
+   * Đồng đội vừa ngã: thấy (trong tầm mắt rộng, không bị che) hoặc nghe (đứng gần) thì phản ứng ngay —
+   * quay súng nhanh về phía kẻ bắn, khựng lại giữ góc một lúc, kẻ bắn còn trong tầm mắt thì gần như nhận ra ngay
+   * khi nó ló tiếp. Trả về true nếu bot này biết chuyện (thấy / nghe).
+   */
+  witnessDeath(w: BotWorld, victim: Character, killer: Character | null, guess: Vector3): boolean {
+    const c = this.c, t = w.time, W = WITNESS;
+    if (!c.alive || c === victim) return false;
+    c.eye(_eye);
+    const vx = victim.pos.x, vz = victim.pos.z;
+    const d = Math.hypot(vx - c.pos.x, vz - c.pos.z);
+    let noticed = d <= W.hearR;
+    if (!noticed && d <= W.seeR && c.blindUntil - t <= 0.4) {
+      const off = Math.abs(wrapAngle(yawTo(vx - c.pos.x, vz - c.pos.z) - c.yaw)) / DEG;
+      _tp2.set(vx, victim.pos.y + 1.0, vz);
+      noticed = off <= W.fovDeg / 2 && lineOfSight(w.boxes, _eye, _tp2) && !w.smokeBlocks(_eye, _tp2);
+    }
+    if (!noticed) return false;
+    // Hướng kẻ bắn (người ngã báo lại); thấy luôn kẻ bắn thì canh đúng chỗ nó và nhận ra nó gần như ngay
+    const at = guess.clone();
+    if (killer && killer.alive) {
+      _tp2.set(killer.pos.x, killer.pos.y + 1.4, killer.pos.z);
+      if (_eye.distanceTo(_tp2) <= W.seeR && lineOfSight(w.boxes, _eye, _tp2) && !w.smokeBlocks(_eye, _tp2)) {
+        at.copy(killer.pos);
+        this.aware.set(killer.id, Math.max(this.aware.get(killer.id) ?? 0, W.awareBoost));
+      }
+      this.witnessKiller = killer.id;
+      this.witnessReactUntil = t + W.holdLook[1];
+    }
+    if (this.state === 'engage') return true;          // đang bắn nhau: cứ bắn tiếp
+    this.attention = at;
+    this.attentionUntil = t + rand(...W.holdLook);
+    this.witnessTurnUntil = t + W.holdLook[0];
+    // Khựng lại giữ góc (đang đặt / gỡ bom, đang mang bom chạy về chỗ đặt thì không)
+    if (!c.action) this.witnessStopUntil = t + W.stop[0] + (W.stop[1] - W.stop[0]) * this.traits.patience;
+    this.nextThink = t;                                  // nghĩ lại ngay trong khung hình này
+    return true;
+  }
+  /** Đang khựng lại giữ góc sau khi thấy đồng đội chết (lao lên đổi mạng / đang bắn nhau thì không). */
+  holdingAfterDeath(t: number): boolean {
+    return t < this.witnessStopUntil && this.state !== 'engage' && this.state !== 'search' && this.state !== 'throw';
+  }
+  private witnessStopUntil = 0;
+  private witnessTurnUntil = 0;
+  private witnessKiller = -1;
+  private witnessReactUntil = 0;
 
   onNewAssignment() {
     this.stage = 0;
@@ -994,6 +1046,8 @@ export class Bot {
       recentlyBlind: c.blindUntil > 0 && w.time - c.blindUntil < 1,
     });
     if (w.time - c.lastHurtTime < 0.3) react += 0.08;
+    // Đang canh kẻ vừa bắn hạ đồng đội: nó ló ra là bắn nhanh hơn
+    if (e.id === this.witnessKiller && w.time < this.witnessReactUntil) react *= WITNESS.reactScale;
     // Địch là người chơi: luôn chờ tối thiểu 0,5 giây rồi mới bắn (mọi độ khó) — cho người chơi kịp phản ứng
     this.reactAt = w.time + Math.max(e.human ? PLAYER_REACT_MIN : 0.12, react);
     const scale = 1.25 - this.traits.aim * 0.5;
@@ -1791,6 +1845,12 @@ export class Bot {
     const avoid = this.brain.threatAvoid(w.time);
     this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y, avoid.length ? avoid : undefined, SNIPER_THREAT.avoidCost) ?? [];
     this.pathIdx = 0;
+    this.pathStart = { x: this.c.pos.x, z: this.c.pos.z };
+  }
+
+  /** Điểm nhắm khi đang đi tới điểm đường thứ i: theo đoạn (điểm trước → điểm i), không nhắm thẳng điểm i. */
+  private aimOnPath(i: number) {
+    return pursuitPoint(i > 0 ? this.path[i - 1] : this.pathStart, this.path[i], this.c.pos);
   }
 
   /** Góc chết mới (đội báo): đường đang đi cắt qua vùng đó thì tìm đường khác (tránh vùng chưa có khói che). */
@@ -1908,6 +1968,8 @@ export class Bot {
       const dx = this.attention.x - _eye.x, dz = this.attention.z - _eye.z;
       wantYaw = yawTo(dx, dz);
       wantPitch = clamp(pitchTo(dx, this.attention.y + 1.5 - _eye.y, dz), -0.3, 0.3);
+      // Vừa thấy đồng đội ngã: quay phắt súng về phía kẻ bắn
+      if (t < this.witnessTurnUntil) speed = this.d.aimSpeed * WITNESS.turnBoost;
     } else if (this.fallingBack(t) && this.state === 'move') {
       // Rút lui: đi giật lùi, tâm vẫn hướng về phía địch (không quay lưng)
       const f = this.fallbackFrom;
@@ -2035,7 +2097,7 @@ export class Bot {
       c.move(0, 0, false, dt, w.boxes);
       return;
     }
-    if (this.state === 'throw') {
+    if (this.state === 'throw' || this.holdingAfterDeath(t)) {
       c.move(0, 0, false, dt, w.boxes);
       return;
     }
@@ -2057,7 +2119,7 @@ export class Bot {
       } else if ((this.escaping || this.fallingBack(t)) && this.path.length && this.pathIdx < this.path.length && (dist > 7 || this.escaping)) {
         // Rút lui / chạy khỏi bom khi đang giao tranh: đi theo đường rút, mặt vẫn hướng về địch
         while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], 0.7)) this.pathIdx++;
-        const n = this.path[Math.min(this.pathIdx, this.path.length - 1)];
+        const n = this.aimOnPath(Math.min(this.pathIdx, this.path.length - 1));
         wx = n.x - c.pos.x; wz = n.z - c.pos.z;
         const l = Math.hypot(wx, wz) || 1;
         wx /= l; wz /= l;
@@ -2096,11 +2158,11 @@ export class Bot {
       const tolAt = (i: number) => (exact && i === this.path.length - 1 ? 0.2 : 0.7);
       while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], tolAt(this.pathIdx))) this.pathIdx++;
       if (this.pathIdx < this.path.length) {
-        const n = this.path[this.pathIdx];
+        const n = this.aimOnPath(this.pathIdx);
         wx = n.x - c.pos.x; wz = n.z - c.pos.z;
         const l = Math.hypot(wx, wz) || 1;
         wx /= l; wz /= l;
-        if (exact && this.pathIdx === this.path.length - 1 && l < 1.5) c.walking = true;
+        if (exact && this.pathIdx === this.path.length - 1 && this.reached(this.path[this.pathIdx], 1.5)) c.walking = true;
         // Gần chỗ có địch → đi chậm cho khỏi phát tiếng
         if (this.state === 'search' && this.traits.patience > 0.6 && c.pos.distanceTo(this.lastSeenPos) < 15) c.walking = true;
       } else this.path = [];
@@ -2109,7 +2171,7 @@ export class Bot {
       const d = Math.hypot(g.x - c.pos.x, g.z - c.pos.z);
       if (d > 0.8 && this.path.length && this.pathIdx < this.path.length) {
         while (this.pathIdx < this.path.length && this.reached(this.path[this.pathIdx], 0.7)) this.pathIdx++;
-        const n = this.path[Math.min(this.pathIdx, this.path.length - 1)];
+        const n = this.aimOnPath(Math.min(this.pathIdx, this.path.length - 1));
         wx = n.x - c.pos.x; wz = n.z - c.pos.z;
         const l = Math.hypot(wx, wz) || 1;
         wx /= l; wz /= l;

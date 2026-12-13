@@ -5,6 +5,7 @@ import { LINEUPS } from './config';
 import hueLineups from './lineups_hue.json';
 import haNoi from './lineups_ha_noi.json';
 import saiGon from './lineups_sai_gon.json';
+import daNang from './lineups_da_nang.json';
 
 /**
  * Một điểm ném sinh sẵn (§8.2): đứng ở `from`, ngắm `yaw`/`pitch` (hướng bay thật),
@@ -142,7 +143,7 @@ export class LineupDB {
 
 const shared = new Map<MapId, LineupDB>();
 /** Kho điểm ném sinh sẵn của từng bản đồ (npm run gen:lineups -- <bản đồ>). */
-const LISTS: Record<MapId, Lineup[]> = { hue: hueLineups as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[] };
+const LISTS: Record<MapId, Lineup[]> = { hue: hueLineups as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[], da_nang: daNang as Lineup[] };
 /**
  * Kho điểm ném của bản đồ (nạp một lần, dùng chung cho cả hai đội). Không có điểm ném hợp thì bot tự tính
  * đường ném lúc chơi.

@@ -241,8 +241,8 @@ try {
           m.x = b.c.pos.x; m.z = b.c.pos.z; moveWatch.set(b, m);
           if (m.s > 4 && !m.noted) {
             m.noted = true;
-            const gl = b.pathGoal, as = b.brain.assignments.get(b.c.id);
-            const k = `${b.c.team === ab.team ? 'Công' : 'Thủ'} ${place} (${b.c.pos.x.toFixed(1)}, ${b.c.pos.y.toFixed(1)}, ${b.c.pos.z.toFixed(1)}) → ${gl ? gl.x.toFixed(0) + ',' + gl.z.toFixed(0) : '-'} [${as?.kind ?? '-'} ${b.state}]`;
+            const gl = b.pathGoal, as = b.brain.assignments.get(b.c.id), wp = b.path?.[b.pathIdx];
+            const k = `${b.c.team === ab.team ? 'Công' : 'Thủ'} ${place} (${b.c.pos.x.toFixed(1)}, ${b.c.pos.y.toFixed(1)}, ${b.c.pos.z.toFixed(1)}) → ${gl ? gl.x.toFixed(0) + ',' + gl.z.toFixed(0) : '-'} [${as?.kind ?? '-'} ${b.state}]${wp ? ` qua (${wp.x.toFixed(1)}, ${wp.y?.toFixed(1)}, ${wp.z.toFixed(1)}) điểm ${b.pathIdx + 1}/${b.path.length}` : ''}`;
             stuck[k] = (stuck[k] ?? 0) + 1;
           }
         }

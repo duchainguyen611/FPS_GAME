@@ -4,7 +4,9 @@ import { SITE_PAINT, buildSitePaint } from '../src/world/sitePaint';
 
 /** Khu đặt bom gọn (người dùng 2026-12-12: khu bom to quá thì thu nhỏ): cạnh dài, diện tích tối đa. */
 const SITE_LIMIT = { side: 21, area: 350 };
-const MAPS: MapId[] = ['hue', 'ha_noi', 'sai_gon'];
+/** Khu B Hà Nội bao quanh hồ 20 × 16 m (dải bờ quanh hồ ≥ 2 m). */
+const SITE_LIMIT_LAKE = { side: 28, area: 720 };
+const MAPS: MapId[] = ['hue', 'ha_noi', 'sai_gon', 'da_nang'];
 
 describe('khu đặt bom', () => {
   for (const id of MAPS) {
@@ -12,8 +14,10 @@ describe('khu đặt bom', () => {
     it(`${id}: mỗi khu đặt bom gọn, tâm khu nằm trong khu`, () => {
       for (const s of map.sites) {
         const r = map.bombsites[s], w = r.maxX - r.minX, d = r.maxZ - r.minZ;
-        expect(Math.max(w, d), `${id} ${s} ${w}×${d}`).toBeLessThanOrEqual(SITE_LIMIT.side);
-        expect(w * d, `${id} ${s} ${w}×${d}`).toBeLessThanOrEqual(SITE_LIMIT.area);
+        // khu B Hà Nội bao quanh hồ (người dùng 2026-12-13): to hơn mức chung, phần hồ không đặt bom được
+        const lim = id === 'ha_noi' && s === 'B' ? SITE_LIMIT_LAKE : SITE_LIMIT;
+        expect(Math.max(w, d), `${id} ${s} ${w}×${d}`).toBeLessThanOrEqual(lim.side);
+        expect(w * d, `${id} ${s} ${w}×${d}`).toBeLessThanOrEqual(lim.area);
         expect(inRect(r, map.siteCenters[s].x, map.siteCenters[s].z), `${id} ${s} tâm`).toBe(true);
       }
     });

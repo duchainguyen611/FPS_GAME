@@ -1,9 +1,11 @@
 // Chụp nhiều góc nhìn trong một lần mở trình duyệt: node scripts/look-many.mjs <map> <views.json> <thư mục trong production/qa/evidence>
-// views.json: [{ "name": "ten_anh", "e": [x, y, z], "t": [x, y, z] }, ...] — e là mắt máy ảnh, t là điểm nhìn.
+// [mức đồ hoạ: low|medium|high|ultra, mặc định high]
+// views.json: [{ "name": "ten_anh", "e": [x, y, z], "t": [x, y, z], "near"?: m }, ...] — e là mắt máy ảnh, t là điểm nhìn,
+// near: bỏ mọi thứ gần mắt hơn chừng ấy mét (chụp xuyên mái).
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const [map, viewsFile, out] = process.argv.slice(2);
+const [map, viewsFile, out, quality = 'high'] = process.argv.slice(2);
 const views = JSON.parse(readFileSync(viewsFile, 'utf8'));
 const dir = `production/qa/evidence/${out}`;
 mkdirSync(dir, { recursive: true });
@@ -13,7 +15,7 @@ let browser;
 for (const channel of [undefined, 'msedge', 'chrome']) { try { browser = await chromium.launch({ channel, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] }); break; } catch {} }
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  await page.addInitScript((map) => localStorage.setItem('diem-nong-settings', JSON.stringify({ side: 'attack', map, quality: 'high', volume: 0, voice: 'off', music: 'off', ambient: 'off' })), map);
+  await page.addInitScript((a) => localStorage.setItem('diem-nong-settings', JSON.stringify({ side: 'attack', map: a.map, quality: a.quality, volume: 0, voice: 'off', music: 'off', ambient: 'off' })), { map, quality });
   await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction((map) => !!window.__game && window.__game.map.id === map, map, { timeout: 180000 });
   await page.click('#play', { timeout: 120000 });
@@ -26,9 +28,11 @@ try {
     g.render = () => {};
   });
   for (const v of views) {
-    await page.evaluate(({ e, t }) => {
+    await page.evaluate(({ e, t, near }) => {
       const g = window.__game, THREE = window.__THREE;
-      const cam = g.camera.clone(); cam.position.set(...e); cam.lookAt(new THREE.Vector3(...t)); cam.fov = 60; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+      const cam = g.camera.clone(); cam.position.set(...e); cam.lookAt(new THREE.Vector3(...t)); cam.fov = 60; cam.aspect = innerWidth / innerHeight;
+      if (near) cam.near = near;   // cắt bỏ phần gần mắt (mái che khu khi chụp từ trên xuống)
+      cam.updateProjectionMatrix();
       g.renderer.render(g.scene, cam);
     }, v);
     await page.screenshot({ path: `${dir}/${v.name}.png` });

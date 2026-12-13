@@ -1,5 +1,5 @@
 // Chụp ảnh đồ họa ở các vị trí cố định + đo thời gian vẽ mỗi khung, để so trước / sau khi nâng cấp đồ họa.
-// Chạy: node scripts/gfx-shots.mjs <nhãn> [--map=hue] [--q=medium,high,ultra] [--surf=off] [--refl=off] [--only=hue_]
+// Chạy: node scripts/gfx-shots.mjs <nhãn> [--map=hue] [--q=medium,high,ultra] [--surf=off] [--refl=off] [--only=hue_] [--twice] [--around]
 // Ra: production/qa/evidence/gfx/<nhãn>/<map>_<mức>_<vị trí>.png và bảng thời gian vẽ (in ra + timing.json).
 //
 // Vị trí lấy từ dữ liệu bản đồ (khu xuất phát, tâm khu bom) nên chạy lại luôn ra đúng chỗ cũ. Ảnh chụp trong
@@ -18,6 +18,13 @@ const qualities = (process.argv.find((a) => a.startsWith('--q='))?.slice(4) ?? '
 const surfOff = process.argv.includes('--surf=off');
 // --refl=off: tắt phản chiếu thật trên mặt nước (đo chênh lệch)
 const reflOff = process.argv.includes('--refl=off');
+// --lights=off: tắt đèn điểm của mô hình (đèn lồng .glb) để đo chênh lệch
+const lightsOff = process.argv.includes('--lights=off');
+// --twice: chỗ chụp cờ chụp hai ảnh cách nhau 0,6 s (xem cờ có bay theo gió)
+const twice = process.argv.includes('--twice');
+// --around: chụp 2 lá cờ tường đầu từ nhiều góc
+const around = process.argv.includes('--around');
+const evalJs = process.argv.find((a) => a.startsWith('--eval='))?.slice(7);
 const dir = `production/qa/evidence/gfx/${label}`;
 mkdirSync(dir, { recursive: true });
 
@@ -51,9 +58,12 @@ try {
     await page.click('#play', { timeout: 120000 });
     await page.waitForFunction(() => window.__game.running, null, { timeout: 60000 });
     if (reflOff) await page.evaluate(() => { window.__game.water.forceOff = true; });
+    // --eval=<js>: chạy thêm trong trang trước khi chụp (dò lỗi: tắt từng bước hậu kỳ…), biến g = window.__game
+    if (evalJs) await page.evaluate((js) => { const g = window.__game; new Function('g', js)(g); }, evalJs);
+    if (lightsOff) await page.evaluate(() => { window.__game.scene.traverse((o) => { if (o.isPointLight) o.visible = false; }); });
     if (surfOff) await page.evaluate(() => { const g = window.__game; g.detailRemoved = true; g.applySettings(); });
     await page.waitForTimeout(2500);   // ảnh bề mặt tải xong, shader biên dịch xong
-    const spots = await page.evaluate(() => {
+    const spots = await page.evaluate((around) => {
       const g = window.__game, m = g.map;
       const P = (p) => ({ x: p.x, y: p.y ?? 0, z: p.z });
       const out = [
@@ -97,8 +107,46 @@ try {
         { name: 'ho_loi', at: { x: 35, y: -0.65, z: -2 }, look: { x: 37, y: -3.6, z: -1 }, back: 0 },
         { name: 'ho_loi_chan', at: { x: 35, y: -0.65, z: -2 }, look: { x: 35.3, y: -30, z: -1.9 }, back: 0 },
       );
+      // Map có cờ tách từ mô hình (Đà Nẵng): đứng dưới đường nhìn lên vài lá cờ (cột chéo mặt tiền, ghe, cột cao)
+      if (m.flags?.length) {
+        const fl = m.flags, up = (f) => Math.abs(f.axis[1]) >= 0.95;
+        const pick = [fl.filter((f) => !up(f))[0], fl.filter((f) => !up(f))[20], fl.filter((f) => !up(f))[45], fl.find((f) => up(f) && f.h < 1), fl.find((f) => up(f) && f.h > 1)];
+        pick.filter(Boolean).forEach((f, k) => {
+          const [tx, ty, tz] = f.top;
+          // cột chéo: lùi ra phía đường (ngược chiều cột cắm vào tường); cột đứng: đứng chếch ngang lá cờ
+          let dx = -f.axis[0], dz = -f.axis[2];
+          if (up(f)) { dx = -f.fly[2]; dz = f.fly[0]; }
+          // đứng lơ lửng ngang tầm lá cờ (mắt ~1,6 m trên chân), chếch sang bên hướng bay để thấy cả cột lẫn lá cờ
+          const d = Math.hypot(dx, dz) || 1, r = up(f) && f.h > 1 ? 7 : 4;
+          const sx = up(f) ? 0 : f.fly[0] * 1.5, sz = up(f) ? 0 : f.fly[2] * 1.5;
+          const eye = ty - f.h * 0.5 - 1.6;
+          out.push({ name: `co_${k}`, at: { x: tx + (dx / d) * r + sx, y: eye, z: tz + (dz / d) * r + sz }, look: { x: tx + sx * 0.5, y: eye, z: tz + sz * 0.5 }, back: 0, fly: true });
+        });
+      }
+      // Cờ cắm tường (Hà Nội, Sài Gòn, Huế — world/wallFlags.ts): đứng dưới phố cách tường 5 m, chếch sang bên, nhìn lên
+      // lá cờ. Huế: cả map quay quanh gốc (nhóm hue_map) → đổi toạ độ theo nhóm cờ
+      g.scene.traverse((o) => {
+        if (o.name !== 'wall-flags') return;
+        o.updateWorldMatrix(true, false);
+        const w = (x, y, z) => { const v = o.localToWorld(new o.position.constructor(x, y, z)); return { x: v.x, y: v.y, z: v.z }; };
+        o.userData.spots.forEach((f, k) => {
+          const a = (f.yaw * Math.PI) / 180, ox = Math.sin(a), oz = Math.cos(a), ax = oz, az = -ox;
+          const feet = f.y - 4.2;
+          out.push({ name: `tuong_${k}`, at: w(f.x + ox * 5 + ax * 2, feet, f.z + oz * 5 + az * 2), look: w(f.x + ox * 1, f.y + 0.9, f.z + oz * 1), back: 0, fly: true });
+          // --around: thêm góc trái, phải, sát dưới, ngang tầm cờ (2 lá đầu)
+          if (around && k < 2) {
+            const L = w(f.x + ox * 1, f.y + 0.6, f.z + oz * 1);
+            out.push(
+              { name: `tuong_${k}_trai`, at: w(f.x + ox * 3 - ax * 4, feet + 1, f.z + oz * 3 - az * 4), look: L, back: 0, fly: true },
+              { name: `tuong_${k}_phai`, at: w(f.x + ox * 3 + ax * 4, feet + 1, f.z + oz * 3 + az * 4), look: L, back: 0, fly: true },
+              { name: `tuong_${k}_duoi`, at: w(f.x + ox * 1.5, feet, f.z + oz * 1.5), look: L, back: 0, fly: true },
+              { name: `tuong_${k}_ngang`, at: w(f.x + ox * 2.5 + ax * 1.5, f.y - 1.6 + 0.4, f.z + oz * 2.5 + az * 1.5), look: L, back: 0, fly: true },
+            );
+          }
+        });
+      });
       return out;
-    });
+    }, around);
     const rows = [];
     for (const s of spots.filter((x) => !only || x.name.startsWith(only))) {
       await page.evaluate((s) => {
@@ -113,8 +161,10 @@ try {
         g.match.timeLeft = Math.max(g.match.timeLeft, 10);   // giữ thời gian đứng yên đầu vòng
       }, s);
       await page.waitForTimeout(400);
-      const ms = await page.evaluate(() => {
+      const ms = await page.evaluate((s) => {
         const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4);
+        // fly: chỗ đứng lơ lửng (chụp cận vật trên cao) — trọng lực đã kéo xuống trong lúc chờ: đặt lại
+        if (s.fly) { const p = g.player; p.pos.set(s.at.x, s.at.y, s.at.z); p.prevPos.copy(p.pos); p.vel?.set?.(0, 0, 0); }
         const frame = (i) => { g.render(1, 1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
         for (let i = 0; i < 20; i++) frame(i);         // làm nóng
         // 3 lượt × 40 khung, lấy lượt nhanh nhất: bớt nhiễu do máy đang bận việc khác
@@ -124,9 +174,15 @@ try {
           for (let i = 0; i < 40; i++) frame(i);
           best = Math.min(best, (performance.now() - t0) / 40);
         }
+        if (s.fly) { const p = g.player; p.pos.set(s.at.x, s.at.y, s.at.z); p.prevPos.copy(p.pos); p.vel?.set?.(0, 0, 0); g.render(1, 1 / 60); }
         return best;
-      });
+      }, s);
       await page.screenshot({ path: `${dir}/${map}_${q}_${s.name}.png` });
+      // --twice: chụp thêm một ảnh sau 0,6 s (so hai ảnh: lá cờ có bay không)
+      if (twice && s.fly) {
+        await page.evaluate((s) => new Promise((ok) => setTimeout(() => { const g = window.__game, p = g.player; p.pos.set(s.at.x, s.at.y, s.at.z); p.prevPos.copy(p.pos); p.vel?.set?.(0, 0, 0); g.render(1, 1 / 60); ok(); }, 600)), s);
+        await page.screenshot({ path: `${dir}/${map}_${q}_${s.name}_b.png` });
+      }
       rows.push({ spot: s.name, ms: +ms.toFixed(2) });
     }
     const info = await page.evaluate(() => { const g = window.__game; return { calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, fx: g.postfx.describe(), canvas: `${g.renderer.domElement.width}×${g.renderer.domElement.height}` }; });

@@ -22,7 +22,7 @@ export const WHEEL_DIRS: { kind: WheelKind; dx: number; dy: number }[] = [
 
 /** Màu theo loại ping (dấu trên màn hình, radar, bản đồ lớn). 'spot' = đánh dấu chỗ / đi tới. */
 export const PING_COLOR: Record<string, string> = {
-  enemy: '#ff3c32', spot: '#ffd27a', go: '#ffd27a', help: '#5ab4ff', clear: '#6bdc7a', plant: '#ff9a3c',
+  enemy: '#ff3c32', spot: '#ffd27a', go: '#ffd27a', help: '#5ab4ff', clear: '#6bdc7a', plant: '#ff9a3c', bomb: '#ff2b2b',
 };
 
 /** Loại ping theo hướng kéo (dx, dy pixel chuột); null = chưa kéo qua vùng chết. */

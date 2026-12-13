@@ -8,11 +8,12 @@ import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { lineOfSight } from '../world/collision';
 import { Bot, ROLE_NAME, type Role } from './bot';
-import { BOMB_GUARD, COURAGE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
+import { BOMB_GUARD, COURAGE, HELP_ROTATE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
 import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
 import { DeathMap } from './tactics/deathMap';
+import { headingSite } from './headingRead';
 import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
 import { attackPlays, defendPlays, Learner, PLAY_NAME, roundReward, type AttackPlay, type AttackStyle, type DefendPlay } from './learning';
 import { canHear } from './perception/hearing';
@@ -172,6 +173,12 @@ export class TeamBrain {
   private enemyHits: Record<SiteId, number> = { A: 0, B: 0, C: 0 };
   /** Khu địch đánh vào trong vòng này (ghi lại cuối vòng). */
   private hitSite: SiteId | null = null;
+  /** Lần cuối mỗi khu có động (thấy / nghe địch, đồng đội ngã gần đó) — để suy ra khu im lặng lâu. */
+  private siteContact = new Map<SiteId, number>();
+  /** Khu đã cho người dư xoay đi vì im lặng lâu (mỗi khu một lần mỗi vòng). */
+  private quietSent = new Set<SiteId>();
+  /** Người chơi thật (để không điều bot đang đi kèm người chơi), cập nhật mỗi nhịp. */
+  private lastPlayer: Character | null = null;
   /** Công: mức địch dồn người ở từng khu (số Thủ thấy ở khu vượt quá 2, cộng dồn và phai dần qua các vòng). */
   private siteHeavy: Record<SiteId, number> = { A: 0, B: 0, C: 0 };
   /** Công: các Thủ đã thấy ở khu mình đánh trước khi bom đặt (vòng này). */
@@ -448,6 +455,8 @@ export class TeamBrain {
     this.nadeCooldown = 0;
     this.midRotated = false;
     this.hitSite = null;
+    this.siteContact.clear();
+    this.quietSent.clear();
     this.defSeen.clear();
     this.antiExecCd = 0;
     this.delayCd = 0;
@@ -1096,7 +1105,7 @@ export class TeamBrain {
   playerCall(w: BotWorld, player: Character, at: Vector3, enemy: boolean): Character[] {
     const time = w.time;
     if (enemy) {
-      this.calls.push({ pos: new Vector3(at.x, 0, at.z), time });
+      this.calls.push({ pos: groundAt(w, { x: at.x, z: at.z }), time });
       if (this.calls.length > 4) this.calls.shift();
     }
     if (w.phase !== 'live') return [];
@@ -1189,12 +1198,10 @@ export class TeamBrain {
       // Đọc hướng đi của người chơi trong 15 giây đầu vòng
       if (player && player.alive && !this.followDecided && elapsed > 4 && elapsed < 15) {
         const x = player.pos.x, z = player.pos.z;
-        let site: SiteId | null = null;
-        if (this.map.id === 'hue') {
-          // Huế v4: Phố cổ / hầm ở phía tây (x < −32) → B; Hiên cao / Đường hào / Đường dài phía đông (x > 12) → A
-          if (x < -32) site = 'B';
-          else if (x > 12) site = 'A';
-        } else if (this.nearestSite(x, z).d < 40) site = this.sideOf({ x, z }, 12);   // đã tới gần hẳn một khu
+        // Một luật cho mọi bản đồ: đang đi đúng đường tới khu nào (đi vòng ít hơn hẳn) → khu đó;
+        // chưa rõ mà đã tới gần hẳn một khu thì theo khu đó
+        let site = headingSite(w.nav, this.map, x, z, player.pos.y);
+        if (!site && this.nearestSite(x, z).d < 40) site = this.sideOf({ x, z }, 12);
         if (site) {
           this.followDecided = true;
           this.plan = site;
@@ -1312,6 +1319,8 @@ export class TeamBrain {
       }
     }
 
+    this.lastPlayer = player;
+    if (this.side === 'defend' && !this.planted) this.inferQuietSite(w, alive);
     if (this.side === 'defend' && !this.planted) this.defendTactics(w, alive);
     if (this.side === 'defend' && !this.planted) this.guardDroppedBomb(w, alive);
 
@@ -1439,7 +1448,7 @@ export class TeamBrain {
           if (Math.max(seen, steps.size) < 2) continue;
           if (Math.random() > util) { this.antiExecCd = time + 3; continue; }
           const t = this.thrower(alive, ['luuChay', 'luuNo'], st);
-          if (t && this.throwAt(t.b, t.type, new Vector3(st.x, 0, st.z), time + 3, `They're stacked outside ${s}! ${NADE_SAY[t.type]} out!`)) {
+          if (t && this.throwAt(t.b, t.type, groundAt(w, st), time + 3, `They're stacked outside ${s}! ${NADE_SAY[t.type]} out!`)) {
             this.antiExecCd = time + 8;
             this.hitSite ??= s;
             return;
@@ -1460,7 +1469,7 @@ export class TeamBrain {
         if (Math.hypot(cx - c0.x, cz - c0.z) > 8) {
           const st = [...this.stagings(hot)].sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
           const t = this.thrower([...holders, ...alive], ['luuKhoi', 'luuChay'], st);
-          if (t && Math.random() < util + 0.2 && this.throwAt(t.b, t.type, new Vector3(st.x, 0, st.z), time + 3, `${NADE_SAY[t.type]} on ${hot} entrance, hold for the rotate!`)) this.delayCd = time + 10;
+          if (t && Math.random() < util + 0.2 && this.throwAt(t.b, t.type, groundAt(w, st), time + 3, `${NADE_SAY[t.type]} on ${hot} entrance, hold for the rotate!`)) this.delayCd = time + 10;
           else this.delayCd = time + 2;
         }
       }
@@ -1485,13 +1494,13 @@ export class TeamBrain {
     for (const m of known) {
       if (Math.random() > util + 0.2) continue;
       const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], m.pos);
-      if (t) this.throwAt(t.b, t.type, new Vector3(m.pos.x, 0, m.pos.z), time + 8, `${NADE_SAY[t.type]} on their spot, ${this.placeName(m.pos.x, m.pos.z)}!`);
+      if (t) this.throwAt(t.b, t.type, new Vector3(m.pos.x, m.pos.y, m.pos.z), time + 8, `${NADE_SAY[t.type]} on their spot, ${this.placeName(m.pos.x, m.pos.z)}!`);
     }
     // Đã học: góc hay bị bắn chết ở khu này → đốt / nổ trước khi vào
     const hs = known.length ? null : this.learner.hotspot(site);
     if (hs && Math.random() < util + 0.3) {
       const t = this.thrower(crewOf(), ['luuChay', 'luuNo'], hs);
-      if (t) this.throwAt(t.b, t.type, new Vector3(hs.x, 0, hs.z), time + 8, `Someone always sits ${this.placeName(hs.x, hs.z)}, ${NADE_SAY[t.type].toLowerCase()} it first!`);
+      if (t) this.throwAt(t.b, t.type, groundAt(w, hs), time + 8, `Someone always sits ${this.placeName(hs.x, hs.z)}, ${NADE_SAY[t.type].toLowerCase()} it first!`);
     }
     // Lựu theo kho điểm ném (§8.2, §8.3): khói che và lửa đốt góc trước, rồi tính giờ để chớp nổ
     // đúng lúc cả đội xông vào. Độ khó càng cao càng ném đủ (Thường ~90%, Khó 100%, Dễ ~50%).
@@ -1546,6 +1555,87 @@ export class TeamBrain {
   }
 
   /** Đồng đội vừa ngã: 1–2 người gần nhất lao tới đổi mạng. */
+  /**
+   * Phe Thủ: đồng đội ngã ở một khu → ghi khu có động và cho người sang ứng cứu ngay
+   * (người giữ giữa + người dư các khu khác; mỗi khu khác giữ lại người neo).
+   */
+  private helpOnDeath(w: BotWorld, bots: Bot[], victim: Character) {
+    const H = HELP_ROTATE;
+    const a = this.assignments.get(victim.id);
+    const near = this.nearestSite(victim.pos.x, victim.pos.z);
+    let site: SiteId | null = near.d < H.siteR ? near.s : null;
+    if (!site && a && a.site !== 'mid') {
+      const c0 = this.map.siteCenters[a.site];
+      if (Math.hypot(victim.pos.x - c0.x, victim.pos.z - c0.z) < H.siteR * 1.5) site = a.site;
+    }
+    if (!site) return;
+    this.siteContact.set(site, w.time);
+    this.hitSite ??= site;
+    const alive = bots.filter((b) => b.c.alive && b.c !== victim);
+    this.sendHelp(alive, site, null, () => `${victim.name} down at ${site}! Coming to help!`);
+  }
+
+  /**
+   * Phe Thủ: khu mình im lặng lâu mà khu khác vừa có động → địch đang đánh khu đó: người dư ở khu im lặng xoay sang.
+   * Ghi lại lần cuối mỗi khu có động (tin thấy / nghe địch gần khu, đồng đội ngã gần khu) mỗi nhịp.
+   */
+  private inferQuietSite(w: BotWorld, alive: Bot[]) {
+    const H = HELP_ROTATE, time = w.time;
+    for (const m of this.memory.values()) {
+      if (time - m.time > 1) continue;
+      const { s, d } = this.nearestSite(m.pos.x, m.pos.z);
+      if (d < H.contactR) this.siteContact.set(s, Math.max(this.siteContact.get(s) ?? -Infinity, m.time));
+    }
+    for (const snd of w.sounds) {
+      if (snd.team === this.team || time - snd.time > 1 || snd.kind === 'step') continue;
+      const { s, d } = this.nearestSite(snd.pos.x, snd.pos.z);
+      if (d < H.contactR && this.heard(alive, snd)) this.siteContact.set(s, Math.max(this.siteContact.get(s) ?? -Infinity, snd.time));
+    }
+    if (this.rotatedTo || w.roundElapsed < H.quietMin) return;
+    const roundStart = time - w.roundElapsed;
+    const last = (s: SiteId) => Math.max(this.siteContact.get(s) ?? -Infinity, roundStart);
+    // Khu vừa có động (gần đây nhất)
+    const hot = this.sites.filter((s) => this.siteContact.has(s) && time - this.siteContact.get(s)! <= H.contactAge)
+      .sort((p, q) => this.siteContact.get(q)! - this.siteContact.get(p)!)[0];
+    if (!hot) return;
+    for (const s of this.sites) {
+      if (s === hot || this.quietSent.has(s) || time - last(s) < H.quietFor) continue;
+      this.quietSent.add(s);
+      this.sendHelp(alive, hot, s, () => `Nothing at ${s} for a while, they must be ${hot}! Rotating!`);
+    }
+  }
+
+  /**
+   * Cho người sang khu `to`: người giữ giữa và người dư của các khu khác (chỉ khu `from` nếu có),
+   * mỗi khu giữ lại `keepAnchor` người neo (người đứng gần khu nhất). Người đang đấu súng, canh bom,
+   * đi kèm người chơi thì để yên.
+   */
+  private sendHelp(alive: Bot[], to: SiteId, from: SiteId | null, line: (b: Bot) => string) {
+    const H = HELP_ROTATE;
+    const free = (b: Bot) => {
+      const a = this.assignments.get(b.c.id);
+      return !!a && a.site !== to && !a.watchBomb && b.state !== 'engage' && !this.guarding(b, this.lastPlayer);
+    };
+    const movers: Bot[] = [];
+    for (const s of [...this.sites, 'mid'] as (SiteId | 'mid')[]) {
+      if (s === to || (from && s !== from)) continue;
+      const here = alive.filter((b) => this.assignments.get(b.c.id)?.site === s);
+      if (s === 'mid') { movers.push(...here.filter(free)); continue; }
+      const c0 = this.map.siteCenters[s];
+      // Người neo: đứng gần khu nhất
+      here.sort((p, q) => Math.hypot(p.c.pos.x - c0.x, p.c.pos.z - c0.z) - Math.hypot(q.c.pos.x - c0.x, q.c.pos.z - c0.z));
+      movers.push(...here.slice(H.keepAnchor).filter(free));
+    }
+    let said = false;
+    for (const b of movers) {
+      const h = this.pickHold(to);
+      if (!h) continue;
+      this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: h.p, holdKey: h.key });
+      b.onNewAssignment();
+      if (!said) { said = true; this.say(b.c, line(b)); }
+    }
+  }
+
   onDeath(w: BotWorld, bots: Bot[], victim: Character, killer: Character | null, killerGuess?: Vector3) {
     this.decisions.death(victim.id, w.time);
     this.botOf(victim)?.starResult(false);
@@ -1562,6 +1652,8 @@ export class TeamBrain {
     if (this.cornerBoost.length > 24) this.cornerBoost.shift();
     // Đồng đội chỉ biết HƯỚNG kẻ bắn (người ngã báo lại), không biết chính xác vị trí
     const guess = killerGuess ?? killer.pos;
+    // Ai thấy / nghe đồng đội ngã thì phản ứng ngay: quay súng về phía kẻ bắn, khựng lại giữ góc
+    for (const b of bots) b.witnessDeath(w, victim, killer, guess);
     // Học: Thủ chết ở điểm giữ nào; Công bị bắn chết từ góc nào gần khu
     if (this.side === 'defend' && !this.planted) {
       const a = this.assignments.get(victim.id);
@@ -1574,6 +1666,7 @@ export class TeamBrain {
         if (Math.hypot(killer.pos.x - c0.x, killer.pos.z - c0.z) < 30) { this.learner.danger(s, { x: killer.pos.x, z: killer.pos.z }); break; }
       }
     }
+    if (this.side === 'defend' && !this.planted) this.helpOnDeath(w, bots, victim);
     if (this.onThreat(w, bots, victim, killer, guess)) return;
     const near = bots.filter((b) => b.c.alive && b.c !== victim && b.c.pos.distanceTo(victim.pos) < 25 && b.traits.aggression > 0.25)
       .sort((a, b) => a.c.pos.distanceTo(victim.pos) - b.c.pos.distanceTo(victim.pos)).slice(0, 2);
@@ -1767,4 +1860,12 @@ function NavGridLen(from: P, path: P[]): number {
   let len = 0, px = from.x, pz = from.z;
   for (const q of path) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
   return len;
+}
+
+/**
+ * Điểm ném xuống mặt đất tại p: độ cao p.y nếu có, không thì chỗ đứng thấp nhất của ô trên lưới đi lại
+ * (bản đồ nâng cả lên như Đà Nẵng: mặt phố cao 4 m, y = 0 nằm dưới đất).
+ */
+export function groundAt(w: Pick<BotWorld, 'nav'>, p: { x: number; z: number; y?: number }): Vector3 {
+  return new Vector3(p.x, p.y ?? w.nav.heightsAt(p.x, p.z)[0] ?? 0, p.z);
 }

@@ -28,7 +28,8 @@ export class SurfaceGrid {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || o.name === 'sky') return;
       // Mesh ẩn (hình va chạm trong file .glb, vật đã gỡ): không phải mặt nhìn thấy
-      for (let p: THREE.Object3D | null = o; p && p !== root.parent; p = p.parent) if (!p.visible) return;
+      // Vật đạn bay xuyên không để lại vết (lá cờ, cột cờ cắm tường: userData.noBulletHoles ở chính nó hoặc nhóm cha)
+      for (let p: THREE.Object3D | null = o; p && p !== root.parent; p = p.parent) if (!p.visible || p.userData.noBulletHoles) return;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       if (mats.every((mt) => mt.transparent && mt.opacity < 0.95)) return;
       const g = m.geometry;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LIGHTING, PostFX, SunShadows, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
+import { warmHeadingRead } from '../ai/headingRead';
 import { TeamBrain, type BrainKind } from '../ai/teamBrain';
 import { ProTeamBrain } from '../ai/pro/proTeamBrain';
 import { LINEUPS, SOUND } from '../ai/config';
@@ -25,7 +26,7 @@ import { DeathMap } from '../ai/tactics/deathMap';
 import { browserKV } from '../ai/store';
 import { wheelDrag, wheelPick, type MapPingKind } from '../ui/pingWheel';
 import { inWater, lineOfSight, WADE, rayAABB, raycastWorld, traceBullet, traceMulAt, type AABB, type ShapeCheck } from '../world/collision';
-import { inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
+import { bombsiteAt, inRect, isMapId, MAP_SIZE, ORIGIN, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap } from '../world/mapAuto';
 import { applyMetalEnv, buildMapMeshes } from '../world/mapBuilder';
 import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
@@ -41,7 +42,7 @@ import { computeDamage, type HitGroup } from './damage';
 import { addMoney, BUY_ITEMS, checkBuy, ECON, isWeaponBuy, lossBonus, roundIncome, type Buyer, type BuyId } from './economy';
 import { Effects } from './effects';
 import { GRENADE_RULES, Grenades } from './grenades';
-import { AUTO_PICKUP, bombSpawnPoint, GroundItems, spawnYaw, type GroundItem } from './items';
+import { AUTO_PICKUP, bombSpawnPoint, DEATH_BOMB_DROP, GroundItems, spawnYaw, type GroundItem } from './items';
 
 import { BOMB_BLAST, Match, RULES } from './match';
 import { weaponObject } from './meshes';
@@ -219,6 +220,8 @@ export class Game implements BotWorld {
   roundElapsed = 0;
   bomb: BombView = { state: 'none', carrier: null, pos: new THREE.Vector3(), site: null, defuser: null };
   private bombItem: GroundItem | null = null;
+  /** Phe Phòng thủ biết chỗ quả bom đang nằm: chính phe này vừa bắn chết người cầm bom (hết khi bom được nhặt / vòng mới). */
+  private bombKnownByDefense = false;
   private bombMesh: THREE.Object3D;
   private bombLed: THREE.Mesh;
   private nextBeep = 0;
@@ -340,6 +343,7 @@ export class Game implements BotWorld {
 
     if (!isMapId(this.settings.map)) this.settings.map = 'hue';
     ({ map: this.map, nav: this.nav } = prepareMap(this.settings.map));
+    warmHeadingRead(this.nav, this.map);
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
     this.vmScene.environment = viewModelEnvironment(this.renderer);
@@ -524,6 +528,7 @@ export class Game implements BotWorld {
     if (this.map.id === id) return;
     this.scene.remove(this.mapRoot);
     ({ map: this.map, nav: this.nav } = prepareMap(id));
+    warmHeadingRead(this.nav, this.map);
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
     this.effects?.setSurfaces(this.mapRoot);
@@ -757,6 +762,7 @@ export class Game implements BotWorld {
     this.portraitSide = null;
     this.hud.clearFeed();
     this.pings.clear();
+    this.bombKnownByDefense = false;
     this.hud.show(true);
     this.running = true;
     this.paused = false;
@@ -1958,6 +1964,25 @@ ${this.gpuName()}`;
     if (emit) this.emit({ t: 'radio', c: c.id, tx: en, pg: pingAt && !c.human ? v3(pingAt) : undefined, vi, ur: urgent });
   }
 
+  /**
+   * Phe Phòng thủ vừa bắn chết người cầm bom: một bot cùng đội (người bắn nếu là bot, không thì bot còn sống gần bom
+   * nhất) ping chỗ bom nằm và báo "Bom ở đây!" (người dùng 2026-12-13). Chờ bom rơi chạm đất rồi mới ping.
+   */
+  private pingDroppedBomb(killer: Character) {
+    const team = killer.team;
+    setTimeout(() => {
+      const it = this.bombItem;
+      if (!this.running || !it || this.bomb.state !== 'dropped' || !this.bombKnownByDefense) return;
+      const bots = this.chars.filter((c) => c.team === team && c.alive && !c.human);
+      const by = !killer.human && killer.alive ? killer
+        : bots.sort((a, b) => Math.hypot(a.pos.x - it.pos.x, a.pos.z - it.pos.z) - Math.hypot(b.pos.x - it.pos.x, b.pos.z - it.pos.z))[0];
+      if (!by) return;
+      this.addPing(by, it.pos.clone().setY(it.pos.y + 0.6), 'bomb', `${by.name}: bom ở đây`);
+      this.pingBeep(by, true);
+      this.teamRadio(by, 'The bomb is here', null, true, 'Bom ở đây!');
+    }, 900);
+  }
+
   /** Dấu ping của c (người cùng đội thấy). */
   addPing(c: Character, at: THREE.Vector3, kind: PingKind, label: string, emit = true) {
     if (c.team === this.player.team) this.pings.add(at, kind, c.id, label);
@@ -2134,9 +2159,9 @@ ${this.gpuName()}`;
 
   // ───────────────────────── Bom ─────────────────────────
 
+  /** Khu đặt bom chứa (x, z) — dưới nước không tính (mapData.bombsiteAt). */
   inBombsite(x: number, z: number): SiteId | null {
-    for (const s of this.map.sites) if (inRect(this.map.bombsites[s], x, z)) return s;
-    return null;
+    return bombsiteAt(this.map, x, z);
   }
 
   private canPlant(c: Character) {
@@ -2313,15 +2338,24 @@ ${this.gpuName()}`;
 
   // ───────────────────────── Đồ dưới đất ─────────────────────────
 
-  private dropItem(c: Character, slot: Slot, speed: number, aim = false) {
+  private dropItem(c: Character, slot: Slot, speed: number, aim = false, beside = false) {
     const w = c.slots[slot];
     if (!w) return null;
     delete c.slots[slot];
     c.eye(_eye);
-    // aim: ném theo hướng nhìn (lên cao được), không thì thả hơi chếch lên trước mặt
-    dirFromAngles(c.yaw, aim ? clamp(c.pitch, -0.6, 0.7) + 0.12 : Math.min(c.pitch, 0.2) + 0.15, _dir);
-    const vel = _v.copy(_dir).multiplyScalar(speed).add(_w.set(c.vel.x, 0, c.vel.z));
-    const it = this.ground.drop(w, _eye.clone().addScaledVector(_dir, 0.4).setY(c.pos.y + Math.min(1.3, c.eyeHeight() - 0.2)), vel, c.id, this.time);
+    let it: GroundItem;
+    if (beside) {
+      // Văng sang ngang cạnh xác (bên trái / phải ngẫu nhiên): xác ngã theo trục trước–sau không đè lên
+      dirFromAngles(c.yaw, 0, _dir);
+      const s = Math.random() < 0.5 ? -1 : 1, sx = _dir.z * s, sz = -_dir.x * s, D = DEATH_BOMB_DROP;
+      const from = new THREE.Vector3(c.pos.x + sx * D.side, c.pos.y + 0.6, c.pos.z + sz * D.side);
+      it = this.ground.drop(w, from, _v.set(sx * D.speed, D.up, sz * D.speed), c.id, this.time);
+    } else {
+      // aim: ném theo hướng nhìn (lên cao được), không thì thả hơi chếch lên trước mặt
+      dirFromAngles(c.yaw, aim ? clamp(c.pitch, -0.6, 0.7) + 0.12 : Math.min(c.pitch, 0.2) + 0.15, _dir);
+      const vel = _v.copy(_dir).multiplyScalar(speed).add(_w.set(c.vel.x, 0, c.vel.z));
+      it = this.ground.drop(w, _eye.clone().addScaledVector(_dir, 0.4).setY(c.pos.y + Math.min(1.3, c.eyeHeight() - 0.2)), vel, c.id, this.time);
+    }
     if (w.def.kind === 'bomb') {
       this.bomb.state = 'dropped';
       this.bomb.carrier = null;
@@ -2397,7 +2431,12 @@ ${this.gpuName()}`;
       this.bomb.state = 'carried';
       this.bomb.carrier = c;
       this.bombItem = null;
+      const defenseKnew = this.bombKnownByDefense;
+      this.bombKnownByDefense = false;
       this.ui(c, 'msg', '<small>Đã nhặt bom</small>', 1.2);
+      // Phe Phòng thủ không thấy người cầm bom trên bản đồ nhỏ, chỉ được báo bom đã bị nhặt lại (người dùng 2026-12-13)
+      // (chỉ khi phe Phòng thủ đang biết chỗ bom — họ vừa bắn chết người cầm bom)
+      if (defenseKnew) for (const d of this.chars) if (d.human && d.side !== 'attack') this.ui(d, 'msg', '<small>Phe Tấn công đã nhặt lại bom</small>', 2);
       this.charSound(c, 'click', 1300);
       return true;
     }
@@ -2908,9 +2947,13 @@ ${this.gpuName()}`;
     this.cancelAction(vic);
     // Rơi bom và súng tốt nhất
     const hadBomb = vic.hasBomb;
-    if (vic.hasBomb) this.dropItem(vic, 'bomb', 1);
+    if (vic.hasBomb) this.dropItem(vic, 'bomb', 1, false, true);
     // Hạ người cầm bom: đội hạ biết bom rơi chỗ đó (bot phe Thủ ra canh bom)
-    if (hadBomb && att && att !== vic && att.team !== vic.team) this.brains[att.team].onEnemyBombDrop();
+    if (hadBomb && att && att !== vic && att.team !== vic.team) {
+      this.brains[att.team].onEnemyBombDrop();
+      this.bombKnownByDefense = true;
+      this.pingDroppedBomb(att);
+    }
     if (vic.slots.primary) this.dropItem(vic, 'primary', 1.5);
     else if (vic.slots.secondary) this.dropItem(vic, 'secondary', 1.5);
     let assister: Character | null = null;
@@ -3098,10 +3141,11 @@ ${this.gpuName()}`;
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');
       this.hud.scoreboard(this.input.isDown('Tab'), this.chars, this.match, p.team, { mode: this.online ? 'Trực tuyến' : `Đấu bot · ${({ easy: 'Dễ', normal: 'Thường', hard: 'Khó' } as Record<string, string>)[this.botDifficulty] ?? ''}`, map: this.map.name });
-      // Bom trên radar: phe Tấn công luôn biết; phe Phòng thủ chỉ biết khi bom đã đặt
-      const attackView = this.match.sideOf[p.team] === 'attack';
-      const b = this.bomb;
-      const bombRadar = (b.state === 'planted') || (attackView && b.state === 'dropped') ? { x: b.pos.x, z: b.pos.z, planted: b.state === 'planted' } : null;
+      // Bom trên radar: phe Tấn công thấy bom rơi / đã đặt; phe Phòng thủ thấy bom đã đặt, còn bom rơi thì chỉ khi chính
+      // phe mình bắn chết người cầm bom (người dùng 2026-12-13); không thấy người đang cầm bom
+      const b = this.bomb, attackView = this.match.sideOf[p.team] === 'attack';
+      const dropSeen = b.state === 'dropped' && (attackView || this.bombKnownByDefense);
+      const bombRadar = b.state === 'planted' || dropSeen ? { x: b.pos.x, z: b.pos.z, planted: b.state === 'planted' } : null;
       this.hud.drawRadar(view, view.yaw, this.chars, (c) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.decoyBlips(p.team));
       this.pings.update(this.camera, this.camera.position);
       // Bản đồ lớn (giữ M): mở ra thì con trỏ bắt đầu ở chỗ mình đứng

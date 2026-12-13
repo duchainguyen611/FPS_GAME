@@ -1,4 +1,5 @@
-import { getPits, lineOfSight, setPits, type AABB, type Pit } from './collision';
+import { getPits, lineOfSight, setPits, underWater, type AABB, type Pit } from './collision';
+import { buildNavRadar } from './navRadar';
 import { buildMapData, CELL, GRID, inRect, ORIGIN, setMapBounds, type MapData, type MapId, type P, type Rect, type UtilSpot } from './mapData';
 import { NavGrid, type NavPoint } from './nav';
 
@@ -18,6 +19,7 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
     const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
     const nav = new NavGrid(map.boxes);
     if (map.auto) deriveTactics(map, nav);
+    if (map.radarFromNav && !map.radar) map.radar = buildNavRadar(map, nav);
     prepared.set(id, p = { map, nav, bounds, pits });
   }
   // Kích thước bản đồ (ORIGIN / MAP_SIZE…) và vùng nước lội được là biến chung: lấy bản đã lưu thì phải đặt lại,
@@ -84,6 +86,13 @@ function cutBefore(ps: Pt[], r: Rect, margin: number, back: number): Pt[] | null
 
 /** Số tuyến Tấn công tối đa cho mỗi khu. */
 const MAX_ROUTES = 3;
+
+/**
+ * Chỗ giữ giữa của phe Thủ (tự tính): `count` chỗ, mỗi chỗ phe Thủ tới không muộn hơn phe Công (hơn ít nhất `lead` m
+ * đường đi; 0: tới cùng lúc vẫn được — Hà Nội cân cho hai bên ra giữa bằng nhau). Tìm trong khu giữa nới thêm lần lượt từng mức `grow` (m) cho tới khi đủ chỗ — khu giữa sát bãi Công
+ * (Sài Gòn) thì lùi ra phía Thủ.
+ */
+export const MID_HOLD = { count: 3, lead: 0, grow: [6, 12, 18, 24, 30, 36], gap: 5 };
 
 /** Các điểm cách nhau ~step m dọc đường gấp khúc, bỏ `skipStart` m đầu và `skipEnd` m cuối. */
 function samples(ps: Pt[], step: number, skipStart = 0, skipEnd = 0): Pt[] {
@@ -225,7 +234,7 @@ function deriveTactics(map: MapData, nav: NavGrid) {
     // ── Chỗ đặt bom: trong khu, sát chỗ nấp, xa lối vào ──
     const inner: Rect = grow(r, -1);
     const plant = standSpots(nav, inner, 1.5)
-      .filter((p) => Math.abs(p.y - center.y) < 1.2)
+      .filter((p) => Math.abs(p.y - center.y) < 1.2 && !underWater(p.x, p.z))   // dưới nước không đặt bom được
       .map((p) => {
         let s = coverNear(boxes, p, 1.2) ? 2 : 0;
         const de = entries.length ? Math.min(...entries.map((e) => d2(e, p))) : 10;
@@ -266,9 +275,16 @@ function deriveTactics(map: MapData, nav: NavGrid) {
   const mid = map.zones.find((z) => z.id === 'mid')!;
   const mc: Pt = { x: (mid.minX + mid.maxX) / 2, z: (mid.minZ + mid.maxZ) / 2, y: 0 };
   mc.y = nav.heightsAt(mc.x, mc.z)[0] ?? 0;
-  const midCands = standSpots(nav, grow(mid, 6), 2)
-    .filter((p) => d2(p, dSpawn) < d2(p, tSpawn))
-    .map((p) => ({ p, s: (lineOfSight(boxes, eye(p), eye(mc, 1.2)) ? 2 : 0) + (coverNear(boxes, p, 1.4) ? 1 : 0) - d2(p, mc) / 20 }));
-  const midHolds = pickSpread(midCands, 3, 5).filter((h) => pathOf(nav, dSpawn, h));
+  // Phe Thủ tới không muộn hơn phe Công (theo đường đi thật); khu giữa sát bãi Công thì nới vùng tìm ra phía Thủ
+  const fromD = nav.distanceField(dSpawn.x, dSpawn.z, dSpawn.y), fromT = nav.distanceField(tSpawn.x, tSpawn.z, tSpawn.y);
+  const ctFirst = (p: Pt) => nav.distanceAt(fromD, p.x, p.z, p.y) + MID_HOLD.lead <= nav.distanceAt(fromT, p.x, p.z, p.y);
+  let midHolds: Pt[] = [];
+  for (const g of MID_HOLD.grow) {
+    const midCands = standSpots(nav, grow(mid, g), 2)
+      .filter(ctFirst)
+      .map((p) => ({ p, s: (lineOfSight(boxes, eye(p), eye(mc, 1.2)) ? 2 : 0) + (coverNear(boxes, p, 1.4) ? 1 : 0) - d2(p, mc) / 20 }));
+    midHolds = pickSpread(midCands, MID_HOLD.count, MID_HOLD.gap).filter((h) => pathOf(nav, dSpawn, h));
+    if (midHolds.length >= MID_HOLD.count) break;
+  }
   map.holds.mid = (midHolds.length ? midHolds : [mc]).map(pt);
 }

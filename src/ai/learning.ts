@@ -1,6 +1,7 @@
 import { gauss } from '../core/math';
 import { BANDIT, ECO } from './config';
-import type { MapId, P } from '../world/mapData';
+import { MAPS, type P } from '../world/mapData';
+import type { MapId } from '../world/mapData';
 import type { SiteId } from './types';
 
 /**
@@ -96,7 +97,7 @@ function save(map: MapId) {
 
 /** Xoá toàn bộ kinh nghiệm bot đã học (mọi bản đồ): lối chơi, từng quyết định, hồ sơ đối thủ. */
 export function resetLearning() {
-  for (const m of ['hue', 'ha_noi', 'sai_gon'] as MapId[]) {
+  for (const m of MAPS.map((x) => x.id)) {
     stores.set(m, empty());
     try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); localStorage.removeItem(`diemNong.deathMap.v1.${m}`); } catch { /* bỏ qua */ }
   }

@@ -15,7 +15,7 @@ let seed = 12345;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 0x100000000);
 
 describe('lưới chia ô cho tia (đạn, tầm nhìn)', () => {
-  for (const id of ['hue', 'ha_noi', 'sai_gon'] as MapId[]) {
+  for (const id of ['hue', 'ha_noi', 'sai_gon', 'da_nang'] as MapId[]) {
     it(`${id}: cho cùng kết quả với duyệt hết hộp`, () => {
       const map = buildMapData(id);
       const half = map.size / 2, c = map.origin + half;
@@ -33,6 +33,6 @@ describe('lưới chia ô cho tia (đạn, tầm nhìn)', () => {
         // Đạn không xuyên (sức xuyên 0) dừng đúng chỗ tia chạm đầu tiên
         expect(traceBullet(map.boxes, o, d, maxT, 0).stopT).toBeCloseTo(want.t, 6);
       }
-    });
+    }, 30000);   // 1500 tia duyệt hết hộp: ~1,7 s khi rảnh, gấp 3 khi cả bộ test chạy song song
   }
 });

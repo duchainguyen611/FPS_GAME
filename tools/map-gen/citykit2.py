@@ -390,7 +390,7 @@ def bbox(cs):
     return ((x0 + x1)/2, (z0 + z1)/2), (x1 - x0, z1 - z0)
 
 def save(name, title, png, callouts, site_labels, out_dir, plant=None):
-    """plant: {khu: (x0, z0, x1, z1)} (m) - vung dat bom nho hon vung o khu (o 'A'/'B'/'C' van giu mau nen);
+    """plant: {khu: (x0, z0, x1, z1[, tam_x, tam_z])} (m) - vung dat bom nho hon vung o khu (o 'A'/'B'/'C' van giu mau nen);
     khong co thi lay khung bao cac o khu nhu cu."""
     ext = m.N*CELL/2
     for (c, s) in (((0, 10, -ext - 0.5), (m.N*CELL + 2, 20, 1)), ((0, 10, ext + 0.5), (m.N*CELL + 2, 20, 1)),
@@ -431,11 +431,18 @@ def save(name, title, png, callouts, site_labels, out_dir, plant=None):
         (ccx, ccz), (sw, sd) = bbox(cs)
         ch_ = center_h(*cs[len(cs)//2])
         if plant and s in plant:
-            x0, z0, x1, z1 = plant[s]
+            x0, z0, x1, z1 = plant[s][:4]
             (ccx, ccz), (sw, sd) = ((x0 + x1) / 2, (z0 + z1) / 2), (x1 - x0, z1 - z0)
+            if len(plant[s]) == 6:      # tam khu rieng (x, z): giua o la nuoc / dao (khu B Ha Noi bao quanh ho)
+                ccx, ccz = plant[s][4], plant[s][5]
             rc = (int(ccz // CELL + m.N / 2), int(ccx // CELL + m.N / 2))
             ch_ = center_h(*rc)
-        mk.append(gl.node(f'site_{s}', t=(ccx, ch_, ccz), extras={'size': [sw, 6.0, sd], 'label': site_labels[s]}))
+        ex = {'size': [sw, 6.0, sd], 'label': site_labels[s]}
+        if plant and s in plant and len(plant[s]) == 6:
+            ex['rect'] = list(plant[s][:4])     # o rieng: tam khu khong o giua o
+            rc = (int(ccz // CELL + m.N / 2), int(ccx // CELL + m.N / 2))
+            ch_ = center_h(*rc)
+        mk.append(gl.node(f'site_{s}', t=(ccx, ch_, ccz), extras=ex))
     for nm, (r, c) in callouts.items():
         mk.append(gl.node(f'callout_{nm.replace(" ", "_")}', t=(cx(c), center_h(r, c) if g(r, c) != '#' else 0, cz(r)), extras={'label': nm}))
     markers = gl.node('Markers', children=mk)

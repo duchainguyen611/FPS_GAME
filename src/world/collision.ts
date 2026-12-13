@@ -95,7 +95,11 @@ export interface Vec3 { x: number; y: number; z: number }
 export const STEP_HEIGHT = 0.45;
 
 /** Vùng mặt đất thấp hơn 0 (hồ nước lội được): trong vùng, mặt đất ở độ cao `y` thay vì 0. */
-export interface Pit { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
+/**
+ * Vùng nước lội được. Hồ Hà Nội: đáy hồ y < 0 (hạ mặt đất trong ô). Kênh Đà Nẵng (cả map nâng 4 m, đáy kênh là hộp va
+ * chạm): surf = độ cao mặt nước, không hạ mặt đất — chỉ để biết người đứng dưới mặt nước là đang lội.
+ */
+export interface Pit { minX: number; maxX: number; minZ: number; maxZ: number; y: number; surf?: number }
 let pits: Pit[] = [];
 /** Đặt các vùng nước lội được của bản đồ đang chơi (gọi khi dựng dữ liệu bản đồ). */
 export function setPits(p: Pit[]) { pits = p; }
@@ -103,7 +107,7 @@ export function setPits(p: Pit[]) { pits = p; }
 export const getPits = (): Pit[] => pits;
 /** Độ cao mặt đất tại (x, z): 0, hoặc đáy hồ nếu đứng trong vùng nước lội được. */
 export function floorAt(x: number, z: number): number {
-  for (const p of pits) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p.y;
+  for (const p of pits) if (p.surf === undefined && x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p.y;
   return 0;
 }
 /**
@@ -112,9 +116,16 @@ export function floorAt(x: number, z: number): number {
  */
 export const WADE = { speedMul: 0.6, stepInterval: 0.48, enterLoud: 0.8 };
 
-/** Đang lội nước (chân dưới mặt đất thường, trong vùng hồ). */
+/** (x, z) nằm trong vùng nước lội được (hồ Hà Nội…) — dưới nước không đặt bom được. */
+export function underWater(x: number, z: number): boolean {
+  return floorAt(x, z) < -0.1;
+}
+
+/** Đang lội nước (chân dưới mặt đất thường trong vùng hồ, hoặc dưới mặt nước kênh có surf). */
 export function inWater(x: number, y: number, z: number): boolean {
-  return y < -0.15 && floorAt(x, z) < -0.1;
+  if (y < -0.15 && floorAt(x, z) < -0.1) return true;
+  for (const p of pits) if (p.surf !== undefined && y < p.surf - 0.15 && x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return true;
+  return false;
 }
 
 export interface RayHit {
@@ -465,10 +476,17 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
   const stepUp = (b: AABB) => {
     if (!wasGrounded) return false;
     // Dốc quá đứng (> 45°) coi như tường: chỉ bước lên được nếu cả khối thấp hơn một bậc
-    const top = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, pos.x, pos.z, r) : b.maxY;
-    if (top - pos.y > STEP_HEIGHT || blockedAt(boxes, pos.x, top + eps, pos.z, r, h)) return false;
-    pos.y = top + eps;
-    return true;
+    let top = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, pos.x, pos.z, r) : b.maxY;
+    if (top - pos.y > STEP_HEIGHT) return false;
+    // Chỗ nối hai mặt dốc / bậc sát nhau: vật vướng ở độ cao mới chỉ nhô hơn ≤ 0,1 m (vẫn trong tầm bước) → đứng lên
+    // mặt đó luôn, không coi là tường (trước đây bị đẩy lùi ra khỏi dốc thứ nhất)
+    for (let k = 0; k < 4; k++) {
+      const hit = blockingTop(boxes, pos.x, top + eps, pos.z, r, h);
+      if (hit === null) { pos.y = top + eps; return true; }
+      if (hit - top > 0.1 || hit - pos.y > STEP_HEIGHT) return false;
+      top = hit;
+    }
+    return false;
   };
   // Trục X
   const ox = pos.x;
@@ -509,6 +527,23 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
     if (s > -Infinity) { pos.y = s; if (vel.y < 0) vel.y = 0; grounded = true; }
   }
   return grounded;
+}
+
+/**
+ * Nhân vật đứng ở (x, y, z) có vướng khối nào không: null nếu không; có thì trả về mặt trên cao nhất của các khối vướng
+ * (dốc đứng quá 45° coi như hộp: maxY).
+ */
+function blockingTop(boxes: AABB[], x: number, y: number, z: number, r: number, h: number): number | null {
+  let best: number | null = null;
+  const test = (b: AABB) => {
+    if (!overlaps(x, y, z, r, h, b)) return;
+    const t = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, x, z, r) : b.maxY;
+    if (best === null || t > best) best = t;
+  };
+  if (boxes.length < GRID_MIN) { for (const b of boxes) test(b); return best; }
+  const n = nearIdx(boxes, x - r - Q_PAD, z - r - Q_PAD, x + r + Q_PAD, z + r + Q_PAD, 1);
+  for (let k = 0; k < n; k++) test(boxes[_pointBuf[k]]);
+  return best;
 }
 
 export function blockedAt(boxes: AABB[], x: number, y: number, z: number, r: number, h: number): boolean {

@@ -88,6 +88,8 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 .ping.clear span { color: #8ee89a; }
 .ping.plant i { background: rgba(255,154,60,0.9); box-shadow: 0 0 10px rgba(255,154,60,0.95); }
 .ping.plant span { color: #ffb070; }
+.ping.bomb i { background: rgba(255,43,43,0.95); box-shadow: 0 0 12px rgba(255,43,43,1); }
+.ping.bomb span { color: #ff7a6a; font-weight: 600; }
 .ping.edge span { display: none; }
 @keyframes pingPop { from { transform: rotate(45deg) scale(2.4); opacity: 0; } to { transform: rotate(45deg) scale(1); opacity: 1; } }
 @keyframes rdIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }

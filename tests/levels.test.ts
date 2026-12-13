@@ -53,6 +53,16 @@ describe('cầu thang và dốc', () => {
     expect(down.air).toBeLessThan(5);
   });
 
+  it('walks from a gentle ramp onto a steeper ramp joined to it without being pushed back', () => {
+    // Chân dốc thoải (z 5..6, cao 0..0,4) nối dốc đứng hơn (z 0..5, cao 0,4..3) — kiểu dốc trơn phủ cầu thang
+    const foot: AABB = { minX: 12, maxX: 16, minY: 0, maxY: 0.4, minZ: 5, maxZ: 6, kind: 'wall', ramp: { axis: 'z', up: -1 } };
+    const rest: AABB = { minX: 12, maxX: 16, minY: 0.4, maxY: H, minZ: 0, maxZ: 5, kind: 'wall', ramp: { axis: 'z', up: -1 } };
+    const top: AABB = { minX: 12, maxX: 16, minY: 0, maxY: H, minZ: -5, maxZ: 0, kind: 'wall' };
+    const { pos } = walk([top, foot, rest], { x: 14, y: 0, z: 8 }, 0, -1, 2);
+    expect(pos.z).toBeLessThan(-1);
+    expect(pos.y).toBeCloseTo(H, 1);
+  });
+
   it('dốc quá đứng (> 45°) chặn như tường', () => {
     const steep: AABB = { minX: 12, maxX: 16, minY: 0, maxY: H, minZ: 5, maxZ: 6, kind: 'wall', ramp: { axis: 'z', up: -1 } };
     const { pos } = walk([platform, steep], { x: 14, y: 0, z: 10 }, 0, -1, 3);

@@ -149,6 +149,38 @@ export const DEATH_MAP = {
   warnLevel: 3,
 };
 
+/**
+ * Đi theo đường: nhắm theo đoạn giữa hai điểm đường (xem tactics/pathFollow.ts), không nhắm thẳng điểm kế tiếp.
+ */
+export const PATH_FOLLOW = {
+  /** Nhắm trước bao xa dọc theo đoạn đường đang đi (m): nhỏ → bám sát đường đã dò, lớn → đi mượt hơn. */
+  look: 1.5,
+};
+
+/**
+ * Thấy đồng đội chết (người dùng 2026-12-12: phản ứng ngay): bot thấy (trong tầm nhìn rộng, không bị che) hoặc
+ * nghe (đứng gần) đồng đội ngã thì lập tức quay súng về phía kẻ bắn, khựng lại giữ góc một lúc, phát hiện kẻ bắn
+ * nhanh hơn nếu nó ló ra đúng hướng đó. Người gần + liều vẫn lao lên đổi mạng như cũ.
+ */
+export const WITNESS = {
+  /** Thấy được người ngã trong bán kính này (m), góc nhìn rộng (độ, cả hai bên) — khoé mắt vẫn bắt được cú ngã. */
+  seeR: 45,
+  fovDeg: 160,
+  /** Đứng gần hơn mức này (m) thì nghe tiếng là biết, không cần nhìn thấy. */
+  hearR: 9,
+  /** Quay tâm về phía kẻ bắn nhanh hơn bình thường (lần tốc độ ngắm) và giữ hướng đó bao lâu (giây). */
+  turnBoost: 1.6,
+  holdLook: [2.5, 4] as [number, number],
+  /** Quay xong (lệch dưới 15°) trong vòng bao nhiêu giây (dùng cho kiểm thử). */
+  turnWithin: 0.45,
+  /** Khựng lại giữ góc (giây, ngẫu nhiên trong khoảng; người kiên nhẫn lâu hơn). */
+  stop: [0.8, 1.8] as [number, number],
+  /** Kẻ bắn nằm trong tầm mắt: độ nhận biết ban đầu (0..1) để ló ra là thấy gần như ngay. */
+  awareBoost: 0.8,
+  /** Phản xạ khi kẻ bắn ló ra đúng hướng đang canh (nhân với phản xạ thường). */
+  reactScale: 0.7,
+};
+
 export const QUIET = { radius: 22, fresh: 6, siteFresh: 12 };
 
 /** Rút lui & lượng sức (§7.1). */
@@ -210,6 +242,29 @@ export const ROTATE = {
   /** Mỗi lần bị lừa trong trận thì ngưỡng tăng thêm. */
   fakePenalty: 1,
   maxStrong: 7,
+};
+
+/**
+ * Phe Thủ ứng cứu / tự suy ra khu bị đánh (người dùng 2026-12-12):
+ * - Đồng đội ngã ở một khu → người giữ giữa và người dư ở các khu khác sang ứng cứu NGAY (lúc nhận tin chết,
+ *   không chờ đủ tín hiệu mạnh); mỗi khu khác vẫn giữ lại `keepAnchor` người neo, phòng bị lừa.
+ * - Khu mình im lặng lâu (không thấy / nghe địch, không ai ngã gần đó trong `quietFor` giây, vòng đã qua
+ *   `quietMin` giây) mà khu khác vừa có động (trong `contactAge` giây) → địch đang đánh khu đó: người dư ở khu
+ *   im lặng tự xoay sang. Không khu nào có tin thì đứng yên (không đổi chéo vô ích).
+ */
+export const HELP_ROTATE = {
+  /** Người ngã cách tâm khu dưới chừng này (m) — hoặc đang được giao giữ khu đó và cách dưới 1,5 lần — thì tính là ngã ở khu. */
+  siteR: 32,
+  /** Số người neo giữ lại ở mỗi khu khác khi đi ứng cứu / xoay. */
+  keepAnchor: 1,
+  /** Tin về địch (thấy, nghe) cách tâm khu dưới chừng này (m) thì tính là khu có động. */
+  contactR: 42,
+  /** Vòng đã qua chừng này giây mới bắt đầu suy luận "im lặng lâu". */
+  quietMin: 35,
+  /** Khu không có động chừng này giây thì coi là im lặng. */
+  quietFor: 25,
+  /** Khu khác có động trong chừng này giây gần đây thì coi là địch đang ở đó. */
+  contactAge: 12,
 };
 
 /**
@@ -400,6 +455,16 @@ export const LINEUPS = {
 };
 
 /** Người chơi ping trên bản đồ lớn (giữ M) và gọi đồng đội. */
+/**
+ * Đọc sớm khu người chơi (phe Công) định đánh — một luật chung cho mọi bản đồ (thay luật viết tay riêng Huế).
+ * Đi vòng tới một khu = (bãi → chỗ đứng) + (chỗ đứng → khu) − (bãi → khu), theo đường đi thật. Khu ít vòng
+ * nhất mà các khu khác vòng hơn nó ít nhất `lead` m thì coi là người chơi đã chọn khu đó (ra giữa: chưa rõ).
+ * 30 m: đo trên mọi tuyến đánh của cả 3 bản đồ — tuyến thẳng không đọc nhầm khu; ở Huế gần bằng luật viết tay cũ.
+ */
+export const HEADING_READ = {
+  lead: 30,
+};
+
 export const PLAYER_CALL = {
   /** Ping cách tâm khu bom dưới khoảng này (m) thì tính là ping vào khu. */
   siteRadius: 20,

@@ -1,8 +1,10 @@
 import type { GrenadeId } from '../game/weapons';
+import type { MeshFlag } from './meshFlags';
 import { buildHueMapData } from './hue/build';
-import { setPits, type AABB, type BoxKind, type Pit } from './collision';
+import { setPits, underWater, type AABB, type BoxKind, type Pit } from './collision';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
+import daNang from './maps/daNang.json';
 import HOLE_PATCH from './maps/holePatch.json';
 import { MAP_PROPS, type MapProp } from './maps/mapProps';
 
@@ -14,7 +16,7 @@ import { MAP_PROPS, type MapProp } from './maps/mapProps';
  * Bắc (-Z) là phe Phòng thủ, Nam (+Z) là phe Tấn công.
  * Tọa độ "ô" (c, r): c tăng theo +X, r tăng theo +Z. Thế giới: x = ORIGIN + c*CELL.
  */
-export type MapId = 'hue' | 'ha_noi' | 'sai_gon';
+export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
 /**
@@ -25,6 +27,8 @@ export const MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'hue', name: 'Huế', file: 'map_hue.glb' },
   { id: 'ha_noi', name: 'Hà Nội', file: 'map_ha_noi.glb' },
   { id: 'sai_gon', name: 'Sài Gòn', file: 'map_sai_gon.glb' },
+  // Đà Nẵng: mô hình không kèm hộp va chạm — scripts/import-mesh-map.mjs dựng va chạm từ hình, dời gốc (bản map_da_nang.glb)
+  { id: 'da_nang', name: 'Đà Nẵng', file: 'map_da_nang.glb' },
 ];
 export const isMapId = (v: unknown): v is MapId => MAPS.some((m) => m.id === v);
 
@@ -99,7 +103,19 @@ export interface MapData {
    * Mặt bằng chính xác cho radar (bản đồ dựng bằng code): sàn đi lại, phần có trần che, mặt nước.
    * Không có thì radar vẽ theo lưới ô `grid`.
    */
-  radar?: { floor: Rect[]; covered: Rect[]; water: Rect[] };
+  radar?: {
+    floor: Rect[]; covered: Rect[]; water: Rect[];
+    /** Chỗ đứng cao hơn mặt đất (sân thượng, tầng trên): vẽ sáng hơn sàn. */
+    raised?: Rect[];
+    /** Vật cản giữa đường (sạp, xe, thùng): vẽ nhạt hơn nhà. */
+    props?: Rect[];
+    /** Mặt bằng đã đủ (nền là tường / nhà): không vẽ thêm nhà, vật cản theo hộp va chạm. */
+    full?: boolean;
+  };
+  /** Lá cờ đỏ sao vàng tách từ mô hình (map từ file như Đà Nẵng): game dựng cờ bay trong gió (meshFlags.ts). */
+  flags?: MeshFlag[];
+  /** Dựng `radar` từ lưới đi lại lúc nạp bản đồ (map từ file có mặt đất không ở y = 0, như Đà Nẵng). */
+  radarFromNav?: boolean;
   /** Cửa hàng mặt phố (map dựng bằng code): vẽ ở phần hình, mái hiên có hộp va chạm trong `boxes`. */
   shops?: ShopFront[];
   /** Vật cản thêm bằng code (map .glb): hình dựng ở mapBuilder, hộp đã nằm trong shapes / boxes. */
@@ -166,11 +182,15 @@ function kindOf(type: string, h: number, penetrable = false): BoxKind {
 
 
 interface MapJson {
+  /** 'nav': radar dựng từ lưới đi lại (xem MapData.radarFromNav). */
+  radar?: 'nav';
+  /** Lá cờ (xem MapData.flags). */
+  flags?: MeshFlag[];
   navGrid: { cell_size: number; origin_xz: number[]; rows: string[] };
   colliders: ColliderJson[];
-  markers: Record<string, { x: number; y: number; z: number; extras: { size?: number[]; label?: string } }>;
+  markers: Record<string, { x: number; y: number; z: number; extras: { size?: number[]; label?: string; rect?: number[] } }>;
 }
-const JSONS: Record<Exclude<MapId, 'hue'>, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson };
+const JSONS: Record<Exclude<MapId, 'hue'>, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson, da_nang: daNang as MapJson };
 
 /** Đặt kích thước bản đồ đang chơi (bản đồ dựng bằng code). */
 export function setMapBounds(cell: number, grid: number, origin: number) {
@@ -193,6 +213,8 @@ function readColliders(j: MapJson) {
   for (const c of j.colliders) {
     // Đáy hồ lội được (Hà Nội): không phải vật cản, chỉ hạ mặt đất trong ô đó xuống đáy hồ
     if (c.type === 'pond') { pits.push({ minX: c.min[0], maxX: c.max[0], minZ: c.min[2], maxZ: c.max[2], y: c.max[1] }); continue; }
+    // Mặt nước kênh lội được (Đà Nẵng): max[1] = độ cao mặt nước, đáy kênh là hộp va chạm riêng
+    if (c.type === 'wade') { pits.push({ minX: c.min[0], maxX: c.max[0], minZ: c.min[2], maxZ: c.max[2], y: 0, surf: c.max[1] }); continue; }
     let maxY = c.max[1];
     // Mặt nước: khối cao 2 m làm tường vô hình chắn tầm nhìn qua hồ → hạ xuống vừa đủ không lội / nhảy lên được
     if (c.type === 'water') maxY = Math.min(maxY, 1.4);
@@ -237,6 +259,16 @@ export function buildMapData(id: MapId = 'hue'): MapData {
 
 export const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 
+/**
+ * Khu đặt bom chứa (x, z), hoặc null. Dưới nước (vùng hồ lội được) không tính: khu B Hà Nội bao quanh hồ nhưng không
+ * đặt bom dưới nước được (người dùng 2026-12-13). Vùng nước là của bản đồ dựng gần nhất (setPits).
+ */
+export function bombsiteAt(map: MapData, x: number, z: number): SiteId | null {
+  if (underWater(x, z)) return null;
+  for (const s of map.sites) if (inRect(map.bombsites[s], x, z)) return s;
+  return null;
+}
+
 export function zoneAt(map: MapData, x: number, z: number): Zone | null {
   for (const zn of map.zones) if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) return zn;
   return null;
@@ -268,6 +300,7 @@ const LABELS: Record<string, string> = {
 const META: Record<Exclude<MapId, 'hue'>, Partial<Record<SiteId, string>> & { mid: string }> = {
   ha_noi: { A: 'Khu A · Chợ', B: 'Khu B · Bờ Hồ', mid: 'Cây đa' },
   sai_gon: { A: 'Khu A · Bến Cảng Sông', B: 'Khu B · Chợ', C: 'Khu C · Bến Kênh', mid: 'Quảng trường giữa' },
+  da_nang: { A: 'Khu A · Tháp Chăm', B: 'Khu B · Chợ Hàn', mid: 'Cầu Rồng' },
 };
 
 /**
@@ -281,7 +314,11 @@ function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
   const mk = (name: string) => j.markers[name];
   const at = (name: string): P => { const m = mk(name); return { x: m.x, z: m.z, y: m.y }; };
   const rect = (name: string, grow = 0): Rect => {
-    const m = mk(name), [w, , d] = m.extras.size!;
+    const m = mk(name);
+    // ô riêng [x0, z0, x1, z1] khi tâm khu không ở giữa ô (khu B Hà Nội: giữa ô là hồ, tâm khu ở bờ bắc)
+    const rr = m.extras.rect;
+    if (rr) return { minX: rr[0] - grow, minZ: rr[1] - grow, maxX: rr[2] + grow, maxZ: rr[3] + grow };
+    const [w, , d] = m.extras.size!;
     return { minX: m.x - w / 2 - grow, minZ: m.z - d / 2 - grow, maxX: m.x + w / 2 + grow, maxZ: m.z + d / 2 + grow };
   };
   const { shapes, boxes } = readColliders(j);
@@ -330,5 +367,7 @@ function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
     buyZones: { defend: rect('buyzone_CT'), attack: rect('buyzone_T') },
     callouts,
     props,
+    radarFromNav: j.radar === 'nav',
+    flags: j.flags,
   };
 }

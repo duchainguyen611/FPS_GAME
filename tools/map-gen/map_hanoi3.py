@@ -108,7 +108,7 @@ def props():
         for k, sz in enumerate((cz(10) + 0.5, cz(12) + 0.5, cz(14) + 0.5)):
             if (i, k) in ((1, 1), (0, 0)): continue
             m.stall(sx, sz, 0 if (i + k) % 2 else 90, rng)
-    m.letter('A', cx(7) + 2, cz(12) + 0.5, 3.6, hexc('#9a3a2c'))
+    # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
     m.bao_gao(cx(11) + 0.6, cz(10)); m.non_la(cx(11) + 0.6, 0.85, cz(10))
     m.crates(cx(11) + 0.5, cz(14) + 0.2, 1.2, 1.2, 1.6, m.C['styro']); m.crates(cx(4) - 0.5, cz(11) + 0.6, 1.2, 2.4, 1.2, hexc('#7a5234'))
     lz = cz(9) - 1.6; wz = cz(8) + 2.0                            # đèn lồng trước mặt nhà phía bắc chợ (giữa dốc và cầu thang)
@@ -151,7 +151,7 @@ def props():
     H.pavilion((cx(26) + cx(27))/2, (cz(15) + cz(16))/2)
     for (r, c_) in ((12, 22), (12, 29), (19, 29), (18, 22)): H.willow(cx(c_) + rng.uniform(-0.6, 0.6), cz(r) + rng.uniform(-0.6, 0.6))
     for (x, z, yaw) in ((cx(23) - 0.6, cz(16), 90), (cx(29) + 0.6, cz(16), -90)): m.bench(x, z, yaw)
-    m.letter('B', cx(25) + 2, cz(19), 3.0, hexc('#a0702c'))
+    # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
     for (x, z) in ((cx(22) - 1.0, cz(14)), (cx(29) + 1.0, cz(19)), (cx(25), cz(19) + 1.0)): m.lamp(x, z)
     for k in range(3): at(1.2, m.crates, cx(24) + k*3.0, cz(10) + 1.0, 0.6, 0.6, 0.9, hexc('#6b5238'))   # chậu cây sân thượng (che thấp)
     at(1.2, m.crates, cx(25) + 2.0, cz(9), 1.2, 1.2, 1.2, hexc('#7a5234'))
@@ -198,9 +198,7 @@ def themed():
     for k, c_ in enumerate((20, 21, 22)):
         m.wire((cx(c_), 4.6, cz(20) - 2.0), (cx(c_), 4.6, cz(21) + 2.0), sag=0.4)
         P.star_lantern(cx(c_), 3.7, (cz(20) + cz(21))/2 + (-1.2 if k % 2 else 1.2), P.RED if k % 2 else P.YEL)
-    # cờ trên tường nhà
-    at(1.2, P.flag, cx(19) - 2.0, 3.6, cz(7), 90); at(1.2, P.flag, cx(20) + 2.0, 3.6, cz(11), -90)
-    P.flag(cx(27) - 2.0, 4.4, cz(24), 90); at(1.2, P.flag, cx(27) - 2.0, 3.6, cz(6), 90)
+    # cờ trên tường nhà: game dựng (cột chéo + lá cờ bay theo gió) — src/world/wallFlags.ts
     # hoa giấy rủ qua lan can ban công, góc trà đá và xe ba gác phía Ăn trộm
     at(3.0, P.bougainvillea, cx(12) - 2.15, 1.0, cz(10), 7.0, None, 'z')
     P.plastic_chairs_cafe(cx(7), cz(28) + 1.2, 3, 0)
@@ -219,8 +217,8 @@ def main():
                 'Ngo zic zac': (23, 14), 'San thuong ho': (9, 25), 'Bo ho': (13, 23), 'Cau do': (15, 24), 'Dao giua ho': (15, 26),
                 'Pho duong tau': (28, 22), 'Ngo tau': (24, 27)}
     return K.save('map_ha_noi', 'Pho Co Ha Noi', png, callouts, {'A': 'Khu A - Cho Pho Co', 'B': 'Khu B - Bo Ho (co san thuong)'}, OUT,
-                  # vung dat bom thu nho (nguoi dung 2026-12-12): A giua cho; B bo bac ho + cau do + dao
-                  plant={'A': (-40.0, -22.0, -24.0, -6.0), 'B': (34.0, -16.0, 50.0, 4.0)})
+                  # vung dat bom thu nho (nguoi dung 2026-12-12): A giua cho; B bao quanh ho (2026-12-13: bo + cau + dao, duoi nuoc khong dat duoc - game.ts)
+                  plant={'A': (-40.0, -22.0, -24.0, -6.0), 'B': (29.0, -16.0, 54.5, 11.0, 42.0, -12.0)})
 
 if __name__ == '__main__':
     main()

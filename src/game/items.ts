@@ -8,6 +8,11 @@ import { weaponObject } from './meshes';
  * Súng: chỉ khi ô đó trống, bán kính hẹp để không vô tình nhặt. regrabDelay: đồ mình vừa vứt chưa tự nhặt lại ngay.
  */
 export const AUTO_PICKUP = { bombRadius: 1.6, gunRadius: 0.9, regrabDelay: 1.5 };
+/**
+ * Người cầm bom chết: bom văng sang ngang cạnh xác (xác ngã ngửa / úp theo trục trước–sau, bom rơi trước mặt thì bị
+ * xác đè lên — người dùng 2026-12-13). `side`: cách thân (m) lúc thả, `speed`: vận tốc văng ngang (m/s), `up`: hất lên.
+ */
+export const DEATH_BOMB_DROP = { side: 0.8, speed: 1.2, up: 1.0 };
 
 /**
  * Chỗ đặt bom đầu vòng: trước mặt cả đội Tấn công — cách hàng người đứng đầu tiên `ahead` mét theo hướng cả đội nhìn,

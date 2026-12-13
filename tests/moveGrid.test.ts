@@ -72,7 +72,7 @@ const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 0x100000000);
 const R = 0.4, H = 1.8, DT = 1 / 60;
 
 describe('lưới chia ô cho di chuyển nhân vật', () => {
-  for (const id of ['hue', 'ha_noi', 'sai_gon'] as MapId[]) {
+  for (const id of ['hue', 'ha_noi', 'sai_gon', 'da_nang'] as MapId[]) {
     it(`${id}: đi, nhảy, va tường cho kết quả giống hệt bản duyệt hết hộp`, () => {
       const map = buildMapData(id);
       const ref = solid(map.boxes);

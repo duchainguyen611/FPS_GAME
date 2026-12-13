@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** enemy: địch · spot: đánh dấu chỗ / đi tới · help: hỗ trợ tôi · clear: khu trống · plant: đặt bom / bom ở đây. */
-export type PingKind = 'enemy' | 'spot' | 'help' | 'clear' | 'plant';
+export type PingKind = 'enemy' | 'spot' | 'help' | 'clear' | 'plant' | 'bomb';
 
 export interface Ping {
   pos: THREE.Vector3;

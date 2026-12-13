@@ -59,6 +59,17 @@ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)'
   $('play').insertAdjacentHTML('beforebegin', '<p class="note" style="color:#ffb37a">Game cần chuột và bàn phím — hãy chơi trên máy tính.</p>');
 }
 
+// Nút chọn bản đồ (màn hình chính, phòng online): dựng theo danh sách MAPS — thêm bản đồ mới là có nút, không phải
+// sửa tay play/index.html
+document.querySelectorAll<HTMLElement>('.seg[data-key="map"]').forEach((seg) => {
+  seg.replaceChildren(...MAPS.map((m) => {
+    const b = document.createElement('button');
+    b.dataset.v = m.id;
+    b.textContent = m.name;
+    return b;
+  }));
+});
+
 // Nút chọn kiểu "segmented"
 // (cùng một cài đặt có thể có nút ở nhiều nơi, ví dụ bản đồ ở màn hình chính và phòng online)
 const refreshSeg = (key: keyof Settings) => document.querySelectorAll<HTMLElement>(`.seg[data-key="${key}"]`).forEach((seg) =>

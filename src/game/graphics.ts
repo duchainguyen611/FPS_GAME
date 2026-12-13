@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { addFlagWaveToOverride } from '../world/meshFlags';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
@@ -50,6 +51,13 @@ export class SunShadows {
   private cfg: CascadeConfig | null = null;
   /** Vật liệu đã gắn → hàm onBeforeCompile cũ (để gỡ ra khi tắt). */
   private hooked = new Map<THREE.Material, THREE.Material['onBeforeCompile']>();
+  /**
+   * Lần dựng bóng thứ mấy: ghi vào define CSM_GEN của vật liệu (define nằm trong khoá chương trình shader; không dùng
+   * customProgramCacheKey vì ảnh bề mặt ghi đè nó). Đổi mức Cực cao → Cao → Cực cao (4 → 3 → 4 tầng) thì
+   * khoá trùng lần đầu → three dùng lại chương trình cũ mà không chạy onBeforeCompile → bộ bóng mới không có tham số
+   * của vật liệu, ánh sáng cả cảnh hỏng (tường trắng bệch, chỉ còn biển hiệu).
+   */
+  private generation = 0;
 
   constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight) {}
 
@@ -68,6 +76,7 @@ export class SunShadows {
       shadowMapSize: cfg.size, lightDirection: dir, lightIntensity: this.sun.intensity,
       lightNear: 1, lightFar: 420, lightMargin: 140, shadowBias: -0.00015,
     });
+    this.generation++;
     this.csm.fade = true;
     for (const l of this.csm.lights) {
       l.color.copy(this.sun.color);
@@ -91,6 +100,7 @@ export class SunShadows {
         const csmHook = mt.onBeforeCompile;
         // Cùng lúc gắn phần bù sáng vùng có mái che (localFill): chỉ có khi bóng nhiều tầng bật (Cao / Cực cao)
         mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); patchLocalFill(sh); };
+        mt.defines = { ...mt.defines, CSM_GEN: this.generation };
         mt.needsUpdate = true;
         this.hooked.set(mt, prev);
       }
@@ -110,7 +120,7 @@ export class SunShadows {
   private teardown() {
     if (!this.csm) return;
     for (const [mt, prev] of this.hooked) {
-      if (mt.defines) { delete mt.defines.USE_CSM; delete mt.defines.CSM_CASCADES; delete mt.defines.CSM_FADE; }
+      if (mt.defines) { delete mt.defines.USE_CSM; delete mt.defines.CSM_CASCADES; delete mt.defines.CSM_FADE; delete mt.defines.CSM_GEN; }
       mt.onBeforeCompile = prev;
       mt.needsUpdate = true;
     }
@@ -228,6 +238,9 @@ const GradeShader = {
  */
 function makeGtao(scene: THREE.Scene, camera: THREE.Camera) {
   const p = new GTAOPass(scene, camera, 1, 1);
+  // Lá cờ gợn sóng bằng shader: ảnh pháp tuyến / độ sâu của GTAO cũng phải gợn theo (không thì góc tối của tường sau
+  // lá cờ phủ lên mặt cờ)
+  addFlagWaveToOverride((p as unknown as { normalMaterial: THREE.Material }).normalMaterial);
   // Bán kính 1,5 m: thấy rõ dưới ban công, mái sạp, chân tường mà không tạo quầng sáng giả ở mép (thử 0,7 / 1,5 / 3 m)
   p.updateGtaoMaterial({ radius: 1.5, distanceExponent: 1, thickness: 2, scale: 1.5, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
   p.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });

@@ -167,7 +167,7 @@ def props():
     m.crates(-58.4, 25.4, 1.4, 1.2, 1.2, wood)
     S.crane(X(4), Z(18) + 1.0)
     S.boat(X(6) + 1.0, Z(26), 0, 8.0); S.boat(X(11), Z(26) + 1.0, 0, 6.5, hexc('#6a3a2c'))
-    m.letter('A', X(4), Z(21) + 1.0, 3.6, hexc('#9a3a2c'))
+    # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
     # ---------------- tay
     m.crates(X(13), Z(2), 1.4, 1.4, 1.6, wood)                       # Goc dai lo
     m.crates(X(5), Z(5) + 1.0, 2.0, 2.4, 1.6, styro)                  # Dai lo
@@ -189,7 +189,7 @@ def props():
     at(H_BAN_CONG, m.crates, X(16) + 1.0, Z(20), 2.4, 1.2, 1.2, wood)
     m.crates(X(17), Z(22), 1.6, 1.6, 1.4, wood); m.crates(X(17), Z(26), 1.6, 1.6, 1.4, styro)
     m.crates(X(22) + 1.0, Z(25) + 1.0, 1.4, 2.8, 2.0, wood)
-    m.letter('C', X(22), Z(23), 3.0, hexc('#9a3a2c'))
+    # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
     S.boat(X(16), Z(18) + 2.0, 90, 6.0, hexc('#4a6a5a'))
     # ---------------- phia Thu: Kho hang, Hem C, San sau, Cho
     m.crates(X(12) + 1.0, Z(26), 1.6, 2.4, 1.6, wood)
@@ -213,7 +213,7 @@ def props():
     CB.build_market(X(29) - 2.0, Z(18) - 2.0, rng)
     # thap dong ho dung tren buc cao (goc dong nam buc), phong chan thap co cua tay + cua so bac
     CB.clock_tower(X(40) + 2.0 - 4.4, Z(26) + 2.0 - 4.4, X(40) + 2.0, Z(26) + 2.0, H_THAP, R)
-    m.letter('B', X(39), Z(21), 3.2, hexc('#a0702c'))
+    # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
     # ---------------- bien ten pho
     for (y, x, z, yaw, k) in ((0.0, X(5) - 1.4, Z(3), 90, 0), (0.0, X(17) - 1.6, Z(14), 90, 1), (0.0, X(13) - 1.6, Z(24), 90, 2),
                               (0.0, X(28) - 1.6, Z(12), 90, 3), (0.0, X(35) - 1.6, Z(3), 90, 4), (0.0, X(19) - 1.6, Z(29), 0, 5)):
@@ -224,7 +224,7 @@ def props():
 def themed():
     """doi song pho Sai Gon - thua, de duong ngam con doc duoc"""
     at = K.at; R = m.R
-    P.flag(X(5) - 2.0, 4.8, Z(6), 90)
+    # cờ trên tường nhà: game dựng (cột chéo + lá cờ bay theo gió) — src/world/wallFlags.ts
     P.hu_tieu_go(X(20) + 1.0, Z(11), 90, R['shop'][0])
     P.nuoc_mia(X(22), Z(29) + 0.6, 0)
     P.plastic_chairs_cafe(X(13), Z(28) + 0.9, 3, 0)

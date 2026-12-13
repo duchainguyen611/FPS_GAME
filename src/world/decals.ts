@@ -19,13 +19,14 @@ const ATLAS = 4, CELL_PX = 256;
 
 /** Cỡ (m) và tần suất của từng loại. Chỉnh bằng mắt qua ảnh production/qa/evidence/gfx/b3_*. */
 export const DECAL_TUNING = {
-  groundPerCell: 0.55,
+  // Sàn sạch (người dùng 2026-12-13: bỏ hết vết đen dưới sàn cả 4 map): không rải vết dầu, vết ố, mảng vá, vết nứt,
+  // vệt bánh xe (ô vẽ vẫn giữ trong ảnh gộp). Mật độ hạ theo phần đã bỏ (0,55 × 4,5 / 15) → nắp cống, song chắn rác,
+  // lá khô vẫn nhiều như trước.
+  groundPerCell: 0.165,
   wallEvery: 2.6,
   wallChance: 0.7,
   ground: [
-    { id: D.Oil, w: 1.6, weight: 3 }, { id: D.Manhole, w: 0.8, weight: 1.5 }, { id: D.Drain, w: 0.9, weight: 1 },
-    { id: D.Crack, w: 2.2, weight: 3 }, { id: D.Patch, w: 2.0, weight: 2 }, { id: D.Leaves, w: 1.4, weight: 2 },
-    { id: D.Stain, w: 2.4, weight: 2.5 }, { id: D.Skid, w: 2.6, weight: 0 },   // vệt bánh xe: chưa có chỗ hợp (công viên, hẻm)
+    { id: D.Manhole, w: 0.8, weight: 1.5 }, { id: D.Drain, w: 0.9, weight: 1 }, { id: D.Leaves, w: 1.4, weight: 2 },
   ],
   wall: [
     { id: D.Khoan, w: 0.32, h: 0.42, y: [1.1, 1.8], weight: 3 }, { id: D.HutHam, w: 0.3, h: 0.4, y: [1.1, 1.8], weight: 3 },
@@ -34,6 +35,22 @@ export const DECAL_TUNING = {
     { id: D.CamDo, w: 1.3, h: 0.45, y: [1.3, 2.0], weight: 1 }, { id: D.CamRac, w: 1.1, h: 0.4, y: [0.9, 1.4], weight: 1 },
   ],
 };
+
+/** Mặt đất riêng từng map (thay `groundPerCell`, `ground` của DECAL_TUNING); `max`: số tối đa của một loại cả map. */
+export interface GroundTuning { groundPerCell: number; ground: { id: number; w: number; weight: number }[]; max?: Partial<Record<number, number>> }
+export const DECAL_GROUND_BY_MAP: Record<string, GroundTuning> = {
+  // Huế: sân, phố lát đá sạch (người dùng 2026-12-13: sàn bẩn quá) — lá khô, chỉ vài nắp cống / song chắn rác
+  hue: {
+    groundPerCell: 0.1,
+    ground: [
+      { id: D.Leaves, w: 1.4, weight: 4 }, { id: D.Manhole, w: 0.8, weight: 1 }, { id: D.Drain, w: 0.9, weight: 0.7 },
+    ],
+    max: { [D.Manhole]: 5, [D.Drain]: 3 },
+  },
+};
+
+/** Loại vết dán (đặt tên được trong test). */
+export const DECAL_ID = { Oil: D.Oil, Manhole: D.Manhole, Drain: D.Drain, Crack: D.Crack, Patch: D.Patch, Leaves: D.Leaves, Stain: D.Stain, Skid: D.Skid } as const;
 
 // ───────────── Ảnh gộp ─────────────
 
@@ -191,7 +208,21 @@ const openCell = (map: MapData, x: number, z: number) => {
  * be ít bão hòa) hay không (cỏ, thảm, vạch sơn khu bom). Vết dán chỉ nằm trên mặt cứng, đúng độ cao của mặt.
  */
 interface Ground { at(x: number, z: number): number | null }
-function groundOf(visual: THREE.Object3D | null): Ground | null {
+
+/**
+ * Map từ mô hình có sẵn (Đà Nẵng, MapData.radarFromNav): mặt đất không ở y = 0 (cả map nâng lên), mặt đường dùng ảnh
+ * bề mặt chứ không tô màu theo đỉnh, tường không mang vật liệu 'env'. Nhận mặt cứng / mặt tường theo tên vật liệu.
+ */
+export const MESH_MAP_SURFACES = {
+  hard: ['road', 'paving', 'paving_b', 'concrete_floor', 'hall_floor'],
+  wall: /^(plaster|brick|concrete|hall_wall|sandstone|stucco)/,
+};
+/** Cách nhận bề mặt: base = độ cao mặt đất; hard / wall: theo tên vật liệu (null: theo màu đỉnh / vật liệu 'env'). */
+interface Surfaces { base: number; hard: ((name: string) => boolean) | null; wall: ((name: string) => boolean) | null }
+const PLAIN: Surfaces = { base: 0, hard: null, wall: null };
+const matName = (m: THREE.Mesh) => (Array.isArray(m.material) ? '' : (m.material as THREE.Material).name);
+
+function groundOf(visual: THREE.Object3D | null, sf: Surfaces = PLAIN): Ground | null {
   if (!visual) return null;
   const RES = 0.5, N = Math.ceil((GRID * CELL) / RES);
   const hgt = new Float32Array(N * N).fill(-99), hard = new Uint8Array(N * N);
@@ -203,6 +234,7 @@ function groundOf(visual: THREE.Object3D | null): Ground | null {
     if (!m.isMesh || !m.visible) return;
     const pos = m.geometry.attributes.position, clr = m.geometry.attributes.color, index = m.geometry.index;
     if (!pos) return;
+    const hardMat = sf.hard ? sf.hard(matName(m)) : false;
     const n = index ? index.count : pos.count;
     for (let i = 0; i < n; i += 3) {
       const ia = index ? index.getX(i) : i, ib = index ? index.getX(i + 1) : i + 1, ic = index ? index.getX(i + 2) : i + 2;
@@ -210,12 +242,12 @@ function groundOf(visual: THREE.Object3D | null): Ground | null {
       b.fromBufferAttribute(pos, ib).applyMatrix4(m.matrixWorld);
       c.fromBufferAttribute(pos, ic).applyMatrix4(m.matrixWorld);
       const y = (a.y + b.y + c.y) / 3;
-      if (y > 1.2 || y < -3) continue;
+      if (y > sf.base + 1.2 || y < sf.base - 3) continue;
       e1.subVectors(b, a); e2.subVectors(c, a); e1.cross(e2);
       const len = e1.length();
       if (len < 1e-6 || Math.abs(e1.y) / len < 0.95) continue;   // chỉ mặt nằm ngang
-      let isHard = 0;
-      if (clr) {
+      let isHard = hardMat ? 1 : 0;
+      if (clr && !sf.hard) {
         col.setRGB(clr.getX(ia), clr.getY(ia), clr.getZ(ia));
         const mx = Math.max(col.r, col.g, col.b), mn = Math.min(col.r, col.g, col.b);
         isHard = mx > 0 && (mx - mn) / mx < 0.3 ? 1 : 0;
@@ -249,7 +281,7 @@ function groundOf(visual: THREE.Object3D | null): Ground | null {
  * hộp cách tường cả mét). Tam giác đứng chia vào lưới ô 2 m theo mặt bằng → mỗi tia chỉ thử vài trăm tam giác.
  */
 interface Walls { hit(o: THREE.Vector3, d: THREE.Vector3, maxT: number): { t: number; env: boolean; facing: number } | null }
-function wallsOf(visual: THREE.Object3D | null): Walls | null {
+function wallsOf(visual: THREE.Object3D | null, sf: Surfaces = PLAIN): Walls | null {
   if (!visual) return null;
   const B = 2, tri: number[] = [], env: boolean[] = [], buckets = new Map<number, number[]>();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
@@ -258,7 +290,7 @@ function wallsOf(visual: THREE.Object3D | null): Walls | null {
   visual.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.visible) return;
-    const isEnv = !Array.isArray(m.material) && (m.material as THREE.Material).name === 'env';
+    const isEnv = sf.wall ? sf.wall(matName(m)) : matName(m) === 'env';
     const pos = m.geometry.attributes.position, index = m.geometry.index;
     if (!pos) return;
     const n = index ? index.count : pos.count;
@@ -266,7 +298,7 @@ function wallsOf(visual: THREE.Object3D | null): Walls | null {
       a.fromBufferAttribute(pos, index ? index.getX(i) : i).applyMatrix4(m.matrixWorld);
       b.fromBufferAttribute(pos, index ? index.getX(i + 1) : i + 1).applyMatrix4(m.matrixWorld);
       c.fromBufferAttribute(pos, index ? index.getX(i + 2) : i + 2).applyMatrix4(m.matrixWorld);
-      if (Math.min(a.y, b.y, c.y) > 6) continue;
+      if (Math.min(a.y, b.y, c.y) > sf.base + 6) continue;
       e1.subVectors(b, a); e2.subVectors(c, a); e1.cross(e2);
       const len = e1.length();
       if (len < 1e-6 || Math.abs(e1.y) / len > 0.3) continue;   // chỉ mặt đứng
@@ -317,20 +349,23 @@ function wallsOf(visual: THREE.Object3D | null): Walls | null {
   };
 }
 
-function placeQuads(map: MapData, ground: Ground | null, walls: Walls | null): Quad[] {
-  const T = DECAL_TUNING;
+/** Vị trí các vết dán (mặt đất rồi tường) của bản đồ; ground / walls = null: map dựng bằng hộp. */
+export function placeQuads(map: MapData, ground: Ground | null, walls: Walls | null, sf: Surfaces = PLAIN): Quad[] {
+  const T = DECAL_TUNING, G: GroundTuning = DECAL_GROUND_BY_MAP[map.id] ?? T;
+  const count = new Map<number, number>();
   const r = rng([...map.id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7));
   const out: Quad[] = [];
   const shapes = map.shapes;
   // Mặt đất
   let open = 0;
   for (let rr = 0; rr < GRID; rr++) for (let c = 0; c < GRID; c++) if (map.grid[rr][c] !== '#') open++;
-  const groundN = Math.round(open * T.groundPerCell);
+  const groundN = Math.round(open * G.groundPerCell);
   for (let i = 0, tries = 0; i < groundN && tries < groundN * 8; tries++) {
     const x = ORIGIN + r() * GRID * CELL, z = ORIGIN + r() * GRID * CELL;
-    const kind = pick(T.ground, r), w = kind.w * (0.75 + r() * 0.5);
+    const kind = pick(G.ground, r), w = kind.w * (0.75 + r() * 0.5);
+    if ((count.get(kind.id) ?? 0) >= (G.max?.[kind.id] ?? Infinity)) continue;
     if (!openCell(map, x, z) || floorAt(x, z) < -0.05) continue;
-    if (shapes.some((b) => insideXZ(b, x, z, w * 0.5))) continue;
+    if (!sf.hard && shapes.some((b) => insideXZ(b, x, z, w * 0.5))) continue;
     // Cả tâm lẫn 4 góc trên mặt cứng, cùng một độ cao (không vắt qua bậc, mép cỏ)
     let gy = 0;
     if (ground) {
@@ -338,17 +373,20 @@ function placeQuads(map: MapData, ground: Ground | null, walls: Walls | null): Q
       if (hs.some((h) => h === null || Math.abs(h - hs[0]!) > 0.03)) continue;
       gy = hs[0]!;
     }
+    // Map nâng cả lên: nền đặc dưới mặt phố cũng là hộp va chạm → chỉ tránh vật nhô lên khỏi mặt đất chỗ này
+    if (sf.hard && shapes.some((b) => insideXZ(b, x, z, w * 0.5) && b.maxY > gy + 0.05 && b.minY < gy + 2)) continue;
     const a = kind.id === D.Manhole || kind.id === D.Drain ? Math.round(r() * 4) * Math.PI / 2 : r() * Math.PI * 2;
     // u × v hướng lên (nhìn từ trên xuống chữ không bị ngược)
     const u = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w);
     const v = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(w);
     out.push({ o: new THREE.Vector3(x, gy + 0.012 + i * 1e-5, z), u, v, n: new THREE.Vector3(0, 1, 0), id: kind.id });
+    count.set(kind.id, (count.get(kind.id) ?? 0) + 1);
     i++;
   }
   // Tường: mặt ngoài của khối nhà (hộp "tường" cao ≥ 3 m, rộng ≥ 2 m) nhìn ra ô đi được
   const faces: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (const b of shapes) {
-    if (b.kind !== 'wall' || b.maxY - b.minY < 3 || b.minY > 0.3) continue;
+    if (b.kind !== 'wall' || b.maxY - b.minY < 3 || b.minY > sf.base + 0.3 || b.maxY < sf.base + 3) continue;
     if (Math.min(b.maxX - b.minX, b.maxZ - b.minZ) < 2) continue;
     for (const [fx, fz] of faces) {
       const along = fx !== 0 ? b.maxZ - b.minZ : b.maxX - b.minX;
@@ -358,7 +396,7 @@ function placeQuads(map: MapData, ground: Ground | null, walls: Walls | null): Q
         const kind = pick(T.wall, r);
         // Thử vài chỗ trong đoạn tường này (tường có gờ, khung cửa, chân tường dày: nhiều chỗ không phẳng)
         for (let tryN = 0; tryN < 6; tryN++) {
-          const q = tryPlaceOnWall(map, b, fx, fz, (k + r()) / steps, kind, r, walls);
+          const q = tryPlaceOnWall(map, b, fx, fz, (k + r()) / steps, kind, r, walls, sf.base);
           if (q) { out.push(q); break; }
         }
       }
@@ -369,11 +407,11 @@ function placeQuads(map: MapData, ground: Ground | null, walls: Walls | null): Q
 
 /** Một tờ dán trên mặt tường (fx, fz) của hộp nhà `b`, ở vị trí `t` (0..1) dọc mặt; null nếu chỗ đó không hợp. */
 function tryPlaceOnWall(map: MapData, b: AABB, fx: number, fz: number, t: number, kind: typeof DECAL_TUNING.wall[number],
-  r: () => number, walls: Walls | null): Quad | null {
+  r: () => number, walls: Walls | null, base = 0): Quad | null {
   const shapes = map.shapes;
   const px = fx > 0 ? b.maxX : fx < 0 ? b.minX : b.minX + t * (b.maxX - b.minX);
   const pz = fz > 0 ? b.maxZ : fz < 0 ? b.minZ : b.minZ + t * (b.maxZ - b.minZ);
-  const y = kind.y[0] + r() * (kind.y[1] - kind.y[0]);
+  const y = base + kind.y[0] + r() * (kind.y[1] - kind.y[0]);
   if (y + kind.h / 2 > b.maxY - 0.2) return null;
   // Trước mặt tường phải là chỗ đi được, không bị nhà / vật khác che
   const ox = px + fx * 0.6, oz = pz + fz * 0.6;
@@ -407,7 +445,13 @@ function tryPlaceOnWall(map: MapData, b: AABB, fx: number, fz: number, t: number
 
 /** Lưới vết dán của bản đồ (một lệnh vẽ). Tên 'decals' để bật / tắt theo mức đồ họa. */
 export function buildDecals(map: MapData, visual: THREE.Object3D | null = null): THREE.Mesh {
-  const quads = placeQuads(map, groundOf(visual), wallsOf(visual));
+  let sf = PLAIN;
+  if (map.radarFromNav) {
+    const ys = [...map.spawns.attack, ...map.spawns.defend].map((p) => p.y ?? 0).sort((a, b) => a - b);
+    const hard = new Set(MESH_MAP_SURFACES.hard);
+    sf = { base: ys[Math.floor(ys.length / 2)] ?? 0, hard: (n) => hard.has(n), wall: (n) => MESH_MAP_SURFACES.wall.test(n) };
+  }
+  const quads = placeQuads(map, groundOf(visual, sf), wallsOf(visual, sf), sf);
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
   const inv = 1 / ATLAS, pad = 2 / (ATLAS * CELL_PX);
   quads.forEach((q, i) => {

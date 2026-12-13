@@ -1,4 +1,4 @@
-import { lineOfSight } from '../../world/collision';
+import { lineOfSight, underWater } from '../../world/collision';
 import type { MapData, P, SiteId } from '../../world/mapData';
 import type { NavGrid } from '../../world/nav';
 import { HIDDEN_PLANT } from '../config';
@@ -75,7 +75,7 @@ export function rankPlantSpots(map: MapData, nav: NavGrid, site: SiteId): PlantS
       cells.add(cell);
       const { x, z } = nav.centerOf(cell);
       if (x < rect.minX + k.margin || x > rect.maxX - k.margin || z < rect.minZ + k.margin || z > rect.maxZ - k.margin) continue;
-      if (!nav.isFree(x, z, cy)) continue;
+      if (!nav.isFree(x, z, cy) || underWater(x, z)) continue;   // dưới nước không đặt bom được
       const hs = nav.heightsAt(x, z);
       const y = hs.reduce((b, h) => (Math.abs(h - cy) < Math.abs(b - cy) ? h : b), hs[0] ?? cy);
       if (Math.abs(y - cy) > k.maxFloorDiff) continue;

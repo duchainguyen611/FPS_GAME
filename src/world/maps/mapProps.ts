@@ -18,6 +18,6 @@ export interface MapProp {
   why: string;
 }
 
-export const MAP_PROPS: Partial<Record<'ha_noi' | 'sai_gon', MapProp[]>> = {
+export const MAP_PROPS: Partial<Record<'ha_noi' | 'sai_gon' | 'da_nang', MapProp[]>> = {
   // Sài Gòn bản thi đấu v5 (2026-12-11): vật che đã nằm trong bộ sinh map (tools/map-gen/map_saigon5.py)
 };

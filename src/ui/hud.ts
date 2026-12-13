@@ -627,14 +627,33 @@ export class Hud {
     g.fillStyle = 'rgba(160,155,145,0.85)';
     const rect = (r: { minX: number; minZ: number; maxX: number; maxZ: number }) => g.fillRect((r.minX - ORIGIN) * s, (r.minZ - ORIGIN) * s, (r.maxX - r.minX) * s, (r.maxZ - r.minZ) * s);
     const plan = this.map.radar;
-    if (plan) {
+    if (plan?.full) {
+      // Mặt bằng đủ (dựng từ lưới đi lại, ô 1 m): vẽ đặc lên lớp riêng rồi phủ một lần với độ trong — ô bán trong suốt
+      // vẽ sát nhau trên điểm ảnh lẻ thì lộ vạch kẻ
+      const l = document.createElement('canvas');
+      l.width = l.height = 400;
+      const lg = l.getContext('2d')!;
+      const snap = (r: { minX: number; minZ: number; maxX: number; maxZ: number }) => {
+        const x0 = Math.round((r.minX - ORIGIN) * s), z0 = Math.round((r.minZ - ORIGIN) * s);
+        lg.fillRect(x0, z0, Math.round((r.maxX - ORIGIN) * s) - x0, Math.round((r.maxZ - ORIGIN) * s) - z0);
+      };
+      const paint = (rs: { minX: number; minZ: number; maxX: number; maxZ: number }[] | undefined, color: string) => { lg.fillStyle = color; for (const r of rs ?? []) snap(r); };
+      paint(plan.floor, 'rgb(160,155,145)');
+      paint(plan.raised, 'rgb(200,192,178)');
+      paint(plan.covered, 'rgb(125,121,113)');
+      paint(plan.water, 'rgb(70,110,140)');
+      paint(plan.props, 'rgb(128,123,115)');
+      g.globalAlpha = 0.9; g.drawImage(l, 0, 0); g.globalAlpha = 1;
+    } else if (plan) {
       // Mặt bằng chính xác (map dựng bằng code): sàn, nền cao (sáng hơn), tường / nhà đứng trên sàn hoặc nền cao,
       // phần có trần (tối hơn), nước. Mái / nhà phía trên hầm không vẽ (đi bên dưới được).
       for (const r of plan.floor) rect(r);
       g.fillStyle = 'rgba(200,192,178,0.9)';
-      for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY < 0.5 && b.maxY > 0.5 && b.maxY <= 2.1) rect(b);
+      for (const r of plan.raised ?? []) rect(r);
+      // Mặt bằng đủ (dựng từ lưới đi lại): nền đã là nhà; hộp va chạm của nó không đứng trên y = 0 nên không vẽ theo hộp
+      if (!plan.full) for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY < 0.5 && b.maxY > 0.5 && b.maxY <= 2.1) rect(b);
       g.fillStyle = 'rgba(70,70,70,0.95)';
-      for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY <= 2.1 && b.maxY - b.minY > 2.1) rect(b);
+      if (!plan.full) for (const b of this.map.shapes) if (b.kind === 'wall' && b.minY <= 2.1 && b.maxY - b.minY > 2.1) rect(b);
       g.fillStyle = 'rgba(120,116,108,0.9)';
       for (const r of plan.covered) rect(r);
       g.fillStyle = 'rgba(70,110,140,0.9)';
@@ -682,7 +701,7 @@ export class Hud {
     const g0 = RADAR_SMALL_PROP.gap;
     const nearWall = (b: { minX: number; minZ: number; maxX: number; maxZ: number }) => houses.some((h) =>
       b.minX - g0 < h.maxX && b.maxX + g0 > h.minX && b.minZ - g0 < h.maxZ && b.maxZ + g0 > h.minZ);
-    for (const b of this.map.shapes) {
+    for (const b of plan?.full ? [] : this.map.shapes) {
       if (b.kind === 'wall' || b.maxY <= 0.5 || (plan && b.minY >= 2.6)) continue;
       if (!plan && (b.maxX - b.minX) * (b.maxZ - b.minZ) < RADAR_SMALL_PROP.area && nearWall(b)) continue;
       rect(b);

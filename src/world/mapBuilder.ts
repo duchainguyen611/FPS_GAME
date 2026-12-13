@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSitePaint } from './sitePaint';
+import { buildSiteLetters, buildSitePaint } from './sitePaint';
 import { fixZFighting } from './zFight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mapModel } from '../game/assets';
@@ -11,7 +11,13 @@ import { buildHueMeshes, buildHueWater } from './hue/build';
 import { buildHueDecor, buildRowHouses } from './hue/decor';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
+import { buildDnStairs } from './dnStairs';
+
+/** Độ phản chiếu thật của nước kênh Đà Nẵng (min / max theo góc nhìn, cap: độ sáng lớn nhất của ảnh phản chiếu). */
+export const DA_NANG_WATER = { min: 0.06, max: 0.35, cap: 0.6 };
 import { buildMarketLights } from './marketLights';
+import { buildMeshFlags } from './meshFlags';
+import { buildWallFlags, WALL_FLAGS } from './wallFlags';
 import type { MapProp } from './maps/mapProps';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
@@ -289,13 +295,28 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   // Vật cản thêm để cân bằng map (maps/mapProps.ts)
   for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : buildCrateStack(p, crate));
   // Hà Nội: mặt hồ có đảo + cầu đỏ; Sài Gòn: kênh (vật liệu "water" của .glb) thành nước thật
+  // Đà Nẵng: kênh hẹp giữa hai bờ tường cao, phản chiếu thật toàn trời sáng trên đầu → lại gần nước bạc trắng, xa thì
+  // xanh (người dùng 2026-12-13): phản chiếu nhẹ hơn để gần / xa cùng màu nước
   if (map.id === 'ha_noi' || map.id === 'sai_gon') applyLakeWater(glb);
+  if (map.id === 'da_nang') applyLakeWater(glb, { refl: DA_NANG_WATER });
+  // Đà Nẵng: cầu thang chữ L (nhà 2 tầng khu B: thép gấp khúc bậc gỗ; CẦU MÁI: đợt bậc đá bên hông) thay bậc của mô hình
+  if (map.id === 'da_nang') {
+    const mats = new Map<string, THREE.Material>();
+    glb.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m) && !mats.has(m.name)) mats.set(m.name, m); });
+    group.add(buildDnStairs(mats.get('wood') ?? new THREE.MeshStandardMaterial({ color: 0xa0703f, roughness: 0.7 }), mats.get('sandstone') ?? null));
+  }
   // Sài Gòn: đèn treo dưới mái chợ khu B (Cao / Cực cao)
   const lamps = buildMarketLights(map.id);
   if (lamps) group.add(lamps);
   // Vết dán đường / tường (bật ở mức Cao, Cực cao)
-  group.add(buildDecals(map, glb.getObjectByName('Visual') ?? null));
-  buildBackdrop(scene, map.id);
+  // (map từ mô hình có sẵn như Đà Nẵng: không có nhóm 'Visual', cả mô hình là phần hình)
+  group.add(buildDecals(map, glb.getObjectByName('Visual') ?? (map.radarFromNav ? glb : null)));
+  // Cờ đỏ sao vàng tách từ mô hình: cạnh ngắn bám dọc cột, bay theo gió
+  if (map.flags?.length) group.add(buildMeshFlags(map.flags));
+  // Cờ cắm tường mặt phố (Hà Nội, Sài Gòn): cột chéo + lá cờ bay, cùng kiểu cờ mặt tiền Đà Nẵng
+  if (WALL_FLAGS[map.id]) group.add(buildWallFlags(WALL_FLAGS[map.id]));
+  // Đà Nẵng: mô hình có sẵn cảnh nền (biển, núi Sơn Trà, các cây cầu) → chỉ thêm bầu trời
+  buildBackdrop(scene, map.id, map.id === 'da_nang');
   return group;
 }
 
@@ -355,7 +376,8 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   root.name = 'map';
   scene.add(root);
   buildMapInto(map, root);
-  root.add(buildSitePaint(map));   // vạch sơn đỏ quanh khu đặt bom (cả 3 bản đồ)
+  root.add(buildSitePaint(map));   // vạch sơn đỏ quanh khu đặt bom (cả 4 bản đồ)
+  root.add(buildSiteLetters(map));   // chữ khu sơn giữa ô viền (cả 4 bản đồ; mô hình không vẽ chữ)
   return root;
 }
 
@@ -676,6 +698,7 @@ function buildHue(scene: THREE.Object3D, map: MapData) {
   if (shops) group.add(shops);
   group.add(rowShops);
   group.add(buildDecals(map, null));
+  group.add(buildWallFlags(WALL_FLAGS.hue));
   const glb = mapModel('hue');
   if (glb) {
     const mon = glb.scene;
@@ -867,7 +890,8 @@ function removeGlbBoxes(glb: THREE.Object3D, boxes: number[][]) {
 
 /** skyOnly: chỉ bầu trời (bản đồ .glb đã có sẵn công trình và dãy nhà phía xa). */
 function buildBackdrop(scene: THREE.Object3D, mapId: MapId, skyOnly = false) {
-  const lm = skyOnly ? null : buildLandmarks(mapId);
+  // (Đà Nẵng: bản .glb thiếu tượng, chùa, Cầu Vàng, đồ bãi biển — vẫn dựng cảnh riêng)
+  const lm = skyOnly && mapId !== 'da_nang' ? null : buildLandmarks(mapId);
   if (lm) scene.add(lm.mesh, lm.flags);
   // Bỏ nhà chung chung nằm trong góc nhìn tới công trình (kể cả nhà đứng chắn phía trước)
   const free = (ang: number) => !lm || lm.keepout.every((p) => {

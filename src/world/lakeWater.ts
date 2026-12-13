@@ -28,6 +28,10 @@ export const LAKE = {
     distort: 0.1,
     /** Lề quanh ô mặt nước trên màn hình (tọa độ chuẩn −1…1) để ảnh méo theo sóng không hụt mép. */
     margin: 0.06,
+    /** Độ sáng lớn nhất của ảnh phản chiếu (kênh màu sáng nhất), ngang trời phản chiếu giả. */
+    cap: 0.85,
+    /** Quãng chuyển dần phản chiếu giả → thật trước maxDist (m). */
+    fade: 15,
   },
   /** Vòng gợn quanh người lội: tối đa bao nhiêu người, độ mạnh khi đứng yên / khi chạy (m/s chạy tối đa ~5). */
   ripple: { max: 6, idle: 0.25, perSpeed: 0.2, cap: 1.2 },
@@ -40,7 +44,7 @@ varying vec3 vW;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const FS = `
-uniform float uTime, uWave, uReflOn, uReflMin, uReflMax, uDistort;
+uniform float uTime, uWave, uReflOn, uReflMin, uReflMax, uReflCap, uDistort;
 uniform vec3 uSun, uDeep, uHorizon, uZenith, uSunCol, uStreet;
 uniform sampler2D uRefl;
 uniform mat4 uTexMat;
@@ -74,18 +78,18 @@ void main() {
   vec3 rd = reflect(-v, nrm);
   // Nước sâu lốm đốm sáng tối chậm (rong, bóng mây)
   vec3 deep = uDeep * (0.85 + 0.3 * n(p * 0.18 + t * 0.02));
-  vec3 col;
-  if (uReflOn > 0.5) {
-    // Phản chiếu thật: ảnh cảnh qua gương mặt nước, méo theo gợn sóng
+  // Phản chiếu giả: sát chân trời là phố quanh hồ (tối, ấm), cao hơn là trời
+  vec3 sky = mix(uHorizon, uZenith, clamp((rd.y - 0.2) * 1.5, 0.0, 1.0));
+  vec3 col = mix(deep, mix(uStreet, sky, smoothstep(0.08, 0.3, rd.y)), clamp(fres, 0.0, 0.85));
+  if (uReflOn > 0.0) {
+    // Phản chiếu thật: ảnh cảnh qua gương mặt nước, méo theo gợn sóng. Ảnh HDR: trời sáng gấp mấy lần mức 1 → kìm độ
+    // sáng về ngang trời của phản chiếu giả, không thì lại gần nước bạc trắng (người dùng 2026-12-13: nhìn xa xanh, lại
+    // gần đổi màu). Chuyển dần theo khoảng cách (uReflOn 0…1), không bật / tắt đột ngột.
     vec4 c = uTexMat * vec4(vW, 1.0);
     vec2 uv = c.xy / c.w + g * uDistort;
     vec3 refl = texture2D(uRefl, uv).rgb;
-    col = mix(deep, refl, mix(uReflMin, uReflMax, fres));
-  } else {
-    // Phản chiếu giả: sát chân trời là phố quanh hồ (tối, ấm), cao hơn là trời
-    vec3 sky = mix(uHorizon, uZenith, clamp((rd.y - 0.2) * 1.5, 0.0, 1.0));
-    vec3 refl = mix(uStreet, sky, smoothstep(0.08, 0.3, rd.y));
-    col = mix(deep, refl, clamp(fres, 0.0, 0.85));
+    refl /= max(1.0, max(max(refl.r, refl.g), refl.b) / uReflCap);
+    col = mix(col, mix(deep, refl, mix(uReflMin, uReflMax, fres)), uReflOn);
   }
   col += uSunCol * pow(max(dot(rd, uSun), 0.0), 300.0) * 4.0;
   gl_FragColor = vec4(col, 1.0);
@@ -94,7 +98,7 @@ void main() {
 }`;
 
 /** Vật liệu nước hồ (dùng chung, đồng hồ chạy theo khung hình). deep: màu nước sâu thay LAKE.deep (hồ sen Huế). */
-export function lakeWaterMaterial(deep: number = LAKE.deep): THREE.ShaderMaterial {
+export function lakeWaterMaterial(deep: number = LAKE.deep, refl?: LakeWaterOpts['refl']): THREE.ShaderMaterial {
   const R = LAKE.reflect;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -104,7 +108,7 @@ export function lakeWaterMaterial(deep: number = LAKE.deep): THREE.ShaderMateria
       uZenith: { value: new THREE.Color(LAKE.zenith) }, uSunCol: { value: new THREE.Color(LAKE.sun) },
       uStreet: { value: new THREE.Color(LAKE.street) },
       uReflOn: { value: 0 }, uRefl: { value: null }, uTexMat: { value: new THREE.Matrix4() },
-      uReflMin: { value: R.min }, uReflMax: { value: R.max }, uDistort: { value: R.distort },
+      uReflMin: { value: refl?.min ?? R.min }, uReflMax: { value: refl?.max ?? R.max }, uReflCap: { value: refl?.cap ?? R.cap }, uDistort: { value: R.distort },
       uRip: { value: Array.from({ length: RIP_N }, () => new THREE.Vector4()) },
     },
     vertexShader: VS, fragmentShader: FS,
@@ -122,6 +126,8 @@ export interface LakeWaterOpts {
    * Cao / Cực cao (userData.hq) — game bật / tắt theo mức đồ họa.
    */
   hqOnly?: boolean;
+  /** Độ phản chiếu thật riêng của bản đồ (mặc định LAKE.reflect): kênh hẹp tường cao (Đà Nẵng) lấy trời ngay trên đầu. */
+  refl?: { min?: number; max?: number; cap?: number };
 }
 
 /**
@@ -140,7 +146,7 @@ export function applyLakeWater(glb: THREE.Object3D, opts: LakeWaterOpts = {}): n
     if (mats.some((x) => names.includes(x.name))) found.push(m);
   });
   for (const src of found) {
-    mat ??= lakeWaterMaterial(opts.deep);
+    mat ??= lakeWaterMaterial(opts.deep, opts.refl);
     const water = mat;
     let m = src;
     if (opts.hqOnly) {
@@ -160,6 +166,12 @@ export function applyLakeWater(glb: THREE.Object3D, opts: LakeWaterOpts = {}): n
     count++;
   }
   return count;
+}
+
+/** Độ phản chiếu thật (0…1) khi mặt nước gần nhất cách camera `d` m: đủ trong maxDist − fade, nhạt dần tới 0 ở maxDist. */
+export function reflFade(d: number): number {
+  const R = LAKE.reflect;
+  return Math.max(0, Math.min(1, (R.maxDist - d) / R.fade));
 }
 
 /** Một người đang lội: vị trí và tốc độ ngang (m/s). */
@@ -241,7 +253,9 @@ export class WaterReflection {
     // Mặt nước có trong khung nhìn và đủ gần?
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_pv);
-    if (!this.boxes.some((b) => b.distanceToPoint(_camPos) < LAKE.reflect.maxDist && _frustum.intersectsBox(_box.copy(b).expandByScalar(0.5)))) return false;
+    let near = Infinity;
+    for (const b of this.boxes) if (_frustum.intersectsBox(_box.copy(b).expandByScalar(0.5))) near = Math.min(near, b.distanceToPoint(_camPos));
+    if (near >= LAKE.reflect.maxDist) return false;
 
     // Ảnh phản chiếu theo kích thước khung vẽ
     renderer.getDrawingBufferSize(_size);
@@ -299,7 +313,7 @@ export class WaterReflection {
     for (const m of this.meshes) m.visible = true;
 
     mat.uniforms.uRefl.value = this.rt.texture;
-    mat.uniforms.uReflOn.value = 1;
+    mat.uniforms.uReflOn.value = reflFade(near);
     return true;
   }
 
