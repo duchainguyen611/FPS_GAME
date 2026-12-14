@@ -3,6 +3,8 @@ import { lineOfSight, moveCharacter, type Vec3 } from '../src/world/collision';
 import { buildMapData } from '../src/world/mapData';
 import { hueHouses } from '../src/world/hue/build';
 import { monumentBoxes } from '../src/world/hue/monuments';
+import { NavGrid } from '../src/world/nav';
+import { glbTris } from '../scripts/lib/glbTris.mjs';
 
 // Huế bản thi đấu v4 (world/hue/layout.ts): nhà phố dựng bằng code, di tích lấy nguyên từ bản trước rồi đặt lại.
 const { boxes } = buildMapData('hue');
@@ -69,13 +71,57 @@ describe('Huế v4', () => {
     }
   });
 
-  it('Hiên cao: lên bậc phía bắc rồi đi tới tận đầu nam, sát Sân Điện (khu A)', () => {
-    // Từ Sân Hồ sen đi sang chân bậc (r26-29, z −27…−22,5, lên về phía nam), rồi chạy về nam trên sàn 2 m
-    const a = run({ x: 8, y: 0, z: -26.2 }, 5, 0, 1.2);
-    expect(a.pos.x).toBeGreaterThan(13);
+  it('Hiên cao: từ Sân Hồ sen đi thẳng lên bậc về đông, rồi chạy về nam tới tận đầu hiên sát Sân Điện (khu A)', () => {
+    // Arrange: bậc r26-29 (z −27…−21) lên về đông x 12…16,5, chiếu nghỉ 2 m ở x 16,5…18
+    const start = { x: 8, y: 0, z: -22.5 };   // tránh cột đèn gỗ ở (9,5; −24,5)
+    // Act: đi về đông lên hết bậc, rồi về nam trên sàn hiên
+    const a = run(start, 5, 0, 2.2);
     const r = run(a.pos, 0, 5, 8);
+    // Assert
+    expect(a.pos.y).toBeGreaterThan(1.9);
     expect(r.pos.y).toBeGreaterThan(1.9);
     expect(r.pos.z).toBeGreaterThan(9);
+  });
+
+  it('Hiên cao: bot tìm đường từ khắp Sân Hồ sen rồi bước theo đều lên được hiên, không kẹt ở sườn bậc', () => {
+    // Arrange: lưới đường đi của bot, các chỗ đứng trống trên Sân Hồ sen phía tây bậc
+    const nav = new NavGrid(boxes);
+    const goal = { x: 15, y: 2, z: -12 };
+    const free = (x: number, z: number) => !boxes.some((b) => b.minY < 1.7 && b.maxY > 0.05
+      && x > b.minX - R && x < b.maxX + R && z > b.minZ - R && z < b.maxZ + R);
+    const starts: Vec3[] = [];
+    for (let x = 4.5; x <= 11; x += 1.5) for (let z = -26.25; z <= -13; z += 1.5) if (free(x, z)) starts.push({ x, y: 0, z });
+    // Act: bước theo từng điểm của đường (vật lý thật: va chạm, bước bậc ≤ 0,45 m), tối đa 15 giây
+    const stuck: string[] = [];
+    for (const s of starts) {
+      const path = nav.findPath(s.x, s.z, goal.x, goal.z, s.y, goal.y)!;
+      const pos = { ...s };
+      let grounded = true, i = 0;
+      for (let t = 0; t < 15 / DT && i < path.length; t++) {
+        const dx = path[i].x - pos.x, dz = path[i].z - pos.z, d = Math.hypot(dx, dz);
+        if (d < 0.5) { i++; continue; }
+        grounded = moveCharacter(boxes, pos, { x: (dx / d) * 5, y: -G * DT * 6, z: (dz / d) * 5 }, DT, R, H, grounded);
+      }
+      if (!(pos.y > 1.9 && Math.hypot(pos.x - goal.x, pos.z - goal.z) < 1)) stuck.push(`${s.x},${s.z}`);
+    }
+    // Assert
+    expect(starts.length).toBeGreaterThan(20);
+    expect(stuck).toEqual([]);
+  });
+
+  it('Hiên cao: không còn cọc của cây cảnh cay-3 dựng giữa mặt bậc (hình không có va chạm, người đi xuyên)', () => {
+    // Arrange: mọi tam giác của cây cay-3 trong map_hue.glb, bỏ tam giác rỗng (ba đỉnh trùng nhau)
+    const tris = glbTris('public/assets/map/map_hue.glb').filter((t) => t.path.includes('cay-3'));
+    const solid = tris.filter((t) => Math.hypot(t.p[3] - t.p[0], t.p[4] - t.p[1], t.p[5] - t.p[2]) > 1e-4
+      || Math.hypot(t.p[6] - t.p[0], t.p[7] - t.p[1], t.p[8] - t.p[2]) > 1e-4);
+    // Act: phần gỗ (không tính lá, cánh hoa) nằm hẳn trong mặt bằng bậc (x 12…16,5, z −27…−21) và xuống tới tầm người;
+    // đầu cành trong tán (cao 6,5–7 m) vẫn giữ
+    const onStairs = solid.filter((t) => t.mat === 'h2_env'
+      && [0, 3, 6].every((i) => t.p[i] > 12.2 && t.p[i] < 16.5 && t.p[i + 2] > -27 && t.p[i + 2] < -21)
+      && [1, 4, 7].some((i) => t.p[i] < 4.5));
+    // Assert: cây vẫn còn, cọc thì không
+    expect(solid.length).toBeGreaterThan(1000);
+    expect(onStairs).toEqual([]);
   });
 
   it('Góc hào (Thủ) nhìn được mặt hào nhưng không thấy người đứng ở Đường hào, dọc Đường hào (Công)', () => {

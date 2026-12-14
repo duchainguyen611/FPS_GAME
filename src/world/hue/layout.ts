@@ -226,7 +226,11 @@ const siteA: Solid[] = [
 
 // ── Hiên cao: bậc lên ở đầu bắc (từ Sân Hồ sen), hiên +2 m chạy nam vào Sân Điện, mái hiên trên cột
 const veranda: Solid[] = [
-  SC(26, 29, 58, 61, 0, Y.terrace, 'wall', 'stone', { stairs: { axis: 'z', up: 1, steps: 5 }, floor: true }),
+  // Bậc quay mặt ra Sân Hồ sen (lên về đông), chiếu nghỉ 1,5 m ở cột 61 rồi rẽ nam vào hiên. Bản cũ lên về nam với
+  // đầu thấp sát tường nhà: phải lách ngang vào bậc đầu qua khe 1,2 m nên bot quệt sườn bậc 2 và kẹt (người dùng 2026-12-14)
+  // Gạch đỏ như sàn hiên bên cạnh (người dùng 2026-12-14)
+  SC(26, 29, 58, 60, 0, Y.terrace, 'wall', 'brick', { stairs: { axis: 'x', up: 1, steps: 5 }, floor: true }),
+  SC(26, 29, 61, 61, 0, Y.terrace, 'wall', 'brick', { floor: true }),
   SC(30, 51, 58, 61, 0, Y.terrace, 'wall', 'brick', { floor: true }),
   SC(48, 51, 62, 62, 0, Y.terrace, 'wall', 'brick', { floor: true }),
   // Lan can thấp mép tây (nhìn xuống Sân Hồ sen; nhảy xuống được, không leo lên được)
