@@ -54,6 +54,29 @@ export const DN_CAU_MAI_STAIR = {
   rail: { x0: 60, x1: 60.12, zLow: 33.65, zTop: 28.15, h: 0.9 },
 };
 
+/**
+ * Lan can đá dọc hông hở của ba đợt thang đá quanh khu A (người dùng 2026-12-14: chỗ đã có vách vô hình chặn thì phải
+ * thấy lan can). Mỗi cái đứng trên mép bậc x0…x1, ngay trong vách vô hình `lips` của `stairs` trong
+ * scripts/import-mesh-map.mjs; chạy từ zLow (chân, chừa lối vào hông như vách) tới zTop (đỉnh). Độ cao theo mặt dốc va
+ * chạm của đợt thang: chân zFoot ở y 4, đoạn đầu 0,8 m nâng 0,3 m, rồi thẳng lên (zTop, yTop).
+ */
+export const DN_A_RAILS = [
+  // đợt thang tây (sân Tháp Chăm, x 34…40): hông đông giáp phố
+  { x0: 39.85, x1: 40, zLow: -34.5, zTop: -42.25, zFoot: -34, yTop: 7.25 },
+  // đợt trái cạnh khu A (x 64…70, leo −z lên lối y 7): hông tây
+  { x0: 64, x1: 64.15, zLow: -34.5, zTop: -42.25, zFoot: -34, yTop: 7.25 },
+  // đợt phải (x 66…72, leo +z lên sàn gỗ y 8): hông tây
+  { x0: 66, x1: 66.15, zLow: -34.9, zTop: -28, zFoot: -36, yTop: 8.25 },
+];
+const RAIL_H = 0.9;
+
+/** Độ cao mặt dốc va chạm của một đợt thang khu A tại z (như C.stairs của importer: foot 0,8 m nâng 0,3 m). */
+function aRampY(r: (typeof DN_A_RAILS)[number], z: number): number {
+  const up = Math.sign(r.zTop - r.zFoot), u = (z - r.zFoot) * up, mid = 0.8, total = (r.zTop - r.zFoot) * up;
+  if (u <= mid) return 4 + 0.3 * Math.max(0, u) / mid;
+  return 4.3 + (r.yTop - 4.3) * Math.min(1, (u - mid) / (total - mid));
+}
+
 /** Mặt mũi bậc thang CẦU MÁI tại z (bậc 0,235 × 0,47 từ chân z 36, y 4). */
 const cauMaiLine = (z: number) => 4 + (36 - z) * 0.5;
 
@@ -206,6 +229,27 @@ export function buildDnStairs(wood: THREE.Material, stone: THREE.Material | null
     stones.push(uvBox(rx - 0.035, rx + 0.035, yb, cauMaiLine(z) + R.h, z - 0.035, z + 0.035, STONE_M));
   }
   stones.push(slopedRail(R.x0, R.x1, R.zLow, R.zTop, cauMaiLine(R.zLow) + R.h, cauMaiLine(R.zTop) + R.h, 0.1));
+
+  // ── Khu A: lan can đá dọc hông hở ba đợt thang (trụ, con tiện cắm xuống mặt bậc dưới mặt dốc 0,35 m)
+  for (const A of DN_A_RAILS) {
+    const ax = (A.x0 + A.x1) / 2, span = A.zTop - A.zLow, len = Math.abs(span);
+    const posts = Math.ceil(len / 1.4), bal = Math.round(len / 0.3);
+    for (let j = 0; j <= posts; j++) {
+      const z = A.zLow + span * (j / posts), y = aRampY(A, z);
+      stones.push(uvBox(ax - 0.09, ax + 0.09, y - 0.35, y + RAIL_H + 0.08, z - 0.09, z + 0.09, STONE_M));
+    }
+    for (let j = 1; j < bal; j++) {
+      const z = A.zLow + span * (j / bal), y = aRampY(A, z);
+      stones.push(uvBox(ax - 0.035, ax + 0.035, y - 0.35, y + RAIL_H, z - 0.035, z + 0.035, STONE_M));
+    }
+    // tay vịn nghiêng: chia theo hai đoạn dốc (đoạn chân 0,8 m dốc khác)
+    const zMid = A.zFoot + Math.sign(A.zTop - A.zFoot) * 0.8;
+    const zs = (zMid - A.zLow) * Math.sign(span) > 0 ? [A.zLow, zMid, A.zTop] : [A.zLow, A.zTop];
+    for (let j = 0; j + 1 < zs.length; j++) {
+      const za = zs[j], zb = zs[j + 1];
+      stones.push(slopedRail(A.x0, A.x1, za, zb, aRampY(A, za) + RAIL_H, aRampY(A, zb) + RAIL_H, 0.1));
+    }
+  }
 
   const woodMesh = new THREE.Mesh(mergeGeometries(woods)!, wood);
   woodMesh.name = 'dn_stairs_wood';

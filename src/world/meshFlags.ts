@@ -4,12 +4,19 @@ import * as THREE from 'three';
 export const FLAG = {
   tilt: 0,           // độ: cột nghiêng về phía cờ bay (0 = cột thẳng đứng)
   aspect: 1.5,       // dài : rộng của lá cờ đỏ sao vàng
-  wave: 0.22,        // biên độ gợn (lồi lõm) ở mép ngoài, theo chiều rộng lá cờ = 1
+  // 0,22 + flutter 0,13 vẫn bị người dùng thấy "không bay theo gió" (2026-12-14) → gợn sâu hơn,
+  // và gió thổi từng cơn (gust)
+  wave: 0.3,         // biên độ gợn (lồi lõm) ở mép ngoài, theo chiều rộng lá cờ = 1
   waves: 4.5,        // số pha sóng dọc lá cờ
   // mép ngoài phấp phới lên xuống (đổi dáng viền khi nhìn thẳng). 0,05 (4 cm ở lá cờ 0,8 m) nhìn chính diện như cờ
   // đứng im (người dùng 2026-12-13) → 0,13
-  flutter: 0.13,
-  speed: 5,          // tốc độ gợn
+  flutter: 0.2,
+  speed: 4,          // tốc độ gợn (người dùng 2026-12-14: 7 nhanh quá, 5 vẫn muốn chậm hơn)
+  gust: 0.35,        // gió từng cơn: biên độ gợn dao động ±35 %
+  gustRate: 0.8,     // nhịp cơn gió (rad/s)
+  // nếp gấp sáng / tối chạy theo sóng trên mặt vải: sóng dời đỉnh theo pháp tuyến nên nhìn chính diện chỉ viền động,
+  // mặt cờ (tự sáng đều) trông đứng im (người dùng 2026-12-14: "nó bay cái viền còn lá cờ đứng im")
+  fold: 0.4,
   droop: 0.06,       // mép ngoài rủ xuống chút
 };
 
@@ -163,7 +170,7 @@ const WAVE_VARS = `
   float fH = length(aDown), fW = length(aFly);
   vec3 fFlyU = aFly / fW, fDownU = aDown / fH, fN = normalize(cross(fDownU, fFlyU));
   float fPh = fFx * ${fx(F.waves)} - uFlagTime * ${fx(F.speed)} + fFy * 1.5 + aSeed;
-  float fA = ${fx(F.wave)} * ${fx(F.aspect)};`;
+  float fA = ${fx(F.wave)} * ${fx(F.aspect)} * (1.0 + ${fx(F.gust)} * sin(uFlagTime * ${fx(F.gustRate)} + aSeed * 2.3));`;
 const WAVE_MOVE_BODY = `
   transformed += fN * sin(fPh) * fA * fFx * fH;
   transformed -= fDownU * (sin(fPh * 0.7 + 1.3) * ${fx(F.flutter)} * fFx - fFx * fFx * ${fx(F.droop)}) * fH;
@@ -181,13 +188,20 @@ function addWave(m: THREE.Material, lit: boolean) {
     sh.uniforms.uFlagTime = time;
     let vs = ATTRS + sh.vertexShader;
     if (lit) {
-      vs = vs.replace('#include <beginnormal_vertex>', WAVE_VARS + `
+      vs = 'varying float vFlagFold;\n' + vs.replace('#include <beginnormal_vertex>', WAVE_VARS + `
+        vFlagFold = cos(fPh) * min(1.0, fFx * 2.5);
         vec3 objectNormal;` + WAVE_NORMAL + `
         #ifdef USE_TANGENT
           vec3 objectTangent = vec3(tangent.xyz);
         #endif`).replace('#include <begin_vertex>', WAVE_MOVE);
     } else vs = vs.replace('#include <begin_vertex>', WAVE_VARS + WAVE_MOVE);
     sh.vertexShader = vs;
+    if (lit) {
+      const shade = `(1.0 + ${fx(F.fold)} * vFlagFold)`;
+      sh.fragmentShader = 'varying float vFlagFold;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= ${shade};`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance *= ${shade};`);
+    }
   };
   // mỗi kiểu shader một bản biên dịch riêng (không dùng chung bản của vật liệu cùng loại không có sóng)
   m.customProgramCacheKey = () => `flag-wave-${lit}`;

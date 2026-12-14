@@ -81,6 +81,7 @@ export class SunShadows {
     for (const l of this.csm.lights) {
       l.color.copy(this.sun.color);
       l.shadow.normalBias = 0.02;
+      l.shadow.camera.layers.enable(1);   // SELF_LAYER (game.ts): bóng của chính mình
     }
     this.track(this.scene);
   }

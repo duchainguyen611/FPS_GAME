@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { groundAt } from '../src/ai/teamBrain';
 import { prepareMap } from '../src/world/mapAuto';
@@ -159,6 +160,24 @@ describe('bản đồ Đà Nẵng', () => {
       expect(there.y, 'vẫn trên mặt cầu').toBeGreaterThan(7.9);
       const back = walk8(x, 11, -5, 5);
       expect(back.z, `quay về ban công ở x = ${x}`).toBeLessThan(-12);
+    }
+  });
+  it('jumping while running up a site A stair keeps the player on the stair instead of snapping back to its foot', () => {
+    // Trước: trên không, mặt dốc phía trước bị coi là tường → đẩy ra mép hộp dốc = chân thang (lùi 5–7 m trong một khung)
+    const dt = 1 / 60, run = 5;
+    const starts = [[37, -40.5], [38.5, -41], [65, -41], [66, -40.5], [67, -31]];
+    for (const [x, z] of starts) {
+      const dir = z < -36 ? -1 : 1;   // thang tây / trái lên về phía z giảm, thang phải lên về phía z tăng
+      const pos = new Vector3(x, 12, z), vel = new Vector3();
+      let g = false;
+      for (let i = 0; i < 120 && !g; i++) { vel.y -= 20 * dt; g = moveCharacter(map.boxes, pos, vel, dt, RADIUS, STAND_H, g); }
+      vel.y = 7; g = false;
+      for (let i = 0; i < 30; i++) {
+        const px = pos.x, pz = pos.z;
+        vel.z = dir * run; vel.y -= 20 * dt;
+        g = moveCharacter(map.boxes, pos, vel, dt, RADIUS, STAND_H, g);
+        expect(Math.hypot(pos.x - px, pos.z - pz), `(${x}, ${z}) khung ${i}`).toBeLessThan(0.3);
+      }
     }
   });
 });

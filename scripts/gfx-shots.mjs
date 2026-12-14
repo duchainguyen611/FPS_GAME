@@ -71,6 +71,13 @@ try {
         { name: 'xuatphat_thu', at: P(m.spawns.defend[0]), look: P(m.siteCenters[m.sites[m.sites.length - 1]]) },
       ];
       for (const s of m.sites) out.push({ name: 'khu_' + s, at: P(m.siteCenters[s]), look: P(m.spawns.attack[0]) });
+      // Bóng của chính mình (mô hình ở lớp chỉ camera đổ bóng thấy, game.ts SELF_LAYER): đứng chỗ xuất phát nhìn xuống đất
+      // trước mặt / sau lưng / hai bên — mặt trời ở hướng nào thì một trong các ảnh có bóng
+      {
+        const s0 = P(m.spawns.attack[0]);
+        for (const [k, dx, dz] of [['bac', 0, -1], ['nam', 0, 1], ['dong', 1, 0], ['tay', -1, 0]])
+          out.push({ name: 'bong_minh_' + k, at: s0, look: { x: s0.x + dx * 2, y: s0.y - 3.5, z: s0.z + dz * 2 }, back: 0 });
+      }
       // Huế v4 (world/hue/layout.ts): back 0 = đứng đúng chỗ (trong hầm / trên hiên không lùi được)
       if (m.id === 'hue') out.push(
         { name: 'hue_ho_sen', at: { x: -9, y: 0, z: -6 }, look: { x: -9, y: 0.5, z: -20 }, back: 0 },
@@ -112,6 +119,10 @@ try {
         { name: 'dn_thung_kenh', at: { x: -32, y: 3.2, z: 3.6 }, look: { x: -32, y: 1.9, z: 0.5 }, back: 0, fly: true },
         { name: 'dn_thung_benca', at: { x: -20, y: 3.2, z: 73.4 }, look: { x: -20, y: 1.9, z: 70.3 }, back: 0, fly: true },
         { name: 'dn_thang_tay_A', at: { x: 45, y: 4, z: -29 }, look: { x: 37, y: 5.5, z: -39 }, back: 0 },
+        // lan can đá dọc hông ba đợt thang khu A (world/dnStairs.ts DN_A_RAILS): từ phố, và từ đỉnh thang tây nhìn xuống
+        { name: 'dn_lancan_tay', at: { x: 44.5, y: 4, z: -33 }, look: { x: 39, y: 5.5, z: -39 }, back: 0 },
+        { name: 'dn_lancan_tay_tren', at: { x: 38.5, y: 7, z: -43.5 }, look: { x: 41.5, y: 4, z: -34 }, back: 0 },
+        { name: 'dn_lancan_A', at: { x: 59, y: 4, z: -32 }, look: { x: 65, y: 6, z: -36 }, back: 0 },
       );
       // Map có cờ tách từ mô hình (Đà Nẵng): đứng dưới đường nhìn lên vài lá cờ (cột chéo mặt tiền, ghe, cột cao)
       if (m.flags?.length) {

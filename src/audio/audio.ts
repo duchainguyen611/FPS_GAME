@@ -11,6 +11,13 @@ export class Audio3D {
   private noise!: AudioBuffer;
   private panners: PannerNode[] = [];
   private pannerIdx = 0;
+  /**
+   * Bộ định vị riêng cho tiếng dài (lựu nổ, lựu chớp, khói, ~1–1,6 s): dùng chung vòng 24 bộ với tiếng súng / bước chân thì
+   * lúc đấu súng chỉ ~0,2 s sau bộ của tiếng nổ đã bị tiếng khác lấy — dời đi chỗ khác, tầm nghe đặt lại 2–6 m — nên
+   * lựu nổ ở xa gần như im (người dùng 2026-12-14: "bom lựu ném xa sao không có tiếng").
+   */
+  private longPanners: PannerNode[] = [];
+  private longIdx = 0;
   volume = 0.7;
 
   ensure() {
@@ -23,13 +30,13 @@ export class Audio3D {
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 30; i++) {
       const p = this.ctx.createPanner();
       p.panningModel = 'HRTF';
       p.distanceModel = 'inverse';
       p.rolloffFactor = 1.1;
       p.connect(this.master);
-      this.panners.push(p);
+      (i < 6 ? this.longPanners : this.panners).push(p);
     }
   }
 
@@ -60,9 +67,9 @@ export class Audio3D {
    * Bộ định vị 3D dùng lại theo vòng: tạo PannerNode HRTF mới cho mỗi tiếng súng
    * rất tốn (có lúc > 20 ms) và làm game giật, nên tạo sẵn một lần.
    */
-  private out(pos: Vector3 | null, refDist: number): AudioNode {
+  private out(pos: Vector3 | null, refDist: number, long = false): AudioNode {
     if (!pos) return this.master;
-    const p = this.panners[this.pannerIdx++ % this.panners.length];
+    const p = long ? this.longPanners[this.longIdx++ % this.longPanners.length] : this.panners[this.pannerIdx++ % this.panners.length];
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     p.refDistance = refDist;
@@ -238,7 +245,7 @@ export class Audio3D {
   explosion(pos: Vector3 | null, big: boolean) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const d = this.out(pos, big ? 25 : 10);
+    const d = this.out(pos, big ? 25 : 14, true);
     this.noiseBurst(d, t, big ? 1.6 : 0.8, big ? 300 : 500, 0.5, big ? 2 : 1.4, 'lowpass');
     this.tone(d, t, big ? 1.2 : 0.5, big ? 80 : 110, 25, big ? 1.6 : 1.1);
     this.noiseBurst(d, t, 0.15, 3000, 0.6, 0.6, 'highpass');
@@ -247,7 +254,7 @@ export class Audio3D {
   flashbang(pos: Vector3 | null) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const d = this.out(pos, 8);
+    const d = this.out(pos, 10, true);
     this.noiseBurst(d, t, 0.4, 2500, 0.5, 1.2);
     this.tone(d, t, 0.25, 300, 60, 0.8);
   }
@@ -260,7 +267,7 @@ export class Audio3D {
 
   smoke(pos: Vector3) {
     if (!this.ctx) return;
-    this.noiseBurst(this.out(pos, 4), this.ctx.currentTime, 1.6, 1800, 0.4, 0.5, 'highpass');
+    this.noiseBurst(this.out(pos, 4, true), this.ctx.currentTime, 1.6, 1800, 0.4, 0.5, 'highpass');
   }
 
   /**

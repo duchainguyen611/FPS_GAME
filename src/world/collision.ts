@@ -474,7 +474,10 @@ export function moveCharacter(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r
   boxes = solidOf(boxes);
   const eps = 1e-4, m = r + Q_PAD;
   const stepUp = (b: AABB) => {
-    if (!wasGrounded) return false;
+    // Trên không: chỉ mặt dốc đi được mới bước lên. Không thì mặt dốc nhô lên trước chân khi nhảy lúc chạy lên cầu thang
+    // bị coi là tường → đẩy ra mép hộp dốc, tức chân thang: lùi 5–7 m trong một khung (người dùng 2026-12-14, khu A
+    // Đà Nẵng: "nhảy về chỗ cũ").
+    if (!wasGrounded && !(b.ramp && rampSlope(b) <= MAX_SLOPE)) return false;
     // Dốc quá đứng (> 45°) coi như tường: chỉ bước lên được nếu cả khối thấp hơn một bậc
     let top = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, pos.x, pos.z, r) : b.maxY;
     if (top - pos.y > STEP_HEIGHT) return false;

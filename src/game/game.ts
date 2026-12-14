@@ -166,6 +166,18 @@ interface MapScene {
 const TEAMKILL_PENALTY = 300;
 const _w = new THREE.Vector3();
 
+/** Lớp three.js chỉ camera đổ bóng thấy: mô hình của chính mình khi nhìn góc thứ nhất (có bóng, không che màn hình). */
+export const SELF_LAYER = 1;
+/**
+ * Đặt cả mô hình nhân vật vào một lớp. Lớp 0: chỉ đổi khi khác (đỡ duyệt cây mỗi khung); lớp riêng của mình: duyệt lại
+ * mỗi lần — súng, kìm gỡ bom, bộ quần áo mô hình dựng thêm về sau phải vào lớp này, không thì hiện lơ lửng trước mặt.
+ */
+function setModelLayer(root: THREE.Object3D, layer: number) {
+  if (layer === 0 && root.userData.layer === 0) return;
+  root.userData.layer = layer;
+  root.traverse((o) => o.layers.set(layer));
+}
+
 export class Game implements BotWorld {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -331,6 +343,7 @@ export class Game implements BotWorld {
     this.sun.shadow.camera.top = 75; this.sun.shadow.camera.bottom = -75;
     this.sun.shadow.camera.far = 200;
     this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.camera.layers.enable(SELF_LAYER);   // bóng của chính mình (mô hình chỉ ở lớp này)
     this.sun.shadow.normalBias = 0.04; // chống sọc bóng nhấp nháy trên tường nhà
     this.scene.add(this.sun);
     installAtmosphere(this.sun.position);
@@ -1432,7 +1445,7 @@ ${this.gpuName()}`;
    * Mặt nước: vòng gợn quanh người đang lội, rồi vẽ ảnh phản chiếu (Cao / Cực cao, chỉ khi mặt nước trong tầm nhìn).
    * Nhân vật đang nhìn góc thứ nhất bình thường ẩn; trong ảnh phản chiếu thì hiện → đứng bờ / lội nước thấy bóng mình.
    */
-  private renderWater(alpha: number, dt: number) {
+  private renderWater(_alpha: number, _dt: number) {
     if (!this.water.present) return;
     const cam = this.camera.position, waders: Wader[] = [];
     for (const c of this.chars) {
@@ -1444,8 +1457,8 @@ ${this.gpuName()}`;
     const self = this.selfModel;
     this.water.enabled = (this.settings.quality === 'high' || this.settings.quality === 'ultra') && this.postfx.perf < 2;
     this.water.render(this.renderer, this.scene, this.camera,
-      self ? () => { self.m.root.visible = true; self.m.update(self.c, alpha, dt, this.time); } : undefined,
-      self ? () => { self.m.root.visible = false; } : undefined);
+      self ? () => { setModelLayer(self.m.root, 0); } : undefined,
+      self ? () => { setModelLayer(self.m.root, SELF_LAYER); } : undefined);
   }
 
   /**
@@ -3125,7 +3138,16 @@ ${this.gpuName()}`;
       this.selfModel = null;
       for (const c of this.chars) {
         const m = this.models.get(c.id)!;
-        if (c === view && c.alive) { m.root.visible = false; this.selfModel = { c, m }; continue; }
+        // Mình (góc thứ nhất): mô hình chỉ nằm ở lớp SELF_LAYER — camera chính / AO không thấy, camera đổ bóng thấy →
+        // có bóng của mình trên đất (người dùng 2026-12-14)
+        const self = c === view && c.alive;
+        setModelLayer(m.root, self ? SELF_LAYER : 0);
+        if (self) {
+          this.selfModel = { c, m };
+          if ('setOutline' in m) m.setOutline(false);
+          m.update(c, alpha, dt, this.time);
+          continue;
+        }
         if (c.isPlayer && c.alive) { m.root.visible = false; continue; }
         if ('setOutline' in m) m.setOutline(c === aimed);
         m.update(c, alpha, dt, this.time);
