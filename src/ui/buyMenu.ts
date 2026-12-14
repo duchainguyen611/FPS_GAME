@@ -203,20 +203,23 @@ export class BuyMenu {
       el.classList.toggle('dead', !c.alive);
       el.classList.toggle('asking', !!c.req);
       const armor = c.armor > 0 ? GEAR_SVG[c.helmet ? 'vestHelmet' : 'vest'] : '<span class="bm-noarmor">—</span>';
-      const req = c.req ? `<div class="bm-req">
-          <span class="bm-req-t">${c.me ? 'Bạn đang nhờ mua' : 'Nhờ mua giúp'}</span>
-          <span class="bm-req-g">${icon(c.req.id)}</span>
-          <span class="bm-req-n">${WEAPONS[c.req.id].name} <b>$${c.req.cost}</b></span>
-          ${gift ? `<button class="bm-gift${myMoney >= c.req.cost ? '' : ' no'}" data-tid="${c.id}" data-gid="${c.req.id}">Mua giúp</button>` : ''}
-        </div>` : '';
+      // Kiểu Valorant: lời nhờ mua nằm gọn trong thẻ (thay dòng lựu đạn), thẻ không cao thêm → bảng đội không tràn
+      const line = c.req
+        ? `<div class="bm-req" title="${c.me ? 'Bạn đang nhờ mua' : 'Nhờ mua giúp'}: ${WEAPONS[c.req.id].name} $${c.req.cost}">
+            <span class="bm-req-t">${c.me ? 'Đang nhờ' : 'Nhờ'}</span>
+            <span class="bm-req-g">${icon(c.req.id)}</span>
+            <b class="bm-req-p">$${c.req.cost}</b>
+            ${gift ? `<button class="bm-gift${myMoney >= c.req.cost ? '' : ' no'}" data-tid="${c.id}" data-gid="${c.req.id}">Mua</button>` : ''}
+          </div>`
+        : `<div class="bm-nades">${c.nades.map((n) => `<span title="${WEAPONS[n].name}">${GEAR_SVG[n] ?? icon(n)}</span>`).join('')}</div>`;
       el.innerHTML = `
         <div class="bm-face">${c.portrait ? `<img src="${c.portrait}" alt="">` : ''}</div>
         <div class="bm-who">
           <div class="bm-cn">${c.name}${c.alive ? '' : ' <small>(đã chết)</small>'}</div>
           <div class="bm-kit"><span class="bm-arm">${armor}</span><span class="bm-sec">${icon(c.secondary)}</span><span class="bm-pri">${icon(c.primary)}</span></div>
-          <div class="bm-nades">${c.nades.map((n) => `<span title="${WEAPONS[n].name}">${GEAR_SVG[n] ?? icon(n)}</span>`).join('')}</div>
+          ${line}
         </div>
-        <div class="bm-cm">$${c.money}</div>${req}`;
+        <div class="bm-cm">$${c.money}</div>`;
     }
     if (this.target !== null && !cards.some((c) => c.id === this.target && c.alive && !c.me)) this.setTarget(null);
     else if (this.target !== null) this.teamEl.querySelector(`.bm-card[data-tid="${this.target}"]`)?.classList.add('target');

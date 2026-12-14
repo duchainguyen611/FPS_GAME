@@ -1019,7 +1019,6 @@ export class Game implements BotWorld {
       this.brains[team].newRound(side, teamBots, this.leaderOf(team));
       // Bot mua đồ theo tiền của cả đội
       this.brains[team].buyRound(teamBots, m, (c, id, payer) => this.buy(c, id, false, payer ?? c));
-      this.botGunRequests(team);
     }
     this.roundPlanter = this.roundDefuser = 0;
     this.presentRoundStart();
@@ -1875,6 +1874,7 @@ ${this.gpuName()}`;
     const able = this.chars.some((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost);
     if (!able) return fail(`Không ai trong team đủ tiền mua cho bạn <small>${this.itemName(id)} $${pre.cost}</small>`);
     p.buyReq = { id: id as WeaponId, at: this.time };
+    this.askRadio(p, id as WeaponId);
     this.ui(p, 'cash');
     this.ui(p, 'buyNote', `Đã nhờ đồng đội mua ${this.itemName(id)} $${pre.cost} <small>chuột phải lần nữa để huỷ</small>`, 1);
   }
@@ -1915,20 +1915,11 @@ ${this.gpuName()}`;
     }
   }
 
-  /** Sau khi bot mua đồ đầu vòng: bot chưa có súng tốt nhờ người chơi cùng đội (đủ tiền) mua súng trường. */
-  private botGunRequests(team: Team) {
-    const m = this.match;
-    if (m.pistolRound) return;
-    const humans = this.chars.filter((c) => c.team === team && (c.human || c.isPlayer));
-    if (!humans.length) return;
-    const want: WeaponId = m.sideOf[team] === 'attack' ? 'ak47' : 'm4a1s';
-    if (Math.max(...humans.map((h) => h.money)) < WEAPONS[want].price) return;
-    const askers = this.chars.filter((c) => c.team === team && !c.human && !c.isPlayer && c.alive && (c.slots.primary?.def.price ?? 0) < ECON.askBelow);
-    for (const c of askers) c.buyReq = { id: want, at: this.time };
-    const first = askers[0];
-    if (first) setTimeout(() => {
-      if (this.running && first.buyReq) this.teamRadio(first, 'Can I get a drop?', null, true, `Ai dư tiền mua giúp tôi khẩu ${WEAPONS[want].name} với!`, false);
-    }, 2200);
+  /** Bộ đàm khi nhờ mua súng (kiểu Valorant): giọng tiếng Anh, chữ tiếng Việt "Tôi muốn mua khẩu … này". Cả đội nghe / thấy.
+   * Chỉ người chơi nhờ mua (dành cho chơi online); bot không tự nhờ mua (người dùng 2026-12-14). */
+  private askRadio(c: Character, id: WeaponId) {
+    const noun = ({ rifle: 'rifle', smg: 'SMG', shotgun: 'shotgun', sniper: 'sniper', pistol: 'pistol' } as Record<string, string>)[WEAPONS[id].kind] ?? 'gun';
+    this.teamRadio(c, `I'd like this ${noun}. Can someone buy it for me?`, null, true, `Tôi muốn mua khẩu ${this.itemName(id)} này!`, false);
   }
 
   /**

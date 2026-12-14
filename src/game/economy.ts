@@ -6,8 +6,6 @@ export const ECON = {
   start: 800,
   /** Giây chờ trước khi bot tự mua giúp người chơi đã nhờ (để đồng đội là người có lúc bấm trước). */
   giftDelay: 1.5,
-  /** Bot chỉ nhờ người chơi mua khi súng chính của bot rẻ hơn mức này. */
-  askBelow: 2000,
   max: 16000,           // trần tiền mỗi người (thắng liên tiếp cũng không vượt)
   winElimination: 3250,  // hạ hết địch hoặc hết giờ
   winObjective: 3500,    // bom nổ hoặc gỡ bom

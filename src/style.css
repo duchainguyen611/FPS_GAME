@@ -208,7 +208,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .portrait.bomb::after { position: absolute; top: 1px; right: 1px; width: 18px; height: 13px; }
 .bomb-ico { display: inline-block; width: 17px; height: 12px; vertical-align: -1px; margin-left: 4px; }
 
-#buymenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1600px, 98vw); height: min(840px, 95vh); display: flex; flex-direction: column; overflow: hidden; background: rgba(14,15,18,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 10px 14px 10px; z-index: 5; pointer-events: auto; cursor: default; text-shadow: none; backdrop-filter: blur(3px); }
+#buymenu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1360px, 98vw); height: min(690px, 95vh); display: flex; flex-direction: column; overflow: hidden; background: rgba(14,15,18,0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 10px 14px 10px; z-index: 5; pointer-events: auto; cursor: default; text-shadow: none; backdrop-filter: blur(3px); }
 #bm-note { position: absolute; left: calc(50% - 25px); bottom: 100px; transform: translateX(-50%); padding: 7px 16px; border-radius: 4px; background: rgba(120,28,20,0.94); border: 1px solid rgba(255,120,90,0.55); color: #ffe2d6; font-size: 14px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 2; }
 #bm-note.show { opacity: 1; }
 #bm-note.ok { background: rgba(20,80,70,0.94); border-color: rgba(79,216,196,0.6); color: #dffff8; }
@@ -424,31 +424,32 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 .on-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ffb37a; }
 
 /* Menu mua: bảng đội bên trái (tiền, giáp, súng của từng người; nhờ mua / mua giúp) */
-#bm-team { width: 262px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
-.bm-card { position: relative; display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; gap: 2px 10px; padding: 7px 9px; background: linear-gradient(90deg, rgba(40,43,52,0.95), rgba(26,28,34,0.92)); border: 1px solid #353844; border-left: 3px solid #4a5060; border-radius: 3px; cursor: pointer; }
+#bm-team { width: 262px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.bm-card { position: relative; flex-shrink: 0; display: grid; grid-template-columns: 52px 1fr; gap: 0 10px; height: 86px; box-sizing: border-box; padding: 7px 9px; background: linear-gradient(90deg, rgba(40,43,52,0.95), rgba(26,28,34,0.92)); border: 1px solid #353844; border-left: 3px solid #4a5060; border-radius: 3px; cursor: pointer; }
 .bm-card.me { cursor: default; border-left-color: #ffb347; background: linear-gradient(90deg, rgba(60,48,30,0.95), rgba(30,28,26,0.92)); margin-bottom: 8px; }
 .bm-card.me::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 1px; background: rgba(255,255,255,0.1); }
 .bm-card.hover, .bm-card:not(.me):hover { border-color: #8a90a0; }
 .bm-card.target { border-color: #4fd8c4; border-left-color: #4fd8c4; box-shadow: 0 0 0 1px rgba(79,216,196,0.5), inset 0 0 18px rgba(79,216,196,0.12); }
 .bm-card.dead { opacity: 0.45; cursor: default; }
 .bm-card.asking:not(.me) { border-left-color: #ffd24a; }
-.bm-face { grid-row: 1 / span 2; width: 52px; height: 60px; border-radius: 3px; overflow: hidden; background: #15161a; }
+.bm-face { width: 52px; height: 70px; border-radius: 3px; overflow: hidden; background: #15161a; }
 .bm-face img { width: 100%; height: 100%; object-fit: cover; }
 .bm-who { min-width: 0; }
 .bm-cn { font-size: 14px; font-weight: 700; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 64px; }
 .bm-cn small { color: #ff8a7a; font-weight: 400; }
-.bm-kit { display: flex; align-items: center; gap: 8px; height: 26px; margin-top: 4px; }
+.bm-kit { display: flex; align-items: center; gap: 8px; height: 24px; margin-top: 3px; }
 .bm-kit img { height: 22px; max-width: 100%; filter: brightness(1.15); }
 .bm-kit i { font-size: 10px; color: #999; font-style: normal; }
 .bm-arm { width: 26px; height: 20px; display: flex; align-items: center; } .bm-arm svg { height: 100%; }
 .bm-noarmor { color: #666; }
 .bm-sec { width: 40px; display: flex; } .bm-pri { flex: 1; min-width: 0; display: flex; }
 .bm-cm { position: absolute; right: 9px; top: 7px; font-size: 15px; font-weight: 800; color: #7dff8a; }
-.bm-req { grid-column: 1 / span 2; display: grid; grid-template-columns: 64px 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 0 8px; margin-top: 5px; padding: 5px 6px; background: rgba(255,210,74,0.08); border: 1px dashed rgba(255,210,74,0.5); border-radius: 3px; }
-.bm-req-t { grid-column: 1 / span 3; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #ffd24a; }
-.bm-req-g img { height: 22px; max-width: 64px; }
-.bm-req-n { font-size: 12px; color: #ddd; white-space: nowrap; } .bm-req-n b { color: #9fd8a5; }
-.bm-gift { padding: 4px 10px; font-size: 12px; font-weight: 700; font-family: inherit; color: #062a25; background: #4fd8c4; border: 0; border-radius: 3px; cursor: pointer; }
+.bm-req { display: flex; align-items: center; gap: 5px; height: 26px; margin-top: 3px; padding: 0 3px 0 6px; background: rgba(255,210,74,0.1); border: 1px dashed rgba(255,210,74,0.55); border-radius: 3px; }
+.bm-req-t { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #ffd24a; white-space: nowrap; }
+.bm-req-g { flex: 1; min-width: 0; display: flex; align-items: center; }
+.bm-req-g img { height: 22px; max-width: 100%; object-fit: contain; }
+.bm-req-p { font-size: 12px; color: #9fd8a5; white-space: nowrap; }
+.bm-gift { padding: 2px 9px; line-height: 18px; font-size: 12px; font-weight: 700; font-family: inherit; color: #062a25; background: #4fd8c4; border: 0; border-radius: 3px; cursor: pointer; }
 .bm-gift.hover, .bm-gift:hover { filter: brightness(1.2); }
 .bm-gift.no { background: #444; color: #999; }
 /* Nhóm phụ trong một cột (Súng săn, Bắn tỉa) */

@@ -37,10 +37,30 @@ try {
     return mates.map((c) => c.id);
   });
   await page.waitForTimeout(2000);
+  // Cả 4 đồng đội cùng nhờ mua: thẻ giữ chiều cao cố định, bảng đội không tràn
+  await page.evaluate(() => {
+    const g = window.__game;
+    const mates = g.chars.filter((c) => c.team === g.player.team && c !== g.player);
+    ['awp', 'galil', 'ak47'].forEach((id, i) => { mates[i + 1].buyReq = { id, at: g.time }; });
+  });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${dir}/0-all-ask.png` });
+  const fit = await page.evaluate(() => {
+    const t = document.getElementById('bm-team');
+    const last = [...t.querySelectorAll('.bm-card')].pop().getBoundingClientRect();
+    const h = [...t.querySelectorAll('.bm-card')].map((c) => Math.round(c.getBoundingClientRect().height));
+    return { over: t.scrollHeight > t.clientHeight + 1, lastBottom: Math.round(last.bottom), teamBottom: Math.round(t.getBoundingClientRect().bottom), h, gifts: t.querySelectorAll('.bm-gift').length };
+  });
+  check(!fit.over && fit.lastBottom <= fit.teamBottom && new Set(fit.h).size === 1 && fit.gifts === 4, `4 người nhờ mua, bảng đội không tràn: ${JSON.stringify(fit)}`);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.chars.filter((c) => c.team === g.player.team && c !== g.player).slice(1).forEach((c) => { c.buyReq = null; });
+  });
+  await page.waitForTimeout(600);
   await page.screenshot({ path: `${dir}/1-team.png` });
   check(await page.$$eval('#bm-team .bm-card', (e) => e.length) === 5, 'bảng đội có 5 thẻ');
   const nades = await page.$$eval('#bm-team .bm-card', (els) => els.map((e) => e.querySelectorAll('.bm-nades img').length));
-  check(nades[0] === 3 && nades[2] === 3 && nades.reduce((a, b) => a + b) === 6, `icon lựu trên thẻ: ${nades}`);
+  check(nades[0] === 3 && nades[2] === 3 && nades[1] === 0, `icon lựu trên thẻ: ${nades}`);
   check(await page.$$eval('#bm-team .bm-bomb', (e) => e.length) === 0, 'không còn hình bom trên thẻ');
 
   // (a) Mua giúp theo yêu cầu
@@ -64,6 +84,8 @@ try {
   await page.waitForTimeout(400);
   const pending = await page.evaluate(() => window.__game.player.buyReq?.id ?? null);
   check(pending === 'ak47', 'yêu cầu của mình hiện trên thẻ');
+  const said = await page.$$eval('#radio .rd.me', (e) => e.map((x) => x.textContent));
+  check(said.some((t) => t.includes('Tôi muốn mua khẩu')), `radio khi nhờ mua: ${JSON.stringify(said)}`);
   await page.screenshot({ path: `${dir}/3-request.png` });
   await page.waitForTimeout(2500);
   const c = await page.evaluate(() => { const g = window.__game; return { gun: g.player.slots.primary?.def.id, req: g.player.buyReq }; });
