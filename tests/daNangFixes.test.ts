@@ -53,6 +53,15 @@ describe('Đà Nẵng: vật không đâm vào nhau', () => {
     }
   });
 
+  it('draws every thúng chai double-sided so the canal water does not show through its hull', () => {
+    // Đáy nón tre + thành thúng chỉ có mặt quay ra ngoài: nhìn vào lòng thúng thấy nước bên dưới (người dùng 2026-12-14)
+    for (const [x0, x1, z0, z1] of THUNG) {
+      const boat = tris.filter((t) => !/water|sea/.test(t.mat) && inBox(t, [x0, x1, 1, 3, z0, z1]));
+      expect(boat.length, `thúng ở ${x0},${z0}`).toBeGreaterThan(0);
+      expect(boat.filter((t) => !t.ds).length, `thúng ở ${x0},${z0}`).toBe(0);
+    }
+  });
+
   it('leaves no shop sign with a ledge or balcony slab across it, and no sign buried behind one', () => {
     const { fixes, deep } = signShifts(tris, grid);
     expect(fixes.map((f) => f.c.map((v) => v.toFixed(1)).join(','))).toEqual([]);

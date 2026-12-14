@@ -129,6 +129,10 @@ const MAPS = {
       { lo: [-46.1, 8.35, -14.05], hi: [-45.85, 10.45, -13.7], mats: ['signs', 'metal_grey'], d: [-3.05, 0, 0] }],
     // Vỏ ghe (thành xanh / đỏ / vàng) dựng ngược mặt: nhìn từ ngoài bị cắt, lộ nước kênh qua thân thuyền (người dùng 2026-12-13)
     doubleSided: /^boat_/,
+    // Thúng chai: đáy nón tre + thành chỉ có mặt quay ra ngoài → nhìn vào lòng thúng thấy xuyên tới mặt nước kênh bên
+    // dưới, như thúng đầy nước (người dùng 2026-12-14). Vật liệu bamboo / tar dùng chung với hàng sạp, thùng cá: chỉ
+    // phần hình của các node này đổi sang bản sao hai mặt.
+    doubleSidedNodes: /^ThungChai_/,
     /**
      * Sửa vật đâm vào nhau (scripts/lib/dnFix.mjs, người dùng 2026-12-13): biển bị gờ tường đè → đẩy biển ra trước gờ;
      * cột điện chạm ban công / mái hiên → dời cột (kéo theo đầu dây điện); lá cờ chạm nhà → đổi hướng bay, không được
@@ -181,6 +185,11 @@ const MAPS = {
         lips: [[63.85, 64, -42.25, -34.5, 4, 9.2]] },
       { node: 'Stairs', material: 'sandstone', region: [66, 72, -36, -28, 4, 8.25], up: 1, from: -36, top: [-28, 8.25],
         lips: [[65.85, 66, -34.9, -28, 4, 10.2]] },
+      // Đợt thang phía tây khu A (sân Tháp Chăm, người dùng 2026-12-14: bot không tự lên): x 34…40 leo về −z từ z −34
+      // (y 4) lên lối y 7 ở z −42. Hông đông hở ra phố, hông tây là tường bệ tháp (x 32…34,22) → vách vô hình cả hai
+      // hông; vùng bắt đầu từ x 34,25 để không xoá khối tường tháp.
+      { node: 'Stairs', material: 'sandstone', region: [34.25, 40, -42.25, -34, 4, 7.25], up: -1, from: -34, top: [-42.25, 7.25],
+        lips: [[40, 40.15, -42.25, -34.5, 4, 9.2], [34.1, 34.25, -42.25, -34.5, 4, 9.2]] },
     ],
   },
 };
@@ -537,6 +546,21 @@ function writeMergedGlb() {
   // làm tròn 0,25, kim loại có / không) thành vật liệu màu theo đỉnh — như Hà Nội, Sài Gòn (vài vật liệu cho cả map)
   // Vật liệu hai mặt (C.doubleSided): vỏ ghe có mặt tam giác quay vào trong → nhìn từ ngoài thấy nước xuyên qua thân
   for (const mt of json.materials) if (C.doubleSided?.test(mt.name ?? '')) mt.doubleSided = true;
+  // C.doubleSidedNodes: phần hình của node khớp tên dùng bản sao hai mặt của vật liệu (vật liệu gốc giữ một mặt cho vật
+  // khác). Mesh dùng chung với node không khớp thì không đổi được: báo lỗi.
+  if (C.doubleSidedNodes) {
+    const clones = new Map(), meshes = new Set();
+    for (const n of nodes) if (n.mesh !== undefined && C.doubleSidedNodes.test(n.name ?? '')) meshes.add(n.mesh);
+    for (const n of nodes) if (n.mesh !== undefined && meshes.has(n.mesh) && !C.doubleSidedNodes.test(n.name ?? ''))
+      throw new Error(`C.doubleSidedNodes: mesh ${n.mesh} dùng chung với ${n.name}`);
+    for (const mi of meshes) for (const prim of json.meshes[mi].primitives) {
+      const mt = json.materials[prim.material];
+      if (!mt || mt.doubleSided) continue;
+      let k = clones.get(prim.material);
+      if (k === undefined) { json.materials.push({ ...mt, name: `${mt.name}_2side`, doubleSided: true }); clones.set(prim.material, k = json.materials.length - 1); }
+      prim.material = k;
+    }
+  }
   const materials = json.materials.slice();
   const vcOf = new Map();   // chỉ số vật liệu gốc → chỉ số vật liệu màu theo đỉnh
   const vcKey = new Map();

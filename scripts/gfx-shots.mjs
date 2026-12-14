@@ -107,6 +107,12 @@ try {
         { name: 'ho_loi', at: { x: 35, y: -0.65, z: -2 }, look: { x: 37, y: -3.6, z: -1 }, back: 0 },
         { name: 'ho_loi_chan', at: { x: 35, y: -0.65, z: -2 }, look: { x: 35.3, y: -30, z: -1.9 }, back: 0 },
       );
+      // Đà Nẵng: nhìn từ trên xuống lòng thúng chai (kênh, bến cá) và đợt thang phía tây khu A (sân Tháp Chăm)
+      if (m.id === 'da_nang') out.push(
+        { name: 'dn_thung_kenh', at: { x: -32, y: 3.2, z: 3.6 }, look: { x: -32, y: 1.9, z: 0.5 }, back: 0, fly: true },
+        { name: 'dn_thung_benca', at: { x: -20, y: 3.2, z: 73.4 }, look: { x: -20, y: 1.9, z: 70.3 }, back: 0, fly: true },
+        { name: 'dn_thang_tay_A', at: { x: 45, y: 4, z: -29 }, look: { x: 37, y: 5.5, z: -39 }, back: 0 },
+      );
       // Map có cờ tách từ mô hình (Đà Nẵng): đứng dưới đường nhìn lên vài lá cờ (cột chéo mặt tiền, ghe, cột cao)
       if (m.flags?.length) {
         const fl = m.flags, up = (f) => Math.abs(f.axis[1]) >= 0.95;
