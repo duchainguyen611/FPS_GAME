@@ -47,6 +47,8 @@ export class NavGrid {
   private searchId = 0;
   /** Nhớ kết quả các câu hỏi đường đi lặp lại y hệt (lưới không đổi nên kết quả không đổi). */
   private memo = new Map<string, NavPoint[] | null>();
+  /** Thời gian (ms) findPath đã tốn từ lần đặt về 0 gần nhất (game đặt về 0 đầu mỗi nhịp; AI chia việc theo số này). */
+  spentMs = 0;
   private heap: Int32Array;
   private heapSize = 0;
   private pad: number;
@@ -499,7 +501,9 @@ export class NavGrid {
         return hit && hit.map((q) => ({ ...q }));
       }
     }
+    const t0 = performance.now();
     const out = this.search(start, goal, gc, sx, sz, tx, tz, avoid, avoidCost, maxLen);
+    this.spentMs += performance.now() - t0;
     if (key !== null) {
       this.memo.set(key, out && out.map((q) => ({ ...q })));
       if (this.memo.size > NAV_MEMO) this.memo.delete(this.memo.keys().next().value!);

@@ -3,6 +3,19 @@
  * Luật trận (thời gian vòng, bom, gỡ bom…) KHÔNG nằm ở đây: lấy từ RULES trong game/match.ts.
  */
 
+/**
+ * Chia việc nghĩ của bot ra nhiều khung (chống khựng hình): đầu vòng mỗi bot bắt đầu nghĩ lệch nhau ngẫu nhiên trong
+ * `startSpread` giây (trước đây cả 10 bot cùng tìm đường trong khung đầu tiên); trong một nhịp game, tìm đường đã tốn quá
+ * `pathMsPerTick` ms thì bot tới lượt nghĩ chờ sang nhịp sau (trễ ~16 ms, bot đầu tiên của nhịp luôn được nghĩ).
+ */
+export const THINK_SPREAD = { startSpread: 0.1, pathMsPerTick: 3 };
+
+/**
+ * Chọn lối chạy khỏi bom sắp nổ: thử tìm đường tới tối đa `maxTries` điểm (chỗ xuất phát, khu vực), điểm nằm ở hướng
+ * ra xa quả bom thử trước. Trước đây thử hết ~10 điểm trong một lần nghĩ (Đà Nẵng: vài chục ms, game khựng).
+ */
+export const ESCAPE_PICK = { maxTries: 5 };
+
 /** Bán kính nghe (m) của từng loại âm thanh (§3.2). Đi chậm / ngồi không phát tiếng bước chân. */
 export const SOUND = {
   step: 35,

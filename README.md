@@ -1,6 +1,6 @@
 # Điểm Nóng — FPS chiến thuật 5v5 trên web
 
-Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt bom / Gỡ bom**, trên ba bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn**. Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
+Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt bom / Gỡ bom**, trên bốn bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn, Đà Nẵng**. Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
 
 Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
@@ -23,6 +23,7 @@ Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 | **Huế** | Biển hiệu và biển tên "kiệt" kiểu Huế, công viên có đài phun nước động ở giữa, 2 khu bom |
 | **Hà Nội** | Công trình nổi bật ở xa: Hồ Gươm với Tháp Rùa và cầu Thê Húc, Nhà thờ Lớn, Chùa Một Cột, cầu Long Biên. Có cờ đỏ sao vàng, 2 khu bom |
 | **Sài Gòn** | Bản đồ lớn nhất, có **3 khu bom**. Công trình nổi bật: Landmark 81, Nhà thờ Đức Bà, Bưu điện, Chợ Bến Thành, UBND Thành phố. Có vật chắn tầm nhìn giữa hai khu xuất phát |
+| **Đà Nẵng** | Phố ven kênh có cầu, ghe và thúng chai, 2 khu bom: A · Tháp Chăm, B · Chợ Hàn, giữa là Cầu Rồng. Bên ngoài: tượng Quan Âm Sơn Trà, chùa Linh Ứng, Cầu Vàng |
 
 Mô hình bản đồ nằm ở `public/assets/map/*.glb`. Dữ liệu chơi của từng bản đồ (khu bom, vùng mua, lưới đi lại, hộp va chạm) nằm ở `src/world/maps/*.json`, sinh từ mô hình bằng `scripts/import-map.mjs`.
 

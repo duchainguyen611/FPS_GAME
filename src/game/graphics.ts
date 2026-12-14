@@ -349,9 +349,13 @@ void main() {`)
     let aa: 'msaa' | 'smaa' | 'fxaa' = q === 'medium' ? 'fxaa' : this.weakGpu ? 'smaa' : 'msaa';
     if (aa === 'msaa' && (this.safe >= 1 || this.maxSamples < 2)) aa = 'fxaa';
     if (this.perf >= 1) aa = aa === 'msaa' ? 'smaa' : 'fxaa';
-    const samples = aa === 'msaa' ? Math.min(this.quality === 'ultra' ? 8 : 4, this.maxSamples) : 0;
-    // GTAO: Cực cao đủ độ phân giải, Cao (card rời) một nửa; máy yếu / card lỗi / đang giảm tải → tắt
-    this.aoScale = this.safe >= 1 || this.perf >= 1 ? 0 : q === 'ultra' ? 1 : q === 'high' && !this.weakGpu ? 0.5 : 0;
+    // MSAA 4× cả Cao lẫn Cực cao: Cực cao đã vẽ gấp 1,5 lần độ phân giải (tự khử răng cưa), 8× tốn thêm ~2,5 ms / khung
+    // ở 2880×1620 mà ảnh không khác (đo bằng scripts/gfx-cost.mjs, 2026-12-14)
+    const samples = aa === 'msaa' ? Math.min(4, this.maxSamples) : 0;
+    // GTAO (Cao trên card rời, Cực cao) ở nửa độ phân giải: GTAO vẽ lại cả cảnh lấy độ sâu / pháp tuyến, đủ độ phân giải ở
+    // Cực cao tốn ~4,5 ms / khung mà ảnh lệch trung bình ~1/255 (production/qa/evidence/gfx/cuc-cao-so-sanh/).
+    // Máy yếu / card lỗi / đang giảm tải → tắt
+    this.aoScale = this.safe >= 1 || this.perf >= 1 ? 0 : q === 'ultra' || (q === 'high' && !this.weakGpu) ? 0.5 : 0;
     this.gtao.enabled = this.aoScale > 0;
     this.resizeAo();
     this.fxaa.enabled = aa === 'fxaa';

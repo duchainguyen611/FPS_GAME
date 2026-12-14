@@ -23,6 +23,9 @@ const files = walk(DIST)
   // Chỉ những gì game cần: trang play/ và assets/ (bỏ trang tải về, trang ứng dụng, ảnh, manifest)
   // (assets/main-* thuộc trang tải về, assets/app-* thuộc màn hình launcher của ứng dụng)
   .filter((p) => p.startsWith('play/') || (p.startsWith('assets/') && !/^assets\/(main|app)-/.test(p)))
+  // File .glb nguồn để nhập map (DaNang.glb, 36,6 MB — scripts/import-mesh-map.mjs): game chỉ tải map_*.glb
+  // (src/world/mapData.ts), launcher không cần tải file nguồn về máy người chơi
+  .filter((p) => !/^assets\/map\/(?!map_)[^/]+\.glb$/.test(p))
   .sort()
   .map((path) => {
     const buf = readFileSync(join(DIST, path));

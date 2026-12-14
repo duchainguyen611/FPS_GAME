@@ -22,6 +22,9 @@ export const THROW = {
   maxPitch: 65 * (Math.PI / 180),     // không bao giờ ném dốc hơn góc này
   comfyDown: 25 * (Math.PI / 180),    // ném chúi xuống quá góc này bị phạt (đập đất cho lăn trông kỳ)
   minPitch: -55 * (Math.PI / 180),    // chỉ chúi hẳn xuống khi thả từ trên cao
+  // Chỉ chỉnh tiếp vài phương án tốt nhất sau lần thử đầu (mỗi lần chỉnh là một lần mô phỏng bay đủ: chỉnh hết ~14 phương
+  // án × 4 lần thì một lần tính tốn tới chục ms, game khựng)
+  refineTop: 4,
 };
 const pitchOk = (p: number) => p <= THROW.maxPitch && p >= THROW.minPitch;
 
@@ -77,7 +80,7 @@ function velForAngle(eye: Vec3, target: Vec3, th: number) {
  * Mỗi phương án được kiểm tra bằng mô phỏng thật (nảy tường, lăn), rồi chỉnh lại 2 lần.
  * Trả về null nếu không có cách nào sai lệch dưới tol mét.
  */
-export function solveThrow(boxes: AABB[], eye: Vec3, target: Vec3, type: GrenadeId, tol = 2.5): ThrowSolution | null {
+export function solveThrow(boxes: AABB[], eye: Vec3, target: Vec3, type: GrenadeId, tol = 2.5, refineTop = THROW.refineTop): ThrowSolution | null {
   // Người thật ít khi ném dựng đứng lên trời / cắm xuống đất: bỏ hẳn góc quá dốc, phạt đường cầu vồng cao
   // để chỉ dùng nó khi ném thẳng không tới (vượt tường / mái nhà).
   const cost = (s: ThrowSolution) => s.err + (Math.max(0, s.pitch - THROW.comfyPitch) + Math.max(0, -s.pitch - THROW.comfyDown)) * 6;
@@ -115,7 +118,7 @@ export function solveThrow(boxes: AABB[], eye: Vec3, target: Vec3, type: Grenade
   // bước nhỏ dần để không nhảy qua lại hai bên một vật chắn)
   cands.sort((p, q) => cost(p.s) - cost(q.s));
   let best: ThrowSolution | null = cands[0]?.s ?? null;
-  for (const { s: s0, run } of cands) {
+  for (const { s: s0, run } of cands.slice(0, refineTop)) {
     let cur = s0, last = s0;
     const aim = { x: target.x, y: target.y, z: target.z };
     for (const k of [1, 0.6, 0.4, 0.3]) {

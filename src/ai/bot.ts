@@ -5,7 +5,7 @@ import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
 import type { P, SiteId } from '../world/mapData';
-import { CARRIER, COURAGE, DEATH_MAP, DECISION_LEARN, DUEL, FLASH_READ, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, VISION, WITNESS } from './config';
+import { CARRIER, COURAGE, DEATH_MAP, DECISION_LEARN, DUEL, FLASH_READ, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, THINK_SPREAD, ESCAPE_PICK, VISION, WITNESS } from './config';
 import type { DecisionCtx, DecisionKind } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -229,7 +229,7 @@ export class Bot {
     this.witnessKiller = -1;
     this.holdLooks = [];
     this.burst = 0;
-    this.nextThink = 0;
+    this.nextThink = -1;   // đầu vòng: chọn lúc nghĩ đầu tiên lệch ngẫu nhiên (THINK_SPREAD.startSpread)
     this.lookYaw = this.c.yaw;
     this.lookPitch = 0;
     this.fetchItem = null;
@@ -584,7 +584,9 @@ export class Bot {
       c.move(0, 0, false, dt, w.boxes);
       return;
     }
-    if (w.time >= this.nextThink) {
+    if (this.nextThink < 0) this.nextThink = w.time + Math.random() * THINK_SPREAD.startSpread;
+    // Tìm đường trong nhịp này đã tốn quá ngân sách → chờ nhịp sau (bot đầu tiên của nhịp luôn được nghĩ)
+    if (w.time >= this.nextThink && w.nav.spentMs <= THINK_SPREAD.pathMsPerTick) {
       // 10 Hz bình thường, 20 Hz khi đang giao tranh (§2)
       this.nextThink = w.time + (this.state === 'engage' ? 0.05 : 0.1) + Math.random() * 0.02;
       this.think(w);
@@ -1700,8 +1702,12 @@ export class Bot {
     const c = this.c, bomb = w.bomb.pos;
     const cands: P[] = [...w.map.spawns.attack.slice(0, 2), ...w.map.spawns.defend.slice(0, 2), ...w.map.zones.map((z) => ({ x: (z.minX + z.maxX) / 2, z: (z.minZ + z.maxZ) / 2 }))];
     let best: P | null = null, bestLen = Infinity, far: P | null = null, farD = -1, farLen = 0;
-    for (const cand of cands) {
-      if (Math.hypot(cand.x - bomb.x, cand.z - bomb.z) < R * 0.6) continue;
+    // Hướng ra xa quả bom thử trước, chỉ thử ESCAPE_PICK.maxTries điểm (mỗi điểm một lần tìm đường)
+    const ax = c.pos.x - bomb.x, az = c.pos.z - bomb.z, al = Math.hypot(ax, az) || 1;
+    const away = (p: P) => { const dx = p.x - c.pos.x, dz = p.z - c.pos.z; return (dx * ax + dz * az) / ((Math.hypot(dx, dz) || 1) * al); };
+    const tries = cands.filter((p) => Math.hypot(p.x - bomb.x, p.z - bomb.z) >= R * 0.6)
+      .sort((p, q) => away(q) - away(p)).slice(0, ESCAPE_PICK.maxTries);
+    for (const cand of tries) {
       // Đã có lối thoát dài bestLen: đường khác chỉ cần xét tới chừng đó (dài hơn thì chắc chắn không tốt hơn)
       const path = w.nav.findPath(c.pos.x, c.pos.z, cand.x, cand.z, undefined, undefined, undefined, undefined, bestLen);
       if (!path || !path.length) continue;

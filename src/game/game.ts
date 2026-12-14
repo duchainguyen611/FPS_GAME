@@ -6,6 +6,7 @@ import { TeamBrain, type BrainKind } from '../ai/teamBrain';
 import { ProTeamBrain } from '../ai/pro/proTeamBrain';
 import { LINEUPS, SOUND } from '../ai/config';
 import { footstepRadius, hear } from '../ai/perception/hearing';
+import { seeEnemy, seePoint } from '../ai/perception/vision';
 import { tacticalMapFor } from '../ai/world/tacticalMap';
 import { hiddenPlantFor } from '../ai/tactics/hiddenPlant';
 import { solveThrow } from '../ai/utility';
@@ -1379,6 +1380,7 @@ ${this.gpuName()}`;
     for (const c of this.chars) c.prevPos.copy(c.pos);
 
     for (const h of this.humans) this.humanControl(h, dt);
+    this.nav.spentMs = 0;   // ngân sách tìm đường của nhịp này (THINK_SPREAD)
     for (const b of this.bots) b.update(this, dt);
     this.separate();
     this.updateActions();
@@ -1973,14 +1975,22 @@ ${this.gpuName()}`;
     setTimeout(() => {
       const it = this.bombItem;
       if (!this.running || !it || this.bomb.state !== 'dropped' || !this.bombKnownByDefense) return;
-      const bots = this.chars.filter((c) => c.team === team && c.alive && !c.human);
-      const by = !killer.human && killer.alive ? killer
+      // Chỉ bot đang thấy quả bom mới ping (người dùng 2026-12-14: không ai thấy thì không hiện icon bom)
+      const bots = this.chars.filter((c) => c.team === team && c.alive && !c.human && this.seesBomb(c, it.pos));
+      const by = bots.includes(killer) ? killer
         : bots.sort((a, b) => Math.hypot(a.pos.x - it.pos.x, a.pos.z - it.pos.z) - Math.hypot(b.pos.x - it.pos.x, b.pos.z - it.pos.z))[0];
       if (!by) return;
       this.addPing(by, it.pos.clone().setY(it.pos.y + 0.6), 'bomb', `${by.name}: bom ở đây`);
       this.pingBeep(by, true);
       this.teamRadio(by, 'The bomb is here', null, true, 'Bom ở đây!');
     }, 900);
+  }
+
+  /** c còn sống và đang nhìn thấy quả bom nằm ở `at` (trong nón nhìn, không vướng tường / khói). */
+  private seesBomb(c: Character, at: THREE.Vector3) {
+    if (!c.alive) return false;
+    _w.set(at.x, at.y + 0.15, at.z);
+    return seePoint(this.boxes, c.eye(_eye), c.yaw, _w, (a, b) => this.smokeBlocks(a as THREE.Vector3, b as THREE.Vector3));
   }
 
   /** Dấu ping của c (người cùng đội thấy). */
@@ -2431,12 +2441,13 @@ ${this.gpuName()}`;
       this.bomb.state = 'carried';
       this.bomb.carrier = c;
       this.bombItem = null;
-      const defenseKnew = this.bombKnownByDefense;
       this.bombKnownByDefense = false;
       this.ui(c, 'msg', '<small>Đã nhặt bom</small>', 1.2);
-      // Phe Phòng thủ không thấy người cầm bom trên bản đồ nhỏ, chỉ được báo bom đã bị nhặt lại (người dùng 2026-12-13)
-      // (chỉ khi phe Phòng thủ đang biết chỗ bom — họ vừa bắn chết người cầm bom)
-      if (defenseKnew) for (const d of this.chars) if (d.human && d.side !== 'attack') this.ui(d, 'msg', '<small>Phe Tấn công đã nhặt lại bom</small>', 2);
+      // Phe Phòng thủ không có thông báo nhặt bom; bot phe Thủ nào tận mắt thấy người nhặt thì radio cho đội, không ai
+      // thấy thì thôi (người dùng 2026-12-14)
+      const saw = this.chars.find((d) => !d.human && d.alive && d.side !== 'attack' && d.team !== c.team
+        && seeEnemy(this.boxes, d.eye(_eye), d.yaw, c.pos, c.height(), Infinity, (a, b) => this.smokeBlocks(a as THREE.Vector3, b as THREE.Vector3)));
+      if (saw) this.teamRadio(saw, 'They picked up the bomb', null, true, 'Địch đã nhặt bom!');
       this.charSound(c, 'click', 1300);
       return true;
     }
@@ -3141,10 +3152,10 @@ ${this.gpuName()}`;
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');
       this.hud.scoreboard(this.input.isDown('Tab'), this.chars, this.match, p.team, { mode: this.online ? 'Trực tuyến' : `Đấu bot · ${({ easy: 'Dễ', normal: 'Thường', hard: 'Khó' } as Record<string, string>)[this.botDifficulty] ?? ''}`, map: this.map.name });
-      // Bom trên radar: phe Tấn công thấy bom rơi / đã đặt; phe Phòng thủ thấy bom đã đặt, còn bom rơi thì chỉ khi chính
-      // phe mình bắn chết người cầm bom (người dùng 2026-12-13); không thấy người đang cầm bom
+      // Bom trên radar: phe Tấn công thấy bom rơi / đã đặt; phe Phòng thủ thấy bom đã đặt, còn bom rơi thì chỉ khi mình
+      // hoặc đồng đội đang nhìn thấy quả bom (người dùng 2026-12-14); không thấy người đang cầm bom
       const b = this.bomb, attackView = this.match.sideOf[p.team] === 'attack';
-      const dropSeen = b.state === 'dropped' && (attackView || this.bombKnownByDefense);
+      const dropSeen = b.state === 'dropped' && (attackView || this.chars.some((c) => c.team === p.team && this.seesBomb(c, b.pos)));
       const bombRadar = b.state === 'planted' || dropSeen ? { x: b.pos.x, z: b.pos.z, planted: b.state === 'planted' } : null;
       this.hud.drawRadar(view, view.yaw, this.chars, (c) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2, bombRadar, this.pings.list, this.decoyBlips(p.team));
       this.pings.update(this.camera, this.camera.position);

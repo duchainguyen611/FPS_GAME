@@ -4,7 +4,7 @@ import { REACTION, SOUND } from '../src/ai/config';
 import { awarenessRate, sampleReaction } from '../src/ai/perception/awareness';
 import { footstepRadius, hear } from '../src/ai/perception/hearing';
 import { confidence, TeamMemory } from '../src/ai/perception/memory';
-import { seeEnemy } from '../src/ai/perception/vision';
+import { seeEnemy, seePoint } from '../src/ai/perception/vision';
 import type { AABB } from '../src/world/collision';
 
 /** Bộ sinh số có seed (Mulberry32) để test tất định. */
@@ -164,5 +164,19 @@ describe('trí nhớ đội (blackboard)', () => {
     // …nhưng tin cũ đã lâu thì tin mới (dù kém hơn) được ghi
     m.report(1, new Vector3(9, 0, 9), 6, 'heard');
     expect(m.get(1)!.pos.x).toBe(9);
+  });
+});
+
+describe('thấy quả bom rơi dưới đất', () => {
+  const eye = { x: 0, y: 1.6, z: 0 }, bomb = { x: 12, y: 0.1, z: 0 };
+
+  it('sees a bomb on open ground in front of the eye', () => {
+    expect(seePoint([], eye, LOOK_PLUS_X, bomb)).toBe(true);
+  });
+
+  it('does not see a bomb behind the eye, behind a wall, or through smoke', () => {
+    expect(seePoint([], eye, -LOOK_PLUS_X, bomb)).toBe(false);
+    expect(seePoint([box(5, -2, 6, 2, 3)], eye, LOOK_PLUS_X, bomb)).toBe(false);
+    expect(seePoint([], eye, LOOK_PLUS_X, bomb, () => true)).toBe(false);
   });
 });

@@ -24,3 +24,19 @@ export function seeEnemy(
   }
   return null;
 }
+
+/**
+ * Mắt `eye` nhìn theo `yaw` có thấy điểm `p` không (vật nằm dưới đất như quả bom rơi): cùng nón ngang và tầm xa như
+ * thấy địch (VISION), một tia dò thẳng tới điểm, tường / khói chắn thì không thấy.
+ */
+export function seePoint(
+  boxes: AABB[], eye: Vec3, yaw: number, p: Vec3,
+  smoke: (a: Vec3, b: Vec3) => boolean = () => false,
+): boolean {
+  const dx = p.x - eye.x, dz = p.z - eye.z, dist = Math.hypot(dx, dz);
+  if (dist > VISION.maxDist) return false;
+  let off = Math.atan2(-dx, -dz) - yaw;
+  off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+  if (dist > 1.5 && off > (VISION.fovDeg / 2) * Math.PI / 180) return false;
+  return lineOfSight(boxes, eye, p) && !smoke(eye, p);
+}

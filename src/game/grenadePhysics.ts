@@ -34,7 +34,9 @@ export const R = 0.06;
 
 /** Lưới chia ô cho các hộp va chạm: mỗi lần kiểm tra chỉ xét vài hộp gần đó. */
 interface BoxGrid { cells: AABB[][]; minX: number; minZ: number; nx: number; nz: number; top: number; all: AABB[] }
-const GRID_CELL = 4;
+// Ô 1 m: map nhập từ mô hình (Sài Gòn 20.000 hộp, Đà Nẵng 13.700) dồn hàng trăm hộp vào một ô 4 m — mỗi lần bot tính đường
+// ném (mô phỏng hàng chục quả lựu) tốn tới gần 100 ms. Ô nhỏ chỉ đổi tốc độ tìm hộp, không đổi đường bay.
+const GRID_CELL = 1;
 const grids = new WeakMap<AABB[], BoxGrid>();
 
 function gridOf(boxes: AABB[]): BoxGrid {
