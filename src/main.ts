@@ -27,7 +27,8 @@ if (!gl2) {
 await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; }, settings.map);
 $('loading-text').textContent = 'Đang dựng khu phố…';
 // Vẽ sẵn hình súng (bảng hạ gục, menu mua) để không giật khung hình ở lần hạ gục đầu tiên
-warmWeaponIcons(Object.keys(WEAPONS) as WeaponId[]);
+const ALL_IDS = Object.keys(WEAPONS) as WeaponId[];
+warmWeaponIcons(ALL_IDS, ALL_IDS);   // bản có màu dùng cho menu mua, thông báo hạ, bảng điểm Tab
 const game = new Game($('game'), settings);
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;

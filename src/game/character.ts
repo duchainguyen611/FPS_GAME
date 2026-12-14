@@ -70,6 +70,8 @@ export class Character {
   grenades: GrenadeId[] = [];
   kit = false;
   money = 800;
+  /** Súng đang nhờ đồng đội mua giúp trong vòng này (hiện trên thẻ ở menu mua), null = không nhờ. */
+  buyReq: { id: WeaponId; at: number } | null = null;
   /** Giáp / bộ gỡ bom mua trong vòng này (để bán lại). */
   gearBuys: Purchase[] = [];
   /** Chỉ số giật (số phát đã bắn liên tục, giảm dần khi ngừng bắn). */
@@ -184,6 +186,7 @@ export class Character {
     this.damageThisRound.clear();
     this.roundKills = 0;
     this.roundStartMoney = this.money;
+    this.buyReq = null;
     this.tag = 0;
     this.landImpact = 0;
     this.dmgGiven.clear();

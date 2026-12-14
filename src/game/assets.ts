@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GUN_PAINT, GUN_PATTERN, paintGun, patternGun } from './gunPaint';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -168,8 +169,8 @@ function tuckSleeves(root: THREE.Object3D) {
 }
 
 /**
- * Lựu mồi: cùng vỏ với lựu chớp (cố ý: địch dễ nhầm là chớp) nhưng thân màu cát, hai đầu đen, vạch đỏ thay vạch xanh
- * và các lỗ tròn quanh thân. Sửa trên bản sao hình khối nên không đụng lựu chớp.
+ * Lựu mồi: cùng vỏ với lựu chớp nhưng thân màu cát, hai đầu đen, vạch đỏ và ba hàng lỗ tròn đen quanh thân
+ * (icon menu mua chụp từ chính mô hình này). Sửa trên bản sao hình khối nên không đụng lựu chớp.
  */
 const DECOY_TAN = new THREE.Color(0.62, 0.45, 0.25), DECOY_DARK = new THREE.Color(0.035, 0.03, 0.028), DECOY_RED = new THREE.Color(0.55, 0.06, 0.045);
 function decoyLook(root: THREE.Object3D) {
@@ -267,6 +268,8 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const jobs: [string, (g: GLTF) => void][] = [];
   const files = new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)).filter((f) => !DERIVED[f]));
   /** Dựng các mô hình phái sinh từ file vừa tải (bản sao riêng, không chia hình khối với gốc). */
+  /** Sơn màu + hoa văn theo bảng gunPaint.ts (súng bán trong cửa hàng, lựu). */
+  const paint = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); };
   const derive = (f: string, g: GLTF, set: (name: string, d: GLTF) => void) => {
     for (const [name, d] of Object.entries(DERIVED)) {
       if (d.from !== f) continue;
@@ -277,7 +280,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     }
   };
   for (const f of files) {
-    jobs.push([`weapons/${f}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => weapons.set(n, d)); }]);
+    jobs.push([`weapons/${f}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => { weapons.set(n, d); paint(d.scene, n); }); paint(g.scene, f); }]);
     if (f === 'bom') continue;   // bom không có bản góc nhìn thứ nhất (dựng bằng code)
     for (const o of ['police', 'thief'] as Outfit[]) {
       jobs.push([`fp/${o}/${f}.glb`, (g) => {
@@ -287,7 +290,8 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
         g.scene.traverse((m) => { m.frustumCulled = false; });
         tuckSleeves(g.scene);
         fp[o].set(f, g);
-        derive(f, g, (n, d) => fp[o].set(n, d));
+        derive(f, g, (n, d) => { fp[o].set(n, d); paint(d.scene, n); });
+        paint(g.scene, f);
       }]);
     }
   }

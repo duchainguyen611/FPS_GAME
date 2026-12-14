@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { weaponModel } from './assets';
 import type { WeaponId } from './weapons';
 
@@ -14,6 +15,10 @@ let camera: THREE.OrthographicCamera | null = null;
 let material: THREE.MeshLambertMaterial | null = null;
 let backMaterial: THREE.MeshLambertMaterial | null = null;   // khẩu phía sau của súng đôi: tối hơn cho tách hình
 let disposeTimer = 0;
+let lights: THREE.Light[] = [];
+let colorLights: THREE.Light[] = [];
+/** Độ mạnh ánh phản chiếu môi trường khi chụp ảnh súng có màu. */
+const COLOR_ENV = 0.9;
 
 function setup() {
   if (renderer) return true;
@@ -24,10 +29,14 @@ function setup() {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene();
-  scene.add(new THREE.AmbientLight(0xffffff, 1.9));
   const key = new THREE.DirectionalLight(0xffffff, 1.3);
   key.position.set(-1, 1.2, 0.3);
-  scene.add(key);
+  lights = [new THREE.AmbientLight(0xffffff, 1.9), key];
+  // Ảnh có màu: đèn dịu hơn, phần còn lại do ánh phản chiếu phòng sáng (COLOR_ENV)
+  const ckey = new THREE.DirectionalLight(0xffffff, 1.6);
+  ckey.position.set(-1, 1.4, 0.5);
+  colorLights = [new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.1), ckey];
+  scene.add(...lights, ...colorLights);
   material = new THREE.MeshLambertMaterial({ color: 0xc9dcf5 });
   backMaterial = new THREE.MeshLambertMaterial({ color: 0x7d90aa });
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
@@ -55,17 +64,34 @@ function trimmed(src: HTMLCanvasElement): string {
   return out.toDataURL('image/png');
 }
 
-/** Ảnh hình súng, null nếu chưa tải mô hình (gọi lại sau) hoặc máy không có WebGL. */
-export function weaponIconUrl(id: WeaponId): string | null {
-  if (cache.has(id)) return cache.get(id)!;
+const colorCache = new Map<WeaponId, string | null>();
+let envTex: THREE.Texture | null = null;
+
+/** Ảnh hình súng một màu (bảng hạ gục, HUD), null nếu chưa tải mô hình (gọi lại sau) hoặc máy không có WebGL. */
+export function weaponIconUrl(id: WeaponId): string | null { return snap(id, false); }
+
+/**
+ * Ảnh súng đúng màu súng cầm tay (menu mua đồ): chụp chính mô hình đã sơn và có hoa văn (gunPaint.ts),
+ * giữ vật liệu gốc, thêm ánh phản chiếu phòng sáng để kim loại không tối đen như khi thiếu môi trường.
+ */
+export function colorIconUrl(id: WeaponId): string | null { return snap(id, true); }
+
+function snap(id: WeaponId, colored: boolean): string | null {
+  const store = colored ? colorCache : cache;
+  if (store.has(id)) return store.get(id)!;
   const obj = weaponModel(id);
   if (!obj) return null;                       // chưa tải xong: không lưu, lần sau thử lại
-  if (!setup()) { cache.set(id, null); return null; }
+  if (!setup()) { store.set(id, null); return null; }
+  if (colored && !envTex) {
+    const pm = new THREE.PMREMGenerator(renderer!);
+    envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    pm.dispose();
+  }
   // Súng đôi: khẩu tay trái (LeftGun) nằm ngay cạnh khẩu chính nên nhìn ngang bị che khuất hẳn.
   // Dời nó ra sau và xuống dưới một chút, tô tối hơn: icon thấy rõ 2 khẩu chồng lên nhau.
   const left = obj.getObjectByName('LeftGun');
   if (left) left.position.set(left.position.x, left.position.y - 0.05, left.position.z - 0.09);
-  obj.traverse((o) => {
+  if (!colored) obj.traverse((o) => {
     if (!(o as THREE.Mesh).isMesh) return;
     let back = false;
     for (let p: THREE.Object3D | null = o; p && p !== obj; p = p.parent) if (p === left) back = true;
@@ -83,14 +109,18 @@ export function weaponIconUrl(id: WeaponId): string | null {
   cam.up.set(0, 1, 0);
   cam.lookAt(c);
   cam.updateProjectionMatrix();
+  scene!.environment = colored ? envTex : null;
+  scene!.environmentIntensity = colored ? COLOR_ENV : 1;
+  for (const l of lights) l.visible = !colored;
+  for (const l of colorLights) l.visible = colored;
   renderer!.render(scene!, cam);
   const url = trimmed(renderer!.domElement);
   scene!.remove(obj);
-  cache.set(id, url);
+  store.set(id, url);
   clearTimeout(disposeTimer);
   disposeTimer = window.setTimeout(() => {
-    material?.dispose(); backMaterial?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
-    renderer = null; scene = null; camera = null; material = null; backMaterial = null;
+    material?.dispose(); backMaterial?.dispose(); envTex?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
+    renderer = null; scene = null; camera = null; material = null; backMaterial = null; envTex = null;
   }, 2000);
   return url;
 }
@@ -99,13 +129,20 @@ export function weaponIconUrl(id: WeaponId): string | null {
  * Vẽ sẵn hình mọi súng một lần lúc màn hình chờ còn hiện (~3 ms mỗi khẩu).
  * Không vẽ sẵn thì lần đầu ai đó bị hạ bằng một khẩu, bảng hạ gục phải vẽ ngay giữa nhịp game → giật khung hình.
  */
-export function warmWeaponIcons(ids: WeaponId[]) {
+export function warmWeaponIcons(ids: WeaponId[], colored: WeaponId[] = []) {
   for (const id of ids) weaponIconUrl(id);
+  for (const id of colored) colorIconUrl(id);   // ảnh có màu cho menu mua (biên dịch shader hoa văn trước khi vào trận)
 }
 
-/** Hình cho đồ không có mô hình 3D (giáp, mũ, bộ gỡ bom). */
+/** Hình vẽ tay cho giáp, mũ, bộ gỡ bom và các loại lựu (đồ không có mô hình 3D hợp để chụp). */
 export const GEAR_SVG: Record<string, string> = {
   vest: '<svg viewBox="0 0 60 40"><path d="M20 4 L26 4 L30 9 L34 4 L40 4 L44 12 L43 36 L17 36 L16 12 Z" fill="#c9dcf5"/><path d="M22 16 H38 M22 24 H38" stroke="#5d6b80" stroke-width="2"/></svg>',
   vestHelmet: '<svg viewBox="0 0 60 40"><path d="M8 26 Q8 10 20 10 Q32 10 32 26 Z" fill="#c9dcf5"/><path d="M6 26 H34" stroke="#c9dcf5" stroke-width="3"/><path d="M36 8 L40 8 L43 12 L46 8 L50 8 L53 14 L52 36 L34 36 L33 14 Z" fill="#c9dcf5"/></svg>',
   kit: '<svg viewBox="0 0 60 40"><path d="M14 30 L34 14 M14 14 L34 30" stroke="#c9dcf5" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="10" r="5" fill="none" stroke="#c9dcf5" stroke-width="3"/><circle cx="40" cy="34" r="5" fill="none" stroke="#c9dcf5" stroke-width="3"/></svg>',
+  // Lựu: mỗi loại một màu thân + một ký hiệu riêng để nhìn nhỏ (thẻ đồng đội) vẫn phân biệt được
+  luuNo: '<svg viewBox="0 0 40 40"><rect x="15" y="4" width="10" height="6" rx="1" fill="#9aa07a"/><path d="M25 6 L31 9 L31 20" stroke="#9aa07a" stroke-width="2.5" fill="none"/><circle cx="12" cy="7" r="3" fill="none" stroke="#9aa07a" stroke-width="2"/><ellipse cx="20" cy="24" rx="11" ry="13" fill="#7f9440"/><path d="M9 20 H31 M9 28 H31 M15 12 V36 M25 12 V36" stroke="#4d5a22" stroke-width="2"/></svg>',
+  luuKhoi: '<svg viewBox="0 0 40 40"><rect x="11" y="10" width="15" height="27" rx="2" fill="#9aa1aa"/><rect x="11" y="17" width="15" height="4" fill="#5d636b"/><rect x="13" y="5" width="11" height="6" rx="1" fill="#c3c8ce"/><circle cx="29" cy="10" r="5" fill="#e3e6ea"/><circle cx="34" cy="16" r="4" fill="#d0d4d9"/><circle cx="32" cy="4" r="3.5" fill="#eef0f2"/></svg>',
+  luuChop: '<svg viewBox="0 0 40 40"><rect x="11" y="10" width="15" height="27" rx="2" fill="#eef1f4"/><rect x="11" y="15" width="15" height="4" fill="#ffd23f"/><rect x="13" y="5" width="11" height="6" rx="1" fill="#b9bec4"/><path d="M21 21 L15 29 H19 L17 35 L23 27 H19 Z" fill="#ffb800"/><path d="M30 4 L32 9 M36 8 L32 11 M37 15 L32 14" stroke="#ffd23f" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  luuChay: '<svg viewBox="0 0 40 40"><rect x="11" y="13" width="15" height="24" rx="2" fill="#c2621f"/><rect x="11" y="19" width="15" height="4" fill="#7a3a12"/><rect x="13" y="8" width="11" height="6" rx="1" fill="#8a5a3a"/><path d="M18 9 C14 4 19 2 18.5 0 C24 3 26 6 22 9 C24 7 24 5 23 4 C27 6 27 10 23 11 Z" fill="#ff7a1a"/><path d="M19 10 C18 7 20 6 20 5 C22 7 22 9 21 10 Z" fill="#ffd23f"/><path d="M14 27 C14 24 17 23 17 21 C21 24 22 29 18 32 C16 32 14 30 14 27 Z" fill="#ffb23a"/></svg>',
+  luuMoi: '<svg viewBox="0 0 40 40"><rect x="9" y="10" width="15" height="27" rx="2" fill="#d6b47a"/><rect x="9" y="16" width="15" height="4" fill="#8a6a3a"/><rect x="11" y="5" width="11" height="6" rx="1" fill="#a88b5c"/><path d="M27 17 Q30 22 27 27 M31 13 Q36 22 31 31 M35 9 Q41 22 35 35" stroke="#ffe7b0" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>',
 };

@@ -59,6 +59,7 @@ function encodeSlow(c: Character) {
     dt: [...c.dmgTaken].map(([id, d]) => [id, d.dmg, d.hits]),
     dr: [...c.damageThisRound],
     gb: c.gearBuys.map(buyRec),
+    rq: c.buyReq ? c.buyReq.id : 0,
   };
 }
 type Slow = ReturnType<typeof encodeSlow>;
@@ -71,6 +72,7 @@ function applySlow(g: Game, c: Character, o: Slow) {
     return payer ? { id: b[0], cost: b[1], payer, round: b[3] } : undefined;
   };
   c.alive = !!o.a; c.health = o.hp; c.armor = o.ar; c.helmet = !!o.hm; c.kit = !!o.kt; c.money = o.mo; c.human = !!o.hu;
+  c.buyReq = o.rq && WEAPONS[o.rq as WeaponId] ? { id: o.rq as WeaponId, at: 0 } : null;
   const slots: Partial<Record<Slot, WeaponState>> = {};
   for (const s of SLOTS) {
     const e = o.sl[s];

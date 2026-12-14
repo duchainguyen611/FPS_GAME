@@ -3,7 +3,7 @@ import type { Character, Side, Team } from '../game/character';
 import { SIDE_NAME } from '../game/character';
 import { outfitOf } from '../game/assets';
 import { portraitUrl } from '../game/portraits';
-import { GEAR_SVG, weaponIconUrl } from '../game/weaponIcons';
+import { GEAR_SVG, colorIconUrl, weaponIconUrl } from '../game/weaponIcons';
 import { RULES, type Match, type RoundEnd } from '../game/match';
 import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData, type SiteId } from '../world/mapData';
@@ -352,7 +352,7 @@ export class Hud {
     for (const [s, key] of order) {
       const st = c.slots[s];
       if (!st) continue;
-      const u = weaponIconUrl(st.def.id);
+      const u = st.def.id === 'bom' ? weaponIconUrl(st.def.id) : colorIconUrl(st.def.id);   // bom giữ hình tô cam riêng
       const pic = u ? `<img src="${u}" alt="">` : `<b>${st.def.name}</b>`;
       ws += `<div class="ws${c.current === s ? ' on' : ''}${s === 'bomb' ? ' bomb' : ''}"><kbd>${key}</kbd>${pic}</div>`;
     }
@@ -395,8 +395,8 @@ export class Hud {
 
   kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null, wallbang = false) {
     const el = document.createElement('div');
-    // Hình khẩu súng / lựu (nòng quay sang phải, về phía người bị hạ); chưa có hình thì ghi tên
-    const name = WEAPONS[weaponId]?.name ?? weaponId, icon = weaponIconUrl(weaponId);
+    // Hình khẩu súng / lựu có màu giống menu mua (nòng quay sang phải, về phía người bị hạ); chưa có hình thì ghi tên
+    const name = WEAPONS[weaponId]?.name ?? weaponId, icon = colorIconUrl(weaponId);
     const weapon = icon ? `<img class="wi" src="${icon}" alt="${name}" title="${name}">` : `[${name}]`;
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
     el.innerHTML = (killer ? `<span class="${killer.team}">${killer.name}</span>` : '') +
@@ -499,7 +499,7 @@ export class Hud {
   /** Cột vũ khí trên bảng điểm: hình súng chính (không có thì súng lục) + giáp / giáp mũ + bộ gỡ bom + lựu. */
   private loadout(c: Character) {
     const img = (id: WeaponId, cls: string) => {
-      const u = weaponIconUrl(id), name = WEAPONS[id].name;
+      const u = colorIconUrl(id), name = WEAPONS[id].name;      // ảnh có màu giống menu mua
       return u ? `<img class="${cls}" src="${u}" title="${name}" alt="${name}">` : `<span class="${cls}">${name}</span>`;
     };
     const svg = (k: string, title: string) => `<span class="sb-ico" title="${title}">${GEAR_SVG[k]}</span>`;

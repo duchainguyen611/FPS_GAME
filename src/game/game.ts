@@ -34,7 +34,8 @@ import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, SIDE_NAME, type Purchase, type Side, type Team } from './character';
-import { hasCharacterModels, mapReady } from './assets';
+import { hasCharacterModels, mapReady, outfitOf } from './assets';
+import { portraitUrl } from './portraits';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
 import { placeVi, radioVi } from '../ai/radioVi';
@@ -398,6 +399,10 @@ export class Game implements BotWorld {
         return;
       }
       if (this.netCmd) this.netCmd({ k: 'req', id }); else this.requestBuy(this.player, id);
+    };
+    this.buyMenu.onBuyFor = (target, id) => {
+      if (!this.canPlayerBuy()) return;
+      if (this.netCmd) this.netCmd({ k: 'bfor', t: target, id }); else this.buyFor(this.player, target, id);
     };
     this.buyMenu.onRebuy = () => { if (this.netCmd) this.netCmd({ k: 'rebuy' }); else this.rebuy(this.player); };
     this.buyMenu.onQuick = (k) => { if (this.netCmd) this.netCmd({ k: 'quick', q: k }); else this.quickBuy(this.player, k); };
@@ -896,6 +901,7 @@ export class Game implements BotWorld {
       case 'buy': if (okId(cmd.id) && this.canBuyNow(c)) this.buy(c, cmd.id, true); break;
       case 'sell': if (okId(cmd.id) && this.canBuyNow(c) && (cmd.u ? this.undoable(c, cmd.id) : this.sellable(c, cmd.id))) this.sell(c, cmd.id, true); break;
       case 'req': if (okId(cmd.id) && this.canBuyNow(c)) this.requestBuy(c, cmd.id); break;
+      case 'bfor': if (okId(cmd.id) && this.canBuyNow(c)) this.buyFor(c, Number(cmd.t), cmd.id); break;
       case 'rebuy': this.rebuy(c); break;
       case 'quick': this.quickBuy(c, cmd.q === 'light' ? 'light' : 'full'); break;
       case 'chat': if (typeof cmd.tx === 'string' && cmd.tx.trim()) this.humanChat(c, cmd.tx, cmd.sc === 'all' ? 'all' : 'team'); break;
@@ -1013,6 +1019,7 @@ export class Game implements BotWorld {
       this.brains[team].newRound(side, teamBots, this.leaderOf(team));
       // Bot mua đồ theo tiền của cả đội
       this.brains[team].buyRound(teamBots, m, (c, id, payer) => this.buy(c, id, false, payer ?? c));
+      this.botGunRequests(team);
     }
     this.roundPlanter = this.roundDefuser = 0;
     this.presentRoundStart();
@@ -1069,7 +1076,7 @@ export class Game implements BotWorld {
         if (a[0] === 'throwBomb') this.viewmodel.throwBomb();
         else if (a[0] === 'knifeSwing') this.viewmodel.knifeSwing(!!a[1]);
         break;
-      case 'buyNote': if (this.buyMenu.open) this.buyMenu.note(a[0]); else this.hud.message(`<small>${a[0]}</small>`, 1.6); break;
+      case 'buyNote': if (this.buyMenu.open) this.buyMenu.note(a[0], !!a[1]); else this.hud.message(`<small>${a[0]}</small>`, 1.6); break;
     }
   }
 
@@ -1434,6 +1441,7 @@ ${this.gpuName()}`;
       const teamBots = this.bots.filter((b) => b.c.team === team);
       this.brains[team].update(this, teamBots, this.leaderOf(team));
     }
+    this.tickBuyRequests();
     // Địch bị đồng đội nhìn thấy → hiện trên radar
     for (const team of ['blue', 'orange'] as Team[]) for (const [id, seenAt] of this.brains[team].sighted) if (t - seenAt < 0.3) this.spotted[team].set(id, Math.max(t, this.spotted[team].get(id) ?? 0));
     this.sounds = this.sounds.filter((s) => t - s.time < 0.6);
@@ -1846,18 +1854,81 @@ ${this.gpuName()}`;
     return true;
   }
 
-  /** Chuột phải trong menu: nhờ đồng đội giàu nhất (đủ tiền) mua súng này cho mình. */
+  /** Kiểm tra mua súng id cho c, bỏ qua tiền (người trả có thể là đồng đội). */
+  private giftCheck(c: Character, id: BuyId) {
+    if (!isWeaponBuy(id) || WEAPONS[id].kind === 'grenade') return { ok: false, cost: 0, reason: 'Chỉ mua súng cho đồng đội được' };
+    return checkBuy(id, { ...this.buyerOf(c), money: Number.MAX_SAFE_INTEGER });
+  }
+
+  /**
+   * Chuột phải trong menu: nhờ đồng đội mua súng này. Yêu cầu hiện trên thẻ của mình ở menu mua của cả đội;
+   * đồng đội là người thì tự bấm mua giúp, bot giàu nhất đủ tiền thì mua sau ECON.giftDelay giây (tickBuyRequests).
+   * Chuột phải lần nữa vào cùng súng: huỷ nhờ.
+   */
   requestBuy(p: Character, id: BuyId) {
     // Chú thích hiện ngay trong menu mua đồ (lời nhắn giữa màn hình bị menu che mất)
     const fail = (text: string) => { this.ui(p, 'beep', 220, 0.08, 0.1); this.ui(p, 'buyNote', text); };
     if (!isWeaponBuy(id) || WEAPONS[id].kind === 'grenade') return fail('Đồng đội không mua lựu, giáp cho bạn được <small>chỉ nhờ mua súng</small>');
-    const pre = checkBuy(id, { ...this.buyerOf(p), money: Number.MAX_SAFE_INTEGER });
+    const pre = this.giftCheck(p, id);
     if (!pre.ok) return fail(pre.reason ?? 'Không mua được');
-    const mate = this.chars
-      .filter((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost)
-      .sort((a, b) => b.money - a.money)[0];
-    if (!mate) return fail(`Không ai trong team đủ tiền mua cho bạn <small>${this.itemName(id)} $${pre.cost}</small>`);
-    if (this.buy(p, id, false, mate)) this.giftVoice(mate, p, id);
+    if (p.buyReq?.id === id) { p.buyReq = null; return this.ui(p, 'buyNote', `Đã huỷ nhờ mua ${this.itemName(id)}`, 1); }
+    const able = this.chars.some((c) => c.team === p.team && c !== p && c.alive && c.money >= pre.cost);
+    if (!able) return fail(`Không ai trong team đủ tiền mua cho bạn <small>${this.itemName(id)} $${pre.cost}</small>`);
+    p.buyReq = { id: id as WeaponId, at: this.time };
+    this.ui(p, 'cash');
+    this.ui(p, 'buyNote', `Đã nhờ đồng đội mua ${this.itemName(id)} $${pre.cost} <small>chuột phải lần nữa để huỷ</small>`, 1);
+  }
+
+  /** payer bấm mua súng id cho đồng đội có id targetId (payer trả tiền). */
+  buyFor(payer: Character, targetId: number, id: BuyId) {
+    const fail = (text: string) => { this.ui(payer, 'denied'); this.ui(payer, 'buyNote', text); };
+    const t = this.chars.find((c) => c.id === targetId);
+    if (!t || t === payer || t.team !== payer.team || !t.alive) return fail('Không mua cho người này được');
+    const pre = this.giftCheck(t, id);
+    if (!pre.ok) return fail(pre.reason ?? 'Không mua được');
+    if (payer.money < pre.cost) return fail(`Bạn không đủ tiền <small>${this.itemName(id)} $${pre.cost}</small>`);
+    if (!this.buy(t, id, false, payer)) return fail('Không mua được');
+    if (t.buyReq?.id === id) t.buyReq = null;
+    if (t.isPlayer || t.human) this.ui(t, 'buyNote', `${payer.name} đã mua ${this.itemName(id)} cho bạn`, 1);
+    this.giftVoice(payer, t, id);
+  }
+
+  /** Máy chủ: bot mua giúp người chơi đã nhờ; bỏ yêu cầu khi hết giờ mua, người nhờ đã có súng đó hoặc đã chết. */
+  private tickBuyRequests() {
+    for (const c of this.chars) {
+      const r = c.buyReq;
+      if (!r) continue;
+      const slot = WEAPONS[r.id].slot as 'primary' | 'secondary';
+      if (!this.match.canBuy || !c.alive || c.slots[slot]?.def.id === r.id) { c.buyReq = null; continue; }
+      // Yêu cầu của bot chờ người chơi bấm; yêu cầu của người chơi thì bot giúp sau một nhịp
+      if (!(c.human || c.isPlayer) || this.time - r.at < ECON.giftDelay) continue;
+      const pre = this.giftCheck(c, r.id);
+      const mates = this.chars.filter((m) => m.team === c.team && m !== c && m.alive && m.money >= pre.cost);
+      const bot = mates.filter((m) => !m.human && !m.isPlayer).sort((a, b) => b.money - a.money)[0];
+      if (bot) {
+        c.buyReq = null;
+        if (pre.ok && this.buy(c, r.id, false, bot)) this.giftVoice(bot, c, r.id);
+      } else if (!mates.length) {
+        c.buyReq = null;
+        this.ui(c, 'buyNote', `Không ai trong team còn đủ tiền mua ${this.itemName(r.id)} cho bạn`);
+      }
+    }
+  }
+
+  /** Sau khi bot mua đồ đầu vòng: bot chưa có súng tốt nhờ người chơi cùng đội (đủ tiền) mua súng trường. */
+  private botGunRequests(team: Team) {
+    const m = this.match;
+    if (m.pistolRound) return;
+    const humans = this.chars.filter((c) => c.team === team && (c.human || c.isPlayer));
+    if (!humans.length) return;
+    const want: WeaponId = m.sideOf[team] === 'attack' ? 'ak47' : 'm4a1s';
+    if (Math.max(...humans.map((h) => h.money)) < WEAPONS[want].price) return;
+    const askers = this.chars.filter((c) => c.team === team && !c.human && !c.isPlayer && c.alive && (c.slots.primary?.def.price ?? 0) < ECON.askBelow);
+    for (const c of askers) c.buyReq = { id: want, at: this.time };
+    const first = askers[0];
+    if (first) setTimeout(() => {
+      if (this.running && first.buyReq) this.teamRadio(first, 'Can I get a drop?', null, true, `Ai dư tiền mua giúp tôi khẩu ${WEAPONS[want].name} với!`, false);
+    }, 2200);
   }
 
   /**
@@ -1917,6 +1988,28 @@ ${this.gpuName()}`;
     if (inp.wasRightClicked() && !this.wheel) send(this.mapCursor.x, this.mapCursor.z, 'go');
   }
   /** Đang giữ M để xem bản đồ lớn. */
+  /** Cập nhật menu mua: bảng đội bên trái và lưới món (của mình, hoặc của đồng đội đang mua cho). */
+  private refreshBuyMenu(p: Character, buyLeft: number) {
+    const team = this.chars.filter((c) => c.team === p.team).sort((a, b) => (a === p ? -1 : b === p ? 1 : a.id - b.id));
+    this.buyMenu.team(team.map((c) => ({
+      id: c.id, name: c.name, me: c === p, alive: c.alive, money: c.money, armor: c.armor, helmet: c.helmet,
+      primary: c.slots.primary?.def.id ?? null, secondary: c.slots.secondary?.def.id ?? null, nades: [...c.grenades],
+      portrait: portraitUrl(outfitOf(c.side), c.id),
+      req: c.buyReq ? { id: c.buyReq.id, cost: this.giftCheck(c, c.buyReq.id).cost } : null,
+    })), p.money);
+    const tid = this.buyMenu.target;
+    const t = tid === null ? undefined : team.find((c) => c.id === tid && c !== p && c.alive);
+    const owns = (c: Character) => (id: BuyId) => c.slots.primary?.def.id === id || c.slots.secondary?.def.id === id;
+    if (t) {
+      this.buyMenu.refresh({ ...this.buyerOf(t), money: p.money }, buyLeft, owns(t), () => 0, (id) => {
+        const chk = this.giftCheck(t, id);
+        return chk.ok && p.money < chk.cost ? { ok: false, cost: chk.cost, reason: 'Không đủ tiền' } : chk;
+      });
+    } else {
+      this.buyMenu.refresh(this.buyerOf(p), buyLeft, owns(p), (id) => (this.sellable(p, id) ? this.purchaseOf(p, id)!.p.cost : 0), (id) => this.checkFor(p, id));
+    }
+  }
+
   /** Phím số trên menu mua: chọn cột rồi chọn món; Backspace bỏ chọn cột. */
   private buyMenuKeys() {
     for (let n = 1; n <= 9; n++) if (this.input.wasPressed(`Digit${n}`) || this.input.wasPressed(`Numpad${n}`)) this.buyMenu.pressNumber(n);
@@ -3206,7 +3299,7 @@ ${this.gpuName()}`;
         const cur = p.slots[p.current]?.def;
         this.buyMenu.held = cur && cur.damage > 0 && cur.kind !== 'knife' && cur.kind !== 'grenade' && cur.kind !== 'bomb' ? cur.id : (p.slots.primary ?? p.slots.secondary)?.def.id ?? null;
       }
-      if (this.buyMenu.open) this.buyMenu.refresh(this.buyerOf(p), buyLeft, (id) => p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id, (id) => (this.sellable(p, id) ? this.purchaseOf(p, id)!.p.cost : 0), (id) => this.checkFor(p, id));
+      if (this.buyMenu.open) this.refreshBuyMenu(p, buyLeft);
       // Lóa mắt
       const blindLeft = view.blindUntil - this.time;
       this.hud.flash(blindLeft > 0 ? Math.min(1, blindLeft / Math.min(1.5, view.blindDur)) * (view.blindDur > 1 ? 1 : 0.7) : 0);
