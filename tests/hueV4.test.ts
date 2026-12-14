@@ -124,6 +124,18 @@ describe('Huế v4', () => {
     expect(onStairs).toEqual([]);
   });
 
+  it('Hào thành: không còn hai khối nhỏ của di tích hào lơ lửng giữa không trung trên mặt nước (x ≈ 58, z ≈ −37,5)', () => {
+    // Arrange: tam giác của nhóm di tích hào trong map_hue.glb, bỏ tam giác rỗng (ba đỉnh trùng nhau)
+    const tris = glbTris('public/assets/map/map_hue.glb').filter((t) => t.path.includes('/hao'));
+    const solid = tris.filter((t) => Math.hypot(t.p[3] - t.p[0], t.p[4] - t.p[1], t.p[5] - t.p[2]) > 1e-4
+      || Math.hypot(t.p[6] - t.p[0], t.p[7] - t.p[1], t.p[8] - t.p[2]) > 1e-4);
+    // Act: tam giác nằm hẳn trong khoảng không trên mặt hào quanh chỗ hai khối (cao 2–4,5 m, cách xa tường và hiên)
+    const floating = solid.filter((t) => [0, 3, 6].every((i) => t.p[i] > 56 && t.p[i] < 61 && t.p[i + 1] > 2 && t.p[i + 1] < 4.5 && t.p[i + 2] > -40 && t.p[i + 2] < -35));
+    // Assert: hào vẫn còn hình, hai khối thì không
+    expect(solid.length).toBeGreaterThan(100);
+    expect(floating).toEqual([]);
+  });
+
   it('Góc hào (Thủ) nhìn được mặt hào nhưng không thấy người đứng ở Đường hào, dọc Đường hào (Công)', () => {
     // Mắt cao 1,6 m; Góc hào là nền +2 m. Thủy tạ vắt ngang hào chắn tầm nhìn dọc mặt nước
     const eye = (x: number, y: number, z: number): Vec3 => ({ x, y: y + 1.6, z });
