@@ -2,6 +2,46 @@ import { describe, expect, it } from 'vitest';
 import { ATTACK_PLAYS, DEFEND_PLAYS, Learner, resetLearning } from '../src/ai/learning';
 
 describe('bot tự học', () => {
+  it('học chuỗi đổi khu, giảm tin khi đối thủ đổi thói quen và không đoán khi mất dấu', () => {
+    resetLearning();
+    const learner = new Learner();
+    const note = (site: 'A' | 'B' | null) => learner.record('defend', 'balanced', 0, 1, false, { site });
+    note('A'); note('B'); note('A');
+    expect(learner.nextSite()).toBeNull();
+    note('B'); note('A');
+    expect(learner.nextSite()).toBe('B');
+    note('A');
+    expect(learner.nextSite()).toBeNull();
+    note(null);
+    expect(learner.nextSite()).toBeNull();
+    resetLearning();
+  });
+  it('chỉ hỗ trợ phe yếu theo kết quả thật, tách từng bản đồ và bỏ dần kết quả cũ', () => {
+    resetLearning();
+    const learner = new Learner('ha_noi');
+    const hueStart = new Learner('hue').reactionOffset('attack');
+    for (let i = 0; i < 23; i++) {
+      learner.record('attack', 'A-fast', 1, 1, true);
+      learner.record('defend', 'balanced', 0, 1, false);
+    }
+    expect(learner.support('defend')).toBe(0);
+    expect(learner.reactionOffset('attack')).toBe(0.2);
+    learner.record('attack', 'A-fast', 1, 1, true);
+    expect(learner.reactionOffset('attack')).toBeGreaterThan(0);
+    expect(learner.reactionOffset('defend')).toBe(-learner.reactionOffset('attack'));
+    expect(new Learner('hue').reactionOffset('attack')).toBe(hueStart);
+    expect(new Learner('ha_noi').support('defend')).toBe(1);
+    expect(learner.support('attack')).toBe(0);
+    expect(new Learner('hue').support('defend')).toBe(0);
+    for (let i = 0; i < 96; i++) learner.record('attack', 'B-fast', 0.7, 1, i % 2 === 0);
+    expect(learner.support('defend')).toBe(0);
+    expect(learner.support('attack')).toBe(0);
+    for (let i = 0; i < 64; i++) learner.record('attack', 'B-fast', 0.7, 1, false);
+    expect(learner.support('attack')).toBe(1);
+    expect(learner.reactionOffset('attack')).toBe(-0.2);
+    expect(learner.support('defend')).toBe(0);
+    resetLearning();
+  });
   it('chọn lối hay thắng nhiều hơn sau khi học', () => {
     resetLearning();
     const l = new Learner();

@@ -139,14 +139,19 @@ def props():
     mx, mz = cx(15), cz(16)
     H.cay_da(mx, mz - 1.0)
     m.bench(cx(13) - 0.5, cz(17), 90); m.bench(cx(17) + 0.5, cz(17) + 0.5, -90)
-    H.bia_hoi(cx(17), cz(18) + 0.6); m.quan_coc(cx(14) + 0.2, cz(14) - 0.8)
-    H.xich_lo(cx(16), cz(14) - 0.6, 80)
+    # Bàn ghế và thùng bia sát tường phía nam, bên cạnh cây ở góc tây nam.
+    H.bia_hoi(-8.0, 11.0)
+    m.quan_coc(cx(14) + 0.2, cz(14) - 0.8)
+    # Xích lô sát gờ đông Cây đa, chừa khoảng đáp cách sạp trên gờ.
+    H.xich_lo(6.55, -5.7, 80)
     # cửa đôi giữa Cây đa và phố sang B
     K.door_pair(cx(20), 0.0, (cz(20) + cz(21))/2, 90, hexc('#3f5e4a'), w=8.0, h=3.6, open_a=65, open_b=-20)
     # gờ: vài thùng cho Cảnh sát nấp trước khi nhảy
     at(2.0, m.crates, cx(20) + 1.0, cz(15), 1.2, 1.2, 1.0, hexc('#7a5234'))
     # ngõ zíc zắc
-    m.crates(cx(16) + 0.9, cz(23), 1.2, 1.2, 1.6, m.C['styro']); m.motorbike(cx(12) - 0.8, cz(24) + 1.0, 0, rng.choice(m.SIGNS))
+    # Sát tường phía nam, bên trái sạp hàng, chừa lối ở khúc ngoặt.
+    m.crates(7.6, 35.3, 1.2, 1.2, 1.6, m.C['styro'])
+    m.motorbike(cx(12) - 0.8, cz(24) + 1.0, 0, rng.choice(m.SIGNS))
     # ---------------- khu B: sân thượng, bờ hồ, cầu, đảo, liễu
     H.pavilion((cx(26) + cx(27))/2, (cz(15) + cz(16))/2)
     for (r, c_) in ((12, 22), (12, 29), (19, 29), (18, 22)): H.willow(cx(c_) + rng.uniform(-0.6, 0.6), cz(r) + rng.uniform(-0.6, 0.6))

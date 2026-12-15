@@ -45,6 +45,20 @@ function setup() {
 const idx = (s: Slot) => SLOTS.flatMap((x, i) => (x === s ? [i] : []));
 
 describe('phe Thủ ứng cứu khi đồng đội ngã ở một khu', () => {
+  it('không chọn trùng điểm đã có người nhận nếu còn chỗ trống', () => {
+    const { brain, team } = setup();
+    brain.assignments.clear();
+    const keys = new Set<string>();
+    for (const c of team.slice(0, map.holds.A.length)) {
+      const h = brain.pickHold('A')!;
+      expect(keys.has(h.key)).toBe(false);
+      keys.add(h.key);
+      brain.assignments.set(c.id, { kind: 'hold', site: 'A', holdKey: h.key, goal: h.p, route: [] });
+    }
+    expect(brain.pickHold('A')).not.toBeNull();
+    team[0].alive = false;
+    expect(brain.pickHold('A')?.key).toBe(brain.assignments.get(team[0].id)?.holdKey);
+  });
   it('người giữ giữa và người dư ở khu kia sang ứng cứu ngay, khu kia còn giữ một người neo', () => {
     const s = setup();
     const victim = s.team[idx('A')[0]];

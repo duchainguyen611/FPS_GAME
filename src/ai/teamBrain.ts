@@ -104,6 +104,14 @@ export class TeamBrain {
   memory = new TeamMemory();
   /** Lúc gần nhất đội tận mắt thấy từng địch (cho radar của người chơi). */
   sighted = new Map<number, number>();
+  protected observedPrices = new Map<number, number>();
+  private noise: { pos: Vector3; time: number } | null = null;
+  private coordination = 0;
+  reactionOffset = 0;
+
+  hearNoise(pos: Vector3, time: number) {
+    if (!this.noise || time > this.noise.time) this.noise = { pos: pos.clone(), time };
+  }
   /** Góc đã kiểm tra / đang có người ngắm (chia góc khi đi nhóm). */
   angles = new TeamAngles();
   private callouts = new CalloutQueue();
@@ -182,7 +190,7 @@ export class TeamBrain {
   /** Công: mức địch dồn người ở từng khu (số Thủ thấy ở khu vượt quá 2, cộng dồn và phai dần qua các vòng). */
   private siteHeavy: Record<SiteId, number> = { A: 0, B: 0, C: 0 };
   /** Công: các Thủ đã thấy ở khu mình đánh trước khi bom đặt (vòng này). */
-  private defSeen = new Set<number>();
+  private defSeen: Record<SiteId, Set<number>> = { A: new Set(), B: new Set(), C: new Set() };
   private antiExecCd = 0;
   private delayCd = 0;
   private lastSay = new Map<string, number>();
@@ -220,7 +228,7 @@ export class TeamBrain {
   constructor(public team: Team, protected map: MapData,
     readonly decisions = new DecisionLearner(), private opponents = new OpponentBook(map.id),
     /** Bản đồ chỗ chết theo phe (dùng chung hai đội, lưu máy theo bản đồ). */
-    readonly deaths = new DeathMap(map.id)) {
+    readonly deaths = new DeathMap(map.id), private nav?: BotWorld['nav']) {
     this.learner = new Learner(map.id);
   }
 
@@ -345,8 +353,8 @@ export class TeamBrain {
    */
   spot(c: Character, e: Character, time: number, teamwork = 0.5) {
     const [a, b] = MEMORY.calloutDelay;
-    this.memory.report(e.id, e.pos, time, 'seen', a + (b - a) * Math.random() * (1.3 - teamwork * 0.6));
-    this.sighted.set(e.id, time);
+    const delay = a + (b - a) * Math.random() * (1.3 - teamwork * 0.6);
+    this.report(e, e.pos, time, 'seen', a + (delay - a) * (1 - this.coordination * 0.5));
     const name = this.placeName(e.pos.x, e.pos.z);
     const isSite = !!this.map.zones.find((z) => this.isSite(z.id) && e.pos.x >= z.minX && e.pos.x <= z.maxX && e.pos.z >= z.minZ && e.pos.z <= z.maxZ);
     this.callouts.sighting(c, e.id, name, isSite, e.pos, time, teamwork);
@@ -408,9 +416,13 @@ export class TeamBrain {
   newRound(side: Side, bots: Bot[], player: Character | null) {
     this.deathWarned.clear();
     this.side = side;
+    this.coordination = this.learner.support(side);
+    this.reactionOffset = this.learner.reactionOffset(side);
     this.bots = bots;
     this.memory.reset();
     this.sighted.clear();
+    this.observedPrices.clear();
+    this.noise = null;
     this.callouts.reset();
     this.groupDelay.clear();
     this.recentDeaths = [];
@@ -450,6 +462,7 @@ export class TeamBrain {
     this.retakeGoAt = null;
     this.calls = [];
     this.routeSite = null;
+    this.generatedPlan = null;
     this.routeDied = false;
     this.advantage = 0;
     this.nadeCooldown = 0;
@@ -457,7 +470,7 @@ export class TeamBrain {
     this.hitSite = null;
     this.siteContact.clear();
     this.quietSent.clear();
-    this.defSeen.clear();
+    for (const s of this.sites) this.defSeen[s].clear();
     this.antiExecCd = 0;
     this.delayCd = 0;
     this.cautious = false;
@@ -526,7 +539,7 @@ export class TeamBrain {
         const k = used[site] = (used[site] ?? -1) + 1;
         const list = lists[site]!;
         const { p: base, key } = list[k % list.length];
-        const goal = { x: base.x + rand(-0.8, 0.8), z: base.z + rand(-0.8, 0.8) };
+        const goal = this.varyPoint(base, 0.8);
         const a: Assignment = { kind: 'hold', site, route: [], goal, holdKey: key };
         // Người liều lĩnh có thể ra sớm bắt góc trên đường địch tới, đầu vòng rồi lùi về
         if (early < maxEarly && site !== 'mid' && b.role !== 'sniper' && b.traits.aggression > (this.aggro ? 0.3 : 0.55) && Math.random() < earlyChance) {
@@ -578,7 +591,15 @@ export class TeamBrain {
   protected defendPrior(habit: SiteId | null): Partial<Record<DefendPlay, number>> {
     const prior: Partial<Record<DefendPlay, number>> = {};
     const add = (p: DefendPlay, v: number) => { prior[p] = (prior[p] ?? 0) + v; };
+    // Điểm khởi đầu từ mô phỏng 5v5. Nhường cho thông tin đối thủ khi đã đọc được thói quen.
+    if (!habit) {
+      if (this.map.id === 'ha_noi') add('balanced', 0.13);
+      if (this.map.id === 'sai_gon') { add('stackA', 0.1); add('stackB', 0.06); }
+      if (this.map.id === 'da_nang') add('stackB', 0.1);
+    }
     if (habit) add(`stack${habit}` as DefendPlay, 0.15);
+    const predicted = this.learner.nextSite();
+    if (predicted && !habit && this.isSite(predicted)) add(`stack${predicted}`, 0.1);
     const lost = this.learner.lostStreak('defend');
     if (lost) {
       const sites = lost.map((r) => r.site);
@@ -598,6 +619,16 @@ export class TeamBrain {
     this.say(c, r === null ? `Trying ${name} this round.` : `Going ${name} (won ${Math.round(r * 100)}% before).`);
   }
 
+  /** Biến đổi nhỏ theo từng bot nhưng không dịch vào tường hoặc sang tầng khác. */
+  private varyPoint(base: P, radius: number): P {
+    for (let i = 0; i < 3; i++) {
+      const x = base.x + rand(-radius, radius), z = base.z + rand(-radius, radius);
+      if (!this.nav || (this.nav.isFree(x, z, base.y)
+        && this.nav.walkable(base.x, base.z, x, z, base.y, base.y))) return { x, z, y: base.y };
+    }
+    return { ...base };
+  }
+
   /** Các điểm giữ của một khu, xếp theo điểm đã học (cao trước). */
   private rankHolds(site: SiteId | 'mid') {
     return this.map.holds[site].map((p, i) => ({ p, key: `${site}:${i}`, s: this.learner.holdScore(`${site}:${i}`) }))
@@ -607,9 +638,19 @@ export class TeamBrain {
   /** Chọn một điểm giữ tốt của khu (tránh chỗ gần `avoid`). */
   pickHold(site: SiteId | 'mid', avoid?: P): { p: P; key: string } | null {
     const list = this.rankHolds(site).filter((h) => !avoid || Math.hypot(h.p.x - avoid.x, h.p.z - avoid.z) > 3);
-    // Lấy ngẫu nhiên trong 2 chỗ tốt nhất
-    const h = list[Math.random() < 0.65 ? 0 : Math.min(1, list.length - 1)];
-    return h ? { p: { x: h.p.x + rand(-0.8, 0.8), z: h.p.z + rand(-0.8, 0.8) }, key: h.key } : null;
+    // Tính cả đồng đội đang trên đường. Khi hết chỗ, chia đều thay vì dồn một điểm.
+    const occupancy = new Map<string, number>();
+    for (const b of this.bots) {
+      if (!b.c.alive) continue;
+      const a = this.assignments.get(b.c.id);
+      if (a?.kind !== 'hold' || a.site !== site || !a.holdKey) continue;
+      occupancy.set(a.holdKey, (occupancy.get(a.holdKey) ?? 0) + 1);
+    }
+    const load = (h: typeof list[number]) => occupancy.get(h.key) ?? 0;
+    const min = Math.min(...list.map(load));
+    const choices = list.filter(h => load(h) === min);
+    const h = choices[Math.random() < 0.65 ? 0 : Math.min(1, choices.length - 1)];
+    return h ? { p: this.varyPoint(h.p, 0.8), key: h.key } : null;
   }
 
   /** Điểm ra sớm: trên một đường địch tới khu, cách tâm khu 14–28 m (chọn điểm xa nhất). */
@@ -624,7 +665,7 @@ export class TeamBrain {
     if (bi < 0) return null;
     const at = route[bi];
     const look = bi > 0 ? route[bi - 1] : this.map.spawns.attack[0];
-    return { at: { x: at.x + rand(-0.5, 0.5), z: at.z + rand(-0.5, 0.5) }, look };
+    return { at: this.varyPoint(at, 0.5), look };
   }
 
   /** Điểm tập kết của phe Tấn công ngay trước một khu (điểm cuối mỗi đường vào). */
@@ -917,24 +958,53 @@ export class TeamBrain {
         this.say(bots[0].c, `Route: via ${this.placeName(m.x, m.z)}.`);
       }
     }
-    const split = this.attackStyle === 'split' && !direct && routes.length > 1;
+    const primary = routes[main] ?? [];
+    const staging = primary.at(-1);
+    const start = bots[0]?.c.pos;
+    const generated = this.nav && start && staging && primary.length >= 3
+      && !this.fake && !direct && this.executeAt === null && bots.length >= 4 && Math.random() < 0.28;
+    const alternatives = generated ? [0.4, 0.7].flatMap((fraction, index) => {
+      const anchor = primary[Math.floor((primary.length - 1) * fraction)];
+      const route = this.nav!.findPath(start!.x, start!.z, staging!.x, staging!.z,
+        start!.y, staging!.y, [{ x: anchor.x, z: anchor.z, r: 6 }], 12);
+      if (!route || route.length < 2) return [];
+      // Only keep detours with a waypoint away from the authored routes.
+      const distinct = route.some(p => routes.every(existing => existing.every((b, i) => {
+        const a = existing[i - 1] ?? b;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) > 4;
+      })));
+      if (!distinct || NavGridLen(start!, route) > NavGridLen(start!, primary) * 1.45) return [];
+      return [1, 2].map(count => {
+        const key = `${site}:${main}:detour:${index}:${count}`;
+        const stats = this.generatedResults.get(key);
+        const score = ((stats?.wins ?? 0) + 1) / ((stats?.rounds ?? 0) + 2)
+          + Math.random() * 0.3;
+        return { route, count, key, score };
+      });
+    }) : [];
+    const plan = alternatives.sort((a, b) => b.score - a.score)[0];
+    this.generatedPlan = plan?.key ?? null;
+    const split = !direct && (!!plan || (routes.length > 1 && this.attackStyle === 'split'));
     const splitGroup = new Map<number, number>();
     if (split) {
       const order = [...bots].sort((a, b) => (b.c.hasBomb ? 1 : 0) - (a.c.hasBomb ? 1 : 0));
-      order.forEach((b, k) => splitGroup.set(b.c.id, k < Math.ceil(order.length * 0.6) ? main : (main + 1) % routes.length));
+      const primaryCount = plan ? order.length - plan.count : Math.ceil(order.length * 0.6);
+      order.forEach((b, k) => splitGroup.set(b.c.id, k < primaryCount ? main : plan ? routes.length : (main + 1) % routes.length));
     }
     bots.forEach((b, i) => {
       const lurk = !split && !direct && b.role === 'lurker' && !b.c.hasBomb && routes.length > 1;
       const group = split ? splitGroup.get(b.c.id)! : lurk ? (main + 1) % routes.length : main;
-      const route = direct ? [] : routes[group];
+      const route = direct ? [] : plan && group === routes.length ? plan.route : routes[group];
       const holds = this.map.holds[site];
       const base = holds[i % holds.length];
       const carrier = b.c.hasBomb;
-      const goal = carrier ? this.plantGoal(site) : { x: base.x + rand(-1.2, 1.2), z: base.z + rand(-1.2, 1.2) };
+      const goal = carrier ? this.plantGoal(site) : this.varyPoint(base, 1.2);
       if (carrier) this.carrierId = b.c.id;
       const follow = !carrier && followIds.includes(b.c.id);
       // Điểm tập kết giữ nguyên (không lệch) để ai cũng đứng sau góc
-      const pts = route.map((q, k) => (k === route.length - 1 ? { x: q.x + rand(-0.6, 0.6), z: q.z + rand(-0.6, 0.6) } : { x: q.x + rand(-1, 1), z: q.z + rand(-1, 1) }));
+      const pts = route.map((q, k) => this.varyPoint(q, k === route.length - 1 ? 0.6 : 1));
       this.assignments.set(b.c.id, {
         kind: 'attack', site, route: pts,
         goal,
@@ -958,6 +1028,8 @@ export class TeamBrain {
 
   /** Đường đi chung của đội tấn công vòng này (các điểm, lệch nhẹ). */
   private mainRoute = 0;
+  private generatedPlan: string | null = null;
+  private generatedResults = new Map<string, { wins: number; rounds: number }>();
   /** Khu của tuyến chính vòng này (null: chưa giao tuyến) và có người chết trên đường trước khi ập khu chưa. */
   private routeSite: SiteId | null = null;
   private routeDied = false;
@@ -985,28 +1057,29 @@ export class TeamBrain {
   }
   private teamRoute(): P[] {
     const routes = this.map.routes[this.plan];
-    return (routes[this.mainRoute % routes.length] ?? []).map((q) => ({ x: q.x + rand(-1, 1), z: q.z + rand(-1, 1) }));
+    return (routes[this.mainRoute % routes.length] ?? []).map(q => this.varyPoint(q, 1));
   }
 
   /** Ghi tin về địch lên bảng (nguồn: thấy / nghe / đồng đội báo / bị bắn). */
   report(enemy: Character, pos: Vector3, time: number, source: InfoSource = 'team', delay = 0) {
     this.memory.report(enemy.id, pos, time, source, delay);
-    if (source === 'seen' && delay === 0) {
+    if (source === 'seen') {
+      this.observedPrices.set(enemy.id, enemy.weapon.def.price);
       this.sighted.set(enemy.id, time);
       // Công: đếm số Thủ đứng ở khu mình đánh (trước khi bom đặt) để biết địch có dồn người ở đây không
       if (this.side === 'attack' && !this.planted) {
-        const c0 = this.map.siteCenters[this.plan];
-        if (Math.hypot(pos.x - c0.x, pos.z - c0.z) < 22) this.defSeen.add(enemy.id);
+        const { s, d } = this.nearestSite(pos.x, pos.z);
+        if (d < 22) this.defSeen[s].add(enemy.id);
       }
       // Thủ: đối thủ phe Công xuất hiện gần khu nào (lần thấy gần nhất trước khi bom đặt)
       if (this.side === 'defend' && !this.planted) {
-        const s = this.sites.find((k) => Math.hypot(pos.x - this.map.siteCenters[k].x, pos.z - this.map.siteCenters[k].z) < OPPONENTS.siteR);
-        if (s) this.attackSeen.set(enemy.id, s);
+        const { s, d } = this.nearestSite(pos.x, pos.z);
+        if (d < OPPONENTS.siteR) this.attackSeen.set(enemy.id, s);
       }
     }
   }
 
-  forget(id: number) { this.memory.forget(id); this.sighted.delete(id); }
+  forget(id: number) { this.memory.forget(id); this.sighted.delete(id); this.observedPrices.delete(id); }
 
   /** Có bot còn sống nào trong đội nghe được âm thanh này không (đội chỉ biết những gì nghe được). */
   heard(alive: Bot[], s: SoundEvent): boolean {
@@ -1080,6 +1153,8 @@ export class TeamBrain {
       const d = m.pos.distanceTo(from);
       if (d < bestD) { bestD = d; best = m.pos; }
     }
+    if (!best && this.noise && time - this.noise.time <= Math.min(maxAge, 1.5)
+      && this.noise.pos.distanceTo(from) < maxDist) return this.noise.pos;
     return best;
   }
 
@@ -1249,7 +1324,7 @@ export class TeamBrain {
         const need = this.attackStyle === 'fast' ? 0.34 : 0.6;
         const maxWait = COURAGE.maxWait[this.attackStyle] ?? COURAGE.maxWait.default;
         let groupsReady = ready >= Math.min(group.length, Math.max(this.attackStyle === 'fast' ? 2 : 3, Math.ceil(group.length * need)));
-        if (this.attackStyle === 'split') {
+        if (this.attackStyle === 'split' || this.generatedPlan) {
           // Chia quân: mỗi mũi phải có ít nhất một nửa số người đã tới điểm tập kết
           const ids = new Set(group.map((b) => this.assignments.get(b.c.id)?.group ?? 0));
           groupsReady = [...ids].every((g) => {
@@ -1538,7 +1613,7 @@ export class TeamBrain {
     this.goAt = goIn;
     // Chia quân: mũi gần khu hơn chờ thêm để hai mũi ló vào cùng lúc (lệch ≤ 1,5 giây) (§6.2)
     this.groupDelay.clear();
-    if (this.attackStyle === 'split') {
+    if (this.attackStyle === 'split' || this.generatedPlan) {
       const travel = new Map<number, number>();
       for (const b of crew) {
         const a = this.assignments.get(b.c.id);
@@ -1823,11 +1898,20 @@ export class TeamBrain {
    * (và Công đặt được bom). Vòng tiết kiệm / mua liều ít ý nghĩa hơn nên học nhẹ tay.
    */
   roundResult(won: boolean, info: { enemyDead: number; enemyTotal: number; planted: boolean; allyDead?: number; defused?: boolean; reason?: string } = { enemyDead: 0, enemyTotal: 1, planted: false }) {
+    for (const bot of this.bots) bot.roundMood(won);
+    if (this.generatedPlan) {
+      const stats = this.generatedResults.get(this.generatedPlan) ?? { wins: 0, rounds: 0 };
+      stats.rounds++;
+      stats.wins += Number(won);
+      this.generatedResults.set(this.generatedPlan, stats);
+    }
     this.updateStarForm(won);
     const objective = this.side === 'attack' ? info.planted : !!info.defused;
     const reward = roundReward(won, info.enemyDead, info.allyDead ?? 0, objective);
     const weight = { full: 1, pistol: 0.8, force: 0.7, eco: 0.35 }[this.buyMode];
-    const site = this.side === 'attack' ? this.plan : this.hitSite;
+    // Tiếng động đơn lẻ có thể là đòn giả. Chỉ học chuỗi khu đã thấy hoặc đã đặt bom.
+    const confirmed = info.planted || [...this.attackSeen.values()].some(s => s === this.hitSite);
+    const site = this.side === 'attack' ? this.plan : confirmed ? this.hitSite : null;
     this.learner.record(this.side, this.play, reward, weight, won, { site, reason: info.reason, planted: info.planted });
     // Học tiền: force chấm theo vòng này; eco thì đợi vòng full buy sau mới chấm
     if (this.buyLearn) {
@@ -1842,14 +1926,14 @@ export class TeamBrain {
     if (this.side === 'attack') {
       // Nhớ khu nào địch dồn người (phai dần để bắt kịp khi địch đổi cách xếp)
       for (const s of this.sites) this.siteHeavy[s] *= 0.6;
-      this.siteHeavy[this.plan] += Math.max(0, this.defSeen.size - 2);
+      for (const s of this.sites) this.siteHeavy[s] += Math.max(0, this.defSeen[s].size - 2);
     }
     if (this.side === 'defend') {
-      // Hồ sơ đối thủ: mỗi người phe Công vòng này vào khu nào (không thấy vào khu nào: khu bị đặt bom nếu có)
-      for (const e of this.enemies) this.opponents.noteAttack(e, this.attackSeen.get(e.id) ?? (info.planted ? this.hitSite : null));
+      // Biết nơi đặt bom không có nghĩa là đã thấy mọi đối thủ ở đó.
+      for (const e of this.enemies) this.opponents.noteAttack(e, this.attackSeen.get(e.id) ?? null);
       // Nhớ khu địch đánh (cũ dần theo thời gian để bắt kịp khi địch đổi lối)
       for (const s of this.sites) this.enemyHits[s] *= 0.85;
-      if (this.hitSite) this.enemyHits[this.hitSite] += 1;
+      if (site) this.enemyHits[site] += 1;
       return;
     }
   }

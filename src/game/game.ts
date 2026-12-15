@@ -222,7 +222,7 @@ export class Game implements BotWorld {
     if (!deaths) this.deathMaps.set(this.map.id, deaths = new DeathMap(this.map.id, browserKV()));
     const make = (t: Team) => {
       const Brain = this.brainKinds?.[t] === 'pro' ? ProTeamBrain : TeamBrain;
-      return new Brain(t, this.map, this.decisions, book, deaths);
+      return new Brain(t, this.map, this.decisions, book, deaths, this.nav);
     };
     return { blue: make('blue'), orange: make('orange') };
   }
@@ -2039,7 +2039,12 @@ ${this.gpuName()}`;
         : p.pos.clone().setY(1.2);
       const coming = brain.playerCall(this, p, at, false);
       this.addPing(p, at, 'spot', cmd.kind === 'site' ? `Site ${cmd.site}` : 'Theo tôi');
-      if (!coming.length) cmd = null;
+      if (coming.length) {
+        this.botChat(coming, cmd.kind === 'site' ? `Rõ, đang tới khu ${cmd.site}.` : 'Rõ, tôi đang tới.', 'team');
+      } else {
+        this.botChat(this.chars.filter(c => c.team === p.team && c.alive && !c.human), 'Chưa thể tới hỗ trợ lúc này.', 'team');
+      }
+      return;
     }
     const r = teamReply(text, cmd, this.match.sideOf[p.team]);
     if (r) this.botChat(this.chars.filter((c) => c.team === p.team && !c.human), r, 'team');

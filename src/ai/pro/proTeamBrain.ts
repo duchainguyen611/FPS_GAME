@@ -85,8 +85,8 @@ export class ProTeamBrain extends TeamBrain {
     const gun = (c: Character) => c.slots.primary?.def.price ?? c.slots.secondary?.def.price ?? 0;
     const myGun = mine.length ? mine.reduce((s, c) => s + gun(c), 0) / mine.length : 0;
     // Súng địch: chỉ những người đội đã tận mắt thấy trong vòng; chưa thấy ai thì coi như ngang mình
-    const seen = foes.filter((c) => this.sighted.has(c.id));
-    const enemyGun = seen.length ? seen.reduce((s, c) => s + gun(c), 0) / seen.length : myGun;
+    const seen = foes.filter((c) => this.observedPrices.has(c.id));
+    const enemyGun = seen.length ? seen.reduce((s, c) => s + this.observedPrices.get(c.id)!, 0) / seen.length : myGun;
     const planted = w.bomb.state === 'planted';
     let defuseNeed = 10;
     if (this.side === 'defend' && planted && alive.length) {

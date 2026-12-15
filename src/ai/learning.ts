@@ -45,6 +45,9 @@ export interface RoundNote {
 }
 interface Store {
   v: 1;
+  /** Một mẫu cho mỗi vòng, chỉ phe Công ghi. Dùng kết quả thật, tách khỏi điểm thưởng. */
+  attackResults?: number[];
+  reactionBiasMs?: number;
   attack: Record<string, Stat>;
   defend: Record<string, Stat>;
   /** Điểm giữ của Thủ: hạ được (k) / bị hạ (d). Khoá "A:3". */
@@ -63,6 +66,9 @@ interface Store {
 const KEY = 'diemNong.botLearning.v2';
 /** Trí nhớ lâu dài phai dần để theo kịp lối chơi mới. */
 const DECAY = 0.97;
+// Giá trị khởi tạo (ms) ước lượng từ mô phỏng 5v5, trước khi có lịch sử trên máy.
+const INITIAL_BIAS: Record<MapId, number> = { hue: 120, ha_noi: 45, sai_gon: 115, da_nang: 120 };
+const MAX_BIAS_MS = 200;
 /** Trọng số: kinh nghiệm lâu dài / trong trận. */
 const W_GLOBAL = 0.5, W_MATCH = 1.6;
 const DANGER_MAX = 24;
@@ -118,6 +124,21 @@ export class Learner {
   /** map: bản đồ đang chơi (kinh nghiệm lâu dài đọc / ghi theo bản đồ này). */
   constructor(readonly map: MapId = 'hue') {}
 
+  /** Mức ưu tiên kinh nghiệm cho phe yếu hơn theo lịch sử bản đồ. */
+  support(kind: 'attack' | 'defend') {
+    const results = load(this.map).attackResults;
+    if (!results || results.length < 24) return 0;
+    const margin = results.reduce((sum, win) => sum + win - 0.5, 0);
+    const deficit = (kind === 'attack' ? -margin : margin) / (results.length + 24);
+    return Math.min(1, Math.max(0, (deficit - 0.03) / 0.1));
+  }
+
+  /** Hiệu chỉnh đối xứng, chỉ cho tương tác giữa bot với bot. */
+  reactionOffset(kind: 'attack' | 'defend') {
+    const ms = load(this.map).reactionBiasMs ?? INITIAL_BIAS[this.map];
+    return (kind === 'attack' ? ms : -ms) / 1000;
+  }
+
   private match: { attack: Record<string, Stat>; defend: Record<string, Stat> } = { attack: {}, defend: {} };
   private matchRoutes: Record<string, { n: number; d: number }> = {};
   private matchHolds: Record<string, { k: number; d: number }> = {};
@@ -128,7 +149,9 @@ export class Learner {
     const m = this.match[kind][play] ?? { w: 0, n: 0 };
     const a = 1 + g.w * W_GLOBAL + m.w * W_MATCH;
     const b = 1 + (g.n - g.w) * W_GLOBAL + (m.n - m.w) * W_MATCH;
-    return sampleBeta(a, b);
+    const sample = sampleBeta(a, b);
+    // Khi phe này yếu, giảm nhiễu chọn bài nhưng luôn giữ cơ hội khám phá.
+    return sample + this.support(kind) * 0.55 * (a / (a + b) - sample);
   }
 
   /** Các vòng gần đây trong trận (lối đã chọn, thắng hay không, khu bị đánh, cách thua) — chống bị đoán bài. */
@@ -136,6 +159,26 @@ export class Learner {
 
   /** Vòng gần nhất của một phe trong trận (null: chưa có). */
   last(kind: 'attack' | 'defend'): RoundNote | null { return this.history[kind].at(-1) ?? null; }
+
+  /** Dự đoán từ chuỗi khu đã xác nhận. Không nối hai lần thấy qua một vòng mất dấu. */
+  nextSite(): SiteId | null {
+    const recent = this.history.defend;
+    const last = recent.at(-1)?.site;
+    if (!last) return null;
+    const tally = new Map<SiteId, number>();
+    let total = 0, samples = 0;
+    for (let i = 1; i < recent.length; i++) {
+      const site = recent[i].site;
+      if (recent[i - 1].site !== last || !site) continue;
+      const weight = 0.8 ** (recent.length - 1 - i);
+      tally.set(site, (tally.get(site) ?? 0) + weight);
+      total += weight;
+      samples++;
+    }
+    if (samples < 2) return null;
+    for (const [site, weight] of tally) if (weight >= total * 0.75) return site;
+    return null;
+  }
 
   /**
    * Thua BANDIT.lossStreak vòng liên tiếp (cùng phe, trong trận) → trả về các vòng thua đó: vòng sau phải
@@ -183,6 +226,14 @@ export class Learner {
   /** Ghi kết quả vòng: reward 0..1, weight: độ tin của vòng (vòng tiết kiệm thua thì ít ý nghĩa). */
   record(kind: 'attack' | 'defend', play: string, reward: number, weight: number, won?: boolean, note: Omit<RoundNote, 'play' | 'won'> = {}) {
     const s = load(this.map);
+    if (kind === 'attack' && won !== undefined) {
+      const results = s.attackResults ??= [];
+      results.push(Number(won));
+      // Hiệu chỉnh chậm theo kết quả. Không tích lũy vượt ngưỡng khi thắng liên tiếp.
+      const next = (s.reactionBiasMs ?? INITIAL_BIAS[this.map]) + (won ? 7 : -7);
+      s.reactionBiasMs = Math.max(-MAX_BIAS_MS, Math.min(MAX_BIAS_MS, next));
+      if (results.length > 96) results.shift();
+    }
     for (const st of Object.values(s[kind])) { st.w *= DECAY; st.n *= DECAY; }
     const g = s[kind][play] ??= { w: 0, n: 0 };
     g.w += reward * weight; g.n += weight;

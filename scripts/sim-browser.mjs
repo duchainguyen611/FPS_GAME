@@ -8,12 +8,13 @@ import { chromium } from 'playwright';
 
 const rounds = Number(process.argv[2] ?? 10);
 const quiet = process.argv.includes('--quiet');
+const lite = process.argv.includes('--lite');
 // --profile: đo CPU từng hàm trong AI (bộ lấy mẫu của trình duyệt) + chia thời gian các nhịp nặng theo phương thức
 const profile = process.argv.includes('--profile');
-// Bản đồ: --map=hue | ha_noi | sai_gon (mặc định: bản đồ đang chọn trong cài đặt)
+// Bản đồ: --map=hue | ha_noi | sai_gon | da_nang. Dùng --lite để bỏ tải mô hình và dựng cảnh.
 const mapArg = process.argv.find((a) => a.startsWith('--map='))?.slice(6);
 
-const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
+const server = await createServer({ server: { port: 0, strictPort: false, hmr: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0] + 'play/';
 // Chromium của Playwright; chưa cài thì dùng Edge / Chrome có sẵn trên máy
@@ -32,9 +33,39 @@ try {
     const k = 'diem-nong-settings';
     localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), map: m }));
   }, mapArg);
+  // Chỉ thay phần khởi động trình duyệt. Game.tick, dữ liệu map và AI giữ nguyên.
+  if (lite) await page.route('**/src/main.ts*', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      import { Game, DEFAULT_SETTINGS } from './game/game.ts';
+      Game.prototype.frame = Game.prototype.prewarm = () => {};
+      Game.prototype.buildMapScene = function () { return new this.scene.constructor(); };
+      const settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('diem-nong-settings') || '{}') };
+      window.__game = new Game(document.getElementById('game'), settings);
+    `,
+  }));
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
-  await page.click('#play', { timeout: 120000 });
+  await page.evaluate((lite) => {
+    const g = window.__game;
+    if (lite) {
+      document.body.style.display = 'none';
+      g.presentRoundStart = () => {};
+    }
+    // Tạo bot thứ mười trước khi chia vai và mua đồ, cả khi chuyển trận.
+    const startRound = g.startRound.bind(g);
+    g.startRound = () => {
+      if (g.humans.length) {
+        g.humans = [];
+        g.player.human = g.player.isPlayer = false;
+        g.bots.push(g.brains[g.player.team].createBot(g.player, g.botDifficulty));
+      }
+      if (g.bots.length !== 10) throw new Error('Expected 10 bots');
+      startRound();
+    };
+  }, lite);
+  if (lite) await page.evaluate(() => { window.__game.startMatch(); });
+  else await page.click('#play', { timeout: 120000 });
   await page.waitForTimeout(300);
   let cdp = null;
   if (profile) {
@@ -45,20 +76,15 @@ try {
     await cdp.send('Profiler.start');
   }
 
+  const actualMap = await page.evaluate(() => window.__game.map.id);
+  if (mapArg && actualMap !== mapArg) throw new Error(`Expected ${mapArg}, loaded ${actualMap}`);
   const out = await page.evaluate(async (rounds) => {
     const g = window.__game;
     g.running = false;
-    // Người chơi thật được một bot điều khiển (đủ 5 đấu 5, cả hai đội đều là bot).
-    // Chạy lại sau mỗi trận mới (startMatch tạo lại bot và não đội).
-    const BotClass = g.bots[0].constructor;
     const log = [];
     const at = () => `${g.match.round}|${g.match.roundElapsed.toFixed(1).padStart(5)}s`;
     const setup = () => {
       g.running = false;
-      g.humans = []; // không còn người thật: nhân vật người chơi do bot điều khiển
-      g.player.human = false;
-      g.player.isPlayer = false;
-      g.bots.push(g.brains[g.player.team].createBot(g.player, g.settings.difficulty));
       for (const t of ['blue', 'orange']) g.brains[t].onSay = (c, text) => log.push(`${at()} [${t}] ${c.name}: ${text}`);
     };
     setup();
@@ -187,7 +213,7 @@ try {
     while (played < rounds && ticks < 60 * 60 * 3 * rounds) {
       if (g.match.phase === 'over') { g.startMatch(); setup(); lastScore = ''; }
       if (g.match.phase === 'live' && execAt === null && attackBrain().executeAt !== null) { execAt = g.match.roundElapsed; execTimes.push(execAt); }
-      if (g.match.phase === 'live' && g.match.roundElapsed < 1 / 30) st.plays.push(`${g.match.round}: ${g.brains.blue.side}=${g.brains.blue.play} / ${g.brains.orange.side}=${g.brains.orange.play}`);
+      if (g.match.phase === 'live' && g.match.roundElapsed < 1 / 30 && st.plays.length === played) st.plays.push(`${g.match.round}: ${g.brains.blue.side}=${g.brains.blue.play} / ${g.brains.orange.side}=${g.brains.orange.play}`);
       cur = 0;
       g.running = true;
       g.tick(1 / 60);
@@ -358,7 +384,9 @@ NHỊP NẶNG > 2 ms (${out.prof.spikes} nhịp, ms mỗi nhịp nặng)`, Math.
     show(out.prof.worst ?? {}, `
 NHỊP NẶNG NHẤT ${out.prof.worstMs?.toFixed(1)} ms (vòng|giai đoạn|thời điểm ${out.prof.worstAt})`, 1);
   }
-  if (process.argv.includes('--json')) console.log('SIMJSON ' + JSON.stringify({ metrics: out.metrics, preExec: out.preExec, counts: out.counts, lineups: out.metrics.lineupSuccess }));
+  if (out.counts.rounds !== rounds) throw new Error(`Only completed ${out.counts.rounds}/${rounds} rounds`);
+  const stuckCount = Object.values(out.stuck).reduce((total, n) => total + n, 0);
+  if (process.argv.includes('--json')) console.log('SIMJSON ' + JSON.stringify({ map: actualMap, stuckCount, metrics: out.metrics, preExec: out.preExec, counts: out.counts, lineups: out.metrics.lineupSuccess }));
   if (!quiet) console.log(out.log.join('\n'));
   console.log('\nLỐI CHƠI\n' + out.plays.join('\n'));
   console.log('\nKẾT QUẢ\n' + out.results.join('\n'));

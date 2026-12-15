@@ -117,10 +117,17 @@ export class Bot {
   private attention: Vector3 | null = null;
   private attentionUntil = 0;
   private lastSoundCheck = 0;
+  private noisePriority = 0;
+  private noiseAt = -10;
   private holdLooks: number[] = [];
   private holdLookIdx = 0;
   private nextHoldLook = 0;
   private stuckTime = 0;
+  private progressAt = 0;
+  private progressPos = new Vector3();
+  private escapeDir = 1;
+  private blocked: { x: number; z: number; until: number } | null = null;
+  private sidestep: { x: number; z: number; until: number } | null = null;
   /** Chỗ đứng lúc tìm đường (đầu đoạn đầu tiên của đường đi). */
   private pathStart = { x: 0, z: 0 };
   private jumpNext = false;
@@ -139,8 +146,8 @@ export class Bot {
   starFails = 0;
   dmgAtStart = 0;
   wasClutch = false;
-  /** Nghe tiếng nạp đạn của địch (id, lúc) — điểm yếu hợp lệ cho D1. */
-  private heardReload = new Map<number, number>();
+  /** Chỉ nhớ vị trí ước lượng và thời điểm, không biết danh tính từ âm thanh. */
+  private heardReload: { pos: Vector3; time: number } | null = null;
   /** Đã tới điểm tập kết, chờ cả đội ập vào. */
   atStaging = false;
   private goJitter = 0;
@@ -207,6 +214,12 @@ export class Bot {
   /** Lý do rút lui hiện tại (để nói và gỡ lỗi). */
   retreatR = Infinity;
   difficulty: Difficulty;
+  private confidence = 0;
+  private pressure = 0;
+
+  roundMood(won: boolean) {
+    this.confidence = clamp(this.confidence * 0.65 + (won ? 0.12 : -0.12), -0.3, 0.3);
+  }
 
   constructor(public c: Character, difficulty: Difficulty, public brain: TeamBrain) {
     this.d = DIFFICULTY[difficulty];
@@ -218,6 +231,14 @@ export class Bot {
 
   newRound() {
     this.state = 'idle';
+    this.pressure = 0;
+    this.stuckTime = 0;
+    this.progressAt = 0;
+    this.escapeDir = this.c.id % 2 ? 1 : -1;
+    this.blocked = null;
+    this.noiseAt = -10;
+    this.noisePriority = 0;
+    this.sidestep = null;
     this.deathSpotsDone.clear();
     this.target = null;
     this.path = [];
@@ -279,7 +300,7 @@ export class Bot {
     this.starFails = 0;
     this.dmgAtStart = this.c.damageDealt;
     this.wasClutch = false;
-    this.heardReload.clear();
+    this.heardReload = null;
   }
 
   // ───────────────────────── Lựu đạn ─────────────────────────
@@ -767,17 +788,23 @@ export class Bot {
       const h = hear(w.boxes, _eye, s.pos, s.radius);
       if (!h) continue;
       if (s.kind === 'defuse') this.heardDefuseAt = t;
-      if (s.kind === 'reload') this.heardReload.set(s.sourceId, t);
+      if (s.kind === 'reload') this.heardReload = { pos: new Vector3(h.pos.x, s.pos.y, h.pos.z), time: s.time };
       if (this.state === 'engage') continue;
       const guess = new Vector3(h.pos.x, s.pos.y, h.pos.z);
       const dist = h.dist;
+      // Giữ chú ý ngắn hạn thay vì quay theo mọi tiếng chân ở xa.
+      const importance = s.kind === 'defuse' || s.kind === 'plant' ? 4 : s.kind === 'shot' ? 2 : 1;
+      const priority = importance / (1 + dist / 12);
+      const focus = 0.35 + this.traits.patience * 0.5;
+      if (priority < this.noisePriority * (1 - (t - this.noiseAt) / focus)) continue;
+      this.noiseAt = t;
+      this.noisePriority = priority;
       this.attention = guess;
       this.attentionUntil = t + 2.5 + this.traits.patience * 3;
-      const enemy = w.chars.find((ch) => ch.id === s.sourceId);
-      if (enemy) this.brain.report(enemy, guess, t, 'heard');
+      this.brain.hearNoise(guess, s.time);
       // Liều lĩnh + gần → chủ động đi tìm
       if (s.kind === 'shot' && dist < 28 && this.state !== 'search' && !this.fallingBack(t) && !this.isCarrier && !this.survival(w)
-        && this.brain.decisions.canAsk(c.id, 'investigate', t) && this.investigate(w, guess, enemy ?? null)) {
+        && this.brain.decisions.canAsk(c.id, 'investigate', t) && this.investigate(w, guess, null)) {
         this.state = 'search';
         this.lastSeenPos.copy(guess);
         this.setPath(w, { x: guess.x, z: guess.z, y: guess.y });
@@ -1051,7 +1078,7 @@ export class Bot {
     // Đang canh kẻ vừa bắn hạ đồng đội: nó ló ra là bắn nhanh hơn
     if (e.id === this.witnessKiller && w.time < this.witnessReactUntil) react *= WITNESS.reactScale;
     // Địch là người chơi: luôn chờ tối thiểu 0,5 giây rồi mới bắn (mọi độ khó) — cho người chơi kịp phản ứng
-    this.reactAt = w.time + Math.max(e.human ? PLAYER_REACT_MIN : 0.12, react);
+    this.reactAt = w.time + (e.human ? Math.max(PLAYER_REACT_MIN, react) : Math.max(0.12, react + this.brain.reactionOffset));
     const scale = 1.25 - this.traits.aim * 0.5;
     const dist = Math.hypot(dx, dz);
     const distScale = clamp(0.7 + dist / 40, 0.7, 1.8);
@@ -1487,7 +1514,7 @@ export class Bot {
     // Điểm yếu địch: chỉ khi vừa thấy (≤ 1 giây) hoặc nghe được (tiếng nạp đạn, tiếng gỡ bom)
     const seenRecently = !!e && t - this.targetSeenAt < 1;
     const enemyWeak = (!!e && seenRecently && (e.isReloading(t) || e.isBlind(t) || !!e.action))
-      || (!!e && t - (this.heardReload.get(e.id) ?? -10) < 2)
+      || (!!this.heardReload && t - this.heardReload.time < 2 && this.heardReload.pos.distanceTo(p) < 5)
       || t - this.heardDefuseAt < 1.5;
     const flash = this.jobs.some((j) => j.type === 'luuChop')
       || w.flashesInAir().some((f) => f.owner.team === c.team && f.type === 'luuChop' && f.pos.distanceTo(p) < 12);
@@ -1510,7 +1537,11 @@ export class Bot {
       awpNoExit: myKind === 'sniper' && dist < DUEL.awpSwapDist * 1.5,
       mustFight: this.committed(w),
     };
-    const base = duelScore(inp);
+    const pressure = (this.matesAlive(w) === 0 ? 0.12 : 0)
+      + (w.time - c.lastHurtTime < 2 ? 0.14 : 0);
+    this.pressure += (pressure - this.pressure) * 0.35;
+    const base = duelScore(inp) + this.confidence * (0.5 + this.traits.aggression)
+      - this.pressure * (1.25 - this.traits.patience);
     const bonus = this.star ? starBonus(this.star, this.starCtx(w, enemyWeak)) : 0;
     const score = base + bonus;
     const verdict = duelVerdict(score);
@@ -1849,6 +1880,9 @@ export class Bot {
     this.pathGoal = goal;
     this.lastRepath = w.time;
     const avoid = this.brain.threatAvoid(w.time);
+    if (this.blocked && this.blocked.until > w.time) {
+      avoid.push({ x: this.blocked.x, z: this.blocked.z, r: 1.3 });
+    }
     this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y, avoid.length ? avoid : undefined, SNIPER_THREAT.avoidCost) ?? [];
     this.pathIdx = 0;
     this.pathStart = { x: this.c.pos.x, z: this.c.pos.z };
@@ -2197,6 +2231,11 @@ export class Bot {
       }
     }
 
+    // Giữ hướng tránh vật cản qua nhiều khung hình. Dừng ngay khi hết ý định đi.
+    if (this.sidestep) {
+      if (t >= this.sidestep.until || (!wx && !wz) || this.state === 'engage' || c.action) this.sidestep = null;
+      else { wx = this.sidestep.x; wz = this.sidestep.z; }
+    }
     // Góc chết đang chờ khói nở: đứng ngoài chờ, không bước vào đường bắn (đang đứng trong thì đi tiếp cho ra)
     if ((wx || wz) && this.state !== 'engage' && !this.brain.waitingSmoke(c.pos.x, c.pos.z, t)
       && this.brain.waitingSmoke(c.pos.x + wx * 1.5, c.pos.z + wz * 1.5, t)) { wx = 0; wz = 0; }
@@ -2205,13 +2244,54 @@ export class Bot {
 
     // Kẹt → nhảy và tìm đường lại
     const wishing = Math.hypot(wx, wz) > 0.1;
-    if (wishing && c.hSpeed() < 0.6 && c.onGround) {
+    // Tốc độ vẫn có thể cao khi đổi hướng liên tục ở mép vật cản.
+    const navigating = wishing && !c.action && this.state !== 'engage' && !!this.pathGoal;
+    if (!navigating || !this.progressAt || c.pos.distanceToSquared(this.progressPos) > 0.6 ** 2) {
+      this.progressAt = navigating ? t : 0;
+      this.progressPos.copy(c.pos);
+    }
+    const stalled = navigating && t - this.progressAt > 1.4;
+    if (wishing && (c.hSpeed() < 0.6 || stalled) && c.onGround) {
       this.stuckTime += dt;
-      if (this.stuckTime > 0.8) {
-        this.jumpNext = true;
+      if (this.stuckTime > 0.8 || stalled) {
         this.stuckTime = 0;
-        if (this.pathGoal && t - this.lastRepath > 1.5) this.setPath(w, this.pathGoal);
-        else { const tx = wx; wx = -wz; wz = tx; }
+        if (stalled) {
+          this.progressAt = t;
+          this.progressPos.copy(c.pos);
+          const job = this.jobs[0];
+          if (job?.lineup && this.pathGoal && job.lineup.from.x === this.pathGoal.x
+            && job.lineup.from.z === this.pathGoal.z && this.reached(this.pathGoal, 1.5)) {
+            // Điểm đích không thể tới đủ sát. Bỏ yêu cầu đứng chính xác thay vì lặp đường cũ.
+            job.lineup = undefined;
+            job.dropWhy = 'path';
+            this.path = [];
+            this.pathGoal = null;
+          }
+          // Đã vào vùng đứng chờ, không cố ép tới đúng tâm khi đồng đội chắn lối.
+          if (this.state === 'hold' && this.pathGoal && this.reached(this.pathGoal, 1.6) && !this.jobs[0]?.lineup) {
+            this.path = [];
+            this.sidestep = null;
+            c.move(0, 0, false, dt, w.boxes);
+            this.jumpNext = false;
+            return;
+          }
+          this.blocked = { x: c.pos.x + wx * 1.4, z: c.pos.z + wz * 1.4, until: t + 4 };
+        }
+        if (this.pathGoal && (stalled || t - this.lastRepath > 1.5)) this.setPath(w, this.pathGoal);
+        if (!c.action && this.state !== 'engage') {
+          const dir = this.escapeDir;
+          this.escapeDir = -dir;
+          for (const k of [dir, -dir]) {
+            const x = -wz * k, z = wx * k;
+            const tx = c.pos.x + x, tz = c.pos.z + z;
+            if (w.nav.walkable(c.pos.x, c.pos.z, tx, tz, c.pos.y, c.pos.y)
+              && !w.inFire(tx, c.pos.y, tz) && !this.brain.waitingSmoke(tx, tz, t)) {
+              this.sidestep = { x, z, until: t + 0.18 };
+              break;
+            }
+          }
+        }
+        if (!this.sidestep) this.jumpNext = true;
       }
     } else this.stuckTime = Math.max(0, this.stuckTime - dt);
 
