@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { characterModel, outfitOf, weaponInfo, weaponModel, type Outfit } from './assets';
+import { characterModel, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
 import type { Character } from './character';
 import { WEAPONS, type WeaponId } from './weapons';
 
@@ -355,6 +355,8 @@ export class GlbCharacterModel {
     this.root.rotation.y = c.yaw;
     const def = c.weapon.def;
     this.showGun(def.id);
+    const weaponModelInHand = this.guns.get(def.id);
+    if (weaponModelInHand) showSuppressor(weaponModelInHand.g, def.id, c.weapon.suppressorOff);
     if (this.backpack) this.backpack.visible = c.hasBomb && def.kind !== 'bomb';
     // Gỡ bom: cất súng, tay phải cầm kìm hoặc bộ gỡ bom
     const defusing = c.alive && c.action?.kind === 'defuse';

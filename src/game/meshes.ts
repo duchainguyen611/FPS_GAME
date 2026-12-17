@@ -52,6 +52,8 @@ export interface GunLook {
   handle?: boolean;      // quai xách trên thân
 }
 
+const MP5SD_LOOK: GunLook = { body: METAL, len: 0.42, barrel: 0 };
+
 export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
   m4a1s: { body: DARK, furn: DARK, len: 0.6, barrel: 0.2, mag: 'box', stock: true, supp: true },
   ump45: { body: DARK, furn: DARK, len: 0.4, barrel: 0.08, mag: 'box', stock: true },
@@ -65,7 +67,7 @@ export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
   mp9: { body: DARK, furn: DARK, len: 0.32, barrel: 0.1, mag: 'long', stock: true },
   mac10: { body: METAL, furn: DARK, len: 0.26, barrel: 0.08, mag: 'long' },
   bizon: { body: METAL, furn: WOOD, len: 0.42, barrel: 0.12, mag: 'tube', stock: true },
-  mp5sd: { body: DARK, furn: DARK, len: 0.38, barrel: 0.06, mag: 'curved', stock: true, supp: true },
+  mp5sd: MP5SD_LOOK,
   p90: { body: GREEN, furn: DARK, len: 0.46, barrel: 0.06, thick: 0.13, mag: 'top' },
   sawedoff: { body: METAL, furn: WOOD, len: 0.46, barrel: 0.32, mag: 'tube', stock: true },
   mag7: { body: DARK, furn: DARK, len: 0.44, barrel: 0.3, mag: 'tube', stock: true },
@@ -83,6 +85,27 @@ export const GUN_LOOK: Partial<Record<WeaponId, GunLook>> = {
 
 /** Dựng các khối của súng từ GunLook. Trả về các khối và vị trí đầu nòng (z). */
 export function lookParts(L: GunLook): { parts: Part[]; muzzleZ: number } {
+  if (L === MP5SD_LOOK) {
+    const metal = 0x8a7ac8, polymer = 0x6a5a9a, magazine = 0x3e3460;
+    const parts: Part[] = [
+      [metal, 0.046, 0.066, 0.29, 0, 0.003, -0.071],
+      [metal, 0.038, 0.035, 0.29, 0, 0.031, -0.097],
+      [polymer, 0.050, 0.042, 0.16, 0, -0.017, -0.20],
+      [metal, 0.023, 0.023, 0.09, 0, 0.02, -0.317],
+      [polymer, 0.037, 0.095, 0.058, 0, -0.075, 0.043],
+      [polymer, 0.014, 0.009, 0.065, 0, -0.073, -0.012],
+      [magazine, 0.020, 0.070, 0.036, 0, -0.055, -0.102],
+      [magazine, 0.020, 0.067, 0.036, 0, -0.111, -0.116],
+      [magazine, 0.020, 0.053, 0.036, 0, -0.164, -0.137],
+      [metal, 0.042, 0.024, 0.085, 0, 0.008, 0.085],
+      [polymer, 0.047, 0.099, 0.024, 0, -0.023, 0.117],
+      [metal, 0.030, 0.020, 0.030, 0, 0.058, 0.032],
+      [metal, 0.033, 0.009, 0.012, 0, 0.081, -0.286],
+      [metal, 0.007, 0.030, 0.012, -0.014, 0.065, -0.286],
+      [metal, 0.007, 0.030, 0.012, 0.014, 0.065, -0.286],
+    ];
+    return { parts, muzzleZ: -0.362 };
+  }
   const furn = L.furn ?? DARK, t = L.thick ?? (L.len < 0.3 ? 0.1 : 0.11);
   const back = L.len < 0.3 ? 0.04 : 0.15;
   const front = back - L.len;
@@ -168,7 +191,7 @@ export function weaponParts(id: WeaponId): Part[] {
     case 'awp': return [[OLIVE, 0.08, 0.11, 0.62, 0, 0, -0.08], [METAL, 0.035, 0.035, 0.42, 0, 0.02, -0.6], [DARK, 0.06, 0.06, 0.3, 0, 0.1, -0.08], [OLIVE, 0.07, 0.14, 0.24, 0, -0.03, 0.32], [DARK, 0.045, 0.12, 0.06, 0, -0.1, -0.06]];
     case 'deagle': return [[0x9a9ea4, 0.07, 0.11, 0.3, 0, 0.02, -0.1], [DARK, 0.05, 0.13, 0.07, 0, -0.08, 0.02]];
     case 'glock18': return [[METAL, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [DARK, 0.05, 0.12, 0.06, 0, -0.07, 0.02]];
-    case 'usp_s': return [[METAL, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [DARK, 0.05, 0.12, 0.06, 0, -0.07, 0.02], [DARK, 0.045, 0.045, 0.16, 0, 0.04, -0.28]];
+    case 'usp_s': return [[0x829ab5, 0.06, 0.1, 0.24, 0, 0.02, -0.08], [0x29374b, 0.05, 0.12, 0.06, 0, -0.07, 0.02], [0x829ab5, 0.045, 0.045, 0.16, 0, 0.04, -0.28]];
     case 'dao': return [[0xb8bcc2, 0.02, 0.05, 0.28, 0, 0.02, -0.1], [DARK, 0.03, 0.04, 0.1, 0, 0, 0.06]];
     case 'bom': return bombParts();
     default: {

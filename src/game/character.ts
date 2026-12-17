@@ -14,7 +14,10 @@ export const SIDE_NAME: Record<Side, string> = { attack: 'Kẻ trộm', defend: 
 /** prev: giáp / mũ trước khi mua giáp (chỉ máy chủ phòng giữ) — bán lại thì trả về đúng như cũ. */
 export interface Purchase { id: string; cost: number; payer: Character; round: number; prev?: { armor: number; helmet: boolean } }
 
-export interface WeaponState { def: WeaponDef; mag: number; reserve: number; bought?: Purchase }
+export interface WeaponState {
+  def: WeaponDef; mag: number; reserve: number; bought?: Purchase;
+  burstMode?: boolean; suppressorOff?: boolean; chargeEnd?: number;
+}
 
 export const RADIUS = 0.4;
 export const STAND_H = 1.8;
@@ -87,7 +90,6 @@ export class Character {
   rescopeLevel = 0;
   /** Súng quay nòng: mức nhanh dần khi giữ cò (0..1). */
   spin = 0;
-  burstMode = false;
   burstLeft = 0;
   burstNext = 0;
   /** Lựu: đã rút chốt, chờ thả chuột để ném (1 = ném xa, 0.5 = vừa, 0.25 = lăn). */
@@ -157,7 +159,8 @@ export class Character {
     inacc += d.spreadMove * moveFrac;
     if (!this.onGround) inacc += d.spreadAir;
     inacc += d.spreadPerShot * Math.min(this.recoil, 12);
-    if (this.burstMode && d.burst) inacc += 0.6;
+    if (this.weapon.burstMode && d.burst) inacc += 0.6;
+    if (this.weapon.suppressorOff) inacc += 0.22;
     return inacc;
   }
 
@@ -202,7 +205,7 @@ export class Character {
       // Người sống sót giữ súng; đạn dự trữ được bù đầy
       for (const s of ['primary', 'secondary'] as Slot[]) {
         const w = this.slots[s];
-        if (w) { w.mag = w.def.mag; w.reserve = w.def.reserve; }
+        if (w) { w.mag = w.def.mag; w.reserve = w.def.reserve; w.chargeEnd = undefined; }
       }
       if (side === 'attack') this.kit = false;
     }
@@ -238,6 +241,7 @@ export class Character {
   switchTo(slot: Slot, time: number) {
     if (!this.slots[slot] || slot === this.current) return;
     if (this.action) return;
+    this.weapon.chargeEnd = undefined;
     this.lastSlot = this.current;
     this.current = slot;
     this.reloadEnd = 0;
@@ -255,6 +259,7 @@ export class Character {
     if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
     // reloadEnd > 0 kể cả khi đã hết giờ: lượt nạp đó chưa cộng đạn vào băng (tickWeapon làm) — không nạp lại từ đầu
     if (w.mag >= w.def.mag || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
+    w.chargeEnd = undefined;
     this.scope = 0;
     this.rescopeLevel = 0;
     this.reloadEnd = time + w.def.reloadTime + (w.def.shellReload ? 0.3 : 0);

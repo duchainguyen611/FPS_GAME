@@ -232,8 +232,9 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .bm-nm { position: absolute; right: 7px; top: 4px; font-size: 13px; color: #ddd; max-width: 78%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Hình súng to gần hết ô (ô 92 px): súng dài chạm hai mép trái phải, súng lục / lựu nhỏ hơn một chút cho cân với súng dài */
 .bm-ic { position: absolute; left: 10px; right: 10px; top: 20px; bottom: 18px; display: flex; align-items: center; justify-content: center; }
-.bm-col.c0 .bm-ic img { max-height: 80%; }
-.bm-col.c0 .bm-ic svg { width: 100%; }
+.bm-col.c1 .bm-ic img { max-height: 80%; }
+.bm-item[data-id="usp_s"] .bm-ic img { transform: scale(0.9); }
+.bm-col.c1 .bm-ic svg { width: 100%; }
 .bm-col.c4 .bm-ic img { max-height: 85%; }
 .bm-ic img, .bm-ic svg { max-width: 100%; max-height: 100%; }
 .bm-ic svg { height: 100%; }
@@ -331,6 +332,17 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 #end-table .star { color: #ffd34d; }
 
 button.secondary { width: 100%; margin-top: 8px; }
+.play-modes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.play-modes button { min-height: 48px; font-weight: 750; }
+.play-modes .online-action { background: #244f84; border-color: #6aa7ec; color: #f6faff; }
+.play-modes .online-action:hover { background: #3269a8; }
+.play-modes .practice-action { background: #292d36; border-color: #5f6572; }
+.practice-options { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; margin-top: 12px; text-align: left; }
+.practice-options select { width: 100%; padding: 7px; color: #f5f5f5; background: #252932; border: 1px solid #5f6572; border-radius: 4px; }
+#practice-tools { text-align: left; margin: 12px 0; }
+.practice-tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.practice-toggle { display: block; margin: 5px 0; }
+#practice-status { min-height: 1.2em; }
 h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #ff9d3b; margin: 16px 0 2px; font-weight: 700; }
 #settings .panel { max-height: 92vh; overflow-y: auto; }
 #settings .row { margin: 8px 0; }
@@ -453,7 +465,6 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 .bm-gift.hover, .bm-gift:hover { filter: brightness(1.2); }
 .bm-gift.no { background: #444; color: #999; }
 /* Nhóm phụ trong một cột (Súng săn, Bắn tỉa) */
-.bm-list h4 { font-size: 11px; color: #9a9ca4; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; margin: 6px 0 6px; }
 /* Đang mua cho đồng đội: viền xanh ngọc cho cả lưới */
 #bm-for { color: #4fd8c4; font-size: 13px; } #bm-for b { color: #fff; font-size: inherit; letter-spacing: 0; flex: none; } #bm-for kbd { font-size: 11px; }
 #buymenu.for-mate { border-color: rgba(79,216,196,0.55); }

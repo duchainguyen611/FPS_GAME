@@ -542,6 +542,10 @@ export class Effects {
 
   /** placed: chỗ trúng đã nằm đúng trên mặt hình (không dò lại theo pháp tuyến). */
   impact(p: THREE.Vector3, n: THREE.Vector3, kind: string, decal = true, placed = false) {
+    if (kind === 'water') {
+      this.burst(p, n, 0xc9ebf4, 12, 2.6, 0.035, 0.48, 12);
+      return;
+    }
     const st = IMPACT[kind] ?? IMPACT.wall;
     if (this.fancy) {
       const k = HOLE_OF[kind] ?? 'plaster';

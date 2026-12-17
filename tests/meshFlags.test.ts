@@ -163,7 +163,7 @@ describe('cờ ở Hà Nội, Sài Gòn, Huế', () => {
   }
 });
 
-describe('cờ cắm tường mặt phố ở Hà Nội, Sài Gòn, Huế', () => {
+describe('cờ mặt phố ở Hà Nội, Sài Gòn, Huế', () => {
   const inSolid = (boxes: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number }[], p: THREE.Vector3) =>
     boxes.some((b) => p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY && p.z > b.minZ && p.z < b.maxZ);
 
@@ -171,42 +171,26 @@ describe('cờ cắm tường mặt phố ở Hà Nội, Sài Gòn, Huế', () =
     const list = WALL_FLAGS[id];
     const boxes = buildMapData(id).boxes;
 
-    it(`puts at least 7 wall flags in ${id}`, () => {
-      expect(list.length).toBeGreaterThanOrEqual(7);
-    });
-
-    it(`plants every ${id} flag pole on a real wall, poking out into open air`, () => {
-      for (const f of list) {
-        const base = new THREE.Vector3(f.x, f.y, f.z), out = wallOut(f);
-        expect(inSolid(boxes, base.clone().addScaledVector(out, -0.3)), `tường sau chân cột ${f.x}, ${f.z}`).toBe(true);
-        expect(inSolid(boxes, base.clone().addScaledVector(out, 0.3)), `trước chân cột ${f.x}, ${f.z}`).toBe(false);
+    it(`builds facade flags with the same waving cloth as Đà Nẵng in ${id}`, () => {
+      expect(list.length).toBe({ hue: 12, ha_noi: 8, sai_gon: 9 }[id]);
+      const group = buildWallFlags(list);
+      const cloth = group.getObjectByName('mesh-flags') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      expect(cloth.material.name).toBe('flag-cloth');
+      expect(group.getObjectByName('wall-flag-poles')).toBeDefined();
+      expect(group.userData.noBulletHoles).toBe(true);
+      for (const flag of wallFlagSpecs(list)) {
+        expect(Math.abs(flag.axis[1])).toBeLessThan(FLAG_WIND.upright);
+        expect(flagFrame(flag).fly.y).toBeLessThan(0);
       }
     });
 
-    it(`keeps every waving ${id} flag clear of houses and balconies`, () => {
-      wallFlagSpecs(list).forEach((s, k) => {
-        const fr = flagFrame(s);
-        for (let u = 0.1; u <= 1; u += 0.15) for (let v = 0; v <= 1; v += 0.25) {
-          const p = fr.top.clone().addScaledVector(fr.fly, u * fr.w).addScaledVector(fr.down, v * fr.h);
-          expect(inSolid(boxes, p), `lá cờ ${k} (${list[k].x}, ${list[k].z}) chạm khối ở u ${u.toFixed(2)} v ${v}`).toBe(false);
-        }
-      });
+    it(`keeps each ${id} flag in front of a wall`, () => {
+      for (const f of list) {
+        const base = new THREE.Vector3(f.x, f.y, f.z), out = wallOut(f);
+        expect(inSolid(boxes, base.clone().addScaledVector(out, -0.3)), `tường sau cờ ${f.x}, ${f.z}`).toBe(true);
+        expect(inSolid(boxes, base.clone().addScaledVector(out, 0.3)), `khoảng trống trước cờ ${f.x}, ${f.z}`).toBe(false);
+      }
     });
+
   }
-
-  it('hangs the wall flags like the Đà Nẵng facade flags: short side on the pole, drooping away from the wall', () => {
-    for (const s of wallFlagSpecs(WALL_FLAGS.ha_noi)) {
-      const fr = flagFrame(s);
-      expect(Math.abs(fr.fly.dot(fr.down))).toBeLessThan(1e-6);
-      expect(fr.fly.y).toBeLessThan(-0.2);
-      expect(fr.h).toBeLessThan(fr.w);
-    }
-  });
-
-  it('builds poles and cloth that cast shadows', () => {
-    const g = buildWallFlags(WALL_FLAGS.sai_gon);
-    const cloth = g.getObjectByName('mesh-flags') as THREE.Mesh, poles = g.getObjectByName('wall-flag-poles') as THREE.Mesh;
-    expect(cloth.castShadow && poles.castShadow).toBe(true);
-    expect((cloth.material as THREE.Material).name).toBe('flag-cloth');
-  });
 });

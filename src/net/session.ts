@@ -3,7 +3,7 @@ import type { Character, Purchase, Team, WeaponState } from '../game/character';
 import { newWeapon } from '../game/character';
 import type { Game, NetEvent, RosterEntry } from '../game/game';
 import { v3 } from '../game/game';
-import { WEAPONS, type GrenadeId, type Slot, type WeaponId } from '../game/weapons';
+import { shotDefinition, WEAPONS, type GrenadeId, type Slot, type WeaponId } from '../game/weapons';
 import { NetInput, packInput, type InputPacket } from './netInput';
 import { ClientRoom, HostRoom, NET_VERSION } from './room';
 import { loadMapModel, mapReady } from '../game/assets';
@@ -46,12 +46,12 @@ function encodeSlow(c: Character) {
   const sl: Record<string, unknown[]> = {};
   for (const s of SLOTS) {
     const w = c.slots[s];
-    if (w) sl[s] = [w.def.id, w.mag, w.reserve, buyRec(w.bought)];
+    if (w) sl[s] = [w.def.id, w.mag, w.reserve, buyRec(w.bought), (w.burstMode ? 1 : 0) | (w.suppressorOff ? 2 : 0)];
   }
   return {
     a: c.alive ? 1 : 0, hp: c.health, ar: c.armor, hm: c.helmet ? 1 : 0, kt: c.kit ? 1 : 0, mo: c.money, hu: c.human ? 1 : 0,
     sl, cu: c.current, ls: c.lastSlot, gr: c.grenades, sd: c.side, rn: c.roleName,
-    rc: r(c.recoil, 10), sc: c.scope, rl: c.rescopeLevel, sp: r(c.spin, 100), bm: c.burstMode ? 1 : 0, pp: c.pinPulled ? 1 : 0,
+    rc: r(c.recoil, 10), sc: c.scope, rl: c.rescopeLevel, sp: r(c.spin, 100), pp: c.pinPulled ? 1 : 0,
     t: [c.lastShotTime, c.nextFire, c.reloadEnd, c.drawEnd, c.rescopeAt, c.blindUntil, c.blindDur, c.deathTime, c.lastHurtTime].map((x) => r(x, 1000)),
     ac: c.action ? [c.action.kind, r(c.action.start, 1000), r(c.action.end, 1000)] : 0,
     st: [c.kills, c.deaths, c.assists, Math.round(c.damageDealt), c.headshots, c.mvps, c.roundKills, c.roundStartMoney],
@@ -82,11 +82,13 @@ function applySlow(g: Game, c: Character, o: Slow) {
     // Giữ nguyên đối tượng súng nếu vẫn là khẩu đó (tay súng không phải dựng lại)
     const w = c.slots[s]?.def.id === id ? c.slots[s]! : newWeapon(id);
     w.mag = e[1] as number; w.reserve = e[2] as number; w.bought = purchase(e[3]);
+    const modes = Number(e[4]);
+    w.burstMode = !!(modes & 1); w.suppressorOff = !!(modes & 2);
     slots[s] = w;
   }
   c.slots = slots;
   c.current = o.cu as Slot; c.lastSlot = o.ls as Slot; c.grenades = o.gr as GrenadeId[]; c.side = o.sd as Character['side']; c.roleName = o.rn;
-  c.recoil = o.rc; c.scope = o.sc; c.rescopeLevel = o.rl; c.spin = o.sp; c.burstMode = !!o.bm; c.pinPulled = !!o.pp;
+  c.recoil = o.rc; c.scope = o.sc; c.rescopeLevel = o.rl; c.spin = o.sp; c.pinPulled = !!o.pp;
   [c.lastShotTime, c.nextFire, c.reloadEnd, c.drawEnd, c.rescopeAt, c.blindUntil, c.blindDur, c.deathTime, c.lastHurtTime] = o.t;
   c.action = Array.isArray(o.ac) ? { kind: o.ac[0] as 'plant' | 'defuse', start: o.ac[1] as number, end: o.ac[2] as number } : null;
   [c.kills, c.deaths, c.assists, c.damageDealt, c.headshots, c.mvps, c.roundKills, c.roundStartMoney] = o.st;
@@ -247,7 +249,7 @@ export class HostSession {
       // Làm tròn như khi gửi đi: máy khách tự mô phỏng món đồ rơi y hệt
       it.pos.set(r(it.pos.x, 1000), r(it.pos.y, 1000), r(it.pos.z, 1000));
       it.vel.set(r(it.vel.x, 1000), r(it.vel.y, 1000), r(it.vel.z, 1000));
-      this.events.push({ t: 'drop', i: it.id, w: it.w.def.id, p: v3(it.pos, 1000), v: v3(it.vel, 1000), by: it.droppedBy, ry, sp: it.spin });
+      this.events.push({ t: 'drop', i: it.id, w: it.w.def.id, p: v3(it.pos, 1000), v: v3(it.vel, 1000), by: it.droppedBy, ry, sp: it.spin, u: it.w.suppressorOff ? 1 : undefined });
     };
     g.ground.onRemove = (it) => this.events.push({ t: 'rm', i: it.id });
     const online = [...this.lobby.values()].map(({ key, name, team }) => ({ key, name, team }));
@@ -504,9 +506,9 @@ export class ClientSession {
         if (this.lastMine) { g.player.yaw = this.lastMine[7]; g.player.pitch = this.lastMine[8]; }
         break;
       case 'match': g.presentMatchEvent(e.e, e.info ?? {}); break;
-      case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, WEAPONS[e.w as WeaponId], vec(e.e), { imp: e.i ?? [], blood: e.b ?? [], pen: e.p }); break;
+      case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, shotDefinition(WEAPONS[e.w as WeaponId], !!e.u), vec(e.e), { imp: e.i ?? [], blood: e.b ?? [], pen: e.p }); break;
       case 'melee': if (c) g.presentMelee(c, !!e.h, e.s ?? null); break;
-      case 'nade': if (c) { g.grenades.throw(c, e.ty, vec(e.o), vec(e.v)); g.presentThrow(c, e.ty); } break;
+      case 'nade': if (c) { g.grenades.throw(c, e.ty, vec(e.o), vec(e.v)); g.presentThrow(c, e.ty, !!e.l); } break;
       case 'plant': if (c) g.presentPlant(c, vec(e.p), e.s); break;
       case 'defuse': g.presentDefuse(); break;
       case 'boom': g.presentExplode(vec(e.p)); break;
@@ -516,7 +518,7 @@ export class ClientSession {
       case 'radio': if (c) g.teamRadio(c, e.tx, e.pg ? vec(e.pg) : null, false, typeof e.vi === 'string' ? e.vi : undefined, typeof e.ur === 'boolean' ? e.ur : undefined); break;
       case 'ping': if (c) g.addPing(c, vec(e.p), e.k, e.l, false); break;
       case 'beep': if (c) g.pingBeep(c, !!e.en); break;
-      case 'drop': if (WEAPONS[e.w as WeaponId]) g.ground.drop(newWeapon(e.w), vec(e.p), vec(e.v), e.by, g.time, e.i, e.ry, e.sp); break;
+      case 'drop': if (WEAPONS[e.w as WeaponId]) g.ground.drop({ ...newWeapon(e.w), suppressorOff: !!e.u }, vec(e.p), vec(e.v), e.by, g.time, e.i, e.ry, e.sp); break;
       case 'rm': { const it = g.ground.list.find((x) => x.id === e.i); if (it) g.ground.remove(it); break; }
       case 'left': if (c) { c.human = false; g.hud.message(`<small>${c.name} đã rời phòng — bot chơi thay</small>`, 2.5); } break;
     }

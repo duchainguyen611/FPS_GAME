@@ -174,26 +174,90 @@ $('close-settings').addEventListener('click', () => {
 });
 
 const menu = $('menu'), pause = $('pause'), end = $('end');
+const practiceSetup = $('practice-setup');
+const practiceMap = $('practice-map') as HTMLSelectElement;
+const practiceSide = $('practice-side') as HTMLSelectElement;
+const practiceCount = $('practice-count') as HTMLSelectElement;
+const practiceDistance = $('practice-distance') as HTMLSelectElement;
+const practiceStart = $('practice-start') as HTMLButtonElement;
+const practiceBack = $('practice-back') as HTMLButtonElement;
+const practiceAmmo = $('practice-ammo') as HTMLInputElement;
+const practiceRespawn = $('practice-respawn') as HTMLInputElement;
+practiceMap.replaceChildren(...MAPS.map((map) => new Option(map.name, map.id)));
+practiceMap.value = settings.map;
 
 let starting = false;
-$('play').addEventListener('click', async () => {
+async function startLocal(practice?: { map: MapId; targets: number; side: Settings['side'] }) {
   if (starting) return;
+  starting = true;
+  const map = practice?.map ?? settings.map;
+  const loading = $(practice ? 'practice-load' : 'menu-load');
+  practiceStart.disabled = practiceBack.disabled = true;
   leaveOnline();
   game.input.enterFullscreen();
-  // Bản đồ thường đã tải sẵn từ lúc chọn → vào ngay (khóa chuột phải gọi ngay trong lúc bấm)
-  if (!mapReady(settings.map)) {
-    starting = true;
-    await ensureMap(settings.map, (t) => { $('menu-load').textContent = t; });
+  try {
+    // Bản đồ đã tải sẵn thì vào ngay để giữ thao tác bấm dùng cho khóa chuột.
+    if (!mapReady(map)) await ensureMap(map, (text) => { loading.textContent = text; });
+    if (practice) {
+      game.startPractice(map, practice.targets, practice.side);
+      practiceAmmo.checked = game.practiceInfiniteMagazine;
+      practiceRespawn.checked = game.practiceAutoRespawn;
+    } else game.startMatch();
+    menu.classList.add('hidden');
+    practiceSetup.classList.add('hidden');
+    game.input.lock();
+    if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
+  } finally {
     starting = false;
+    practiceStart.disabled = practiceBack.disabled = false;
+    loading.textContent = '';
   }
+}
+$('play').addEventListener('click', () => void startLocal());
+$('practice').addEventListener('click', () => {
+  if (starting) return;
   menu.classList.add('hidden');
-  game.startMatch();
-  game.input.lock();
-  if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
+  practiceSetup.classList.remove('hidden');
+});
+practiceStart.addEventListener('click', () => {
+  const map = practiceMap.value;
+  const choice = practiceSide.value;
+  const side = choice === 'attack' || choice === 'defend' || choice === 'random' ? choice : settings.side;
+  if (isMapId(map)) void startLocal({ map, targets: Number(practiceCount.value), side });
+});
+practiceBack.addEventListener('click', () => {
+  practiceSetup.classList.add('hidden');
+  menu.classList.remove('hidden');
+});
+
+function practiceStatus(message = '') {
+  $('practice-status').textContent = [message, `${game.practiceTargetCount} bia hiện có`].filter(Boolean).join(' · ');
+}
+practiceDistance.addEventListener('change', () => { game.practiceTargetDistance = Number(practiceDistance.value); });
+$('practice-add').addEventListener('click', () => practiceStatus(game.addPracticeTarget(game.practiceTargetDistance)));
+$('practice-switch-side').addEventListener('click', () => {
+  const side = game.switchPracticeSide();
+  if (!side) return;
+  practiceSide.value = side;
+  practiceStatus(side === 'attack' ? 'Đã sang phe Tấn công.' : 'Đã sang phe Phòng thủ.');
+});
+$('practice-remove').addEventListener('click', () => practiceStatus(game.removePracticeTarget() ? 'Đã xóa bia cuối.' : 'Chưa có bia để xóa.'));
+$('practice-reset-targets').addEventListener('click', () => { game.resetPracticeTargets(); practiceStatus(); });
+$('practice-refill').addEventListener('click', () => { game.refillPracticePlayer(); practiceStatus('Đã hồi máu và nạp đạn.'); });
+$('practice-nades').addEventListener('click', () => practiceStatus(game.supplyPracticeGrenades() ? 'Đã cấp bộ lựu.' : 'Hãy hồi sinh hoặc ném quả lựu đang cầm trước.'));
+$('practice-clear').addEventListener('click', () => { game.clearPracticeRange(); practiceStatus('Đã dọn lựu và vết đạn.'); });
+practiceAmmo.addEventListener('change', () => { game.practiceInfiniteMagazine = practiceAmmo.checked; });
+practiceRespawn.addEventListener('change', () => { game.practiceAutoRespawn = practiceRespawn.checked; });
+$('practice-change-map').addEventListener('click', () => {
+  game.quit();
+  pause.classList.add('hidden');
+  practiceSetup.classList.remove('hidden');
 });
 
 game.onPauseChange = (p) => {
   if (!p) settingsEl.classList.add('hidden');
+  $('practice-tools').classList.toggle('hidden', !game.practicing);
+  if (p && game.practicing) practiceStatus();
   pause.classList.toggle('hidden', !p || !settingsEl.classList.contains('hidden'));
 };
 // Chỉ tiếp tục khi khóa chuột thành công (trình duyệt chặn khóa lại ngay sau khi bấm Esc)
@@ -201,7 +265,9 @@ $('resume').addEventListener('click', () => game.input.lock());
 $('quit').addEventListener('click', () => {
   pause.classList.add('hidden');
   if (host || client) { leaveOnline(); return; }
+  const wasPractice = game.practicing;
   game.quit();
+  if (wasPractice) game.useMap(settings.map);
   menu.classList.remove('hidden');
 });
 // Click vào màn hình khi đang chơi mà mất khóa chuột → khóa lại

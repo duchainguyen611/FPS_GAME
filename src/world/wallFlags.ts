@@ -15,6 +15,8 @@ export interface WallFlag {
 
 /** Kích thước cột và lá cờ (đo theo cờ mặt tiền Đà Nẵng). */
 export const WALL_FLAG = {
+  /** Khoảng hở giữa chân cán và mặt tường dùng khi dò điểm gắn. */
+  offset: 0.02,
   /** Chiều dài cột (m). */
   pole: 1.83,
   /** Góc cột so với mặt ngang (độ). */
@@ -29,45 +31,44 @@ export const WALL_FLAG = {
 };
 
 /**
- * Chỗ cắm cờ từng map (toạ độ của MapData; Huế trong khung của nhóm map Huế). Dò bằng scripts/wall-flag-spots.mjs
- * --find trên chính hình của map, kiểm lại bằng --check: lá cờ bay (cộng biên độ gió) không vướng ban công, mái hiên,
- * mái che cửa sổ, biển, máy lạnh, trên / dưới thoáng 0,6 m; chân cột trên mặt tường trơn, không ở cửa sổ; trước mặt là
- * phố rộng (≥ 6 m, phần lớn ≥ 14 m), không phải ngõ chật. Người dùng 2026-12-13: "đừng cắm bừa vào những chỗ có ban công
- * hoặc hiên nhà hoặc chật", "không cắm cờ ở cửa sổ" — các chỗ cũ chọn tay đều vướng ban công / mái che cửa sổ ngay trên hoặc dưới cột.
+ * Cán cờ chỉ gắn trên mặt tiền trong khu chơi. scripts/wall-flag-spots.mjs kiểm hình tường,
+ * khoảng trống cho lá cờ bay và lối đi từ khu xuất phát tới phía trước lá cờ.
  */
 export const WALL_FLAGS: Record<string, WallFlag[]> = {
   ha_noi: [
-    { x: -13.65, y: 8.3, z: -12.08, yaw: 180 },
-    { x: 51.92, y: 5.3, z: 52.85, yaw: -90 },
-    { x: -53.65, y: 5, z: 51.92, yaw: 180 },
-    { x: 51.92, y: 6.5, z: -47.4, yaw: -90 },
-    { x: -47.92, y: 6.5, z: -51.4, yaw: 90 },
-    { x: -1.65, y: 5, z: 55.92, yaw: 180 },
-    { x: 24.08, y: 5.3, z: 13.85, yaw: 90 },
-    { x: -10.65, y: 6.5, z: -55.92, yaw: 0 },
-    { x: -47.92, y: 5.3, z: -13.9, yaw: 90 },
+    { x: 12.02, y: 7.4, z: -21.4, yaw: 90 },
+    { x: -46.9, y: 7.1, z: 51.88, yaw: 180 },
+    { x: -47.88, y: 8.3, z: -50.65, yaw: 90 },
+    { x: 50.1, y: 10.4, z: 55.98, yaw: 180 },
+    { x: 5.6, y: 6.2, z: 35.98, yaw: 180 },
+    { x: 51.98, y: 7.4, z: -42.9, yaw: -90 },
+    { x: -55.98, y: 6.2, z: 9.1, yaw: 90 },
+    { x: 0.6, y: 7.4, z: -55.98, yaw: 0 },
   ],
   sai_gon: [
-    { x: -15.92, y: 5.3, z: 1.35, yaw: 90 },
-    { x: 77.35, y: 6.5, z: 35.73, yaw: 180 },
-    { x: 27.92, y: 5, z: -50.65, yaw: -90 },
-    { x: 15.92, y: 5.3, z: 61.1, yaw: -90 },
-    { x: -24.08, y: 5, z: -61.65, yaw: -90 },
-    { x: 56.08, y: 5.3, z: -26.65, yaw: 90 },
-    { x: -15.92, y: 5, z: 57.35, yaw: 90 },
-    { x: -15.92, y: 5, z: -37.9, yaw: 90 },
-    { x: 5.35, y: 5.3, z: 39.92, yaw: 180 },
+    { x: -15.98, y: 6.2, z: -37.15, yaw: 90 },
+    { x: 75.73, y: 6.5, z: 38.1, yaw: -90 },
+    { x: -15.98, y: 6.2, z: 58.85, yaw: 90 },
+    { x: 59.35, y: 4.7, z: -63.98, yaw: 0 },
+    { x: -60.65, y: 4.7, z: -63.98, yaw: 0 },
+    { x: 29.6, y: 7.1, z: 3.98, yaw: 180 },
+    { x: -57.15, y: 7.1, z: -20.02, yaw: 180 },
+    { x: 27.98, y: 6.2, z: -50.65, yaw: -90 },
+    { x: 56.02, y: 7.1, z: -26.65, yaw: 90 },
   ],
   hue: [
-    { x: 12.04, y: 6.7, z: 6.6, yaw: 90 },
-    { x: 62.6, y: 4.7, z: -61.48, yaw: 0 },
-    { x: -65.98, y: 4.7, z: 27.6, yaw: 90 },
-    { x: -33.02, y: 4.7, z: -58.9, yaw: -90 },
-    { x: 56.98, y: 4.7, z: 54.6, yaw: -90 },
-    { x: 60.85, y: 4.7, z: 2.98, yaw: 180 },
-    { x: 3.02, y: 4.7, z: 53.85, yaw: 90 },
-    { x: 15.04, y: 4.7, z: -57.4, yaw: 90 },
-    { x: -29.98, y: 4.7, z: -13.9, yaw: 90 },
+    { x: -1.4, y: 4.7, z: -6.04, yaw: 180 },
+    { x: 54.6, y: 4.7, z: 59.96, yaw: 180 },
+    { x: -59.15, y: 4.7, z: -61.48, yaw: 0 },
+    { x: -65.98, y: 5.28, z: 35.6, yaw: 90 },
+    { x: 45.85, y: 4.7, z: -61.46, yaw: 0 },
+    { x: 62.98, y: 6.7, z: 6.85, yaw: -90 },
+    { x: 3.04, y: 4.7, z: 50.1, yaw: 90 },
+    { x: -49.4, y: 4.7, z: -9.02, yaw: 180 },
+    { x: 3.6, y: 4.7, z: -49.52, yaw: 180 },
+    { x: -26.9, y: 4.7, z: 21.02, yaw: 0 },
+    { x: 19.52, y: 6.7, z: 20.35, yaw: 90 },
+    { x: 35.96, y: 4.7, z: -17.4, yaw: -90 },
   ],
 };
 

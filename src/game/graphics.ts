@@ -397,11 +397,11 @@ void main() {`)
    * Ảnh vừa vẽ ra màn hình đen tuyệt đối? Đọc 2 hàng điểm ảnh ngang màn hình (gọi ngay sau render, cùng khung hình).
    * Dùng để phát hiện card không chạy được hậu kỳ và tự hạ đồ họa.
    */
-  isBlack(): boolean {
+  isBlack(): boolean | null {
     const gl = this.renderer.getContext();
-    if (gl.isContextLost()) return false;
+    if (gl.isContextLost()) return null;
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    if (w < 64 || h < 8) return false;
+    if (w < 64 || h < 8) return null;
     if (this.probe.length !== w * 4) this.probe = new Uint8Array(w * 4);
     for (const fy of [0.35, 0.6]) {
       gl.readPixels(0, Math.floor(h * fy), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.probe);

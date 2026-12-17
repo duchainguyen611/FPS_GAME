@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { moveCharacter, type AABB } from '../world/collision';
 import type { WeaponState } from './character';
 import { weaponObject } from './meshes';
+import { showSuppressor } from './assets';
 
 /**
  * Tự nhặt đồ khi đi qua (mét / giây). Bom: phe Tấn công đi gần là nhặt, không cần bấm E (bấm E nhặt được tới 2 m).
@@ -82,6 +83,7 @@ export class GroundItems {
   /** id / rotY / spin: máy khách dựng lại đúng món máy chủ phòng vừa thả. */
   drop(w: WeaponState, from: THREE.Vector3, vel: THREE.Vector3, byId: number, time: number, id?: number, rotY?: number, spin?: number): GroundItem {
     const mesh = weaponObject(w.def.id);
+    showSuppressor(mesh, w.def.id, w.suppressorOff);
     const ry = rotY ?? Math.round(Math.random() * 628) / 100;
     mesh.rotation.set(0, ry, Math.PI / 2 * (w.def.kind === 'bomb' ? 0 : 1));
     this.scene.add(mesh);

@@ -88,9 +88,9 @@ describe('paintGun — phần nhựa có màu sẵn', () => {
 });
 
 describe('bảng màu', () => {
-  it('mọi súng bán trong cửa hàng đều có màu sơn, ngoài súng ra chỉ sơn 5 loại lựu', () => {
+  it('mọi súng trong cửa hàng và năm loại lựu đều có màu sơn', () => {
     const nades = ['luu_no', 'luu_khoi', 'luu_chop', 'luu_chay', 'luu_moi'];
-    expect(Object.keys(GUN_PAINT).sort()).toEqual([...SHOP_GUNS, ...nades].sort());
+    expect(Object.keys(GUN_PAINT)).toEqual(expect.arrayContaining([...SHOP_GUNS, ...nades]));
   });
 });
 

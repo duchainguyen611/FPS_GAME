@@ -12,6 +12,20 @@ export type WeaponKind = 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'kn
 export type BuySide = 'both' | 'attack' | 'defend';
 export type ShotSound = 'rifle' | 'rifle2' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'heavy' | 'silenced' | 'knife';
 
+export const SUPPRESSORS = {
+  usp_s: { bareMuzzle: 0.181, muzzle: 0.331, sound: 'pistol', radius: 57 },
+  m4a1s: { bareMuzzle: 0.500, muzzle: 0.700, sound: 'rifle2', radius: 72 },
+} as const;
+
+export function suppressorOf(id: WeaponId) {
+  return id === 'usp_s' || id === 'm4a1s' ? SUPPRESSORS[id] : undefined;
+}
+
+export function shotDefinition(def: WeaponDef, suppressorOff?: boolean): WeaponDef {
+  const suppressor = suppressorOff ? suppressorOf(def.id) : undefined;
+  return suppressor ? { ...def, sound: suppressor.sound, soundRadius: suppressor.radius } : def;
+}
+
 export interface WeaponDef {
   id: WeaponId;
   name: string;
@@ -399,7 +413,7 @@ export function decoyGun(c: { side: 'attack' | 'defend'; slots: Partial<Record<S
 }
 
 /** Súng lục mặc định theo phe. */
-export const DEFAULT_PISTOL = { attack: 'glock18', defend: 'p2000' } as const;
+export const DEFAULT_PISTOL = { attack: 'glock18', defend: 'usp_s' } as const;
 
 /** Giá theo phe (lựu cháy của phe Phòng thủ đắt hơn). */
 export function priceOf(id: WeaponId, side: 'attack' | 'defend'): number {

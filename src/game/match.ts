@@ -41,8 +41,9 @@ export class Match {
   /** Bậc tiền thua (0–5): thua +1, thắng −1 (kiểu CS:GO), về 0 khi đổi phe / hiệp phụ. */
   lossStreak: Record<Team, number> = { blue: 0, orange: 0 };
 
-  constructor(blueSide: Side) {
+  constructor(blueSide: Side, readonly practice = false) {
     this.sideOf = { blue: blueSide, orange: blueSide === 'attack' ? 'defend' : 'attack' };
+    if (practice) { this.phase = 'live'; this.timeLeft = 0; }
   }
 
   teamOnSide(side: Side): Team { return this.sideOf.blue === side ? 'blue' : 'orange'; }
@@ -81,7 +82,7 @@ export class Match {
    */
   tick(dt: number, alive: Record<Team, number>): string[] {
     const ev: string[] = [];
-    if (this.phase === 'over') return ev;
+    if (this.practice || this.phase === 'over') return ev;
     this.timeLeft -= dt;
     if (this.phase === 'live') {
       this.roundElapsed += dt;

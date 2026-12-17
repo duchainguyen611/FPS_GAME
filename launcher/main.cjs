@@ -10,6 +10,8 @@ const path = require('node:path');
 
 /** Nơi đăng bản game (GitHub Pages của repo). Đặt biến môi trường DIEMNONG_FEED để thử với máy chủ khác. */
 const FEED = (process.env.DIEMNONG_FEED || 'https://duchainguyen611.github.io/FPS_GAME/').replace(/\/?$/, '/');
+const LOCAL_BUILD = !app.isPackaged && process.argv.includes('--local-build');
+const LOCAL_DIST = path.join(__dirname, '..', 'dist');
 
 const GAME_ROOT = path.join(app.getPath('userData'), 'game');
 const CURRENT = path.join(GAME_ROOT, 'current');
@@ -39,7 +41,7 @@ let launcherWin = null;
 let gameWin = null;
 let busy = false;
 /** Trạng thái gửi cho giao diện launcher. */
-let state = { phase: 'checking', local: null, remote: null, done: 0, total: 0, error: '', selfVersion: '' };
+let state = { phase: 'checking', local: null, remote: null, done: 0, total: 0, error: '', selfVersion: '', localBuild: LOCAL_BUILD };
 
 function setState(patch) {
   state = { ...state, ...patch };
@@ -47,7 +49,11 @@ function setState(patch) {
 }
 
 function readLocal() {
-  try { return JSON.parse(fs.readFileSync(path.join(CURRENT, 'manifest.json'), 'utf8')); } catch { return null; }
+  try {
+    const dir = LOCAL_BUILD ? LOCAL_DIST : CURRENT;
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    return validManifest(manifest) ? manifest : null;
+  } catch { return null; }
 }
 
 /** Chỉ nhận đường dẫn tương đối gọn gàng (không "..", không tuyệt đối) để manifest không ghi ra ngoài thư mục game. */
@@ -141,6 +147,14 @@ async function checkGame() {
   busy = true;
   pending = null;
   const local = readLocal();
+  if (LOCAL_BUILD) {
+    setState({
+      phase: local ? 'ready' : 'error', local,
+      error: local ? '' : 'Chưa có bản build hợp lệ trong dist. Hãy chạy npm run build.',
+    });
+    busy = false;
+    return;
+  }
   setState({ phase: 'checking', local, error: '', done: 0, total: 0 });
   try {
     const remote = await fetchManifest();
@@ -179,7 +193,9 @@ async function updateGame() {
 
 function playGame() {
   if (gameWin) { gameWin.focus(); return; }
-  if (busy || !readLocal() || (state.phase !== 'ready' && state.phase !== 'offline')) return;
+  if (busy || (state.phase !== 'ready' && state.phase !== 'offline')) return;
+  const local = readLocal();
+  if (!local) { void checkGame(); return; }
   gameWin = new BrowserWindow({
     width: 1280,
     height: 720,
@@ -201,7 +217,7 @@ function playGame() {
     checkGame(); // quay lại launcher: xem có bản game mới trong lúc chơi không
   });
   setState({ phase: 'playing' });
-  gameWin.loadFile(path.join(CURRENT, ...entryOf(readLocal()).split('/')));
+  gameWin.loadFile(path.join(LOCAL_BUILD ? LOCAL_DIST : CURRENT, ...entryOf(local).split('/')));
 }
 
 // ───────── Tự cập nhật launcher (như Riot Client) ─────────

@@ -257,11 +257,11 @@ export class Hud {
       if (this.last.blink !== v) { this.last.blink = v; timer.style.setProperty('--blink', v); }
     } else {
       const tl = Math.max(0, Math.ceil(match.timeLeft));
-      this.set('timer', match.phase === 'over' ? '—' : `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`);
+      this.set('timer', match.practice ? '∞' : match.phase === 'over' ? '—' : `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`);
     }
     timer.classList.toggle('bomb', planted);
-    timer.classList.toggle('warn', !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
-    this.set('round-label', match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
+    timer.classList.toggle('warn', !match.practice && !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
+    this.set('round-label', match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
     for (const c of chars) {
       const el = this.portraits.get(c.id);
       if (!el) continue;
@@ -344,7 +344,8 @@ export class Hud {
     }
     if (c.kit) inv += '<span>Bộ gỡ bom</span>';
     if (c.hasBomb) inv += `<span class="bomb">Bom${c.current === 'bomb' ? ' ◀' : ''}</span>`;
-    if (w.def.burst && c.burstMode) inv += '<span class="on">Bắn loạt</span>';
+    if (w.def.burst && w.burstMode) inv += '<span class="on">Bắn loạt</span>';
+    if (w.suppressorOff) inv += '<span class="on">Đã tháo giảm thanh</span>';
     if (this.last.inv !== inv) { this.last.inv = inv; $('inventory').innerHTML = inv; }
     // Cột hình vũ khí đang mang (góc phải, trên hộp đạn): món đang cầm sáng lên
     const order: [Slot, string][] = [['primary', '1'], ['secondary', '2'], ['knife', '3'], ['grenade', '4'], ['bomb', '5']];
@@ -435,7 +436,7 @@ export class Hud {
     if (!show) return;
     const other: Team = myTeam === 'blue' ? 'orange' : 'blue';
     const t = Math.max(0, Math.ceil(match.bombPlanted ? match.bombTimeLeft : match.timeLeft));
-    const clock = match.bombPlanted ? '💣' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    const clock = match.practice ? '∞' : match.bombPlanted ? '💣' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     const phase = match.phase === 'freeze' ? ' · Mua đồ' : match.phase === 'end' ? ' · Hết vòng' : '';
     const html = `<div class="sbx-head"><span>${info.mode}${info.map ? ` | ${info.map}` : ''}</span><span class="sbx-clock${match.bombPlanted ? ' bomb' : ''}">${clock}</span></div>`
       + `<div class="sbx-sub">Vòng ${match.round}${match.overtime ? ' (hiệp phụ)' : ''}${phase}</div>`

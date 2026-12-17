@@ -1,15 +1,7 @@
-// Dò chỗ cắm cờ tường (world/wallFlags.ts) theo chính hình của map (ban công, mái hiên, biển, máy lạnh ở Hà Nội /
-// Sài Gòn chỉ là hình, không có khối va chạm nên phải dò trên tam giác của mô hình).
-//
-//   node scripts/wall-flag-spots.mjs <map> --check        kiểm WALL_FLAGS[map]; chỗ nào hỏng thì in lý do, thoát 1
-//   node scripts/wall-flag-spots.mjs <map> --find [--n=9]  dò mặt tường nhìn ra phố, in danh sách chỗ tốt nhất
-//   thêm --why: in vật vướng (toạ độ trong khung lá cờ); --spot=x,y,z,yaw: kiểm một chỗ
-//
-// Một chỗ đạt khi (khung riêng của lá cờ: dọc tường, lên, ra phố):
-//  - thân: khối bao cột + lá cờ khi bay (cộng biên độ gió), rộng thêm hai bên 0,5 m, trên 1,2 m (không có ban công / mái
-//    ngay trên), dưới 0,9 m (không có mái hiên / ban công ngay dưới), từ 0,25 m trước mặt tường → không có hình nào;
-//  - phố: trước lá cờ thoáng ít nhất `street` m (không cắm vào ngõ chật);
-//  - chân cột nằm trên mặt tường thật (tia từ ngoài vào gặp tường sát chân cột).
+// Dò chỗ treo cờ theo hình mặt tiền, kể cả khi biển và cửa kính phẳng với tường.
+// node scripts/wall-flag-spots.mjs <map> --check
+// node scripts/wall-flag-spots.mjs <map> --find --n=12
+// Dùng --why để xem phần gây vướng hoặc --spot=x,y,z,yaw để kiểm riêng một vị trí.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
@@ -28,13 +20,14 @@ try {
   await page.addInitScript((a) => localStorage.setItem('diem-nong-settings', JSON.stringify({ side: 'attack', map: a.map, quality: 'low', volume: 0, voice: 'off', music: 'off', ambient: 'off' })), { map });
   await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction((map) => !!window.__game && window.__game.map.id === map, map, { timeout: 180000 });
-  const res = await page.evaluate(async ({ mode, n, whyOn, spot, dumpOn }) => {
+  const res = await page.evaluate(async ({ mode, n, whyOn, spot }) => {
     const THREE = await import((await (await fetch('/src/game/meshes.ts')).text()).match(/from ["']([^"']*three\.js[^"']*)["']/)[1]);
     const WF = await import('/src/world/wallFlags.ts');
-    const MF = await import('/src/world/meshFlags.ts');
+    const { flagFrame } = await import('/src/world/meshFlags.ts');
     const { supportBelow } = await import('/src/world/collision.ts');
     const g = window.__game, md = g.map;
-    const LIM = { side: 0.2, above: 0.6, below: 0.6, front: 0.25, wave: 0.4, street: 6, far: 20, spacing: 16 };
+    const LIM = { far: 20, spacing: 12 };
+    const fromSpawn = [md.spawns.attack[0], md.spawns.defend[0]].map((p) => g.nav.distanceField(p.x, p.z, p.y));
 
     // ── Tam giác của hình map trong khung của nhóm cờ (Huế: cả map quay quanh gốc) ──
     let flagsGroup = null;
@@ -46,9 +39,9 @@ try {
     const CELL = 2, grid = new Map(), tris = [];
     const key = (i, k) => i * 100003 + k;
     const skipName = /^(wall-flags|site-paint|site-letters|sky|mesh-flags)$/;
-    const add = (a, b, c, glass) => {
-      if (Math.max(a.y, b.y, c.y) < 2) return;   // sát đất: không chạm được lá cờ (chân cột cao ≥ 4 m)
-      const t = tris.length; const tr = [a.clone(), b.clone(), c.clone()]; tr.glass = glass; tris.push(tr);
+    const add = (a, b, c, fixture) => {
+      if (Math.max(a.y, b.y, c.y) < 2) return;
+      const t = tris.length; const tr = [a.clone(), b.clone(), c.clone()]; tr.fixture = fixture; tris.push(tr);
       const x0 = Math.floor(Math.min(a.x, b.x, c.x) / CELL), x1 = Math.floor(Math.max(a.x, b.x, c.x) / CELL);
       const z0 = Math.floor(Math.min(a.z, b.z, c.z) / CELL), z1 = Math.floor(Math.max(a.z, b.z, c.z) / CELL);
       if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) return;
@@ -69,14 +62,14 @@ try {
         if (o.isInstancedMesh) { o.getMatrixAt(ins, IM); M.multiply(IM); }
         M.premultiply(frameInv);
         const nT = idx ? idx.count / 3 : pos.count / 3;
-        const isGlass = (m) => !!m && /glass|window|kinh/i.test(m.name ?? '');
+        const isFixture = (m) => !!m && /glass|window|kinh|sign|billboard/i.test(m.name ?? '');
         const groups = Array.isArray(o.material) && geo.groups.length ? geo.groups : null;
         for (let t = 0; t < nT; t++) {
           let mat = Array.isArray(o.material) ? null : o.material;
           if (groups) { const gi = groups.find((gr) => t * 3 >= gr.start && t * 3 < gr.start + gr.count); mat = gi ? o.material[gi.materialIndex] : null; }
           const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
           va.fromBufferAttribute(pos, i0).applyMatrix4(M); vb.fromBufferAttribute(pos, i1).applyMatrix4(M); vc.fromBufferAttribute(pos, i2).applyMatrix4(M);
-          add(va, vb, vc, isGlass(mat));
+          add(va, vb, vc, isFixture(mat));
         }
       }
     });
@@ -137,75 +130,49 @@ try {
     const judge = (f) => {
       const out = WF.wallOut(f), up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(out.z, 0, -out.x);
       const ax = [along, up, out], o = new THREE.Vector3(f.x, f.y, f.z);
-      const spec = WF.wallFlagSpecs([f])[0], fr = MF.flagFrame(spec);
-      const pts = [o.clone(), new THREE.Vector3(...spec.top)];
-      for (let u = 0; u <= 1; u += 0.25) for (let v = 0; v <= 1; v += 0.5) pts.push(fr.top.clone().addScaledVector(fr.fly, u * fr.w).addScaledVector(fr.down, v * fr.h));
-      const loc = pts.map((p) => { const d = p.clone().sub(o); return [d.dot(along), d.dot(up), d.dot(out)]; });
-      const lo = [0, 1, 2].map((k) => Math.min(...loc.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...loc.map((p) => p[k])));
+      const { offset } = WF.WALL_FLAG;
+      const mount = 0.24;
       const bad = [];
-      // chân cột trên mặt tường thật
-      const wall = rayHit(o.clone().addScaledVector(out, 1), out.clone().negate(), 1.6);
-      if (!(Math.abs(wall - 1) < 0.2)) bad.push(`không có tường sát chân cột (tia gặp ở ${Number.isFinite(wall) ? (1 - wall).toFixed(2) : '∞'} m)`);
-      const wallUp = rayHit(o.clone().addScaledVector(out, 1).add(new THREE.Vector3(0, 0.8, 0)), out.clone().negate(), 1.6);
-      const wallUp2 = rayHit(o.clone().addScaledVector(out, 1).add(new THREE.Vector3(0, 1.4, 0)), out.clone().negate(), 1.6);
-      if (!(Math.abs(wallUp - 1) < 0.3) || !(Math.abs(wallUp2 - 1) < 0.3)) bad.push('tường không cao quá chân cột 1,4 m');
+      const back = out.clone().negate();
+      for (const u of [-mount, 0, mount]) for (const v of [-mount, 0, mount]) {
+        const point = o.clone().addScaledVector(along, u).addScaledVector(up, v).addScaledVector(out, 1);
+        if (Math.abs(rayHit(point, back, 1.45) - 1 - offset) > 0.035 && !bad.length) bad.push('uneven or missing wall');
+      }
+      const frame = flagFrame(WF.wallFlagSpecs([f])[0]);
+      const hull = [o];
+      for (const u of [0, 1]) for (const v of [0, 1]) {
+        hull.push(frame.top.clone().addScaledVector(frame.fly, u * frame.w).addScaledVector(frame.down, v * frame.h));
+      }
+      const local = hull.map((p) => ax.map((axis) => p.clone().sub(o).dot(axis)));
+      const lo = ax.map((_, i) => Math.min(...local.map((p) => p[i])));
+      const hi = ax.map((_, i) => Math.max(...local.map((p) => p[i])));
+      const nearbyLo = [Math.min(lo[0], -mount) - 0.18, -mount - 0.10, -0.22];
+      const nearbyHi = [Math.max(hi[0], mount) + 0.18, hi[1] + 0.12, 0.35];
       if (whyOn) why = [];
-      if (boxHit(o, ax, [lo[0] - LIM.side - LIM.wave, lo[1] - LIM.below, LIM.front], [hi[0] + LIM.side + LIM.wave, hi[1] + LIM.above, hi[2] + LIM.wave])) bad.push('vướng hình quanh lá cờ (ban công / mái hiên / biển / máy lạnh)' + (why ? ' ' + JSON.stringify(why.slice(0, 4)) + ` hộp ${JSON.stringify([lo, hi].map((a) => a.map((v) => +v.toFixed(2))))}` : ''));
+      if (boxHit(o, ax, nearbyLo, nearbyHi, (tri) => tri.fixture)) bad.push('window or sign by flag' + (why?.length ? ' ' + JSON.stringify(why) : ''));
       why = null;
-      if (boxHit(o, ax, [lo[0], lo[1], hi[2] + LIM.wave], [hi[0], hi[1] + 0.5, LIM.street])) bad.push(`trước lá cờ không thoáng ${LIM.street} m (ngõ chật)`);
-      // không cắm vào cửa sổ: sau cột và cả lá cờ (thêm 0,6 m mỗi bên: cửa chớp hai bên ô kính) không có ô cửa — mặt hướng ra phố lệch khỏi mặt tường (kính lõm vào,
-      // cửa chớp / khung nhô ra) và cao ≥ 0,45 m. Gờ ngang giữa các tầng (mỏng) không tính.
-      const windowish = (tri, o, ax) => {
-        if (tri.glass) return true;   // kính cửa sổ (Hà Nội, Sài Gòn: phẳng đúng mặt tường, chỉ khác vật liệu)
-        const d = tri.map((p) => p.clone().sub(o).dot(ax[2]));
-        const nrm = new THREE.Vector3().crossVectors(tri[1].clone().sub(tri[0]), tri[2].clone().sub(tri[0]));
-        const len = nrm.length();
-        if (len < 1e-9 || Math.abs(nrm.dot(ax[2])) / len < 0.9) return false;
-        const off = (d[0] + d[1] + d[2]) / 3 + 0.02;   // so với mặt tường (chân cột đặt cách tường 2 cm)
-        if (Math.abs(off) < 0.05 || Math.abs(off) > 0.45) return false;
-        const ys = tri.map((p) => p.clone().sub(o).dot(ax[1])), xs = tri.map((p) => p.clone().sub(o).dot(ax[0]));
-        const hgt = Math.max(...ys) - Math.min(...ys), wid = Math.max(...xs) - Math.min(...xs);
-        return hgt >= 0.45 && hgt <= 2.6 && wid <= 2.5;   // mặt lớn hơn là chính mặt tường
-      };
-      // chân cột phải trên mặt tường chính: sau nó không còn mặt tường lớn (không thì chân cột đang ở khung cửa / ống nhô)
-      const wallBehind = (tri, o, ax) => {
-        const d = tri.map((p) => p.clone().sub(o).dot(ax[2])), off = (d[0] + d[1] + d[2]) / 3;
-        const nrm = new THREE.Vector3().crossVectors(tri[1].clone().sub(tri[0]), tri[2].clone().sub(tri[0]));
-        const len = nrm.length();
-        if (len < 1e-9 || Math.abs(nrm.dot(ax[2])) / len < 0.9 || off > -0.14 || off < -0.45) return false;
-        const ys = tri.map((p) => p.clone().sub(o).dot(ax[1]));
-        return Math.max(...ys) - Math.min(...ys) > 2.6;
-      };
-      if (whyOn) why = [];
-      if (boxHit(o, ax, [-0.1, -0.1, -0.45], [0.1, 0.1, -0.14], wallBehind)) bad.push('chân cột trên khung cửa / vật nhô, không trên tường' + (why ? ' ' + JSON.stringify(why.slice(0, 3)) : ''));
-      why = null;
-      if (whyOn) why = [];
-      if (boxHit(o, ax, [Math.min(lo[0], 0) - 0.6, -0.5, -0.45], [Math.max(hi[0], 0) + 0.6, hi[1] + 0.3, 0.45], windowish)) bad.push('cắm vào chỗ có cửa sổ' + (why ? ' ' + JSON.stringify(why.slice(0, 4)) : ''));
-      why = null;
-      // độ thoáng ra phố (điểm xếp hạng)
-      let open = LIM.street;
-      while (open < LIM.far && !boxHit(o, ax, [lo[0], lo[1], open], [hi[0], hi[1] + 0.5, open + 2])) open += 2;
+      if (boxHit(o, ax, [-mount, -mount, 0.01], [mount, mount, 0.24])) bad.push('obstruction at bracket');
+      if (boxHit(o, ax, [lo[0] - 0.42, lo[1] - 0.3, 0.24], [hi[0] + 0.42, hi[1] + 0.45, hi[2] + 0.42])) bad.push('obstruction in waving cloth');
+      const visibleFromPlay = [3, 5, 7].some((distance) => {
+        const p = o.clone().addScaledVector(out, distance);
+        p.y = supportBelow(md.boxes, p.x, Math.min(6, f.y - 0.7), p.z, 0.05, 8);
+        if (!Number.isFinite(p.y) || !g.nav.isFree(p.x, p.z, p.y)) return false;
+        if (!fromSpawn.every((field) => Number.isFinite(g.nav.distanceAt(field, p.x, p.z, p.y)))) return false;
+        p.y += 1.65;
+        const sight = frame.top.clone().addScaledVector(frame.fly, 0.55).sub(p);
+        return !Number.isFinite(rayHit(p, sight.clone().normalize(), sight.length() - 0.06));
+      });
+      if (!visibleFromPlay) bad.push('not visible from playable space connected to both spawns');
+      let open = hi[2] + 0.42;
+      while (open < LIM.far && !boxHit(o, ax, [lo[0], lo[1], open], [hi[0], hi[1], open + 2])) open += 2;
       return { bad, open };
     };
 
-    if (dumpOn) {
-      const f = spot[0], out = WF.wallOut(f), up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(out.z, 0, -out.x);
-      const ax = [along, up, out], o = new THREE.Vector3(f.x, f.y, f.z), rows = [];
-      why = [];
-      const all = () => true;
-      boxHit(o, ax, [-2.5, -1.5, -0.5], [2.5, 2.5, 0.5], (tri) => { const d = tri.map((p) => { const q = p.clone().sub(o); return [q.dot(along), q.dot(up), q.dot(out)]; });
-        const xs = d.map((v) => v[0]), ys = d.map((v) => v[1]), zs = d.map((v) => v[2]);
-        rows.push([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), Math.min(...zs), Math.max(...zs)].map((v) => +v.toFixed(2)).join(' '));
-        return false; });
-      why = null;
-      return { mode: 'dump', rows: [...new Set(rows)].slice(0, 120) };
-    }
     if (mode === 'check') {
       const list = spot ?? WF.WALL_FLAGS[md.id] ?? [];
       return { mode, tris: tris.length, rows: list.map((f) => ({ f, ...judge(f) })) };
     }
 
-    // ── Dò mặt tường nhìn ra phố từ khối va chạm nhà ──
     const boxes = md.boxes, solid = (x, y, z) => boxes.some((b) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && z > b.minZ && z < b.maxZ);
     const cands = [], reasons = {};
     const tall = boxes.filter((b) => b.maxY - b.minY > 6 && (b.maxX - b.minX) * (b.maxZ - b.minZ) > 6);
@@ -221,14 +188,14 @@ try {
           const [x, z] = at(t);
           const gy = supportBelow(boxes, x + nx * 2.5, 3.2, z + nz * 2.5, 0.05, 6);
           if (!Number.isFinite(gy)) continue;
-          for (const dy of [3.8, 4.1, 4.4, 4.7, 5.0, 5.3, 5.6, 5.9, 6.2]) {
-            const y = gy + dy;
+          for (let step = 0; step <= 27; step++) {
+            const dy = 3.5 + step * 0.3, y = gy + dy;
             if (y > b.maxY - 0.8) continue;
             if (!solid(x - nx * 0.3, y, z - nz * 0.3) || solid(x + nx * 0.3, y, z + nz * 0.3)) continue;
             // đặt chân cột đúng mặt tường của hình (khối va chạm có thể lệch mặt tiền vài phân)
             const p = new THREE.Vector3(x + nx * 1, y, z + nz * 1), d = rayHit(p, new THREE.Vector3(-nx, 0, -nz), 1.5);
             if (!Number.isFinite(d)) continue;
-            const f = { x: +(x + nx * (1 - d + 0.02)).toFixed(2), y: +y.toFixed(2), z: +(z + nz * (1 - d + 0.02)).toFixed(2), yaw: Math.round(THREE.MathUtils.radToDeg(Math.atan2(nx, nz))) };
+            const f = { x: +(x + nx * (1 - d + WF.WALL_FLAG.offset)).toFixed(2), y: +y.toFixed(2), z: +(z + nz * (1 - d + WF.WALL_FLAG.offset)).toFixed(2), yaw: Math.round(THREE.MathUtils.radToDeg(Math.atan2(nx, nz))) };
             if (!solid(f.x - nx * 0.3, f.y, f.z - nz * 0.3) || solid(f.x + nx * 0.3, f.y, f.z + nz * 0.3)) continue;
             // trước mặt là chỗ người chơi đi tới được (ô lưới đi lại không phải '#')
             const cs = md.size / md.grid.length, cx = Math.floor((x + nx * 3 - md.origin) / cs), cz = Math.floor((z + nz * 3 - md.origin) / cs);
@@ -241,8 +208,7 @@ try {
       }
     }
     // rải khắp map: mỗi lá tiếp theo là chỗ xa các lá đã chọn nhất (trong số chỗ thoáng), phạt chân cột lệch tầm tầng 2
-    const good = cands.filter((c) => c.open >= 14);
-    const pool = good.length >= n ? good : cands;
+    const pool = cands;
     const pick = [];
     const cost = (c) => Math.abs(c.h - 4.7) * 6;
     while (pick.length < n && pool.length) {
@@ -257,18 +223,17 @@ try {
       pick.push(best);
     }
     return { mode, tris: tris.length, cands: cands.length, pick, reasons };
-  }, { mode, n, dumpOn: process.argv.includes('--dump'), whyOn: process.argv.includes('--why'), spot: (() => { const a = process.argv.find((x) => x.startsWith('--spot='))?.slice(7); if (!a) return null; const [x, y, z, yaw] = a.split(',').map(Number); return [{ x, y, z, yaw }]; })() });
+  }, { mode, n, whyOn: process.argv.includes('--why'), spot: (() => { const a = process.argv.find((x) => x.startsWith('--spot='))?.slice(7); if (!a) return null; const [x, y, z, yaw] = a.split(',').map(Number); return [{ x, y, z, yaw }]; })() });
   console.log(`${map}: ${res.tris} tam giác`);
-  if (res.mode === 'dump') { console.log('x0 x1 y0 y1 z0 z1 (dọc tường, lên, ra phố)'); for (const r of res.rows) console.log(r); }
-  else if (res.mode === 'check') {
+  if (res.mode === 'check') {
     for (const r of res.rows) {
-      console.log(`${r.bad.length ? 'HỎNG' : 'đạt '} (${r.f.x}, ${r.f.y}, ${r.f.z}) yaw ${r.f.yaw}  thoáng ${r.open} m${r.bad.length ? '  — ' + r.bad.join('; ') : ''}`);
+      console.log(`${r.bad.length ? 'HỎNG' : 'đạt '} (${r.f.x}, ${r.f.y}, ${r.f.z}) yaw ${r.f.yaw}  thoáng ${r.open.toFixed(1)} m${r.bad.length ? '  — ' + r.bad.join('; ') : ''}`);
     }
     if (res.rows.some((r) => r.bad.length)) code = 1;
   } else {
     console.log('lý do loại:', res.reasons);
     console.log(`${res.cands} chỗ đạt; chọn ${res.pick.length}:`);
-    for (const p of res.pick) console.log(`    { x: ${p.f.x}, y: ${p.f.y}, z: ${p.f.z}, yaw: ${p.f.yaw} },   // thoáng ${p.open} m`);
+    for (const p of res.pick) console.log(`    { x: ${p.f.x}, y: ${p.f.y}, z: ${p.f.z}, yaw: ${p.f.yaw} },   // thoáng ${p.open.toFixed(1)} m`);
   }
 } finally { await browser.close(); await server.close(); }
 process.exit(code);

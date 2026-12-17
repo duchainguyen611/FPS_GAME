@@ -795,14 +795,14 @@ export class TeamBrain {
     };
     const rifles: [BuyId, number][] = side === 'attack'
       ? [['ak47', 6], ['sg553', 1], ['galil', 1]]
-      : [['m4a1s', 7], ['aug', 1], ['famas', 1]];
+      : [['m4a1s', 7], ['m4a4', 1], ['famas', 1]];
     const cheapRifles: [BuyId, number][] = side === 'attack' ? [['galil', 1]] : [['famas', 1]];
     // Chỉ món có trong cửa hàng phe mình (economy.ts BUY_ITEMS)
     const mids: [BuyId, number][] = side === 'attack'
-      ? [['mp7', 3], ['ump45', 2], ['bizon', 1], ['mp5sd', 1], ['p90', 0.5]]
-      : [['mp9', 3], ['mp5sd', 1], ['nova', 1], ['xm1014', 0.5], ['p90', 0.5]];
+      ? [['mac10', 3], ['sawedoff', 2], ['xm1014', 1], ['mp5sd', 1], ['p90', 0.5]]
+      : [['mp7', 3], ['mp5sd', 1], ['nova', 1], ['xm1014', 0.5], ['p90', 0.5]];
     const pistols: [BuyId, number][] = side === 'attack'
-      ? [['deagle', 3], ['p250', 2], ['tec9', 1.5], ['cz75', 1]]
+      ? [['deagle', 3], ['p250', 2], ['tec9', 1.5], ['dual_berettas', 1]]
       : [['deagle', 3], ['p250', 2], ['five_seven', 1.5], ['dual_berettas', 0.5]];
     const hasGood = (c: Character) => !!c.slots.primary && c.slots.primary.def.price >= 2000;
     /** Tiền cần chừa để có giáp đầy (0 nếu giáp còn nguyên). */

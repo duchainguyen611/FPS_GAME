@@ -44,7 +44,7 @@ varying vec3 vW;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const FS = `
-uniform float uTime, uWave, uReflOn, uReflMin, uReflMax, uReflCap, uDistort;
+uniform float uTime, uWave, uReflOn, uReflMin, uReflMax, uReflCap, uDistort, uOpacity;
 uniform vec3 uSun, uDeep, uHorizon, uZenith, uSunCol, uStreet;
 uniform sampler2D uRefl;
 uniform mat4 uTexMat;
@@ -92,17 +92,18 @@ void main() {
     col = mix(col, mix(deep, refl, mix(uReflMin, uReflMax, fres)), uReflOn);
   }
   col += uSunCol * pow(max(dot(rd, uSun), 0.0), 300.0) * 4.0;
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, mix(uOpacity, 1.0, fres));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
 /** Vật liệu nước hồ (dùng chung, đồng hồ chạy theo khung hình). deep: màu nước sâu thay LAKE.deep (hồ sen Huế). */
-export function lakeWaterMaterial(deep: number = LAKE.deep, refl?: LakeWaterOpts['refl']): THREE.ShaderMaterial {
+export function lakeWaterMaterial(deep: number = LAKE.deep, refl?: LakeWaterOpts['refl'], opacity = 1): THREE.ShaderMaterial {
   const R = LAKE.reflect;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 }, uWave: { value: LAKE.wave },
+      uOpacity: { value: opacity },
       uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() },
       uDeep: { value: new THREE.Color(deep) }, uHorizon: { value: new THREE.Color(LAKE.horizon) },
       uZenith: { value: new THREE.Color(LAKE.zenith) }, uSunCol: { value: new THREE.Color(LAKE.sun) },
@@ -112,6 +113,8 @@ export function lakeWaterMaterial(deep: number = LAKE.deep, refl?: LakeWaterOpts
       uRip: { value: Array.from({ length: RIP_N }, () => new THREE.Vector4()) },
     },
     vertexShader: VS, fragmentShader: FS,
+    transparent: opacity < 1,
+    depthWrite: opacity === 1,
   });
   mat.name = 'lake_water';
   return mat;
@@ -121,6 +124,8 @@ export function lakeWaterMaterial(deep: number = LAKE.deep, refl?: LakeWaterOpts
 export interface LakeWaterOpts {
   names?: string[];
   deep?: number;
+  /** Độ đục khi nhìn từ trên xuống. Nước Huế cần nhìn thấy cá ở dưới mặt nước. */
+  opacity?: number;
   /**
    * true: giữ mặt nước cũ cho Thấp / Trung bình (đánh dấu userData.lq) và thêm bản sao dùng nước hồ chỉ hiện ở
    * Cao / Cực cao (userData.hq) — game bật / tắt theo mức đồ họa.
@@ -146,7 +151,7 @@ export function applyLakeWater(glb: THREE.Object3D, opts: LakeWaterOpts = {}): n
     if (mats.some((x) => names.includes(x.name))) found.push(m);
   });
   for (const src of found) {
-    mat ??= lakeWaterMaterial(opts.deep, opts.refl);
+    mat ??= lakeWaterMaterial(opts.deep, opts.refl, opts.opacity);
     const water = mat;
     let m = src;
     if (opts.hqOnly) {
@@ -156,6 +161,7 @@ export function applyLakeWater(glb: THREE.Object3D, opts: LakeWaterOpts = {}): n
       src.parent!.add(m);
     }
     m.material = Array.isArray(m.material) ? m.material.map((x) => (names.includes(x.name) ? water : x)) : water;
+    if (water.transparent) m.renderOrder = 1; // Vẽ mặt nước sau vây cá và các lớp trong suốt bên dưới.
     m.receiveShadow = false;
     m.castShadow = false;
     const prev = m.onBeforeRender;
@@ -228,6 +234,22 @@ export class WaterReflection {
 
   /** Có mặt nước trên bản đồ này không. */
   get present() { return this.meshes.length > 0; }
+
+  /** Giao điểm với lưới mặt nước thật, kể cả khi tắt phản chiếu. */
+  hitDistance(origin: THREE.Vector3, direction: THREE.Vector3, maxDistance: number): number | null {
+    if (direction.y >= -1e-6 || !this.boxes.length) return null;
+    const ray = this.shotRay.set(origin, direction);
+    if (!this.boxes.some((box) => ray.intersectsBox(box))) return null;
+    const [a, b, c, hit] = this.shotPoints;
+    let nearest = Infinity;
+    for (let i = 0; i < this.tris.length; i += 9) {
+      a.fromArray(this.tris, i); b.fromArray(this.tris, i + 3); c.fromArray(this.tris, i + 6);
+      if (ray.intersectTriangle(a, b, c, false, hit)) nearest = Math.min(nearest, hit.distanceTo(origin));
+    }
+    return nearest <= maxDistance ? nearest : null;
+  }
+  private shotRay = new THREE.Ray();
+  private shotPoints = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
   /** Vòng gợn quanh những người đang lội (gần camera trước). */
   setWaders(list: Wader[]) {

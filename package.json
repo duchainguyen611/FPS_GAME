@@ -13,6 +13,7 @@
     "sim:par": "node scripts/sim-par.mjs",
     "gen:lineups": "node scripts/gen-lineups.mjs",
     "launcher": "electron .",
+    "launcher:local": "npm run build && node scripts/launcher-local.mjs",
     "launcher:build": "electron-builder --win"
   },
   "dependencies": {

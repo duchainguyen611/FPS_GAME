@@ -13,6 +13,7 @@ export type GunPaint = Partial<Record<PaintRole, string>>;
 export const GUN_PAINT: Record<string, GunPaint> = {
   // Súng trường
   ak47: { wood: '#e8892c', mag: '#4a4f58' },                        // Cọp Vằn: gỗ cam
+  m4a4: { metal: '#68798d', poly: '#46413a', mag: '#403932' },      // Gấu Ngựa: thép xanh xám, báng nâu đậm
   m4a1s: { poly: '#d9b77a', metal: '#7a5a38', mag: '#5d4a34' },     // Mèo Rừng: cát, kim loại nâu
   galil: { poly: '#9aa3ad', metal: '#7d858f', mag: '#5d6670' },     // Sói Xám: xám, bụng trắng (hoa văn)
   famas: { poly: '#e2552f', mag: '#fff0e0' },                       // Cáo Lửa: cam đỏ
@@ -20,6 +21,8 @@ export const GUN_PAINT: Record<string, GunPaint> = {
   aug: { poly: '#4f9bd9', metal: '#24364a', mag: '#eaf3fb' },       // Ó Biển: xanh biển, băng trắng
   ssg08: { poly: '#2f4f8a', metal: '#c8d0da' },                     // Én Bạc: báng xanh đậm, thân bạc
   awp: { poly: '#8a5a32', metal: '#3a2e24', mag: '#e0b040' },       // Diều Hâu: nâu, băng vàng
+  g3sg1: { poly: '#34333e', metal: '#5d5368', mag: '#3d3547' },      // Quạ Đen: xám tím sẫm
+  scar20: { poly: '#c0aa80', metal: '#625d4d', mag: '#51483b' },    // Kền Kền: cát và xám nâu
   // Tiểu liên
   ump45: { poly: '#7a5a3a', metal: '#4a3422', mag: '#d9a441' },     // Cà Cuống: nâu sẫm, hổ phách
   mp7: { poly: '#c8a070', metal: '#6e4a2a', mag: '#6e4a2a' },       // Chim Sẻ: nâu sẻ
@@ -27,11 +30,15 @@ export const GUN_PAINT: Record<string, GunPaint> = {
   mp5sd: { poly: '#6a5a9a', metal: '#8a7ac8', mag: '#3e3460' },     // Dơi Muỗi: tím
   p90: { poly: '#8a6a4a', metal: '#4a3826', glass: '#8fd3ff' },     // Nhím Rừng: nâu, băng trong xanh
   mp9: { poly: '#f08a24', metal: '#a04a10', mag: '#a04a10' },       // Cánh Cam: cam ánh kim
+  mac10: { metal: '#d99a36', poly: '#443727', mag: '#443727' },     // Ong Bắp Cày: hổ phách và nâu đậm
   // Súng săn
   nova: { poly: '#d35d4c', pump: '#d35d4c' },                       // Búa Tạ: báng + tay bơm đỏ
+  sawedoff: { wood: '#a8733f', metal: '#59616a' },                  // Cuốc Chim: gỗ nâu, thép xám
   xm1014: { poly: '#4fc8e0', metal: '#23707f' },                    // Gió Lốc: xanh lơ
   // Súng lục (metal = khóa nòng, poly = báng)
   glock18: { poly: '#e0463a' },                                     // Chào Mào: báng đỏ
+  usp_s: { metal: '#829ab5', poly: '#29374b', mag: '#29374b' },      // Cú Mèo: thép xanh xám, báng xanh đậm
+  r8: { metal: '#9ca8b6', poly: '#58432f' },                        // Cối Xay: thép bạc và báng nâu
   p250: { metal: '#c9dcf5', poly: '#8fbf5a' },                      // Chích Bông: thân sáng, đầu vàng (hoa văn), báng xanh lá
   cz75: { metal: '#6aa0d8', poly: '#ff8a3a' },                      // Tắc Kè: xanh lam, báng cam
   tec9: { metal: '#f0c93a', poly: '#2a2a2a' },                      // Ong Ruồi: vàng, đen
@@ -131,7 +138,7 @@ export const GUN_PATTERN: Record<string, GunPattern[]> = {
   ump45: [{ on: 'poly', color: '#d9a441', mask: lineY(0.05, 0.008) }],                                  // sọc hổ phách
   mp7: [{ on: 'poly', color: '#f0e2c8', mask: and(above(0.015), below(0.042)) }, { on: 'metal', color: '#c8a070', mask: spots(0.03, 0.22, 0.5) }], // ngực kem, chấm sẻ
   bizon: [{ on: 'mag', color: '#b86a7a', mask: stripes(0.035, 0.22) }],                                  // vòng xoắn băng đạn
-  mp5sd: [{ on: 'metal', color: '#c8b8f0', mask: and(zAbove(0.24), stripes(0.09, 0.16)) }],              // vòng sáng ống giảm thanh
+  mp5sd: [{ on: 'metal', color: '#c8b8f0', mask: and(zAbove(0.24), stripes(0.09, 0.16)) }],              // sọc sáng trên nòng Dơi Muỗi
   p90: [                                                                                                   // gai nhím đen trắng trên lưng
     { on: 'poly', color: '#1e1a16', mask: and(above(0.07), stripes(0.028, 0.5)) },
     { on: 'poly', color: '#f2ece0', mask: and(above(0.07), `1.0 - ${stripes(0.028, 0.5)}`) },
@@ -147,6 +154,7 @@ export const GUN_PATTERN: Record<string, GunPattern[]> = {
     { on: 'metal', color: '#7d90aa', mask: zAbove(0.19) },                                                // ốp nòng xám
     { on: 'metal', color: '#3a3f48', mask: and(zAbove(0.19), stripes(0.018, 0.35), lineY(0.05, 0.008)) }], // lỗ ốp nòng
   deagle: [{ on: 'metal', color: '#7a2a22', mask: and(zBelow(0.03), above(0.045), stripes(0.01, 0.4)) }], // rãnh sau
+  usp_s: [{ on: 'metal', color: '#e8b75b', mask: dot(0.125, 0.060, 0.009) }],                               // mắt hổ phách
   p2000: [{ on: 'metal', color: '#ffd23f', mask: dot(0.115, 0.055, 0.011) }],                               // mắt vàng
   five_seven: [{ on: 'metal', color: '#dcfaff', mask: and(zAbove(0.0), zBelow(0.12), above(0.06)) }],      // cánh trong
   // Lựu: nắp trên (phần thân nhô trên y = 0.06) theo màu nắp của icon

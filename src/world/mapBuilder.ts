@@ -313,7 +313,7 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   group.add(buildDecals(map, glb.getObjectByName('Visual') ?? (map.radarFromNav ? glb : null)));
   // Cờ đỏ sao vàng tách từ mô hình: cạnh ngắn bám dọc cột, bay theo gió
   if (map.flags?.length) group.add(buildMeshFlags(map.flags));
-  // Cờ cắm tường mặt phố (Hà Nội, Sài Gòn): cột chéo + lá cờ bay, cùng kiểu cờ mặt tiền Đà Nẵng
+  // Hà Nội và Sài Gòn treo cờ trên cán ngắn gắn mặt tiền trong khu chơi.
   if (WALL_FLAGS[map.id]) group.add(buildWallFlags(WALL_FLAGS[map.id]));
   // Đà Nẵng: mô hình có sẵn cảnh nền (biển, núi Sơn Trà, các cây cầu) → chỉ thêm bầu trời
   buildBackdrop(scene, map.id, map.id === 'da_nang');
@@ -708,7 +708,7 @@ function buildHue(scene: THREE.Object3D, map: MapData) {
       for (const mt of Array.isArray(m.material) ? m.material : [m.material]) delete mt.userData.surfaceDetail;
     });
     // Hồ sen, hào: nước phản chiếu ở Cao / Cực cao (Thấp / Trung bình giữ mặt nước trong của file)
-    applyLakeWater(mon, { names: ['hue-water'], deep: HUE_WATER.deep, hqOnly: true });
+    applyLakeWater(mon, { names: ['hue-water'], deep: HUE_WATER.deep, opacity: HUE_WATER.opacity, hqOnly: true });
     group.add(mon);
     fixGlbZFighting(mon);
     if (glb.animations.length) {
@@ -722,7 +722,7 @@ function buildHue(scene: THREE.Object3D, map: MapData) {
 }
 
 /** Nước Huế (hồ sen giữa map, hào thành phía đông): màu nước sâu xanh ngọc, hợp lá sen hơn xanh lam hồ Hà Nội. */
-export const HUE_WATER = { deep: 0x245a50 };
+export const HUE_WATER = { deep: 0x245a50, opacity: 0.55 };
 
 /**
  * Chỉnh màu Huế cho cùng tông với Hà Nội / Sài Gòn: file map_hue.glb vàng / cát đậm (đo ảnh mức Cao: độ bão hòa
@@ -892,7 +892,10 @@ function removeGlbBoxes(glb: THREE.Object3D, boxes: number[][]) {
 function buildBackdrop(scene: THREE.Object3D, mapId: MapId, skyOnly = false) {
   // (Đà Nẵng: bản .glb thiếu tượng, chùa, Cầu Vàng, đồ bãi biển — vẫn dựng cảnh riêng)
   const lm = skyOnly && mapId !== 'da_nang' ? null : buildLandmarks(mapId);
-  if (lm) scene.add(lm.mesh, lm.flags);
+  if (lm) {
+    scene.add(lm.mesh);
+    if (mapId === 'da_nang') scene.add(lm.flags);
+  }
   // Bỏ nhà chung chung nằm trong góc nhìn tới công trình (kể cả nhà đứng chắn phía trước)
   const free = (ang: number) => !lm || lm.keepout.every((p) => {
     const d = Math.hypot(p.x, p.z);

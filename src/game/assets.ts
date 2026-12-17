@@ -5,7 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Side } from './character';
 import { MAPS, type MapId } from '../world/mapData';
-import { WEAPONS, type WeaponId } from './weapons';
+import { suppressorOf, WEAPONS, type WeaponId } from './weapons';
 
 /**
  * Mô hình .glb của bộ "Điểm Nóng – Phố Chợ" (public/assets/):
@@ -242,6 +242,41 @@ export function weaponInfo(id: WeaponId): WeaponInfo {
 export function weaponModel(id: WeaponId): THREE.Object3D | null {
   const g = weapons.get(weaponFile(id));
   return g ? g.scene.clone(true) : null;
+}
+
+const bareBarrels = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+const suppressedBodies = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
+const suppressorStates = new WeakMap<THREE.Object3D, boolean>();
+
+/** Hai mẫu .glb gộp ống giảm thanh vào thân kim loại. Mỗi khẩu dùng chung một hình học đã bỏ các tam giác của ống. */
+export function showSuppressor(root: THREE.Object3D, id: WeaponId, off = false) {
+  const spec = suppressorOf(id);
+  if (!spec || (suppressorStates.get(root) ?? false) === off) return;
+  suppressorStates.set(root, off);
+  const muzzle = root.getObjectByName('Muzzle');
+  if (muzzle) muzzle.position.z = off ? spec.bareMuzzle : spec.muzzle;
+  root.getObjectByName('Body')?.traverse((o) => {
+    const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    if (!mesh.isMesh || mesh.material.name !== 'metal') return;
+    const original = suppressedBodies.get(mesh) ?? mesh.geometry;
+    if (!off) { mesh.geometry = original; return; }
+    let bare = bareBarrels.get(original);
+    if (!bare) {
+      const p = original.getAttribute('position'), index = original.index;
+      const indices: number[] = [];
+      for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+        const a = index ? index.getX(i) : i;
+        const b = index ? index.getX(i + 1) : i + 1;
+        const c = index ? index.getX(i + 2) : i + 2;
+        if (Math.max(p.getZ(a), p.getZ(b), p.getZ(c)) <= spec.bareMuzzle + 0.003) indices.push(a, b, c);
+      }
+      bare = original.clone();
+      bare.setIndex(indices);
+      bareBarrels.set(original, bare);
+    }
+    suppressedBodies.set(mesh, original);
+    mesh.geometry = bare;
+  });
 }
 
 /** Bản sao nhân vật (khung xương riêng) + hoạt ảnh góc nhìn thứ ba dùng chung. `variant` chọn 1 trong 5 bộ đồ. */

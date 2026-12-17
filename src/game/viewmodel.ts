@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp } from '../core/math';
-import { fpModel, weaponFile, outfitOf, type Outfit } from './assets';
+import { fpModel, showSuppressor, weaponFile, outfitOf, type Outfit } from './assets';
 import { muzzleFlashTexture } from './graphics';
 import { buildFlameProngs, flameTexture } from './effects';
 import type { Character } from './character';
@@ -438,9 +438,9 @@ export class ViewModel {
         break;
       case 'glock18':
       case 'usp_s':
-        box(METAL, 0.045, 0.07, 0.2, 0, 0, -0.08, g);
-        box(METAL, 0.04, 0.1, 0.05, 0, -0.07, -0.01, g).rotation.x = 0.2;
-        if (id === 'usp_s') box(DARK, 0.036, 0.036, 0.14, 0, 0.012, -0.25, g);
+        box(id === 'usp_s' ? 0x829ab5 : METAL, 0.045, 0.07, 0.2, 0, 0, -0.08, g);
+        box(id === 'usp_s' ? 0x29374b : METAL, 0.04, 0.1, 0.05, 0, -0.07, -0.01, g).rotation.x = 0.2;
+        if (id === 'usp_s') box(0x829ab5, 0.036, 0.036, 0.14, 0, 0.012, -0.25, g);
         this.pistolArm(g);
         g.position.set(0.16, -0.17, -0.5);
         muzzle = new THREE.Vector3(0, 0.01, id === 'usp_s' ? -0.33 : -0.2);
@@ -703,7 +703,8 @@ export class ViewModel {
   private knifeNew = false;
 
   /** Lựu vừa rời tay: chạy động tác vung tay với quả lựu đó (dù ô lựu đã đổi). */
-  throwGrenade(id: WeaponId) {
+  throwGrenade(id: WeaponId, lob: boolean) {
+    this.nadeLob = lob;
     this.nadeThrow = 0;
     this.nadeThrowId = id;
     this.pinAnim = -1;
@@ -863,7 +864,6 @@ export class ViewModel {
       this.outfit = outfit;
       for (const [id, g] of this.guns) if (id !== 'bom') { this.root.remove(g.g); this.guns.delete(id); if (this.shown === id) this.shown = null; }
     }
-    if (c.pinPulled) this.nadeLob = c.throwStrength < 0.6;
     const def = throwing ? WEAPONS[this.nadeThrowId!] : c.weapon.def;
     if (this.shown !== def.id) {
       this.inspectT = -1;
@@ -969,7 +969,8 @@ export class ViewModel {
     // Lửa đầu nòng
     this.flashTime -= dt;
     const gun = def.slot === 'primary' || def.slot === 'secondary';
-    this.flash.visible = this.flashTime > 0 && gun && def.sound !== 'silenced';
+    if (v.glb) showSuppressor(v.glb.gun, def.id, c.weapon.suppressorOff);
+    this.flash.visible = this.flashTime > 0 && gun && (def.sound !== 'silenced' || !!c.weapon.suppressorOff);
     if (v.glb) {
       this.animateGlb(v.glb, c, def, dt, time, throwing);
       // Ngắm thước (súng máy): dời tay để điểm ngắm Sight của súng nằm đúng giữa màn hình

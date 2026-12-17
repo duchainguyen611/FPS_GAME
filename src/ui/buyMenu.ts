@@ -10,7 +10,7 @@ const $ = (id: string) => document.getElementById(id)!;
 
 const DESC: Partial<Record<BuyId, string>> = {
   glock18: '20 viên, bắn nhanh · chuột phải: bắn loạt 3 viên',
-  usp_s: '12 viên, chính xác, có ống giảm thanh',
+  usp_s: '12 viên, chính xác · chuột phải: tháo hoặc lắp ống giảm thanh',
   deagle: '7 viên · 1 phát vào đầu là hạ kể cả có mũ',
   mp7: 'Bắn nhanh, chạy nhanh · thưởng hạ địch 600',
   nova: 'Súng săn 9 viên chì, mạnh ở gần · thưởng hạ địch 900',
@@ -21,15 +21,15 @@ const DESC: Partial<Record<BuyId, string>> = {
   dual_berettas: 'Hai khẩu, 30 viên, bắn nhanh, nhiều đạn',
   p2000: '13 viên, chính xác',
   tec9: '18 viên, xuyên giáp tốt, chạy bắn vẫn trúng',
-  r8: 'Súng ổ quay 8 viên, cực mạnh nhưng bắn chậm',
+  r8: 'Giữ chuột trái để lên cò rồi bắn · giữ chuột phải để quạt cò nhanh, độ tản lớn',
   ump45: 'Tiểu liên 25 viên, sát thương cao · thưởng 600',
-  m4a1s: 'Súng trường giảm thanh 20 viên, rất chính xác, địch khó nghe',
+  m4a1s: 'Súng trường 20 viên · chuột phải: tháo hoặc lắp ống giảm thanh',
   five_seven: '20 viên, xuyên giáp rất tốt',
   cz75: 'Súng lục tự động 12 viên · thưởng hạ địch 100',
   mac10: 'Tiểu liên rẻ, chạy bắn vẫn trúng · thưởng 600',
   mp9: 'Tiểu liên bắn rất nhanh, chính xác khi di chuyển · thưởng 600',
   bizon: 'Băng 64 viên, sát thương thấp · thưởng 600',
-  mp5sd: 'Tiểu liên giảm thanh, địch khó nghe thấy · thưởng 600',
+  mp5sd: 'Tiểu liên giảm thanh · băng 30 viên · thưởng hạ địch 600',
   p90: 'Băng 50 viên, bắn rất nhanh, xuyên giáp tốt · thưởng 300',
   sawedoff: '8 viên chì, cực mạnh ở cự ly rất gần · thưởng 900',
   mag7: 'Súng săn 5 viên, nạp cả băng, chùm chụm · thưởng hạ địch 900',
@@ -53,16 +53,13 @@ const DESC: Partial<Record<BuyId, string>> = {
   luuMoi: 'Giả tiếng súng mạnh nhất bạn mang ~15 giây, hiện chấm giả trên radar địch · trông như lựu chớp',
 };
 
-/**
- * Các cột của menu (phím số 1…5 chọn cột, rồi phím số chọn món). Một cột có thể có nhóm phụ
- * (vd. Súng săn dưới Tiểu liên) với tiêu đề nhỏ; số món đánh liên tục qua các nhóm trong cột.
- */
-const COLS: { title: string; groups: { g: BuyGroup; title?: string }[] }[] = [
-  { title: 'Súng lục', groups: [{ g: 'pistol' }] },
-  { title: 'Tiểu liên', groups: [{ g: 'smg' }, { g: 'heavy', title: 'Súng săn' }] },
-  { title: 'Súng trường', groups: [{ g: 'rifle' }, { g: 'sniper', title: 'Bắn tỉa' }] },
-  { title: 'Trang bị', groups: [{ g: 'gear' }] },
-  { title: 'Lựu đạn', groups: [{ g: 'grenade' }] },
+/** Phím số 1…5 chọn cột, lần bấm tiếp theo chọn món trong cột. */
+const COLS: { title: string; groups: BuyGroup[] }[] = [
+  { title: 'Trang bị', groups: ['gear'] },
+  { title: 'Súng lục', groups: ['pistol'] },
+  { title: 'Súng tầm trung', groups: ['heavy', 'smg'] },
+  { title: 'Súng trường', groups: ['rifle', 'sniper'] },
+  { title: 'Lựu đạn', groups: ['grenade'] },
 ];
 
 /** Một người trong đội trên bảng bên trái menu mua. */
@@ -128,12 +125,10 @@ export class BuyMenu {
       const col = document.createElement('div');
       col.className = `bm-col c${ci}`;
       col.innerHTML = `<h3><span class="bm-k">${ci + 1}</span>${def.title}</h3>`;
-      for (const grp of def.groups) {
       const list = document.createElement('div');
       list.className = 'bm-list';
-      if (grp.title) list.innerHTML = `<h4>${grp.title}</h4>`;
       col.appendChild(list);
-      for (const it of BUY_ITEMS.filter((i) => i.group === grp.g)) {
+      for (const it of BUY_ITEMS.filter((i) => def.groups.includes(i.group))) {
         const b = document.createElement('button');
         b.className = 'bm-item';
         b.dataset.id = it.id;
@@ -143,7 +138,6 @@ export class BuyMenu {
         b.addEventListener('mouseenter', () => this.info(it.id));
         list.appendChild(b);
         this.buttons.set(it.id, b);
-      }
       }
       cols.appendChild(col);
       this.colEls.push(col);
@@ -329,25 +323,21 @@ export class BuyMenu {
   }
 
   /** refund(id) > 0: món mua trong vòng này, click lần nữa để bán lại. */
-  refresh(b: Buyer, timeLeft: number, owned: (id: BuyId) => boolean, refund: (id: BuyId) => number = () => 0, check: (id: BuyId) => BuyCheck = (id) => checkBuy(id, b)) {
+  refresh(b: Buyer, timeLeft: number | null, owned: (id: BuyId) => boolean, refund: (id: BuyId) => number = () => 0, check: (id: BuyId) => BuyCheck = (id) => checkBuy(id, b)) {
     $('bm-money').textContent = `$${b.money}`;
-    $('bm-time').textContent = `Còn ${Math.max(0, Math.ceil(timeLeft))} giây để mua`;
+    $('bm-time').textContent = timeLeft === null ? 'Mua đồ bất cứ lúc nào' : `Còn ${Math.max(0, Math.ceil(timeLeft))} giây để mua`;
+    const visible = (i: (typeof BUY_ITEMS)[number]) => i.side === 'both' || i.side === b.side;
     if (this.side !== b.side) {
       // Đổi phe: đánh số lại các món đang hiện
       this.side = b.side;
-      const sideOk = (i: (typeof BUY_ITEMS)[number]) => i.side === 'both' || i.side === b.side;
-      this.visible = COLS.map((def) => def.groups.flatMap((g) => BUY_ITEMS.filter((i) => i.group === g.g && sideOk(i)).map((i) => i.id)));
-      // Nhóm phụ không còn món nào của phe này thì ẩn luôn tiêu đề
-      this.colEls.forEach((col, ci) => col.querySelectorAll<HTMLElement>('.bm-list').forEach((l, gi) => {
-        l.style.display = BUY_ITEMS.some((i) => i.group === COLS[ci].groups[gi].g && sideOk(i)) ? '' : 'none';
-      }));
+      this.visible = COLS.map((def) => BUY_ITEMS.filter((i) => def.groups.includes(i.group) && visible(i)).map((i) => i.id));
       this.visible.forEach((ids) => ids.forEach((id, i) => { (this.buttons.get(id)!.firstElementChild as HTMLElement).textContent = String(i + 1); }));
     }
     if (!this.iconsDone) this.drawIcons();
     if (this.shownInfo?.startsWith('h:') && this.shownInfo !== `h:${this.held}`) this.info(null);
     for (const it of BUY_ITEMS) {
       const btn = this.buttons.get(it.id)!;
-      const sideOk = it.side === 'both' || it.side === b.side;
+      const sideOk = visible(it);
       btn.style.display = sideOk ? '' : 'none';
       if (!sideOk) continue;
       const back = refund(it.id);

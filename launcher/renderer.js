@@ -96,7 +96,7 @@ function render(s) {
       break;
     case 'ready':
       text.textContent = 'Sẵn sàng';
-      sub.textContent = `Đã có bản mới nhất (${s.local?.build ?? ''})`;
+      sub.textContent = s.localBuild ? `Bản local trong dist (${s.local.build})` : `Đã có bản mới nhất (${s.local?.build ?? ''})`;
       fill.style.width = '100%';
       btn.disabled = false;
       break;
@@ -108,9 +108,9 @@ function render(s) {
       btn.disabled = false;
       break;
     case 'error':
-      text.textContent = 'Chưa tải được game';
+      text.textContent = s.localBuild ? 'Chưa có bản local' : 'Chưa tải được game';
       text.classList.add('err');
-      sub.textContent = `${s.error} · Kiểm tra kết nối mạng rồi bấm Thử lại`;
+      sub.textContent = s.localBuild ? s.error : `${s.error} · Kiểm tra kết nối mạng rồi bấm Thử lại`;
       bar.classList.add('hidden');
       retry.classList.remove('hidden');
       break;

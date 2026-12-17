@@ -100,13 +100,16 @@
       </div>
       <button id="play" class="primary">VÀO TRẬN</button>
       <p id="menu-load" class="note"></p>
-      <button id="open-online" class="secondary">🌐 Chơi online với bạn bè</button>
+      <div class="play-modes">
+        <button id="open-online" class="online-action">Chơi online với bạn bè</button>
+        <button id="practice" class="practice-action">Phòng tập</button>
+      </div>
       <button id="open-settings" class="secondary">⚙ Cài đặt</button>
       <button id="exit-game" class="secondary hidden"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:-2px;margin-right:6px" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Thoát game</button>
       <button id="install-app" class="secondary hidden">⬇ Cài Điểm Nóng vào máy (có launcher, chơi offline)</button>
       <div class="help">
         <b>WASD</b> di chuyển · <b>Chuột</b> ngắm · <b>Chuột trái</b> bắn · <b>Space</b> nhảy · <b>Ctrl/C</b> ngồi · <b>Shift</b> đi chậm<br />
-        <b>R</b> nạp đạn · <b>1/2/3/4/5</b> súng chính/súng lục/dao/lựu/bom · <b>Q</b> đổi nhanh · <b>Chuột phải</b> ống ngắm / bắn loạt / ném nhẹ<br />
+        <b>R</b> nạp đạn · <b>1/2/3/4/5</b> đổi vũ khí · <b>Q</b> đổi nhanh · <b>Chuột phải</b> ngắm, đổi chế độ, đâm mạnh hoặc ném gần tùy vũ khí<br />
         <b>B</b> mua đồ · <b>E</b> (giữ) đặt bom, gỡ bom, nhặt súng · <b>G</b> vứt vũ khí · <b>Z</b> ping · <b>M</b> (giữ) bản đồ lớn, click để gọi đồng đội · <b>Tab</b> bảng điểm · <b>F</b> xem súng · <b>F1/F2</b> mua nhanh · <b>F11</b> toàn màn hình · <b>Esc</b> tạm dừng
       </div>
       <p class="note">Phe Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phe Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đội nào thắng 13 vòng trước sẽ thắng trận; đổi phe sau vòng 12. Hòa 12–12 thì đá hiệp phụ: hai đội đổi phe sau mỗi vòng, đội nào hơn 2 vòng trước sẽ thắng.</p>
@@ -143,10 +146,52 @@
     </div>
   </div>
 
+  <div id="practice-setup" class="overlay hidden">
+    <div class="panel small">
+      <h2>Phòng tập</h2>
+      <div class="practice-options">
+        <label for="practice-map">Bản đồ</label><select id="practice-map"></select>
+        <label for="practice-side">Phe</label>
+        <select id="practice-side">
+          <option value="">Theo menu chính</option><option value="attack">Tấn công</option>
+          <option value="defend">Phòng thủ</option><option value="random">Ngẫu nhiên</option>
+        </select>
+        <label for="practice-count">Số bia lúc bắt đầu</label>
+        <select id="practice-count">
+          <option value="0">0 · Đi map tự do</option><option value="1">1</option>
+          <option value="3" selected>3</option><option value="5">5</option>
+        </select>
+      </div>
+      <p id="practice-load" class="note" role="status"></p>
+      <button id="practice-start" class="primary">Bắt đầu tập</button>
+      <button id="practice-back" class="secondary">Quay lại</button>
+    </div>
+  </div>
+
   <div id="pause" class="overlay hidden">
     <div class="panel small">
       <h2>Tạm dừng</h2>
       <button id="resume" class="primary">Tiếp tục</button>
+      <div id="practice-tools" class="hidden">
+        <h3>Phòng tập</h3>
+        <div class="practice-options">
+          <label for="practice-distance">Khoảng cách đặt bia</label>
+          <select id="practice-distance"><option value="5">5 m</option><option value="10" selected>10 m</option><option value="20">20 m</option></select>
+        </div>
+        <div class="practice-tool-grid">
+          <button id="practice-add">Thêm bia <kbd>T</kbd></button>
+          <button id="practice-remove">Xóa bia cuối</button>
+          <button id="practice-reset-targets">Hồi sinh bia</button>
+          <button id="practice-refill">Hồi máu + nạp đạn</button>
+          <button id="practice-nades">Cấp bộ lựu</button>
+          <button id="practice-clear">Dọn lựu và vết đạn</button>
+          <button id="practice-switch-side">Đổi phe</button>
+        </div>
+        <label class="practice-toggle"><input id="practice-respawn" type="checkbox" checked /> Bia tự hồi sinh</label>
+        <label class="practice-toggle"><input id="practice-ammo" type="checkbox" /> Băng đạn vô hạn</label>
+        <p id="practice-status" class="note" role="status"></p>
+        <button id="practice-change-map" class="secondary">Đổi bản đồ tập</button>
+      </div>
       <button id="pause-settings">⚙ Cài đặt</button>
       <button id="quit">Về màn hình chính</button>
     </div>

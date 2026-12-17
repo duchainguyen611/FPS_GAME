@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blockedAt, floorAt, MAX_SLOPE, moveCharacter, rampSlope, STEP_HEIGHT, supportBelow, topIn, type AABB, type Vec3 } from '../src/world/collision';
 import { buildMapData, type MapId } from '../src/world/mapData';
 
-// ───── Bản cũ (duyệt hết mọi hộp, chưa có lưới chia ô), chép nguyên để so kết quả ─────
+// ───── Bản tham chiếu duyệt hết các hộp, dùng cùng luật di chuyển với bản chia ô ─────
 const solid = (boxes: AABB[]) => boxes.filter((b) => !b.shotOnly);
 function overlapsRef(x: number, y: number, z: number, r: number, h: number, b: AABB) {
   if (!(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ && y + h > b.minY)) return false;
@@ -18,18 +18,32 @@ function supportBelowRef(boxes: AABB[], x: number, y: number, z: number, r: numb
   }
   return best;
 }
+function blockingTopRef(boxes: AABB[], x: number, y: number, z: number, r: number, h: number) {
+  let highest: number | null = null;
+  for (const b of boxes) {
+    if (!overlapsRef(x, y, z, r, h, b)) continue;
+    const top = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, x, z, r) : b.maxY;
+    if (highest === null || top > highest) highest = top;
+  }
+  return highest;
+}
 function blockedAtRef(boxes: AABB[], x: number, y: number, z: number, r: number, h: number) {
-  for (const b of boxes) if (overlapsRef(x, y, z, r, h, b)) return true;
-  return false;
+  return blockingTopRef(boxes, x, y, z, r, h) !== null;
 }
 function moveRef(boxes: AABB[], pos: Vec3, vel: Vec3, dt: number, r: number, h: number, wasGrounded: boolean): boolean {
   const eps = 1e-4;
   const stepUp = (b: AABB) => {
-    if (!wasGrounded) return false;
-    const top = b.ramp && rampSlope(b) <= MAX_SLOPE ? topIn(b, pos.x, pos.z, r) : b.maxY;
-    if (top - pos.y > STEP_HEIGHT || blockedAtRef(boxes, pos.x, top + eps, pos.z, r, h)) return false;
-    pos.y = top + eps;
-    return true;
+    const walkableRamp = b.ramp && rampSlope(b) <= MAX_SLOPE;
+    if (!wasGrounded && !walkableRamp) return false;
+    let top = walkableRamp ? topIn(b, pos.x, pos.z, r) : b.maxY;
+    if (top - pos.y > STEP_HEIGHT) return false;
+    for (let k = 0; k < 4; k++) {
+      const hit = blockingTopRef(boxes, pos.x, top + eps, pos.z, r, h);
+      if (hit === null) { pos.y = top + eps; return true; }
+      if (hit - top > 0.1 || hit - pos.y > STEP_HEIGHT) return false;
+      top = hit;
+    }
+    return false;
   };
   pos.x += vel.x * dt;
   for (const b of boxes) {

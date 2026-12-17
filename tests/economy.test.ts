@@ -37,25 +37,31 @@ describe('mua đồ', () => {
     expect(checkBuy('kit', buyer()).ok).toBe(false);
     expect(checkBuy('kit', buyer({ side: 'defend' })).ok).toBe(true);
   });
-  // Bảng mua theo ảnh người dùng gửi 2026-12-11: mỗi phe 5 món một cột, đúng thứ tự.
+  // Kiểm tra thứ tự món theo từng nhóm của hai phe.
   const shop = (side: 'attack' | 'defend', groups: BuyGroup[]) =>
     BUY_ITEMS.filter((i) => groups.includes(i.group) && (i.side === 'both' || i.side === side)).map((i) => i.id);
   it('kẻ trộm thấy đúng súng lục, hạng trung, súng trường, lựu theo bảng', () => {
-    expect(shop('attack', ['pistol'])).toEqual(['glock18', 'p250', 'cz75', 'tec9', 'deagle']);
-    expect(shop('attack', ['smg', 'heavy'])).toEqual(['ump45', 'mp7', 'bizon', 'mp5sd', 'p90']);
+    expect(shop('attack', ['pistol'])).toEqual(['glock18', 'dual_berettas', 'p250', 'tec9', 'deagle']);
+    expect(shop('attack', ['smg', 'heavy'])).toEqual(['sawedoff', 'xm1014', 'mp5sd', 'p90', 'mac10']);
     expect(shop('attack', ['rifle', 'sniper'])).toEqual(['galil', 'ak47', 'ssg08', 'sg553', 'awp']);
     expect(shop('attack', ['grenade'])).toEqual(['luuChop', 'luuKhoi', 'luuNo', 'luuChay', 'luuMoi']);
     expect(shop('attack', ['gear'])).toEqual(['vest', 'vestHelmet']);
   });
   it('cảnh sát thấy đúng súng lục, hạng trung, súng trường, lựu theo bảng', () => {
-    expect(shop('defend', ['pistol'])).toEqual(['p2000', 'dual_berettas', 'p250', 'five_seven', 'deagle']);
-    expect(shop('defend', ['smg', 'heavy'])).toEqual(['nova', 'xm1014', 'mp5sd', 'p90', 'mp9']);
-    expect(shop('defend', ['rifle', 'sniper'])).toEqual(['famas', 'm4a1s', 'ssg08', 'aug', 'awp']);
+    expect(shop('defend', ['pistol'])).toEqual(['usp_s', 'dual_berettas', 'p250', 'five_seven', 'deagle']);
+    expect(shop('defend', ['smg', 'heavy'])).toEqual(['nova', 'xm1014', 'mp5sd', 'mp7', 'p90']);
+    expect(shop('defend', ['rifle', 'sniper'])).toEqual(['famas', 'm4a4', 'm4a1s', 'ssg08', 'awp']);
     expect(shop('defend', ['grenade'])).toEqual(['luuChop', 'luuKhoi', 'luuNo', 'luuChay', 'luuMoi']);
     expect(shop('defend', ['gear'])).toEqual(['vest', 'vestHelmet', 'kit']);
   });
   it('súng lục mặc định là món đầu cột súng lục của mỗi phe', () => {
-    expect(DEFAULT_PISTOL).toEqual({ attack: 'glock18', defend: 'p2000' });
+    expect(DEFAULT_PISTOL).toEqual({ attack: 'glock18', defend: 'usp_s' });
+  });
+  it('gỡ bốn khẩu thêm riêng cho Phòng tập khỏi danh sách mua', () => {
+    for (const id of ['r8', 'g3sg1', 'scar20', 'aug'] as const) {
+      expect(checkBuy(id, buyer()).ok).toBe(false);
+      expect(checkBuy(id, buyer({ side: 'defend' })).ok).toBe(false);
+    }
   });
   it('không đủ tiền thì không mua được', () => {
     const r = checkBuy('awp', buyer({ money: 4700 }));

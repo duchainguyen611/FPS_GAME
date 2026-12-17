@@ -292,10 +292,10 @@ export function shapeChecked(b: AABB): boolean {
 export type ShapeCheck = (box: AABB, o: Vec3, d: Vec3, tIn: number, tOut: number, outN: Vec3) => number | null | undefined;
 
 /** Đường đạn có xuyên: power = sức xuyên của súng (CS: súng trường 2). shape: đối chiếu hộp thô với hình thật. */
-export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number, shape?: ShapeCheck): BulletTrace {
+export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number, shape?: ShapeCheck, floorY = 0): BulletTrace {
   const spans: { b: AABB; t0: number; t1: number }[] = [];
   let floorT = Infinity;
-  if (d.y < -1e-6) floorT = -o.y / d.y;
+  if (d.y < -1e-6 && o.y >= floorY) floorT = (floorY - o.y) / d.y;
   for (const b of rayCandidates(boxes, o, d, Math.min(maxDist, floorT))) {
     const s = rayAABBSpan(o, d, b, Math.min(maxDist, floorT));
     if (s) spans.push({ b, t0: s[0], t1: s[1] });
