@@ -95,6 +95,21 @@ npm run gen:lineups  # sinh lại kho điểm ném lựu cho bot
 
 > Windows: chạy `npm test` từ đường dẫn có ký tự ổ đĩa viết hoa (`D:\...`), nếu không Vitest báo "failed to find the current suite".
 
+### Playtest tự động
+
+```bash
+npm run playtest -- --trials=10 --ticks=900
+npm run playtest -- --trials=1000 --ticks=480 --budget-ms=200000
+npm run playtest -- --trials=4 --full-round --ticks=10000
+npm run playtest -- --replay=.scratch/playtest/<run>/<finding>.json --expect-clean
+```
+
+Mỗi lượt khởi tạo 10 bot trên bốn bản đồ luân phiên. Một lượt ngắn kết thúc khi đủ số nhịp 60 Hz, còn `--full-round` giữ thời gian mua đồ và dừng khi vòng thật kết thúc hoặc chạm giới hạn nhịp. Có thể đặt `--map=hue`, `--seed=...`, `--out=...` và `--fail-on-findings`. Mặc định lượt thử có tình huống thả súng, nhặt lại và gửi lần nhặt thứ hai. Dùng `--natural-only` để chỉ chạy hành vi bot.
+
+Báo cáo và tình huống tái hiện nằm trong `.scratch/playtest/`. Báo cáo tách lượt hoàn tất, lượt gián đoạn, lượt chưa chạy và số vòng kết thúc. Nhật ký `trials.ndjson` ghi ngay từng lần bắt đầu và kết quả, kể cả khi tiến trình bị dừng giữa hai lần lưu báo cáo. Tệp lỗi chứa seed, log, trạng thái, tọa độ nếu gắn được với đối tượng trong map và lịch sử lệnh game. Replay chạy lại các lượt dẫn đến lỗi để giữ các điều kiện phụ thuộc vào trận trước.
+
+Máy chủ kiểm thử chỉ lắng nghe ở `127.0.0.1`. Công cụ chạy AI, va chạm và mô phỏng thật với thời gian game cố định. Bộ đo bộ nhớ kiểm tra bộ nhớ JavaScript sau thu gom rác và trạng thái nhân vật cũ còn giữ lại. Bộ đo này không bao phủ VRAM hoặc bộ nhớ đồ họa của launcher. Cảnh báo kẹt và di chuyển bất thường cần xem lại trạng thái trước khi coi là lỗi đã xác nhận.
+
 ## Phát hành
 
 Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối nên đặt ở đâu cũng chạy được.

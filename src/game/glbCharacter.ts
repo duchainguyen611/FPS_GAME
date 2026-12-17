@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { characterModel, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
+import { characterModel, disposeSkeletons, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
 import type { Character } from './character';
 import { WEAPONS, type WeaponId } from './weapons';
 
@@ -272,10 +272,19 @@ export class GlbCharacterModel {
   constructor(private variant: number) {}
 
   /** Dựng (lại) thân nhân vật theo trang phục của phe. */
+  dispose() {
+    if (!this.body) return;
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.body);
+    disposeSkeletons(this.body);
+    this.body.removeFromParent();
+    this.body = null;
+  }
+
   private dress(outfit: Outfit) {
     const m = characterModel(outfit, this.variant);
     if (!m) return;
-    if (this.body) { this.mixer.stopAllAction(); this.root.remove(this.body); }
+    this.dispose();
     this.outfit = outfit;
     // Mô hình quay mặt về +Z, nhân vật trong game nhìn về −Z khi yaw = 0 → xoay nửa vòng
     m.scene.rotation.y = Math.PI;

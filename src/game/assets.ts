@@ -7,6 +7,16 @@ import type { Side } from './character';
 import { MAPS, type MapId } from '../world/mapData';
 import { suppressorOf, WEAPONS, type WeaponId } from './weapons';
 
+/** Release per-instance bone textures. Outline meshes can share a skeleton. */
+export function disposeSkeletons(root: THREE.Object3D) {
+  const skeletons = new Set<THREE.Skeleton>();
+  root.traverse((object) => {
+    const mesh = object as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh) skeletons.add(mesh.skeleton);
+  });
+  for (const skeleton of skeletons) skeleton.dispose();
+}
+
 /**
  * Mô hình .glb của bộ "Điểm Nóng – Phố Chợ" (public/assets/):
  * - characters/: 5 cảnh sát (phe Phòng thủ), 5 ăn trộm (phe Tấn công), tp_animations.glb (hoạt ảnh dùng chung)

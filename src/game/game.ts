@@ -765,16 +765,29 @@ export class Game implements BotWorld {
   // ───────────────────────── Trận đấu ─────────────────────────
 
   /** Dọn trận cũ, chuẩn bị trận mới (dùng chung cho chơi đơn, máy chủ phòng và máy khách). */
+  private clearCharacterModels() {
+    for (const model of this.models.values()) this.removeCharacterModel(model);
+    this.models.clear();
+    this.selfModel = null;
+  }
+
+  private removeCharacterModel(model: CharacterModel | GlbCharacterModel) {
+    if (model instanceof GlbCharacterModel) model.dispose();
+    model.root.removeFromParent();
+  }
+
   private resetMatch() {
     this.restartBlackWatch();
     this.roundLog = [];
     if (this.settings.ambient === 'on') this.audio.startAmbient();
-    for (const m of this.models.values()) this.scene.remove(m.root);
-    this.models.clear();
+    this.clearCharacterModels();
     this.chars = [];
     this.bots = [];
     this.humans = [];
     this.practiceSpawns.clear();
+    this.wetPrev.clear();
+    this.painAt.clear();
+    this.lastPing.clear();
     this.time = 0;
     this.sounds = [];
     this.chat.clear();
@@ -1259,8 +1272,7 @@ export class Game implements BotWorld {
     this.ground.clear();
     this.grenades.clear();
     this.bombMesh.visible = false;
-    for (const m of this.models.values()) this.scene.remove(m.root);
-    this.models.clear();
+    this.clearCharacterModels();
     this.chars = [];
     this.menuCamera();
   }
@@ -1568,7 +1580,7 @@ ${this.gpuName()}`;
     if (!this.practicing || this.chars.length < 2) return false;
     const target = this.chars.pop()!;
     const model = this.models.get(target.id);
-    if (model) this.scene.remove(model.root);
+    if (model) this.removeCharacterModel(model);
     this.models.delete(target.id);
     this.practiceSpawns.delete(target.id);
     this.hud.buildPortraits(this.chars);
