@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { newStreak, streakCall, STREAK_VOICE } from './killstreak';
+import { DM_BOT_GUNS } from './match';
 import { HIT_FEEL, wantsSlowmo } from './hitFeel';
 import { LIGHTING, PostFX, SunShadows, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
@@ -52,7 +54,7 @@ import { areOpponents, BOMB_BLAST, DEATHMATCH, deathmatchStandings, Match, RULES
 import { deathmatchSpawns, pickDeathmatchSpawn } from './deathmatchSpawns';
 import { weaponObject } from './meshes';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
-import { currentRpm, DEFAULT_PISTOL, patternAt, shotDefinition, suppressorOf, WEAPONS, type GrenadeId, type Slot, type WeaponDef, type WeaponId } from './weapons';
+import { currentRpm, DEFAULT_PISTOL, patternAt, shotDefinition, suppressorOf, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 
 /**
  * Vị trí tay súng (cộng thêm vào chỗ đặt gốc của từng súng, m trong khung camera): x lệch phải, [y, z] theo khoảng
@@ -836,6 +838,8 @@ export class Game implements BotWorld {
 
   startDeathmatch(map: MapId) {
     this.startMatch(undefined, undefined, undefined, undefined, map);
+    this.streak = newStreak();
+    this.audio.preloadAnnouncer(Object.values(STREAK_VOICE));
   }
 
   /**
@@ -1320,6 +1324,8 @@ export class Game implements BotWorld {
    * vẽ nhanh hơn mức đó bằng setTimeout/MessageChannel thì khung thừa không bao giờ hiện lên, còn khung được hiện
    * lại cách nhau không đều → giật hơn cả 60 FPS. Launcher tắt vsync nên rAF ở đó không bị khóa, giới hạn 120/180 vẫn có tác dụng.
    */
+  /** Tử chiến: loạt hạ của người chơi (Double, Multi…). */
+  private streak = newStreak();
   /** Đến thời điểm này (ms, performance.now) thì hết chiếu chậm. */
   private slowmoUntil = 0;
 
@@ -1582,16 +1588,19 @@ ${this.gpuName()}`;
     const occupied = this.chars.filter((other) => other !== c && other.alive).map((other) => other.pos);
     const spawn = pickDeathmatchSpawn(deathmatchSpawns(this.map, this.nav), occupied, c.deaths ? c.pos : undefined)
       ?? this.map.spawns[side][0];
-    const kills = c.roundKills;
+    // Chết là mất chuỗi: thẻ hạ gục và băng rôn (HẠ ĐÔI, HẠ BA…) đếm lại từ đầu (người dùng 2026-12-19)
     c.prepareRound(side, false);
     c.spawnProtectedUntil = this.time + DEATHMATCH.spawnProtection;
-    c.roundKills = kills;
     c.money = ECON.max;
     c.armor = 100;
     c.helmet = true;
-    c.slots.primary = newWeapon(side === 'attack' ? 'ak47' : 'm4a4');
-    c.current = 'primary';
-    c.lastSlot = 'secondary';
+    // Súng đã mua giữ qua các lần hồi sinh; mới vào chỉ có súng lục (người dùng 2026-12-19).
+    // Bot không mở menu mua: lần đầu tự "mua" một khẩu chính ngẫu nhiên trong DM_BOT_GUNS.
+    if (!c.human && !c.isPlayer && !c.dmLoadout.primary) c.dmLoadout.primary = DM_BOT_GUNS[Math.floor(Math.random() * DM_BOT_GUNS.length)];
+    if (c.dmLoadout.secondary) c.slots.secondary = newWeapon(c.dmLoadout.secondary);
+    c.slots.primary = c.dmLoadout.primary ? newWeapon(c.dmLoadout.primary) : undefined;
+    c.current = c.slots.primary ? 'primary' : 'secondary';
+    c.lastSlot = c.slots.primary ? 'secondary' : 'knife';
     c.pos.set(spawn.x, spawn.y ?? 0, spawn.z);
     c.prevPos.copy(c.pos);
     c.onGround = true;
@@ -2133,6 +2142,7 @@ ${this.gpuName()}`;
         const w = newWeapon(id);
         w.bought = pc;
         c.slots[slot] = w;
+        if (this.deathmatch) c.dmLoadout[slot] = id as GunId;
         c.current = slot;
         c.lastSlot = slot === 'primary' ? (c.slots.secondary ? 'secondary' : 'knife') : (c.slots.primary ? 'primary' : 'knife');
         c.drawEnd = this.time + def.drawTime;
@@ -3446,7 +3456,20 @@ ${this.gpuName()}`;
     if (att && areOpponents(att, vic, this.deathmatch) && (att.isPlayer || this.isSpectating(att))) {
       this.hud.killBanner(att.roundKills, head);
       this.audio.killSound(att.roundKills, head);
+      // Tử chiến: xướng chuỗi hạ gục (killstreak.ts) cho người chơi trên máy này
+      if (this.deathmatch && att.isPlayer) {
+        const call = streakCall(this.streak, { time: this.time, streak: att.roundKills, head, knife: def.kind === 'knife',
+          firstOfMatch: this.chars.reduce((n, c) => n + c.kills, 0) === 1 });
+        if (call) {
+          this.audio.streakSting(call.level);
+          // Giọng xướng riêng (file); chưa tải được thì dùng giọng máy
+          const file = STREAK_VOICE[call.text];
+          setTimeout(() => void this.audio.playAnnouncer(file).then((ok) => { if (!ok) this.announce(call.text); }), 180);
+          this.hud.message(`<span class="streak-call l${call.level}">${call.text.replace('!', '').toUpperCase()}</span>`, 1.6);
+        }
+      }
     }
+    if (this.deathmatch && vic.isPlayer) this.streak = newStreak();
     this.hud.kill(att && att !== vic ? att : null, vic, def.id, head, !!att?.isPlayer || vic.isPlayer || !!assister?.isPlayer, assister, wallbang);
     if (vic.isPlayer) {
       this.buyMenu.show(false);

@@ -21,6 +21,8 @@ export const RULES = {
 
 /** Sức nổ của bom: sát thương = damage · exp(−d² / 2σ²) theo khoảng cách d (m). */
 export const BOMB_BLAST = { damage: 500, sigma: 13 };
+/** Tử chiến: khẩu chính bot tự chọn lần đầu (người chơi tự mua, mới vào chỉ có súng lục). */
+export const DM_BOT_GUNS = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'mp9', 'ump45', 'p90', 'awp', 'xm1014'] as const;
 export const DEATHMATCH = { playerCount: 16, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
 
 export function areOpponents(a: { id: number; team: Team }, b: { id: number; team: Team }, deathmatch = false) {

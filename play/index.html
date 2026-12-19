@@ -150,16 +150,21 @@
   </div>
 
   <div id="dm-setup" class="overlay hidden">
-    <div class="panel small">
+    <div class="panel dm-panel">
       <h2>Tử chiến tự do</h2>
-      <div class="row"><label>Độ khó bot</label>
-        <div class="seg" data-key="difficulty">
-          <button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button>
-        </div>
+      <p class="dm-rules">16 người, ai cũng là địch · 10 phút · hồi sinh sau 2 giây · bản đồ ngẫu nhiên</p>
+      <div class="dm-label">Độ khó bot</div>
+      <div class="seg dm-diff" data-key="difficulty">
+        <button data-v="easy"><b>Dễ</b><span>Phản xạ chậm, hay bắn trượt</span></button>
+        <button data-v="normal"><b>Thường</b><span>Như người chơi trung bình</span></button>
+        <button data-v="hard"><b>Khó</b><span>Phản xạ nhanh, hay bắn đầu</span></button>
+        <button data-v="nightmare"><b>Ác mộng</b><span>Tâm chuẩn tuyệt đối</span></button>
       </div>
       <p id="dm-load" class="note" role="status"></p>
-      <button id="dm-start" class="primary">Bắt đầu</button>
-      <button id="dm-back" class="secondary">Quay lại</button>
+      <div class="dm-actions">
+        <button id="dm-back" class="secondary">Quay lại</button>
+        <button id="dm-start" class="primary">Bắt đầu</button>
+      </div>
     </div>
   </div>
 

@@ -446,6 +446,50 @@ export class Audio3D {
     if (head) this.tone(this.master, t, 0.3, 3800, 3600, 0.06, 'sine');
   }
 
+  private clips = new Map<string, Promise<AudioBuffer | null>>();
+  /** Phát file giọng xướng (public/assets/audio/announcer/<name>.wav). Trả về false nếu chưa có / lỗi (để dùng giọng máy). */
+  async playAnnouncer(name: string, gain = 1.1): Promise<boolean> {
+    if (!this.ctx) return false;
+    let p = this.clips.get(name);
+    if (!p) {
+      const url = new URL(`../assets/audio/announcer/${name}.wav`, location.href).href;
+      p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => this.ctx!.decodeAudioData(b)).catch(() => null);
+      this.clips.set(name, p);
+    }
+    const buf = await p;
+    if (!buf || !this.ctx) return false;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = buf; g.gain.value = gain;
+    src.connect(g).connect(this.master);
+    src.start();
+    return true;
+  }
+
+  /** Tải sẵn các file giọng xướng (vào Tử chiến) để lần hạ đầu tiên phát ngay. */
+  preloadAnnouncer(names: string[]) { for (const n of names) if (!this.clips.has(n)) void this.playAnnouncer(n, 0); }
+
+  /** Tiếng nhấn khi xướng chuỗi hạ gục (Tử chiến): hợp âm kèn tổng hợp, cấp càng cao càng nhiều nốt và cao hơn. */
+  streakSting(level: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, k = Math.max(1, Math.min(5, level));
+    // Cú nện: trống bass rơi tần số + tiếng "bụp" sáng
+    this.tone(this.master, t, 0.32, 140, 38, 0.7, 'sine');
+    this.noiseBurst(this.master, t, 0.05, 5000, 1, 0.25);
+    // Chuông leo nốt (hợp âm trưởng), cấp càng cao càng nhiều nốt và càng cao
+    const root = 523 * Math.pow(2, (k - 1) * 2 / 12);
+    const steps = [1, 1.26, 1.5, 2, 2.52, 3].slice(0, 2 + k);
+    steps.forEach((m, i) => {
+      const at = t + 0.05 + i * 0.055;
+      this.tone(this.master, at, 0.5, root * m, root * m, 0.14, 'triangle');
+      this.tone(this.master, at, 0.35, root * m * 2, root * m * 2, 0.05, 'sine');
+    });
+    // Ánh lấp lánh cuối + tiếng vút lên ở cấp cao
+    const end = t + 0.05 + steps.length * 0.055;
+    for (let i = 0; i < 4 + k; i++) this.tone(this.master, end + i * 0.03, 0.18, 2600 + i * 260, 2600 + i * 260, 0.03, 'sine');
+    if (k >= 3) this.tone(this.master, t, 0.45, 300, 1800, 0.05, 'sawtooth');
+  }
+
+
   /** Rút chốt lựu: tiếng kim loại "tách" + "ting". */
   pinPull() {
     if (!this.ctx) return;

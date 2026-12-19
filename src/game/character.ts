@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { clamp, lerp } from '../core/math';
 import { inWater, moveCharacter, WADE, type AABB } from '../world/collision';
 import type { HitGroup } from './damage';
-import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type Slot, type WeaponDef, type WeaponId } from './weapons';
+import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 
 export type Team = 'blue' | 'orange';
 export type Side = 'attack' | 'defend';
@@ -108,6 +108,8 @@ export class Character {
   headshots = 0;
   /** Tính cách của bot (hiện trên bảng điểm); người chơi để trống. */
   persona = '';
+  /** Tử chiến: súng đã mua (giữ qua các lần hồi sinh). Mới vào chỉ có súng lục. */
+  dmLoadout: { primary?: GunId; secondary?: GunId } = {};
   mvps = 0;
   roundKills = 0;
   /** Tiền lúc vào vòng (trước khi mua): đội địch chỉ thấy được con số này. */
