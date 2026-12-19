@@ -352,7 +352,9 @@ export class Effects {
   private readonly D = 150;
   private decalIdx = 0;
   /** Vết chém dao (tối đa 40). */
-  private slashes: THREE.InstancedMesh;
+  private slashes: THREE.Mesh[] = [];
+  private slashRoot = new THREE.Group();
+  private slashMaterial: THREE.MeshBasicMaterial;
   private slashIdx = 0;
   private dummy = new THREE.Object3D();
   private particles: THREE.InstancedMesh;
@@ -390,7 +392,11 @@ export class Effects {
   /** Hình bản đồ đang chơi (đổi bản đồ thì gọi lại). */
   /** Lưới hình bản đồ khi đã dựng xong (đối chiếu đường đạn với hình thật), null khi chưa có. */
   get surfaces(): SurfaceGrid | null { return this.grid?.ready ? this.grid : null; }
-  setSurfaces(root: THREE.Object3D | null) { this.surfRoot = root; this.grid = null; }
+  setSurfaces(root: THREE.Object3D | null) {
+    this.surfRoot = root;
+    this.grid = null;
+    this.clearSlashes();
+  }
 
   /** Bật / tắt hiệu ứng chiến đấu kiểu mới (bước 4). Tắt thì y như cũ. */
   setFancy(on: boolean) {
@@ -410,11 +416,8 @@ export class Effects {
     this.decals.frustumCulled = false;
     this.decals.count = 0;
     scene.add(this.decals);
-    const sMat = new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
-    this.slashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), sMat, 40);
-    this.slashes.frustumCulled = false;
-    this.slashes.count = 0;
-    scene.add(this.slashes);
+    this.slashMaterial = new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -1, depthWrite: false });
+    scene.add(this.slashRoot);
     this.particles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), this.P);
     this.particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.particles.frustumCulled = false;
@@ -575,18 +578,25 @@ export class Effects {
 
   /** Dao chém vào tường: vết khía (nhẹ = vệt dài chéo, đâm = vết ngắn sâu) + vụn vật liệu. */
   slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) {
-    const i = this.slashIdx++ % 40;
     const d = this.dummy;
-    d.position.copy(p).addScaledVector(n, 0.012);
+    d.position.copy(p);
     d.lookAt(this.v.copy(d.position).add(n));
     d.rotateZ(heavy ? (Math.random() - 0.5) * 0.6 + Math.PI / 2 : -0.35 + (Math.random() - 0.5) * 0.4);
-    d.scale.set(heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, 1);
-    d.updateMatrix();
-    this.slashes.setMatrixAt(i, d.matrix);
-    this.slashes.count = Math.min(40, Math.max(this.slashes.count, i + 1));
-    this.slashes.instanceMatrix.needsUpdate = true;
-    d.scale.set(1, 1, 1);
-    this.impact(p, n, kind, false);
+    const size = this.s.set(heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, 0.09);
+    const geometry = this.surfaces?.slashDecal(p, n, d.rotation, size);
+    if (geometry) {
+      const i = this.slashIdx++ % 40;
+      const existing = this.slashes[i];
+      if (existing) {
+        existing.geometry.dispose();
+        existing.geometry = geometry;
+      } else {
+        const mesh = new THREE.Mesh(geometry, this.slashMaterial);
+        this.slashes[i] = mesh;
+        this.slashRoot.add(mesh);
+      }
+    }
+    this.impact(p, n, kind, false, true);
   }
 
   burst(p: THREE.Vector3, n: THREE.Vector3, color: number, count: number, speed: number, size: number, life = 0.45, gravity = 12) {
@@ -648,9 +658,17 @@ export class Effects {
   }
 
   clearDecals() {
-    this.decals.count = 0; this.decalIdx = 0; this.slashes.count = 0; this.slashIdx = 0;
+    this.decals.count = 0; this.decalIdx = 0;
+    this.clearSlashes();
     for (const h of this.holes.values()) { h.mesh.count = 0; h.idx = 0; }
     this.puffs?.clear(); this.sparks?.clear();
+  }
+
+  private clearSlashes() {
+    for (const mesh of this.slashes) mesh.geometry.dispose();
+    this.slashRoot.clear();
+    this.slashes.length = 0;
+    this.slashIdx = 0;
   }
 
   update(dt: number) {

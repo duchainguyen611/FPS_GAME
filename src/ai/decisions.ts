@@ -1,6 +1,6 @@
 import { DECISION_LEARN } from './config';
 import { sampleBeta } from './learning';
-import { debouncedSave, readJson, type KV } from './store';
+import { BOT_DECISIONS_KEY, debouncedSave, readJson, type KV } from './store';
 
 /**
  * Bot học từng quyết định nhỏ trong lúc đánh (bổ sung cho learning.ts vốn chỉ chấm điểm cả vòng):
@@ -13,7 +13,7 @@ import { debouncedSave, readJson, type KV } from './store';
  * bot hạ được địch → lựa chọn được 1 điểm; bot bị hạ → 0; không có gì → điểm trung tính của lựa chọn đó.
  * Lần sau gặp tình huống giống thế, bot nghiêng về lựa chọn từng có kết quả tốt (lấy mẫu Thompson),
  * khởi đầu nghiêng theo luật sẵn có nên khi chưa học gì bot vẫn chơi gần như cũ.
- * Dùng chung cho mọi bot hai đội (nhiều dữ liệu hơn), lưu máy, phai dần.
+ * Mỗi bot lưu và chấm điểm các lựa chọn của mình. Kinh nghiệm cũ là điểm khởi đầu cho hồ sơ mới.
  */
 export type DecisionKind = 'chase' | 'fallback' | 'investigate' | 'smokeDefuse';
 
@@ -30,8 +30,6 @@ interface Stat { w: number; n: number }
 interface Pending { decision: DecisionKind; keys: string[]; action: string; until: number }
 interface Store { v: 1; s: Record<string, Stat> }
 
-const KEY = 'diemNong.botDecisions.v1';
-
 /** Khóa tình huống chi tiết và thô (chỉ phe + thế quân) của một quyết định. */
 export function ctxKeys(d: DecisionKind, c: DecisionCtx): [string, string] {
   const hp = c.hp >= 60 ? 'H' : c.hp >= 30 ? 'M' : 'L';
@@ -46,10 +44,15 @@ export class DecisionLearner {
   private save: () => void;
 
   /** kv: kho lưu (null = chỉ nhớ trong bộ nhớ). */
-  constructor(private kv: KV | null = null) {
-    const st = readJson<Store>(kv, KEY);
+  constructor(private kv: KV | null = null, private key = BOT_DECISIONS_KEY) {
+    const st = readJson<Store>(kv, key)
+      ?? (key !== BOT_DECISIONS_KEY ? readJson<Store>(kv, BOT_DECISIONS_KEY) : null);
     this.stats = st && st.v === 1 ? st.s : {};
-    this.save = debouncedSave(kv, KEY, () => ({ v: 1, s: this.stats } satisfies Store));
+    this.save = debouncedSave(kv, key, () => ({ v: 1, s: this.stats } satisfies Store));
+  }
+
+  forBot(team: string, name: string) {
+    return new DecisionLearner(this.kv, `${BOT_DECISIONS_KEY}:${JSON.stringify([team, name])}`);
   }
 
   /** Bot `id` được hỏi lại quyết định này chưa (mỗi loại cách nhau DECISION_LEARN.cooldown giây). */
@@ -125,5 +128,5 @@ export class DecisionLearner {
   pendingOf(id: number) { return this.pending.get(id)?.length ?? 0; }
 
   /** Quên hết (nút xoá kinh nghiệm). */
-  reset() { this.stats = {}; this.pending.clear(); this.kv?.remove(KEY); }
+  reset() { this.stats = {}; this.pending.clear(); this.kv?.remove(this.key); }
 }

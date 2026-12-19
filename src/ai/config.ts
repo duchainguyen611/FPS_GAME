@@ -54,7 +54,7 @@ export const VISION = {
  * sigma là độ lệch chuẩn của log.
  */
 export const REACTION = {
-  mean: { easy: 0.65, normal: 0.42, hard: 0.25 } as Record<'easy' | 'normal' | 'hard', number>,
+  mean: { easy: 0.65, normal: 0.42, hard: 0.25, nightmare: 0 },
   sigma: 0.25,
   edgePenalty: 0.3,     // địch ở rìa tầm nhìn
   movingPenalty: 0.15,  // bot đang di chuyển
@@ -292,6 +292,8 @@ export const SNIPER_THREAT = {
   repeatKills: 2, repeatWindow: 12, repeatR: 9,
   /** Vùng nguy hiểm: quanh chỗ đồng đội ngã và giữa đường bắn (bán kính m), giữ trong zoneTime giây. */
   zoneR: 5, zoneTime: 20,
+  /** Tin nghe tiếng súng kém chắc chắn hơn vị trí đã thấy đồng đội ngã. */
+  heardTime: 10, heardOpenRange: 12,
   /** Đi qua vùng nguy hiểm tốn gấp avoidCost lần khi tìm đường (có lối khác thì đi lối khác). */
   avoidCost: 12,
   /** Chỗ ném khói dọc đường bắn: 0 = chỗ đồng đội ngã, 1 = chỗ kẻ bắn. Người ném đứng trong smokeMaxD m. */
@@ -342,6 +344,7 @@ export const SMOKE_SPRAY = {
   sweep: 0.7,
   habitMin: 0.45,
   tapGap: 0.8,
+  defuseTapGap: 0.24,
 };
 
 /**

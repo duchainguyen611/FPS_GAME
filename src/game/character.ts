@@ -106,6 +106,8 @@ export class Character {
   /** Thống kê cả trận: tổng sát thương gây ra, số lần hạ bằng phát vào đầu, số lần MVP, số hạ trong vòng này. */
   damageDealt = 0;
   headshots = 0;
+  /** Tính cách của bot (hiện trên bảng điểm); người chơi để trống. */
+  persona = '';
   mvps = 0;
   roundKills = 0;
   /** Tiền lúc vào vòng (trước khi mua): đội địch chỉ thấy được con số này. */
@@ -113,6 +115,9 @@ export class Character {
   damageThisRound = new Map<number, number>();
   footTimer = 0;
   deathTime = 0;
+  spawnProtectedUntil = 0;
+
+  isSpawnProtected(time: number) { return time < this.spawnProtectedUntil; }
   lastHurtTime = -10;
   lastHurtFrom = new Vector3();
   side: Side = 'attack';
@@ -172,6 +177,7 @@ export class Character {
     this.side = side;
     this.health = 100;
     this.alive = true;
+    this.spawnProtectedUntil = 0;
     this.vel.set(0, 0, 0);
     this.crouchAmt = 0;
     this.wantCrouch = false;

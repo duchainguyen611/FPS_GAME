@@ -120,14 +120,15 @@ export class SunShadows {
 
   private teardown() {
     if (!this.csm) return;
+    // CSM.dispose removes the compile hooks it owns. Restore the original hooks after disposal.
+    this.csm.remove();
+    this.csm.dispose();
     for (const [mt, prev] of this.hooked) {
-      if (mt.defines) { delete mt.defines.USE_CSM; delete mt.defines.CSM_CASCADES; delete mt.defines.CSM_FADE; delete mt.defines.CSM_GEN; }
+      if (mt.defines) delete mt.defines.CSM_GEN;
       mt.onBeforeCompile = prev;
       mt.needsUpdate = true;
     }
     this.hooked.clear();
-    this.csm.remove();
-    this.csm.dispose();
     this.csm = null;
   }
 }

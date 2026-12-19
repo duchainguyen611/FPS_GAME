@@ -86,4 +86,17 @@ describe('học từng quyết định của bot', () => {
     const L2 = new DecisionLearner(kv);
     expect(L2.rate('chase', CTX, r ? 'push' : 'hold')).toBe(1);
   });
+
+  it('mỗi bot học riêng và nạp lại đúng hồ sơ của mình', async () => {
+    const profiles = new DecisionLearner(memKV());
+    const first = profiles.forBot('blue', 'An');
+    const second = profiles.forBot('blue', 'Bình');
+    const pick = first.decide(1, 'chase', CTX, 0, 'push', 'hold', true);
+    const action = pick ? 'push' : 'hold';
+    first.kill(1, 1);
+    expect(second.rate('chase', CTX, action)).toBeNull();
+    await new Promise((res) => setTimeout(res, 600));
+    expect(profiles.forBot('blue', 'An').rate('chase', CTX, action)).toBe(1);
+    expect(profiles.forBot('blue', 'Bình').rate('chase', CTX, action)).toBeNull();
+  });
 });

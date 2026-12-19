@@ -44,6 +44,44 @@ function setup() {
 }
 const idx = (s: Slot) => SLOTS.flatMap((x, i) => (x === s ? [i] : []));
 
+describe('bot gọi yểm trợ qua bộ đàm', () => {
+  it('đồng đội nhận lời, canh hướng địch rồi trở về nhiệm vụ cũ', () => {
+    const { brain, bots, team, enemy } = setup();
+    const caller = bots[0], helper = bots[2], anchor = bots[3];
+    team[1].alive = team[4].alive = false;
+    const goal = { x: helper.c.pos.x, y: helper.c.pos.y, z: helper.c.pos.z };
+    anchor.c.pos.copy(helper.c.pos);
+    helper.traits.teamwork = 0;
+    anchor.traits.teamwork = 1;
+    const threat = helper.c.pos.clone().add(new Vector3(4, 0, 0));
+    const assignment = brain.assignments.get(helper.c.id);
+    const radio: string[] = [];
+    brain.onSay = (c, line) => radio.push(`${c.name}: ${line}`);
+    const w = world([...team, enemy], 40, 25);
+
+    expect(brain.requestCover(w, caller, goal, threat)).toBe(true);
+    expect(radio).toEqual([`${caller.c.name}: Falling back, cover me!`, `${helper.c.name}: On my way!`]);
+    expect(anchor.isSupporting(w.time)).toBe(false);
+    helper['followPlan'](w);
+    expect(helper.state).toBe('hold');
+    expect(helper['attention']).toEqual(threat);
+    expect(brain.assignments.get(helper.c.id)).toBe(assignment);
+
+    w.time += 8;
+    helper['followPlan'](w);
+    expect(helper['support']).toBeNull();
+    expect(brain.assignments.get(helper.c.id)).toBe(assignment);
+  });
+
+  it('ưu tiên nhiệm vụ sau khi bom được đặt', () => {
+    const { brain, bots, team, enemy } = setup();
+    const w = world([...team, enemy], 40, 25);
+    w.bomb.state = 'planted';
+    const at = bots[2].c.pos.clone();
+    expect(brain.requestCover(w, bots[0], at, at)).toBe(false);
+  });
+});
+
 describe('phe Thủ ứng cứu khi đồng đội ngã ở một khu', () => {
   it('không chọn trùng điểm đã có người nhận nếu còn chỗ trống', () => {
     const { brain, team } = setup();

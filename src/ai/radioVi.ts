@@ -62,6 +62,7 @@ const EXACT: Record<string, string> = {
   'Nothing here, heading back to site.': 'Trống, quay về site.',
   'Bomb is under fire, backing off!': 'Cầm bom bị bắn, lùi lại!',
   "I'm low, falling back!": 'Tôi ít máu, lùi lại!',
+  'Falling back, cover me!': 'Tôi đang lùi, yểm trợ tôi!',
   "Help's here, pushing back!": 'Có hỗ trợ rồi, push lại!',
   'Copy, I see them!': 'Rõ, thấy rồi!',
   'On my way!': 'Đang tới!',

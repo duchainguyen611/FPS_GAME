@@ -42,6 +42,15 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 #hitmarker i:nth-child(2) { transform: translate(6px,-12px) rotate(-45deg); }
 #hitmarker i:nth-child(3) { transform: translate(-16px,10px) rotate(-45deg); }
 #hitmarker i:nth-child(4) { transform: translate(6px,10px) rotate(45deg); }
+#hitmarker { --hs: 1; scale: var(--hs); }
+#hitmarker.pop { animation: hm-pop 0.12s ease-out; }
+@keyframes hm-pop { from { scale: calc(var(--hs) * 1.45); } to { scale: var(--hs); } }
+#hitmarker.kill { --hs: 1.7; }
+#hitmarker.kill i { height: 3px; width: 14px; background: #ff3030; box-shadow: 0 0 4px rgba(255,40,40,0.8); }
+#killpulse { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(255,60,40,0.28)); }
+#killpulse.on { animation: kill-pulse 0.45s ease-out; }
+@keyframes kill-pulse { from { opacity: 1; } to { opacity: 0; } }
+.sb-persona { color: #9fd3a0; }
 #dmgdirs { position: absolute; left: 50%; top: 50%; }
 .dmgdir { position: absolute; left: -40px; top: -140px; width: 80px; height: 30px; transform-origin: 40px 140px; background: radial-gradient(ellipse at center, rgba(255,30,30,0.85), rgba(255,30,30,0) 70%); transition: opacity 1s; }
 #flash-red { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 50%, rgba(200,0,0,0.45)); opacity: 0; transition: opacity 0.4s; }
@@ -63,6 +72,19 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 #timer { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #timer.warn { color: #ff5a4a; }
 #round-label { font-size: 11px; color: #ccc; }
+#row-deathmatch { display: none; }
+#topbar.ffa { flex-direction: column; }
+#topbar.ffa .team-col, #topbar.ffa .score { display: none; }
+#topbar.ffa #row-deathmatch { display: flex; gap: 3px; }
+#row-deathmatch .portrait { background: #242832; width: clamp(19px, 5vw, 38px); height: 64px; }
+#row-deathmatch .portrait.me { outline-color: #ffba63; }
+#row-deathmatch .ava { top: 0; bottom: auto; left: 50%; width: 100%; transform: translateX(-50%); object-fit: contain; }
+#row-deathmatch .pkills { position: absolute; inset: auto 0 13px; background: #151820; text-align: center; font-size: 11px; font-weight: 700; line-height: 12px; }
+#row-deathmatch .pname { background: #151820; font-size: 9px; line-height: 10px; text-overflow: ellipsis; }
+.ffa-table { width: 100%; border-collapse: collapse; text-align: left; }
+.ffa-table th, .ffa-table td { padding: 5px 8px; }
+.ffa-table .me { color: #ffba63; font-weight: 700; }
+#scoreboard:has(.ffa-table) { max-height: 92vh; overflow-y: auto; }
 
 #bigmap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); z-index: 30; pointer-events: none; }
 #bigmap.hidden { display: none; }
@@ -167,6 +189,7 @@ tr.sep td { height: 8px; }
 
 /* ─── Giai đoạn 3 ─── */
 #flash-white { position: absolute; inset: 0; background: #fff; opacity: 0; }
+#spawn-shield { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 18px rgba(255, 205, 40, 0.75); border: 3px solid rgba(255, 210, 60, 0.8); }
 #scope { position: absolute; inset: 0; display: none; }
 #scope.on { display: block; }
 #scope .lens { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0, transparent calc(min(46vw, 46vh)), #000 calc(min(46vw, 46vh) + 2px)); }
@@ -326,6 +349,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 #mvp.show { opacity: 1; }
 #mvp .blue { color: #8fb4ff; } #mvp .orange { color: #ffae6b; }
 #end-rounds { display: flex; justify-content: center; gap: 3px; margin: 6px 0 12px; flex-wrap: wrap; }
+#end .panel { max-height: 94vh; overflow-y: auto; }
 .rh { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 14px; }
 .rh.blue { background: rgba(60,120,255,0.55); } .rh.orange { background: rgba(255,120,30,0.55); }
 .rh-sep { width: 2px; height: 26px; background: #aaa; margin: 0 6px; }
@@ -334,6 +358,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 button.secondary { width: 100%; margin-top: 8px; }
 .play-modes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .play-modes button { min-height: 48px; font-weight: 750; }
+.play-modes .deathmatch-action { grid-column: 1 / -1; }
 .play-modes .online-action { background: #244f84; border-color: #6aa7ec; color: #f6faff; }
 .play-modes .online-action:hover { background: #3269a8; }
 .play-modes .practice-action { background: #292d36; border-color: #5f6572; }

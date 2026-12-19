@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { PersonalityDeck } from './personality';
 import { pick, rand, shuffle } from '../core/math';
 import type { Character, Side, Team } from '../game/character';
 import type { BuyId } from '../game/economy';
@@ -95,6 +96,8 @@ export type BrainKind = 'classic' | 'pro';
 
 /** Tầng đội: kế hoạch vòng, chia người, mua đồ, bom, trí nhớ chung về vị trí địch. */
 export class TeamBrain {
+  /** Chia tính cách cho bot của đội: 5 bot đầu luôn khác nhau. */
+  readonly personalities = new PersonalityDeck();
   /** Não nào đang chơi: 'classic' (bot cũ) hoặc 'pro' (src/ai/pro, theo cẩm nang bot pro). */
   readonly kind: BrainKind = 'classic';
   /** Tạo bot cá nhân đi kèm não đội này (não pro tạo ProBot). */
@@ -125,7 +128,8 @@ export class TeamBrain {
    * Góc chết đang biết (SNIPER_THREAT): chỗ đồng đội ngã + hướng kẻ bắn. smokeAt: lúc khói che xong (null = không
    * có khói → tránh vùng tới hết hạn).
    */
-  private threats: { x: number; z: number; kx: number; kz: number; until: number; smokeAt: number | null }[] = [];
+  private threats: { x: number; z: number; kx: number; kz: number; until: number; smokeAt: number | null; soundOnly?: boolean }[] = [];
+  private heardSnipers = new Map<number, { time: number; exposed: boolean }>();
   /** Lần ném theo điểm ném đang chờ kết quả để học (§10.4). */
   private pendingLineups: PendingLineup[] = [];
   /** Đếm cho mô phỏng: số lần ném theo điểm ném, số lần thành công. */
@@ -222,7 +226,7 @@ export class TeamBrain {
   }
 
   /**
-   * decisions: bộ học từng quyết định (dùng chung hai đội); opponents: hồ sơ từng đối thủ (dùng chung hai đội,
+   * decisions: tạo hồ sơ học riêng cho từng bot; opponents: hồ sơ từng đối thủ (dùng chung hai đội,
    * mỗi đội tra hồ sơ người bên kia). Không truyền: chỉ nhớ trong bộ nhớ (test).
    */
   constructor(public team: Team, protected map: MapData,
@@ -427,6 +431,7 @@ export class TeamBrain {
     this.groupDelay.clear();
     this.recentDeaths = [];
     this.threats = [];
+    this.heardSnipers.clear();
     // Góc học được: chỗ địch đã bắn chết đồng đội (trong trận) + góc hay chết đã lưu (phe Công)
     const learned = side === 'attack' ? this.sites.map((s) => this.learner.hotspot(s)).filter((p): p is P => !!p) : [];
     // Hồ sơ đối thủ: chỗ quen của từng người bên kia (phe họ chơi vòng này) — mỗi chỗ tính 2 lần cho nặng ký
@@ -438,7 +443,6 @@ export class TeamBrain {
     this.attackSeen.clear();
     this.bombGuards.clear();
     this.bombDropSeen = false;
-    this.decisions.newRound();
     const warn = habits.find((h) => this.enemies.some((e) => e.human && e.name === h.name));
     if (warn && bots.length && Math.random() < OPPONENTS.warnChance) {
       const place = this.placeName(warn.at.x, warn.at.z);
@@ -1229,6 +1233,30 @@ export class TeamBrain {
     return alive.length ? this.sendHelpers(w, player, at, alive) : [];
   }
 
+  /** Một bot đang rút lui hỏi ai có thể tới che đường rút. */
+  requestCover(w: BotWorld, caller: Bot, goal: P, threat: Vector3): boolean {
+    if (w.phase !== 'live' || caller.brain !== this || !caller.c.alive) return false;
+    let helper: Bot | undefined;
+    let best = Infinity;
+    for (const bot of this.bots) {
+      if (bot === caller) continue;
+      const offer = bot.supportOffer(w, goal);
+      if (offer >= best) continue;
+      const assignment = this.assignments.get(bot.c.id);
+      if (this.side === 'defend' && assignment?.site !== 'mid') {
+        const anchor = this.bots.some((mate) => mate !== bot && mate !== caller && mate.c.alive
+          && !mate.isSupporting(w.time) && this.assignments.get(mate.c.id)?.site === assignment?.site);
+        if (!anchor) continue;
+      }
+      helper = bot;
+      best = offer;
+    }
+    if (!helper) return false;
+    this.say(caller.c, "Falling back, cover me!");
+    helper.acceptSupport(w, caller.c, goal, threat);
+    return true;
+  }
+
   private sendHelpers(w: BotWorld, player: Character, at: Vector3, alive: Bot[]): Character[] {
     const cell = w.nav.nearestFree(at.x, at.z);
     const goal = w.nav.centerOf(cell);
@@ -1255,7 +1283,7 @@ export class TeamBrain {
     const time = w.time, elapsed = w.roundElapsed;
     this.bots = bots;
     this.enemies = w.chars.filter((c) => c.team !== this.team);
-    this.decisions.tick(time);
+    for (const bot of bots) bot.decisions.tick(time);
     // Tin đồng đội báo / câu báo tới lúc (mỗi nhịp, không chờ nhịp 2 Hz)
     this.memory.flush(time);
     this.expireLineups(time);
@@ -1267,7 +1295,8 @@ export class TeamBrain {
     // Người thật trong đội (người chơi trên máy này và người chơi online) cũng tính quân số
     const myAlive = w.chars.filter((c) => c.alive && c.team === this.team).length;
     const enemyAlive = w.chars.filter((c) => c.alive && c.team !== this.team).length;
-    this.advantage = myAlive - enemyAlive;
+    this.advantage = w.deathmatch ? 0 : myAlive - enemyAlive;
+    if (w.deathmatch) return;
 
     if (this.side === 'attack' && !this.planted) {
       // Đọc hướng đi của người chơi trong 15 giây đầu vòng
@@ -1712,7 +1741,7 @@ export class TeamBrain {
   }
 
   onDeath(w: BotWorld, bots: Bot[], victim: Character, killer: Character | null, killerGuess?: Vector3) {
-    this.decisions.death(victim.id, w.time);
+    bots.find((bot) => bot.c === victim)?.decisions.death(victim.id, w.time);
     this.botOf(victim)?.starResult(false);
     if (this.roundKillsSeen++ === 0) this.firstDeath = { id: victim.id, time: w.time, traded: false };
     if (!killer || killer.team === this.team) return;
@@ -1761,19 +1790,42 @@ export class TeamBrain {
     const oneShot = T.oneShotKinds.includes(killer.weapon.def.kind);
     const repeat = this.recentDeaths.filter((d) => time - d.time <= T.repeatWindow && Math.hypot(d.x - victim.pos.x, d.z - victim.pos.z) <= T.repeatR).length >= T.repeatKills;
     if (!oneShot && !repeat) return false;
-    const at = { x: victim.pos.x, z: victim.pos.z };
-    const known = this.threats.find((z) => time < z.until && Math.hypot(z.x - at.x, z.z - at.z) <= T.repeatR);
+    this.coverThreat(w, bots.filter((b) => b.c.alive && b.c !== victim), victim.pos, guess, oneShot ? 'Sniper' : 'They hold', T.zoneTime);
+    return true;
+  }
+
+  /** Chỉ dùng vị trí ước lượng từ người thực sự nghe thấy tiếng súng tỉa. */
+  hearSniper(w: BotWorld, listener: Bot, sourceId: number, shotAt: number, guess: Vector3, exposed: boolean) {
+    if (w.phase !== 'live') return;
+    const T = SNIPER_THREAT;
+    const previous = this.heardSnipers.get(sourceId);
+    if (previous && (previous.time > shotAt || (previous.time === shotAt && (previous.exposed || !exposed)))) return;
+    this.heardSnipers.set(sourceId, { time: shotAt, exposed });
+    this.threats = this.threats.filter((zone) => w.time < zone.until);
+    if (this.threats.some((zone) => (!zone.soundOnly || !exposed) && Math.hypot(zone.kx - guess.x, zone.kz - guess.z) <= T.repeatR)) return;
+    const alive = this.bots.filter((b) => b.c.alive);
+    if (exposed) {
+      this.coverThreat(w, alive, listener.c.pos, guess, 'Sniper', T.heardTime);
+    } else {
+      this.threats.push({ x: guess.x, z: guess.z, kx: guess.x, kz: guess.z, until: w.time + T.heardTime, smokeAt: null, soundOnly: true });
+      this.say(listener.c, `Sniper ${this.placeName(guess.x, guess.z)}! Don't peek it, go around!`);
+      for (const bot of alive) bot.dodgeThreat(w);
+    }
+  }
+
+  private coverThreat(w: BotWorld, alive: Bot[], at: P, guess: Vector3, what: string, duration: number) {
+    const T = SNIPER_THREAT, time = w.time;
+    this.threats = this.threats.filter((z) => z.until > time);
+    const known = this.threats.find((z) => !z.soundOnly && Math.hypot(z.x - at.x, z.z - at.z) <= T.repeatR);
     const zone = known ?? { x: at.x, z: at.z, kx: guess.x, kz: guess.z, until: 0, smokeAt: null as number | null };
-    zone.until = time + T.zoneTime;
+    zone.until = Math.max(zone.until, time + duration);
     zone.kx = guess.x; zone.kz = guess.z;
     if (!known) this.threats.push(zone);
-    const alive = bots.filter((b) => b.c.alive && b.c !== victim);
-    if (!alive.length) return true;
+    if (!alive.length) return;
     const place = this.placeName(guess.x, guess.z);
-    const what = oneShot ? 'Sniper' : 'They hold';
     // Khói che đường bắn (chưa có khói nào đang che vùng này)
     if (zone.smokeAt === null || time > zone.smokeAt + 15) {
-      const target = new Vector3(at.x + (guess.x - at.x) * T.smokeAlong, 0, at.z + (guess.z - at.z) * T.smokeAlong);
+      const target = new Vector3(at.x + (guess.x - at.x) * T.smokeAlong, at.y ?? guess.y, at.z + (guess.z - at.z) * T.smokeAlong);
       const t = this.thrower(alive, ['luuKhoi'], target, T.smokeMaxD);
       if (t && this.throwAt(t.b, t.type, target, time + 4, `${what} ${place}! Smoke it, wait for it!`)) zone.smokeAt = time + T.smokeWait;
     }
@@ -1783,7 +1835,7 @@ export class TeamBrain {
       const crew = alive.filter((b) => this.assignments.get(b.c.id)?.kind === 'attack');
       // Phe Công chưa vào khu, không ai có khói: bỏ khu này, đánh khu khác (có người chơi thì để người chơi dẫn)
       const hitSite = this.nearestSite(at.x, at.z);
-      if (this.side === 'attack' && !this.planted && !human && this.executeAt === null && crew.length >= T.switchMinAlive
+      if (this.side === 'attack' && !this.planted && w.bomb.state === 'carried' && !human && this.executeAt === null && crew.length >= T.switchMinAlive
         && hitSite.s === this.plan && this.sites.length > 1) {
         const other = this.sites.filter((s) => s !== this.plan)
           .sort((p, q) => Math.hypot(this.map.siteCenters[p].x - at.x, this.map.siteCenters[p].z - at.z) - Math.hypot(this.map.siteCenters[q].x - at.x, this.map.siteCenters[q].z - at.z)).pop()!;
@@ -1796,7 +1848,6 @@ export class TeamBrain {
     }
     // Ai đang đi ngang vùng đó thì tìm đường khác / dừng chờ khói
     for (const b of alive) b.dodgeThreat(w);
-    return true;
   }
 
   /** Vùng cần tránh khi tìm đường: góc chết còn hạn mà chưa có khói che. */
@@ -1861,7 +1912,7 @@ export class TeamBrain {
 
   /** Đồng đội vừa hạ một địch: Thủ ghi điểm cho chỗ đứng đó. */
   onKill(killer: Character, w?: BotWorld) {
-    if (w) this.decisions.kill(killer.id, w.time);
+    if (w) this.botOf(killer)?.decisions.kill(killer.id, w.time);
     if (killer.team === this.team) {
       this.botOf(killer)?.starResult(true);
       if (this.roundKillsSeen === 0) this.openingKiller = killer.id;

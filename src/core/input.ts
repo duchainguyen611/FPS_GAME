@@ -28,6 +28,9 @@ export class Input {
     window.addEventListener('blur', () => { this.down.clear(); this.mouseLeft = this.mouseRight = false; });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      // Trình duyệt đôi khi làm rơi mouseup khi khóa chuột (giữ bắn lâu → súng tự bắn mãi): đồng bộ theo e.buttons
+      if (!(e.buttons & 1)) this.mouseLeft = false;
+      if (!(e.buttons & 2)) this.mouseRight = false;
       // Chrome trên Windows đôi khi gửi một cú nhảy rất lớn khi khóa chuột → bỏ qua
       const big = Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250;
       if (big && this.lastMoveSmall) { this.lastMoveSmall = false; return; }
@@ -41,8 +44,8 @@ export class Input {
       if (e.button === 2) { this.mouseRight = true; this.rightPressed = true; }
     });
     document.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.mouseLeft = false;
-      if (e.button === 2) this.mouseRight = false;
+      if (e.button === 0 || !(e.buttons & 1)) this.mouseLeft = false;
+      if (e.button === 2 || !(e.buttons & 2)) this.mouseRight = false;
     });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {

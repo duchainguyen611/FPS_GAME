@@ -19,6 +19,7 @@
     <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
     <div id="dmgdirs"></div>
     <div id="flash-red"></div>
+    <div id="killpulse"></div>
     <div id="scope"><div class="lens"></div><i class="h"></i><i class="v"></i></div>
     <div id="flash-white"></div>
 
@@ -28,6 +29,7 @@
       <div id="timer-box"><div id="timer">1:55</div><div id="round-label">Vòng 1</div></div>
       <div class="score orange" id="score-orange">0</div>
       <div class="team-col" id="row-orange"></div>
+      <div id="row-deathmatch" aria-label="Xếp hạng Tử chiến"></div>
     </div>
 
     <canvas id="radar" width="200" height="200"></canvas>
@@ -93,14 +95,15 @@
           <button data-v="attack">Tấn công</button><button data-v="defend">Phòng thủ</button><button data-v="random">Ngẫu nhiên</button>
         </div>
       </div>
-      <div class="row"><label>Độ khó AI</label>
+      <div class="row"><label title="Dùng cho cả Vào trận và Tử chiến tự do">Độ khó AI (cả tử chiến)</label>
         <div class="seg" data-key="difficulty">
-          <button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button>
+          <button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button>
         </div>
       </div>
       <button id="play" class="primary">VÀO TRẬN</button>
       <p id="menu-load" class="note"></p>
       <div class="play-modes">
+        <button id="deathmatch" class="deathmatch-action">Tử chiến tự do</button>
         <button id="open-online" class="online-action">Chơi online với bạn bè</button>
         <button id="practice" class="practice-action">Phòng tập</button>
       </div>
@@ -143,6 +146,20 @@
       </div>
       <p id="on-status" class="on-status"></p>
       <button id="on-back" class="secondary">Rời phòng / quay lại</button>
+    </div>
+  </div>
+
+  <div id="dm-setup" class="overlay hidden">
+    <div class="panel small">
+      <h2>Tử chiến tự do</h2>
+      <div class="row"><label>Độ khó bot</label>
+        <div class="seg" data-key="difficulty">
+          <button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button>
+        </div>
+      </div>
+      <p id="dm-load" class="note" role="status"></p>
+      <button id="dm-start" class="primary">Bắt đầu</button>
+      <button id="dm-back" class="secondary">Quay lại</button>
     </div>
   </div>
 

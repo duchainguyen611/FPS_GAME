@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { Bot } from '../src/ai/bot';
 import { TeamBrain } from '../src/ai/teamBrain';
@@ -6,6 +6,7 @@ import { SNIPER_THREAT } from '../src/ai/config';
 import type { BotWorld } from '../src/ai/types';
 import { Character, newWeapon } from '../src/game/character';
 import { prepareMap } from '../src/world/mapAuto';
+import { pitchTo, yawTo } from '../src/core/math';
 
 // Góc chết (SNIPER_THREAT): đồng đội bị bắn tỉa / một góc hạ liền nhiều người → không lao lên đổi mạng
 // theo cùng đường; có khói thì ném che và chờ khói nở, không có thì tránh vùng đó khi tìm đường.
@@ -47,6 +48,30 @@ function kill(s: ReturnType<typeof setup>, who: number, at = { x: 0, z: 14 }) {
 }
 
 describe('góc chết (bắn tỉa / góc giữ)', () => {
+  it('nghe súng tỉa thì báo đội và tránh đường bắn trước khi có ai chết', () => {
+    const s = setup('awp', true);
+    s.w.boxes = [];
+    s.killer.pos.set(0, 0, 49);
+    s.w.sounds = [{ pos: s.killer.pos.clone(), radius: 85, team: s.killer.team, sourceId: s.killer.id, time: s.w.time - 0.1, kind: 'shot', shotSound: 'sniper' }];
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      s.bots[0]['thinkInner'](s.w);
+      expect(s.brain.threatAvoid(s.w.time).length).toBeGreaterThan(0);
+      expect(s.bots[2].busyThrowing).toBe(true);
+      expect(s.bots[0].state).not.toBe('search');
+      expect(s.chars.every((c) => c.alive)).toBe(true);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it('tiếng súng tỉa ngoài tầm nghe không tạo vùng nguy hiểm', () => {
+    const s = setup('awp', false);
+    s.w.sounds = [{ pos: new Vector3(200, 0, 200), radius: 85, team: s.killer.team, sourceId: s.killer.id, time: s.w.time - 0.1, kind: 'shot', shotSound: 'sniper' }];
+    s.bots[0]['thinkInner'](s.w);
+    expect(s.brain.threatAvoid(s.w.time)).toEqual([]);
+  });
+
   it('bị bắn tỉa, có khói: người có khói nhận việc ném, vùng đó chờ khói nở, không ai lao lên đổi mạng', () => {
     const s = setup('awp', true);
     kill(s, 0);
@@ -73,4 +98,31 @@ describe('góc chết (bắn tỉa / góc giữ)', () => {
     kill(s, 1, { x: 1.5, z: 15 });
     expect(s.brain.threatAvoid(s.w.time).length).toBeGreaterThan(0);
   });
+});
+
+it('chỉ bắn khi đường đạn thông và ngắt loạt khi đấu xa', () => {
+  const s = setup('ak47', false);
+  const bot = s.bots[0], shooter = bot.c;
+  s.w.boxes = [];
+  shooter.slots.primary = newWeapon('ak47');
+  shooter.current = 'primary';
+  s.killer.pos.set(shooter.pos.x, 0, shooter.pos.z - 35);
+  bot['acquire'](s.w, s.killer);
+  bot['reactAt'] = s.w.time;
+  bot['targetSeenAt'] = s.w.time;
+  bot.state = 'engage';
+  const delta = bot['aimPoint'](s.killer, new Vector3()).sub(shooter.eye(new Vector3()));
+  shooter.yaw = yawTo(delta.x, delta.z);
+  shooter.pitch = pitchTo(delta.x, delta.y, delta.z);
+  const fire = vi.fn();
+  s.w.tryFire = fire;
+  s.w.smokeBlocks = () => true;
+  bot['updateFire'](s.w);
+  expect(fire).not.toHaveBeenCalled();
+
+  s.w.smokeBlocks = () => false;
+  bot['updateFire'](s.w);
+  bot['updateFire'](s.w);
+  bot['updateFire'](s.w);
+  expect(fire).toHaveBeenCalledTimes(2);
 });

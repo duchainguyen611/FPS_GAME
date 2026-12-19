@@ -1,10 +1,11 @@
 import { wrapAngle } from '../core/math';
+import { HIT_FEEL, markerScale } from '../game/hitFeel';
 import type { Character, Side, Team } from '../game/character';
 import { SIDE_NAME } from '../game/character';
 import { outfitOf } from '../game/assets';
 import { portraitUrl } from '../game/portraits';
 import { GEAR_SVG, colorIconUrl, weaponIconUrl } from '../game/weaponIcons';
-import { RULES, type Match, type RoundEnd } from '../game/match';
+import { deathmatchStandings, RULES, type Match, type RoundEnd } from '../game/match';
 import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData, type SiteId } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
@@ -221,19 +222,24 @@ export class Hud {
     $(id).textContent = text;
   }
 
-  buildPortraits(chars: Character[]) {
+  buildPortraits(chars: Character[], deathmatch = false) {
     this.portraits.clear();
-    for (const team of ['blue', 'orange'] as Team[]) {
-      const row = $(`row-${team}`);
-      row.innerHTML = '';
-      const list = chars.filter((c) => c.team === team);
-      if (team === 'blue') list.reverse();
+    $('topbar').classList.toggle('ffa', deathmatch);
+    for (const row of ['blue', 'orange', 'deathmatch']) $(`row-${row}`).replaceChildren();
+    this.last.ffaOrder = '';
+    const rows = deathmatch ? [{ id: 'deathmatch', list: chars }] : [
+      { id: 'blue', list: chars.filter((c) => c.team === 'blue').reverse() },
+      { id: 'orange', list: chars.filter((c) => c.team === 'orange') },
+    ];
+    for (const { id, list } of rows) {
+      const row = $(`row-${id}`);
       for (const c of list) {
         const el = document.createElement('div');
-        el.className = `portrait ${team}${c.isPlayer ? ' me' : ''}`;
+        el.className = `portrait${deathmatch ? '' : ` ${c.team}`}${c.isPlayer ? ' me' : ''}`;
         el.title = c.name;
         const img = portraitUrl(outfitOf(c.side), c.id);
-        el.innerHTML = `${img ? `<img class="ava" src="${img}" width="34" height="40" alt="">` : avatarSvg(c.name, team)}<span class="pname">${c.isPlayer ? 'Bạn' : c.name}</span><div class="hpbar"></div>`;
+        el.innerHTML = `${img ? `<img class="ava" src="${img}" width="34" height="40" alt="">` : avatarSvg(c.name, c.team)}${deathmatch ? `<span class="pkills">${c.kills}</span>` : ''}<span class="pname"></span><div class="hpbar"></div>`;
+        el.querySelector('.pname')!.textContent = c.isPlayer ? 'Bạn' : c.name;
         row.appendChild(el);
         this.portraits.set(c.id, el);
       }
@@ -261,13 +267,26 @@ export class Hud {
     }
     timer.classList.toggle('bomb', planted);
     timer.classList.toggle('warn', !match.practice && !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
-    this.set('round-label', match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
+    this.set('round-label', match.deathmatch ? 'Tử chiến' : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
     for (const c of chars) {
       const el = this.portraits.get(c.id);
       if (!el) continue;
       el.classList.toggle('dead', !c.alive);
       el.classList.toggle('bomb', c.alive && c.hasBomb && c.team === myTeam);
-      (el.lastElementChild as HTMLElement).style.width = `${c.alive ? c.health : 0}%`;
+      (el.lastElementChild as HTMLElement).style.width = `${c.alive && (!match.deathmatch || c.isPlayer) ? c.health : 0}%`;
+    }
+    if (match.deathmatch) {
+      const order = deathmatchStandings(chars);
+      const key = order.map(({ player }) => `${player.id}:${player.kills}`).join(',');
+      if (key === this.last.ffaOrder) return;
+      this.last.ffaOrder = key;
+      const row = $('row-deathmatch');
+      for (const { player, rank } of order) {
+        const el = this.portraits.get(player.id)!;
+        el.title = `Hạng ${rank} · ${player.name} · ${player.kills} mạng`;
+        el.querySelector('.pkills')!.textContent = String(player.kills);
+        row.appendChild(el);
+      }
     }
   }
 
@@ -301,7 +320,7 @@ export class Hud {
     el.classList.toggle('dot', on && dot);
   }
 
-  updateVitals(c: Character, time: number, sideLabel: string) {
+  updateVitals(c: Character, time: number, sideLabel: string, infiniteAmmo = false) {
     this.set('hp', String(Math.max(0, Math.ceil(c.health))));
     $('hp').classList.toggle('low', c.health <= 25);
     this.set('ap', String(Math.ceil(c.armor)));
@@ -331,10 +350,10 @@ export class Hud {
     $('ammo').classList.toggle('reload', reloading);
     const gun = w.def.slot === 'primary' || w.def.slot === 'secondary';
     if (!gun) { this.set('mag', '—'); this.set('reserve', ''); }
-    else { this.set('mag', String(w.mag)); this.set('reserve', String(w.reserve)); }
+    else { this.set('mag', infiniteAmmo ? '∞' : String(w.mag)); this.set('reserve', infiniteAmmo ? '' : String(w.reserve)); }
     $('mag').classList.toggle('low', gun && w.mag <= Math.ceil(w.def.mag * 0.2));
     this.set('side-label', sideLabel);
-    this.set('money', `$${c.money}`);
+    this.set('money', infiniteAmmo ? '' : `$${c.money}`);
     // Lựu, bom, bộ gỡ bom đang mang
     const cur = c.current === 'grenade' ? c.slots.grenade?.def.id : null;
     let inv = '';
@@ -372,10 +391,20 @@ export class Hud {
     this.crosshair.style.setProperty('--gap', `${gap}px`);
   }
 
-  hit(head: boolean, kill: boolean) {
-    this.hitmarker.classList.add('show');
-    this.hitmarker.classList.toggle('head', head || kill);
-    this.hitTimer = kill ? 0.35 : 0.15;
+  /** Dấu trúng: to theo sát thương, đỏ khi trúng đầu; hạ gục thì thành dấu X đỏ to và viền màn hình chớp (hitFeel.ts). */
+  hit(head: boolean, kill: boolean, dmg = 25) {
+    const m = this.hitmarker;
+    m.style.setProperty('--hs', String(markerScale(dmg)));
+    m.classList.remove('pop', 'kill');
+    void m.offsetWidth; // chạy lại hiệu ứng nảy
+    m.classList.add('show', 'pop');
+    m.classList.toggle('head', head || kill);
+    m.classList.toggle('kill', kill);
+    this.hitTimer = kill ? HIT_FEEL.killMarkerTime : HIT_FEEL.markerTime;
+    if (kill) {
+      const p = $('killpulse');
+      p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
+    }
   }
 
   hurt(fromX: number, fromZ: number, time: number) {
@@ -423,6 +452,19 @@ export class Hud {
 
   setSpectate(text: string) { this.set('spectate', text); }
 
+  private shieldEl: HTMLElement | null = null;
+  /** Viền vàng quanh màn hình khi đang bất tử sau hồi sinh (góc nhìn thứ nhất). strength 0–1, 0 = tắt. */
+  spawnShield(strength: number) {
+    if (!this.shieldEl) {
+      if (strength <= 0) return;
+      const el = document.createElement('div');
+      el.id = 'spawn-shield';
+      (document.getElementById('hud') ?? document.body).appendChild(el);
+      this.shieldEl = el;
+    }
+    this.shieldEl.style.opacity = String(Math.max(0, Math.min(1, strength)));
+  }
+
   setZone(text: string) { this.set('zone-name', text); }
 
   /**
@@ -439,10 +481,9 @@ export class Hud {
     const clock = match.practice ? '∞' : match.bombPlanted ? '💣' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     const phase = match.phase === 'freeze' ? ' · Mua đồ' : match.phase === 'end' ? ' · Hết vòng' : '';
     const html = `<div class="sbx-head"><span>${info.mode}${info.map ? ` | ${info.map}` : ''}</span><span class="sbx-clock${match.bombPlanted ? ' bomb' : ''}">${clock}</span></div>`
-      + `<div class="sbx-sub">Vòng ${match.round}${match.overtime ? ' (hiệp phụ)' : ''}${phase}</div>`
-      + this.teamBlock(chars, match, myTeam, true)
-      + this.middleStrip(match, myTeam, other)
-      + this.teamBlock(chars, match, other, false);
+      + (match.deathmatch ? `<table class="ffa-table">${this.deathmatchTable(chars)}</table>`
+        : `<div class="sbx-sub">Vòng ${match.round}${match.overtime ? ' (hiệp phụ)' : ''}${phase}</div>`
+        + this.teamBlock(chars, match, myTeam, true) + this.middleStrip(match, myTeam, other) + this.teamBlock(chars, match, other, false));
     if (this.last.sb !== html) { this.last.sb = html; el.innerHTML = html; }
   }
 
@@ -458,7 +499,7 @@ export class Hud {
       const hs = c.kills ? Math.round((c.headshots / c.kills) * 100) : 0;
       rows += `<div class="sbx-row ${sideClass(side)}${c.alive ? '' : ' dead'}${c.isPlayer ? ' me' : ''}">`
         + `<span class="sbx-ava">${ava}</span>`
-        + `<span class="sbx-nm">${c.isPlayer ? 'Bạn' : c.name}${own && c.hasBomb ? '<i class="bomb-ico"></i>' : ''}${own && c.roleName ? ` <small>${c.roleName}</small>` : ''}</span>`
+        + `<span class="sbx-nm">${c.isPlayer ? 'Bạn' : c.name}${own && c.hasBomb ? '<i class="bomb-ico"></i>' : ''}${own && c.roleName ? ` <small>${c.roleName}</small>` : ''}${c.persona ? ` <small class="sb-persona">${c.persona}</small>` : ''}</span>`
         + `<span class="sb-gear">${own && c.alive ? this.loadout(c) : ''}</span>`
         + `<span>${c.alive ? Math.ceil(c.health) : '✖'}</span>`
         + `<span class="sb-money">$${own ? c.money : c.roundStartMoney}</span>`
@@ -597,6 +638,7 @@ export class Hud {
 
   /** Bảng thống kê cuối trận. */
   statsTable(chars: Character[], match: Match, rounds: number) {
+    if (match.deathmatch) return this.deathmatchTable(chars);
     const n = Math.max(1, rounds);
     let html = '<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th title="Sát thương trung bình mỗi vòng">ST/vòng</th><th title="Tỉ lệ hạ bằng phát vào đầu">% đầu</th><th>MVP</th></tr></thead><tbody>';
     const best = [...chars].sort((a, b) => b.kills * 2 + b.damageDealt / 50 + b.mvps * 3 - (a.kills * 2 + a.damageDealt / 50 + a.mvps * 3))[0];
@@ -608,6 +650,12 @@ export class Hud {
       }
     }
     return html + '</tbody>';
+  }
+
+  private deathmatchTable(chars: Character[]) {
+    const rows = deathmatchStandings(chars).map(({ player: c, rank }) =>
+      `<tr${c.isPlayer ? ' class="me"' : ''}><td>${rank}</td><td>${c.name}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${Math.round(c.damageDealt)}</td></tr>`);
+    return `<thead><tr><th>Hạng</th><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Sát thương</th></tr></thead><tbody>${rows.join('')}</tbody>`;
   }
 
   /** Dòng lịch sử từng vòng: màu đội thắng + biểu tượng cách thắng. */
@@ -807,7 +855,7 @@ export class Hud {
   }
 
   update(dt: number, me: Character | null, viewYaw: number) {
-    if (this.hitTimer > 0) { this.hitTimer -= dt; if (this.hitTimer <= 0) this.hitmarker.classList.remove('show'); }
+    if (this.hitTimer > 0) { this.hitTimer -= dt; if (this.hitTimer <= 0) this.hitmarker.classList.remove('show', 'kill'); }
     if (this.moneyGainTimer > 0) { this.moneyGainTimer -= dt; if (this.moneyGainTimer <= 0) $('money-gain').classList.remove('show'); }
     if (this.centerTimer > 0) { this.centerTimer -= dt; if (this.centerTimer <= 0) this.centerMsg.classList.remove('show'); }
     const now = performance.now() / 1000;

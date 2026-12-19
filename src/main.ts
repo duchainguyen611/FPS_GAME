@@ -187,11 +187,11 @@ practiceMap.replaceChildren(...MAPS.map((map) => new Option(map.name, map.id)));
 practiceMap.value = settings.map;
 
 let starting = false;
-async function startLocal(practice?: { map: MapId; targets: number; side: Settings['side'] }) {
+async function startLocal(practice?: { map: MapId; targets: number; side: Settings['side'] }, deathmatch = false) {
   if (starting) return;
   starting = true;
-  const map = practice?.map ?? settings.map;
-  const loading = $(practice ? 'practice-load' : 'menu-load');
+  const map = deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
+  const loading = $(practice ? 'practice-load' : deathmatch ? 'dm-load' : 'menu-load');
   practiceStart.disabled = practiceBack.disabled = true;
   leaveOnline();
   game.input.enterFullscreen();
@@ -202,9 +202,11 @@ async function startLocal(practice?: { map: MapId; targets: number; side: Settin
       game.startPractice(map, practice.targets, practice.side);
       practiceAmmo.checked = game.practiceInfiniteMagazine;
       practiceRespawn.checked = game.practiceAutoRespawn;
-    } else game.startMatch();
+    } else if (deathmatch) game.startDeathmatch(map);
+    else game.startMatch();
     menu.classList.add('hidden');
     practiceSetup.classList.add('hidden');
+    dmSetup.classList.add('hidden');
     game.input.lock();
     if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
   } finally {
@@ -214,6 +216,23 @@ async function startLocal(practice?: { map: MapId; targets: number; side: Settin
   }
 }
 $('play').addEventListener('click', () => void startLocal());
+// Tử chiến: hiện bảng chọn độ khó bot trước khi vào trận
+const dmSetup = $('dm-setup');
+const dmStart = $('dm-start') as HTMLButtonElement;
+const dmBack = $('dm-back') as HTMLButtonElement;
+$('deathmatch').addEventListener('click', () => {
+  if (starting) return;
+  menu.classList.add('hidden');
+  dmSetup.classList.remove('hidden');
+});
+dmStart.addEventListener('click', async () => {
+  dmStart.disabled = dmBack.disabled = true;
+  try { await startLocal(undefined, true); } finally { dmStart.disabled = dmBack.disabled = false; }
+});
+dmBack.addEventListener('click', () => {
+  dmSetup.classList.add('hidden');
+  menu.classList.remove('hidden');
+});
 $('practice').addEventListener('click', () => {
   if (starting) return;
   menu.classList.add('hidden');

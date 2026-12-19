@@ -8,6 +8,8 @@ export interface KV {
   remove(key: string): void;
 }
 
+export const BOT_DECISIONS_KEY = 'diemNong.botDecisions.v1';
+
 /** localStorage (an toàn khi không có: chế độ riêng tư, Node). */
 export function browserKV(): KV | null {
   try {

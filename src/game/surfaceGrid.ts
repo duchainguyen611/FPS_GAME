@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 
 /**
  * Lưới tra tam giác của hình bản đồ (toạ độ thế giới) để đặt lỗ đạn đúng lên MẶT HIỆN RA của tường.
@@ -146,6 +147,37 @@ export class SurfaceGrid {
       }
     }
     return best === Infinity ? null : best;
+  }
+
+  /** Cắt hình vết chém theo các tam giác mặt thật gần điểm chạm. */
+  slashDecal(p: THREE.Vector3, n: THREE.Vector3, rotation: THREE.Euler, size: THREE.Vector3): THREE.BufferGeometry | null {
+    if (!this.ready) return null;
+    const { cell, tri } = this;
+    const r = size.length() * 0.5;
+    const seen = new Set<number>();
+    const vertices: number[] = [];
+    for (let x = Math.floor((p.x - r) / cell); x <= Math.floor((p.x + r) / cell); x++)
+      for (let y = Math.floor((p.y - r) / cell); y <= Math.floor((p.y + r) / cell); y++)
+        for (let z = Math.floor((p.z - r) / cell); z <= Math.floor((p.z + r) / cell); z++)
+          for (const id of this.cells.get(this.key(x, y, z)) ?? []) {
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const i = id * 9;
+            this._a.fromArray(tri, i);
+            this._b.fromArray(tri, i + 3);
+            this._c.fromArray(tri, i + 6);
+            this._e1.subVectors(this._b, this._a);
+            this._e2.subVectors(this._c, this._a);
+            if (this._s.crossVectors(this._e1, this._e2).normalize().dot(n) < 0.2) continue;
+            for (const v of [this._a, this._b, this._c]) vertices.push(v.x, v.y, v.z);
+          }
+    if (!vertices.length) return null;
+    const surface = new THREE.BufferGeometry();
+    surface.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    const decal = new DecalGeometry(new THREE.Mesh(surface, []), p, rotation, size);
+    if (decal.getAttribute('position').count) return decal;
+    decal.dispose();
+    return null;
   }
 
   /**

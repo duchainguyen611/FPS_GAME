@@ -212,11 +212,28 @@ export class Audio3D {
 
   /** pos = null → âm thanh của chính người chơi (không định vị). */
   shot(kind: ShotSound, pos: Vector3 | null) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const dest = this.out(pos, kind === 'silenced' ? 2 : 6);
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const dest = this.out(pos, kind === 'knife' || kind === 'silenced' ? 2 : 6);
     switch (kind) {
-      case 'knife': this.noiseBurst(dest, t, 0.12, 2500, 1.2, 0.35, 'highpass'); return;
+      case 'knife': {
+        const air = ctx.createBufferSource();
+        air.buffer = this.noise;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = 0.9;
+        filter.frequency.setValueAtTime(1200, t);
+        filter.frequency.exponentialRampToValueAtTime(3000, t + 0.025);
+        filter.frequency.exponentialRampToValueAtTime(1600, t + 0.09);
+        const envelope = ctx.createGain();
+        envelope.gain.setValueAtTime(0, t);
+        envelope.gain.linearRampToValueAtTime(0.16, t + 0.022);
+        envelope.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        air.connect(filter).connect(envelope).connect(dest);
+        air.start(t, Math.random() * 0.5, 0.1);
+        return;
+      }
       case 'silenced':
         this.noiseBurst(dest, t, 0.07, 2600, 1.4, 0.35);
         this.tone(dest, t, 0.05, 420, 160, 0.2);
@@ -408,14 +425,13 @@ export class Audio3D {
     this.tone(this.master, t + 0.1, 0.1, 160, 160, 0.12, 'square');
   }
 
-  /** Dao chạm tường: tiếng kim loại cào "xoẹt" + cộc. */
+  /** Dao chạm bề mặt: tiếng cộc ngắn, thêm một tiếng keng nhẹ khi trúng kim loại. */
   knifeWall(pos: Vector3 | null, metal: boolean) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const d = this.out(pos, 2);
-    this.noiseBurst(d, t, 0.05, 900, 1.5, 0.45);
-    this.noiseBurst(d, t, 0.16, 5200, 2, 0.25);
-    this.tone(d, t, 0.12, metal ? 3100 : 2400, metal ? 2900 : 2200, metal ? 0.1 : 0.05, 'triangle');
+    this.noiseBurst(d, t, 0.028, metal ? 2600 : 1400, 1.6, 0.10);
+    if (metal) this.tone(d, t, 0.055, 3100, 2900, 0.025, 'sine');
   }
 
   /** Tiếng hạ gục: hợp âm ngắn, mỗi mạng cao thêm một bậc; trúng đầu thêm tiếng "keng". */
@@ -503,9 +519,16 @@ export class Audio3D {
     this.noiseBurst(this.out(pos, 1.5), this.ctx.currentTime, 0.05, 2200, 2, 0.25);
   }
 
-  hit(head: boolean) {
+  /** Tiếng trúng (người bắn nghe). helmet: trúng đầu có mũ sắt mà chưa chết — tiếng kim loại "keng". */
+  hit(head: boolean, helmet = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    if (helmet) {
+      this.tone(this.master, t, 0.35, 2600, 2500, 0.22, 'triangle');
+      this.tone(this.master, t, 0.25, 4100, 3900, 0.1, 'sine');
+      this.noiseBurst(this.master, t, 0.03, 7000, 3, 0.35);
+      return;
+    }
     if (head) { this.tone(this.master, t, 0.18, 1900, 1700, 0.3, 'triangle'); this.noiseBurst(this.master, t, 0.05, 6000, 2, 0.3); }
     else this.noiseBurst(this.master, t, 0.06, 1200, 2, 0.4);
   }

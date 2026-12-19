@@ -3,6 +3,7 @@ import { BANDIT, ECO } from './config';
 import { MAPS, type P } from '../world/mapData';
 import type { MapId } from '../world/mapData';
 import type { SiteId } from './types';
+import { BOT_DECISIONS_KEY } from './store';
 
 /**
  * Bot tự học qua từng vòng (kiểu "máy đánh bạc nhiều tay" — multi-armed bandit):
@@ -107,8 +108,12 @@ export function resetLearning() {
     stores.set(m, empty());
     try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); localStorage.removeItem(`diemNong.deathMap.v1.${m}`); } catch { /* bỏ qua */ }
   }
-  // Học từng quyết định (ai/decisions.ts)
-  try { localStorage.removeItem('diemNong.botDecisions.v1'); } catch { /* bỏ qua */ }
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && (key === BOT_DECISIONS_KEY || key.startsWith(`${BOT_DECISIONS_KEY}:`))) localStorage.removeItem(key);
+    }
+  } catch { /* bỏ qua */ }
 }
 
 

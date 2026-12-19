@@ -21,6 +21,20 @@ export const RULES = {
 
 /** Sức nổ của bom: sát thương = damage · exp(−d² / 2σ²) theo khoảng cách d (m). */
 export const BOMB_BLAST = { damage: 500, sigma: 13 };
+export const DEATHMATCH = { playerCount: 16, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
+
+export function areOpponents(a: { id: number; team: Team }, b: { id: number; team: Team }, deathmatch = false) {
+  return a.id !== b.id && (deathmatch || a.team !== b.team);
+}
+
+export function deathmatchStandings<T extends { id: number; kills: number; deaths: number }>(players: readonly T[]) {
+  const sorted = [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
+  let rank = 1;
+  return sorted.map((player, i) => {
+    if (i > 0 && player.kills !== sorted[i - 1].kills) rank = i + 1;
+    return { player, rank };
+  });
+}
 
 export interface RoundEnd { winner: Team; reason: RoundReason; winnerSide: Side; bombPlanted: boolean }
 
@@ -41,9 +55,11 @@ export class Match {
   /** Bậc tiền thua (0–5): thua +1, thắng −1 (kiểu CS:GO), về 0 khi đổi phe / hiệp phụ. */
   lossStreak: Record<Team, number> = { blue: 0, orange: 0 };
 
-  constructor(blueSide: Side, readonly practice = false) {
+  constructor(blueSide: Side, readonly practice = false, readonly deathmatch = false) {
     this.sideOf = { blue: blueSide, orange: blueSide === 'attack' ? 'defend' : 'attack' };
     if (practice) { this.phase = 'live'; this.timeLeft = 0; }
+    // Tử chiến: đứng yên đếm ngược DEATHMATCH.countdown giây rồi mới bắt đầu 10 phút
+    if (deathmatch) { this.phase = 'freeze'; this.timeLeft = DEATHMATCH.countdown; }
   }
 
   teamOnSide(side: Side): Team { return this.sideOf.blue === side ? 'blue' : 'orange'; }
@@ -74,7 +90,7 @@ export class Match {
   }
 
   /** Còn trong thời gian mua đồ không. */
-  get canBuy() { return this.phase === 'freeze' || (this.phase === 'live' && this.roundElapsed < RULES.buyTime); }
+  get canBuy() { return (this.deathmatch && this.phase !== 'over') || this.phase === 'freeze' || (this.phase === 'live' && this.roundElapsed < RULES.buyTime); }
 
   /**
    * Tiến đồng hồ. alive = số người còn sống của mỗi đội.
@@ -84,6 +100,20 @@ export class Match {
     const ev: string[] = [];
     if (this.practice || this.phase === 'over') return ev;
     this.timeLeft -= dt;
+    if (this.deathmatch) {
+      if (this.phase === 'freeze') {
+        if (this.timeLeft > 0) return ev;
+        this.phase = 'live';
+        this.timeLeft = DEATHMATCH.duration;
+        this.roundElapsed = 0;
+        return ['live'];
+      }
+      this.roundElapsed = Math.min(DEATHMATCH.duration, this.roundElapsed + dt);
+      if (this.timeLeft > 0) return ev;
+      this.timeLeft = 0;
+      this.phase = 'over';
+      return ['matchOver'];
+    }
     if (this.phase === 'live') {
       this.roundElapsed += dt;
       const att = this.teamOnSide('attack'), def = this.teamOnSide('defend');
@@ -127,7 +157,7 @@ export class Match {
 
   /** Bom vừa được đặt xong. */
   plant(): boolean {
-    if (this.phase !== 'live' || this.bombPlanted) return false;
+    if (this.deathmatch || this.phase !== 'live' || this.bombPlanted) return false;
     this.bombPlanted = true;
     this.bombTimeLeft = RULES.bombTime;
     return true;

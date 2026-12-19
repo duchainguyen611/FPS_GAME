@@ -51,7 +51,9 @@ export interface ReactionInput {
  * rìa tầm nhìn +30%, đang di chuyển +15%, vừa bị lóa chậm thêm, ngắm sẵn đúng chỗ −40%.
  */
 export function sampleReaction(r: ReactionInput, rnd: () => number = Math.random): number {
-  let t = lognormal(REACTION.mean[r.difficulty], REACTION.sigma, rnd);
+  const mean = REACTION.mean[r.difficulty];
+  if (mean === 0) return 0;
+  let t = lognormal(mean, REACTION.sigma, rnd);
   if (r.offDeg <= REACTION.preAimDeg) t *= 1 - REACTION.preAimBonus;
   else if (r.offDeg >= REACTION.edgeDeg) t *= 1 + REACTION.edgePenalty;
   if (r.botMoving) t *= 1 + REACTION.movingPenalty;

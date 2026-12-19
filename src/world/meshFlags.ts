@@ -162,6 +162,11 @@ export function flagGeometry(flags: MeshFlag[], wind: readonly number[] = FLAG_W
 }
 
 const time = { value: 0 };
+
+/** Cập nhật trước khi vẽ bóng; mọi lượt vẽ lá cờ dùng cùng một pha sóng. */
+export function setFlagWaveTime(seconds: number) {
+  time.value = seconds;
+}
 const F = FLAG, fx = (v: number) => v.toFixed(3);
 const ATTRS = 'uniform float uFlagTime;\nattribute vec3 aFly;\nattribute vec3 aDown;\nattribute float aSeed;\nattribute vec2 aUv;\n';
 /** Pha sóng và khung lá cờ (từ thuộc tính riêng: vật liệu bóng / độ sâu không có sẵn uv, normal). */
@@ -256,6 +261,5 @@ export function buildMeshFlags(flags: MeshFlag[]): THREE.Mesh {
   mesh.customDepthMaterial = depth;
   mesh.userData.keepMaterial = true;   // giữ shader gợn sóng (không đổi sang PBR / chi tiết bề mặt)
   mesh.userData.noBulletHoles = true;   // đạn bay xuyên lá cờ, không để lại vết (lá cờ không có hộp va chạm)
-  mesh.onBeforeRender = () => { time.value = performance.now() / 1000; };
   return mesh;
 }

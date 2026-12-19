@@ -1,15 +1,15 @@
 import type { Vector3 } from 'three';
 import type { Character, Team } from '../game/character';
 import type { GroundItem } from '../game/items';
-import type { GrenadeId, Slot } from '../game/weapons';
+import type { GrenadeId, ShotSound, Slot } from '../game/weapons';
 import type { AABB } from '../world/collision';
 import type { MapData, SiteId } from '../world/mapData';
 import type { NavGrid } from '../world/nav';
 import type { SoundKind } from './perception/hearing';
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare';
 
-export interface SoundEvent { pos: Vector3; radius: number; team: Team; sourceId: number; time: number; kind: SoundKind }
+export interface SoundEvent { pos: Vector3; radius: number; team: Team; sourceId: number; time: number; kind: SoundKind; shotSound?: ShotSound }
 
 export type { SiteId };
 
@@ -23,6 +23,7 @@ export interface BombView {
 }
 
 export interface BotWorld {
+  readonly deathmatch?: boolean;
   time: number;
   boxes: AABB[];
   nav: NavGrid;
@@ -72,8 +73,11 @@ export interface DiffParams {
   throwErr: number;         // sai số khi ném lựu (độ)
 }
 
+const HARD: DiffParams = { react: [0.2, 0.3], aimSpeed: 13, initialError: 4, errorDecay: 5.5, jitter: 0.25, headChance: 0.75, recoilComp: 0.9, counterStrafe: 0.95, fireTolerance: 1.3, maxTurn: 650, vision: 90, utility: 1, throwErr: 0.5 };
+
 export const DIFFICULTY: Record<Difficulty, DiffParams> = {
   easy: { react: [0.6, 0.8], aimSpeed: 5, initialError: 10, errorDecay: 1.8, jitter: 1.3, headChance: 0.08, recoilComp: 0, counterStrafe: 0.35, fireTolerance: 2.6, maxTurn: 300, vision: 55, utility: 0.2, throwErr: 5 },
   normal: { react: [0.35, 0.5], aimSpeed: 8, initialError: 7, errorDecay: 3.2, jitter: 0.6, headChance: 0.35, recoilComp: 0.55, counterStrafe: 0.75, fireTolerance: 1.8, maxTurn: 450, vision: 75, utility: 0.6, throwErr: 2 },
-  hard: { react: [0.2, 0.3], aimSpeed: 13, initialError: 4, errorDecay: 5.5, jitter: 0.25, headChance: 0.75, recoilComp: 0.9, counterStrafe: 0.95, fireTolerance: 1.3, maxTurn: 650, vision: 90, utility: 1, throwErr: 0.5 },
+  hard: HARD,
+  nightmare: { ...HARD, react: [0, 0], initialError: 0, jitter: 0, headChance: 1, recoilComp: 1, counterStrafe: 1, throwErr: 0 },
 };
