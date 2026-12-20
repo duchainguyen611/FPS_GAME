@@ -298,6 +298,32 @@ function decoyLook(root: THREE.Object3D) {
   host.add(extra);
 }
 
+/**
+ * Súng đôi (Bọ Ngựa): khẩu tay trái trong file là một khối gộp riêng nên khác khẩu phải (thiếu rãnh trượt, hoa văn,
+ * băng đạn riêng). Thay bằng bản sao đúng thân + băng đạn của khẩu phải (đã sơn) — người dùng 2026-12-20.
+ * Không sửa file gốc: chỉ đổi trên mô hình đã tải. Khẩu trái: node `Weapon_*_L` (góc nhìn thứ nhất) hoặc `LeftGun` (người thứ ba).
+ */
+function matchDualLeft(root: THREE.Object3D) {
+  let left: THREE.Mesh | null = null;
+  let right: THREE.Object3D | null = null;
+  root.traverse((o) => {
+    if ((o.name.startsWith('Weapon_') && o.name.endsWith('_L')) || o.name === 'LeftGun') left = o as THREE.Mesh;
+    else if (o.name.startsWith('Weapon_') && o.getObjectByName('Body')) right = o;
+  });
+  const L = left as THREE.Mesh | null, R = right as THREE.Object3D | null;
+  if (!L || !R || L.userData.dualMatched) return;
+  const body = R.getObjectByName('Body'), mag = R.getObjectByName('Magazine');
+  if (!body) return;
+  L.userData.dualMatched = true;
+  if ((L as THREE.Mesh).isMesh) L.geometry = new THREE.BufferGeometry();   // bỏ khối gộp cũ, giữ node (vị trí, hoạt ảnh)
+  for (const part of [body, mag]) {
+    if (!part) continue;
+    const c = part.clone(true);
+    c.name = part.name + '_L';
+    L.add(c);
+  }
+}
+
 /** Thông tin `extras` của vũ khí (tp_hold, action, reload…) — GLTFLoader đặt vào userData của node gốc. */
 export interface WeaponInfo { tp_hold?: string; action?: string; reload?: string; dual?: boolean }
 function infoOf(root: THREE.Object3D): WeaponInfo {
@@ -440,7 +466,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const files = new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)).filter((f) => !DERIVED[f]));
   /** Dựng các mô hình phái sinh từ file vừa tải (bản sao riêng, không chia hình khối với gốc). */
   /** Sơn màu + hoa văn theo bảng gunPaint.ts (súng bán trong cửa hàng, lựu). */
-  const paint = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); };
+  const paint = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); matchDualLeft(root); };
   const derive = (f: string, g: GLTF, set: (name: string, d: GLTF) => void) => {
     for (const [name, d] of Object.entries(DERIVED)) {
       if (d.from !== f) continue;

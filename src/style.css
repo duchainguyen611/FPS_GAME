@@ -374,6 +374,8 @@ button.secondary { width: 100%; margin-top: 8px; }
 .play-modes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .play-modes button { min-height: 48px; font-weight: 750; }
 .play-modes .deathmatch-action { grid-column: 1 / -1; }
+/* Biểu tượng chế độ: kiếm chéo (Tử chiến), quả địa cầu (online) — người dùng 2026-12-20 */
+.play-modes .mode-icon { vertical-align: -3px; margin-right: 7px; }
 .play-modes .online-action { background: #244f84; border-color: #6aa7ec; color: #f6faff; }
 .play-modes .online-action:hover { background: #3269a8; }
 .play-modes .practice-action { background: #292d36; border-color: #5f6572; }
