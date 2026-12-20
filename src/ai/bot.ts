@@ -1,3 +1,4 @@
+import { NavGrid } from '../world/nav';
 import { Vector3 } from 'three';
 import { clamp, DEG, gauss, pitchTo, rand, wrapAngle, yawTo } from '../core/math';
 import { headCenterY, type Character } from '../game/character';
@@ -5,7 +6,7 @@ import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
 import type { P, SiteId } from '../world/mapData';
-import { CARRIER, COURAGE, DEATH_MAP, DECISION_LEARN, DUEL, FLASH_READ, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, SNIPER_THREAT, STAR, SURVIVAL, THINK_SPREAD, ESCAPE_PICK, VISION, WITNESS } from './config';
+import { CARRIER, COURAGE, DEATH_MAP, DECISION_LEARN, DUEL, FLASH_READ, HIDDEN_PLANT, LINEUPS, QUIET, RETREAT, SMOKE_SPRAY, LANE_SPLIT, SNIPER_THREAT, STAR, SURVIVAL, THINK_SPREAD, ESCAPE_PICK, VISION, WITNESS } from './config';
 import type { DecisionCtx, DecisionKind, DecisionLearner } from './decisions';
 
 /** Bật để in ra console mỗi lần bot chọn khác luật sẵn có (window.__botDecisions = true trong DevTools cũng được). */
@@ -1961,9 +1962,22 @@ export class Bot {
     if (this.blocked && this.blocked.until > w.time) {
       avoid.push({ x: this.blocked.x, z: this.blocked.z, r: 1.3 });
     }
+    // Không có góc chết cần né: đồng đội Thủ cùng về một khu thì chia lối (né mềm đường họ đang đi)
+    const lanes = avoid.length ? [] : this.brain.laneAvoid(this, this.c.pos, goal);
     this.path = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y, avoid.length ? avoid : undefined, SNIPER_THREAT.avoidCost) ?? [];
+    if (lanes.length && this.path.length) {
+      const alt = w.nav.findPath(this.c.pos.x, this.c.pos.z, goal.x, goal.z, this.c.pos.y, goal.y, lanes, LANE_SPLIT.avoidCost);
+      const len = (p: P[]) => NavGrid.pathLength(this.c.pos.x, this.c.pos.z, p);
+      if (alt?.length && len(alt) <= len(this.path) * LANE_SPLIT.maxExtra) this.path = alt;
+    }
     this.pathIdx = 0;
     this.pathStart = { x: this.c.pos.x, z: this.c.pos.z };
+  }
+
+  /** Đích và phần đường còn lại đang đi (cho đồng đội chia lối), null nếu không đi đâu. */
+  route(): { goal: P; rest: P[] } | null {
+    if (!this.pathGoal || this.pathIdx >= this.path.length) return null;
+    return { goal: this.pathGoal, rest: this.path.slice(this.pathIdx) };
   }
 
   /** Điểm nhắm khi đang đi tới điểm đường thứ i: theo đoạn (điểm trước → điểm i), không nhắm thẳng điểm i. */

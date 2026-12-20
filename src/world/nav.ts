@@ -1,5 +1,5 @@
 import type { AABB } from './collision';
-import { MAX_SLOPE, STEP_HEIGHT, topIn } from './collision';
+import { inWater, MAX_SLOPE, STEP_HEIGHT, topIn, underWater } from './collision';
 import { MAP_SIZE, ORIGIN } from './mapData';
 
 /** Bán kính thân nhân vật (như character.ts) và chiều cao đứng. */
@@ -15,6 +15,11 @@ const MAX_DROP = 3;
 const GROUND_SHARE = 0.1;
 /** Số câu hỏi đường đi nhớ lại (bỏ cái lâu không dùng nhất khi đầy). */
 const NAV_MEMO = 512;
+/** Đi qua ô dưới nước (lội kênh / hồ) tốn gấp chừng này: chỉ lội khi không có đường cạn nào gần bằng. */
+const WATER_COST = 3;
+/** Ô trong lối hẹp (vật cản cả hai bên trong NARROW_R ô) tốn thêm chừng này lần: ưu tiên đường thoáng. */
+const NARROW_COST = 0.6;
+const NARROW_R = 3;
 
 export interface NavPoint { x: number; z: number; y: number }
 
@@ -29,6 +34,8 @@ export class NavGrid {
   readonly n: number;
   /** Ô không có nút đi được nào. */
   readonly blocked: Uint8Array;
+  /** Ô dưới nước (lội): làm mượt đường không được cắt tắt qua nước khi đường tìm được đi vòng trên cạn. */
+  private wet: Uint8Array;
   /** Bản đồ phẳng (mọi nút ở mặt đất): làm mượt đường kiểu 2D cũ, nhanh hơn. */
   readonly flat: boolean;
   /** Nút trong ô c: cellStart[c] .. cellStart[c+1]-1; nodeY: độ cao mặt đứng. */
@@ -199,11 +206,38 @@ export class NavGrid {
     this.nodeY = Float32Array.from(nodeY);
     this.nodeCell = Int32Array.from(nodeCell);
     this.edgeStart = new Int32Array(M + 1);
+    // Hệ số đi qua từng nút: dưới nước (thấp hơn mặt đất hoặc dưới mặt nước kênh) đắt gấp WATER_COST;
+    // lối hẹp (ô trống kẹp giữa vật cản hai bên) đắt thêm NARROW_COST — bot chọn đường thoáng nếu không quá vòng.
+    // Lối hẹp tính cả mép nước là vách (đường men bờ kênh giữa nhà và kênh cũng là lối hẹp)
+    this.wet = new Uint8Array(N);
+    const wetNode = new Uint8Array(count);
+    for (let c = 0; c < N; c++) {
+      if (!ys[c].length) continue;
+      const { x, z } = this.centerOf(c);
+      ys[c].forEach((y, ia) => {
+        if (y < ground - STEP_HEIGHT - 0.25 || inWater(x, y, z) || (y < ground && underWater(x, z))) { wetNode[ids[c][ia]] = 1; this.wet[c] = 1; }
+      });
+    }
+    const empty = (i: number, j: number) => i < 0 || j < 0 || i >= n || j >= n || !ys[j * n + i].length || this.wet[j * n + i] === 1;
+    const side = (ci: number, cj: number, di: number, dj: number) => {
+      for (let s = 1; s <= NARROW_R; s++) if (empty(ci + di * s, cj + dj * s)) return true;
+      return false;
+    };
+    const nodeMul = new Float32Array(count);
+    for (let c = 0; c < N; c++) {
+      if (!ys[c].length) continue;
+      const ci = c % n, cj = Math.floor(c / n);
+      const narrow = (side(ci, cj, -1, 0) && side(ci, cj, 1, 0)) || (side(ci, cj, 0, -1) && side(ci, cj, 0, 1));
+      ys[c].forEach((_, ia) => {
+        const u = ids[c][ia];
+        nodeMul[u] = wetNode[u] ? WATER_COST : narrow ? 1 + NARROW_COST : 1;
+      });
+    }
     const to: number[] = [], cost: number[] = [];
     for (let u = 0, m = 0; u < count; u++) {
       if (newId[u] < 0) continue;
       this.edgeStart[m++] = to.length;
-      for (const e of adj[u]) if (newId[e.to] >= 0) { to.push(newId[e.to]); cost.push(e.cost); }
+      for (const e of adj[u]) if (newId[e.to] >= 0) { to.push(newId[e.to]); cost.push(e.cost * Math.max(nodeMul[u], nodeMul[e.to])); }
     }
     this.edgeStart[M] = to.length;
     this.edgeTo = Int32Array.from(to);
@@ -560,7 +594,10 @@ export class NavGrid {
     nodes.reverse();
     const pts: NavPoint[] = nodes.map((u) => ({ ...this.centerOf(this.nodeCell[u]), y: this.nodeY[u] }));
     if (this.isFree(tx, tz, gy)) pts[pts.length - 1] = { x: tx, z: tz, y: gy };
-    // Làm mượt: bỏ các điểm có thể đi thẳng qua (cùng tầng, không phải nhảy xuống)
+    // wetAt[k]: số điểm dưới nước trong pts[0..k] (đoạn i..k của đường gốc có lội thì đi thẳng qua nước được)
+    const wetAt = new Int32Array(pts.length);
+    nodes.forEach((u, k) => { wetAt[k] = (k ? wetAt[k - 1] : 0) + this.wet[this.nodeCell[u]]; });
+    // Làm mượt: bỏ các điểm có thể đi thẳng qua (cùng tầng, không phải nhảy xuống), không cắt tắt qua nước
     const out: NavPoint[] = [];
     let anchor: NavPoint = { x: sx, z: sz, y: this.nodeY[start] };
     let i = 0, len = 0;
@@ -568,7 +605,8 @@ export class NavGrid {
       // Điểm xa nhất đi thẳng tới được: thử điểm xa nhất trước, không được thì tìm nhị phân (≈6 lần dò
       // thay vì lùi từng điểm tới 40 lần); điểm chọn luôn được dò đi thẳng được thật.
       const far = Math.min(pts.length - 1, i + 40);
-      const ok = (k: number) => this.walkable(anchor.x, anchor.z, pts[k].x, pts[k].z, anchor.y, pts[k].y);
+      const ok = (k: number) => this.walkable(anchor.x, anchor.z, pts[k].x, pts[k].z, anchor.y, pts[k].y)
+        && (wetAt[k] - wetAt[i] > 0 || !this.crossesWater(anchor.x, anchor.z, pts[k].x, pts[k].z));
       let j = far;
       if (far > i && !ok(far)) {
         let lo = i, hi = far;
@@ -581,6 +619,16 @@ export class NavGrid {
       i = j + 1;
     }
     return out;
+  }
+
+  /** Đoạn thẳng (ax, az) → (bx, bz) đi qua ô dưới nước nào không (dò mỗi nửa ô). */
+  private crossesWater(ax: number, az: number, bx: number, bz: number): boolean {
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) * 2));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      if (this.wet[this.cellOf(ax + (bx - ax) * t, az + (bz - az) * t)]) return true;
+    }
+    return false;
   }
 
   /** Độ dài đường đi (để AI so sánh). */

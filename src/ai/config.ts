@@ -297,6 +297,24 @@ export const HELP_ROTATE = {
 };
 
 /**
+ * Chia lối khi phe Thủ dồn về một khu (xoay quân, về chỗ giữ): đồng đội đi cùng hướng đã chọn một lối thì mình né lối
+ * đó, để hai người về A đi hai đường (trên / dưới) thay vì nối đuôi qua một lối (người dùng 2026-12-20). Luật chung
+ * mọi map: chỉ né mềm (avoidCost), lối kia dài hơn quá nhiều thì vẫn đi chung.
+ */
+export const LANE_SPLIT = {
+  /** Chỉ chia lối khi quãng đường thẳng tới đích từ chừng này m trở lên. */
+  minDist: 25,
+  /** Đồng đội tính là "cùng về đó" nếu đích cách đích mình ≤ goalR m và đang đứng cách mình ≤ fromR m. */
+  goalR: 12, fromR: 18,
+  /** Bỏ đoạn đầu / cuối đường của đồng đội (chỗ xuất phát và chỗ tới bao giờ cũng chung). */
+  clearEnds: 8,
+  /** Vòng tránh đặt dọc đường đồng đội mỗi step m, bán kính r m; đi qua tốn gấp avoidCost lần. */
+  step: 4, r: 5, avoidCost: 2.5,
+  /** Lối né dài hơn lối thường quá chừng này lần thì thôi, đi chung lối với đồng đội. */
+  maxExtra: 1.25,
+};
+
+/**
  * Góc chết (bắn tỉa / góc giữ): đồng đội bị hạ bởi súng bắn tỉa, hoặc một góc hạ liền nhiều người → không lao lên
  * đổi mạng theo cùng một đường nữa. Có khói thì ném che đường bắn và đứng chờ khói nở rồi mới đi qua; không có khói
  * thì cả đội tìm đường vòng tránh vùng đó, phe Công chưa vào khu thì đổi sang khu khác.

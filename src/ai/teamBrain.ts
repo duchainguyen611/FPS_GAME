@@ -9,7 +9,7 @@ import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { lineOfSight } from '../world/collision';
 import { Bot, ROLE_NAME, type Role } from './bot';
-import { BOMB_GUARD, COURAGE, HELP_ROTATE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, PLAYER_RETREAT, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
+import { BOMB_GUARD, COURAGE, HELP_ROTATE, LANE_SPLIT, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, PLAYER_RETREAT, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
 import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
@@ -1948,6 +1948,32 @@ export class TeamBrain {
     for (const z of this.threats) {
       if (time > z.until || (z.smokeAt !== null && time >= z.smokeAt)) continue;
       out.push({ x: z.x, z: z.z, r }, { x: (z.x + z.kx) / 2, z: (z.z + z.kz) / 2, r });
+    }
+    return out;
+  }
+
+  /**
+   * Vùng nên né để chia lối với đồng đội (chỉ phe Thủ): các đồng đội còn sống đang đi về gần cùng đích, xuất phát gần
+   * mình, đã có đường — trả các vòng dọc phần giữa đường của họ. Rỗng nếu không cần chia.
+   */
+  laneAvoid(self: Bot, from: { x: number; z: number }, goal: { x: number; z: number }): { x: number; z: number; r: number }[] {
+    const L = LANE_SPLIT, out: { x: number; z: number; r: number }[] = [];
+    if (this.side !== 'defend' || Math.hypot(goal.x - from.x, goal.z - from.z) < L.minDist) return out;
+    for (const b of this.bots) {
+      if (b === self || !b.c.alive) continue;
+      const r = b.route();
+      if (!r || Math.hypot(r.goal.x - goal.x, r.goal.z - goal.z) > L.goalR) continue;
+      if (Math.hypot(b.c.pos.x - from.x, b.c.pos.z - from.z) > L.fromR) continue;
+      // Rải điểm dọc đường còn lại của đồng đội, bỏ hai đầu
+      let px = b.c.pos.x, pz = b.c.pos.z;
+      for (const q of r.rest) {
+        const seg = Math.hypot(q.x - px, q.z - pz), n = Math.max(1, Math.ceil(seg / L.step));
+        for (let k = 1; k <= n; k++) {
+          const x = px + (q.x - px) * k / n, z = pz + (q.z - pz) * k / n;
+          if (Math.hypot(x - from.x, z - from.z) > L.clearEnds && Math.hypot(x - goal.x, z - goal.z) > L.clearEnds) out.push({ x, z, r: L.r });
+        }
+        px = q.x; pz = q.z;
+      }
     }
     return out;
   }
