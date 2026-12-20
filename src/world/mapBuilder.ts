@@ -11,7 +11,7 @@ import { buildHueMeshes, buildHueWater } from './hue/build';
 import { buildHueDecor, buildRowHouses } from './hue/decor';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
-import { buildStallUmbrellas } from './daNangScenery';
+import { buildStallUmbrellas, buildCartHandles } from './daNangScenery';
 import { buildDnStairs } from './dnStairs';
 
 /** Độ phản chiếu thật của nước kênh Đà Nẵng (min / max theo góc nhìn, cap: độ sáng lớn nhất của ảnh phản chiếu). */
@@ -305,6 +305,7 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
     const mats = new Map<string, THREE.Material>();
     glb.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m) && !mats.has(m.name)) mats.set(m.name, m); });
     group.add(buildStallUmbrellas());   // ô trên các sạp trái cây còn cột trơ
+    group.add(buildCartHandles());      // tay cầm cho xe đẩy bán hàng
     group.add(buildDnStairs(mats.get('wood') ?? new THREE.MeshStandardMaterial({ color: 0xa0703f, roughness: 0.7 }), mats.get('sandstone') ?? null));
   }
   // Sài Gòn: đèn treo dưới mái chợ khu B (Cao / Cực cao)

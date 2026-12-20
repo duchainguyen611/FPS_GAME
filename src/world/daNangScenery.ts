@@ -437,3 +437,36 @@ function beach(k: Kit) {
     k.rod(x, y, z + 3, x, y + 3, z + 1.2, 0.08, 0xc8a070);
   }
 }
+
+/** Xe ba gác chở hàng (mesh có cột lái, nút CauRong_HangHoa, Auto_Street_21, Auto_Street_13): toạ độ thế giới. */
+export const DN_TRIKES: { x: number; z: number; yaw: number }[] = [
+  { x: -1.5, z: 1, yaw: Math.PI / 2 },   // CauRong_HangHoa
+  { x: 1.6, z: -40, yaw: 0 },            // Auto_Street_21
+  { x: 18.8, z: 56, yaw: Math.PI / 2 },  // Auto_Street_13
+];
+
+/** Ghi đông cho xe ba gác chở hàng (DN_TRIKES), người dùng 2026-12-20. Chỉ là hình, không va chạm. */
+export function buildCartHandles(): THREE.Mesh {
+  const geos: THREE.BufferGeometry[] = [];
+  const m = new THREE.Matrix4();
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number, rz = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z).applyMatrix4(m);
+    const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    geos.push(g);
+  };
+  // Xe ba gác chở hàng: cột lái thép đứng ở x −1,3 cục bộ, đỉnh y 1,8 → gắn ghi đông ngang chụp lên đỉnh cột
+  for (const c of DN_TRIKES) {
+    m.makeRotationY(c.yaw).setPosition(c.x, 4, c.z);
+    box(0.08, 0.08, 0.08, -1.3, 1.78, 0, 0x8a8f96);                  // khớp ở đỉnh cột (lấn vào cột)
+    box(0.04, 0.04, 0.8, -1.3, 1.8, 0, 0x8a8f96);                    // ghi đông
+    for (const sz of [-0.34, 0.34]) box(0.055, 0.055, 0.14, -1.3, 1.8, sz, 0x1c1c1c);   // tay nắm cao su
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(geos)!, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.name = 'dn-cart-handles';
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
