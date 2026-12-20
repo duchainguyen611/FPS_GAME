@@ -136,11 +136,11 @@ describe('đặt bom / gỡ bom', () => {
       run(m, RULES.endTime + RULES.freezeTime + 0.4);
     };
     next(false);
-    expect(m.lossStreak.blue).toBe(1);
+    expect(m.lossStreak.blue).toBe(2);   // thua vòng súng lục: nhảy thẳng lên bậc 2 ($1.900)
     next(false);
-    expect(m.lossStreak.blue).toBe(2);
+    expect(m.lossStreak.blue).toBe(3);
     next(true);
-    expect(m.lossStreak).toEqual({ blue: 1, orange: 1 });
+    expect(m.lossStreak).toEqual({ blue: 2, orange: 1 });
     for (let i = 0; i < 6; i++) next(false);
     expect(m.lossStreak.blue).toBe(5);
     next(true);

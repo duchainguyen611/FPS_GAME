@@ -255,6 +255,22 @@ export const ROTATE = {
   /** Mỗi lần bị lừa trong trận thì ngưỡng tăng thêm. */
   fakePenalty: 1,
   maxStrong: 7,
+  // ── Setup Cong Thu.md mục 3 (người dùng 2026-12-20) ──
+  /** Đánh thật: từ chừng này quả lựu nổ vào cùng một khu trong `nadeWindow` giây → tín hiệu mạnh. */
+  nadeBurst: 3,
+  nadeWindow: 5,
+  /** Đánh thật: nghe tiếng bước chân của từ chừng này địch khác nhau ở một khu → tín hiệu mạnh. */
+  stepCrowd: 3,
+  /** Đánh thật: thấy từ chừng này địch trong / sát khu → tín hiệu mạnh. */
+  seenCrowd: 3,
+  /** Điểm cộng cho mỗi dấu hiệu đánh thật ở trên (đủ vượt ngưỡng strong). */
+  crowdScore: 4,
+  /** Khi xoay, mỗi khu không bị đánh giữ lại chừng này người neo (neo không bao giờ rời khu). */
+  keepAnchor: 1,
+  /** Đã xoay chừng này giây mà không ai thấy địch vào khu, không đồng đội nào ngã ở đó → "Fake, về lại!". */
+  fakeWait: 12,
+  /** Địch cách tâm khu dưới chừng này (m) mới tính là "đã bước vào khu". */
+  enteredR: 20,
 };
 
 /**
@@ -348,16 +364,23 @@ export const SMOKE_SPRAY = {
 };
 
 /**
- * Tiền của đội (ai/tactics/buyPlan.ts) — bot không eco: đủ thì full buy, thiếu thì force.
+ * Tiền của đội (ai/tactics/buyPlan.ts) — theo Setup Cong Thu.md mục 7 (người dùng 2026-12-20): full / force / eco.
  * - minReady: cần ít nhất chừng này người đủ súng tốt + giáp (tự mua hoặc được đồng đội drop) thì mới full buy.
  * - forceMin, ecoSpend: chỉ còn dùng để phân loại tình huống (khoá ghi nhật ký), không còn quyết định eco.
  * - learnRounds: số vòng đã ghi (đã phai) để kinh nghiệm force / eco được tin hơn luật.
  */
 export const ECO = {
   minReady: 4,
+  /** Tiền trung bình tối thiểu để force có nghĩa (SMG / Deagle + giáp). */
   forceMin: 2300,
   ecoSpend: 300,
   learnRounds: 6,
+  /** Tiền một người tiêu khi force (SMG + giáp + 1 lựu) — dùng cho quy tắc "bẫy force". */
+  forceSpend: 2400,
+  /** Đội địch trung bình dưới mức này coi là đang yếu tiền (eco / force gãy) → mình force được. */
+  enemyBroke: 2000,
+  /** Bậc tiền thua tối đa (5 = $3.400): thua thêm không mất gì → force. */
+  maxLossStep: 5,
 };
 
 /**

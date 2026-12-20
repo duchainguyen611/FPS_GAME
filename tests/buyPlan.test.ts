@@ -6,27 +6,39 @@ import { Learner, resetLearning } from '../src/ai/learning';
 const team = (money: number, n = 5): BuyMember[] => Array.from({ length: n }, () => ({ money, hasGood: false, armorOk: false }));
 const FULL = 2700 + 1000;
 
-describe('bot tính tiền: không eco, thiếu tiền thì force', () => {
+describe('bot tính tiền theo Setup Cong Thu.md mục 7', () => {
+  const base = { fullCost: FULL, lossStreak: 0, lastChance: false };
   it('đủ tiền thì full buy', () => {
-    expect(buyPlan({ members: team(4500), fullCost: FULL, lossStreak: 0, lastChance: false }).mode).toBe('full');
+    expect(buyPlan({ ...base, members: team(4500) }).mode).toBe('full');
   });
 
-  it('thiếu tiền dù eco một vòng là đủ full → vẫn force, không giữ tiền', () => {
-    const p = buyPlan({ members: team(2000), fullCost: FULL, lossStreak: 2, lastChance: false });
-    expect(p.mode).toBe('force');
-    expect(p.contested).toBe(false);
+  it('vòng cuối hiệp / match point dù ít tiền vẫn force', () => {
+    expect(buyPlan({ ...base, members: team(2000), lossStreak: 2, lastChance: true }).mode).toBe('force');
   });
 
-  it('vòng cuối hiệp / địch match point → force', () => {
-    expect(buyPlan({ members: team(2000), fullCost: FULL, lossStreak: 2, lastChance: true }).mode).toBe('force');
+  it('vòng 2 thắng súng lục thì force (anti-eco), thua súng lục thì eco', () => {
+    expect(buyPlan({ ...base, members: team(2500), afterPistol: 'won' }).reason).toBe('antiEco');
+    expect(buyPlan({ ...base, members: team(2500), lossStreak: 2, afterPistol: 'lost' }).mode).toBe('eco');
   });
 
-  it('nghèo (800) → force bằng súng lục / giáp, không eco', () => {
-    expect(buyPlan({ members: team(800), fullCost: FULL, lossStreak: 0, lastChance: false }).mode).toBe('force');
+  it('bậc tiền thua đã tối đa thì force', () => {
+    expect(buyPlan({ ...base, members: team(2000), lossStreak: 4 }).reason).toBe('maxLoss');
   });
 
-  it('vừa thắng vòng, tiền khá nhưng chưa đủ full → force, không eco', () => {
-    expect(buyPlan({ members: team(2500), fullCost: FULL, lossStreak: 0, lastChance: false }).mode).toBe('force');
+  it('địch đang yếu tiền thì force', () => {
+    expect(buyPlan({ ...base, members: team(2500), enemyAvg: 1500 }).reason).toBe('enemyBroke');
+  });
+
+  it('bẫy force: force thua mà vòng sau không đủ full thì eco', () => {
+    expect(buyPlan({ ...base, members: team(2500) }).reason).toBe('forceTrap');
+  });
+
+  it('force thua vẫn đủ full vòng sau thì force', () => {
+    expect(buyPlan({ ...base, members: team(3600), lossStreak: 3 }).reason).toBe('forceOk');
+  });
+
+  it('quá nghèo thì eco cả đội', () => {
+    expect(buyPlan({ ...base, members: team(800) }).mode).toBe('eco');
   });
 
   it('người giàu drop súng bù cho đồng đội thiếu', () => {

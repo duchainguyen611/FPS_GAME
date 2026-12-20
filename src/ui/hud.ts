@@ -9,7 +9,7 @@ import { deathmatchStandings, RULES, type Match, type RoundEnd } from '../game/m
 import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData, type SiteId } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
-import { drawWheel, PING_COLOR } from './pingWheel';
+import { drawPingIcon, drawWheel } from './pingWheel';
 import { bigMapView, drawBombIcon, forwardXZ, placeLabels, rotXZ, showBombCarrier, siteLetterSpot } from './mapView';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -195,9 +195,7 @@ export class Hud {
     }
     for (const pg of pings) {
       const { x, y: z } = v.P(pg.pos.x, pg.pos.z), r = 11 + Math.sin(performance.now() / 120) * 2;
-      g.fillStyle = PING_COLOR[pg.kind] ?? PING_COLOR.spot;
-      g.strokeStyle = '#000'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); g.stroke();
+      drawPingIcon(g, x, z, r, pg.kind);
     }
     // Con trỏ ảo
     const { x: cx, y: cz } = v.P(cursor.x, cursor.z);
@@ -840,10 +838,10 @@ export class Hud {
       let rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
       const d = Math.hypot(rx, rz);
       if (d > R - 8) { rx *= (R - 8) / d; rz *= (R - 8) / d; }
-      const s = 6 + Math.sin(performance.now() / 120) * 1.5;
-      g.fillStyle = PING_COLOR[pg.kind] ?? PING_COLOR.spot;
-      g.strokeStyle = '#000'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(rx, rz - s); g.lineTo(rx + s, rz); g.lineTo(rx, rz + s); g.lineTo(rx - s, rz); g.closePath(); g.fill(); g.stroke();
+      const s = 7 + Math.sin(performance.now() / 120) * 1.5;
+      g.save(); g.translate(rx, rz); g.rotate(-viewYaw);   // biểu tượng đứng thẳng dù radar xoay
+      drawPingIcon(g, 0, 0, s, pg.kind);
+      g.restore();
     }
     // Bản thân: mũi tên; đang cầm bom thì thành khối bom C4 (xoay cùng radar)
     if (showBombCarrier(me, me)) drawBombIcon(g, 0, 0, 5, '#ff3b1f', viewYaw);

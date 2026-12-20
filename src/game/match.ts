@@ -1,5 +1,8 @@
 import type { Side, Team } from './character';
 
+/** Bậc tiền thua sau khi thua vòng súng lục (bậc 2 = $1.900). */
+export const ECON_PISTOL_LOSS_STEP = 2;
+
 export type Phase = 'freeze' | 'live' | 'end' | 'over';
 export type RoundReason = 'elimination' | 'time' | 'bomb' | 'defuse';
 
@@ -182,6 +185,8 @@ export class Match {
     // Như CS:GO: thắng chỉ hạ bậc tiền thua 1 nấc (không về 0); bậc cao nhất là 5 ($3400)
     this.lossStreak[winner] = Math.max(0, this.lossStreak[winner] - 1);
     this.lossStreak[loser] = Math.min(5, this.lossStreak[loser] + 1);
+    // Thua vòng súng lục: nhảy thẳng lên bậc 2 ($1.900) — Setup Cong Thu.md mục 7a (người dùng 2026-12-20)
+    if (this.pistolRound) this.lossStreak[loser] = Math.max(this.lossStreak[loser], ECON_PISTOL_LOSS_STEP);
     this.lastRound = { winner, reason, winnerSide: this.sideOf[winner], bombPlanted: this.bombPlanted };
     this.history.push(this.lastRound);
     this.phase = 'end';

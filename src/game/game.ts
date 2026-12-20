@@ -1011,7 +1011,7 @@ export class Game implements BotWorld {
       case 'chat': if (typeof cmd.tx === 'string' && cmd.tx.trim()) this.humanChat(c, cmd.tx, cmd.sc === 'all' ? 'all' : 'team'); break;
       case 'ping': this.playerPing(c); break;
       case 'mping': {
-        const kinds: MapPingKind[] = ['enemy', 'help', 'clear', 'plant', 'go'];
+        const kinds: MapPingKind[] = ['enemy', 'watch', 'help', 'mark', 'spot', 'go'];
         const kind = kinds.includes(cmd.pk) ? cmd.pk as MapPingKind : cmd.en ? 'enemy' : 'go';
         this.playerMapPing(c, Number(cmd.x) || 0, Number(cmd.z) || 0, kind);
         break;
@@ -2342,7 +2342,7 @@ ${this.gpuName()}`;
   private wheel: { x: number; z: number; dx: number; dy: number } | null = null;
 
   /**
-   * Chuột trên bản đồ lớn: nhấn trái mở vòng ping tại con trỏ, thả ra thì ping theo hướng kéo (không kéo: Địch);
+   * Chuột trên bản đồ lớn: nhấn trái mở vòng ping tại con trỏ, thả ra thì ping theo hướng kéo (không kéo: ping mặc định);
    * chuột phải: đi tới đây.
    */
   private mapPingInput(inp: InputSource, send: (x: number, z: number, kind: MapPingKind) => void) {
@@ -2351,7 +2351,7 @@ ${this.gpuName()}`;
     if (this.wheel && !inp.mouseLeft) {
       const w = this.wheel;
       this.wheel = null;
-      send(w.x, w.z, wheelPick(w.dx, w.dy) ?? 'enemy');
+      send(w.x, w.z, wheelPick(w.dx, w.dy) ?? 'spot');
     }
     if (inp.wasRightClicked() && !this.wheel) send(this.mapCursor.x, this.mapCursor.z, 'go');
   }
@@ -2490,11 +2490,12 @@ ${this.gpuName()}`;
 
   /**
    * Ping trên bản đồ lớn (giữ M). Đồng đội AI làm theo:
-   * - enemy (click / kéo lên): báo địch ở đó — phe Thủ ping gần khu bom thì cả đội về thủ khu đó; không thì 2 đồng đội gần nhất tới.
+   * - enemy (kéo lên, Cảnh báo / Nguy hiểm): báo địch / góc nguy hiểm — phe Thủ ping gần khu bom thì cả đội về thủ khu đó; không thì 2 đồng đội gần nhất tới.
+   * - watch (kéo phải, Đang canh): báo mình đang giữ khu đó — chỉ báo tin, bot đáp lại.
+   * - help (kéo xuống, Cần hỗ trợ): 2 đồng đội gần nhất tới tiếp ứng / thủ cùng, không đổi kế hoạch đội.
+   * - mark (kéo trái, Tấn công / Điểm hẹn): cả đội đẩy vào / tập trung ở đó (như go).
+   * - spot (click không kéo): dấu ghim thường + tiếng bíp, bot không đổi việc.
    * - go (chuột phải): đi / đánh tới đó — phe Công ping vào khu / đường vào khu thì cả đội đánh khu đó.
-   * - help (kéo phải): "Hỗ trợ tôi" — 2 đồng đội gần nhất tới, không đổi kế hoạch đội.
-   * - clear (kéo xuống): "Site clear" — chỉ báo tin, bot đáp lại.
-   * - plant (kéo trái): phe Công "Đặt bom" — cả đội đánh khu đó (như go); phe Thủ "Bom ở đây" — cả đội về khu đó (như enemy).
    */
   playerMapPing(p: Character, x: number, z: number, kind: MapPingKind) {
     const h = this.humanOf(p);
@@ -2504,43 +2505,48 @@ ${this.gpuName()}`;
     const brain = this.brains[p.team];
     const at = new THREE.Vector3(x, 1.2, z);
     const place = brain.placeName(x, z), vi = placeVi(place);
-    const attack = this.match.sideOf[p.team] === 'attack';
     let coming: Character[] = [];
     let en: string, viText: string | undefined, label: string, pk: PingKind, loud: boolean;
     switch (kind) {
       case 'enemy':
-      case 'go': {
+      case 'go':
+      case 'mark': {
         const enemy = kind === 'enemy';
         coming = brain.playerCall(this, p, at, enemy);
         // Đã chết: chỉ huy từ xa (không "đi cùng tôi")
+        if (kind === 'mark') {
+          en = p.alive ? `On my mark, ${place}! Push with me!` : `Push ${place} together!`;
+          viText = `Tập trung đánh ${vi}!`;
+          label = 'Điểm hẹn'; pk = 'mark'; loud = true;
+          break;
+        }
         en = p.alive ? (enemy ? `Enemy ${place}! Come with me!` : `Go ${place}, with me!`) : (enemy ? `Enemy ${place}! Go help!` : `Go ${place}!`);
-        label = enemy ? 'Địch' : vi; pk = enemy ? 'enemy' : 'spot'; loud = enemy;
+        label = enemy ? 'Cảnh báo' : vi; pk = enemy ? 'enemy' : 'spot'; loud = enemy;
         break;
       }
       case 'help':
         coming = brain.playerHelp(this, p, at);
-        en = `Need backup, ${place}!`; viText = `Cần hỗ trợ ở ${vi}!`;
-        label = 'Hỗ trợ tôi'; pk = 'help'; loud = false;
+        en = `Need support, ${place}!`; viText = `Cần hỗ trợ ở ${vi}!`;
+        label = 'Cần hỗ trợ'; pk = 'help'; loud = false;
         break;
-      case 'clear':
-        en = `${place} is clear!`; viText = `${vi} trống, không có địch!`;
-        label = `${vi} trống`; pk = 'clear'; loud = false;
+      case 'watch':
+        en = `I'm watching ${place}.`; viText = `Tôi đang canh ${vi}.`;
+        label = 'Đang canh'; pk = 'watch'; loud = false;
         break;
-      case 'plant':
-        coming = brain.playerCall(this, p, at, !attack);
-        en = attack ? `Plant the bomb at ${place}!` : `Bomb's at ${place}!`;
-        viText = attack ? `Đặt bom ở ${vi}!` : `Bom ở ${vi}! Về đây!`;
-        label = attack ? 'Đặt bom' : 'Bom ở đây'; pk = 'plant'; loud = true;
-        break;
+      case 'spot':
+        this.addPing(p, at, 'spot', vi);
+        this.pingBeep(p, false);
+        this.emit({ t: 'beep', c: p.id, en: false });
+        return;
     }
     this.addPing(p, at, pk, label);
     this.teamRadio(p, en, null, true, viText);
     this.pingBeep(p, loud);
     this.emit({ t: 'beep', c: p.id, en: loud });
     const mates = this.chars.filter((c) => c.team === p.team && !c.human && c.alive);
-    const m = coming.find((c) => !c.human) ?? (kind === 'clear' && Math.random() < 0.6 ? mates[Math.floor(Math.random() * mates.length)] : undefined);
+    const m = coming.find((c) => !c.human) ?? (kind === 'watch' && Math.random() < 0.6 ? mates[Math.floor(Math.random() * mates.length)] : undefined);
     if (!m) return;
-    const ren = kind === 'clear' ? 'Copy that!'
+    const ren = kind === 'watch' ? 'Copy that!'
       : coming.length >= 3 ? `Copy, all of us going ${place}!` : kind === 'go' ? `On my way to ${place}!` : `Copy, coming to ${place}!`;
     setTimeout(() => { if (m.alive && this.running) this.teamRadio(m, ren); }, 700);
   }
@@ -2593,6 +2599,27 @@ ${this.gpuName()}`;
       }
     }
     const brain = this.brains[p.team];
+    // Không có địch dưới tâm: tâm chỉ vào quả bom (rơi hoặc đã đặt) đang nhìn thấy → ping bom, bộ đàm "Bom ở đây!"
+    // (người dùng 2026-12-20)
+    if (!enemy && (this.bomb.state === 'dropped' || this.bomb.state === 'planted')) {
+      _w.set(this.bomb.pos.x, this.bomb.pos.y + 0.15, this.bomb.pos.z);
+      _v.copy(_w).sub(_eye);
+      const d = _v.length();
+      if (d < 80 && _v.dot(_dir) / d > Math.cos(Math.max(4 * DEG, Math.atan(0.6 / d))) && lineOfSight(this.boxes, _eye, _w) && !this.grenades.smokeBlocks(_eye, _w, this.time)) {
+        const at = _w.clone().setY(_w.y + 0.6);
+        const place = brain.placeName(at.x, at.z);
+        this.addPing(p, at, 'bomb', 'Bom ở đây');
+        this.teamRadio(p, `Bomb's here, ${place}!`, null, true, `Bom ở đây, ${placeVi(place)}!`);
+        this.pingBeep(p, true);
+        this.emit({ t: 'beep', c: p.id, en: true });
+        const mates = this.chars.filter((c) => c.team === p.team && !c.human && c.alive);
+        if (mates.length && Math.random() < 0.6) {
+          const m = mates[Math.floor(Math.random() * mates.length)];
+          setTimeout(() => { if (m.alive && this.running) this.teamRadio(m, 'Copy, bomb spotted!'); }, 900);
+        }
+        return;
+      }
+    }
     let at: THREE.Vector3;
     if (enemy) {
       at = enemy.pos.clone().setY(enemy.pos.y + 2.1);
@@ -3758,11 +3785,15 @@ ${this.gpuName()}`;
     const shadowMap = this.renderer.shadowMap;
     // Giữ nhịp tối đa khoảng 30 Hz trong trận, kể cả trên màn hình 144/240 Hz.
     // Vẫn chỉ vẽ tối đa cách một khung khi FPS thấp và xử lý ngay yêu cầu vẽ lại từ cài đặt.
-    const shadowDue = this.shadowFrame % 2 === 0 && renderTime + 0.001 >= this.nextShadowAt;
+    // Có nhân vật (không phải mình) đang di chuyển: bóng cũ của khung trước nằm lệch so với người → bóng của chính
+    // người đó phủ lên thân ở khung không vẽ lại, nhân vật sáng tối xen kẽ từng khung (nhấp nháy khi đi, người dùng 2026-12-20).
+    // Khi đó vẽ lại bóng mọi khung.
+    const moving = this.running && this.chars.some((c) => c.alive && c !== this.selfModel?.c && (c.vel.x * c.vel.x + c.vel.z * c.vel.z) > 0.01);
+    const shadowDue = moving || (this.shadowFrame % 2 === 0 && renderTime + 0.001 >= this.nextShadowAt);
     if (shadowMap.enabled && (shadowMap.needsUpdate || !this.running || shadowDue)) {
       shadowMap.needsUpdate = true;
-      this.nextShadowAt = this.running && shadowDue
-        ? Math.max(renderTime + 1 / 60, this.nextShadowAt + 1 / 30)
+      this.nextShadowAt = moving ? renderTime : this.running && shadowDue
+        ?Math.max(renderTime + 1 / 60, this.nextShadowAt + 1 / 30)
         : renderTime + 1 / 30;
       // Bóng nhiều tầng bám theo camera: chỉ dời các tầng ở khung vẽ lại bóng, để ảnh bóng và vị trí tầng khớp nhau
       this.shadows.update();

@@ -120,10 +120,10 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 .ping.enemy span { color: #ff6a5a; }
 .ping.help i { background: rgba(90,180,255,0.9); box-shadow: 0 0 10px rgba(90,180,255,0.95); }
 .ping.help span { color: #8cc8ff; }
-.ping.clear i { background: rgba(107,220,122,0.9); box-shadow: 0 0 10px rgba(107,220,122,0.95); }
-.ping.clear span { color: #8ee89a; }
-.ping.plant i { background: rgba(255,154,60,0.9); box-shadow: 0 0 10px rgba(255,154,60,0.95); }
-.ping.plant span { color: #ffb070; }
+.ping.watch i { background: rgba(197,140,255,0.9); box-shadow: 0 0 10px rgba(197,140,255,0.95); }
+.ping.watch span { color: #d8b4ff; }
+.ping.mark i { background: rgba(107,220,122,0.9); box-shadow: 0 0 10px rgba(107,220,122,0.95); }
+.ping.mark span { color: #8ee89a; }
 .ping.bomb i { background: rgba(255,43,43,0.95); box-shadow: 0 0 12px rgba(255,43,43,1); }
 .ping.bomb span { color: #ff7a6a; font-weight: 600; }
 .ping.edge span { display: none; }

@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 
-/** enemy: địch · spot: đánh dấu chỗ / đi tới · help: hỗ trợ tôi · clear: khu trống · plant: đặt bom / bom ở đây. */
-export type PingKind = 'enemy' | 'spot' | 'help' | 'clear' | 'plant' | 'bomb';
+/** enemy: cảnh báo / địch · spot: ping mặc định / đi tới · watch: đang canh · help: cần hỗ trợ · mark: tấn công / điểm hẹn · bomb: bom rơi. */
+export type PingKind = 'enemy' | 'spot' | 'watch' | 'help' | 'mark' | 'bomb';
+
+/**
+ * Ping địch / cảnh báo chỉ hiện trên radar và bản đồ lớn, không nổi trong màn hình game: dấu nổi che đúng chỗ địch
+ * đang đứng (người dùng 2026-12-20).
+ */
+export const MAP_ONLY_PINGS: ReadonlySet<PingKind> = new Set(['enemy']);
 
 export interface Ping {
   pos: THREE.Vector3;
@@ -31,6 +37,7 @@ export class Pings {
     const el = document.createElement('div');
     el.className = `ping ${kind}`;
     el.innerHTML = `<i></i><span>${label}</span><em></em>`;
+    if (MAP_ONLY_PINGS.has(kind)) el.style.display = 'none';
     this.root.appendChild(el);
     this.list.push({ pos: pos.clone(), kind, by, time: performance.now() / 1000, el });
   }

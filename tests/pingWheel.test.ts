@@ -11,25 +11,27 @@ describe('vòng ping bản đồ lớn', () => {
 
   it('4 hướng: lên Địch, phải Hỗ trợ tôi, xuống Site clear, trái Đặt bom', () => {
     expect(wheelPick(0, -far)).toBe('enemy');
-    expect(wheelPick(far, 0)).toBe('help');
-    expect(wheelPick(0, far)).toBe('clear');
-    expect(wheelPick(-far, 0)).toBe('plant');
+    expect(wheelPick(far, 0)).toBe('watch');
+    expect(wheelPick(0, far)).toBe('help');
+    expect(wheelPick(-far, 0)).toBe('mark');
   });
 
   it('kéo chéo thì theo trục lớn hơn', () => {
-    expect(wheelPick(far, -far + 5)).toBe('help');
-    expect(wheelPick(-far + 5, far)).toBe('clear');
+    expect(wheelPick(far, -far + 5)).toBe('watch');
+    expect(wheelPick(-far + 5, far)).toBe('help');
   });
 
   it('tay chỉ không đi quá maxDrag nhưng giữ hướng', () => {
     const w = { dx: 0, dy: 0 };
     wheelDrag(w, 500, 0);
     expect(Math.hypot(w.dx, w.dy)).toBeCloseTo(PING_WHEEL.maxDrag);
-    expect(wheelPick(w.dx, w.dy)).toBe('help');
+    expect(wheelPick(w.dx, w.dy)).toBe('watch');
   });
 
-  it('phe Thủ: hướng trái là "Bom ở đây"', () => {
-    expect(wheelLabel('plant', 'attack')).toBe('Đặt bom');
-    expect(wheelLabel('plant', 'defend')).toBe('Bom ở đây');
+  it('chữ 4 hướng: Cảnh báo, Đang canh, Cần hỗ trợ, Điểm hẹn', () => {
+    expect(wheelLabel('enemy')).toBe('Cảnh báo');
+    expect(wheelLabel('watch')).toBe('Đang canh');
+    expect(wheelLabel('help')).toBe('Cần hỗ trợ');
+    expect(wheelLabel('mark')).toBe('Điểm hẹn');
   });
 });

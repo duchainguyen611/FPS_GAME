@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { PersonalityDeck } from './personality';
 import { pick, rand, shuffle } from '../core/math';
 import type { Character, Side, Team } from '../game/character';
-import type { BuyId } from '../game/economy';
+import { lossBonus, type BuyId } from '../game/economy';
 import type { Match } from '../game/match';
 import { RULES } from '../game/match';
 import { WEAPONS, type GrenadeId } from '../game/weapons';
@@ -165,6 +165,11 @@ export class TeamBrain {
   private lastPlanCheck = 0;
   rotatedTo: SiteId | null = null;
   private rotatedAt = 0;
+  /** Chỗ giao trước khi xoay của những người đã xoay (để "Fake, về lại!" trả về đúng chỗ cũ). */
+  private beforeRotate = new Map<number, Assignment>();
+  /** Lựu địch nghe được theo khu (đếm "từ 3 quả lựu trở lên cùng lúc" — Setup Cong Thu.md mục 3). */
+  private nadeLog: { site: SiteId; time: number }[] = [];
+  private nadeSeen = new WeakSet<object>();
   private rushed = false;
   protected planted = false;
   /** Đã có người hô chạy khỏi bom trong vòng này. */
@@ -455,6 +460,8 @@ export class TeamBrain {
     this.openingKiller = null;
     this.followDecided = false;
     this.rotatedTo = null;
+    this.beforeRotate.clear();
+    this.nadeLog = [];
     this.rushed = false;
     this.planted = false;
     this.escapeCalled = false;
@@ -841,9 +848,19 @@ export class TeamBrain {
     const enemy: Team = this.team === 'blue' ? 'orange' : 'blue';
     // Tiền không mang sang vòng sau (cuối hiệp) hoặc thua vòng này là thua trận → dồn hết
     const lastChance = match.round === RULES.halfRounds || match.isMatchPoint(enemy);
+    // Vòng 2 của hiệp: đội thắng hay thua vòng súng lục (Setup Cong Thu.md 7c/7d)
+    const prev = match.history.at(-1);
+    const afterPistol = (match.round === 2 || match.round === RULES.halfRounds + 2) && prev ? (prev.winner === this.team ? 'won' : 'lost') : null;
+    // Đoán tiền địch: trang bị thấy được ở bảng Tab (súng chính đang giữ) + tiền thưởng theo bậc thua của họ
+    const foes = this.enemies;
+    const enemyAvg = foes.length ? foes.reduce((s, c) => s + (c.slots.primary ? 4000 : 0) + lossBonus(Math.max(1, match.lossStreak[enemy])), 0) / foes.length : undefined;
+    // Thua vòng trước mà bom vẫn được đặt → vòng đó mình là phe Công và đã đặt bom (có thêm tiền)
+    const plantedLastLoss = !!prev && prev.winner !== this.team && prev.bombPlanted;
     const plan = buyPlan({
       members: members.map((c) => ({ money: c.money, hasGood: hasGood(c), armorOk: c.armor >= 100 })),
-      fullCost, lossStreak: match.lossStreak[this.team], lastChance,
+      fullCost, lossStreak: match.lossStreak[this.team],
+      lastChance: lastChance || match.isMatchPoint(this.team) || match.lastRoundBeforeSwitch,
+      afterPistol, enemyAvg, plantedLastLoss,
     });
     // Ca lưỡng lự: kinh nghiệm force / eco đã học quyết
     let mode: 'full' | 'force' | 'eco' = plan.mode;
@@ -1112,18 +1129,35 @@ export class TeamBrain {
       else if (d < 42) near[s]++;
     }
     for (const s of this.sites) if (near[s] >= 2) score[s] += near[s];
+    // Thấy từ 3 địch trở lên trong / sát khu → đánh thật (Setup Cong Thu.md mục 3)
+    const seenAt: Record<SiteId, number> = { A: 0, B: 0, C: 0 };
+    for (const m of this.memory.values()) {
+      if (time - m.time > 4 || (m.source !== 'seen' && m.source !== 'team')) continue;
+      const { s, d } = siteOf(m.pos.x, m.pos.z);
+      if (d < 42) seenAt[s]++;
+    }
+    for (const s of this.sites) if (seenAt[s] >= ROTATE.seenCrowd) score[s] += ROTATE.crowdScore;
     // Âm thanh: chỉ tính những gì đội nghe được. Súng nổ liên tục (nhiều người bắn) mạnh hơn
     // một tiếng lựu đơn lẻ (dễ là đòn giả). Tiếng đặt bom là tín hiệu chắc chắn.
     const shooters: Record<SiteId, Set<number>> = { A: new Set(), B: new Set(), C: new Set() };
+    const walkers: Record<SiteId, Set<number>> = { A: new Set(), B: new Set(), C: new Set() };
     for (const snd of w.sounds) {
       if (snd.team === this.team || time - snd.time > 1.5) continue;
       const { s, d } = siteOf(snd.pos.x, snd.pos.z);
       if (d > 30 || !this.heard(alive, snd)) continue;
+      if (snd.kind === 'nade' && !this.nadeSeen.has(snd)) { this.nadeSeen.add(snd); this.nadeLog.push({ site: s, time: snd.time }); }
+      if (snd.kind === 'step' || snd.kind === 'land') walkers[s].add(snd.sourceId);
       if (snd.kind === 'shot') shooters[s].add(snd.sourceId);
       else if (snd.kind === 'nade') score[s] += 0.5;
       else if (snd.kind === 'plant') score[s] += 6;
     }
     for (const s of this.sites) score[s] += Math.min(3, shooters[s].size * 1.5);
+    // Tiếng bước chân 3–4 người, hoặc từ 3 quả lựu cùng lúc vào một khu → đánh thật
+    this.nadeLog = this.nadeLog.filter((n) => time - n.time <= ROTATE.nadeWindow);
+    for (const s of this.sites) {
+      if (walkers[s].size >= ROTATE.stepCrowd) score[s] += ROTATE.crowdScore;
+      if (this.nadeLog.filter((n) => n.site === s).length >= ROTATE.nadeBurst) score[s] += ROTATE.crowdScore;
+    }
     // Đồng đội vừa ngã trong khu
     for (const dd of this.recentDeaths) {
       if (time - dd.time > 6) continue;
@@ -1133,6 +1167,19 @@ export class TeamBrain {
     const site = this.sites.reduce((b, s) => (score[s] > score[b] ? s : b), this.sites[0]);
     if (score[site] === 0) return null;
     return { site, score: score[site] };
+  }
+
+  /**
+   * Địch đã thật sự bước vào khu `site` gần đây: thấy địch trong ROTATE.enteredR m quanh tâm khu (từ lúc xoay),
+   * đồng đội ngã ở khu, hoặc nghe tiếng đặt bom.
+   */
+  private enemyEntered(site: SiteId, time: number): boolean {
+    const c0 = this.map.siteCenters[site];
+    const since = time - this.rotatedAt;
+    for (const m of this.memory.values()) {
+      if (time - m.time <= since && Math.hypot(m.pos.x - c0.x, m.pos.z - c0.z) < ROTATE.enteredR) return true;
+    }
+    return this.recentDeaths.some((d) => time - d.time <= since + 2 && Math.hypot(d.x - c0.x, d.z - c0.z) < HELP_ROTATE.siteR);
   }
 
   /** Ngưỡng tín hiệu mạnh (kéo cả đội): tăng dần mỗi lần bị lừa trong trận. */
@@ -1452,13 +1499,36 @@ export class TeamBrain {
       // Người đang đấu súng thì đánh xong mới đi (bỏ chạy giữa trận đấu súng là chết).
       const to = this.rotatedTo;
       if (to) {
+        // Neo ở khu không bị đánh tuyệt đối không xoay (Setup Cong Thu.md mục 3): mỗi khu khác giữ ROTATE.keepAnchor
+        // người đang giữ khu đó (người đã xoay đi không tính); chỉ người dư và người giữ giữa chạy sang.
+        const anchors = new Set<Bot>();
+        for (const s of this.sites) {
+          if (s === to) continue;
+          alive.filter((b) => this.assignments.get(b.c.id)?.site === s && !this.beforeRotate.has(b.c.id))
+            .slice(0, ROTATE.keepAnchor).forEach((b) => anchors.add(b));
+        }
         for (const b of alive) {
           const a = this.assignments.get(b.c.id);
-          if (a?.site === to || a?.watchBomb || b.state === 'engage' || this.guarding(b, player)) continue;
+          if (a?.site === to || a?.watchBomb || b.state === 'engage' || this.guarding(b, player) || anchors.has(b)) continue;
           const h = this.pickHold(to)!;
+          if (a && !this.beforeRotate.has(b.c.id)) this.beforeRotate.set(b.c.id, a);
           this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: h.p, holdKey: h.key });
           b.onNewAssignment();
           if (a?.site && a.site !== 'mid') this.say(b.c, `Leaving ${a.site}, rotating ${to}!`);
+        }
+        // Đánh giả: đã xoay mà lâu không ai bước vào khu, không đồng đội nào ngã ở đó → IGL hô "Fake, về lại!"
+        if (time - this.rotatedAt > ROTATE.fakeWait && !this.enemyEntered(to, time)) {
+          const caller = alive[0];
+          if (caller) this.say(caller.c, `Fake! Fall back to your spots, watch for the lurker!`);
+          for (const b of alive) {
+            const prev = this.beforeRotate.get(b.c.id);
+            if (!prev || b.state === 'engage') continue;
+            this.assignments.set(b.c.id, prev);
+            b.onNewAssignment();
+          }
+          this.beforeRotate.clear();
+          this.fakedRotations++;
+          this.rotatedTo = null;
         }
       }
     }
