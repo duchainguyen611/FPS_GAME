@@ -1,4 +1,5 @@
 import type { AABB } from '../collision';
+import displays from './shopDisplays.json';
 import type { ShopFront } from '../mapData';
 import { NOT_FLOOR, OPEN, SOLIDS, type Open } from './layout';
 
@@ -53,6 +54,13 @@ export const DAI_NOI_SHOPS: ShopFront[] = DAI_NOI_ROW.houses.flatMap(([x0, x1]) 
 
 /** Số loại cửa hàng trong ảnh biển hiệu / ảnh hàng hóa (42 quán, mỗi quán 3 kiểu bày hàng). */
 export const SHOP_KINDS = 42;
+
+// Gian cố định vẫn qua kiểm tra mặt bằng như cửa hàng chọn tự động.
+const LOCAL_SHOPS = [
+  { x: -53.5, z: -61.5, shop: 1 }, // Bún bò Huế, Phố cổ
+  { x: -21.5, z: -63, shop: 27 },  // Chè Hẻm, Bến sông
+  { x: -66, z: 10.5, shop: 5 },    // Đặc sản Huế, Chợ Mái
+];
 
 export function hash(a: number, b: number) {
   const s = Math.sin(a * 91.7 + b * 247.3) * 43758.5453;
@@ -136,6 +144,26 @@ export function awningBoxes(s: ShopFront): AABB[] {
   return [box(0, A.depth, A.y, A.y + A.thick), box(A.depth - A.valanceThick, A.depth, A.valance, A.y)];
 }
 
+// Trục cục bộ của mẫu: x dọc mặt tiền, z hướng ra phố.
+export const DISPLAY_DEPTH_SCALE = 0.72;
+export const DISPLAY_WALL_GAP = 0.08;
+export const displayWidthScale = (s: ShopFront) => (s.w - 0.35) / 3.6;
+export const displayKind = (s: ShopFront) => displays.kinds[s.shop];
+
+export function displayBoxes(s: ShopFront): AABB[] {
+  const sections: Record<string, number[][]> = displays.sections;
+  return sections[displayKind(s)].map(([left, bottom, back, right, top, front]) => {
+    const point = (k: number, d: number) => [
+      s.x + s.nz * k * displayWidthScale(s) + s.nx * d,
+      s.z - s.nx * k * displayWidthScale(s) + s.nz * d,
+    ];
+    const [x0, z0] = point(left, DISPLAY_WALL_GAP + back * DISPLAY_DEPTH_SCALE);
+    const [x1, z1] = point(right, DISPLAY_WALL_GAP + front * DISPLAY_DEPTH_SCALE);
+    return { minX: Math.min(x0,x1), maxX: Math.max(x0,x1), minZ: Math.min(z0,z1),
+      maxZ: Math.max(z0,z1), minY: s.y + bottom, maxY: s.y + top, kind: 'stall' };
+  });
+}
+
 /** Chọn gian làm cửa hàng (ở phố buôn bán): biển quán, kiểu bày hàng, mái hiên (nếu phố đủ rộng). */
 export function planShops(houses: AABB[], boxes: AABB[]): ShopFront[] {
   const shops: ShopFront[] = [], placed: AABB[] = [];
@@ -143,17 +171,20 @@ export function planShops(houses: AABB[], boxes: AABB[]): ShopFront[] {
   const overlaps = (a: AABB) => placed.some((p) => a.minX < p.maxX && a.maxX > p.minX && a.minZ < p.maxZ && a.maxZ > p.minZ && a.minY < p.maxY && a.maxY > p.minY);
   for (const b of facadeBays(houses, boxes)) {
     if (!SHOP_STREETS.has(b.open.name) || b.w < SHOP.minBay) continue;
+    // Gian ngay chân Bậc đá trông ra chiếu nghỉ dành cho người qua lại.
+    if (b.x === 11 && b.z === 34.5 && b.nz === 1) continue;
     const seed = hash(b.x * 1.3 + 7, b.z * 2.9);
-    if (seed > SHOP.chance) continue;
+    const local = LOCAL_SHOPS.find((s) => s.x === b.x && s.z === b.z);
+    if (!local && seed > SHOP.chance) continue;
     const w = Math.min(SHOP.maxW, b.w - SHOP.sideGap * 2), hw = w / 2 - 0.2, f = b.floor;
     // Mặt tiền cửa hàng trống từ nền tới biển quán
     if (![-hw, 0, hw].every((k) => [f + 0.3, f + 1.5, f + SHOP.sign.y + 0.3].every((y) => clear(b, FRONT.probe, y, k)))) continue;
     if (f + SHOP.sign.y + 0.5 > b.house.maxY - SHOP.sign.topGap) continue;
-    const shop = Math.floor(hash(seed, 11) * SHOP_KINDS);
+    const shop = local?.shop ?? Math.floor(hash(seed, 11) * SHOP_KINDS);
     const s: ShopFront = { x: b.x, z: b.z, nx: b.nx, nz: b.nz, y: f, w, shop, goods: Math.floor(hash(seed, 13) * 3), awning: null };
     // Mái hiên: chỉ khi trước mặt trống đủ xa ở độ cao mái (không chạm vật khác, phố không quá hẹp)
     const A = SHOP.awning;
-    if (hash(seed, 17) < A.chance
+    if (!local && hash(seed, 17) < A.chance
       && [-hw, 0, hw].every((k) => [0.3, A.depth - 0.05, SHOP.awningClear].every((d) => clear(b, d, f + A.y + A.thick / 2, k) && clear(b, d, f + A.valance + 0.05, k)))) {
       s.awning = Math.floor(hash(seed, 19) * 4);
       const ab = awningBoxes(s);

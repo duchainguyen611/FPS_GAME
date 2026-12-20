@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AABB } from '../collision';
 import { LAKE, lakeWaterMaterial } from '../lakeWater';
 import { holePatchBoxes, setMapBounds, siteRec, stairBoxes, type MapData, type SiteId, type P, type Rect, type Zone } from '../mapData';
-import { awningBoxes, DAI_NOI_HOUSES, DAI_NOI_SHOPS, planShops } from './frontage';
+import { awningBoxes, displayBoxes, DAI_NOI_HOUSES, DAI_NOI_SHOPS, planShops } from './frontage';
 import { BUY, CALLOUTS, HUE_MAP, MID, MID_HOLDS, NOT_FLOOR, OPEN, RELICS, SITES, SOLIDS, SPAWNS, TEMPLE_AT, WALLS, WATER, type Mat, type Solid } from './layout';
 import { buildStallGoods, goodsBoxes } from './goods';
 import { monumentBoxes } from './monuments';
@@ -107,9 +107,9 @@ export function buildHueMapData(): MapData {
   for (const b of mon) if (b.ramp || (b.maxY <= 2.01 && b.kind === 'wall' && b.minY < 0.05 && b.maxX - b.minX > 2 && b.maxZ - b.minZ > 2)) floors.push(b);
   // Cửa hàng mặt phố: mái hiên là vật cản thật (chặn đạn, lựu, đụng đầu khi nhảy) — chỉ thêm vào boxes
   const shops = planShops(houses, boxes);
-  for (const sh of shops) boxes.push(...awningBoxes(sh));
+  for (const sh of shops) boxes.push(...awningBoxes(sh), ...displayBoxes(sh));
   // Dãy nhà phố Đại Nội: thân nhà + mái hiên cửa hàng
-  boxes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })), ...DAI_NOI_SHOPS.flatMap(awningBoxes));
+  boxes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })), ...DAI_NOI_SHOPS.flatMap(awningBoxes), ...DAI_NOI_SHOPS.flatMap(displayBoxes));
   shapes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })));
   boxes.push(...holePatchBoxes('hue'));
   const E = origin + size;

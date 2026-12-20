@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AABB } from '../collision';
 import type { MapData, ShopFront } from '../mapData';
 import { paintAtlas } from '../hue';
-import { SHOP, SHOP_STREETS } from './frontage';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DISPLAY_DEPTH_SCALE, DISPLAY_WALL_GAP, displayKind, displayWidthScale, SHOP, SHOP_STREETS } from './frontage';
 import { hueHouses } from './build';
 import { NOT_FLOOR, OPEN, SOLIDS, type Open } from './layout';
 
@@ -536,11 +537,6 @@ const streetUV = (i: number) => atlasUV(6 + i * 256, 1670, 244, 52);
 /** Ô trắng tự vẽ thêm vào chỗ trống của ảnh (để tô màu đặc). */
 const WHITE = { x: 1900, y: 1996, w: 120, h: 40 };
 const whiteUV = atlasUV(WHITE.x, WHITE.y, WHITE.w, WHITE.h, SIGN_PX, 8);
-/** Ảnh hàng hóa: 9 cột × 14 hàng, mỗi quán 3 kiểu bày (cùng hàng). */
-const GOODS = { cw: 1752 / 9, ch: 104, aspect: (1752 / 9) / 104 };
-const goodsUV = (shop: number, v: number) =>
-  atlasUV(((shop % 3) * 3 + v) * GOODS.cw, Math.floor(shop / 3) * GOODS.ch, GOODS.cw, GOODS.ch, SIGN_PX, 2);
-
 /** Màu cửa hàng: khung gỗ, lòng quán, quầy; mái hiên sọc (2 màu) theo kiểu. */
 const SHOP_COLORS = {
   frame: 0x3a2a1e, inside: 0x6a5238, counter: 0x7a5634,
@@ -568,28 +564,85 @@ function loadAtlas(file: string, meshes: THREE.Object3D[], paint?: (g: CanvasRen
   return tex;
 }
 
+let displayModels: ReturnType<GLTFLoader['loadAsync']> | undefined;
+const FOOD_COUNTERS = new Set(['pho', 'snail', 'banhmi', 'coffee', 'cakes', 'beer', 'hotpot',
+  'rolls', 'jars', 'tea', 'sugarcane', 'che', 'grill', 'fry']);
+
+async function addShopDisplays(group: THREE.Group, shops: ShopFront[]) {
+  displayModels ??= new GLTFLoader().loadAsync(new URL('../assets/map/hue_shop_displays_v1.glb', location.href).href)
+    .catch((error) => { displayModels = undefined; throw error; });
+  const { scene } = await displayModels;
+  const transform = new THREE.Object3D();
+  for (const model of scene.children) {
+    if (!(model instanceof THREE.Mesh)) continue;
+    const sites = shops.filter((s) => displayKind(s) === model.name);
+    if (!sites.length) continue;
+    const batch = new THREE.InstancedMesh(model.geometry, model.material, sites.length);
+    sites.forEach((s, index) => {
+      transform.position.set(s.x + s.nx * DISPLAY_WALL_GAP, s.y, s.z + s.nz * DISPLAY_WALL_GAP);
+      transform.rotation.y = Math.atan2(s.nx, s.nz);
+      transform.scale.set(displayWidthScale(s), 1, DISPLAY_DEPTH_SCALE);
+      transform.updateMatrix();
+      batch.setMatrixAt(index, transform.matrix.multiply(model.matrix));
+    });
+    batch.name = 'wares-' + model.name;
+    batch.castShadow = batch.receiveShadow = true;
+    group.add(batch);
+  }
+}
+
 /**
  * Cửa hàng ở tầng trệt các gian `shops` (planShops chọn): khung gỗ, lòng quán, tủ hàng, quầy, biển quán và mái hiên sọc.
- * Mái hiên vẽ đúng bằng hộp va chạm awningBoxes (mặt mái + diềm trước); mọi thứ khác là tấm phẳng sát tường.
+ * Mái hiên vẽ đúng bằng hộp va chạm awningBoxes (mặt mái + diềm trước); khung và quầy nổi sát tường.
  */
 export function buildShops(shops: ShopFront[], small: SmallSign[] = [], _boxes: AABB[] = []): THREE.Group {
   const group = new THREE.Group();
   group.name = 'hue-shops';
-  const sq = new Quads(), gq = new Quads();
+  const sq = new Quads();
   const A = SHOP.awning;
   for (const s of shops) {
     const f = s.y, rx = s.nz, rz = -s.nx;   // r: hướng phải khi đứng nhìn vào tường (giống Quads.wall)
     const P = (d: number, k: number, y: number) => [s.x + s.nx * d + rx * k, y, s.z + s.nz * d + rz * k];
-    const wall = (d: number, y0: number, h: number, w: number, uv: UV, col?: number, q = sq) => {
+    const wall = (d: number, y0: number, h: number, w: number, uv: UV, col?: number) => {
       const [x, , z] = P(d, 0, 0);
-      q.wall(x, z, y0, h, w, s.nx, s.nz, uv, col);
+      sq.wall(x, z, y0, h, w, s.nx, s.nz, uv, col);
     };
     // Khung, lòng quán, quầy, tủ hàng
     wall(0.02, f, SHOP.sign.y - 0.1, s.w, whiteUV, SHOP_COLORS.frame);
     wall(0.025, f + 0.12, SHOP.sign.y - 0.4, s.w - 0.24, whiteUV, SHOP_COLORS.inside);
-    const gw = Math.min(s.w - 0.4, SHOP.display.h * GOODS.aspect);
-    wall(0.03, f + SHOP.display.y, gw / GOODS.aspect, gw, goodsUV(s.shop, s.goods), 0xffffff, gq);
-    wall(0.035, f + 0.12, SHOP.display.y - 0.12, s.w - 0.24, whiteUV, SHOP_COLORS.counter);
+    // Khung và mặt kệ dùng chung lưới với biển quán.
+    const trim = (k: number, y: number, width: number, height: number, depth: number, color: number) => {
+      const [cx, , cz] = P(depth, k, 0);
+      sq.wall(cx, cz, f + y, height, width, s.nx, s.nz, whiteUV, color);
+      const [mx, , mz] = P(depth / 2, k, 0);
+      sq.flat(mx, f + y + height, mz, s.nx ? depth : width, s.nz ? depth : width, true, whiteUV, color);
+      for (const side of [-1, 1]) {
+        const [x, , z] = P(depth / 2, k + side * width / 2, 0);
+        sq.wall(x, z, f + y, height, depth, rx * side, rz * side, whiteUV, color);
+      }
+    };
+    const inner = s.w - 0.24;
+    if (FOOD_COUNTERS.has(displayKind(s))) {
+      // Chân tường ốp gạch men phía sau tủ thức ăn.
+      wall(0.031, f + 0.04, 1.57, inner, whiteUV, 0xccc4a9);
+      for (let row = 1; row < 5; row++) {
+        wall(0.034, f + row * 0.32, 0.012, inner, whiteUV, 0x998e77);
+      }
+      for (let k = -inner / 2 + 0.46; k < inner / 2; k += 0.46) {
+        const [x, , z] = P(0.035, k, 0);
+        sq.wall(x, z, f + 0.04, 1.57, 0.012, s.nx, s.nz, whiteUV, 0x998e77);
+      }
+    }
+    for (const side of [-1, 1]) trim(side * (s.w / 2 - 0.06), 0, 0.12, A.y, 0.12, SHOP_COLORS.frame);
+    trim(0, A.y - 0.16, inner, 0.16, 0.12, 0x756c5a);
+    // Cửa cuốn kéo lưng chừng ở một số gian, để lộ hàng bên dưới.
+    if (s.goods === 2) {
+      const top = A.y - 0.16;
+      wall(0.075, f + top - 0.48, 0.48, inner, whiteUV, 0x988f7e);
+      for (let slat = 1; slat <= 6; slat++) {
+        wall(0.08, f + top - slat * 0.08, 0.018, inner, whiteUV, 0x675e50);
+      }
+    }
     // Biển quán (ảnh 4 : 1) trên mái hiên
     const sh = Math.min(s.w / 4, SHOP.sign.maxH);
     wall(0.04, f + SHOP.sign.y, sh, sh * 4, shopSignUV(s.shop));
@@ -634,9 +687,6 @@ export function buildShops(shops: ShopFront[], small: SmallSign[] = [], _boxes: 
       g.fillStyle = '#ffffff'; g.fillRect(WHITE.x, WHITE.y, WHITE.w, WHITE.h);
     });
   }
-  if (!gq.empty) {
-    const m = mk(gq, 'hue-goods');
-    (m.material as THREE.MeshLambertMaterial).map = loadAtlas('hue_menu.png', [m]);
-  }
+  if (shops.length) void addShopDisplays(group, shops).catch((error) => console.error('Đồ bày cửa hàng Huế', error));
   return group;
 }

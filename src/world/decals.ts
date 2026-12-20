@@ -397,7 +397,11 @@ export function placeQuads(map: MapData, ground: Ground | null, walls: Walls | n
         // Thử vài chỗ trong đoạn tường này (tường có gờ, khung cửa, chân tường dày: nhiều chỗ không phẳng)
         for (let tryN = 0; tryN < 6; tryN++) {
           const q = tryPlaceOnWall(map, b, fx, fz, (k + r()) / steps, kind, r, walls, sf.base);
-          if (q) { out.push(q); break; }
+          if (q) {
+            // Bỏ sọc ố đen, giữ chuỗi ngẫu nhiên và vị trí các hình dán khác.
+            if (q.id !== D.Streak) out.push(q);
+            break;
+          }
         }
       }
     }
