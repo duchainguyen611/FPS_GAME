@@ -7,8 +7,8 @@ import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type GunId, type Slo
 export type Team = 'blue' | 'orange';
 export type Side = 'attack' | 'defend';
 
-/** Tên đội theo phe đang chơi: phe Tấn công luôn là kẻ trộm, phe Phòng thủ luôn là cảnh sát. */
-export const SIDE_NAME: Record<Side, string> = { attack: 'Kẻ trộm', defend: 'Cảnh sát' };
+/** Tên đội theo phe đang chơi: phe Tấn công luôn là khủng bố, phe Phòng thủ luôn là cảnh sát. */
+export const SIDE_NAME: Record<Side, string> = { attack: 'Khủng bố', defend: 'Cảnh sát' };
 
 /** Món mua trong vòng: còn trong thời gian mua thì bán lại / đổi được, hoàn tiền cho người trả. */
 /** prev: giáp / mũ trước khi mua giáp (chỉ máy chủ phòng giữ) — bán lại thì trả về đúng như cũ. */
@@ -31,6 +31,29 @@ const AIR_ACCEL = 12;
 const AIR_WISH_CAP = 0.8;
 
 export interface HitBox { group: HitGroup; box: AABB }
+
+/** Một vùng trúng đạn: đáy/nóc (m, tính từ chân) khi đứng và khi ngồi hẳn, nửa bề ngang (m). */
+export interface HitZone { group: HitGroup; stand: [number, number]; crouch: [number, number]; hw: number }
+
+/**
+ * Hộp trúng đạn theo vùng, dùng chung cho mọi nhân vật. Nóc hộp đầu khi đứng 1,86 m (2026-12-20, theo yêu cầu
+ * người dùng): bao cả mũ cảnh sát (đỉnh mũ đo trong trận Tử chiến 1,82–1,86 m; khủng bố đã thu đầu 1,80–1,83 m).
+ * Số "crouch" đặt theo tư thế CrouchIdle đo trên 9 mô hình GLB (2026-12-19, scripts/head-hitbox-shots.mjs):
+ * xương Neck ≈1,16 m, đỉnh đầu (không mũ) ≈1,47 m, xương Chest ≈0,93 m, Hips ≈0,64 m.
+ * Đầu khi ngồi chỉ hạ ≈0,30 m nên không nhân tỉ lệ height()/STAND_H nữa; giữa hai tư thế nội suy theo crouchAmt.
+ */
+export const HIT_ZONES: readonly HitZone[] = [
+  { group: 'head', stand: [1.5, 1.86], crouch: [1.18, 1.48], hw: 0.14 },
+  { group: 'chest', stand: [1.08, 1.5], crouch: [0.74, 1.18], hw: 0.23 },
+  { group: 'stomach', stand: [0.82, 1.08], crouch: [0.49, 0.74], hw: 0.21 },
+  { group: 'legs', stand: [0, 0.82], crouch: [0, 0.49], hw: 0.2 },
+];
+
+/** Độ cao (m, từ chân) của tâm hộp đầu ở mức ngồi `crouchAmt` (0 = đứng, 1 = ngồi hẳn). */
+export function headCenterY(crouchAmt: number): number {
+  const h = HIT_ZONES[0];
+  return (lerp(h.stand[0], h.crouch[0], crouchAmt) + lerp(h.stand[1], h.crouch[1], crouchAmt)) / 2;
+}
 
 /** Hành động giữ phím: đặt bom / gỡ bom. */
 export interface Action { kind: 'plant' | 'defuse'; start: number; end: number }
@@ -374,17 +397,11 @@ export class Character {
 
   /** Các hộp trúng đạn theo vùng (đầu, ngực, bụng, chân). */
   hitboxes(): HitBox[] {
-    const s = this.height() / STAND_H;
+    const k = this.crouchAmt;
     const { x, y, z } = this.pos;
-    const box = (group: HitGroup, y0: number, y1: number, hw: number): HitBox => ({
+    return HIT_ZONES.map(({ group, stand, crouch, hw }) => ({
       group,
-      box: { minX: x - hw, maxX: x + hw, minZ: z - hw, maxZ: z + hw, minY: y + y0 * s, maxY: y + y1 * s, kind: 'crate' },
-    });
-    return [
-      box('head', 1.5, 1.78, 0.14),
-      box('chest', 1.08, 1.5, 0.23),
-      box('stomach', 0.82, 1.08, 0.21),
-      box('legs', 0, 0.82, 0.2),
-    ];
+      box: { minX: x - hw, maxX: x + hw, minZ: z - hw, maxZ: z + hw, minY: y + lerp(stand[0], crouch[0], k), maxY: y + lerp(stand[1], crouch[1], k), kind: 'crate' },
+    }));
   }
 }

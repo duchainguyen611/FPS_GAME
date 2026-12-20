@@ -23,7 +23,11 @@ export const RULES = {
 export const BOMB_BLAST = { damage: 500, sigma: 13 };
 /** Tử chiến: khẩu chính bot tự chọn lần đầu (người chơi tự mua, mới vào chỉ có súng lục). */
 export const DM_BOT_GUNS = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'mp9', 'ump45', 'p90', 'awp', 'xm1014'] as const;
-export const DEATHMATCH = { playerCount: 16, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
+/**
+ * Tử chiến: 15 người = 10 cảnh sát (5 cũ + 5 đặc nhiệm) + 5 khủng bố, mỗi người một bộ đồ khác nhau.
+ * `perOutfit` là số người theo bộ đồ phe (phe nào mặc cảnh sát tùy bên Thủ/Công của trận).
+ */
+export const DEATHMATCH = { playerCount: 15, perOutfit: { police: 10, thief: 5 }, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
 
 export function areOpponents(a: { id: number; team: Team }, b: { id: number; team: Team }, deathmatch = false) {
   return a.id !== b.id && (deathmatch || a.team !== b.team);

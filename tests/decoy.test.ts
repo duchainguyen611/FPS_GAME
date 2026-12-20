@@ -26,7 +26,7 @@ function runDecoy(owner: Character, secs: number) {
 }
 
 function thief(primary: WeaponId | null) {
-  const c = new Character('Trộm', 'orange', false);
+  const c = new Character('Khủng bố', 'orange', false);
   c.side = 'attack';
   c.slots = { knife: newWeapon('dao'), secondary: newWeapon('glock18') };
   if (primary) c.slots.primary = newWeapon(primary);

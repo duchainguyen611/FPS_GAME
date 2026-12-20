@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { areOpponents, deathmatchStandings, DEATHMATCH, Match } from '../src/game/match';
+
+describe('deathmatch roster size', () => {
+  it('has 15 players split 10 police and 5 thief', () => {
+    expect(DEATHMATCH.playerCount).toBe(15);
+    expect(DEATHMATCH.perOutfit.police + DEATHMATCH.perOutfit.thief).toBe(DEATHMATCH.playerCount);
+    expect(DEATHMATCH.perOutfit).toEqual({ police: 10, thief: 5 });
+  });
+});
 import { Character } from '../src/game/character';
 import { Game } from '../src/game/game';
 import { WEAPONS } from '../src/game/weapons';
@@ -11,7 +19,7 @@ import { prepareMap } from '../src/world/mapAuto';
 describe('tử chiến', () => {
   it('chơi đủ 10 phút và kết thúc mà không chọn đội thắng', () => {
     const match = new Match('attack', false, true);
-    const alive = { blue: 0, orange: DEATHMATCH.playerCount / 2 };
+    const alive = { blue: 0, orange: DEATHMATCH.perOutfit.thief };
     // Đếm ngược 3 giây trước: đứng yên nhưng mua được
     expect(match.phase).toBe('freeze');
     expect(match.canBuy).toBe(true);

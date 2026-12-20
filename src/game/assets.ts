@@ -3,6 +3,7 @@ import { GUN_PAINT, GUN_PATTERN, paintGun, patternGun } from './gunPaint';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Side } from './character';
 import { MAPS, type MapId } from '../world/mapData';
 import { suppressorOf, WEAPONS, type WeaponId } from './weapons';
@@ -19,7 +20,7 @@ export function disposeSkeletons(root: THREE.Object3D) {
 
 /**
  * Mô hình .glb của bộ "Điểm Nóng – Phố Chợ" (public/assets/):
- * - characters/: 5 cảnh sát (phe Phòng thủ), 5 ăn trộm (phe Tấn công), tp_animations.glb (hoạt ảnh dùng chung)
+ * - characters/: 5 cảnh sát (phe Phòng thủ), 5 khủng bố (phe Tấn công), tp_animations.glb (hoạt ảnh dùng chung)
  * - weapons/: súng góc nhìn thứ ba (gốc = tay phải cầm, nòng +Z)
  * - fp/<police|thief>/: tay + súng góc nhìn thứ nhất kèm hoạt ảnh của từng vũ khí (camera ở gốc, nhìn −Z)
  * - map/: map_hue.glb, map_ha_noi.glb, map_sai_gon.glb (chỉ tải bản đồ sắp chơi, loadMapModel)
@@ -27,7 +28,7 @@ export function disposeSkeletons(root: THREE.Object3D) {
  * mô hình dựng bằng code như cũ.
  */
 
-/** Trang phục theo phe: Phòng thủ là cảnh sát, Tấn công là ăn trộm (đổi phe giữa trận thì đổi theo). */
+/** Trang phục theo phe: Phòng thủ là cảnh sát, Tấn công là khủng bố (đổi phe giữa trận thì đổi theo). */
 export type Outfit = 'police' | 'thief';
 export const outfitOf = (side: Side): Outfit => (side === 'defend' ? 'police' : 'thief');
 
@@ -37,10 +38,70 @@ const NADE_FILE: Partial<Record<WeaponId, string>> = { luuNo: 'luu_no', luuKhoi:
 const DERIVED: Record<string, { from: string; make: (root: THREE.Object3D) => void }> = { luu_moi: { from: 'luu_chop', make: (r) => decoyLook(r) } };
 export const weaponFile = (id: WeaponId) => NADE_FILE[id] ?? id;
 
+/**
+ * Súng có bản nâng cấp `<tên>_v2.glb` dựng lại hình khối (tools/weapon-rebuild; màu vẫn là COLOR_0 do gunPaint tô).
+ * TP_V2: chỉ có bản người thứ ba thu gọn dung lượng (tools/weapon-rebuild/compact.mjs), bản góc nhìn thứ nhất giữ gốc.
+ * Đang thử nghiệm: tắt hết bằng localStorage 'diem-nong-gun-v2' = 'off' để về bản gốc.
+ */
+const GUN_V2 = new Set<string>(['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'sg553', 'aug',
+  'glock18', 'usp_s', 'p250', 'cz75', 'p2000', 'five_seven', 'dual_berettas', 'deagle', 'r8', 'tec9',
+  'ump45', 'mp7', 'bizon', 'p90', 'mp9', 'mac10', 'mp5sd',
+  'ssg08', 'awp', 'g3sg1', 'scar20',
+  'nova', 'xm1014', 'sawedoff', 'mag7', 'm249', 'negev',
+  'dao', 'luu_no', 'luu_chop', 'luu_khoi', 'luu_chay']);
+const TP_V2 = new Set<string>([]);
+const GUN_V3 = new Set(['ak47', 'awp', 'g3sg1', 'galil', 'negev', 'sg553', 'ssg08',
+  'glock18', 'usp_s', 'p250', 'cz75', 'p2000', 'five_seven', 'dual_berettas', 'deagle', 'r8', 'tec9']);
+const useV2 = (f: string, tp = false) => {
+  if (f === 'bom') {   // bom dựng lại hình khối (tools/prop-rebuild); tắt: localStorage 'diem-nong-bomb-v2' = 'off'
+    try { return globalThis.localStorage?.getItem('diem-nong-bomb-v2') !== 'off'; } catch { return true; }
+  }
+  if (!GUN_V2.has(f) && !(tp && TP_V2.has(f))) return false;
+  try { return globalThis.localStorage?.getItem('diem-nong-gun-v2') !== 'off'; } catch { return true; }
+};
+/** Đường dẫn file mô hình (bỏ đuôi .glb) theo cờ bản nâng cấp. */
+const glbName = (f: string, tp = false) => (useV2(f, tp) ? `${f}_${GUN_V3.has(f) ? 'v3' : 'v2'}` : f);
+
+
+/**
+ * Nhân vật cũ đã bo tròn đầu vai (tools/character-rebuild/round_shoulders.mjs → <tên>_v2.glb, giữ nguyên file gốc).
+ * Tên nhân vật trong game vẫn là tên gốc, chỉ đổi file nạp. Tắt: localStorage 'diem-nong-vai-tron' = 'off'.
+ */
+const ROUND_SHOULDERS = new Set([
+  'thief_khan_ran', 'thief_ao_chong_nang', 'thief_xam_tro', 'thief_so_mi_hoa', 'thief_hoodie',
+  'police_canh_sat_khu_vuc', 'police_co_dong', 'police_dac_nhiem', 'police_hinh_su', 'police_tuan_tra',
+]);
+const roundShoulderFile = (f: string) => {
+  let on = true;
+  try { on = globalThis.localStorage?.getItem('diem-nong-vai-tron') !== 'off'; } catch { /* không có localStorage */ }
+  return on && ROUND_SHOULDERS.has(f) ? `${f}_v2` : f;
+};
 const CHARACTERS: Record<Outfit, string[]> = {
   police: ['police_canh_sat_khu_vuc', 'police_co_dong', 'police_dac_nhiem', 'police_hinh_su', 'police_tuan_tra'],
   thief: ['thief_khan_ran', 'thief_ao_chong_nang', 'thief_xam_tro', 'thief_so_mi_hoa', 'thief_hoodie'],
 };
+
+/**
+ * Cảnh sát đặc nhiệm low-poly (tools/character-rebuild/police_dn.py). Chế độ thường: thay 5 cảnh sát cũ.
+ * Tử chiến: dùng cả cảnh sát cũ + đặc nhiệm. Tắt (quay về cảnh sát cũ): localStorage 'diem-nong-char-v2' = 'off'.
+ */
+// v15 = v13 + phù hiệu đủ 4 mặt bắp tay, gắn lại 100% UpperArm (Codex gắn Chest), tự sáng nhẹ (tools/character-rebuild/add_badge_faces.mjs). Bản v12–v14 đã xóa (2026-12-20), dựng lại bằng tools/character-rebuild nếu cần.
+const SWAT = ['police_dn_1_v15', 'police_dn_2_v15', 'police_dn_3_v15', 'police_dn_4_v15', 'police_dn_5_v15'];
+const swat: (GLTF | undefined)[] = [];
+let deathmatchPool = false;
+/** Chọn bộ nhân vật theo chế độ: true = Tử chiến. Gọi khi bắt đầu trận. */
+export function setDeathmatchCharacters(on: boolean) { deathmatchPool = on; }
+const swatOn = () => { try { return globalThis.localStorage?.getItem('diem-nong-char-v2') !== 'off'; } catch { return true; } };
+/** Tay góc nhìn thứ nhất của phe cảnh sát luôn là tay đặc nhiệm (cả ở Tử chiến khi mặc bộ cảnh sát cũ). */
+export const swatArmsFor = (outfit: Outfit) => outfit === 'police' && swatOn() && swat.some(Boolean);
+/** Danh sách (tên file, GLTF) của một phe theo chế độ hiện tại. */
+function pool(outfit: Outfit): { files: string[]; gltfs: (GLTF | undefined)[] } {
+  const old = { files: CHARACTERS[outfit], gltfs: chars[outfit] };
+  if (outfit !== 'police' || !swatOn() || !swat.some(Boolean)) return old;
+  if (deathmatchPool) return { files: [...CHARACTERS.police, ...SWAT], gltfs: [...chars.police, ...swat] };
+  return { files: SWAT, gltfs: swat };
+}
+
 
 const weapons = new Map<string, GLTF>();               // theo tên file
 const fp: Record<Outfit, Map<string, GLTF>> = { police: new Map(), thief: new Map() };
@@ -61,7 +122,8 @@ export function loadMapModel(id: MapId, onProgress?: (frac: number) => void): Pr
   if (!p) {
     const file = MAPS.find((m) => m.id === id)!.file;
     if (!file) return Promise.resolve();   // bản đồ dựng bằng code
-    p = new GLTFLoader().loadAsync(new URL('../assets/', location.href).href + 'map/' + file,
+    // Map nén meshopt (map_da_nang_v2.glb, scripts/optimize-danang.mjs): cần bộ giải nén của three
+    p = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('../assets/', location.href).href + 'map/' + file,
       (e) => { if (e.total) onProgress?.(e.loaded / e.total); })
       .then((g) => { prep(g.scene); maps.set(id, g); })
       .catch((e) => { console.warn('Không tải được bản đồ', file, e); mapLoads.delete(id); });
@@ -112,8 +174,8 @@ function prep(root: THREE.Object3D, cast = true) {
 }
 
 /**
- * Đồng phục cảnh sát màu xanh nước biển cho dễ phân biệt với kẻ trộm (đồ gốc ô liu / kaki / xám, gần
- * màu đồ trộm). Đổi màu theo đỉnh của áo, quần, mũ, giáp nhựa sang xanh, giữ độ sáng tối để còn thấy
+ * Đồng phục cảnh sát màu xanh nước biển cho dễ phân biệt với khủng bố (đồ gốc ô liu / kaki / xám, gần
+ * màu đồ khủng bố). Đổi màu theo đỉnh của áo, quần, mũ, giáp nhựa sang xanh, giữ độ sáng tối để còn thấy
  * chi tiết; giữ nguyên viền đỏ, phù hiệu, áo phản quang vàng, vạch trắng. Hoa văn (rằn ri) phủ thêm sắc xanh.
  */
 const POLICE_BLUE = { h: 212 / 360, s: 0.62 };
@@ -289,12 +351,76 @@ export function showSuppressor(root: THREE.Object3D, id: WeaponId, off = false) 
   });
 }
 
+/** Tên file bộ đồ mà nhân vật `variant` mặc (cùng cách chọn với characterModel, không dựng mô hình). */
+export function characterFileOf(outfit: Outfit, variant: number): string | null {
+  const { files, gltfs } = pool(outfit);
+  const idx = gltfs.map((g, k) => (g ? k : -1)).filter((k) => k >= 0);
+  if (!idx.length) return null;
+  return files[idx[((variant % idx.length) + idx.length) % idx.length]];
+}
+
+/** Bộ đồ đặc nhiệm (tay góc nhìn thứ nhất đổi sang rằn ri + găng đen). */
+/**
+ * Mảnh dán mỏng của đặc nhiệm (logo ngực, cấp hiệu cổ, kính, khiên vai) nằm cách tấm giáp/mũ (vật liệu "gear", lớp 3) chỉ 1–2 mm.
+ * Lớp polygonOffset của "decal" (2) thấp hơn "gear" (3) nên từ ~5 m trở ra giáp đè lên và mảnh dán biến mất. Nâng các mảnh
+ * này lên lớp 5 (cao hơn mọi lớp của thân) để luôn vẽ trên giáp ở mọi khoảng cách.
+ */
+const SWAT_THIN = new Set(['decal', 'glass', 'sleeve_badge']);
+function liftSwatDecals(root: THREE.Object3D) {
+  try { if (globalThis.localStorage?.getItem('diem-nong-decal-lift') === 'off') return; } catch { /* không có localStorage */ }   // để chụp so sánh trước/sau
+  const done = new Set<THREE.Material>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mt of ([] as THREE.Material[]).concat(m.material)) if (SWAT_THIN.has(mt.name) && !done.has(mt)) { done.add(mt); layerMaterial(mt, 5); }
+  });
+}
+export const isSwatFile = (f: string | null) => !!f && SWAT.includes(f);
+
+let swatSleeve: THREE.MeshStandardMaterial | null = null;
+const SWAT_GLOVE = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0 });
+/**
+ * Tay góc nhìn thứ nhất của đặc nhiệm: phần áo (vật liệu "cloth" của mesh fp_arms_*) dùng rằn ri lấy từ
+ * mẫu đặc nhiệm (SWAT), phần găng ("gear") đen nhám. Mesh tay không có UV → sinh UV chiếu theo pháp tuyến (khối hộp).
+ * Không sửa file fp gốc: chỉ đổi trên bản sao lúc dựng viewmodel.
+ */
+export function applySwatArms(root: THREE.Object3D) {
+  if (!swatSleeve) {
+    let map: THREE.Texture | null = null;
+    swat.find(Boolean)?.scene.traverse((o) => {
+      const mt = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (mt && !Array.isArray(mt) && mt.name === 'camo' && mt.map) map = mt.map;
+    });
+    if (!map) return;
+    swatSleeve = new THREE.MeshStandardMaterial({ map, color: new THREE.Color(0.72, 0.78, 0.88), roughness: 0.9, metalness: 0 });   // ánh sáng tay FP gắt hơn → hạ sáng cho hợp thân người thứ ba
+  }
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.name.startsWith('fp_arms')) return;
+    const g = m.geometry.clone();
+    const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
+    const uv = new Float32Array(pos.count * 2), K = 6;   // 1 ô rằn ri ≈ 17 cm
+    for (let i = 0; i < pos.count; i++) {
+      const ax = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
+      const a = ax[0] >= ax[1] && ax[0] >= ax[2] ? 0 : ax[1] >= ax[2] ? 1 : 2;
+      const p = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+      const [u, v] = a === 0 ? [p[1], p[2]] : a === 1 ? [p[0], p[2]] : [p[0], p[1]];
+      uv[i * 2] = u * K; uv[i * 2 + 1] = v * K;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    m.geometry = g;
+    const swap = (mt: THREE.Material) => (mt.name === 'cloth' ? swatSleeve! : mt.name === 'gear' ? SWAT_GLOVE : mt);
+    m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
+  });
+}
+
 /** Bản sao nhân vật (khung xương riêng) + hoạt ảnh góc nhìn thứ ba dùng chung. `variant` chọn 1 trong 5 bộ đồ. */
 export function characterModel(outfit: Outfit, variant: number): { scene: THREE.Object3D; animations: THREE.AnimationClip[]; file: string } | null {
-  const list = chars[outfit].filter((g): g is GLTF => !!g);
+  const { files, gltfs } = pool(outfit);
+  const list = gltfs.filter((g): g is GLTF => !!g);
   if (!list.length || !tpAnims) return null;
   const g = list[((variant % list.length) + list.length) % list.length];
-  return { scene: cloneSkinned(g.scene), animations: tpAnims, file: CHARACTERS[outfit][chars[outfit].indexOf(g)] };
+  return { scene: cloneSkinned(g.scene), animations: tpAnims, file: files[gltfs.indexOf(g)] };
 }
 
 /** Tay + vũ khí góc nhìn thứ nhất (không gian camera: camera ở gốc, nhìn −Z) và extras của file (hit_time, release_time…). */
@@ -325,10 +451,10 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     }
   };
   for (const f of files) {
-    jobs.push([`weapons/${f}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => { weapons.set(n, d); paint(d.scene, n); }); paint(g.scene, f); }]);
+    jobs.push([`weapons/${glbName(f, true)}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => { weapons.set(n, d); paint(d.scene, n); }); paint(g.scene, f); }]);
     if (f === 'bom') continue;   // bom không có bản góc nhìn thứ nhất (dựng bằng code)
     for (const o of ['police', 'thief'] as Outfit[]) {
-      jobs.push([`fp/${o}/${f}.glb`, (g) => {
+      jobs.push([`fp/${o}/${glbName(f)}.glb`, (g) => {
         prep(g.scene, false);
         if (o === 'police') policeBlue(g.scene);
         // Mesh có khung xương: hộp bao lúc đứng yên không theo hoạt ảnh → tắt cắt theo khung nhìn
@@ -341,8 +467,11 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     }
   }
   for (const o of ['police', 'thief'] as Outfit[]) {
-    CHARACTERS[o].forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); if (o === 'police') policeBlue(g.scene); chars[o][i] = g; }]));
+    // 5 cảnh sát cũ (giờ chỉ còn ở Tử chiến) giữ màu gốc của GLB, không tô policeBlue (người dùng 2026-12-20)
+    CHARACTERS[o].forEach((f, i) => jobs.push([`characters/${roundShoulderFile(f)}.glb`, (g) => { prep(g.scene); chars[o][i] = g; }]));
   }
+  // Đặc nhiệm: màu nằm sẵn trong texture rằn ri → không tô policeBlue
+  SWAT.forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); liftSwatDecals(g.scene); swat[i] = g; }]));
   jobs.push(['characters/tp_animations.glb', (g) => { tpAnims = g.animations; }]);
   let done = 0;
   const total = jobs.length + 1;

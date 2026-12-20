@@ -90,7 +90,10 @@ export function paintGun(root: THREE.Object3D, paint: GunPaint | undefined, done
       sum += _hsl.l; n++;
     }
     if (!n) return;
-    const mean = sum / n;
+    // Bản dựng lại (_v2) mang trung bình sáng của bản gốc (extras.paintMean, ghi bằng tools/weapon-rebuild/matchpaint.mjs):
+    // mặt nào lấy màu mẫu từ gốc sẽ được tô đúng như gốc dù tỉ lệ số đỉnh đã khác.
+    const ref = m.geometry.userData.paintMean as number | undefined;
+    const mean = typeof ref === 'number' ? ref : sum / n;
     for (let i = 0; i < col.count; i++) {
       _c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).getHSL(_hsl, THREE.SRGBColorSpace);
       if (keepColored && _hsl.s > KEEP_SAT) continue;

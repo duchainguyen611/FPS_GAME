@@ -48,6 +48,8 @@ try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+    // --ls=khoá=giá trị[,khoá=giá trị]: ghi thêm localStorage trước khi tải (vd cờ bản v2 của map để so trước / sau)
+    await page.addInitScript((kv) => { for (const [k, v] of kv) localStorage.setItem(k, v); }, (process.argv.find((a) => a.startsWith('--ls='))?.slice(5) ?? '').split(',').filter(Boolean).map((p) => p.split('=')));
     await page.addInitScript(([m, q]) => {
       localStorage.setItem('diem-nong-settings', JSON.stringify({ side: 'attack', quality: q, map: m, difficulty: 'normal', voice: 'off', music: 'off', ambient: 'off', volume: 0 }));
     }, [map, q]);

@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three';
 import type { ShotSound } from '../game/weapons';
+import { impactLayers, reloadLayers, weaponShot, type Layer, type ReloadOpts } from './gunSynth';
 
 /** Khoảng cách tối thiểu (giây) giữa hai tiếng bị trúng đòn. */
 const HURT_GAP = 0.3;
@@ -19,6 +20,12 @@ export class Audio3D {
   private longPanners: PannerNode[] = [];
   private longIdx = 0;
   volume = 0.7;
+  /**
+   * Bộ định vị riêng cho tiếng nạp đạn (dài tới vài giây): dùng chung vòng tiếng súng thì bị lấy mất giữa chừng,
+   * dùng chung bộ của lựu thì nhiều người nạp cùng lúc chiếm mất bộ của tiếng nổ (lỗi 2026-12-14) → tách riêng.
+   */
+  private reloadPanners: PannerNode[] = [];
+  private reloadIdx = 0;
 
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -37,6 +44,14 @@ export class Audio3D {
       p.rolloffFactor = 1.1;
       p.connect(this.master);
       (i < 6 ? this.longPanners : this.panners).push(p);
+    }
+    for (let i = 0; i < 6; i++) {
+      const p = this.ctx.createPanner();
+      p.panningModel = 'HRTF';
+      p.distanceModel = 'inverse';
+      p.rolloffFactor = 1.1;
+      p.connect(this.master);
+      this.reloadPanners.push(p);
     }
   }
 
@@ -67,9 +82,10 @@ export class Audio3D {
    * Bộ định vị 3D dùng lại theo vòng: tạo PannerNode HRTF mới cho mỗi tiếng súng
    * rất tốn (có lúc > 20 ms) và làm game giật, nên tạo sẵn một lần.
    */
-  private out(pos: Vector3 | null, refDist: number, long = false): AudioNode {
+  private out(pos: Vector3 | null, refDist: number, long: boolean | 'reload' = false): AudioNode {
     if (!pos) return this.master;
-    const p = long ? this.longPanners[this.longIdx++ % this.longPanners.length] : this.panners[this.pannerIdx++ % this.panners.length];
+    const p = long === 'reload' ? this.reloadPanners[this.reloadIdx++ % this.reloadPanners.length]
+      : long ? this.longPanners[this.longIdx++ % this.longPanners.length] : this.panners[this.pannerIdx++ % this.panners.length];
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     p.refDistance = refDist;
@@ -210,12 +226,17 @@ export class Audio3D {
     o.stop(t + dur + 0.02);
   }
 
-  /** pos = null → âm thanh của chính người chơi (không định vị). */
-  shot(kind: ShotSound, pos: Vector3 | null) {
+  /**
+   * pos = null → âm thanh của chính người chơi (không định vị).
+   * gunId: mã súng → tiếng riêng của khẩu đó (WEAPON_SHOTS); không có (AK-47, M4A1-S…) thì tiếng cũ theo kiểu.
+   */
+  shot(kind: ShotSound, pos: Vector3 | null, gunId?: string) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
     const dest = this.out(pos, kind === 'knife' || kind === 'silenced' ? 2 : 6);
+    const own = weaponShot(gunId, kind === 'silenced');
+    if (own) { this.playLayers(dest, t, own); return; }
     switch (kind) {
       case 'knife': {
         const air = ctx.createBufferSource();
@@ -257,6 +278,13 @@ export class Audio3D {
     this.noiseBurst(dest, t, len, base, 0.8, kind === 'smg' ? 0.85 : 1.0);
     this.noiseBurst(dest, t, 0.06, 4000, 0.7, 0.5, 'highpass');
     this.tone(dest, t, 0.12, kind === 'rifle' || kind === 'rifle2' || kind === 'heavy' ? 140 : 190, 45, kind === 'heavy' ? 1.1 : 0.9);
+  }
+
+  private playLayers(dest: AudioNode, t: number, layers: Layer[]) {
+    for (const l of layers) {
+      if (l.type === 'noise') this.noiseBurst(dest, t + l.at, l.dur, l.freq, l.q, l.gain, l.filter);
+      else this.tone(dest, t + l.at, l.dur, l.f0, l.f1, l.gain, l.wave);
+    }
   }
 
   explosion(pos: Vector3 | null, big: boolean) {
@@ -447,12 +475,12 @@ export class Audio3D {
   }
 
   private clips = new Map<string, Promise<AudioBuffer | null>>();
-  /** Phát file giọng xướng (public/assets/audio/announcer/<name>.wav). Trả về false nếu chưa có / lỗi (để dùng giọng máy). */
+  /** Phát file giọng xướng (public/assets/audio/announcer_v2/<name>.wav, đọc dứt khoát không kéo dài, tools/announcer/make_announcer.py). Trả về false nếu chưa có / lỗi (để dùng giọng máy). */
   async playAnnouncer(name: string, gain = 1.1): Promise<boolean> {
     if (!this.ctx) return false;
     let p = this.clips.get(name);
     if (!p) {
-      const url = new URL(`../assets/audio/announcer/${name}.wav`, location.href).href;
+      const url = new URL(`../assets/audio/announcer_v2/${name}.wav`, location.href).href;
       p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => this.ctx!.decodeAudioData(b)).catch(() => null);
       this.clips.set(name, p);
     }
@@ -558,9 +586,10 @@ export class Audio3D {
     this.noiseBurst(d, t + 0.02, 0.05, 2400 + Math.random() * 600, 2.5, 0.25 * loud);
   }
 
-  impact(pos: Vector3) {
+  /** Đạn trúng bề mặt; material = BoxKind / 'floor' của game (tùy chọn, không có thì tiếng mặc định như cũ). */
+  impact(pos: Vector3, material?: string) {
     if (!this.ctx) return;
-    this.noiseBurst(this.out(pos, 1.5), this.ctx.currentTime, 0.05, 2200, 2, 0.25);
+    this.playLayers(this.out(pos, 1.5), this.ctx.currentTime, impactLayers(material, Math.random));
   }
 
   /** Tiếng trúng (người bắn nghe). helmet: trúng đầu có mũ sắt mà chưa chết — tiếng kim loại "keng". */
@@ -590,12 +619,12 @@ export class Audio3D {
   }
   private lastHurt = -1;
 
-  reload(pos: Vector3 | null) {
+  /** opts: kiểu nạp + thời gian nạp (xem reloadOptsFor); không truyền thì như súng trường ~1,1 s. */
+  reload(pos: Vector3 | null, opts?: ReloadOpts) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const d = this.out(pos, 2);
-    this.noiseBurst(d, t + 0.1, 0.04, 3000, 4, 0.3);
-    this.noiseBurst(d, t + 0.5, 0.05, 2000, 4, 0.35);
+    // Rút băng → lắp băng → kéo khóa nòng, giãn theo thời gian nạp; shotgun nạp từng viên
+    this.playLayers(this.out(pos, 2, 'reload'), t, reloadLayers(Math.random, opts));
   }
 
   beep(freq: number, dur = 0.12, gain = 0.25) {

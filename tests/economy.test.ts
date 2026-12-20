@@ -40,7 +40,7 @@ describe('mua đồ', () => {
   // Kiểm tra thứ tự món theo từng nhóm của hai phe.
   const shop = (side: 'attack' | 'defend', groups: BuyGroup[]) =>
     BUY_ITEMS.filter((i) => groups.includes(i.group) && (i.side === 'both' || i.side === side)).map((i) => i.id);
-  it('kẻ trộm thấy đúng súng lục, hạng trung, súng trường, lựu theo bảng', () => {
+  it('khủng bố thấy đúng súng lục, hạng trung, súng trường, lựu theo bảng', () => {
     expect(shop('attack', ['pistol'])).toEqual(['glock18', 'dual_berettas', 'p250', 'tec9', 'deagle']);
     expect(shop('attack', ['smg', 'heavy'])).toEqual(['sawedoff', 'xm1014', 'mp5sd', 'p90', 'mac10']);
     expect(shop('attack', ['rifle', 'sniper'])).toEqual(['galil', 'ak47', 'ssg08', 'sg553', 'awp']);

@@ -25,11 +25,29 @@ export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang';
  */
 export const MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'hue', name: 'Huế', file: 'map_hue.glb' },
-  { id: 'ha_noi', name: 'Hà Nội', file: 'map_ha_noi.glb' },
-  { id: 'sai_gon', name: 'Sài Gòn', file: 'map_sai_gon.glb' },
+  { id: 'ha_noi', name: 'Hà Nội', file: tiledFile('map_ha_noi') },
+  { id: 'sai_gon', name: 'Sài Gòn', file: tiledFile('map_sai_gon') },
   // Đà Nẵng: mô hình không kèm hộp va chạm — scripts/import-mesh-map.mjs dựng va chạm từ hình, dời gốc (bản map_da_nang.glb)
-  { id: 'da_nang', name: 'Đà Nẵng', file: 'map_da_nang.glb' },
+  { id: 'da_nang', name: 'Đà Nẵng', file: daNangFile() },
 ];
+
+/**
+ * Đà Nẵng bản nhẹ (scripts/optimize-danang.mjs): cùng hình học, bỏ vật liệu thừa, pháp tuyến / màu đỉnh lượng tử hoá.
+ * Tắt bằng localStorage 'diem-nong-danang-v2' = 'off' (tải lại trang) để về map_da_nang.glb gốc.
+ */
+function daNangFile(): string {
+  try { if (globalThis.localStorage?.getItem('diem-nong-danang-v2') === 'off') return 'map_da_nang.glb'; } catch { /* không có localStorage */ }
+  return 'map_da_nang_v2.glb';
+}
+/**
+ * Hà Nội / Sài Gòn bản tách ô (scripts/split-map-tiles.mjs): cùng hình học, phần hình chia ô theo mặt bằng để loại phần
+ * ngoài tầm nhìn. Đang thử: mặc định TẮT (đo trên RTX 3060 lợi trong sai số, map-holes Hà Nội lệch 9/1617 hộp bù);
+ * bật bằng localStorage 'diem-nong-map-v2' = 'on' (tải lại trang).
+ */
+function tiledFile(base: string): string {
+  try { if (globalThis.localStorage?.getItem('diem-nong-map-v2') === 'on') return base + '_v2.glb'; } catch { /* không có localStorage */ }
+  return base + '.glb';
+}
 export const isMapId = (v: unknown): v is MapId => MAPS.some((m) => m.id === v);
 
 /**

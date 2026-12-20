@@ -177,7 +177,6 @@ const menu = $('menu'), pause = $('pause'), end = $('end');
 const practiceSetup = $('practice-setup');
 const practiceMap = $('practice-map') as HTMLSelectElement;
 const practiceSide = $('practice-side') as HTMLSelectElement;
-const practiceCount = $('practice-count') as HTMLSelectElement;
 const practiceDistance = $('practice-distance') as HTMLSelectElement;
 const practiceStart = $('practice-start') as HTMLButtonElement;
 const practiceBack = $('practice-back') as HTMLButtonElement;
@@ -242,7 +241,7 @@ practiceStart.addEventListener('click', () => {
   const map = practiceMap.value;
   const choice = practiceSide.value;
   const side = choice === 'attack' || choice === 'defend' || choice === 'random' ? choice : settings.side;
-  if (isMapId(map)) void startLocal({ map, targets: Number(practiceCount.value), side });
+  if (isMapId(map)) void startLocal({ map, targets: 0, side });
 });
 practiceBack.addEventListener('click', () => {
   practiceSetup.classList.add('hidden');
@@ -254,6 +253,7 @@ function practiceStatus(message = '') {
 }
 practiceDistance.addEventListener('change', () => { game.practiceTargetDistance = Number(practiceDistance.value); });
 $('practice-add').addEventListener('click', () => practiceStatus(game.addPracticeTarget(game.practiceTargetDistance)));
+$('practice-add-ally').addEventListener('click', () => practiceStatus(game.addPracticeTarget(game.practiceTargetDistance, true)));
 $('practice-switch-side').addEventListener('click', () => {
   const side = game.switchPracticeSide();
   if (!side) return;

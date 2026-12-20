@@ -42,7 +42,9 @@ for (const channel of [undefined, 'msedge', 'chrome']) {
 if (!browser) throw new Error('Không mở được trình duyệt (cài: npx playwright install chromium)');
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
-  await page.addInitScript(([m, qq]) => {
+  // --ls=khoá=giá trị[,khoá=giá trị]: ghi thêm localStorage trước khi tải (vd cờ bản v2 của map để so trước / sau)
+    await page.addInitScript((kv) => { for (const [k, v] of kv) localStorage.setItem(k, v); }, (process.argv.find((a) => a.startsWith('--ls='))?.slice(5) ?? '').split(',').filter(Boolean).map((p) => p.split('=')));
+    await page.addInitScript(([m, qq]) => {
     const k = 'diem-nong-settings';
     localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), map: m, quality: qq, showFps: 'off' }));
   }, [map, q]);

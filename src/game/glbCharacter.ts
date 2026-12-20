@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { characterModel, disposeSkeletons, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
+import { characterFileOf, characterModel, disposeSkeletons, isSwatFile, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
+
+/** Vật liệu mảnh mỏng không dựng vỏ viền đỏ (xem dress()). */
+const OUTLINE_SKIP = new Set(['decal', 'sleeve_badge', 'glass']);
+
+/**
+ * Tỉ lệ đầu của 10 mẫu cũ so với gốc: giữ gần bề ngang, hạ chiều cao để đầu thấp và bè như cảnh sát đặc nhiệm
+ * (thử và duyệt qua ảnh production/qa/evidence/lineup15/thu1/so_sanh_can.png).
+ */
+export const OLD_HEAD_SCALE = { width: 0.95, height: 0.82 };
 import type { Character } from './character';
 import { WEAPONS, type WeaponId } from './weapons';
 
@@ -206,7 +215,7 @@ function addOutlineNormals(g: THREE.BufferGeometry) {
 }
 
 /**
- * Nhân vật .glb: cảnh sát (Phòng thủ) hoặc ăn trộm (Tấn công), mỗi người một trong 5 bộ đồ của phe.
+ * Nhân vật .glb: cảnh sát (Phòng thủ) hoặc khủng bố (Tấn công), mỗi người một trong 5 bộ đồ của phe.
  * Hoạt ảnh lấy từ tp_animations.glb theo kiểu cầm của vũ khí (đứng / đi / chạy / ngồi / nhảy / bắn /
  * nạp đạn / chém / ném / chết / đặt bom). Súng gắn vào xương WeaponSocket (súng đôi: thêm WeaponSocket_L).
  * Đổi phe giữa trận → tự đổi sang bộ đồ của phe mới.
@@ -293,6 +302,9 @@ export class GlbCharacterModel {
     const skinned: THREE.SkinnedMesh[] = [];
     m.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
     for (const sm of skinned) {
+      // Mảnh mỏng dán sát mặt (logo ngực, khiên vai, cấp hiệu, kính): vỏ viền phồng ra sẽ tô đỏ che kín
+      // khi bị ngắm → bỏ qua; viền quanh thân vẫn còn nhờ vỏ của áo, giáp, mũ.
+      if ((Array.isArray(sm.material) ? sm.material : [sm.material]).some((mt) => OUTLINE_SKIP.has(mt.name))) continue;
       addOutlineNormals(sm.geometry);
       const hull = new THREE.SkinnedMesh(sm.geometry, outlineMaterial());
       hull.bind(sm.skeleton, sm.bindMatrix);
@@ -314,6 +326,9 @@ export class GlbCharacterModel {
     this.chest = m.scene.getObjectByName('Chest') ?? null;
     this.armR = m.scene.getObjectByName('LowerArm_R') ?? null;
     this.handR = m.scene.getObjectByName('Hand_R') ?? null;
+    // Mẫu cũ (5 cảnh sát cũ + 5 khủng bố) đầu to hơn cảnh sát đặc nhiệm → thu nhỏ xương Head cho đồng bộ.
+    // Clip trong tp_animations không có kênh scale nên tỉ lệ này giữ nguyên khi chạy hoạt ảnh.
+    if (!isSwatFile(characterFileOf(outfit, this.variant))) m.scene.getObjectByName('Head')?.scale.set(OLD_HEAD_SCALE.width, OLD_HEAD_SCALE.height, OLD_HEAD_SCALE.width);
     this.tool = null;
     this.guns.clear();
     this.shownGun = null;

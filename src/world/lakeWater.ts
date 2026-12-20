@@ -22,6 +22,8 @@ export const LAKE = {
     scale: { ultra: 0.6, high: 0.5, weak: 0.35 },
     /** Chỉ vẽ phản chiếu khi camera cách mặt nước không quá ngần này (m). */
     maxDist: 70,
+    /** Vẽ lại ảnh phản chiếu mỗi ngần này khung (khung giữa dùng ảnh khung trước, lệch 1 khung không thấy dưới gợn sóng). */
+    every: 2,
     /** Độ phản chiếu nhỏ nhất khi nhìn thẳng xuống (nước thật ~0,02 nhưng nước tối nên bóng vẫn rõ) và lớn nhất khi nhìn xiên. */
     min: 0.16, max: 0.8,
     /** Độ méo ảnh phản chiếu theo gợn sóng. */
@@ -210,6 +212,9 @@ export class WaterReflection {
   private mat: THREE.ShaderMaterial | null = null;
   private planeY = 0;
   private rt: THREE.WebGLRenderTarget | null = null;
+  /** Đếm khung (vẽ lại mỗi LAKE.reflect.every khung) và độ phản chiếu lần vẽ trước (0 = lần trước không vẽ). */
+  private frame = 0;
+  private lastOn = 0;
   private cam = new THREE.PerspectiveCamera();
 
   /** Tìm mặt nước trong bản đồ vừa dựng (gọi sau mỗi lần dựng bản đồ). */
@@ -269,7 +274,13 @@ export class WaterReflection {
     const mat = this.mat;
     if (!mat) return false;
     mat.uniforms.uReflOn.value = 0;
-    if (!this.enabled || this.forceOff) return false;
+    if (!this.enabled || this.forceOff) { this.lastOn = 0; return false; }
+    // Khung giữa: dùng lại ảnh phản chiếu khung trước (ma trận chiếu uTexMat giữ của lần vẽ đó nên ảnh vẫn khớp chỗ)
+    if (++this.frame % LAKE.reflect.every !== 0 && this.lastOn > 0 && this.rt) {
+      mat.uniforms.uReflOn.value = this.lastOn;
+      return true;
+    }
+    this.lastOn = 0;
     camera.getWorldPosition(_camPos);
     if (_camPos.y <= this.planeY + 0.02) return false;
     // Mặt nước có trong khung nhìn và đủ gần?
@@ -335,7 +346,7 @@ export class WaterReflection {
     for (const m of this.meshes) m.visible = true;
 
     mat.uniforms.uRefl.value = this.rt.texture;
-    mat.uniforms.uReflOn.value = reflFade(near);
+    mat.uniforms.uReflOn.value = this.lastOn = reflFade(near);
     return true;
   }
 

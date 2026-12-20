@@ -147,7 +147,8 @@ const fillU = {
  * Đặt vùng bù sáng của bản đồ (null = không có). Chỗ có mái che rộng (chợ khu B Sài Gòn) chỉ nhận ánh trời hắt nên
  * tối hẳn từ bước 1 → cộng thêm ánh sáng tán xạ đều (như đèn ống treo dưới mái) cho mọi bề mặt và nhân vật trong hộp,
  * mép hộp mờ dần. Tính trong shader bằng một phép thử hộp: rẻ hơn nhiều so với đèn điểm (đèn điểm bắt mọi điểm ảnh
- * của cả bản đồ tính thêm ánh sáng). Gắn cùng bóng nhiều tầng nên chỉ có ở Cao / Cực cao.
+ * của cả bản đồ tính thêm ánh sáng). Có ở mọi mức: vật liệu bề mặt của map tự gắn (addSurfaceDetail), vật liệu khác
+ * (nhân vật, súng) gắn cùng bóng nhiều tầng (Cao / Cực cao).
  */
 export function setLocalFill(f: LocalFill | null) {
   fillU.lfOn.value = f ? 1 : 0;
@@ -158,7 +159,8 @@ export function setLocalFill(f: LocalFill | null) {
 }
 
 function patchLocalFill(sh: THREE.WebGLProgramParametersWithUniforms) {
-  if (!sh.fragmentShader.includes('#include <lights_fragment_end>')) return;
+  // Gắn một lần: vật liệu bề mặt đã tự gắn (mọi mức), móc bóng nhiều tầng gọi lại thì bỏ qua
+  if (!sh.fragmentShader.includes('#include <lights_fragment_end>') || sh.fragmentShader.includes('uniform float lfOn')) return;
   Object.assign(sh.uniforms, fillU);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
@@ -507,15 +509,18 @@ export function loadSurfaceTextures(baseUrl: string, size: number): Promise<void
 }
 
 /**
- * Vật liệu nhận lớp ảnh nào: −1 không nhận (có ảnh riêng, kính, đèn, vải, trong suốt, sơn bóng, khối phẳng màu
- * như tán cây), −2 tự chọn theo màu và hướng mặt (khối nhà / đường của map), số ≥ 0 = lớp cố định.
+ * Vật liệu nhận lớp ảnh nào: số ≥ 0 = lớp cố định, −2 tự chọn theo màu và hướng mặt (khối nhà / đường của map),
+ * −3 không nhận ảnh bề mặt nhưng vẫn nhận vết bẩn / vệt nước theo nhiễu (vật liệu có ảnh riêng như Đà Nẵng, atlas
+ * Hà Nội / Sài Gòn; sơn bóng; khối phẳng màu như tán cây), −1 không nhận gì (kính, đèn, vải, biển hiệu, decal,
+ * nước, trong suốt — bẩn và vệt nước làm chúng lem nhem).
  */
-function surfaceLayerOf(mat: THREE.Material): number {
+export function surfaceLayerOf(mat: THREE.Material): number {
   const m = mat as THREE.MeshStandardMaterial;
   if (m.userData.surface !== undefined) return m.userData.surface as number;
   if (m.name === 'metal') return SURFACE_LAYERS.indexOf('metal');
-  if (m.map || m.transparent || m.flatShading || /glass|lamp|cloth|sign|menu|decal/i.test(m.name)) return -1;
-  if ((m.userData.metalness ?? 0) > 0 || (m.userData.roughness ?? 1) < 0.4) return -1;
+  if (m.transparent || /glass|lamp|light|lantern|cloth|fabric|canopy|flag|sign|menu|decal|water|sea|aquarium|ember/i.test(m.name)) return -1;
+  if (m.map || m.flatShading) return -3;
+  if ((m.userData.metalness ?? 0) > 0 || (m.userData.roughness ?? 1) < 0.4) return -3;
   return -2;
 }
 
@@ -530,11 +535,14 @@ export function addSurfaceDetail(mat: THREE.Material, strength = 1, bump = 1) {
   if ((mat as any).userData.surfaceDetail || !(std || mat instanceof THREE.MeshLambertMaterial)) return;
   mat.userData.surfaceDetail = true;
   const layer = surfaceLayerOf(mat);
+  // Vải căng (ô dù, mái bạt): mặt dưới úp xuống chỉ nhận ánh hắt từ đất → đen kịt (nhất là mức Thấp, không có vùng bù
+  // sáng nâng tối). Vải thật để nắng xuyên qua: mặt úp xuống cộng thêm ánh sáng tán xạ (DN_CLOTH_LIGHT, bằng mắt).
+  const cloth = layer === -1 && /cloth|fabric|canopy|umbrella|awning/i.test(mat.name) ? 1 : 0;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.dnStrength = { value: strength };
     sh.uniforms.dnBump = { value: bump };
     Object.assign(sh.uniforms, surfU);
-    sh.defines = { ...sh.defines, DN_LAYER: layer };
+    sh.defines = { ...sh.defines, DN_LAYER: layer, ...(cloth ? { DN_CLOTH: 1, DN_CLOTH_LIGHT: '1.1' } : {}) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 varying vec3 vDnPos;
@@ -562,7 +570,7 @@ vec4 dnDt = vec4(0.5, 0.5, 1.0, 1.0);
 vec3 dnTn = vec3(0.0, 0.0, 1.0);
 ${NOISE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-#if DN_LAYER != -1
+#if DN_LAYER >= 0 || DN_LAYER == -2
         if (dnTexOn > 0.5) {
           // Chiếu ảnh lên mặt hướng chính của khối; v = −y để ảnh đứng đúng chiều trên tường
           vec3 an = abs(vDnNrm);
@@ -592,6 +600,7 @@ ${NOISE_GLSL}`)
           diffuseColor.rgb *= mix(1.0, dnDt.r * 2.0, DN_CONTRAST[dnLayer]) * mix(1.0, dnDt.b, 0.7);
         }
 #endif
+#if DN_LAYER != -1
         {
           vec3 p = vDnPos;
           float up = abs(vDnNrm.y);
@@ -607,8 +616,10 @@ ${NOISE_GLSL}`)
           // (có ảnh bề mặt thì hạt nhám theo nhiễu nhẹ đi: ảnh đã có vân thật)
           g *= mix(1.0, mix(mix(0.88, 1.06, grain), 1.0, 0.7 * dnUse) * mix(1.0, 0.88, dnPatch), up);
           diffuseColor.rgb *= mix(1.0, g, dnStrength);
-        }`)
+        }
+#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#if DN_LAYER != -1
         {
           // Bump theo nhiễu: tường vữa sần, mặt đường nhám. Mờ dần ở xa để không nhấp nháy.
           float fade = smoothstep(28.0, 4.0, length(vViewPosition)) * dnBump;
@@ -629,14 +640,25 @@ ${NOISE_GLSL}`)
             vec3 bn = abs(det) * normal - grad * 0.012 * fade;
             if (dot(bn, bn) > 1e-20) normal = normalize(bn);
           }
-        }`);
+        }
+#endif
+`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#ifdef DN_CLOTH
+        {
+          // Nắng xuyên qua vải: mặt úp xuống nhận thêm ánh sáng tán xạ đều (không theo bóng đổ → như nhau ở mọi mức)
+          float dnDown = -dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+          reflectedLight.indirectDiffuse += DN_CLOTH_LIGHT * smoothstep(0.0, 0.5, dnDown) * BRDF_Lambert(material.diffuseColor);
+        }
+#endif`);
+    patchLocalFill(sh);
     if (std) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, dnDt.g, dnUse * DN_ROUGH[dnLayer]);
         roughnessFactor = clamp(roughnessFactor * mix(0.8, 1.1, dnBig), 0.04, 1.0);`);
     }
   };
-  mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}_${layer}`;
+  mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}_${layer}${cloth ? 'c' : ''}`;
   mat.needsUpdate = true;
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp } from '../core/math';
-import { fpModel, showSuppressor, weaponFile, outfitOf, type Outfit } from './assets';
+import { applySwatArms, fpModel, showSuppressor, swatArmsFor, weaponFile, outfitOf, type Outfit } from './assets';
 import { muzzleFlashTexture } from './graphics';
 import { buildFlameProngs, flameTexture } from './effects';
 import type { Character } from './character';
@@ -149,8 +149,10 @@ export class ViewModel {
   private inspectT = -1;
   static readonly INSPECT_TIME = 2.6;
   /** Đội của tay .glb đang dựng (đổi đội → dựng lại tay đúng màu áo). */
-  /** Phe của tay .glb đang dựng (cảnh sát / ăn trộm; đổi phe → dựng lại tay đúng trang phục). */
+  /** Phe của tay .glb đang dựng (cảnh sát / khủng bố; đổi phe → dựng lại tay đúng trang phục). */
   private outfit: Outfit = 'thief';
+  /** Tay FP của bộ đồ đặc nhiệm (rằn ri + găng đen) hay tay phe thường. */
+  private swatArms = false;
   static readonly BOMB_THROW_TIME = 0.28;
   private defuse: DefuseRig | null = null;
 
@@ -206,6 +208,7 @@ export class ViewModel {
     if (def.slot === 'bomb') return null;
     const a = fpModel(this.outfit, id);
     if (!a || !a.animations.some((c) => c.name === 'Idle')) return null;
+    if (this.swatArms) applySwatArms(a.scene);
     const g = new THREE.Group();
     g.add(a.scene);
     const mixer = new THREE.AnimationMixer(a.scene);
@@ -858,10 +861,12 @@ export class ViewModel {
       if (this.nadeThrow >= 1) { this.nadeThrow = -1; this.nadeThrowId = null; }
     }
     const throwing = this.nadeThrow >= 0 && !!this.nadeThrowId;
-    // Tay .glb theo trang phục phe của người đang xem (cảnh sát / ăn trộm): đổi phe thì dựng lại
+    // Tay .glb theo trang phục phe của người đang xem (cảnh sát / khủng bố): đổi phe thì dựng lại
     const outfit = outfitOf(c.side);
-    if (outfit !== this.outfit) {
+    const swatArms = swatArmsFor(outfit);
+    if (outfit !== this.outfit || swatArms !== this.swatArms) {
       this.outfit = outfit;
+      this.swatArms = swatArms;
       for (const [id, g] of this.guns) if (id !== 'bom') { this.root.remove(g.g); this.guns.delete(id); if (this.shown === id) this.shown = null; }
     }
     const def = throwing ? WEAPONS[this.nadeThrowId!] : c.weapon.def;

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { clamp, DEG, gauss, pitchTo, rand, wrapAngle, yawTo } from '../core/math';
-import type { Character } from '../game/character';
+import { headCenterY, type Character } from '../game/character';
 import type { GroundItem } from '../game/items';
 import { patternAt, type GrenadeId } from '../game/weapons';
 import { lineOfSight } from '../world/collision';
@@ -2026,7 +2026,7 @@ export class Bot {
 
   private aimPoint(e: Character, out: Vector3) {
     const h = e.height();
-    return out.set(e.pos.x, e.pos.y + (this.aimHead ? h - 0.14 : h * 0.68), e.pos.z);
+    return out.set(e.pos.x, e.pos.y + (this.aimHead ? headCenterY(e.crouchAmt) : h * 0.68), e.pos.z);
   }
 
   private updateAim(w: BotWorld, dt: number) {
@@ -2179,6 +2179,8 @@ export class Bot {
     if (this.stopToShoot && kind === 'rifle' && c.hSpeed() > c.weapon.def.speed * 0.36 && dist > 6) return;
     // Súng săn ở xa: phí đạn
     if (kind === 'shotgun' && dist > 22) return;
+    // Dao: chỉ chém khi địch trong tầm (vung vào không khí làm thân trên góc nhìn thứ ba luôn chạy clip chém)
+    if (kind === 'knife' && dist > c.weapon.def.range + 0.3) return;
 
     // Loạt ngắn để súng kịp hồi tâm, kể cả khi địch ở gần.
     if (this.burst === 0) {

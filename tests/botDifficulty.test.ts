@@ -27,5 +27,9 @@ it('nightmare removes the player reaction floor and always targets the head', ()
   expect(hard['reactAt']).toBe(world.time + PLAYER_REACT_MIN);
   expect(nightmare['reactAt']).toBe(world.time);
   expect(hard['aimPoint'](player, new Vector3()).y).toBeCloseTo(player.height() * 0.68);
-  expect(nightmare['aimPoint'](player, new Vector3()).y).toBeCloseTo(player.height() - 0.14);
+  // Ngắm tâm hộp đầu (đứng hay ngồi đều nằm trong hộp)
+  const headBox = player.hitboxes().find((h) => h.group === 'head')!.box;
+  const aimY = nightmare['aimPoint'](player, new Vector3()).y;
+  expect(aimY).toBeGreaterThan(headBox.minY);
+  expect(aimY).toBeLessThan(headBox.maxY);
 });

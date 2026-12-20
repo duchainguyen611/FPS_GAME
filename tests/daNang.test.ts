@@ -13,7 +13,8 @@ describe('bản đồ Đà Nẵng', () => {
   const { map, nav } = prepareMap('da_nang');
 
   it('có trong danh sách chọn map, dùng file đã chuyển', () => {
-    expect(MAPS.find((m) => m.id === 'da_nang')?.file).toBe('map_da_nang.glb');
+    // Mặc định bản nhẹ map_da_nang_v2.glb (scripts/optimize-danang.mjs); cờ localStorage 'diem-nong-danang-v2'='off' về bản gốc
+    expect(MAPS.find((m) => m.id === 'da_nang')?.file).toBe('map_da_nang_v2.glb');
   });
 
   it('chỗ xuất phát của hai đội đứng trên mặt phố (y = 4), không chôn dưới đất', () => {

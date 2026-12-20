@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { characterModel, type Outfit } from './assets';
 
 /**
- * Ảnh đại diện trên thanh điểm: chụp phần đầu – vai của chính mô hình .glb nhân vật (cảnh sát / ăn trộm,
+ * Ảnh đại diện trên thanh điểm: chụp phần đầu – vai của chính mô hình .glb nhân vật (cảnh sát / khủng bố,
  * đúng bộ đồ người đó đang mặc). Chụp một lần mỗi bộ đồ rồi giữ lại dạng ảnh PNG (data URL).
  */
 const W = 68, H = 80;   // gấp đôi khung 34×40 của ảnh đại diện cho màn hình nét

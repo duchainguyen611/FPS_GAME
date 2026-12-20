@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { newStreak, streakCall, STREAK_VOICE } from './killstreak';
 import { DM_BOT_GUNS } from './match';
-import { HIT_FEEL, wantsSlowmo } from './hitFeel';
 import { LIGHTING, PostFX, SunShadows, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
 import { warmHeadingRead } from '../ai/headingRead';
@@ -16,6 +15,7 @@ import { solveThrow } from '../ai/utility';
 import type { BombView, BotWorld, Difficulty, SiteId, SoundEvent } from '../ai/types';
 import { Audio3D } from '../audio/audio';
 import { TeamVoice } from '../audio/voice';
+import { reloadOptsFor } from '../audio/gunSynth';
 import { Input } from '../core/input';
 import { NetInput, type InputSource } from '../net/netInput';
 import { clamp, DEG, dirFromAngles, shuffle, yawTo } from '../core/math';
@@ -38,7 +38,7 @@ import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, RADIUS, SIDE_NAME, STAND_H, type Purchase, type Side, type Team } from './character';
-import { hasCharacterModels, mapReady, outfitOf } from './assets';
+import { hasCharacterModels, mapReady, outfitOf, setDeathmatchCharacters } from './assets';
 import { portraitUrl } from './portraits';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
@@ -116,6 +116,8 @@ const NAMES: Record<Team, string[]> = {
 };
 /** Số người mỗi đội (thiếu người thật thì bot vào thay). */
 const TEAM_SIZE = 5;
+/** Phòng tập: số bia tối đa mỗi phe (bia địch, bia đồng đội). */
+const PRACTICE_TARGETS_PER_TEAM = 5;
 
 /** Chơi đơn với bot / máy chủ phòng online / máy khách (người vào phòng). */
 export type GameMode = 'solo' | 'host' | 'client';
@@ -297,7 +299,7 @@ export class Game implements BotWorld {
   /** Ai đang đứng trong nước ở khung trước (bước xuống nước → tiếng "tõm"). */
   private wetPrev = new Map<number, boolean>();
   private roundLog: { winner: Team; reason: string; winnerSide: Side }[] = [];
-  /** Phe của đội người chơi lúc dựng ảnh đại diện (đổi phe → dựng lại: cảnh sát ↔ kẻ trộm). */
+  /** Phe của đội người chơi lúc dựng ảnh đại diện (đổi phe → dựng lại: cảnh sát ↔ khủng bố). */
   private portraitSide: Side | null = null;
   private fpsEl = document.getElementById('fps')!;
   private fpsFrames = 0;
@@ -829,7 +831,8 @@ export class Game implements BotWorld {
     this.audio.ensure();
   }
 
-  startPractice(map = this.settings.map, targets = 3, side = this.settings.side) {
+  /** Phòng tập: mặc định vào không có bia, người chơi tự thêm (T bia địch, Y bia đồng đội, U xóa bia cuối). */
+  startPractice(map = this.settings.map, targets = 0, side = this.settings.side) {
     this.practiceAutoRespawn = true;
     this.practiceInfiniteMagazine = false;
     this.practiceTargetNumber = 0;
@@ -858,6 +861,7 @@ export class Game implements BotWorld {
     let side = practiceSetup?.side ?? this.settings.side;
     if (side === 'random') side = Math.random() < 0.5 ? 'attack' : 'defend';
     this.match = new Match(side, practice, deathmatch);
+    setDeathmatchCharacters(deathmatch);
     this.brains = this.makeBrains();
     this.brains.blue.deaths.newMatch();
     // Bản đồ chiến thuật (góc nguy hiểm, thời gian chạy) tính sẵn một lần, không để khựng giữa trận
@@ -885,7 +889,8 @@ export class Game implements BotWorld {
     for (const team of ['blue', 'orange'] as Team[]) {
       const names = NAMES[team].filter((n) => !this.chars.some((c) => c.name === n));
       const humans = this.chars.filter((c) => c.team === team).length;
-      const size = deathmatch ? DEATHMATCH.playerCount / 2 : bots ? Math.min(TEAM_SIZE, humans + Math.max(0, bots[team])) : TEAM_SIZE;
+      const teamSide: Side = team === 'blue' ? side : side === 'attack' ? 'defend' : 'attack';
+      const size = deathmatch ? DEATHMATCH.perOutfit[outfitOf(teamSide)] : bots ? Math.min(TEAM_SIZE, humans + Math.max(0, bots[team])) : TEAM_SIZE;
       for (let i = humans, k = 0; i < size; i++, k++) {
         const c = new Character(practice ? `Bia ${++this.practiceTargetNumber}` : names[k] ?? `Bot ${k + 1}`, team, false);
         add(c);
@@ -1065,7 +1070,16 @@ export class Game implements BotWorld {
         c.prevPos.copy(c.pos);
         c.yaw = side === 'attack' ? attackYaw : spawnYaw(this.map.spawns.defend, this.map.spawns.attack);
         c.pitch = 0;
-        if (m.practice) this.practiceSpawns.set(c.id, { pos: c.pos.clone(), yaw: c.yaw });
+        if (m.practice) {
+          if (!c.human) {
+            const ground = supportBelow(this.boxes, c.pos.x, c.pos.y, c.pos.z, RADIUS, 4, 0.25);
+            if (Number.isFinite(ground) && !blockedAt(this.boxes, c.pos.x, ground, c.pos.z, RADIUS, STAND_H)) {
+              c.pos.y = c.prevPos.y = ground;
+            }
+            c.onGround = true;
+          }
+          this.practiceSpawns.set(c.id, { pos: c.pos.clone(), yaw: c.yaw });
+        }
       });
       // Quả bom: nằm dưới đất ngay trước mặt cả đội Tấn công (BOMB_SPAWN) — ai đi qua (hoặc bấm E) thì nhặt
       if (side === 'attack' && !m.practice) {
@@ -1160,7 +1174,7 @@ export class Game implements BotWorld {
     const at = c.isPlayer ? null : c.pos;
     if (kind === 'pain') { if (c.isPlayer || c.pos.distanceTo(this.camera.position) < 40) this.audio.painCry(at, c.id); }
     else if (kind === 'click') this.audio.click(at, arg);
-    else if (kind === 'reload') this.audio.reload(at);
+    else if (kind === 'reload') { const w = c.weapon; this.audio.reload(at, reloadOptsFor(w.def, Math.min(w.def.mag - w.mag, w.reserve))); }
     else if (kind === 'knife') this.audio.shot('knife', at);
     else if (kind === 'defuse') { if (c.isPlayer || this.decoyMask(c.pos) === 1) this.audio.defuseTick(at, arg); }
     if (emit) this.emit({ t: 'cs', c: c.id, k: kind, a: arg });
@@ -1326,8 +1340,6 @@ export class Game implements BotWorld {
    */
   /** Tử chiến: loạt hạ của người chơi (Double, Multi…). */
   private streak = newStreak();
-  /** Đến thời điểm này (ms, performance.now) thì hết chiếu chậm. */
-  private slowmoUntil = 0;
 
   private frame(now: number) {
     requestAnimationFrame((t) => this.frame(t));
@@ -1362,8 +1374,7 @@ ${this.gpuName()}`;
     // Chơi online: trận không dừng khi một người mở menu tạm dừng (người đó chỉ đứng yên)
     if (this.running && (!this.paused || this.online)) {
       if (!this.paused) this.mouseLook();
-      // Chiếu chậm pha hạ người cuối vòng (hitFeel.ts)
-      this.acc += now < this.slowmoUntil ? dt * HIT_FEEL.slowmoScale : dt;
+      this.acc += dt;
       let steps = 0;
       while (this.acc >= STEP && steps < 6) {
         if (this.mode === 'client') this.clientTick?.(STEP);
@@ -1375,7 +1386,7 @@ ${this.gpuName()}`;
       if (steps === 6) this.acc = 0;
       alpha = this.acc / STEP;
     }
-    this.render(alpha, this.paused && !this.online ? 0 : now < this.slowmoUntil ? dt * HIT_FEEL.slowmoScale : dt);
+    this.render(alpha, this.paused && !this.online ? 0 : dt);
   }
 
   /** Card đồ họa tích hợp trong CPU (yếu): Intel, AMD Radeon Graphics / Vega trong APU, card điện thoại, vẽ bằng CPU. */
@@ -1626,14 +1637,19 @@ ${this.gpuName()}`;
     c.prevPos.copy(spawn.pos);
     c.yaw = spawn.yaw;
     c.pitch = 0;
-    c.onGround = false;
+    c.onGround = !c.human;
     if (c === this.player) this.hud.damageReport(null, this.chars);
   }
 
-  addPracticeTarget(distance: number): string {
+  addPracticeTarget(distance: number, ally = false): string {
     if (!this.practicing || !this.player.alive) return 'Cần còn sống để đặt bia.';
-    if (this.practiceTargetCount >= TEAM_SIZE) return `Có thể đặt tối đa ${TEAM_SIZE} bia.`;
     const p = this.player;
+    const team: Team = ally ? p.team : p.team === 'blue' ? 'orange' : 'blue';
+    const label = ally ? 'bia đồng đội' : 'bia';
+    // Tối đa PRACTICE_TARGETS_PER_TEAM bia mỗi phe (không tính người chơi) → cả phòng tối đa 10 bia
+    if (this.chars.filter((c) => c !== p && c.team === team).length >= PRACTICE_TARGETS_PER_TEAM) {
+      return `Đã đủ ${PRACTICE_TARGETS_PER_TEAM} ${ally ? 'bia đồng đội' : 'bia địch'}.`;
+    }
     const eye = p.eye(new THREE.Vector3());
     const dir = new THREE.Vector3();
     const pos = new THREE.Vector3();
@@ -1651,14 +1667,15 @@ ${this.gpuName()}`;
         if (!Number.isFinite(pos.y) || blockedAt(this.boxes, pos.x, pos.y, pos.z, RADIUS, STAND_H)) continue;
         if (occupied.some((other) => other.distanceToSquared(pos) < 1)) continue;
         if (!lineOfSight(this.boxes, eye, chest.copy(pos).setY(pos.y + 1.3))) continue;
-        const target = new Character(`Bia ${++this.practiceTargetNumber}`, 'orange', false);
-        target.side = this.match.sideOf.orange;
+        const number = ++this.practiceTargetNumber;
+        const target = new Character(ally ? `Bia đồng đội ${number}` : `Bia ${number}`, team, false);
+        target.side = this.match.sideOf[team];
         this.practiceSpawns.set(target.id, { pos: pos.clone(), yaw: yaw + Math.PI });
         this.resetPracticeCharacter(target);
         this.chars.push(target);
         this.addCharacterModel(target);
         this.hud.buildPortraits(this.chars);
-        return `Đã đặt bia cách ${d.toFixed(1)} m${angle ? ' ở khoảng trống gần bạn' : ''}.`;
+        return `Đã đặt ${label} cách ${d.toFixed(1)} m${angle ? ' ở khoảng trống gần bạn' : ''}.`;
       }
     }
     return 'Không có khoảng trống đủ chỗ cho bia quanh bạn.';
@@ -1865,8 +1882,11 @@ ${this.gpuName()}`;
       return;
     }
 
-    if (local && this.match.practice && inp.wasPressed('KeyT')) {
-      this.hud.message(`<small>${this.addPracticeTarget(this.practiceTargetDistance)}</small>`, 2);
+    if (local && this.match.practice) {
+      // Phím tắt phòng tập, khỏi phải mở menu Esc: T bia địch, Y bia đồng đội, U xóa bia cuối
+      if (inp.wasPressed('KeyT')) this.hud.message(`<small>${this.addPracticeTarget(this.practiceTargetDistance)}</small>`, 2);
+      if (inp.wasPressed('KeyY')) this.hud.message(`<small>${this.addPracticeTarget(this.practiceTargetDistance, true)}</small>`, 2);
+      if (inp.wasPressed('KeyU')) this.hud.message(`<small>${this.removePracticeTarget() ? 'Đã xóa bia cuối.' : 'Chưa có bia để xóa.'}</small>`, 2);
     }
     // Vũ khí
     if (inp.wasPressed('Digit1')) this.switchWeapon(p, 'primary');
@@ -1990,8 +2010,8 @@ ${this.gpuName()}`;
       if (d < 0.8 && Math.abs(a.pos.y - b.pos.y) < 1.5) {
         const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0;
         const push = (0.8 - d) * 8;
-        if (!a.action) { a.vel.x -= nx * push; a.vel.z -= nz * push; }
-        if (!b.action) { b.vel.x += nx * push; b.vel.z += nz * push; }
+        if (!a.action && (!this.match.practice || a.human)) { a.vel.x -= nx * push; a.vel.z -= nz * push; }
+        if (!b.action && (!this.match.practice || b.human)) { b.vel.x += nx * push; b.vel.z += nz * push; }
       }
     }
   }
@@ -2970,7 +2990,7 @@ ${this.gpuName()}`;
    */
   private onDecoyShot(pos: THREE.Vector3, owner: Character, gun: WeaponId) {
     const def = WEAPONS[gun];
-    if (pos.distanceTo(this.camera.position) < 90) this.audio.shot(def.sound, pos.clone());
+    if (pos.distanceTo(this.camera.position) < 90) this.audio.shot(def.sound, pos.clone(), def.id);
     if (this.mode === 'client') return;
     this.sounds.push({ pos: pos.clone(), radius: def.sound === 'silenced' ? SOUND.silenced : def.soundRadius, team: owner.team, sourceId: owner.id, time: this.time, kind: 'shot', shotSound: def.sound });
   }
@@ -3203,7 +3223,7 @@ ${this.gpuName()}`;
       this.effects.impact(_v, _n, i[6] as any);
       if (i[7] && _v.distanceTo(this.camera.position) < 25) {
         if (i[6] === 'water') this.audio.splash(_v.clone(), 0.32);
-        else this.audio.impact(_v.clone());
+        else this.audio.impact(_v.clone(), i[6] as string);
       }
     }
     if (this.settings.hitFx === 'on') {
@@ -3228,7 +3248,7 @@ ${this.gpuName()}`;
       if (def.sound !== 'silenced') this.effects.muzzleLight(muzzle);
       // Khói mỏng đầu nòng (mức Cao / Cực cao)
       this.effects.muzzleSmoke(muzzle, _dir.copy(end).sub(muzzle).normalize());
-      this.audio.shot(def.sound, null);
+      this.audio.shot(def.sound, null, def.id);
     } else {
       model.muzzleWorld(muzzle);
       this.effects.tracer(muzzle, end);
@@ -3236,7 +3256,7 @@ ${this.gpuName()}`;
         const big = def.kind === 'shotgun' || def.kind === 'sniper' || (def.kind === 'rifle' && def.sound === 'heavy');
         this.effects.muzzleFlash(muzzle, this.camera, _dir.copy(end).sub(muzzle).normalize(), big);
       }
-      this.audio.shot(def.sound, this.isSpectating(c) ? null : muzzle);
+      this.audio.shot(def.sound, this.isSpectating(c) ? null : muzzle, def.id);
     }
   }
 
@@ -3445,8 +3465,6 @@ ${this.gpuName()}`;
       this.ui(att, 'msg', `<span style="color:#ff6b5b">Bạn đã hạ đồng đội</span><small>Phạt -$${TEAMKILL_PENALTY}</small>`, 2.5);
     }
     this.presentKill(att, vic, def, head, assister, wallbang);
-    if (att && wantsSlowmo({ online: this.online, practice: this.match.practice, deathmatch: this.deathmatch, byPlayer: att.isPlayer,
-      enemiesAlive: this.chars.filter((c) => c.alive && c.team !== att.team).length })) this.slowmoUntil = performance.now() + HIT_FEEL.slowmoMs;
     this.emit({ t: 'kill', a: att?.id ?? 0, v: vic.id, w: def.id, h: head ? 1 : 0, as: assister?.id ?? 0, p: wallbang ? 1 : 0 });
   }
 
@@ -3660,7 +3678,7 @@ ${this.gpuName()}`;
       else this.hud.progress(null);
       this.hints(p);
       const buyLeft = this.match.phase === 'freeze' ? this.match.timeLeft + RULES.buyTime : RULES.buyTime - this.match.roundElapsed;
-      const buyHint = this.match.practice ? 'B: mua đồ · T: gọi bia · Esc: công cụ tập' : this.deathmatch ? 'B: mua súng (miễn phí)' : `B: mua đồ · còn ${Math.ceil(buyLeft)} giây`;
+      const buyHint = this.match.practice ? 'B: mua đồ · T: bia địch · Y: bia đồng đội · U: xóa bia · Esc: công cụ tập' : this.deathmatch ? 'B: mua súng (miễn phí)' : `B: mua đồ · còn ${Math.ceil(buyLeft)} giây`;
       // Tử chiến: đếm ngược trước khi bắt đầu
       if (this.deathmatch && this.match.phase === 'freeze') {
         const n = Math.ceil(this.match.timeLeft);
