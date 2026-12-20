@@ -97,6 +97,10 @@ const MAPS = {
      * 2026-12-13, ảnh lan can ở bến). Bỏ hẳn đoạn vỡ (thanh vịn + song chắn) tới mép lối.
      */
     drop: [
+      // Bạt + biển hiệu ngay trên hai quầy đặc sản (src/world/maps/mapProps.ts): quầy che mặt tiền, người dùng bảo bỏ
+      // (2026-12-20). Quán Nước Mía (mặt đông x −18) và quán Chả Bò (mặt đông x −6).
+      ...['signs', 'canopy_red', 'canopy_green'].map((material) => ({ node: 'TubeHouses_1_2', material, boxes: [[-18.3, -16.4, 6.3, 7.7, 15.9, 18.1]] })),
+      ...['signs', 'canopy_red', 'canopy_green'].map((material) => ({ node: 'TubeHouses_2_1', material, boxes: [[-6.2, -4.4, 6.3, 7.7, -30.4, -26.5]] })),
       { node: 'Railings_And_Balustrades', material: 'sandstone', boxes: [
         [47.99, 50.05, 3.9, 5.1, -4.4, -3.9],
         [-48.01, -45.95, 3.9, 5.1, -4.4, -3.9],

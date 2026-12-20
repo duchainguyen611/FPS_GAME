@@ -11,6 +11,7 @@ import { buildHueMeshes, buildHueWater } from './hue/build';
 import { buildHueDecor, buildRowHouses } from './hue/decor';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
+import { buildStallUmbrellas } from './daNangScenery';
 import { buildDnStairs } from './dnStairs';
 
 /** Độ phản chiếu thật của nước kênh Đà Nẵng (min / max theo góc nhìn, cap: độ sáng lớn nhất của ảnh phản chiếu). */
@@ -293,7 +294,7 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
     group.add(m);
   });
   // Vật cản thêm để cân bằng map (maps/mapProps.ts)
-  for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : buildCrateStack(p, crate));
+  for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : p.look === 'kiosk' ? buildKiosk(p) : buildCrateStack(p, crate));
   // Hà Nội: mặt hồ có đảo + cầu đỏ; Sài Gòn: kênh (vật liệu "water" của .glb) thành nước thật
   // Đà Nẵng: kênh hẹp giữa hai bờ tường cao, phản chiếu thật toàn trời sáng trên đầu → lại gần nước bạc trắng, xa thì
   // xanh (người dùng 2026-12-13): phản chiếu nhẹ hơn để gần / xa cùng màu nước
@@ -303,6 +304,7 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   if (map.id === 'da_nang') {
     const mats = new Map<string, THREE.Material>();
     glb.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m) && !mats.has(m.name)) mats.set(m.name, m); });
+    group.add(buildStallUmbrellas());   // ô trên các sạp trái cây còn cột trơ
     group.add(buildDnStairs(mats.get('wood') ?? new THREE.MeshStandardMaterial({ color: 0xa0703f, roughness: 0.7 }), mats.get('sandstone') ?? null));
   }
   // Sài Gòn: đèn treo dưới mái chợ khu B (Cao / Cực cao)
@@ -358,6 +360,93 @@ function buildContainer(p: MapProp): THREE.Mesh {
   m.castShadow = m.receiveShadow = true;
   m.name = 'map-prop';
   return m;
+}
+
+/**
+ * Quầy đặc sản (MapProp look 'kiosk'): quầy gỗ có hàng bày, kệ sau cao tới nóc hộp va chạm, cột, mái sọc và biển chữ.
+ * Thân (quầy + kệ) phủ đúng hộp va chạm; cột, mái, biển phía trên hộp chỉ là hình.
+ */
+function buildKiosk(p: MapProp): THREE.Group {
+  const [x0, y0, z0] = p.min, [x1, y1, z1] = p.max;
+  const [fx, fz] = p.face ?? [0, 1];
+  const alongX = Math.abs(fz) >= Math.abs(fx);           // mặt quầy nhìn theo z → quầy dài theo x
+  const L = alongX ? x1 - x0 : z1 - z0, D = alongX ? z1 - z0 : x1 - x0, H = y1 - y0;
+  const geos: THREE.BufferGeometry[] = [];
+  const add = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.translate(x, y, z);
+    const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3);
+    for (let k = 0; k < a.length; k += 3) { a[k] = c.r; a[k + 1] = c.g; a[k + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    geos.push(g);
+  };
+  // Khung cục bộ: dài theo x, mặt quầy hướng +z, gốc giữa đáy
+  const WOOD = 0x7a4a26, DARK = 0x4a2c16, rackD = 0.4, counterH = 1.0;
+  add(L - 0.04, counterH, D - rackD - 0.01, 0, counterH / 2, rackD / 2 - 0.005, WOOD);                       // quầy
+  add(L - 0.04, H - 0.01, rackD, 0, (H - 0.01) / 2, -D / 2 + rackD / 2, DARK);                                 // kệ sau (tới nóc hộp)
+  // Hàng bày trên quầy: mẹt kín suốt chiều dài, mỗi mẹt một đống hàng (người dùng 2026-12-20: chỗ trống thêm hàng)
+  const piles = [0xd8a040, 0x9a3a28, 0x3f7a3a, 0xc8b070, 0x8a5a30, 0xb8462e, 0xe0c890];
+  const n = Math.max(3, Math.round(L / 0.5));
+  for (let i = 0; i < n; i++) {
+    const x = -L / 2 + (i + 0.5) * L / n, w = L / n;
+    add(w - 0.06, 0.06, D - rackD - 0.1, x, counterH + 0.03, rackD / 2, 0x6a5a40);           // mẹt
+    add(w - 0.16, 0.12, D - rackD - 0.3, x, counterH + 0.12, rackD / 2, piles[i % piles.length]);
+    add(w - 0.28, 0.08, D - rackD - 0.5, x, counterH + 0.22, rackD / 2, piles[(i + 3) % piles.length]);
+  }
+  // Kệ sau: các tầng ván từ quầy tới sát mái, hàng xếp kín (hũ cao, gói dẹt, chai)
+  const rowH = 0.3, shelfZ = -D / 2 + rackD;
+  let row = 0;
+  for (let y = counterH + 0.12; y + rowH < H - 0.05; y += rowH, row++) {
+    add(L - 0.14, 0.03, 0.26, 0, y, shelfZ + 0.13, WOOD);                                    // ván kệ
+    for (let x = -L / 2 + 0.2, k = 0; x < L / 2 - 0.15; k++) {
+      const kind = (k + row) % 3, col = piles[(k * 2 + row) % piles.length];
+      if (kind === 0) { add(0.14, 0.22, 0.14, x, y + 0.125, shelfZ + 0.1, col); add(0.15, 0.03, 0.15, x, y + 0.25, shelfZ + 0.1, 0xe8e0c8); x += 0.22; }   // hũ có nắp
+      else if (kind === 1) { add(0.26, 0.16, 0.08, x + 0.05, y + 0.095, shelfZ + 0.1, col); x += 0.34; }                                                  // gói dẹt
+      else { for (const dx of [0, 0.09]) add(0.06, 0.24, 0.06, x + dx, y + 0.135, shelfZ + 0.1, 0x3a6a4a); x += 0.24; }                                // chai
+    }
+  }
+  // Xâu hàng treo dưới mái, phía trước quầy (chả, bánh tráng)
+  for (let x = -L / 2 + 0.35, k = 0; x < L / 2 - 0.3; x += 0.42, k++) {
+    add(0.015, 0.3, 0.015, x, H - 0.17, D / 2 - 0.25, DARK);
+    add(k % 2 ? 0.1 : 0.18, k % 2 ? 0.2 : 0.02, k % 2 ? 0.1 : 0.18, x, H - 0.4, D / 2 - 0.25, k % 2 ? 0x9a3a28 : 0xe6dcc0);
+  }
+  // Cột và mái sọc (trên hộp va chạm)
+  // Kín từ chân lên mái (người dùng 2026-12-20: không hở ở giữa): mái nằm đúng nóc hộp va chạm, vách kín hai đầu,
+  // kệ sau cao tới mái; mặt trước chỉ để lộ hàng bày trên kệ phía sau quầy.
+  const roofY = H, over = 0.45;
+  for (const sx of [-1, 1]) add(0.07, H - 0.005, D + 0.02, sx * (L / 2 - 0.025), (H - 0.005) / 2 + 0.002, 0, WOOD);
+  for (const sx of [-1, 1]) add(0.06, roofY - counterH, 0.06, sx * (L / 2 - 0.05), counterH + (roofY - counterH) / 2, D / 2 - 0.05, DARK);
+  const stripes = 6;
+  for (let i = 0; i < stripes; i++) add(L / stripes, i % 2 ? 0.06 : 0.07, D + over + 0.04, -L / 2 + (i + 0.5) * L / stripes, roofY, over / 2, i % 2 ? 0xf2e6c8 : 0xc0302a);
+  const g = mergeGeometries(geos)!;
+  const yaw = Math.atan2(fx, fz);
+  g.rotateY(yaw);
+  g.translate((x0 + x1) / 2, y0, (z0 + z1) / 2);
+  const body = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  body.castShadow = body.receiveShadow = true;
+  body.name = 'map-prop';
+  const group = new THREE.Group();
+  group.add(body);
+  // Biển chữ ở mặt trước quầy, dưới chỗ bày hàng (người dùng 2026-12-20)
+  const signW = L - 0.3, signH = Math.min(0.72, counterH - 0.2);
+  const cv = document.createElement('canvas');
+  cv.width = 2048; cv.height = Math.round(2048 * signH / signW);
+  const c2 = cv.getContext('2d')!, CW = cv.width, CH = cv.height;
+  c2.fillStyle = '#b3241e'; c2.fillRect(0, 0, CW, CH);
+  c2.strokeStyle = '#f0c84a'; c2.lineWidth = CH * 0.05; c2.strokeRect(CH * 0.04, CH * 0.04, CW - CH * 0.08, CH * 0.92);
+  c2.fillStyle = '#f6d65a'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+  c2.font = `bold ${Math.round(CH * 0.42)}px "Segoe UI", Arial, sans-serif`; c2.fillText(p.sign ?? 'ĐẶC SẢN', CW / 2, CH * 0.38);
+  c2.fillStyle = '#fff4dc'; c2.font = `bold ${Math.round(CH * 0.22)}px "Segoe UI", Arial, sans-serif`; c2.fillText((p.goods ?? []).join(' · '), CW / 2, CH * 0.76);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), new THREE.MeshLambertMaterial({ map: tex }));
+  const fwd = D / 2 + 0.03;
+  sign.position.set((x0 + x1) / 2 + fx * fwd, y0 + counterH / 2, (z0 + z1) / 2 + fz * fwd);
+  sign.rotation.y = yaw;
+  sign.name = 'kiosk-sign';
+  group.add(sign);
+  return group;
 }
 
 /** Chồng thùng gỗ phủ kín hộp va chạm. */

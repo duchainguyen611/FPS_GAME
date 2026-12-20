@@ -112,6 +112,8 @@ const CH_COLOR: Record<Settings['chColor'], string> = { green: '#4dff7a', white:
 const CH_SIZE: Record<Settings['chSize'], [number, number]> = { small: [5, 2], normal: [8, 2], large: [12, 3] };
 
 const STEP = 1 / 60;
+/** Mặt nước nằm dưới nóc hộp va chạm tối đa chừng này m thì đạn trúng nóc hộp tính là trúng nước (bể đài phun). */
+const WATER_UNDER_TOP = 0.6;
 const NAMES: Record<Team, string[]> = {
   blue: ['Tuấn', 'Cường', 'Hải', 'Minh', 'Long', 'Đức', 'Huy', 'Nam', 'Tùng'],
   orange: ['Phong', 'Quân', 'Sơn', 'An', 'Khoa', 'Dũng', 'Thắng', 'Vinh', 'Kiên'],
@@ -3367,9 +3369,16 @@ ${this.gpuName()}`;
         if (tt >= 0 && tt < maxT) { maxT = tt; victim = o; group = hb.group; }
       }
     }
-    const hitsWater = waterHit !== null && (waterHit < maxT || (!victim && tr.stopHit && !tr.stopHit.box && waterHit <= maxT + 0.005));
-    if (hitsWater && !victim) maxT = waterHit;
-    const decalLimit = hitsWater ? waterHit : maxT;
+    let hitsWater = waterHit !== null && (waterHit < maxT || (!victim && tr.stopHit && !tr.stopHit.box && waterHit <= maxT + 0.005));
+    // Bể nước (đài phun…): hộp va chạm là khối đặc cao tới thành bể, nằm trên mặt nước. Đạn dừng ở nóc hộp mà ngay
+    // dưới đó có mặt nước thật → trúng nước (tóe nước, không để lỗ đạn nổi trên mặt nước).
+    if (!hitsWater && !victim && waterHit !== null && tr.stopHit?.box && tr.stopHit.ny > 0.7 && waterHit - maxT < WATER_UNDER_TOP / Math.max(0.05, -dir.y)) {
+      const top = _v.copy(eye).addScaledVector(dir, maxT);
+      const below = this.water.hitDistance(top, _n.set(0, -1, 0), WATER_UNDER_TOP);
+      if (below !== null) { hitsWater = true; }
+    }
+    if (hitsWater && !victim) maxT = waterHit!;
+    const decalLimit = hitsWater ? Math.min(waterHit!, tr.stopT - 0.01) : maxT;
     // Lỗ đạn ở các lớp vật đã xuyên qua (vẽ lên mặt hình thật trong đoạn đạn đi qua hộp: Effects.pierce)
     for (const l of tr.layers) {
       if (l.tIn > decalLimit) break;
@@ -3377,7 +3386,7 @@ ${this.gpuName()}`;
       (fx.pen ??= []).push([...v3(_v.copy(eye).addScaledVector(dir, l.tIn)), ...v3(_v.copy(eye).addScaledVector(dir, Math.min(l.tOut, decalLimit))), l.box.kind, out ? 1 : 0]);
     }
     const end = new THREE.Vector3().copy(eye).addScaledVector(dir, maxT);
-    if (hitsWater) fx.imp.push(impactRec(_v.copy(eye).addScaledVector(dir, waterHit), { x: 0, y: 1, z: 0 }, 'water', sound));
+    if (hitsWater) fx.imp.push(impactRec(_v.copy(eye).addScaledVector(dir, waterHit!), { x: 0, y: 1, z: 0 }, 'water', sound));
     if (victim) {
       if (!victim.isSpawnProtected(this.time)) fx.blood.push([...v3(end), ...v3(_n.copy(dir).negate()), victim.team === 'orange' ? 1 : 0, group === 'head' ? 1 : 0]);
       const mul = traceMulAt(tr, maxT);

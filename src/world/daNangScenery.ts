@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Kit } from './landmarks';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Kit } from './landmarks';
 
 /**
  * Cảnh nền riêng của map Đà Nẵng (ngoài vùng chơi, không va chạm), dựng thay phần tương ứng trong DaNang.glb
@@ -17,6 +18,43 @@ export function daNangScenery(k: Kit) {
   k.place(DN_SCENE.linhUng.x, DN_SCENE.linhUng.z, DN_SCENE.linhUng.s, undefined, DN_SCENE.linhUng.y); linhUng(k);
   k.place(DN_SCENE.cauVang.x, DN_SCENE.cauVang.z, DN_SCENE.cauVang.s, undefined, 4); cauVang(k);
   k.place(0, 0, 1, 0, 0); beach(k);
+}
+
+/**
+ * Ô che cho các sạp trái cây ngoài phố: mô hình gốc chỉ có cột thép trơ (đỉnh y 6,4) mà không có tán (người dùng
+ * 2026-12-20). Toạ độ đỉnh cột tính từ DaNang.glb (nút Stall: cột steel x 1,005 z 0,35 cục bộ, cao 2,4 m) + dời gốc của
+ * importer (−80, +4, −68). 12 sạp trong Chợ Hàn (khu B) đã bỏ cột từ 2026-12-13 nên không có ô.
+ * Chỉ là hình (không va chạm): tán cao ~2,2 m trên mặt phố, trên đầu người; đạn / lựu đi qua như vải.
+ */
+export const STALL_UMBRELLAS: { x: number; y: number; z: number; col: number }[] = [
+  { x: 31.0, y: 6.4, z: 54.35, col: 0xc8322a },    // TSpawnRow_Stall_E (dãy sạp gần chỗ xuất phát phe Công)
+  { x: -1.0, y: 6.4, z: -35.65, col: 0x2f6fb8 },   // Auto_Street_15
+  { x: -6.5, y: 6.4, z: 35.35, col: 0xc8322a },    // Auto_Street_16
+  { x: 36.5, y: 6.4, z: -27.15, col: 0x2e8a4a },   // HemA_SapHang (hẻm A)
+];
+
+/** Ô chợ trên các sạp (trong vùng chơi nên dựng riêng, không gộp vào cảnh nền): một mesh, mapBuilder gắn vào map. */
+export function buildStallUmbrellas(): THREE.Mesh {
+  const k = new Kit();
+  k.place(0, 0, 1, 0, 0);
+  stallUmbrellas(k);
+  const m = new THREE.Mesh(mergeGeometries(k.geos)!, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.name = 'dn-stall-umbrellas';
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+/** Ô chợ: nối cán thép lên, tán 8 múi xen màu / trắng, núm đỉnh. */
+function stallUmbrellas(k: Kit) {
+  const R = 1.35, H = 0.5, lift = 0.25;
+  for (const u of STALL_UMBRELLAS) {
+    k.cyl(u.x, u.y, u.z, 0.025, 0.025, lift + H, 0x6c6f73, 6);
+    for (let i = 0; i < 8; i++) {
+      const g = new THREE.ConeGeometry(R, H, 1, 1, false, i * Math.PI / 4, Math.PI / 4);
+      k.add(g, i % 2 ? 0xf2efe6 : u.col, u.x, u.y + lift + H / 2, u.z);
+    }
+    k.sph(u.x, u.y + lift + H + 0.03, u.z, 0.06, 0xe8e8e0);
+  }
 }
 
 /** Chỗ đặt (thế giới) và độ phóng to các công trình — chỉnh ở đây. */

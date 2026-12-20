@@ -36,6 +36,9 @@ export const DECAL_TUNING = {
   ],
 };
 
+/** Không đặt nắp cống / song chắn rác trong chừng này m quanh điểm xuất phát phe Công. */
+const SPAWN_CLEAR = 8;
+
 /** Mặt đất riêng từng map (thay `groundPerCell`, `ground` của DECAL_TUNING); `max`: số tối đa của một loại cả map. */
 export interface GroundTuning { groundPerCell: number; ground: { id: number; w: number; weight: number }[]; max?: Partial<Record<number, number>> }
 export const DECAL_GROUND_BY_MAP: Record<string, GroundTuning> = {
@@ -379,7 +382,11 @@ export function placeQuads(map: MapData, ground: Ground | null, walls: Walls | n
     // u × v hướng lên (nhìn từ trên xuống chữ không bị ngược)
     const u = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).multiplyScalar(w);
     const v = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(w);
-    out.push({ o: new THREE.Vector3(x, gy + 0.012 + i * 1e-5, z), u, v, n: new THREE.Vector3(0, 1, 0), id: kind.id });
+    // Nắp cống / song chắn rác không nằm giữa chỗ xuất phát phe Công (người dùng 2026-12-20). Vẫn tính lượt như cũ
+    // (không `continue`) để chuỗi ngẫu nhiên và vị trí các vết dán khác giữ nguyên.
+    const nearSpawn = (kind.id === D.Manhole || kind.id === D.Drain)
+      && map.spawns.attack.some((sp) => Math.hypot(sp.x - x, sp.z - z) < SPAWN_CLEAR);
+    if (!nearSpawn) out.push({ o: new THREE.Vector3(x, gy + 0.012 + i * 1e-5, z), u, v, n: new THREE.Vector3(0, 1, 0), id: kind.id });
     count.set(kind.id, (count.get(kind.id) ?? 0) + 1);
     i++;
   }
