@@ -1,0 +1,32 @@
+[
+  {
+    "variant": "base",
+    "submitted": 2990.60000000149,
+    "firstDrawMs": 3155.000000000371,
+    "gpu": "NVIDIA GeForce RTX 3060"
+  },
+  {
+    "variant": "no-water",
+    "submitted": 1322.199999999255,
+    "firstDrawMs": 1379.0999999992546,
+    "gpu": "NVIDIA GeForce RTX 3060"
+  },
+  {
+    "variant": "no-ao",
+    "submitted": 1631,
+    "firstDrawMs": 1695.3999999992548,
+    "gpu": "NVIDIA GeForce RTX 3060"
+  },
+  {
+    "variant": "single-shadow",
+    "submitted": 5493.800000000745,
+    "firstDrawMs": 5511.300000000745,
+    "gpu": "NVIDIA GeForce RTX 3060"
+  },
+  {
+    "variant": "base",
+    "submitted": 1417.0999999996275,
+    "firstDrawMs": 1440,
+    "gpu": "NVIDIA GeForce RTX 3060"
+  }
+]

@@ -1,0 +1,68 @@
+[
+  {
+    "legacy": true,
+    "menuMs": 16243,
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "quality": "ultra",
+    "startingPrograms": 122,
+    "addedPrograms": 19,
+    "submittedMs": 3470.7999999988824,
+    "gpuFrameMs": 3493.0999999985106,
+    "fencePassed": true
+  },
+  {
+    "legacy": false,
+    "menuMs": 5974,
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "quality": "ultra",
+    "startingPrograms": 93,
+    "addedPrograms": 14,
+    "submittedMs": 839.4000000003725,
+    "gpuFrameMs": 861.8999999988828,
+    "fencePassed": true
+  },
+  {
+    "legacy": false,
+    "menuMs": 5030,
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "quality": "ultra",
+    "startingPrograms": 93,
+    "addedPrograms": 13,
+    "submittedMs": 940.1999999992549,
+    "gpuFrameMs": 1042.2000000003727,
+    "fencePassed": true
+  },
+  {
+    "legacy": true,
+    "menuMs": 5825,
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "quality": "ultra",
+    "startingPrograms": 122,
+    "addedPrograms": 18,
+    "submittedMs": 909.2999999988824,
+    "gpuFrameMs": 975.6999999985101,
+    "fencePassed": true
+  },
+  {
+    "legacy": true,
+    "menuMs": 5791,
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "quality": "ultra",
+    "startingPrograms": 121,
+    "addedPrograms": 20,
+    "submittedMs": 1046.199999999255,
+    "gpuFrameMs": 1076.6000000000004,
+    "fencePassed": true
+  },
+  {
+    "legacy": false,
+    "menuMs": 4928,
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "quality": "ultra",
+    "startingPrograms": 93,
+    "addedPrograms": 13,
+    "submittedMs": 768.8000000007451,
+    "gpuFrameMs": 833.3000000003722,
+    "fencePassed": true
+  }
+]

@@ -117,7 +117,6 @@ const NAMES: Record<Team, string[]> = {
 /** Số người mỗi đội (thiếu người thật thì bot vào thay). */
 const TEAM_SIZE = 5;
 /** Phòng tập: số bia tối đa mỗi phe (bia địch, bia đồng đội). */
-const PRACTICE_TARGETS_PER_TEAM = 5;
 
 /** Chơi đơn với bot / máy chủ phòng online / máy khách (người vào phòng). */
 export type GameMode = 'solo' | 'host' | 'client';
@@ -162,6 +161,7 @@ const impactRec = (at: THREE.Vector3, n: { x: number; y: number; z: number }, ki
 export interface ShotFx { imp: (number | string)[][]; blood: number[][]; /** Lớp vật đạn xuyên: điểm vào, điểm ra, loại, ra hết (1) hay dừng trong vật (0). */ pen?: (number | string)[][] }
 
 const _dir = new THREE.Vector3();
+const _renderSize = new THREE.Vector2();
 const _eye = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -274,6 +274,7 @@ export class Game implements BotWorld {
   private frameMouse = { x: 0, y: 0 };
   private shake = 0;
   private shadowFrame = 0;
+  private nextShadowAt = 0;
   /** Độ phân giải động: tỉ lệ so với độ phân giải gốc của mức chất lượng (0,6..1). */
   private resScale = 1;
   private frameEma = 16.7;
@@ -547,7 +548,7 @@ export class Game implements BotWorld {
         // Biên dịch shader với đèn / môi trường của cảnh chính mà không gắn hình vào cảnh (menu không bị nháy)
         this.shadows.track(s.root);
         try {
-          await this.renderer.compileAsync(s.root, this.camera, this.scene);
+          await this.postfx.precompileMap(s.root);
           s.root.traverse((o) => {
             const m = o as THREE.Mesh;
             if (!m.isMesh) return;
@@ -608,8 +609,7 @@ export class Game implements BotWorld {
     this.effects.tracer(_v, _w.set(0, -199, 0));
     this.effects.muzzleFlash(_v, this.camera);
     this.shadows.track(this.scene);
-    this.renderer.compile(this.scene, this.camera);
-    this.renderer.compile(this.vmScene, this.vmCamera);
+    this.postfx.precompileScene();
     this.viewmodel.hideAll();
     this.grenades.clear();
     this.ground.remove(it);
@@ -640,7 +640,7 @@ export class Game implements BotWorld {
     return Math.min(1, occ);
   }
 
-  applySettings() {
+  applySettings(updateGraphics = true) {
     const st = this.settings;
     // Tâm ngắm
     for (const id of ['crosshair', 'ch-preview']) {
@@ -671,9 +671,15 @@ export class Game implements BotWorld {
     this.voice.volume = st.volume;
     if (st.ambient === 'on' && this.running) this.audio.startAmbient();
     if (st.ambient !== 'on') this.audio.stopAmbient();
+    this.audio.setVolume(st.volume);
+    if (!updateGraphics) return;
     const q = this.settings.quality;
     this.resScale = 1;
-    this.renderer.setPixelRatio(this.basePixelRatio());
+    this.frameEma = 16.7;
+    this.slowFor = this.fastFor = 0;
+    this.upBlockedUntil = 0;
+    const ratio = this.basePixelRatio();
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     // Đổi mức đồ họa → thử lại đầy đủ hiệu ứng (bậc giảm tải tính lại từ đầu)
     if (this.appliedQuality !== q) { this.appliedQuality = q; this.postfx?.setPerf(0); }
     this.postfx?.setQuality(q, this.weakGpu());
@@ -685,7 +691,6 @@ export class Game implements BotWorld {
     this.water.scale = this.weakGpu() ? LAKE.reflect.scale.weak : q === 'ultra' ? LAKE.reflect.scale.ultra : LAKE.reflect.scale.high;
     this.applyShadows();
     this.applySurfaceTextures();
-    this.audio.setVolume(this.settings.volume);
     this.resize();
   }
 
@@ -766,7 +771,8 @@ export class Game implements BotWorld {
 
   private resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setSize(w, h);
+    const size = this.renderer.getSize(_renderSize);
+    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h);
     this.postfx?.setSize(w, h);
     this.camera.aspect = this.vmCamera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -837,6 +843,40 @@ export class Game implements BotWorld {
     this.practiceInfiniteMagazine = false;
     this.practiceTargetNumber = 0;
     this.startMatch(undefined, undefined, { blue: 0, orange: targets }, { map, side });
+  }
+
+  /** Vẽ trước các mẫu bia dưới màn hình chờ để chuẩn bị shader, texture và hình khối. */
+  warmPracticeTargets() {
+    if (!this.practicing || !hasCharacterModels()) return;
+    const models: GlbCharacterModel[] = [];
+    const p = this.player;
+    const dir = new THREE.Vector3();
+    dirFromAngles(p.yaw, 0, dir);
+    try {
+      for (const side of ['attack', 'defend'] as const) {
+        const c = new Character('', 'blue', false, 0);
+        c.prepareRound(side, false);
+        for (let variant = 0; variant < TEAM_SIZE; variant++) {
+          c.pos.copy(p.pos).addScaledVector(dir, 4 + variant * 0.1);
+          c.pos.x += dir.z * (variant - 2 + (side === 'attack' ? -0.5 : 0.5)) * 0.35;
+          c.pos.z -= dir.x * (variant - 2 + (side === 'attack' ? -0.5 : 0.5)) * 0.35;
+          c.prevPos.copy(c.pos);
+          c.yaw = p.yaw + Math.PI;
+          const model = new GlbCharacterModel(variant);
+          models.push(model);
+          model.setOutline(true);
+          model.update(c, 1, 0, this.time);
+          this.scene.add(model.root);
+        }
+      }
+      this.renderer.shadowMap.needsUpdate = true;
+      this.render(1, 0);
+    } finally {
+      for (const model of models) this.removeCharacterModel(model);
+      // Ảnh bóng vừa vẽ có bia mẫu. Vẽ lại cảnh thật trước khi đóng màn hình chờ.
+      this.renderer.shadowMap.needsUpdate = true;
+      this.render(1, 0);
+    }
   }
 
   startDeathmatch(map: MapId) {
@@ -912,9 +952,12 @@ export class Game implements BotWorld {
     this.resetMatch();
     this.mode = 'client';
     this.match = new Match(blueSide);
+    setDeathmatchCharacters(false);
     for (const r of roster) {
       const c = new Character(r.name, r.team, r.id === myId, r.id);
       c.human = r.human;
+      // Renderer có thể chạy trước khi gói trạng thái đầu tiên từ máy chủ phòng đến.
+      c.prepareRound(this.match.sideOf[r.team], false);
       c.alive = false;
       this.chars.push(c);
       if (r.id === myId) this.player = c;
@@ -1415,22 +1458,26 @@ ${this.gpuName()}`;
   /** Độ phân giải gốc theo mức chất lượng (mức Cao: theo màn hình nhưng tối đa 1,25×). */
   private basePixelRatio() {
     const q = this.settings.quality;
-    return q === 'low' ? 0.75 : q === 'medium' ? 1 : q === 'ultra' ? Math.max(1.5, Math.min(window.devicePixelRatio * 1.25, 2)) : Math.min(window.devicePixelRatio, 1.25);
+    return q === 'low' ? 0.75 : q === 'medium' ? 1 : q === 'ultra' ? Math.max(1.25, Math.min(window.devicePixelRatio * 1.25, 2)) : Math.min(window.devicePixelRatio, 1.25);
   }
 
   /**
-   * Độ phân giải động: FPS tụt dưới ~50 liên tục 1 giây → giảm độ phân giải 10% (thấp nhất 75%: thấp hơn thì địch ở xa nhòe).
+   * Độ phân giải động: FPS tụt dưới ~50 liên tục 1 giây → giảm 10% độ phân giải cơ sở.
    * Mượt ổn định (≥ ~57 FPS) 5 giây → tăng lại 5%. Vừa phải giảm thì 20 giây sau mới thử tăng.
    */
   private adaptResolution(rawDt: number, now: number) {
-    if (!this.running || this.paused || this.settings.quality === 'low' || rawDt > 0.1 || rawDt <= 0) return;
+    if (!this.running || this.paused || rawDt > 0.1 || rawDt <= 0) return;
+    const low = this.settings.quality === 'low';
+    if (low && !this.weakGpu()) return;
+    // Mức Thấp đã vẽ 75% kích thước cửa sổ. Chỉ giảm thêm một bậc trên GPU yếu.
+    const minScale = low ? 0.9 : 0.75;
     const ms = rawDt * 1000;
     this.frameEma += (ms - this.frameEma) * 0.1;
     this.slowFor = this.frameEma > 20 ? this.slowFor + rawDt : 0;
     this.fastFor = this.frameEma < 17.6 ? this.fastFor + rawDt : 0;
     // Đã hạ độ phân giải hết mức mà vẫn giật 3 giây → giảm bớt hiệu ứng nặng (khử răng cưa, bloom, bóng đổ);
     // mượt lâu (30 giây ở 100% độ phân giải) thì thử trả lại một bậc
-    if (this.slowFor > 3 && this.resScale <= 0.75 && this.postfx.perf < 3 && now > this.perfBlockedUntil) {
+    if (!low && this.slowFor > 3 && this.resScale <= minScale && this.postfx.perf < 3 && now > this.perfBlockedUntil) {
       this.postfx.setPerf(this.postfx.perf + 1);
       this.applyShadows();
       this.restartBlackWatch();
@@ -1439,7 +1486,7 @@ ${this.gpuName()}`;
       console.info(`Máy yếu: giảm tải bậc ${this.postfx.perf}`);
       return;
     }
-    if (this.fastFor > 30 && this.resScale >= 1 && this.postfx.perf > 0 && now > this.perfBlockedUntil + 60000) {
+    if (!low && this.fastFor > 30 && this.resScale >= 1 && this.postfx.perf > 0 && now > this.perfBlockedUntil + 60000) {
       this.postfx.setPerf(this.postfx.perf - 1);
       this.applyShadows();
       this.restartBlackWatch();
@@ -1448,8 +1495,8 @@ ${this.gpuName()}`;
       return;
     }
     let next = this.resScale;
-    if (this.slowFor > 1 && this.resScale > 0.75) {
-      next = Math.max(0.75, this.resScale - 0.1);
+    if (this.slowFor > 1 && this.resScale > minScale) {
+      next = Math.max(minScale, this.resScale - 0.1);
       this.upBlockedUntil = now + 20000;
     } else if (this.fastFor > 5 && this.resScale < 1 && now > this.upBlockedUntil) {
       next = Math.min(1, this.resScale + 0.05);
@@ -1646,9 +1693,9 @@ ${this.gpuName()}`;
     const p = this.player;
     const team: Team = ally ? p.team : p.team === 'blue' ? 'orange' : 'blue';
     const label = ally ? 'bia đồng đội' : 'bia';
-    // Tối đa PRACTICE_TARGETS_PER_TEAM bia mỗi phe (không tính người chơi) → cả phòng tối đa 10 bia
-    if (this.chars.filter((c) => c !== p && c.team === team).length >= PRACTICE_TARGETS_PER_TEAM) {
-      return `Đã đủ ${PRACTICE_TARGETS_PER_TEAM} ${ally ? 'bia đồng đội' : 'bia địch'}.`;
+    // Người chơi chiếm một suất trong đội. Bia chết vẫn chiếm suất để có thể hồi sinh.
+    if (this.chars.filter((c) => c.team === team).length >= TEAM_SIZE) {
+      return `Đã đủ ${TEAM_SIZE - Number(ally)} ${ally ? 'bia đồng đội' : 'bia địch'}.`;
     }
     const eye = p.eye(new THREE.Vector3());
     const dir = new THREE.Vector3();
@@ -3707,17 +3754,23 @@ ${this.gpuName()}`;
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
     this.shadowFrame++;
-    // Bóng đổ vẽ lại 30 lần/giây (mọi mức) — mắt khó nhận ra, đỡ gần một nửa tải bóng
-    if (this.shadowFrame % 2 === 0 || !this.running) {
-      this.renderer.shadowMap.needsUpdate = true;
+    const renderTime = performance.now() / 1000;
+    const shadowMap = this.renderer.shadowMap;
+    // Giữ nhịp tối đa khoảng 30 Hz trong trận, kể cả trên màn hình 144/240 Hz.
+    // Vẫn chỉ vẽ tối đa cách một khung khi FPS thấp và xử lý ngay yêu cầu vẽ lại từ cài đặt.
+    const shadowDue = this.shadowFrame % 2 === 0 && renderTime + 0.001 >= this.nextShadowAt;
+    if (shadowMap.enabled && (shadowMap.needsUpdate || !this.running || shadowDue)) {
+      shadowMap.needsUpdate = true;
+      this.nextShadowAt = this.running && shadowDue
+        ? Math.max(renderTime + 1 / 60, this.nextShadowAt + 1 / 30)
+        : renderTime + 1 / 30;
       // Bóng nhiều tầng bám theo camera: chỉ dời các tầng ở khung vẽ lại bóng, để ảnh bóng và vị trí tầng khớp nhau
       this.shadows.update();
     }
     // Vật mới xuất hiện (nhân vật, súng rơi, lựu…) phải gắn bóng nhiều tầng trước khi vẽ
-    this.shadows.track(this.scene);
-    const renderTime = performance.now() / 1000;
+    this.shadows.track(this.scene, true);
     // Giữ cùng pha cờ khi dùng lại bản đồ bóng của khung trước.
-    if (!this.renderer.shadowMap.enabled || this.renderer.shadowMap.needsUpdate) setFlagWaveTime(renderTime);
+    if (!shadowMap.enabled || shadowMap.needsUpdate) setFlagWaveTime(renderTime);
     this.sky?.position.copy(this.camera.position);
     if (this.skyMat) this.skyMat.uniforms.time.value = renderTime;
     this.mapMixer?.update(dt);
@@ -3732,6 +3785,7 @@ ${this.gpuName()}`;
   private blackCount = 0;
 
   private restartBlackWatch() {
+    this.postfx?.resetBlackProbe();
     this.blackCount = 0;
     this.blackNext = this.settings.quality === 'low' ? Infinity : 0;
   }
@@ -3744,6 +3798,7 @@ ${this.gpuName()}`;
     const now = performance.now();
     if (now < this.blackNext) return;
     const black = this.postfx.isBlack();
+    if (black === undefined) return;
     this.blackNext = black === false ? Infinity : now + 1500;
     if (black !== true) { this.blackCount = 0; return; }
     if (++this.blackCount < 3) return;

@@ -95,10 +95,10 @@ const swatOn = () => { try { return globalThis.localStorage?.getItem('diem-nong-
 /** Tay góc nhìn thứ nhất của phe cảnh sát luôn là tay đặc nhiệm (cả ở Tử chiến khi mặc bộ cảnh sát cũ). */
 export const swatArmsFor = (outfit: Outfit) => outfit === 'police' && swatOn() && swat.some(Boolean);
 /** Danh sách (tên file, GLTF) của một phe theo chế độ hiện tại. */
-function pool(outfit: Outfit): { files: string[]; gltfs: (GLTF | undefined)[] } {
+function pool(outfit: Outfit, deathmatch = deathmatchPool): { files: string[]; gltfs: (GLTF | undefined)[] } {
   const old = { files: CHARACTERS[outfit], gltfs: chars[outfit] };
   if (outfit !== 'police' || !swatOn() || !swat.some(Boolean)) return old;
-  if (deathmatchPool) return { files: [...CHARACTERS.police, ...SWAT], gltfs: [...chars.police, ...swat] };
+  if (deathmatch) return { files: [...CHARACTERS.police, ...SWAT], gltfs: [...chars.police, ...swat] };
   return { files: SWAT, gltfs: swat };
 }
 
@@ -352,8 +352,8 @@ export function showSuppressor(root: THREE.Object3D, id: WeaponId, off = false) 
 }
 
 /** Tên file bộ đồ mà nhân vật `variant` mặc (cùng cách chọn với characterModel, không dựng mô hình). */
-export function characterFileOf(outfit: Outfit, variant: number): string | null {
-  const { files, gltfs } = pool(outfit);
+export function characterFileOf(outfit: Outfit, variant: number, deathmatch?: boolean): string | null {
+  const { files, gltfs } = pool(outfit, deathmatch);
   const idx = gltfs.map((g, k) => (g ? k : -1)).filter((k) => k >= 0);
   if (!idx.length) return null;
   return files[idx[((variant % idx.length) + idx.length) % idx.length]];
@@ -415,8 +415,8 @@ export function applySwatArms(root: THREE.Object3D) {
 }
 
 /** Bản sao nhân vật (khung xương riêng) + hoạt ảnh góc nhìn thứ ba dùng chung. `variant` chọn 1 trong 5 bộ đồ. */
-export function characterModel(outfit: Outfit, variant: number): { scene: THREE.Object3D; animations: THREE.AnimationClip[]; file: string } | null {
-  const { files, gltfs } = pool(outfit);
+export function characterModel(outfit: Outfit, variant: number, deathmatch?: boolean): { scene: THREE.Object3D; animations: THREE.AnimationClip[]; file: string } | null {
+  const { files, gltfs } = pool(outfit, deathmatch);
   const list = gltfs.filter((g): g is GLTF => !!g);
   if (!list.length || !tpAnims) return null;
   const g = list[((variant % list.length) + list.length) % list.length];

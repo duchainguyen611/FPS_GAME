@@ -2,6 +2,7 @@ import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { isMapId, MAPS, type MapId } from './world/mapData';
 import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
 import { warmWeaponIcons } from './game/weaponIcons';
+import { warmPortraits } from './game/portraits';
 import { WEAPONS, type WeaponId } from './game/weapons';
 import type { Team } from './game/character';
 import { hostRoom, joinRoom, type BotCounts, type ClientSession, type HostSession } from './net/session';
@@ -25,6 +26,8 @@ if (!gl2) {
 }
 // Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
 await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; }, settings.map);
+$('loading-text').textContent = 'Đang chuẩn bị chân dung…';
+await warmPortraits();
 $('loading-text').textContent = 'Đang dựng khu phố…';
 // Vẽ sẵn hình súng (bảng hạ gục, menu mua) để không giật khung hình ở lần hạ gục đầu tiên
 const ALL_IDS = Object.keys(WEAPONS) as WeaponId[];
@@ -81,7 +84,7 @@ document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
     (settings as any)[key] = b.dataset.v;
     save();
     refreshSeg(key);
-    game.applySettings();
+    game.applySettings(key === 'quality');
     if (key === 'map') onMapPicked();
   }));
   refreshSeg(key);
@@ -123,7 +126,7 @@ const slider = (id: string, key: 'sensitivity' | 'volume' | 'fov', fmt: (v: numb
     settings[key] = parseFloat(el.value);
     label.textContent = fmt(settings[key]);
     save();
-    game.applySettings();
+    game.applySettings(false);
   });
 };
 slider('sens', 'sensitivity', (v) => v.toFixed(2));
@@ -198,11 +201,19 @@ async function startLocal(practice?: { map: MapId; targets: number; side: Settin
     // Bản đồ đã tải sẵn thì vào ngay để giữ thao tác bấm dùng cho khóa chuột.
     if (!mapReady(map)) await ensureMap(map, (text) => { loading.textContent = text; });
     if (practice) {
+      loading.textContent = 'Đang chuẩn bị bia tập…';
+      await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
       game.startPractice(map, practice.targets, practice.side);
+      game.warmPracticeTargets();
       practiceAmmo.checked = game.practiceInfiniteMagazine;
       practiceRespawn.checked = game.practiceAutoRespawn;
-    } else if (deathmatch) game.startDeathmatch(map);
-    else game.startMatch();
+    } else if (deathmatch) {
+      loading.textContent = 'Đang chuẩn bị hình ảnh trận Tử chiến…';
+      await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      game.startDeathmatch(map);
+      // Giữ màn hình chờ qua khung đầu dựng đội hình và hậu kỳ.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    } else game.startMatch();
     menu.classList.add('hidden');
     practiceSetup.classList.add('hidden');
     dmSetup.classList.add('hidden');
@@ -478,7 +489,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     settings.showFps = settings.showFps === 'on' ? 'off' : 'on';
     save();
-    game.applySettings();
+    game.applySettings(false);
     document.querySelectorAll<HTMLElement>('.seg[data-key="showFps"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.showFps));
   }
 });

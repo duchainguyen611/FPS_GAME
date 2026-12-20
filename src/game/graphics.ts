@@ -87,25 +87,29 @@ export class SunShadows {
   }
 
   /** Gắn bóng nhiều tầng cho mọi vật liệu có ánh sáng chưa gắn trong `root`. Rẻ: chỉ tra bảng khi đã gắn. */
-  track(root: THREE.Object3D) {
+  track(root: THREE.Object3D, visibleOnly = false) {
     const csm = this.csm;
     if (!csm) return;
-    root.traverse((o) => {
+    const hook = (mt: THREE.Material) => {
+      if (this.hooked.has(mt) || !isLit(mt)) return;
+      const prev = mt.onBeforeCompile;
+      csm.setupMaterial(mt);
+      const csmHook = mt.onBeforeCompile;
+      // Cùng lúc gắn phần bù sáng vùng có mái che (localFill): chỉ có khi bóng nhiều tầng bật (Cao / Cực cao)
+      mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); patchLocalFill(sh); };
+      mt.defines = { ...mt.defines, CSM_GEN: this.generation };
+      mt.needsUpdate = true;
+      this.hooked.set(mt, prev);
+    };
+    const visit = (o: THREE.Object3D) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      for (const mt of mats) {
-        if (!mt || this.hooked.has(mt) || !isLit(mt)) continue;
-        const prev = mt.onBeforeCompile;
-        csm.setupMaterial(mt);
-        const csmHook = mt.onBeforeCompile;
-        // Cùng lúc gắn phần bù sáng vùng có mái che (localFill): chỉ có khi bóng nhiều tầng bật (Cao / Cực cao)
-        mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); patchLocalFill(sh); };
-        mt.defines = { ...mt.defines, CSM_GEN: this.generation };
-        mt.needsUpdate = true;
-        this.hooked.set(mt, prev);
-      }
-    });
+      if (Array.isArray(m.material)) {
+        for (const material of m.material) if (material) hook(material);
+      } else if (m.material) hook(m.material);
+    };
+    if (visibleOnly) root.traverseVisible(visit);
+    else root.traverse(visit);
   }
 
   /** Gọi trong khung hình sẽ vẽ lại bóng: dời các tầng theo camera. */
@@ -289,6 +293,7 @@ export class PostFX {
   /** GTAO tính ở bao nhiêu phần độ phân giải (0 = tắt). */
   private aoScale = 0;
   private size = { w: 1, h: 1 };
+  private pixelRatio = 0;
   enabled = true;
   /** Bậc an toàn cho card vẽ hỏng (0..SAFE_MAX). */
   safe = 0;
@@ -378,14 +383,36 @@ void main() {`)
   }
 
   setSize(w: number, h: number) {
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    this.composer.setSize(w, h);
+    const pr = this.renderer.getPixelRatio();
+    if (w === this.size.w && h === this.size.h && pr === this.pixelRatio) return;
+    if (pr !== this.pixelRatio) this.composer.setPixelRatio(pr);
+    if (w !== this.size.w || h !== this.size.h) this.composer.setSize(w, h);
+    this.pixelRatio = pr;
     this.size = { w, h };
     this.resizeAo();
     // Bloom: tự nó đã tính ở 1/2 độ phân giải; truyền 1/2 nữa → 1/4 (quầng sáng vốn mờ, đỡ tải đáng kể)
     this.bloom.setSize(Math.ceil(w * this.renderer.getPixelRatio() / 2), Math.ceil(h * this.renderer.getPixelRatio() / 2));
-    const pr = this.renderer.getPixelRatio();
     this.fxaa.material.uniforms.resolution.value.set(1 / Math.max(1, w * pr), 1 / Math.max(1, h * pr));
+  }
+
+  private withSceneTarget<T>(compile: () => T): T {
+    const previous = this.renderer.getRenderTarget();
+    // Three chọn biến thể shader theo đích vẽ, bao gồm tone mapping và không gian màu.
+    this.renderer.setRenderTarget(this.enabled ? this.composer.readBuffer : null);
+    try { return compile(); }
+    finally { this.renderer.setRenderTarget(previous); }
+  }
+
+  precompileScene() {
+    this.withSceneTarget(() => {
+      this.renderer.compile(this.scene, this.camera);
+      this.renderer.compile(this.vmScene, this.vmCamera);
+    });
+  }
+
+  precompileMap(root: THREE.Object3D) {
+    // compileAsync bắt đầu biên dịch ngay rồi mới chờ driver, đích vẽ được trả lại trước khi nhường luồng.
+    return this.withSceneTarget(() => this.renderer.compileAsync(root, this.camera, this.scene));
   }
 
   /** Composer đặt cỡ mọi pass theo màn hình; GTAO đặt lại theo tỉ lệ riêng (nửa độ phân giải ở mức Cao). */
@@ -396,21 +423,63 @@ void main() {`)
   }
 
   private probe = new Uint8Array(0);
+  private pendingProbe: { buffer: WebGLBuffer; fence: WebGLSync; size: number } | null = null;
+
+  resetBlackProbe() {
+    if (!this.pendingProbe) return;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    gl.deleteSync(this.pendingProbe.fence);
+    gl.deleteBuffer(this.pendingProbe.buffer);
+    this.pendingProbe = null;
+  }
+
   /**
-   * Ảnh vừa vẽ ra màn hình đen tuyệt đối? Đọc 2 hàng điểm ảnh ngang màn hình (gọi ngay sau render, cùng khung hình).
-   * Dùng để phát hiện card không chạy được hậu kỳ và tự hạ đồ họa.
+   * Lấy mẫu hai hàng ngay sau khi vẽ. Chỉ đọc về CPU khi GPU báo đã xong.
+   * undefined: GPU còn bận; null: chưa lấy được mẫu hợp lệ.
    */
-  isBlack(): boolean | null {
-    const gl = this.renderer.getContext();
-    if (gl.isContextLost()) return null;
+  isBlack(): boolean | null | undefined {
+    // Game yêu cầu WebGL 2 trước khi khởi tạo renderer.
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (gl.isContextLost()) { this.resetBlackProbe(); return null; }
+    const pending = this.pendingProbe;
+    if (pending) {
+      const status = gl.clientWaitSync(pending.fence, 0, 0);
+      if (status === gl.TIMEOUT_EXPIRED) return undefined;
+      if (status === gl.WAIT_FAILED) { this.resetBlackProbe(); return null; }
+      const previous = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) as WebGLBuffer | null;
+      if (this.probe.length !== pending.size) this.probe = new Uint8Array(pending.size);
+      try {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pending.buffer);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.probe);
+      } finally {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, previous);
+        this.resetBlackProbe();
+      }
+      for (let i = 0; i < this.probe.length; i += 4) {
+        if (this.probe[i] + this.probe[i + 1] + this.probe[i + 2] > 6) return false;
+      }
+      return true;
+    }
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     if (w < 64 || h < 8) return null;
-    if (this.probe.length !== w * 4) this.probe = new Uint8Array(w * 4);
-    for (const fy of [0.35, 0.6]) {
-      gl.readPixels(0, Math.floor(h * fy), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.probe);
-      for (let i = 0; i < w * 4; i += 4) if (this.probe[i] + this.probe[i + 1] + this.probe[i + 2] > 6) return false;
+    const buffer = gl.createBuffer();
+    if (!buffer) return null;
+    const previous = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) as WebGLBuffer | null;
+    const rowSize = w * 4;
+    try {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, rowSize * 2, gl.STREAM_READ);
+      gl.readPixels(0, Math.floor(h * 0.35), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.readPixels(0, Math.floor(h * 0.6), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, rowSize);
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!fence) return null;
+      this.pendingProbe = { buffer, fence, size: rowSize * 2 };
+      gl.flush();
+      return undefined;
+    } finally {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, previous);
+      if (!this.pendingProbe) gl.deleteBuffer(buffer);
     }
-    return true;
   }
 
   render(withViewModel: boolean, time: number) {

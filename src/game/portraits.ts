@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { characterModel, type Outfit } from './assets';
+import { characterFileOf, characterModel, type Outfit } from './assets';
 
 /**
  * Ảnh đại diện trên thanh điểm: chụp phần đầu – vai của chính mô hình .glb nhân vật (cảnh sát / khủng bố,
@@ -30,11 +30,12 @@ function setup() {
 }
 
 /** Ảnh đại diện của bộ đồ `variant` (cùng cách chọn với nhân vật 3D), null nếu chưa có mô hình / WebGL. */
-export function portraitUrl(outfit: Outfit, variant: number): string | null {
-  const m = characterModel(outfit, variant);
-  if (!m) return null;
-  const id = m.file;
+export function portraitUrl(outfit: Outfit, variant: number, deathmatch?: boolean): string | null {
+  const id = characterFileOf(outfit, variant, deathmatch);
+  if (!id) return null;
   if (cache.has(id)) return cache.get(id)!;
+  const m = characterModel(outfit, variant, deathmatch);
+  if (!m) return null;
   if (!setup()) { cache.set(id, null); return null; }
   const body = m.scene;
   scene!.add(body);
@@ -59,4 +60,18 @@ export function portraitUrl(outfit: Outfit, variant: number): string | null {
   clearTimeout(disposeTimer);
   disposeTimer = window.setTimeout(() => { renderer?.dispose(); renderer?.forceContextLoss(); renderer = null; scene = null; camera = null; }, 2000);
   return url;
+}
+
+/** Chuẩn bị cả trang phục Tử chiến và các chế độ 5v5 trước khi hiện menu. */
+export async function warmPortraits() {
+  for (const outfit of ['police', 'thief'] as const) {
+    const files = new Set<string>();
+    for (let variant = 0; ; variant++) {
+      const file = characterFileOf(outfit, variant, true);
+      if (!file || files.has(file)) break;
+      files.add(file);
+      portraitUrl(outfit, variant, true);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+  }
 }
