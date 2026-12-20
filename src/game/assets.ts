@@ -88,6 +88,15 @@ const CHARACTERS: Record<Outfit, string[]> = {
 // v15 = v13 + phù hiệu đủ 4 mặt bắp tay, gắn lại 100% UpperArm (Codex gắn Chest), tự sáng nhẹ (tools/character-rebuild/add_badge_faces.mjs). Bản v12–v14 đã xóa (2026-12-20), dựng lại bằng tools/character-rebuild nếu cần.
 const SWAT = ['police_dn_1_v15', 'police_dn_2_v15', 'police_dn_3_v15', 'police_dn_4_v15', 'police_dn_5_v15'];
 const swat: (GLTF | undefined)[] = [];
+/**
+ * Người chơi trên máy này, khi ở phe cảnh sát, luôn mặc mẫu cảnh sát cơ động mới bịt kín mặt (đặc nhiệm số 5,
+ * không lộ da) — mọi chế độ: đấu thường, phòng tập, Tử chiến (người dùng 2026-12-20). Các cảnh sát khác mặc mẫu còn lại.
+ */
+const DM_POLICE = 'police_dn_5_v15';
+let dmPlayerVariant: number | null = null;
+/** `variant` (id) của người chơi trên máy này — người đó mặc DM_POLICE khi ở phe cảnh sát. null = không có. */
+export function setLocalPlayerCharacter(variant: number | null) { dmPlayerVariant = variant; }
+const dmPoliceModel = () => swat[SWAT.indexOf(DM_POLICE)];
 let deathmatchPool = false;
 /** Chọn bộ nhân vật theo chế độ: true = Tử chiến. Gọi khi bắt đầu trận. */
 export function setDeathmatchCharacters(on: boolean) { deathmatchPool = on; }
@@ -97,9 +106,14 @@ export const swatArmsFor = (outfit: Outfit) => outfit === 'police' && swatOn() &
 /** Danh sách (tên file, GLTF) của một phe theo chế độ hiện tại. */
 function pool(outfit: Outfit, deathmatch = deathmatchPool): { files: string[]; gltfs: (GLTF | undefined)[] } {
   const old = { files: CHARACTERS[outfit], gltfs: chars[outfit] };
+  if (deathmatch && outfit === 'police' && swatOn()) {
+    const rest = SWAT.filter((f) => f !== DM_POLICE);
+    return { files: [...CHARACTERS.police, ...rest], gltfs: [...chars.police, ...rest.map((f) => swat[SWAT.indexOf(f)])] };
+  }
   if (outfit !== 'police' || !swatOn() || !swat.some(Boolean)) return old;
-  if (deathmatch) return { files: [...CHARACTERS.police, ...SWAT], gltfs: [...chars.police, ...swat] };
-  return { files: SWAT, gltfs: swat };
+  // Bot cảnh sát: 4 mẫu đặc nhiệm còn lại (mẫu bịt kín mặt dành cho người chơi)
+  const rest = SWAT.filter((f) => f !== DM_POLICE);
+  return { files: rest, gltfs: rest.map((f) => swat[SWAT.indexOf(f)]) };
 }
 
 
@@ -377,8 +391,12 @@ export function showSuppressor(root: THREE.Object3D, id: WeaponId, off = false) 
   });
 }
 
+const isDmPlayer = (outfit: Outfit, variant: number, _deathmatch?: boolean) =>
+  outfit === 'police' && variant === dmPlayerVariant && swatOn() && !!dmPoliceModel();
+
 /** Tên file bộ đồ mà nhân vật `variant` mặc (cùng cách chọn với characterModel, không dựng mô hình). */
 export function characterFileOf(outfit: Outfit, variant: number, deathmatch?: boolean): string | null {
+  if (isDmPlayer(outfit, variant, deathmatch)) return DM_POLICE;
   const { files, gltfs } = pool(outfit, deathmatch);
   const idx = gltfs.map((g, k) => (g ? k : -1)).filter((k) => k >= 0);
   if (!idx.length) return null;
@@ -442,6 +460,8 @@ export function applySwatArms(root: THREE.Object3D) {
 
 /** Bản sao nhân vật (khung xương riêng) + hoạt ảnh góc nhìn thứ ba dùng chung. `variant` chọn 1 trong 5 bộ đồ. */
 export function characterModel(outfit: Outfit, variant: number, deathmatch?: boolean): { scene: THREE.Object3D; animations: THREE.AnimationClip[]; file: string } | null {
+  const own = isDmPlayer(outfit, variant, deathmatch) ? dmPoliceModel() : undefined;
+  if (own && tpAnims) return { scene: cloneSkinned(own.scene), animations: tpAnims, file: DM_POLICE };
   const { files, gltfs } = pool(outfit, deathmatch);
   const list = gltfs.filter((g): g is GLTF => !!g);
   if (!list.length || !tpAnims) return null;

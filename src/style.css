@@ -17,6 +17,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #111; font
 .seg.dm-diff button.on { background: color-mix(in srgb, var(--dc) 22%, #2a2a2e); color: #fff; border-color: var(--dc); }
 .seg.dm-diff button.on span { color: #e6e8ea; }
 .seg.dm-diff [data-v="easy"] { --dc: #4cc36b; } .seg.dm-diff [data-v="normal"] { --dc: #e0b43a; }
+.seg.dm-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg.dm-side button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; text-align: left; border-left: 4px solid var(--dc); }
+.seg.dm-side button b { font-size: 16px; }
+.seg.dm-side button span { font-size: 12px; color: #9aa0a8; font-weight: 400; }
+.seg.dm-side button.on { background: color-mix(in srgb, var(--dc) 22%, #2a2a2e); color: #fff; border-color: var(--dc); }
+.seg.dm-side button.on span { color: #e6e8ea; }
+.seg.dm-side [data-v="defend"] { --dc: #4f8fe8; } .seg.dm-side [data-v="attack"] { --dc: #e8703a; }
 .seg.dm-diff [data-v="hard"] { --dc: #ff8a1f; } .seg.dm-diff [data-v="nightmare"] { --dc: #e8423a; }
 .dm-actions { display: flex; gap: 10px; }
 .dm-actions .primary { flex: 2; } .dm-actions .secondary { flex: 1; }
@@ -374,7 +381,8 @@ button.secondary { width: 100%; margin-top: 8px; }
 .play-modes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .play-modes button { min-height: 48px; font-weight: 750; }
 .play-modes .deathmatch-action { grid-column: 1 / -1; }
-/* Biểu tượng chế độ: kiếm chéo (Tử chiến), quả địa cầu (online) — người dùng 2026-12-20 */
+/* Biểu tượng chế độ: đầu lâu ☠️ (Tử chiến), quả địa cầu (online) — người dùng 2026-12-20 */
+.play-modes span.mode-icon { font-size: 17px; line-height: 1; vertical-align: -2px; }
 .play-modes .mode-icon { vertical-align: -3px; margin-right: 7px; }
 .play-modes .online-action { background: #244f84; border-color: #6aa7ec; color: #f6faff; }
 .play-modes .online-action:hover { background: #3269a8; }
@@ -478,6 +486,8 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 .on-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ffb37a; }
 
 /* Menu mua: bảng đội bên trái (tiền, giáp, súng của từng người; nhờ mua / mua giúp) */
+/* Tử chiến: không có đồng đội → ẩn bảng đội và gợi ý nhờ / mua hộ (người dùng 2026-12-20) */
+#buymenu.bm-solo #bm-team, #buymenu.bm-solo .bm-team-hint { display: none; }
 #bm-team { width: 262px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .bm-card { position: relative; flex-shrink: 0; display: grid; grid-template-columns: 52px 1fr; gap: 0 10px; height: 86px; box-sizing: border-box; padding: 7px 9px; background: linear-gradient(90deg, rgba(40,43,52,0.95), rgba(26,28,34,0.92)); border: 1px solid #353844; border-left: 3px solid #4a5060; border-radius: 3px; cursor: pointer; }
 .bm-card.me { cursor: default; border-left-color: #ffb347; background: linear-gradient(90deg, rgba(60,48,30,0.95), rgba(30,28,26,0.92)); margin-bottom: 8px; }

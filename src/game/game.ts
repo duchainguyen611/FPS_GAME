@@ -38,7 +38,7 @@ import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, RADIUS, SIDE_NAME, STAND_H, type Purchase, type Side, type Team } from './character';
-import { hasCharacterModels, mapReady, outfitOf, setDeathmatchCharacters } from './assets';
+import { hasCharacterModels, mapReady, outfitOf, setDeathmatchCharacters, setLocalPlayerCharacter } from './assets';
 import { portraitUrl } from './portraits';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
@@ -95,10 +95,12 @@ export interface Settings {
   music: 'on' | 'off';
   /** Bản đồ chơi. */
   map: MapId;
+  /** Tử chiến: mặc đồ phe nào — 'defend' = cảnh sát, 'attack' = khủng bố (người dùng 2026-12-20). */
+  dmSide: Side;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  side: 'random', difficulty: 'normal', sensitivity: 1.8, volume: 0.7, quality: 'medium',
+  side: 'random', dmSide: 'defend', difficulty: 'normal', sensitivity: 1.8, volume: 0.7, quality: 'medium',
   fov: 74, chColor: 'green', chSize: 'normal', hitFx: 'on', showFps: 'off', fpsCap: 'off', voice: 'on', ambient: 'on', ff: 'off',
   chThick: '2', chGap: 'normal', chDot: 'on', chStyle: 'cross', chOutline: 'on', chDynamic: 'on',
   vmX: 'normal', vmZ: 'normal', vmBob: 'normal', music: 'on', map: 'hue',
@@ -898,7 +900,7 @@ export class Game implements BotWorld {
     this.resetMatch();
     if (!online) this.resetNet();
     this.mode = online ? 'host' : 'solo';
-    let side = practiceSetup?.side ?? this.settings.side;
+    let side = practiceSetup?.side ?? (deathmatch ? this.settings.dmSide ?? 'defend' : this.settings.side);
     if (side === 'random') side = Math.random() < 0.5 ? 'attack' : 'defend';
     this.match = new Match(side, practice, deathmatch);
     setDeathmatchCharacters(deathmatch);
@@ -918,6 +920,8 @@ export class Game implements BotWorld {
     const roster: RosterEntry[] = [];
     const add = (c: Character, key?: string) => { this.chars.push(c); roster.push({ id: c.id, name: c.name, team: c.team, human: c.human, key }); };
     this.player = new Character(me?.name ?? 'Bạn', me?.team ?? 'blue', true);
+    setLocalPlayerCharacter(this.player.id);
+    this.buyMenu.setSolo(deathmatch);
     add(this.player);
     this.newHuman(this.player, this.input, true);
     for (const o of online ?? []) {
@@ -953,6 +957,7 @@ export class Game implements BotWorld {
     this.mode = 'client';
     this.match = new Match(blueSide);
     setDeathmatchCharacters(false);
+    this.buyMenu.setSolo(false);
     for (const r of roster) {
       const c = new Character(r.name, r.team, r.id === myId, r.id);
       c.human = r.human;
@@ -960,7 +965,7 @@ export class Game implements BotWorld {
       c.prepareRound(this.match.sideOf[r.team], false);
       c.alive = false;
       this.chars.push(c);
-      if (r.id === myId) this.player = c;
+      if (r.id === myId) { this.player = c; setLocalPlayerCharacter(c.id); }
     }
     this.newHuman(this.player, this.input, true);
     this.beginMatch();

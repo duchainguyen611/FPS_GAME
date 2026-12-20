@@ -110,6 +110,13 @@ export class BuyMenu {
   private cardNames = new Map<number, string>();
   /** Đang mua cho đồng đội này (id nhân vật), null = mua cho mình. */
   target: number | null = null;
+  /** Tử chiến: không có đồng đội — ẩn bảng đội, tắt nhờ mua (chuột phải) và mua hộ. */
+  private solo = false;
+  setSolo(on: boolean) {
+    this.solo = on;
+    this.root.classList.toggle('bm-solo', on);
+    if (on) this.setTarget(null);
+  }
   onBuy: (id: BuyId) => void = () => {};
   /** Mua súng cho đồng đội (mình trả tiền). */
   onBuyFor: (target: number, id: BuyId) => void = () => {};
@@ -134,7 +141,7 @@ export class BuyMenu {
         b.dataset.id = it.id;
         b.innerHTML = `<span class="bm-n"></span><span class="bm-nm">${it.name}</span><span class="bm-ic">${GEAR_SVG[it.id] ?? ''}</span><span class="pr"></span>`;
         b.addEventListener('click', (e) => { e.stopPropagation(); this.buyItem(it.id); });
-        b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (this.target === null) this.onRequest(it.id); });
+        b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (this.target === null && !this.solo) this.onRequest(it.id); });
         b.addEventListener('mouseenter', () => this.info(it.id));
         list.appendChild(b);
         this.buttons.set(it.id, b);
@@ -143,7 +150,7 @@ export class BuyMenu {
       this.colEls.push(col);
     });
     cols.addEventListener('mouseleave', () => this.info(null));
-    this.teamEl.addEventListener('click', (e) => { e.stopPropagation(); this.teamClick(e.target as HTMLElement); });
+    this.teamEl.addEventListener('click', (e) => { e.stopPropagation(); if (!this.solo) this.teamClick(e.target as HTMLElement); });
     $('bm-rebuy').addEventListener('click', (e) => { e.stopPropagation(); this.onRebuy(); });
     document.querySelectorAll<HTMLElement>('.bm-quick').forEach((b) =>
       b.addEventListener('click', (e) => { e.stopPropagation(); this.onQuick(b.dataset.quick as 'full' | 'light'); }));
@@ -312,13 +319,13 @@ export class BuyMenu {
   /** Click bằng con trỏ ảo. */
   clickVirtual(right = false) {
     if (!this.hovered) return;
-    if (this.hovered.closest('#bm-team')) { if (!right) this.teamClick(this.hovered); }
+    if (this.hovered.closest('#bm-team')) { if (!right && !this.solo) this.teamClick(this.hovered); }
     else if (this.hovered.id === 'bm-rebuy') { if (!right) this.onRebuy(); }
     else if (this.hovered.dataset.quick) { if (!right) this.onQuick(this.hovered.dataset.quick as 'full' | 'light'); }
     else if (this.hovered.dataset.id) {
       const id = this.hovered.dataset.id as BuyId;
       if (!right) this.buyItem(id);
-      else if (this.target === null) this.onRequest(id);
+      else if (this.target === null && !this.solo) this.onRequest(id);
     }
   }
 

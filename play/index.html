@@ -76,7 +76,7 @@
         <div id="bm-info"></div>
       </div>
       <div id="bm-note"></div>
-      <div class="bm-foot"><span class="bm-quickrow"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><button class="bm-quick" data-quick="full">Mua đủ bộ <kbd>F1</kbd></button><button class="bm-quick" data-quick="light">Giáp + lựu <kbd>F2</kbd></button></span><span>Click: mua · click lại món vừa mua: bán · đổi súng tự hoàn tiền · chuột phải: nhờ đồng đội mua · click thẻ đồng đội: mua súng cho họ · <kbd>1</kbd>–<kbd>5</kbd> chọn cột rồi số món · <kbd>B</kbd> đóng</span></div>
+      <div class="bm-foot"><span class="bm-quickrow"><button id="bm-rebuy">Mua lại như vòng trước <kbd>R</kbd></button><button class="bm-quick" data-quick="full">Mua đủ bộ <kbd>F1</kbd></button><button class="bm-quick" data-quick="light">Giáp + lựu <kbd>F2</kbd></button></span><span>Click: mua · click lại món vừa mua: bán · đổi súng tự hoàn tiền<span class="bm-team-hint"> · chuột phải: nhờ đồng đội mua · click thẻ đồng đội: mua súng cho họ</span> · <kbd>1</kbd>–<kbd>5</kbd> chọn cột rồi số món · <kbd>B</kbd> đóng</span></div>
     </div>
     <div id="vcursor" class="hidden"></div>
   </div>
@@ -103,7 +103,7 @@
       <button id="play" class="primary">VÀO TRẬN</button>
       <p id="menu-load" class="note"></p>
       <div class="play-modes">
-        <button id="deathmatch" class="deathmatch-action"><svg class="mode-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M9.5 6.5 21 18v3h-3"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>Tử chiến tự do</button>
+        <button id="deathmatch" class="deathmatch-action"><span class="mode-icon" aria-hidden="true">☠️</span>Tử chiến tự do</button>
         <button id="open-online" class="online-action"><svg class="mode-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>Chơi online với bạn bè</button>
         <button id="practice" class="practice-action">Phòng tập</button>
       </div>
@@ -153,6 +153,11 @@
     <div class="panel dm-panel">
       <h2>Tử chiến tự do</h2>
       <p class="dm-rules">16 người, ai cũng là địch · 10 phút · hồi sinh sau 2 giây · bản đồ ngẫu nhiên</p>
+      <div class="dm-label">Chọn nhân vật</div>
+      <div class="seg dm-side" data-key="dmSide">
+        <button data-v="defend"><b>Cảnh sát</b></button>
+        <button data-v="attack"><b>Khủng bố</b></button>
+      </div>
       <div class="dm-label">Độ khó bot</div>
       <div class="seg dm-diff" data-key="difficulty">
         <button data-v="easy"><b>Dễ</b><span>Phản xạ chậm, hay bắn trượt</span></button>
