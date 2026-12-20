@@ -1,5 +1,24 @@
 {
- "comps": 8821,
- "shots": [],
+ "comps": 12681,
+ "shots": [
+  {
+   "mesh": "wares-pho [wares]#2",
+   "min": [
+    -52.24,
+    0.84,
+    -54.5
+   ],
+   "max": [
+    -51.33,
+    1.26,
+    -54.14
+   ],
+   "tris": 56,
+   "valid": 6,
+   "through": 4,
+   "frac": 0.67,
+   "straight": 0
+  }
+ ],
  "walks": []
 }
