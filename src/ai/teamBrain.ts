@@ -9,7 +9,7 @@ import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { lineOfSight } from '../world/collision';
 import { Bot, ROLE_NAME, type Role } from './bot';
-import { BOMB_GUARD, COURAGE, HELP_ROTATE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
+import { BOMB_GUARD, COURAGE, HELP_ROTATE, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, PLAYER_RETREAT, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
 import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
@@ -1278,6 +1278,28 @@ export class TeamBrain {
     if (w.phase !== 'live') return [];
     const alive = this.bots.filter((b) => b.c.alive && b.c.team === this.team);
     return alive.length ? this.sendHelpers(w, player, at, alive) : [];
+  }
+
+  /**
+   * Ping "Rút lui": đồng đội đang ở gần chỗ ping (PLAYER_RETREAT.radius) bỏ góc, lùi PLAYER_RETREAT.back m về phía nhà
+   * và giữ ở đó (người đang đấu súng / đặt / gỡ bom thì làm xong mới lùi). Trả về những người lùi.
+   */
+  playerRetreat(w: BotWorld, at: Vector3): Character[] {
+    if (w.phase !== 'live') return [];
+    const home = this.side === 'attack' ? this.map.spawns.attack[0] : this.map.spawns.defend[0];
+    const dx = home.x - at.x, dz = home.z - at.z, d = Math.hypot(dx, dz) || 1;
+    const back = Math.min(PLAYER_RETREAT.back, d);
+    const cell = w.nav.nearestFree(at.x + (dx / d) * back, at.z + (dz / d) * back);
+    const goal = w.nav.centerOf(cell);
+    const out: Character[] = [];
+    for (const b of this.bots) {
+      if (!b.c.alive || b.c.action || b.state === 'engage' || b.c.pos.distanceTo(at) > PLAYER_RETREAT.radius) continue;
+      const a = this.assignments.get(b.c.id);
+      this.assignments.set(b.c.id, { kind: 'hold', site: a?.site ?? 'mid', route: [], goal: { x: goal.x, z: goal.z } });
+      b.onNewAssignment();
+      out.push(b.c);
+    }
+    return out;
   }
 
   /** Một bot đang rút lui hỏi ai có thể tới che đường rút. */

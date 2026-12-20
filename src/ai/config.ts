@@ -504,6 +504,9 @@ export const HEADING_READ = {
   lead: 30,
 };
 
+/** Ping "Rút lui" của người chơi (người dùng 2026-12-20): đồng đội trong `radius` m quanh chỗ ping lùi `back` m về phía nhà. */
+export const PLAYER_RETREAT = { radius: 25, back: 12 };
+
 export const PLAYER_CALL = {
   /** Ping cách tâm khu bom dưới khoảng này (m) thì tính là ping vào khu. */
   siteRadius: 20,

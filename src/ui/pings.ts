@@ -1,13 +1,8 @@
 import * as THREE from 'three';
 
-/** enemy: cảnh báo / địch · spot: ping mặc định / đi tới · watch: đang canh · help: cần hỗ trợ · mark: tấn công / điểm hẹn · bomb: bom rơi. */
-export type PingKind = 'enemy' | 'spot' | 'watch' | 'help' | 'mark' | 'bomb';
+/** enemy: báo động địch · spot: ping mặc định / chỉ đường · coming: đang tiến đến · help: yêu cầu hỗ trợ · retreat: rút lui · bomb: bom. */
+export type PingKind = 'enemy' | 'spot' | 'coming' | 'help' | 'retreat' | 'bomb';
 
-/**
- * Ping địch / cảnh báo chỉ hiện trên radar và bản đồ lớn, không nổi trong màn hình game: dấu nổi che đúng chỗ địch
- * đang đứng (người dùng 2026-12-20).
- */
-export const MAP_ONLY_PINGS: ReadonlySet<PingKind> = new Set(['enemy']);
 
 export interface Ping {
   pos: THREE.Vector3;
@@ -18,6 +13,15 @@ export interface Ping {
 }
 
 const LIFE = 4;
+/**
+ * Cỡ dấu ping trong màn hình theo khoảng cách (người dùng 2026-12-20): gần bằng cỡ tâm ngắm (scale 1 ở dưới `near` m),
+ * xa thì nhỏ dần tới `minScale` ở từ `far` m trở ra.
+ */
+export const PING_SIZE = { near: 8, far: 50, minScale: 0.5 };
+export function pingScale(dist: number): number {
+  const t = Math.min(1, Math.max(0, (dist - PING_SIZE.near) / (PING_SIZE.far - PING_SIZE.near)));
+  return 1 - t * (1 - PING_SIZE.minScale);
+}
 const _v = new THREE.Vector3();
 
 /** Dấu ping của đội mình: biểu tượng nổi trên màn hình + chấm trên radar. */
@@ -37,7 +41,6 @@ export class Pings {
     const el = document.createElement('div');
     el.className = `ping ${kind}`;
     el.innerHTML = `<i></i><span>${label}</span><em></em>`;
-    if (MAP_ONLY_PINGS.has(kind)) el.style.display = 'none';
     this.root.appendChild(el);
     this.list.push({ pos: pos.clone(), kind, by, time: performance.now() / 1000, el });
   }
@@ -64,10 +67,11 @@ export class Pings {
       const clamped = behind || x < pad || x > W - pad || y < pad || y > H - pad;
       x = Math.max(pad, Math.min(W - pad, x));
       y = Math.max(pad, Math.min(H - pad, y));
-      p.el.style.transform = `translate(${x}px, ${y}px)`;
+      const dist = p.pos.distanceTo(me);
+      p.el.style.transform = `translate(${x}px, ${y}px) scale(${pingScale(dist).toFixed(2)})`;
       p.el.style.opacity = String(Math.min(1, (LIFE - age) / 0.6));
       p.el.classList.toggle('edge', clamped);
-      (p.el.lastElementChild as HTMLElement).textContent = `${Math.round(p.pos.distanceTo(me))}m`;
+      (p.el.lastElementChild as HTMLElement).textContent = `${Math.round(dist)}m`;
     }
   }
 }

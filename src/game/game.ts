@@ -1011,7 +1011,7 @@ export class Game implements BotWorld {
       case 'chat': if (typeof cmd.tx === 'string' && cmd.tx.trim()) this.humanChat(c, cmd.tx, cmd.sc === 'all' ? 'all' : 'team'); break;
       case 'ping': this.playerPing(c); break;
       case 'mping': {
-        const kinds: MapPingKind[] = ['enemy', 'watch', 'help', 'mark', 'spot', 'go'];
+        const kinds: MapPingKind[] = ['enemy', 'coming', 'help', 'retreat', 'spot', 'go'];
         const kind = kinds.includes(cmd.pk) ? cmd.pk as MapPingKind : cmd.en ? 'enemy' : 'go';
         this.playerMapPing(c, Number(cmd.x) || 0, Number(cmd.z) || 0, kind);
         break;
@@ -2342,7 +2342,7 @@ ${this.gpuName()}`;
   private wheel: { x: number; z: number; dx: number; dy: number } | null = null;
 
   /**
-   * Chuột trên bản đồ lớn: nhấn trái mở vòng ping tại con trỏ, thả ra thì ping theo hướng kéo (không kéo: ping mặc định);
+   * Chuột trên bản đồ lớn: nhấn trái mở vòng ping tại con trỏ, thả ra thì ping theo hướng kéo (không kéo: ping mặc định / chỉ đường);
    * chuột phải: đi tới đây.
    */
   private mapPingInput(inp: InputSource, send: (x: number, z: number, kind: MapPingKind) => void) {
@@ -2351,7 +2351,7 @@ ${this.gpuName()}`;
     if (this.wheel && !inp.mouseLeft) {
       const w = this.wheel;
       this.wheel = null;
-      send(w.x, w.z, wheelPick(w.dx, w.dy) ?? 'spot');
+      send(w.x, w.z, wheelPick(w.dx, w.dy) ?? 'spot');   // click nhanh = ping mặc định / chỉ đường (người dùng 2026-12-20)
     }
     if (inp.wasRightClicked() && !this.wheel) send(this.mapCursor.x, this.mapCursor.z, 'go');
   }
@@ -2490,11 +2490,11 @@ ${this.gpuName()}`;
 
   /**
    * Ping trên bản đồ lớn (giữ M). Đồng đội AI làm theo:
-   * - enemy (kéo lên, Cảnh báo / Nguy hiểm): báo địch / góc nguy hiểm — phe Thủ ping gần khu bom thì cả đội về thủ khu đó; không thì 2 đồng đội gần nhất tới.
-   * - watch (kéo phải, Đang canh): báo mình đang giữ khu đó — chỉ báo tin, bot đáp lại.
-   * - help (kéo xuống, Cần hỗ trợ): 2 đồng đội gần nhất tới tiếp ứng / thủ cùng, không đổi kế hoạch đội.
-   * - mark (kéo trái, Tấn công / Điểm hẹn): cả đội đẩy vào / tập trung ở đó (như go).
-   * - spot (click không kéo): dấu ghim thường + tiếng bíp, bot không đổi việc.
+   * - enemy (kéo lên, Báo động địch / nguy hiểm): phe Thủ ping gần khu bom thì cả đội về thủ khu đó; không thì 2 đồng đội gần nhất tới.
+   * - coming (kéo phải, Đang tiến đến): báo đội mình đang xoay / tới hỗ trợ chỗ đó — chỉ báo tin, bot đáp lại.
+   * - help (kéo xuống, Yêu cầu hỗ trợ): 2 đồng đội gần nhất tới cứu / trade / giữ mục tiêu.
+   * - retreat (kéo trái, Rút lui): đồng đội ở gần chỗ ping bỏ góc, lùi về phía nhà.
+   * - spot (click không kéo, Ping mặc định / chỉ đường): rủ đội tới đẩy khu / giữ góc / kiểm tra (như go).
    * - go (chuột phải): đi / đánh tới đó — phe Công ping vào khu / đường vào khu thì cả đội đánh khu đó.
    */
   playerMapPing(p: Character, x: number, z: number, kind: MapPingKind) {
@@ -2510,18 +2510,18 @@ ${this.gpuName()}`;
     switch (kind) {
       case 'enemy':
       case 'go':
-      case 'mark': {
+      case 'spot': {
         const enemy = kind === 'enemy';
         coming = brain.playerCall(this, p, at, enemy);
         // Đã chết: chỉ huy từ xa (không "đi cùng tôi")
-        if (kind === 'mark') {
-          en = p.alive ? `On my mark, ${place}! Push with me!` : `Push ${place} together!`;
-          viText = `Tập trung đánh ${vi}!`;
-          label = 'Điểm hẹn'; pk = 'mark'; loud = true;
+        if (kind === 'spot') {
+          en = p.alive ? `${place}, with me!` : `Check ${place}!`;
+          viText = `Tới ${vi}!`;
+          label = vi; pk = 'spot'; loud = false;
           break;
         }
         en = p.alive ? (enemy ? `Enemy ${place}! Come with me!` : `Go ${place}, with me!`) : (enemy ? `Enemy ${place}! Go help!` : `Go ${place}!`);
-        label = enemy ? 'Cảnh báo' : vi; pk = enemy ? 'enemy' : 'spot'; loud = enemy;
+        label = enemy ? 'Địch' : vi; pk = enemy ? 'enemy' : 'spot'; loud = enemy;
         break;
       }
       case 'help':
@@ -2529,24 +2529,24 @@ ${this.gpuName()}`;
         en = `Need support, ${place}!`; viText = `Cần hỗ trợ ở ${vi}!`;
         label = 'Cần hỗ trợ'; pk = 'help'; loud = false;
         break;
-      case 'watch':
-        en = `I'm watching ${place}.`; viText = `Tôi đang canh ${vi}.`;
-        label = 'Đang canh'; pk = 'watch'; loud = false;
+      case 'coming':
+        en = `On my way to ${place}!`; viText = `Tôi đang tới ${vi}!`;
+        label = 'Đang tới'; pk = 'coming'; loud = false;
         break;
-      case 'spot':
-        this.addPing(p, at, 'spot', vi);
-        this.pingBeep(p, false);
-        this.emit({ t: 'beep', c: p.id, en: false });
-        return;
+      case 'retreat':
+        coming = brain.playerRetreat(this, at);
+        en = `Fall back from ${place}!`; viText = `Rút khỏi ${vi}!`;
+        label = 'Rút lui'; pk = 'retreat'; loud = true;
+        break;
     }
     this.addPing(p, at, pk, label);
     this.teamRadio(p, en, null, true, viText);
     this.pingBeep(p, loud);
     this.emit({ t: 'beep', c: p.id, en: loud });
     const mates = this.chars.filter((c) => c.team === p.team && !c.human && c.alive);
-    const m = coming.find((c) => !c.human) ?? (kind === 'watch' && Math.random() < 0.6 ? mates[Math.floor(Math.random() * mates.length)] : undefined);
+    const m = coming.find((c) => !c.human) ?? (kind === 'coming' && Math.random() < 0.6 ? mates[Math.floor(Math.random() * mates.length)] : undefined);
     if (!m) return;
-    const ren = kind === 'watch' ? 'Copy that!'
+    const ren = kind === 'coming' ? 'Copy that!' : kind === 'retreat' ? 'Falling back!'
       : coming.length >= 3 ? `Copy, all of us going ${place}!` : kind === 'go' ? `On my way to ${place}!` : `Copy, coming to ${place}!`;
     setTimeout(() => { if (m.alive && this.running) this.teamRadio(m, ren); }, 700);
   }
