@@ -30,9 +30,13 @@ app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-// Bỏ khóa FPS theo tần số quét màn hình (vsync) để chọn được 120 / 180 / không giới hạn; game tự hãm theo cài đặt.
-app.commandLine.appendSwitch('disable-frame-rate-limit');
-app.commandLine.appendSwitch('disable-gpu-vsync');
+// KHÔNG tắt vsync / bỏ giới hạn khung (disable-gpu-vsync, disable-frame-rate-limit): đo 2026-12-20 trên RTX 3060,
+// khi tắt, requestAnimationFrame gọi liên tục (trung vị 0,1 ms/lần) làm đầy hàng đợi GPU rồi khựng 100–120 ms
+// định kỳ → giật dù FPS cao. Giữ nhịp theo tần số quét màn hình như trình duyệt. Muốn bỏ khóa để thử: DIEMNONG_NOVSYNC=1.
+if (process.env.DIEMNONG_NOVSYNC === '1') {
+  app.commandLine.appendSwitch('disable-frame-rate-limit');
+  app.commandLine.appendSwitch('disable-gpu-vsync');
+}
 
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();

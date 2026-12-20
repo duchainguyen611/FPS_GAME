@@ -1379,7 +1379,7 @@ export class Game implements BotWorld {
   /**
    * Luôn vẽ theo requestAnimationFrame. Trên trình duyệt nó chạy đúng tần số quét màn hình (60/144Hz…);
    * vẽ nhanh hơn mức đó bằng setTimeout/MessageChannel thì khung thừa không bao giờ hiện lên, còn khung được hiện
-   * lại cách nhau không đều → giật hơn cả 60 FPS. Launcher tắt vsync nên rAF ở đó không bị khóa, giới hạn 120/180 vẫn có tác dụng.
+   * lại cách nhau không đều → giật hơn cả 60 FPS. Launcher giữ vsync (tắt vsync gây khựng 100+ ms), nên giới hạn 120/180 chỉ có tác dụng khi màn hình quét nhanh hơn.
    */
   /** Tử chiến: loạt hạ của người chơi (Double, Multi…). */
   private streak = newStreak();
@@ -1939,7 +1939,7 @@ ${this.gpuName()}`;
     if (inp.wasPressed('Digit1')) this.switchWeapon(p, 'primary');
     if (inp.wasPressed('Digit2')) this.switchWeapon(p, 'secondary');
     if (inp.wasPressed('Digit3')) this.switchWeapon(p, 'knife');
-    if (inp.wasPressed('Digit4')) { if (p.current === 'grenade') p.cycleGrenade(); else this.switchWeapon(p, 'grenade'); }
+    if (inp.wasPressed('Digit4')) { if (p.current === 'grenade') p.cycleGrenade(t); else this.switchWeapon(p, 'grenade'); }
     if (inp.wasPressed('Digit5')) this.switchWeapon(p, 'bomb');
     if (inp.wasPressed('KeyQ')) this.switchWeapon(p, p.slots[p.lastSlot] ? p.lastSlot : p.bestSlot());
     if (inp.wasPressed('KeyR')) this.startReload(p);

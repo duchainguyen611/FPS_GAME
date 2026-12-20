@@ -138,6 +138,12 @@ function holdOf(id: WeaponId): string {
 const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 const FADE = 0.15;
 const _z = new THREE.Vector3(0, 0, 1);
+/**
+ * Rút vũ khí ở góc nhìn người thứ ba (tp_animations không có clip Draw): trong phần đầu của def.drawTime
+ * vật cầm tay chưa hiện (đang lấy ra), sau đó mới hiện trên tay — đổi từng quả lựu cũng thấy quả mới xuất hiện.
+ * TP_DRAW_HIDE: tỉ lệ thời gian rút mà vật cầm còn ẩn.
+ */
+const TP_DRAW_HIDE = 0.4;
 
 /** Kìm cắt dây và hộp gỡ bom (dựng bằng khối, đơn vị mét) gắn vào tay phải. */
 function buildTool(socket: THREE.Object3D) {
@@ -385,7 +391,8 @@ export class GlbCharacterModel {
     // Gỡ bom: cất súng, tay phải cầm kìm hoặc bộ gỡ bom
     const defusing = c.alive && c.action?.kind === 'defuse';
     const shown = this.shownGun ? this.guns.get(this.shownGun) : null;
-    if (shown) { shown.g.visible = !defusing; if (shown.left) shown.left.visible = !defusing; }
+    const drawing = !c.action && def.drawTime > 0 && time < c.drawEnd && (c.drawEnd - time) / def.drawTime > 1 - TP_DRAW_HIDE;
+    if (shown) { shown.g.visible = !defusing && !drawing; if (shown.left) shown.left.visible = !defusing && !drawing; }
     if (defusing && !this.tool) this.tool = buildTool(this.socket);
     if (this.tool) { this.tool.pliers.visible = defusing && !c.kit; this.tool.kit.visible = defusing && c.kit; }
     const hold = holdOf(def.id);

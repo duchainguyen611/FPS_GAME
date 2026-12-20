@@ -256,12 +256,21 @@ export class Character {
     this.slots.grenade = newWeapon(pick);
   }
 
-  /** Bấm phím 4 nhiều lần: xoay vòng các loại lựu đang có. */
-  cycleGrenade() {
+  /**
+   * Bấm phím 4 nhiều lần: xoay vòng các loại lựu đang có. Truyền `time` khi đang cầm lựu:
+   * mỗi lần đổi là cất quả cũ, rút quả mới lên (drawEnd = time + drawTime của quả mới, chốt cắm lại).
+   */
+  cycleGrenade(time?: number) {
     const have = GRENADES.filter((g) => this.grenades.includes(g));
     if (have.length < 2 || !this.slots.grenade) return;
+    if (time !== undefined && this.action) return;
     const i = have.indexOf(this.slots.grenade.def.id as GrenadeId);
     this.slots.grenade = newWeapon(have[(i + 1) % have.length]);
+    if (time !== undefined && this.current === 'grenade') {
+      this.pinPulled = false;
+      this.drawEnd = time + this.weapon.def.drawTime;
+      this.nextFire = Math.max(this.nextFire, this.drawEnd);
+    }
   }
 
   /** Vũ khí tốt nhất còn lại (khi súng đang cầm bị vứt/ném). */

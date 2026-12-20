@@ -320,6 +320,8 @@ export class ViewModel {
       // Rút súng / ném: vào thẳng động tác (súng và tay cùng từ dưới lên, không lơ lửng ở dáng cầm)
       if (want === 'Draw' || want === 'Throw' || want === 'Lob') { r.oneW = 1; r.prev?.stop(); r.prev = null; r.prevW = 0; }
     }
+    // Rút vũ khí / đổi lựu: bám theo đồng hồ game (drawEnd) thay vì chạy tự do, để tay lên đúng lúc được bắn/ném
+    else if (want === 'Draw' && r.one && from >= 0) r.one.time = clamp(from * r.one.timeScale, 0, r.one.getClip().duration);
     r.oneName = want;
     // Mọi chuyển đổi đều trộn mượt trong ~0,1 s
     r.oneW = want ? Math.min(1, r.oneW + dt * 12) : Math.max(0, r.oneW - dt * 8);
