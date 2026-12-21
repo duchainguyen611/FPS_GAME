@@ -1573,7 +1573,11 @@ ${this.gpuName()}`;
     this.updateBurst();
 
     for (const c of this.chars) {
-      if (!c.alive) continue;
+      if (!c.alive) {
+        // Chết giữa không trung (đang nhảy): xác rơi thẳng xuống đất
+        if (!c.onGround) { c.vel.x = c.vel.z = 0; c.move(0, 0, false, dt, this.boxes); }
+        continue;
+      }
       const h = this.humanOf(c);
       const firing = h ? h.input.mouseLeft && !(h.local && (this.buyMenu.open || this.paused)) : t - c.lastShotTime < 0.2;
       c.tickWeapon(t, dt, firing);

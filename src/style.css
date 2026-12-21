@@ -326,7 +326,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .sbx-role { font-size: 11px; color: #aaa; }
 .sbx-alive { font-size: 11px; color: #888; margin-top: 2px; }
 .sbx-list { flex: 1; min-width: 0; }
-.sbx-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 160px 42px 64px 38px 40px 50px 44px 66px; align-items: center; column-gap: 6px; height: 28px; padding: 0 6px; margin-bottom: 2px; background: rgba(255,255,255,0.04); }
+.sbx-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 224px 42px 64px 38px 40px 50px 44px 66px; align-items: center; column-gap: 6px; height: 28px; padding: 0 6px; margin-bottom: 2px; background: rgba(255,255,255,0.04); }
 .sbx-row > span { text-align: center; white-space: nowrap; overflow: hidden; }
 .sbx-row > span:nth-child(2), .sbx-row > span:nth-child(3) { text-align: left; }
 .sbx-th { background: none; height: 20px; font-size: 11px; color: #999; }
@@ -362,7 +362,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 /* Tiêu đề cột Vũ khí: cùng bề ngang ô súng để chữ nằm giữa ngay trên hình súng */
 #scoreboard .sb-gun-th { display: inline-block; width: 74px; text-align: center; font-weight: inherit; }
 #scoreboard .sb-w { height: 24px; max-width: 74px; object-fit: contain; }
-#scoreboard .sb-armor { width: 30px; margin-left: 6px; }
+#scoreboard .sb-armor { width: 28px; margin-left: 3px; }
 #scoreboard .sb-ico svg { height: 22px; width: 30px; display: block; }
 #scoreboard .sb-nade { height: 20px; max-width: 14px; object-fit: contain; margin-left: 3px; }
 #scoreboard small.role { color: #aaa; font-size: 11px; margin-left: 6px; font-weight: 400; }
