@@ -27,6 +27,9 @@ import { retakeStages } from './tactics/retake';
 import { CalloutQueue, hurtText, killText } from './team/callouts';
 import type { BotWorld, Difficulty, SiteId, SoundEvent } from './types';
 
+/** Loại ping bản đồ bot dùng (khớp PingKind của giao diện). */
+export type BotMapPingKind = 'enemy' | 'spot' | 'coming' | 'help' | 'retreat';
+
 export type { SiteId };
 
 export type AssignKind = 'attack' | 'hold' | 'fetchBomb' | 'postPlant' | 'retake' | 'save';
@@ -206,6 +209,33 @@ export class TeamBrain {
   private lastSpot = new Map<string, number>();
   /** Bot nói qua bộ đàm (chỉ hiện với đội của người chơi). */
   onSay: (c: Character, text: string, pingAt?: Vector3) => void = () => {};
+  /**
+   * Bot ping bản đồ (như người chơi giữ M) theo tình huống: địch đánh khu, vào khu, chiếm lại, cần hỗ trợ, rút lui.
+   * Đồng đội bot làm theo qua chính quyết định của não đội; người chơi thấy dấu trên màn hình / radar / bản đồ lớn.
+   */
+  onMapPing: (c: Character, x: number, z: number, kind: BotMapPingKind) => void = () => {};
+  private lastMapPing = new Map<number, number>();
+  private lastTeamMapPing = -1e9;
+
+  /** Bot c ping bản đồ ở (x, z): mỗi bot tối đa 1 lần / 5 giây, cả đội 1 lần / 1,5 giây (không rối bản đồ). */
+  mapPing(c: Character, x: number, z: number, kind: BotMapPingKind) {
+    if (c.human || !c.alive) return;
+    const now = performance.now();
+    if (now - (this.lastMapPing.get(c.id) ?? -1e9) < 5000 || now - this.lastTeamMapPing < 1500) return;
+    this.lastMapPing.set(c.id, now);
+    this.lastTeamMapPing = now;
+    this.onMapPing(c, x, z, kind);
+  }
+
+  /**
+   * Bot ping "Cần hỗ trợ": 1 đồng đội bot gần nhất (không phải người gọi) tới chỗ đó và đáp lại, như khi người chơi ping.
+   */
+  private botHelp(w: BotWorld, caller: Character, at: Vector3) {
+    if (w.phase !== 'live') return;
+    const alive = this.bots.filter((b) => b.c.alive && b.c !== caller && b.state !== 'engage' && !b.isSupporting(w.time));
+    const sent = alive.length ? this.sendHelpers(w, caller, at, alive).slice(0, 1) : [];
+    if (sent[0]) setTimeout(() => this.say(sent[0], `Copy, coming to ${this.placeName(at.x, at.z)}!`), 700);
+  }
 
   /** Các bot của đội (cập nhật mỗi vòng / mỗi nhịp). */
   private bots: Bot[] = [];
@@ -370,11 +400,17 @@ export class TeamBrain {
   }
 
   /** Bị bắn mà không thấy kẻ bắn: báo chỗ mình đứng (tối đa 1 lần / 4 giây mỗi người). */
-  hurtCall(c: Character, time: number) {
+  hurtCall(c: Character, time: number, w?: BotWorld) {
     const k = `hurt${c.id}`;
     if (time - (this.lastSpot.get(k) ?? -1e9) < 4) return;
     this.lastSpot.set(k, time);
     this.say(c, hurtText(this.placeName(c.pos.x, c.pos.z)));
+    // Bị bắn mà không thấy ai, máu dưới nửa: ping cần hỗ trợ, một đồng đội tới
+    if (w && c.health < 50 && time - (this.lastSpot.get(`help${c.id}`) ?? -1e9) > 10) {
+      this.lastSpot.set(`help${c.id}`, time);
+      this.mapPing(c, c.pos.x, c.pos.z, 'help');
+      this.botHelp(w, c, c.pos);
+    }
   }
 
   /** Vừa hạ một địch: báo còn mấy đứa, đứa nào yếu máu ở đâu (biết qua sát thương đội mình gây ra). */
@@ -1322,6 +1358,7 @@ export class TeamBrain {
     }
     if (!helper) return false;
     this.say(caller.c, "Falling back, cover me!");
+    this.mapPing(caller.c, caller.c.pos.x, caller.c.pos.z, 'help');
     helper.acceptSupport(w, caller.c, goal, threat);
     return true;
   }
@@ -1515,7 +1552,11 @@ export class TeamBrain {
         this.rotatedAt = time;
         this.hitSite = hot;
         const caller = alive.find((b) => this.assignments.get(b.c.id)?.site === hot) ?? alive[0];
-        if (caller) this.say(caller.c, `They're hitting ${hot}! Everyone rotate ${hot}!`);
+        if (caller) {
+          this.say(caller.c, `They're hitting ${hot}! Everyone rotate ${hot}!`);
+          const sc = this.map.siteCenters[hot];
+          this.mapPing(caller.c, sc.x, sc.z, 'enemy');
+        }
       }
       // Kiểm tra lại mỗi nhịp: ai chưa về khu đang giao tranh thì giao lệnh về ngay.
       // Người đang đấu súng thì đánh xong mới đi (bỏ chạy giữa trận đấu súng là chết).
@@ -1536,12 +1577,19 @@ export class TeamBrain {
           if (a && !this.beforeRotate.has(b.c.id)) this.beforeRotate.set(b.c.id, a);
           this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: h.p, holdKey: h.key });
           b.onNewAssignment();
-          if (a?.site && a.site !== 'mid') this.say(b.c, `Leaving ${a.site}, rotating ${to}!`);
+          if (a?.site && a.site !== 'mid') {
+            this.say(b.c, `Leaving ${a.site}, rotating ${to}!`);
+            this.mapPing(b.c, h.p.x, h.p.z, 'coming');
+          }
         }
         // Đánh giả: đã xoay mà lâu không ai bước vào khu, không đồng đội nào ngã ở đó → IGL hô "Fake, về lại!"
         if (time - this.rotatedAt > ROTATE.fakeWait && !this.enemyEntered(to, time)) {
           const caller = alive[0];
-          if (caller) this.say(caller.c, `Fake! Fall back to your spots, watch for the lurker!`);
+          if (caller) {
+            this.say(caller.c, `Fake! Fall back to your spots, watch for the lurker!`);
+            const sc = this.map.siteCenters[to];
+            this.mapPing(caller.c, sc.x, sc.z, 'retreat');
+          }
           for (const b of alive) {
             const prev = this.beforeRotate.get(b.c.id);
             if (!prev || b.state === 'engage') continue;
@@ -1564,7 +1612,10 @@ export class TeamBrain {
       if (!group.length || ready >= Math.max(1, group.length - (group.length >= 3 ? 1 : 0)) || late) {
         this.retakeGoAt = time + 0.3;
         const lead = group.find((b) => b.atStaging) ?? alive[0];
-        if (lead) this.say(lead.c, `Retake ${w.bomb.site ?? 'the site'}! Together!`);
+        if (lead) {
+          this.say(lead.c, `Retake ${w.bomb.site ?? 'the site'}! Together!`);
+          if (w.bomb.pos) this.mapPing(lead.c, w.bomb.pos.x, w.bomb.pos.z, 'spot');
+        }
       }
     }
     // Biết lượng sức: bom đã đặt, P(thắng) quá thấp (vd. 1 chọi 3) → người cầm súng đắt rút giữ súng
@@ -1747,7 +1798,11 @@ export class TeamBrain {
       for (const [g, d] of travel) this.groupDelay.set(g, Math.max(0, (far - d) / SPLIT.runSpeed - SPLIT.tolerance * 0.3));
     }
     const lead = crew.find((b) => b.role === 'entry') ?? crew[0];
-    if (lead) this.say(lead.c, `Go ${site}! Go go go!`);
+    if (lead) {
+      this.say(lead.c, `Go ${site}! Go go go!`);
+      const sc = this.map.siteCenters[site];
+      this.mapPing(lead.c, sc.x, sc.z, 'spot');
+    }
   }
 
   /** Đồng đội vừa ngã: 1–2 người gần nhất lao tới đổi mạng. */
@@ -1868,7 +1923,12 @@ export class TeamBrain {
       .sort((a, b) => a.c.pos.distanceTo(victim.pos) - b.c.pos.distanceTo(victim.pos)).slice(0, 2);
     let said = false;
     for (const b of near) {
-      if (b.trade(w, guess) && !said) { said = true; this.say(b.c, `${victim.name} down, ${this.placeName(victim.pos.x, victim.pos.z)}! Trade!`); }
+      if (b.trade(w, guess) && !said) {
+        said = true;
+        this.say(b.c, `${victim.name} down, ${this.placeName(victim.pos.x, victim.pos.z)}! Trade!`);
+        const at = guess ?? victim.pos;
+        this.mapPing(b.c, at.x, at.z, 'enemy');
+      }
     }
   }
 

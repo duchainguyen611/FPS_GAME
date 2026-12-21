@@ -917,6 +917,13 @@ export class Game implements BotWorld {
         if (c.human || !c.alive) return;
         this.teamRadio(c, text, pingAt);
       };
+      this.brains[t].onMapPing = (c, x, z, kind) => {
+        if (c.human || !c.alive || this.deathmatch) return;
+        const place = placeVi(this.brains[t].placeName(x, z));
+        const label = kind === 'enemy' ? 'Địch' : kind === 'help' ? 'Cần hỗ trợ' : kind === 'retreat' ? 'Rút lui' : kind === 'coming' ? 'Đang tới' : place;
+        this.addPing(c, new THREE.Vector3(x, 1.2, z), kind, `${c.name}: ${label}`);
+        this.pingBeep(c, kind === 'enemy' || kind === 'retreat');
+      };
     }
 
     const roster: RosterEntry[] = [];

@@ -740,7 +740,7 @@ export class Bot {
     // Bị bắn mà không thấy kẻ bắn → báo đồng đội chỗ mình đứng
     if (c.lastHurtTime > this.lastHurtSeen) {
       this.lastHurtSeen = c.lastHurtTime;
-      if (!best && !w.deathmatch) this.brain.hurtCall(c, t);
+      if (!best && !w.deathmatch) this.brain.hurtCall(c, t, w);
     }
     if (best) {
       if (best !== this.target) this.acquire(w, best);
