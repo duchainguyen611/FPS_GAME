@@ -95,7 +95,7 @@ SIGNS = dict(
     gate_bg=(46, 70, 60),
     banners=[('SÀI GÒN - HÒN NGỌC VIỄN ĐÔNG', (150, 30, 26), (245, 215, 80)),
              ('BẾN CẢNG - KHU VỰC BỐC XẾP HÀNG HÓA', (40, 60, 90), (245, 215, 80))],
-    streets=['ĐƯỜNG LÊ LỢI', 'ĐƯỜNG HÀM NGHI', 'HẺM 76', 'BẾN NGHÉ', 'HẺM CHUNG CƯ', 'ĐƯỜNG BẾN CẢNG', 'KÊNH NHIÊU LỘC', 'ĐƯỜNG CHỢ CŨ'],
+    streets=['ĐƯỜNG CÂY ME', 'ĐƯỜNG BẾN ĐÁ', 'HẺM 76', 'BẾN ĐÒ CŨ', 'HẺM CHUNG CƯ', 'ĐƯỜNG BẾN CẢNG', 'KÊNH LỤC BÌNH', 'ĐƯỜNG CHỢ CŨ'],
     decals=[('KHOAN CẮT BÊ TÔNG', '09xx.xxx.xxx', (25, 25, 25)), ('RÚT HẦM CẦU', '09xx.xxx.xxx', (25, 40, 120)),
             ('CẤM ĐẬU XE', 'Trước cửa nhà', (150, 25, 25)), ('SỬA ỐNG NƯỚC', 'Thông cống nghẹt', (25, 25, 25)),
             ('CẤM XẢ RÁC', 'Phạt tiền', (150, 25, 25)), ('NHẬN CHỞ HÀNG', 'Xe ba gác - Giá rẻ', (25, 40, 120)),

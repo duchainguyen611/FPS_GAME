@@ -8,7 +8,7 @@ export type Team = 'blue' | 'orange';
 export type Side = 'attack' | 'defend';
 
 /** Tên đội theo phe đang chơi: phe Tấn công luôn là khủng bố, phe Phòng thủ luôn là cảnh sát. */
-export const SIDE_NAME: Record<Side, string> = { attack: 'Khủng bố', defend: 'Cảnh sát' };
+export const SIDE_NAME: Record<Side, string> = { attack: 'Khủng bố', defend: 'Đặc nhiệm' };
 
 /** Món mua trong vòng: còn trong thời gian mua thì bán lại / đổi được, hoàn tiền cho người trả. */
 /** prev: giáp / mũ trước khi mua giáp (chỉ máy chủ phòng giữ) — bán lại thì trả về đúng như cũ. */

@@ -172,7 +172,7 @@ describe('cờ mặt phố ở Hà Nội, Sài Gòn, Huế', () => {
     const boxes = buildMapData(id).boxes;
 
     it(`builds facade flags with the same waving cloth as Đà Nẵng in ${id}`, () => {
-      expect(list.length).toBe({ hue: 12, ha_noi: 8, sai_gon: 9 }[id]);
+      expect(list.length).toBe({ hue: 7, ha_noi: 6, sai_gon: 7 }[id]);
       const group = buildWallFlags(list);
       const cloth = group.getObjectByName('mesh-flags') as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
       expect(cloth.material.name).toBe('flag-cloth');

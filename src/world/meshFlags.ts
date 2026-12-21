@@ -260,6 +260,7 @@ export function buildMeshFlags(flags: MeshFlag[]): THREE.Mesh {
   addWave(depth, false);
   mesh.customDepthMaterial = depth;
   mesh.userData.keepMaterial = true;   // giữ shader gợn sóng (không đổi sang PBR / chi tiết bề mặt)
-  mesh.userData.noBulletHoles = true;   // đạn bay xuyên lá cờ, không để lại vết (lá cờ không có hộp va chạm)
+  mesh.userData.noBulletHoles = true;
+  mesh.userData.noMarkSpheres = flags.map((f) => [...f.top, (f.pole ?? 0) + f.w + 0.5]);   // đạn bay xuyên lá cờ, không để lại vết (lá cờ không có hộp va chạm)
   return mesh;
 }

@@ -1,7 +1,7 @@
 [
  {
-  "id": "smoke_th_p_ch_m_A#0",
-  "purpose": "smoke_th_p_ch_m_A",
+  "id": "smoke_th_p_g_ch_A#0",
+  "purpose": "smoke_th_p_g_ch_A",
   "type": "luuKhoi",
   "site": "A",
   "side": "T",
@@ -27,7 +27,7 @@
   "flightTime": 1.15,
   "tags": [
    "execute",
-   "Tháp Chăm"
+   "Tháp Gạch"
   ],
   "stats": {
    "used": 0,
@@ -35,8 +35,8 @@
   }
  },
  {
-  "id": "smoke_th_p_ch_m_A#1",
-  "purpose": "smoke_th_p_ch_m_A",
+  "id": "smoke_th_p_g_ch_A#1",
+  "purpose": "smoke_th_p_g_ch_A",
   "type": "luuKhoi",
   "site": "A",
   "side": "T",
@@ -62,7 +62,7 @@
   "flightTime": 1.63,
   "tags": [
    "execute",
-   "Tháp Chăm"
+   "Tháp Gạch"
   ],
   "stats": {
    "used": 0,
@@ -70,8 +70,8 @@
   }
  },
  {
-  "id": "smoke_th_p_ch_m_A#2",
-  "purpose": "smoke_th_p_ch_m_A",
+  "id": "smoke_th_p_g_ch_A#2",
+  "purpose": "smoke_th_p_g_ch_A",
   "type": "luuKhoi",
   "site": "A",
   "side": "T",
@@ -97,7 +97,7 @@
   "flightTime": 3.65,
   "tags": [
    "execute",
-   "Tháp Chăm"
+   "Tháp Gạch"
   ],
   "stats": {
    "used": 0,
@@ -105,8 +105,8 @@
   }
  },
  {
-  "id": "smoke_th_p_ch_m_A#0",
-  "purpose": "smoke_th_p_ch_m_A",
+  "id": "smoke_th_p_g_ch_A#0",
+  "purpose": "smoke_th_p_g_ch_A",
   "type": "luuKhoi",
   "site": "A",
   "side": "T",
@@ -132,7 +132,7 @@
   "flightTime": 3,
   "tags": [
    "execute",
-   "Tháp Chăm"
+   "Tháp Gạch"
   ],
   "stats": {
    "used": 0,
@@ -140,8 +140,8 @@
   }
  },
  {
-  "id": "smoke_th_p_ch_m_A#1",
-  "purpose": "smoke_th_p_ch_m_A",
+  "id": "smoke_th_p_g_ch_A#1",
+  "purpose": "smoke_th_p_g_ch_A",
   "type": "luuKhoi",
   "site": "A",
   "side": "T",
@@ -167,7 +167,7 @@
   "flightTime": 2.35,
   "tags": [
    "execute",
-   "Tháp Chăm"
+   "Tháp Gạch"
   ],
   "stats": {
    "used": 0,
@@ -175,8 +175,8 @@
   }
  },
  {
-  "id": "smoke_th_p_ch_m_A#2",
-  "purpose": "smoke_th_p_ch_m_A",
+  "id": "smoke_th_p_g_ch_A#2",
+  "purpose": "smoke_th_p_g_ch_A",
   "type": "luuKhoi",
   "site": "A",
   "side": "T",
@@ -202,7 +202,7 @@
   "flightTime": 1.47,
   "tags": [
    "execute",
-   "Tháp Chăm"
+   "Tháp Gạch"
   ],
   "stats": {
    "used": 0,
@@ -3333,8 +3333,8 @@
   }
  },
  {
-  "id": "smoke_ch_h_n_B#0",
-  "purpose": "smoke_ch_h_n_B",
+  "id": "smoke_ch_s_ng_B#0",
+  "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "T",
@@ -3360,7 +3360,7 @@
   "flightTime": 1.67,
   "tags": [
    "execute",
-   "Chợ Hàn"
+   "Chợ Sông"
   ],
   "stats": {
    "used": 0,
@@ -3368,8 +3368,8 @@
   }
  },
  {
-  "id": "smoke_ch_h_n_B#1",
-  "purpose": "smoke_ch_h_n_B",
+  "id": "smoke_ch_s_ng_B#1",
+  "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "T",
@@ -3395,7 +3395,7 @@
   "flightTime": 1.93,
   "tags": [
    "execute",
-   "Chợ Hàn"
+   "Chợ Sông"
   ],
   "stats": {
    "used": 0,
@@ -3403,8 +3403,8 @@
   }
  },
  {
-  "id": "smoke_ch_h_n_B#2",
-  "purpose": "smoke_ch_h_n_B",
+  "id": "smoke_ch_s_ng_B#2",
+  "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "T",
@@ -3430,7 +3430,7 @@
   "flightTime": 2,
   "tags": [
    "execute",
-   "Chợ Hàn"
+   "Chợ Sông"
   ],
   "stats": {
    "used": 0,
@@ -3438,8 +3438,8 @@
   }
  },
  {
-  "id": "smoke_ch_h_n_B#0",
-  "purpose": "smoke_ch_h_n_B",
+  "id": "smoke_ch_s_ng_B#0",
+  "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "T",
@@ -3465,7 +3465,7 @@
   "flightTime": 1.72,
   "tags": [
    "execute",
-   "Chợ Hàn"
+   "Chợ Sông"
   ],
   "stats": {
    "used": 0,
@@ -3473,8 +3473,8 @@
   }
  },
  {
-  "id": "smoke_ch_h_n_B#1",
-  "purpose": "smoke_ch_h_n_B",
+  "id": "smoke_ch_s_ng_B#1",
+  "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "T",
@@ -3500,7 +3500,7 @@
   "flightTime": 1.85,
   "tags": [
    "execute",
-   "Chợ Hàn"
+   "Chợ Sông"
   ],
   "stats": {
    "used": 0,
@@ -3508,8 +3508,8 @@
   }
  },
  {
-  "id": "smoke_ch_h_n_B#2",
-  "purpose": "smoke_ch_h_n_B",
+  "id": "smoke_ch_s_ng_B#2",
+  "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "T",
@@ -3535,7 +3535,7 @@
   "flightTime": 1.98,
   "tags": [
    "execute",
-   "Chợ Hàn"
+   "Chợ Sông"
   ],
   "stats": {
    "used": 0,

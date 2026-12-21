@@ -385,6 +385,9 @@ export class Effects {
   private prongIdx = 0;
   /** Lưới tam giác hình bản đồ: dời lỗ đạn ra đúng mặt tường nhìn thấy (dựng dần khi ở mức Cao / Cực cao). */
   private surfRoot: THREE.Object3D | null = null;
+  /** Vùng không để lại vết: khung bao từng lá cờ, từng di tích. */
+  private untouchable: THREE.Sphere[] = [];
+  private noMark(p: THREE.Vector3) { return this.untouchable.some((b) => b.containsPoint(p)); }
   private grid: SurfaceGrid | null = null;
   private _hp = new THREE.Vector3();
   private _hn = new THREE.Vector3();
@@ -395,6 +398,13 @@ export class Effects {
   setSurfaces(root: THREE.Object3D | null) {
     this.surfRoot = root;
     this.grid = null;
+    this.untouchable = [];
+    // Cờ (người dùng 2026-12-21): cả tường quanh lá cờ cũng không để lại vết đạn, vết dao
+    root?.traverse((o) => {
+      for (const [x, y, z, r] of (o.userData.noMarkSpheres ?? []) as number[][]) {
+        this.untouchable.push(new THREE.Sphere(new THREE.Vector3(x, y, z).applyMatrix4(o.matrixWorld), r));
+      }
+    });
     this.clearSlashes();
   }
 
@@ -478,6 +488,7 @@ export class Effects {
 
   /** Lỗ đạn kiểu mới: theo vật liệu, cỡ và góc xoay ngẫu nhiên. */
   private hole(p: THREE.Vector3, n: THREE.Vector3, k: HoleKind) {
+    if (this.noMark(p)) return;
     const h = this.holes.get(k)!;
     const i = h.idx++ % COMBAT_FX.holes;
     const d = this.dummy;
@@ -561,7 +572,7 @@ export class Effects {
       this.impactFancy(p, n, k);
       return;
     }
-    if (decal && st.decal) {
+    if (decal && st.decal && !this.noMark(p)) {
       const i = this.decalIdx++ % this.D;
       const d = this.dummy;
       d.position.copy(p).addScaledVector(n, 0.01);
@@ -578,6 +589,7 @@ export class Effects {
 
   /** Dao chém vào tường: vết khía (nhẹ = vệt dài chéo, đâm = vết ngắn sâu) + vụn vật liệu. */
   slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) {
+    if (this.noMark(p)) return;
     const d = this.dummy;
     d.position.copy(p);
     d.lookAt(this.v.copy(d.position).add(n));

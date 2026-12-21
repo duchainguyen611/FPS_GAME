@@ -29,10 +29,10 @@ export const SHOP = {
 };
 
 /** Phố buôn bán: gian quay ra đây có thể thành cửa hàng / có biển quán. */
-export const SHOP_STREETS = new Set(['Phố cổ', 'lối Phố cổ', 'Bến sông', 'Đường hào', 'lối Đường hào', 'Chợ Mái', 'Sân Ngọ', 'Ngã ba hầm', 'Đường dài']);
+export const SHOP_STREETS = new Set(['Phố cổ', 'lối Phố cổ', 'Bến sông', 'Đường hào', 'lối Đường hào', 'Chợ Mái', 'Sân Rồng', 'Ngã ba hầm', 'Đường dài']);
 
 /**
- * Dãy nhà phố Đại Nội (dời từ bản Huế cũ, quay mặt về bắc): ba căn 8 × 4 m dựa lưng tường đá phía nam Đại Nội
+ * Dãy nhà phố Nội Thành (dời từ bản Huế cũ, quay mặt về bắc): ba căn 8 × 4 m dựa lưng tường đá phía nam Đại Nội
  * (z 56…60), cao khác nhau, mái ngói; chừa góc đông nam Đại Nội trống để thông sang hành lang Thềm.
  * Tầng trệt mỗi căn hai gian cửa hàng quay về bắc (quán chọn sẵn: chỉ số ảnh biển / ảnh hàng, mái hiên hoặc không).
  * Thân nhà và mái hiên là vật cản thật (build.ts); hình dựng ở decor.ts buildRowHouses.

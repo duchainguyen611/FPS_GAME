@@ -72,8 +72,9 @@ const ROUND_SHOULDERS = new Set([
   'police_canh_sat_khu_vuc', 'police_co_dong', 'police_dac_nhiem', 'police_hinh_su', 'police_tuan_tra',
 ]);
 const roundShoulderFile = (f: string) => {
-  let on = true;
-  try { on = globalThis.localStorage?.getItem('diem-nong-vai-tron') !== 'off'; } catch { /* không có localStorage */ }
+  // Mặc định TẮT: người dùng muốn vai như cũ (2026-12-21). Bật lại: localStorage 'diem-nong-vai-tron' = 'on'.
+  let on = false;
+  try { on = globalThis.localStorage?.getItem('diem-nong-vai-tron') === 'on'; } catch { /* không có localStorage */ }
   return on && ROUND_SHOULDERS.has(f) ? `${f}_v2` : f;
 };
 const CHARACTERS: Record<Outfit, string[]> = {
@@ -103,12 +104,96 @@ export function setDeathmatchCharacters(on: boolean) { deathmatchPool = on; }
 const swatOn = () => { try { return globalThis.localStorage?.getItem('diem-nong-char-v2') !== 'off'; } catch { return true; } };
 /** Tay góc nhìn thứ nhất của phe cảnh sát luôn là tay đặc nhiệm (cả ở Tử chiến khi mặc bộ cảnh sát cũ). */
 export const swatArmsFor = (outfit: Outfit) => outfit === 'police' && swatOn() && swat.some(Boolean);
+/**
+ * Tử chiến: 5 mẫu cảnh sát cũ đổi thành 5 khủng bố mới, khác 5 khủng bố đang có (người dùng 2026-12-21).
+ * Không sửa file .glb: lúc nạp, chép mô hình, tô lại màu đỉnh theo vùng (mũ / áo / quần / áo phản quang) và xóa chữ
+ * "CẢNH SÁT" trên ảnh hoa văn. Giữ tên file gốc để hộp trúng đạn đo theo dáng cũ vẫn đúng.
+ */
+interface DmLook { head: number; top: number; bottom: number; vest: number; pattern: number }
+const DM_THIEF_LOOKS: DmLook[] = [
+  { head: 0x2a2a2c, top: 0x3a3a3e, bottom: 0x5a5846, vest: 0x303030, pattern: 0x6a6a64 },   // áo đen, quần ô liu, mũ đen
+  { head: 0x7a6c52, top: 0xb09a6c, bottom: 0x8c7c5a, vest: 0x5e5442, pattern: 0xd8c08c },   // rằn ri sa mạc
+  { head: 0x242424, top: 0x6e7176, bottom: 0x44474c, vest: 0x2a2a2a, pattern: 0x9a9da2 },   // xám thành phố
+  { head: 0x202020, top: 0x7a5034, bottom: 0x3a4256, vest: 0x4e3422, pattern: 0x9a7050 },   // áo da nâu, quần bò
+  { head: 0x4e4030, top: 0x8c2a2e, bottom: 0x2e2e32, vest: 0x222222, pattern: 0x8a4040 },   // áo đỏ sẫm, áo khoác đen
+];
+const dmThieves: (GLTF | undefined)[] = [];
+const cleanPatterns = new Map<THREE.Texture, THREE.Texture>();
+/** Ảnh hoa văn cũ, bỏ dải chữ "CẢNH SÁT" (1/8 phía trên ảnh) bằng màu tối. */
+function patternWithoutText(map: THREE.Texture): THREE.Texture {
+  const done = cleanPatterns.get(map);
+  if (done) return done;
+  const img = map.image as CanvasImageSource & { width: number; height: number };
+  const cv = document.createElement('canvas');
+  cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  // Chuyển xám (giữ độ sáng tối của hoa văn) để màu của từng bộ đồ (material.color) tô ra đúng màu, không bị lẫn xanh cảnh sát
+  const px = g.getImageData(0, 0, cv.width, cv.height), d = px.data;
+  for (let i = 0; i < d.length; i += 4) { const l = Math.min(255, (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) * 1.5); d[i] = d[i + 1] = d[i + 2] = l; }
+  g.putImageData(px, 0, 0);
+  g.fillStyle = '#2a2a2a';
+  g.fillRect(0, 0, cv.width, Math.ceil(cv.height / 8));
+  const t = new THREE.CanvasTexture(cv);
+  t.flipY = map.flipY; t.colorSpace = map.colorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT;
+  t.magFilter = map.magFilter; t.minFilter = map.minFilter;
+  cleanPatterns.set(map, t);
+  return t;
+}
+function makeDmThief(src: GLTF, look: DmLook): GLTF {
+  const scene = cloneSkinned(src.scene);
+  const col = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 }, tgt = new THREE.Color();
+  let minY = Infinity, maxY = -Infinity;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const pos = m.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  });
+  const H = maxY - minY || 1;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mats = ([] as THREE.Material[]).concat(m.material).map((mt) => mt.clone());
+    m.material = Array.isArray(m.material) ? mats : mats[0];
+    for (const mt of mats as THREE.MeshStandardMaterial[]) {
+      if (mt.name === 'pattern' && mt.map) { mt.map = patternWithoutText(mt.map); mt.color.setHex(look.pattern); }
+    }
+    const name = (mats[0] as THREE.Material).name;
+    if (!['cloth', 'plastic', 'gear', 'pattern'].includes(name)) return;
+    const g = m.geometry.clone();
+    const pos = g.getAttribute('position'), c = g.getAttribute('color');
+    if (!c) { m.geometry = g; return; }
+    for (let i = 0; i < c.count; i++) {
+      col.setRGB(c.getX(i), c.getY(i), c.getZ(i));
+      col.getHSL(hsl);
+      const f = (pos.getY(i) - minY) / H;
+      const vest = hsl.s > 0.45 && hsl.l > 0.45;                  // áo phản quang / dải màu tươi
+      const hex = vest ? look.vest : f > 0.86 ? look.head : f > 0.5 ? look.top : look.bottom;
+      tgt.setHex(hex);
+      const shade = Math.min(1.5, Math.max(0.85, hsl.l / 0.35));
+      if (name === 'gear') tgt.multiplyScalar(0.55);              // dây đai, giày: tối như cũ
+      c.setXYZ(i, Math.min(1, tgt.r * shade), Math.min(1, tgt.g * shade), Math.min(1, tgt.b * shade));
+    }
+    c.needsUpdate = true;
+    m.geometry = g;
+  });
+  return { ...src, scene: scene as THREE.Group };
+}
+function dmThiefModels(): (GLTF | undefined)[] {
+  CHARACTERS.police.forEach((_, i) => {
+    const g = chars.police[i];
+    if (g && !dmThieves[i]) dmThieves[i] = makeDmThief(g, DM_THIEF_LOOKS[i % DM_THIEF_LOOKS.length]);
+  });
+  return CHARACTERS.police.map((_, i) => dmThieves[i]);
+}
+
 /** Danh sách (tên file, GLTF) của một phe theo chế độ hiện tại. */
 function pool(outfit: Outfit, deathmatch = deathmatchPool): { files: string[]; gltfs: (GLTF | undefined)[] } {
   const old = { files: CHARACTERS[outfit], gltfs: chars[outfit] };
   if (deathmatch && outfit === 'police' && swatOn()) {
     const rest = SWAT.filter((f) => f !== DM_POLICE);
-    return { files: [...CHARACTERS.police, ...rest], gltfs: [...chars.police, ...rest.map((f) => swat[SWAT.indexOf(f)])] };
+    return { files: [...CHARACTERS.police, ...rest], gltfs: [...dmThiefModels(), ...rest.map((f) => swat[SWAT.indexOf(f)])] };
   }
   if (outfit !== 'police' || !swatOn() || !swat.some(Boolean)) return old;
   // Bot cảnh sát: 4 mẫu đặc nhiệm còn lại (mẫu bịt kín mặt dành cho người chơi)
@@ -419,6 +504,35 @@ function liftSwatDecals(root: THREE.Object3D) {
     for (const mt of ([] as THREE.Material[]).concat(m.material)) if (SWAT_THIN.has(mt.name) && !done.has(mt)) { done.add(mt); layerMaterial(mt, 5); }
   });
 }
+/**
+ * Bỏ logo ngực, cấp hiệu cổ (vật liệu "decal") và phù hiệu vai ("sleeve_badge") của cảnh sát đặc nhiệm mới
+ * (người dùng 2026-12-21): ẩn vật liệu lúc nạp, không sửa file .glb gốc. Bật lại: localStorage 'diem-nong-swat-logo' = 'on'.
+ */
+const SWAT_INSIGNIA = new Set(['decal', 'sleeve_badge']);
+function hideSwatInsignia(root: THREE.Object3D) {
+  try { if (globalThis.localStorage?.getItem('diem-nong-swat-logo') === 'on') return; } catch { /* không có localStorage */ }
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mt of ([] as THREE.Material[]).concat(m.material)) if (SWAT_INSIGNIA.has(mt.name)) mt.visible = false;
+  });
+  hideSwatShoulderCaps(root);
+}
+
+/**
+ * Bỏ "mũ vai" bo tròn của đặc nhiệm (shoulder_cap.mjs thêm một mảnh rằn ri riêng chồng lên vai, thân gốc bên dưới còn
+ * nguyên): ẩn mảnh rằn ri nằm hẳn ở độ cao vai (đáy > 1,3 m). Người dùng muốn vai như cũ (2026-12-21).
+ * Bật lại: localStorage 'diem-nong-vai-tron' = 'on'.
+ */
+function hideSwatShoulderCaps(root: THREE.Object3D) {
+  try { if (globalThis.localStorage?.getItem('diem-nong-vai-tron') === 'on') return; } catch { /* không có localStorage */ }
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material) || m.material.name !== 'camo') return;
+    m.geometry.computeBoundingBox();
+    if (m.geometry.boundingBox!.min.y > 1.3) m.visible = false;
+  });
+}
 export const isSwatFile = (f: string | null) => !!f && SWAT.includes(f);
 
 let swatSleeve: THREE.MeshStandardMaterial | null = null;
@@ -517,7 +631,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     CHARACTERS[o].forEach((f, i) => jobs.push([`characters/${roundShoulderFile(f)}.glb`, (g) => { prep(g.scene); chars[o][i] = g; }]));
   }
   // Đặc nhiệm: màu nằm sẵn trong texture rằn ri → không tô policeBlue
-  SWAT.forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); liftSwatDecals(g.scene); swat[i] = g; }]));
+  SWAT.forEach((f, i) => jobs.push([`characters/${f}.glb`, (g) => { prep(g.scene); liftSwatDecals(g.scene); hideSwatInsignia(g.scene); swat[i] = g; }]));
   jobs.push(['characters/tp_animations.glb', (g) => { tpAnims = g.animations; }]);
   let done = 0;
   const total = jobs.length + 1;

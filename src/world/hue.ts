@@ -12,7 +12,7 @@ import { CELL, GRID, cx, cz, type MapData } from './mapData';
 
 /** Biển hiệu theo thứ tự ô trong ảnh (4 cột × 11 hàng, ô 512 × 128). null = giữ biển gốc. */
 const SIGNS: ([string, string] | null)[] = [
-  ['BÚN BÒ MỤ RƠI', 'Bún bò Huế gia truyền'],            // bát phở
+  ['BÚN BÒ MỆ TƯ', 'Bún bò Huế gia truyền'],            // bát phở
   ['BÚN BÒ HUẾ', 'Giò heo - Chả cua - Huyết'],
   ['CƠM HẾN', 'Cơm hến - Bún hến - Bánh tráng'],         // đĩa cơm
   ['BÁNH MÌ', 'Bánh mì thịt - Chả Huế'],
@@ -21,13 +21,13 @@ const SIGNS: ([string, string] | null)[] = [
   null,                                                  // sửa xe máy
   null,                                                  // hớt tóc
   ['THUỐC NAM - ĐÔNG Y', 'Thuốc bắc - Cao dán'],
-  ['TIỆM VÀNG KIM LONG', 'Mua bán - Cầm đồ'],
+  ['TIỆM VÀNG KIM PHÚC', 'Mua bán - Cầm đồ'],
   null,                                                  // sim thẻ cào
   null,                                                  // photocopy
-  ['CA HUẾ', 'Đờn ca trên sông Hương'],                  // loa + micro
-  ['HOMESTAY CỐ ĐÔ', 'Gần Đại Nội - Giá rẻ'],            // giường
-  ['BIA HUDA', 'Bia Huế - Mồi nhậu các loại'],
-  ['LẨU HẢI SẢN', 'Hải sản Thuận An tươi sống'],         // nồi lẩu
+  ['CA HUẾ', 'Đờn ca trên sông'],                  // loa + micro
+  ['HOMESTAY CỐ ĐÔ', 'Gần Nội Thành - Giá rẻ'],            // giường
+  ['BIA TƯƠI', 'Bia cố đô - Mồi nhậu các loại'],
+  ['LẨU HẢI SẢN', 'Hải sản biển tươi sống'],         // nồi lẩu
   ['BÁNH BÈO - NẬM - LỌC', 'Đặc sản cố đô'],             // bát + đĩa
   ['MẮM RUỐC - TÔM CHUA', 'Quà Huế đóng hộp'],           // bao + chai
   null,                                                  // điện nước
@@ -38,16 +38,16 @@ const SIGNS: ([string, string] | null)[] = [
   null,                                                  // giày dép
   ['TRÀ CUNG ĐÌNH', 'Trà thảo mộc - Nước sâm'],          // ly trà
   ['NƯỚC MÍA', 'Nước mía - Rau má'],
-  ['BÁNH ƯỚT THỊT NƯỚNG', 'Kim Long'],                   // đĩa bánh cuốn
+  ['BÁNH ƯỚT THỊT NƯỚNG', 'Bánh ướt - Thịt nướng than'],                   // đĩa bánh cuốn
   ['CHÈ HẺM', 'Chè Huế 36 món'],                         // ly chè
-  ['BÁNH CANH NAM PHỔ', 'Bánh canh - Bánh quẩy'],        // bát + quẩy
+  ['BÁNH CANH BỘT LỌC', 'Bánh canh - Bánh quẩy'],        // bát + quẩy
   null,                                                  // đồ sơn
   ['NÓN LÁ - LỤA HUẾ', 'Nón bài thơ - Áo dài'],          // quần áo treo
-  ['ỐC - HẾN SÔNG HƯƠNG', 'Ốc hút - Hến xúc bánh tráng'],
+  ['ỐC - HẾN BẾN SÔNG', 'Ốc hút - Hến xúc bánh tráng'],
   ['BÚN THỊT NƯỚNG', 'Bún nướng - Nước lèo'],            // bát
-  ['BÚN HẾN', 'Hến Cồn Hến'],                            // bát
+  ['BÚN HẾN', 'Hến xúc - Nước lèo'],                            // bát
   ['NEM LỤI', 'Nem lụi Huế - Bánh tráng'],               // xiên nướng
-  ['GỐM PHƯỚC TÍCH', 'Gốm cổ - Bình men lam'],           // bình gốm
+  ['GỐM MEN LAM', 'Gốm cổ - Bình men lam'],           // bình gốm
   null,                                                  // đồng hồ
   null,                                                  // kính mắt
   ['BÁNH KHOÁI', 'Bánh khoái - Nước lèo'],               // bánh xèo
@@ -57,7 +57,7 @@ const SIGNS: ([string, string] | null)[] = [
 ];
 
 /** Biển tên đường (8 ô 256 × 64 ở hàng y = 1664). Huế gọi hẻm là "kiệt". */
-const STREETS = ['ĐƯỜNG LÊ LỢI', 'KIỆT 42', 'KIỆT CHỢ', 'ĐƯỜNG ĐINH TIÊN HOÀNG', 'KIỆT 42/7', 'ĐƯỜNG PHAN ĐÌNH PHÙNG', 'KIỆT 15', 'ĐƯỜNG TRẦN HƯNG ĐẠO'];
+const STREETS = ['ĐƯỜNG BẾN ĐÒ', 'KIỆT 42', 'KIỆT CHỢ', 'ĐƯỜNG HOA SEN', 'KIỆT 42/7', 'ĐƯỜNG THÀNH CỔ', 'KIỆT 15', 'ĐƯỜNG LIỄU RỦ'];
 
 const FONT = "'Segoe UI', Arial, sans-serif";
 
@@ -81,7 +81,7 @@ export function paintAtlas(g: CanvasRenderingContext2D) {
   });
   // Băng rôn lớn bên trái: Chợ Đông Ba
   g.fillStyle = 'rgb(150,30,26)'; g.fillRect(16, 1424, 992, 224);
-  text('CHỢ ĐÔNG BA', 512, 1515, 150, '#f0c850', 960);
+  text('CHỢ BẾN ĐÒ', 512, 1515, 150, '#f0c850', 960);
   text('Mở cửa 5 giờ - 19 giờ hằng ngày', 512, 1610, 36, '#f2dcc0', 960);
   // Băng rôn bên phải: đặc sản
   g.fillStyle = 'rgb(160,32,28)'; g.fillRect(1024, 1408, 1024, 256);

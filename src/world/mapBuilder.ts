@@ -7,6 +7,7 @@ import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from '
 import { buildLandmarks } from './landmarks';
 import { buildDecals } from './decals';
 import { buildHueLanterns } from './hue';
+import { applySignRenames } from './signRename';
 import { buildHueMeshes, buildHueWater } from './hue/build';
 import { buildHueDecor, buildRowHouses } from './hue/decor';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
@@ -18,7 +19,7 @@ import { buildDnStairs } from './dnStairs';
 export const DA_NANG_WATER = { min: 0.06, max: 0.35, cap: 0.6 };
 import { buildMarketLights } from './marketLights';
 import { buildMeshFlags } from './meshFlags';
-import { buildWallFlags, WALL_FLAGS } from './wallFlags';
+import { buildWallFlags, WALL_FLAGS, dropCombatFlags } from './wallFlags';
 import type { MapProp } from './maps/mapProps';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
@@ -277,6 +278,7 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
   removeGlbBoxes(glb, GLB_REMOVE[map.id] ?? []);
   tuneGlbMetal(glb);
+  applySignRenames(map.id, glb);   // tên đường / địa danh thật → tên hư cấu
   group.add(glb);
   fixGlbZFighting(glb);
   const ids = new Set(map.shapes.slice(0, map.glbShapes).map((_, i) => i));
@@ -315,7 +317,8 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   // (map từ mô hình có sẵn như Đà Nẵng: không có nhóm 'Visual', cả mô hình là phần hình)
   group.add(buildDecals(map, glb.getObjectByName('Visual') ?? (map.radarFromNav ? glb : null)));
   // Cờ đỏ sao vàng tách từ mô hình: cạnh ngắn bám dọc cột, bay theo gió
-  if (map.flags?.length) group.add(buildMeshFlags(map.flags));
+  const flags = map.flags ? dropCombatFlags(map.id, map.flags) : [];
+  if (flags.length) group.add(buildMeshFlags(flags));
   // Hà Nội và Sài Gòn treo cờ trên cán ngắn gắn mặt tiền trong khu chơi.
   if (WALL_FLAGS[map.id]) group.add(buildWallFlags(WALL_FLAGS[map.id]));
   // Đà Nẵng: mô hình có sẵn cảnh nền (biển, núi Sơn Trà, các cây cầu) → chỉ thêm bầu trời

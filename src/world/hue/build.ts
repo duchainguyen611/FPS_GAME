@@ -100,7 +100,7 @@ export function buildHueMapData(): MapData {
   }
   // Hàng bày trên sạp chợ (nón lá, lụa, hũ, hộp bánh): chặn người đi như sạp
   boxes.push(...goodsBoxes(SOLIDS));
-  // Di tích dời từ bản Huế cũ (hồ sen, cầu đá, bình phong, Cổng Ngọ, Chợ Mái, Chính điện, đình, cây cảnh); thêm trước
+  // Di tích dời từ bản Huế cũ (hồ sen, cầu đá, bình phong, Cổng Rồng, Chợ Mái, Chính điện, đình, cây cảnh); thêm trước
   // khi chọn cửa hàng để mái hiên không đâm vào cột cổng chợ. Nền phẳng / dốc của di tích (cầu đá) tính là sàn.
   const mon = monumentBoxes();
   boxes.push(...mon); shapes.push(...mon.map((b) => ({ ...b })));
@@ -108,7 +108,7 @@ export function buildHueMapData(): MapData {
   // Cửa hàng mặt phố: mái hiên là vật cản thật (chặn đạn, lựu, đụng đầu khi nhảy) — chỉ thêm vào boxes
   const shops = planShops(houses, boxes);
   for (const sh of shops) boxes.push(...awningBoxes(sh), ...displayBoxes(sh));
-  // Dãy nhà phố Đại Nội: thân nhà + mái hiên cửa hàng
+  // Dãy nhà phố Nội Thành: thân nhà + mái hiên cửa hàng
   boxes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })), ...DAI_NOI_SHOPS.flatMap(awningBoxes), ...DAI_NOI_SHOPS.flatMap(displayBoxes));
   shapes.push(...DAI_NOI_HOUSES.map((b) => ({ ...b })));
   boxes.push(...holePatchBoxes('hue'));

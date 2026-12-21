@@ -7,11 +7,11 @@ import { WATERSIDE, watersideBoxes } from './waterside';
  *
  *   Bắc: Bến sông (phe Công xuất phát). Nam: Đại Nội (phe Thủ xuất phát).
  *   A · Sân Điện (đông nam): nền đá +2 m, Chính điện là khối đặc phía đông. Lên từ Đường dài (dốc), Hiên cao
- *       (hiên +2 m từ Sân Hồ sen), Thềm (bậc, lối Thủ) và Bậc đá (bậc từ Sân Ngọ). Góc đông bắc mở ra Hào thành
+ *       (hiên +2 m từ Sân Hồ sen), Thềm (bậc, lối Thủ) và Bậc đá (bậc từ Sân Rồng). Góc đông bắc mở ra Hào thành
  *       (lan can, nhìn xuống hồ cá koi).
  *   B · Chợ Mái (tây nam): chợ mái cao trên cột, sạp xếp hàng, Sạp cao (bục ba bậc). Vào từ Cửa hầm (bắc)
- *       và Cửa chợ (đông, nối Sân Ngọ).
- *   Giữa: Sân bình phong → Sân Hồ sen (cầu đá) → Đường giữa (lư hương) → Cổng Ngọ → Sân Ngọ.
+ *       và Cửa chợ (đông, nối Sân Rồng).
+ *   Giữa: Sân bình phong → Sân Hồ sen (cầu đá) → Đường giữa (lư hương) → Cổng Rồng → Sân Rồng.
  *   Tây: Phố cổ → Hầm trên → Ngã ba hầm → Cửa hầm (B) / Hầm dưới (sang Sân Hồ sen).
  *   Đông: Đường hào dọc Hào thành → lối Cổng gỗ → Đường dài (Cổng gỗ vắt ngang) → A.
  *
@@ -20,7 +20,7 @@ import { WATERSIDE, watersideBoxes } from './waterside';
  *
  * Cách dựng: cả vùng chơi phủ kín nhà (lô 8 × 8 m), rồi khoét các vùng trống (OPEN). Vùng trống có `ceil`
  * là lối có trần (hầm): nhà phía trên giữ lại làm trần. Vật cản riêng (SOLIDS) vẽ đúng bằng hộp va chạm.
- * Di tích (hồ sen, cầu đá, bình phong, Cổng Ngọ, Cổng gỗ, Chợ Mái, đình, cây cảnh, hào) giữ nguyên hình từ bản
+ * Di tích (hồ sen, cầu đá, bình phong, Cổng Rồng, Cổng gỗ, Chợ Mái, đình, cây cảnh, hào) giữ nguyên hình từ bản
  * Huế cũ, chỉ dời chỗ: hình trong map_hue.glb, hộp va chạm trong monuments.json (world/hue/monuments.ts).
  * Chính điện dựng lại theo Thế Miếu (Đại Nội Huế) ở temple.ts; hàng bày trên sạp chợ ở goods.ts.
  */
@@ -30,7 +30,7 @@ export const cellX = (c: number) => 1.5 * c - 75;
 /** Hàng r của bản vẽ → z mép bắc ô. */
 export const cellZ = (r: number) => 1.5 * r - 66;
 
-/** Tường sân bình phong và hai lối vào Cổng Ngọ, kể cả mặt tường ở mép sân. */
+/** Tường sân bình phong và hai lối vào Cổng Rồng, kể cả mặt tường ở mép sân. */
 export function cleanMonumentWall(x: number, z: number): boolean {
   return (x >= cellX(33) - 1 && x <= cellX(55) + 1 && z >= cellZ(13) - 1 && z <= cellZ(23) + 1)
     || (x >= -16 && x <= -2 && z >= 26 && z <= 39);
@@ -69,10 +69,10 @@ export const OPEN: Open[] = [
   O('Chợ Mái', 48, 69, 6, 29),
   O('cửa đông chợ', 64, 67, 30, 30),
   O('Cửa chợ', 58, 66, 31, 35),
-  O('Sân Ngọ', 67, 71, 31, 61),
-  // Giữa Sân Ngọ sâu xuống nam bằng Bến sông (24 × 9 ô, đối xứng Bến sông qua trục Cổng Ngọ x −9): Thủ xuất phát ở
-  // mép nam, nhìn thẳng ra Cổng Ngọ
-  O('Sân Ngọ', 72, 75, 32, 55),
+  O('Sân Rồng', 67, 71, 31, 61),
+  // Giữa Sân Rồng sâu xuống nam bằng Bến sông (24 × 9 ô, đối xứng Bến sông qua trục Cổng Rồng x −9): Thủ xuất phát ở
+  // mép nam, nhìn thẳng ra Cổng Rồng
+  O('Sân Rồng', 72, 75, 32, 55),
   O('Đường giữa', 40, 66, 40, 47),
   O('Sân Hồ sen', 26, 39, 30, 57),
   O('lối bình phong', 23, 25, 38, 49),
@@ -88,15 +88,15 @@ export const OPEN: Open[] = [
   O('Đường dài', 19, 47, 66, 73),
   O('Hố hào', 40, 47, 74, 79),
   O('Sân Điện', 48, 67, 63, 91),
-  // Bậc đá rộng 3 m (hàng 66–67): bậc dọc mép bắc Sân Ngọ, chiếu nghỉ ở khe cột 62 rồi vào Sân Điện
+  // Bậc đá rộng 3 m (hàng 66–67): bậc dọc mép bắc Sân Rồng, chiếu nghỉ ở khe cột 62 rồi vào Sân Điện
   O('Bậc đá', 66, 67, 59, 62),
   // Góc đông bắc Sân Điện: bỏ hai nhà để nhìn ra Hào thành (nền +2 m nối Sân Điện, lan can phía hào)
   O('Góc hào', 46, 47, 80, 87),
   O('góc Hố hào', 44, 45, 80, 81),
   O('Thềm', 68, 83, 82, 87),
   O('hành lang Thềm', 80, 83, 72, 81),
-  O('Đại Nội', 74, 83, 52, 71),
-  O('lối Đại Nội', 72, 73, 56, 61),
+  O('Nội Thành', 74, 83, 52, 71),
+  O('lối Nội Thành', 72, 73, 56, 61),
   // Hào thành: mặt nước sau lan can (không đi được), khoét nhà để thấy nước
   O('Hào thành', 3, 45, 82, 93),
   // Trường lang bờ tây Hào thành (thay dãy nhà phố): khoét nhà rồi dựng hành lang đặc ở waterside.ts
@@ -215,7 +215,7 @@ const siteA: Solid[] = [
   SC(68, 70, 82, 87, 0, Y.terrace, 'wall', 'stone', { stairs: { axis: 'z', up: -1, steps: 5 }, floor: true }),
   // Đường dài: dốc lên Sân Điện (cao dần về nam)
   SC(44, 47, 66, 73, 0, Y.terrace, 'wall', 'stone', { ramp: { axis: 'z', up: 1 }, floor: true }),
-  // Bậc đá: từ Sân Ngọ lên dọc mép bắc sân (cao dần về đông), chiếu nghỉ trong khe giữa hai nhà rồi vào Sân Điện
+  // Bậc đá: từ Sân Rồng lên dọc mép bắc sân (cao dần về đông), chiếu nghỉ trong khe giữa hai nhà rồi vào Sân Điện
   SC(66, 67, 59, 61, 0, Y.terrace, 'wall', 'stone', { stairs: { axis: 'x', up: 1, steps: 5 }, floor: true }),
   SC(66, 67, 62, 62, 0, Y.terrace, 'wall', 'stone', { floor: true }),
   // Thành bậc đá dọc cạnh nam (bậc 2–5, dày 1 m, cao hơn mặt bậc 0,6 m): bot / người đi sát mép không vấp vào
@@ -290,7 +290,7 @@ const props: Solid[] = [
   ...relic('nghe', ...at(28, 29, 31, 32)), ...relic('den', ...at(37, 38, 53, 54)), // Sân Hồ sen
   ...relic('bia', ...at(32, 33, 67, 68)),                                          // Đường dài
   ...relic('vac', ...at(52, 53, 40, 42)), ...relic('chau', ...at(58, 59, 45, 46)), // Đường giữa
-  ...relic('vac', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Ngọ (vạc giữa mép nam, đối diện Cổng Ngọ)
+  ...relic('vac', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Rồng (vạc giữa mép nam, đối diện Cổng Rồng)
   ...relic('den', ...at(78, 79, 60, 61)), ...relic('chau', ...at(81, 82, 76, 77)), // Đại Nội, hành lang Thềm
   // Lư hương đồng giữa Đường giữa (bệ đá, hình vẽ riêng ở decor)
   S(cellX(44) + 0.3, 0, cellZ(44) + 0.3, cellX(47) - 0.3, 1.6, cellZ(47) - 0.3, 'planter', 'bronze'),
@@ -306,7 +306,7 @@ export const SOLIDS: Solid[] = [...siteA, ...veranda, ...siteB, ...moat, ...prop
 
 /** Xuất phát (y: độ cao mặt đứng). */
 export const SPAWNS = {
-  // Thủ xuất phát ở mép nam Sân Ngọ, đối diện Cổng Ngọ (hai bên vạc đồng)
+  // Thủ xuất phát ở mép nam Sân Rồng, đối diện Cổng Rồng (hai bên vạc đồng)
   defend: [[-15, 45.5], [-12, 44], [-9, 43.2], [-6, 44], [-3, 45.5]],
   attack: [[-20, -59], [-14, -56], [-8, -59], [-2, -56], [4, -59]],
 };
@@ -330,10 +330,10 @@ export const CALLOUTS: { name: string; x: number; z: number; label?: { x: number
   { name: 'Bến sông', x: -9, z: -56 }, { name: 'Phố cổ', x: -48, z: -58 }, { name: 'Hầm trên', x: -58.5, z: -38 },
   { name: 'Ngã ba hầm', x: -50, z: -19.5 }, { name: 'Hầm dưới', x: -34.5, z: -11 }, { name: 'Cửa hầm', x: -49.5, z: -3 },
   { name: 'Chợ Mái', x: -40.5, z: 26.5 }, { name: 'Sạp cao', x: -60, z: 33 }, { name: 'Cửa chợ', x: -25, z: 27 },
-  { name: 'Sân Ngọ', x: -9, z: 41 }, { name: 'Cổng Ngọ', x: -9, z: 31 }, { name: 'Đường giữa', x: -9, z: 14 },
+  { name: 'Sân Rồng', x: -9, z: 41 }, { name: 'Cổng Rồng', x: -9, z: 31 }, { name: 'Đường giữa', x: -9, z: 14 },
   { name: 'Lư hương', x: -6.75, z: 2.25, label: { x: -9, z: 7 } }, { name: 'Sân Hồ sen', x: -9, z: -25 }, { name: 'Cầu đá', x: -9, z: -16.5 },
   { name: 'Sân bình phong', x: -9, z: -45 }, { name: 'Hiên cao', x: 15, z: -10 }, { name: 'Đường hào', x: 30, z: -58 },
   { name: 'Cổng gỗ', x: 30, z: -30 }, { name: 'Đường dài', x: 30, z: -15 }, { name: 'Hố hào', x: 40.5, z: 0 },
   { name: 'Sân Điện', x: 36, z: 25 }, { name: 'Chính điện', x: 50, z: 20, label: { x: 57, z: 20 } }, { name: 'Bậc đá', x: 17, z: 35 }, { name: 'Góc hào', x: 51, z: 4.5 },
-  { name: 'Thềm', x: 52.5, z: 47 }, { name: 'Đại Nội', x: 18, z: 50 },
+  { name: 'Thềm', x: 52.5, z: 47 }, { name: 'Nội Thành', x: 18, z: 50 },
 ];

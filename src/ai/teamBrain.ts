@@ -71,7 +71,7 @@ export interface Assignment {
 
 /** Tên khu vực trên bản đồ → cách gọi tiếng Anh trên bộ đàm. */
 const CALLOUT_EN: Record<string, string> = {
-  'A · Chợ Đông Ba': 'A site', 'A · Chợ': 'A site', 'Cổng chợ': 'Market Gate', 'B · Ngã tư': 'B site', 'Công viên': 'Park',
+  'A · Chợ': 'A site', 'Cổng chợ': 'Market Gate', 'B · Ngã tư': 'B site', 'Công viên': 'Park',
   'Đường lớn': 'Long Street', 'Hẻm nhỏ': 'Alley', 'Nối A': 'A Connector', 'Nối B': 'B Connector',
 };
 const NADE_SAY: Record<GrenadeId, string> = { luuKhoi: 'Smoke', luuChop: 'Flash', luuNo: 'Nade', luuChay: 'Molly', luuMoi: 'Decoy' };

@@ -31,18 +31,35 @@ export const WALL_FLAG = {
 };
 
 /**
+ * Cờ Tổ quốc chỉ để ở chỗ ít giao tranh (người dùng 2026-12-21): đo bằng scripts/combat-heat.mjs (24 vòng bot mỗi map,
+ * production/qa/combat-heat/<map>.json), đếm phát trúng + hạ gục trong 15 m quanh chân cờ (hạ gục ×3); điểm > 25 thì bỏ cờ.
+ * Đà Nẵng: cờ nằm trong daNang.json (sinh từ .glb) nên lọc lúc dựng theo danh sách dưới (đỉnh cột x, z).
+ */
+export const COMBAT_FLAG_DROP: Record<string, [number, number][]> = {
+  da_nang: [
+    [17.85, -51.9], [19.85, -51.9], [-60.1, -10.15], [-65.9, -11.85], [-60.1, -8.15], [-43.9, -13.85], [0.15, -8.1], [2.15, -8.1],
+    [-58.1, 13.85], [-58.1, 15.85], [-50.15, 14.1], [-48.15, 14.1], [49.85, 14.1], [51.85, 14.1], [10.1, 8.15], [10.1, 10.15],
+    [5.85, 14.1], [7.85, 14.1], [37.9, 17.85], [37.9, 19.85], [37.9, 21.85], [37.9, 23.85], [42.1, 24.15], [42.1, 26.15],
+    [44.15, 29.9], [46.15, 29.9], [-60.76, 1.88], [35.25, 4.74], [34.05, -56], [-57.95, -12],
+  ],
+};
+/** Bỏ các lá cờ (MeshFlag) nằm trong danh sách chỗ giao tranh của map. */
+export function dropCombatFlags<T extends { top: readonly number[] }>(mapId: string, flags: T[]): T[] {
+  const d = COMBAT_FLAG_DROP[mapId];
+  return d ? flags.filter((f) => !d.some(([x, z]) => Math.abs(f.top[0] - x) < 0.05 && Math.abs(f.top[2] - z) < 0.05)) : flags;
+}
+
+/**
  * Cán cờ chỉ gắn trên mặt tiền trong khu chơi. scripts/wall-flag-spots.mjs kiểm hình tường,
  * khoảng trống cho lá cờ bay và lối đi từ khu xuất phát tới phía trước lá cờ.
  */
 export const WALL_FLAGS: Record<string, WallFlag[]> = {
   ha_noi: [
-    { x: 12.02, y: 7.4, z: -21.4, yaw: 90 },
     { x: -46.9, y: 7.1, z: 51.88, yaw: 180 },
     { x: -47.88, y: 8.3, z: -50.65, yaw: 90 },
     { x: 50.1, y: 10.4, z: 55.98, yaw: 180 },
     { x: 5.6, y: 6.2, z: 35.98, yaw: 180 },
     { x: 51.98, y: 7.4, z: -42.9, yaw: -90 },
-    { x: -55.98, y: 6.2, z: 9.1, yaw: 90 },
     { x: 0.6, y: 7.4, z: -55.98, yaw: 0 },
   ],
   sai_gon: [
@@ -51,24 +68,17 @@ export const WALL_FLAGS: Record<string, WallFlag[]> = {
     { x: -15.98, y: 6.2, z: 58.85, yaw: 90 },
     { x: 59.35, y: 4.7, z: -63.98, yaw: 0 },
     { x: -60.65, y: 4.7, z: -63.98, yaw: 0 },
-    { x: 29.6, y: 7.1, z: 3.98, yaw: 180 },
-    { x: -57.15, y: 7.1, z: -20.02, yaw: 180 },
     { x: 27.98, y: 6.2, z: -50.65, yaw: -90 },
     { x: 56.02, y: 7.1, z: -26.65, yaw: 90 },
   ],
   hue: [
-    { x: -1.4, y: 4.7, z: -6.04, yaw: 180 },
     { x: 54.6, y: 4.7, z: 59.96, yaw: 180 },
     { x: -59.15, y: 4.7, z: -61.48, yaw: 0 },
     { x: -65.98, y: 5.28, z: 35.6, yaw: 90 },
     { x: 45.85, y: 4.7, z: -61.46, yaw: 0 },
     { x: 62.98, y: 6.7, z: 6.85, yaw: -90 },
     { x: 3.04, y: 4.7, z: 50.1, yaw: 90 },
-    { x: -49.4, y: 4.7, z: -9.02, yaw: 180 },
     { x: 3.6, y: 4.7, z: -49.52, yaw: 180 },
-    { x: -26.9, y: 4.7, z: 21.02, yaw: 0 },
-    { x: 19.52, y: 6.7, z: 20.35, yaw: 90 },
-    { x: 35.96, y: 4.7, z: -17.4, yaw: -90 },
   ],
 };
 
@@ -98,6 +108,8 @@ export function buildWallFlags(list: WallFlag[]): THREE.Group {
   g.userData.spots = list;
   // đạn bay xuyên cờ, không để lại vết (không có hộp va chạm; lưới lỗ đạn bỏ qua)
   g.userData.noBulletHoles = true;
+  // Vùng quanh mỗi lá cờ: tường phía sau cũng không để lại vết đạn / dao (người dùng 2026-12-21)
+  g.userData.noMarkSpheres = list.map((f) => [f.x, f.y, f.z, WALL_FLAG.pole + WALL_FLAG.w + 0.5]);
   if (!list.length) return g;
   const k = WALL_FLAG, r = THREE.MathUtils.degToRad(k.rise);
   const parts: THREE.BufferGeometry[] = [];

@@ -690,13 +690,13 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; flags: THREE.G
     keep.push({ x: 0, z: -150, r: 70 });
     at(95, -165, 0.85, landmark81, 45);                  // Landmark 81 (bên kia sông, đông bắc)
     at(-40, -178, 1.35, baSon, 0, 0);                    // cầu Ba Son vắt qua sông
-    at(-118, -100, 2.4, nhaRong, 0);                     // Bến Nhà Rồng (bờ sông, tây bắc)
-    at(150, 20, 0.95, bitexco, 40);                      // Bitexco (đông)
+    at(-118, -112, 2.4, nhaRong, 0);                     // Bến Nhà Rồng (bờ sông, tây bắc)
+    at(155, -25, 0.95, bitexco, 40);                      // Bitexco (đông)
     at(-125, -8, 1.45, ducBa, 45);                       // Nhà thờ Đức Bà (tây)
-    at(-118, 78, 2.0, buuDien, 70);                      // Bưu điện Thành phố (tây nam)
-    at(-48, 128, 1.7, dinhDocLap, 70);                   // Dinh Độc Lập (nam)
-    at(52, 125, 2.0, benThanh, 55);                      // Chợ Bến Thành (nam)
-    at(122, 92, 1.7, ubnd, 55);                          // UBND Thành phố (đông nam)
+    at(-158, 110, 2.0, buuDien, 70);                      // Bưu điện Thành phố (tây nam; dời xa Dinh Độc Lập — người dùng 2026-12-21)
+    at(-25, 155, 1.3, dinhDocLap, 60);                   // Dinh Độc Lập (nam)
+    at(100, 140, 2.0, benThanh, 55);                      // Chợ Bến Thành (nam)
+    at(172, 48, 1.3, ubnd, 45);                          // UBND Thành phố (đông nam)
   } else if (mapId === 'hue') {
     // Huế: Kinh thành, Kỳ Đài, Ngọ Môn sau Đại Nội; sông Hương chảy ngang ngay sau Bến sông (toạ độ dưới đây theo
     // bản cũ: Đại Nội bắc, Bến sông nam; bản v4 xoay cả cảnh 180° ở cuối hàm).
@@ -723,7 +723,9 @@ export function buildLandmarks(mapId: MapId): { mesh: THREE.Mesh; flags: THREE.G
   const geo = mergeGeometries(k.geos)!;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'landmarks';
+  mesh.userData.noBulletHoles = true;   // di tích: không vết đạn, vết dao
   const flags = buildFlags(k.flags);
+  flags.userData.noBulletHoles = true;   // cờ trên di tích: không vết đạn
   // Huế bản v4: Bến sông (phe Công) ở phía bắc, Đại Nội ở phía nam → cả cảnh xa xoay 180° để sông Hương nằm sau
   // Bến sông, Kinh thành / Kỳ Đài / Ngọ Môn nằm sau Đại Nội
   if (mapId === 'hue') {

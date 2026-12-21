@@ -44,7 +44,7 @@ export const DECOR = {
 
 /** Phố buôn bán: mặt tiền quay ra đây thì có biển quán. */
 const SIGNS: [string, string, string][] = [
-  ['BÚN BÒ HUẾ', 'Gia truyền', '#8c1f1a'], ['CƠM HẾN', 'Hến Cồn Hến', '#1f4f7a'], ['CHÈ HẺM', 'Chè Huế 36 món', '#6a2a6a'],
+  ['BÚN BÒ HUẾ', 'Gia truyền', '#8c1f1a'], ['CƠM HẾN', 'Hến xúc bánh tráng', '#1f4f7a'], ['CHÈ HẺM', 'Chè Huế 36 món', '#6a2a6a'],
   ['BÁNH BÈO - NẬM - LỌC', 'Đặc sản cố đô', '#8c1f1a'], ['MÈ XỬNG - TÔM CHUA', 'Quà Huế', '#7a4a12'],
   ['NÓN LÁ - LỤA HUẾ', 'Áo dài tím', '#4a2a6a'], ['TRÀ CUNG ĐÌNH', 'Trà thảo mộc', '#2a5a2a'], ['NEM LỤI', 'Bánh tráng - Rau sống', '#8c1f1a'],
 ];
