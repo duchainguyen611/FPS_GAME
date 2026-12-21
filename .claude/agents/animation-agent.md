@@ -12,7 +12,7 @@ Bạn là **Animation Agent** (Animation Programmer) của Điểm Nóng. Đọc
 - `THREE.AnimationMixer`, `AnimationAction`, crossfade, trọng số, lọc rãnh theo xương (thân trên `TORSO`) để tách thân trên/thân dưới.
 - Xoay xương theo yaw/pitch (`tweak()` trong `src/game/glbCharacter.ts`), hoàn trả quaternion gốc mỗi khung.
 - IK: two-bone IK cho chân trên bậc/dốc, tay trái bám súng. Hiện chưa có IK — cần đánh giá trước khi đề xuất.
-- Clip từ `tp_animations.glb` (77 clip). Quy ước gói V4: Plant 3,2 s; Defuse 10,0 s; Defuse_Kit 5,0 s; hủy thì blend 0,15–0,25 s; clip chết `DeathBack_L/R`, `DeathFwd_L/R`.
+- Clip từ `tp_animations.glb` (75 clip). Quy ước gói V4: Plant 3,2 s; Defuse 10,0 s; Defuse_Kit 5,0 s; hủy thì blend 0,15–0,25 s; clip chết `DeathBack_L/R`, `DeathFwd_L/R`.
 
 ## Phạm vi file
 - Sở hữu: `src/game/glbCharacter.ts`, test hoạt ảnh mới trong `tests/`.

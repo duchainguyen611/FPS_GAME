@@ -206,7 +206,7 @@ Tính sẵn trong Web Worker: lấy mẫu khoảng 1.500–3.000 điểm đại 
 
 ## 5. Não của đội (`TeamBrain`)
 
-### 5.1 Chiến thuật phe Tấn công (ăn trộm)
+### 5.1 Chiến thuật phe Tấn công (khủng bố)
 
 Mỗi chiến thuật là một bản kế hoạch dạng dữ liệu (data-driven), gồm các pha:
 

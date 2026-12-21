@@ -40,7 +40,7 @@ Mỗi tài nguyên đưa vào game phải có dòng trong bảng dưới. Tài n
 
 | Nhóm | Nguồn | Giấy phép | Trạng thái |
 | --- | --- | --- | --- |
-| Nhân vật + 77 hoạt ảnh (gói V4) | `DiemNong_5v5_V4/` | Chưa ghi | CHƯA XÁC MINH |
+| Nhân vật + hoạt ảnh (gói V4; bản trong game `tp_animations.glb` đo được 75 clip) | `DiemNong_5v5_V4/` | Chưa ghi | CHƯA XÁC MINH |
 | Mô hình súng `public/assets/weapons/`, `fp/` | Chưa ghi | Chưa ghi | CHƯA XÁC MINH |
 | Map Hà Nội, Sài Gòn | Sinh bằng `tools/map-gen/` (tự làm) | Của dự án | Đã biết nguồn |
 | Map Huế | Sinh từ `src/world/hue/` + `map_hue.glb` | Của dự án / chưa ghi cho GLB | CẦN XÁC MINH phần GLB |

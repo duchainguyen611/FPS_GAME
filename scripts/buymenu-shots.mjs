@@ -1,4 +1,4 @@
-// Chụp bảng mua của hai phe (kẻ trộm / cảnh sát). Chạy: node scripts/buymenu-shots.mjs [map=hue]
+// Chụp bảng mua của hai phe (khủng bố / cảnh sát). Chạy: node scripts/buymenu-shots.mjs [map=hue]
 // → production/qa/evidence/buymenu/attack.png, defend.png
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';

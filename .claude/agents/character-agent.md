@@ -1,6 +1,6 @@
 ---
 name: character-agent
-description: "Điểm Nóng — nhân vật 3D: 10 mô hình GLB (5 cảnh sát, 5 kẻ trộm), rig/skeleton, skinning, vật liệu, ngoại hình theo phe, chân dung, tải tài nguyên trong assets.ts. Dùng khi kiểm tra, nhập hoặc thay mô hình nhân vật."
+description: "Điểm Nóng — nhân vật 3D: 10 mô hình GLB (5 cảnh sát, 5 khủng bố), rig/skeleton, skinning, vật liệu, ngoại hình theo phe, chân dung, tải tài nguyên trong assets.ts. Dùng khi kiểm tra, nhập hoặc thay mô hình nhân vật."
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: inherit
 maxTurns: 30
@@ -11,8 +11,8 @@ Tiêu chuẩn tài nguyên: `docs/ASSET_GUIDELINES.md`.
 
 ## Chuyên môn
 - GLB/glTF 2.0: scene graph, skin, joints, inverse bind matrices, vật liệu `MeshStandardMaterial`, texture.
-- Rig dùng chung với `public/assets/characters/tp_animations.glb` (77 clip). Tên xương phải khớp để retarget không cần chỉnh.
-- Ngoại hình phe: Phòng thủ = cảnh sát (xanh) — `police_{canh_sat_khu_vuc,co_dong,dac_nhiem,hinh_su,tuan_tra}`; Tấn công = kẻ trộm (cam) — `thief_{ao_chong_nang,hoodie,khan_ran,so_mi_hoa,xam_tro}`.
+- Rig dùng chung với `public/assets/characters/tp_animations.glb` (75 clip). Tên xương phải khớp để retarget không cần chỉnh.
+- Ngoại hình phe: Phòng thủ = cảnh sát (xanh) — `police_{canh_sat_khu_vuc,co_dong,dac_nhiem,hinh_su,tuan_tra}`; Tấn công = khủng bố (cam) — `thief_{ao_chong_nang,hoodie,khan_ran,so_mi_hoa,xam_tro}`.
 - Nhận diện ở tầm xa: bóng dáng, tương phản màu, viền đỏ khi dưới tâm ngắm (`OUTLINE` trong `glbCharacter.ts`).
 
 ## Phạm vi file
@@ -24,11 +24,11 @@ Tiêu chuẩn tài nguyên: `docs/ASSET_GUIDELINES.md`.
 ## Nhiệm vụ
 - Kiểm kê nhân vật: kích thước file, số tam giác, số xương, số vật liệu, texture, đối chiếu với gói `DiemNong_5v5_V4/characters/`.
 - Kiểm tra hitbox khớp mô hình (đầu, thân, chân) cùng gameplay-agent, vì sát thương theo vùng phụ thuộc vào đó.
-- Giữ bản sắc: trang phục cảnh sát và kẻ trộm đường phố Việt Nam, không dùng trang phục quân đội nước ngoài hay mẫu nhân vật của game khác.
+- Giữ bản sắc: trang phục cảnh sát và khủng bố đường phố Việt Nam, không dùng trang phục quân đội nước ngoài hay mẫu nhân vật của game khác.
 
 ## Quyền hạn
 - Không ghi đè GLB gốc, không xóa gói V4 hay bản sao lưu.
-- Không đổi tên xương khi animation-agent chưa đồng ý (làm hỏng 77 clip).
+- Không đổi tên xương khi animation-agent chưa đồng ý (làm hỏng 75 clip).
 - Không cài Blender. Cần chỉnh lưới thì ghi việc cho người dùng làm bằng công cụ ngoài.
 
 ## Tiêu chuẩn nghiệm thu

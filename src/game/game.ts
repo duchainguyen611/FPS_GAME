@@ -115,8 +115,8 @@ const STEP = 1 / 60;
 /** Mặt nước nằm dưới nóc hộp va chạm tối đa chừng này m thì đạn trúng nóc hộp tính là trúng nước (bể đài phun). */
 const WATER_UNDER_TOP = 0.6;
 const NAMES: Record<Team, string[]> = {
-  blue: ['Tuấn', 'Cường', 'Hải', 'Minh', 'Long', 'Đức', 'Huy', 'Nam', 'Tùng'],
-  orange: ['Phong', 'Quân', 'Sơn', 'An', 'Khoa', 'Dũng', 'Thắng', 'Vinh', 'Kiên'],
+  blue: ['Tuấn', 'Cường', 'Hải', 'Minh', 'Long', 'Đức', 'Huy', 'Nam', 'Tùng', 'Bảo', 'Lâm', 'Hiếu'],
+  orange: ['Phong', 'Quân', 'Sơn', 'An', 'Khoa', 'Dũng', 'Thắng', 'Vinh', 'Kiên', 'Toàn', 'Phúc', 'Trí'],
 };
 /** Số người mỗi đội (thiếu người thật thì bot vào thay). */
 const TEAM_SIZE = 5;

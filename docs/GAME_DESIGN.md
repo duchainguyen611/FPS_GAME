@@ -19,7 +19,7 @@ Chơi một mình với bot (Dễ, Thường, Khó) hoặc chơi online với b�
 | Mục | Giá trị |
 | --- | --- |
 | Đội | 5 người mỗi bên, thiếu thì bot thay |
-| Phe | Tấn công (cam, kẻ trộm) · Phòng thủ (xanh, cảnh sát) |
+| Phe | Tấn công (cam, khủng bố) · Phòng thủ (xanh, cảnh sát) |
 | Thắng trận | Đội thắng 7 vòng trước; đổi phe sau vòng 6 |
 | Mạng | 1 mạng mỗi vòng |
 | Bom | Đặt 3 s trong khu · nổ sau 40 s · gỡ 10 s (5 s có bộ gỡ) |
@@ -33,12 +33,12 @@ Mã thực thi: `src/game/match.ts`, `src/game/economy.ts`, `src/game/damage.ts`
 ## 4. Nội dung
 - **Vũ khí:** 36 loại (súng trường, tiểu liên, súng săn, súng máy, bắn tỉa, súng lục, dao, bom), tên tiếng Việt. 4 loại lựu: nổ, khói, chớp, cháy. Giáp, mũ, bộ gỡ.
 - **Bản đồ:** Huế (2 khu), Hà Nội (2 khu, khu B quanh hồ), Sài Gòn (3 khu, lớn nhất), Đà Nẵng (A · Tháp Chăm, B · Chợ Hàn, Cầu Rồng ở giữa).
-- **Nhân vật:** 5 cảnh sát, 5 kẻ trộm, mô hình GLB dùng chung bộ 77 hoạt ảnh.
+- **Nhân vật:** 5 cảnh sát, 5 khủng bố, mô hình GLB dùng chung bộ 75 hoạt ảnh (`tp_animations.glb`).
 - **Bot:** vai trò theo tính cách, não đội, nghe/nhìn/nhớ có sai số, tự học bằng Thompson sampling. Chi tiết: `docs/AI_BOT_SPEC.md`, `docs/AI_CURRENT_STATE.md`, `docs/AI_DECISIONS.md`.
 
 ## 5. Bản sắc Việt Nam — danh sách giữ
 - Tên map, tên khu, callout tiếng Việt; biển hiệu kiệt Huế; Hồ Gươm, Tháp Rùa, Nhà thờ Lớn, Chùa Một Cột, cầu Long Biên; Landmark 81, Nhà thờ Đức Bà, Bưu điện, chợ Bến Thành; Cầu Rồng, Tháp Chăm, chợ Hàn, ghe, thúng chai; cờ đỏ sao vàng.
-- Trang phục cảnh sát và kẻ trộm đường phố Việt Nam.
+- Trang phục cảnh sát và khủng bố đường phố Việt Nam.
 - Tên súng tiếng Việt (Cọp Vằn, Gấu Ngựa, Diều Hâu, Chào Mào…), giọng báo và câu báo tiếng Việt.
 - Không đưa vào nhân vật, bản đồ hay giao diện sao chép game khác.
 
