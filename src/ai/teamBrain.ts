@@ -188,6 +188,10 @@ export class TeamBrain {
   goAt: number | null = null;
   /** Chiếm lại khu sau khi bom đặt: thời điểm cả nhóm cùng vào (null: đang tập trung). */
   retakeGoAt: number | null = null;
+  /** Số địch còn sống (cập nhật mỗi nhịp). */
+  enemyAlive = 5;
+  /** Vòng này đã ra lệnh "địch chết hết, chạy vào gỡ" chưa. */
+  private clearRush = false;
   /** Số người sống bên mình trừ bên địch. */
   advantage = 0;
   private nadeCooldown = 0;
@@ -510,6 +514,7 @@ export class TeamBrain {
     this.executeAt = null;
     this.goAt = null;
     this.retakeGoAt = null;
+    this.clearRush = false;
     this.calls = [];
     this.routeSite = null;
     this.generatedPlan = null;
@@ -1499,6 +1504,22 @@ export class TeamBrain {
     const enemyAlive = w.chars.filter((c) => c.alive && c.team !== this.team).length;
     this.advantage = w.deathmatch ? 0 : myAlive - enemyAlive;
     if (w.deathmatch) return;
+    this.enemyAlive = enemyAlive;
+    // Bom đã đặt mà địch chết hết: không chờ tập trung, không đi bộ — bot gần bom nhất (ưu tiên có bộ gỡ) chạy thẳng vào gỡ,
+    // người khác cũng chạy tới (người dùng 2026-12-21)
+    if (this.side === 'defend' && this.planted && enemyAlive === 0 && !this.clearRush && alive.length) {
+      this.clearRush = true;
+      this.retakeGoAt = time - 60;
+      const bomb = w.bomb.pos, site = w.bomb.site ?? 'A';
+      const order = [...alive].sort((a, b) => (a.c.pos.distanceTo(bomb) - (a.c.kit ? 8 : 0)) - (b.c.pos.distanceTo(bomb) - (b.c.kit ? 8 : 0)));
+      order.forEach((b, i) => {
+        const goal = i === 0 ? { x: bomb.x, z: bomb.z } : { x: bomb.x + rand(-4, 4), z: bomb.z + rand(-4, 4) };
+        this.assignments.set(b.c.id, { kind: 'retake', site, route: [], goal, defuse: i === 0 });
+        b.onNewAssignment();
+      });
+      this.say(order[0].c, 'All clear, defusing!');
+      this.mapPing(order[0].c, bomb.x, bomb.z, 'bomb');
+    }
 
     if (this.side === 'attack' && !this.planted) {
       // Đọc hướng đi của người chơi trong 15 giây đầu vòng

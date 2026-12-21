@@ -68,6 +68,7 @@ const EXACT: Record<string, string> = {
   'On my way!': 'Đang tới!',
   'Copy that!': 'Rõ!',
   "I'll watch it!": 'Để tôi canh!',
+  'All clear, defusing!': 'Sạch địch rồi, vào gỡ bom!',
   'Picking up the AWP!': 'Để tôi nhặt AWP của đồng đội!',
   'Got you a gun!': 'Drop súng cho rồi!',
   "Bomb's gonna blow, get out!": 'Bom sắp nổ, chạy ra xa!',

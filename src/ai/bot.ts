@@ -1000,6 +1000,8 @@ export class Bot {
     if (this.escaping || this.fallingBack(t) || this.jobs.length) return false;
     const a = this.brain.assignments.get(c.id);
     if (a?.kind === 'fetchBomb' || a?.kind === 'save') return false;
+    // Bom đã đặt, địch chết hết: chạy vào gỡ
+    if (w.bomb.state === 'planted' && this.brain.enemyAlive === 0) return false;
     if (w.bomb.state === 'planted' && (this.brain.side === 'defend' ? w.bombTimeLeft < (c.kit ? 5 : 10) + 8 : w.bombTimeLeft < 12)) return false;
     if (this.brain.side === 'attack' && w.bomb.state !== 'planted' && w.timeLeft < 25) return false;
     // Lao lên đổi mạng đồng đội vừa ngã: chạy
@@ -1255,7 +1257,7 @@ export class Bot {
         this.state = 'move';
         if (!this.pathGoal || Math.hypot(this.pathGoal.x - bomb.x, this.pathGoal.z - bomb.z) > 0.5 || (!this.path.length && t - this.lastRepath > 1)) this.setPath(w, { x: bomb.x, z: bomb.z, y: bomb.y });
         // Gần bom: đi chậm cho khỏi lộ tiếng
-        this.sneak = d < 12 && this.traits.patience > 0.4;
+        this.sneak = d < 12 && this.traits.patience > 0.4 && this.brain.enemyAlive > 0;
         return;
       }
       if (!this.reached(a.goal, 2.2)) { this.state = 'move'; if (this.pathGoal !== a.goal) this.setPath(w, a.goal); }
