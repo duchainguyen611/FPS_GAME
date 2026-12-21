@@ -28,7 +28,7 @@ import { CalloutQueue, hurtText, killText } from './team/callouts';
 import type { BotWorld, Difficulty, SiteId, SoundEvent } from './types';
 
 /** Loại ping bản đồ bot dùng (khớp PingKind của giao diện). */
-export type BotMapPingKind = 'enemy' | 'spot' | 'coming' | 'help' | 'retreat';
+export type BotMapPingKind = 'enemy' | 'spot' | 'coming' | 'help' | 'retreat' | 'bomb';
 
 export type { SiteId };
 
@@ -321,7 +321,7 @@ export class TeamBrain {
       const site = this.nearestSite(bomb.pos.x, bomb.pos.z).s;
       this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal: { x: g.x, z: g.z }, watchBomb: true });
       b.onNewAssignment();
-      if (this.bombGuards.size === 1) this.say(b.c, `Bomb's down ${this.placeName(bomb.pos.x, bomb.pos.z)}, I'm watching it!`);
+      if (this.bombGuards.size === 1) { this.say(b.c, `Bomb's down ${this.placeName(bomb.pos.x, bomb.pos.z)}, I'm watching it!`); this.mapPing(b.c, bomb.pos.x, bomb.pos.z, 'bomb'); }
     }
   }
 
@@ -1664,7 +1664,12 @@ export class TeamBrain {
         // Neo ở khu không bị đánh tuyệt đối không xoay (Setup Cong Thu.md mục 3): mỗi khu khác giữ ROTATE.keepAnchor
         // người đang giữ khu đó (người đã xoay đi không tính); chỉ người dư và người giữ giữa chạy sang.
         const anchors = new Set<Bot>();
-        for (const s of this.sites) {
+        // Người vốn giữ khu bị đánh (và người chơi đang ở đó) đã chết hết, hoặc đội còn ≤ 2 người: không giữ neo nữa, tất cả về giúp (người dùng 2026-12-21)
+        const hc = this.map.siteCenters[to];
+        const holdingHot = alive.filter((b) => this.assignments.get(b.c.id)?.site === to && !this.beforeRotate.has(b.c.id)).length
+          + w.chars.filter((c) => c.human && c.alive && c.team === this.team && Math.hypot(c.pos.x - hc.x, c.pos.z - hc.z) < PLAYER_CALL.defendRadius).length;
+        const keepAnchors = holdingHot > 0 && alive.length > 2;
+        if (keepAnchors) for (const s of this.sites) {
           if (s === to) continue;
           alive.filter((b) => this.assignments.get(b.c.id)?.site === s && !this.beforeRotate.has(b.c.id))
             .slice(0, ROTATE.keepAnchor).forEach((b) => anchors.add(b));
@@ -1950,6 +1955,12 @@ export class TeamBrain {
       const a = this.assignments.get(b.c.id);
       return !!a && a.site !== to && !a.watchBomb && b.state !== 'engage' && !this.guarding(b, this.lastPlayer);
     };
+    // Khu `to` không còn ai đứng giữ (đồng đội ở đó chết hết, người chơi cũng không ở đó) hoặc đội còn ≤ 2 người:
+    // không giữ neo, người neo khu kia cũng sang (người dùng 2026-12-21)
+    const tc = this.map.siteCenters[to];
+    const holders = alive.filter((b) => this.assignments.get(b.c.id)?.site === to).length
+      + (this.lastPlayer?.alive && this.lastPlayer.team === this.team && Math.hypot(this.lastPlayer.pos.x - tc.x, this.lastPlayer.pos.z - tc.z) < H.siteR ? 1 : 0);
+    const keep = holders > 0 && alive.length > 2 ? H.keepAnchor : 0;
     const movers: Bot[] = [];
     for (const s of [...this.sites, 'mid'] as (SiteId | 'mid')[]) {
       if (s === to || (from && s !== from)) continue;
@@ -1958,7 +1969,7 @@ export class TeamBrain {
       const c0 = this.map.siteCenters[s];
       // Người neo: đứng gần khu nhất
       here.sort((p, q) => Math.hypot(p.c.pos.x - c0.x, p.c.pos.z - c0.z) - Math.hypot(q.c.pos.x - c0.x, q.c.pos.z - c0.z));
-      movers.push(...here.slice(H.keepAnchor).filter(free));
+      movers.push(...here.slice(keep).filter(free));
     }
     let said = false;
     for (const b of movers) {
@@ -1966,7 +1977,7 @@ export class TeamBrain {
       if (!h) continue;
       this.assignments.set(b.c.id, { kind: 'hold', site: to, route: [], goal: h.p, holdKey: h.key });
       b.onNewAssignment();
-      if (!said) { said = true; this.say(b.c, line(b)); }
+      if (!said) { said = true; this.say(b.c, line(b)); this.mapPing(b.c, h.p.x, h.p.z, 'coming'); }
     }
   }
 
@@ -2145,7 +2156,7 @@ export class TeamBrain {
         b.onNewAssignment();
       });
     } else {
-      if (alive[0]) this.say(alive[0].c, `Bomb's down ${site}! Group up for the retake!`);
+      if (alive[0]) { this.say(alive[0].c, `Bomb's down ${site}! Group up for the retake!`); this.mapPing(alive[0].c, bomb.x, bomb.z, 'bomb'); }
       // Điểm tập trung: trên đường từ chỗ xuất phát tới bom, cách bom ~14 m; có lối thứ hai thì chia hai nhánh
       const sp = this.map.spawns.defend[2];
       const stages = retakeStages(w.nav, sp, bomb);

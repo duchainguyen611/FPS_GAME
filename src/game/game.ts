@@ -199,6 +199,8 @@ function setModelLayer(root: THREE.Object3D, layer: number) {
 const NADE_VI: Record<GrenadeId, string> = { luuNo: 'lựu nổ', luuKhoi: 'lựu khói', luuChop: 'lựu chớp', luuChay: 'lựu cháy', luuMoi: 'lựu mồi' };
 
 /** Nửa góc nhìn (50°) để tính địch người chơi đang thấy trên màn hình. */
+/** Bấm G: súng nằm trong bán kính này (m) quanh chân thì cầm lên sau khi vứt. */
+const PICKUP_FEET = 1.5;
 const HUMAN_SIGHT_COS = Math.cos(50 * Math.PI / 180);
 
 export class Game implements BotWorld {
@@ -928,9 +930,9 @@ export class Game implements BotWorld {
       this.brains[t].onMapPing = (c, x, z, kind) => {
         if (c.human || !c.alive || this.deathmatch) return;
         const place = placeVi(this.brains[t].placeName(x, z));
-        const label = kind === 'enemy' ? 'Địch' : kind === 'help' ? 'Cần hỗ trợ' : kind === 'retreat' ? 'Rút lui' : kind === 'coming' ? 'Đang tới' : place;
+        const label = kind === 'enemy' ? 'Địch' : kind === 'help' ? 'Cần hỗ trợ' : kind === 'retreat' ? 'Rút lui' : kind === 'coming' ? 'Đang tới' : kind === 'bomb' ? 'Bom' : place;
         this.addPing(c, new THREE.Vector3(x, 1.2, z), kind, `${c.name}: ${label}`);
-        this.pingBeep(c, kind === 'enemy' || kind === 'retreat');
+        this.pingBeep(c, kind === 'enemy' || kind === 'retreat' || kind === 'bomb');
       };
     }
 
@@ -1998,17 +2000,10 @@ ${this.gpuName()}`;
       if (this.mapOpen) { this.mapPingInput(inp, (x, z, kind) => this.playerMapPing(p, x, z, kind)); return; }
     }
 
-    // E: gỡ bom > đặt bom > nhặt súng
-    if (!inp.isDown('KeyE')) h.pickupLock = false;
-    if (inp.isDown('KeyE') && !p.action && !h.pickupLock) {
-      if (inp.wasPressed('KeyE')) {
-        const it = this.pickupCandidate(p);
-        if (it) { this.takeItem(p, it, true); h.pickupLock = true; }
-      }
-      if (!h.pickupLock) {
-        if (p.side === 'defend' && this.canDefuse(p)) this.startAction(p, 'defuse');
-        else if (p.hasBomb && !h.bombThrowAt && this.canPlant(p)) this.startAction(p, 'plant');
-      }
+    // E: gỡ bom > đặt bom (không còn nhặt súng bằng E: vứt súng bằng G thì tự cầm khẩu dưới chân — người dùng 2026-12-21)
+    if (inp.isDown('KeyE') && !p.action) {
+      if (p.side === 'defend' && this.canDefuse(p)) this.startAction(p, 'defuse');
+      else if (p.hasBomb && !h.bombThrowAt && this.canPlant(p)) this.startAction(p, 'plant');
     }
 
     const def = p.weapon.def;
@@ -2959,7 +2954,10 @@ ${this.gpuName()}`;
       this.ui(c, 'whoosh');
       return;
     }
+    // Dưới chân có súng (chọn trước khi vứt để không nhặt lại khẩu vừa vứt): vứt xong cầm khẩu đó lên luôn
+    const under = h && s !== 'bomb' ? this.pickupCandidate(c, s) : null;
     this.dropItem(c, s, s === 'bomb' ? 7 : 4.5, s === 'bomb');
+    if (under && this.ground.list.includes(under)) this.takeItem(c, under, true);
   }
 
   /** Gọi mỗi tick: thả bom khi động tác ném của người chơi tới lúc rời tay. */
@@ -2973,18 +2971,19 @@ ${this.gpuName()}`;
     }
   }
 
-  /** Súng/bom có thể nhặt bằng phím E (trong tầm, phía trước). */
-  private pickupCandidate(c: Character): GroundItem | null {
+  /**
+   * Súng nằm dưới chân (trong PICKUP_FEET m) để đổi khi bấm G: ưu tiên súng cùng ô với khẩu đang vứt (`slot`),
+   * không có thì súng của ô đang trống. Không tính bom.
+   */
+  private pickupCandidate(c: Character, slot: Slot = c.current): GroundItem | null {
     let best: GroundItem | null = null, bestScore = -Infinity;
-    dirFromAngles(c.yaw, 0, _dir);
     for (const it of this.ground.list) {
-      if (it.w.def.kind === 'bomb' && c.side !== 'attack') continue;
-      const dx = it.pos.x - c.pos.x, dz = it.pos.z - c.pos.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 2 || Math.abs(it.pos.y - c.pos.y) > 1.6) continue;
-      const facing = d < 0.01 ? 1 : (dx * _dir.x + dz * _dir.z) / d;
-      if (d > 1 && facing < 0.3) continue;
-      const score = facing - d;
+      const def = it.w.def;
+      if (def.kind === 'bomb') continue;
+      if (def.slot !== slot && c.slots[def.slot]) continue;
+      const d = Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z);
+      if (d > PICKUP_FEET || Math.abs(it.pos.y - c.pos.y) > 1.6) continue;
+      const score = (def.slot === slot ? 10 : 0) - d;
       if (score > bestScore) { bestScore = score; best = it; }
     }
     return best;
@@ -3685,8 +3684,8 @@ ${this.gpuName()}`;
   private hints(p: Character) {
     if (!p.alive || this.buyMenu.open) { this.hud.hint(''); return; }
     if (p.action) { this.hud.hint(''); return; }
-    const it = this.pickupCandidate(p);
-    if (it) { this.hud.hint(`E: nhặt ${it.w.def.name}`); return; }
+    const it = p.current === 'primary' || p.current === 'secondary' ? this.pickupCandidate(p) : null;
+    if (it) { this.hud.hint(`G: đổi lấy ${it.w.def.name}`); return; }
     if (p.side === 'defend' && this.canDefuse(p)) { this.hud.hint(`Giữ E để gỡ bom${p.kit ? ' (có bộ gỡ bom: 5 giây)' : ' (10 giây)'}`); return; }
     if (p.hasBomb && this.canPlant(p)) { this.hud.hint('Giữ E để đặt bom'); return; }
     this.hud.hint('');

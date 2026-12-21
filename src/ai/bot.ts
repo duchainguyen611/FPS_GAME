@@ -85,6 +85,8 @@ const _sb = new Vector3();
  * Tầng cá nhân của bot: nhìn (nón 100° + tia dò), nghe, nhớ, tìm đường,
  * ngắm không hoàn hảo, phản xạ dao động, dừng lại để bắn, bắn theo loạt.
  */
+/** Chiếm lại khu khi ít người hơn: đi bộ khi cách bom dưới radius m, còn đủ giờ (đi bộ walkSpeed m/s + gỡ bom + spare giây); vừa nổ súng trong revealed giây thì chạy. */
+const RETAKE_QUIET = { radius: 35, walkSpeed: 2.5, spare: 4, revealed: 10 };
 /** Bot đi nhặt AWP của đồng đội đã ngã trong bán kính này (m). */
 const AWP_SAVE_DIST = 60;
 
@@ -1002,6 +1004,15 @@ export class Bot {
     if (this.brain.side === 'attack' && w.bomb.state !== 'planted' && w.timeLeft < 25) return false;
     // Lao lên đổi mạng đồng đội vừa ngã: chạy
     if (t - this.tradeAt < 4) return false;
+    // Phe Thủ chiếm lại khu đã có bom (người dùng 2026-12-21):
+    // - Thủ còn ≥ Công: chạy thẳng vào bắn.
+    // - Thủ ít hơn Công: tới gần khu thì đi bộ không tiếng để bắn lén lật kèo; đã nổ súng (địch biết chỗ rồi) thì chạy.
+    // Chỉ đi bộ khi còn đủ giờ đi bộ tới bom và gỡ xong.
+    if (this.brain.side === 'defend' && w.bomb.state === 'planted' && a?.kind === 'retake'
+      && this.brain.advantage < 0 && t - c.lastShotTime > RETAKE_QUIET.revealed) {
+      const d = Math.hypot(w.bomb.pos.x - c.pos.x, w.bomb.pos.z - c.pos.z);
+      if (d < RETAKE_QUIET.radius && w.bombTimeLeft > (c.kit ? 5 : 10) + RETAKE_QUIET.spare + d / RETAKE_QUIET.walkSpeed) return true;
+    }
     if (this.state === 'search' && c.pos.distanceTo(this.lastSeenPos) > QUIET.radius) return false;
     if (t - this.targetSeenAt < QUIET.fresh && c.pos.distanceTo(this.lastSeenPos) < QUIET.radius) return true;
     if (this.brain.freshest(c.pos, t, QUIET.fresh, QUIET.radius)) return true;
@@ -1090,7 +1101,7 @@ export class Bot {
     if (a?.plant || a?.defuse || a?.kind === 'fetchBomb') return null;
     const awp = this.teamAwpToSave(w);
     if (awp) {
-      if (this.fetchItem !== awp) this.brain.say(c, "Picking up the AWP!");
+      if (this.fetchItem !== awp) { this.brain.say(c, "Picking up the AWP!"); this.brain.mapPing(c, awp.pos.x, awp.pos.z, 'coming'); }
       return awp;
     }
     const myPrice = c.slots.primary?.def.price ?? 0;
@@ -1237,7 +1248,7 @@ export class Bot {
               }
               this.fakeDefuse = 2;
             }
-            if (w.startAction(c, 'defuse')) this.brain.say(c, 'Defusing, cover me!');
+            if (w.startAction(c, 'defuse')) { this.brain.say(c, 'Defusing, cover me!'); this.brain.mapPing(c, w.bomb.pos.x, w.bomb.pos.z, 'help'); }
           }
           return;
         }
@@ -1292,7 +1303,7 @@ export class Bot {
         this.state = 'hold';
         // Yên ≥ 1 giây (đang hơn người thì 0,6 giây) mới đặt
         const quiet = this.brain.advantage >= 1 ? CARRIER.quietAhead : CARRIER.quiet;
-        if ((t - this.quietSince > quiet || w.timeLeft < 15) && w.startAction(c, 'plant')) this.brain.say(c, 'Planting, cover me!');
+        if ((t - this.quietSince > quiet || w.timeLeft < 15) && w.startAction(c, 'plant')) { this.brain.say(c, 'Planting, cover me!'); this.brain.mapPing(c, c.pos.x, c.pos.z, 'help'); }
         return;
       }
       // Lệch khỏi vùng đặt bom → đi thẳng vào tâm khu
@@ -1756,7 +1767,11 @@ export class Bot {
     const smoked = this.hasNade('luuKhoi') && this.queueThrow('luuKhoi', _tp.set(c.pos.x + dx * k, c.pos.y, c.pos.z + dz * k), t + 1.6, undefined, true);
     const n = enemies.length;
     const msg = reason === 'carrier' ? 'Bomb is under fire, backing off!' : reason === 'lowHp' ? "I'm low, falling back!" : n >= 2 ? `Too many (${n})! ${smoked ? 'Smoking, ' : ''}falling back, need help!` : `Bad odds, ${smoked ? 'smoking and ' : ''}falling back!`;
-    if (this.isSupporting(t) || !this.brain.requestCover(w, this, goal, this.fallbackFrom)) this.brain.say(c, msg);
+    if (this.isSupporting(t) || !this.brain.requestCover(w, this, goal, this.fallbackFrom)) {
+      this.brain.say(c, msg);
+      // Bị đông địch: ping chỗ địch (thấy thật); không thì ping rút lui ngay chỗ mình
+      if (n >= 2) this.brain.mapPing(c, cx, cz, 'enemy'); else this.brain.mapPing(c, c.pos.x, c.pos.z, 'retreat');
+    }
   }
 
   /** Điểm rút: đi ~14 m về phía đồng đội ở xa địch hơn (hoặc chỗ xuất phát), phải xa địch hơn chỗ đang đứng. */
