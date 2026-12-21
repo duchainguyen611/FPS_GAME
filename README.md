@@ -1,6 +1,8 @@
 # Điểm Nóng — FPS chiến thuật 5v5 trên web
 
-Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt bom / Gỡ bom**, trên bốn bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn, Đà Nẵng**. Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
+Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt bom / Gỡ bom**, trên bốn bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn, Đà Nẵng**. Ngoài ra có chế độ **Tử chiến tự do** (chết thì hồi sinh sau vài giây). Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
+
+Tên khu, tên phố và biển hiệu trong các bản đồ đều là tên hư cấu, chỉ lấy cảm hứng từ các thành phố thật.
 
 Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
@@ -9,7 +11,7 @@ Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
 ## Lối chơi
 
-- **Hai phe:** Tấn công (màu cam, nhân vật là băng trộm) và Phòng thủ (màu xanh, nhân vật là cảnh sát). Mỗi phe có 5 nhân vật với ngoại hình riêng, dùng mô hình 3D (.glb) có hoạt ảnh.
+- **Hai phe:** Tấn công (màu cam, **Khủng bố**) và Phòng thủ (màu xanh, **Đặc nhiệm**). Mỗi phe có 5 nhân vật dùng mô hình 3D (.glb) có hoạt ảnh. Đặc nhiệm mặc đồng phục giống nhau như lực lượng chống khủng bố thật. Ở Tử chiến, 5 khủng bố khác màu thay cho đặc nhiệm cũ.
 - **Luật vòng:** Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đặt bom mất 3 giây, gỡ mất 10 giây (5 giây nếu có bộ gỡ). Mỗi người có 1 mạng mỗi vòng. Đội thắng 7 vòng trước thì thắng trận, và hai đội đổi phe sau vòng 6.
 - **Kinh tế:** bắt đầu với 800, tối đa 16.000. Thắng vòng được 3.250 hoặc 3.500. Thua được 1.400, cộng thêm 500 cho mỗi vòng thua liên tiếp (tối đa 3.400). Hạ địch được thưởng theo loại súng. Đặt hoặc gỡ bom được +300.
 - **Vũ khí:** 36 loại gồm súng trường, tiểu liên, súng săn, súng máy, bắn tỉa, súng lục, dao và bom. Mỗi súng có tên riêng (Cọp Vằn, Gấu Ngựa, Diều Hâu, Chào Mào…), mẫu giật cố định và sức xuyên riêng. Có 4 loại lựu: nổ, khói, chớp, cháy. Ngoài ra có giáp, mũ giáp và bộ gỡ bom.
@@ -20,21 +22,24 @@ Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
 | Bản đồ | Đặc điểm |
 | --- | --- |
-| **Huế** | Biển hiệu và biển tên "kiệt" kiểu Huế, công viên có đài phun nước động ở giữa, 2 khu bom |
-| **Hà Nội** | Công trình nổi bật ở xa: Hồ Gươm với Tháp Rùa và cầu Thê Húc, Nhà thờ Lớn, Chùa Một Cột, cầu Long Biên. Có cờ đỏ sao vàng, 2 khu bom |
-| **Sài Gòn** | Bản đồ lớn nhất, có **3 khu bom**. Công trình nổi bật: Landmark 81, Nhà thờ Đức Bà, Bưu điện, Chợ Bến Thành, UBND Thành phố. Có vật chắn tầm nhìn giữa hai khu xuất phát |
-| **Đà Nẵng** | Phố ven kênh có cầu, ghe và thúng chai, 2 khu bom: A · Tháp Chăm, B · Chợ Hàn, giữa là Cầu Rồng. Bên ngoài: tượng Quan Âm Sơn Trà, chùa Linh Ứng, Cầu Vàng |
+| **Huế** | Phố cổ, chợ, hào thành; biển hiệu và biển tên "kiệt" kiểu Huế. 2 khu bom: A · Sân Điện (chính điện mái ngói), B · Chợ Mái. Phía xa là kinh thành, cầu sắt qua sông, lăng tẩm |
+| **Hà Nội** | Phố cổ, phố đường tàu, chợ. 2 khu bom: A · Chợ, B · Hồ Sen (quanh hồ có đảo và cầu đỏ, dưới nước không đặt bom được), giữa là Cây đa. Phía xa là cầu sắt, tháp cờ, nhà hát, nhà thờ |
+| **Sài Gòn** | Bản đồ lớn nhất, có **3 khu bom**: A · Bến Cảng Sông, B · Chợ, C · Bến Kênh. Phía xa là tòa tháp cao, nhà thờ, chợ, bưu điện, đặt cách nhau không chạm nhau |
+| **Đà Nẵng** | Phố ven kênh có cầu, ghe và thúng chai. 2 khu bom: A · Tháp Gạch, B · Chợ Sông, giữa là Cầu Kỳ Lân. Phía xa là núi có tượng Quan Âm, chùa trên đồi, cầu bàn tay |
+
+Cờ đỏ sao vàng cắm ở những chỗ ít giao tranh (chọn theo số lần bắn trúng, hạ địch khi bot đánh thử, `scripts/combat-heat.mjs`). Cờ và công trình phía xa không bị dính vết đạn, vết dao.
 
 Mô hình bản đồ nằm ở `public/assets/map/*.glb`. Dữ liệu chơi của từng bản đồ (khu bom, vùng mua, lưới đi lại, hộp va chạm) nằm ở `src/world/maps/*.json`, sinh từ mô hình bằng `scripts/import-map.mjs`.
 
 ### Bot AI
 
 - **Vai trò theo tính cách:** mở đường, yểm trợ (mang khói, chớp, lửa), bắn tỉa, đánh lén, linh hoạt.
-- **Phối hợp đội:** tập kết rồi ập vào khu cùng lúc, ném lựu theo bài của từng khu. Bot tính đường bay đúng vật lý của lựu, đọc từ kho điểm ném của mỗi bản đồ (`src/ai/lineups_*.json`). Bot còn biết chiếm lại khu, giả vờ gỡ bom, đổi mạng cho đồng đội, rút lui giữ súng và chạy khỏi bom sắp nổ.
+- **Đọc bản đồ như người:** bot xem radar và bản đồ lớn. Thấy từ 2 địch trở lên ở một khu thì cả đội kéo về, kể cả khi người chơi mải bắn không ping. Bên thủ thấy địch là có người tới yểm trợ.
+- **Phối hợp đội:** tập kết rồi ập vào khu cùng lúc, ném lựu theo bài của từng khu. Bot tính đường bay đúng vật lý của lựu, đọc từ kho điểm ném của mỗi bản đồ (`src/ai/lineups_*.json`). Bot còn biết chiếm lại khu (ít người hơn thì đi bộ lặng lẽ, đã nổ súng hoặc đông bằng thì chạy; hạ hết địch thì chạy thẳng vào gỡ bom), đổi mạng cho đồng đội, nhặt AWP của đồng đội đã chết, rút lui giữ súng và chạy khỏi bom sắp nổ.
 - **Nhìn, nghe, nhớ:** bot nghe tiếng bước chân, tiếng súng, tiếng gỡ bom; nhớ vị trí địch; ló góc kiểm tra; phản xạ nhanh hơn khi đứng canh với tâm đặt sẵn.
 - **Tự học:** sau mỗi vòng, bot chấm điểm lối đánh vừa dùng (lấy mẫu Thompson, multi-armed bandit). Bot có trí nhớ dài hạn lưu trên máy và trí nhớ riêng trong trận. Đội nào thua 2 vòng liền thì bắt buộc đổi chiến thuật.
 - **Kinh tế đội:** bot mua theo tiền cả đội (mua đủ, mua liều) và nhờ đồng đội giàu mua hộ.
-- **Bộ đàm và ping:** bot báo tin bằng chữ tiếng Việt kèm giọng nói, tự ping vị trí địch và đáp lại ping của bạn.
+- **Bộ đàm và ping:** giọng nói tiếng Anh, chữ trên thanh bộ đàm tiếng Việt (ví dụ ném lựu: "Fire in the hole!"). Bot chỉ ping tin thật (địch, bom, lựu, súng rơi), không báo giả, và đáp lại ping của bạn.
 - **3 mức độ khó:** Dễ, Thường, Khó. Chơi online luôn dùng bot Khó.
 
 ### Chơi online với bạn bè
@@ -63,8 +68,8 @@ Có 4 mức chất lượng: **Thấp, Trung bình, Cao, Cực cao**.
 | Chuột trái | Bắn / ném lựu xa / đặt bom (khi cầm bom) |
 | Chuột phải | Ống ngắm · bắn loạt (súng có chế độ này) · ném lựu gần (bấm cả hai nút để ném vừa) |
 | 1 2 3 4 5 | Súng chính, súng lục, dao, lựu (bấm lại để đổi loại), bom |
-| Q · R · G | Đổi nhanh · nạp đạn (hết băng thì tự nạp) · vứt vũ khí |
-| E (giữ) | Đặt bom trong khu, gỡ bom, nhặt súng |
+| Q · R · G | Đổi nhanh · nạp đạn (hết băng thì tự nạp) · vứt vũ khí (đứng trên súng thì đổi lấy khẩu dưới chân) |
+| E (giữ) | Đặt bom trong khu, gỡ bom |
 | B | Menu mua đồ (R mua lại như vòng trước, F1 mua đủ bộ) |
 | Z / X | Ping: báo địch (đỏ) hoặc đánh dấu chỗ cần chú ý (vàng) |
 | M (giữ) | Bản đồ lớn. Click để báo địch hoặc gọi đồng đội tới, ping vào khu bom thì cả đội đánh khu đó |
@@ -147,7 +152,7 @@ Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối n�
 
 ## Để sau
 
-Chế độ đấu tử thần, hỗ trợ điện thoại, tài khoản và xếp hạng.
+Hỗ trợ điện thoại, tài khoản và xếp hạng online.
 
 ---
 

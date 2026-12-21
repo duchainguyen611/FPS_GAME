@@ -23,11 +23,12 @@ export const DECAL_TUNING = {
   // Sàn sạch (người dùng 2026-12-13: bỏ hết vết đen dưới sàn cả 4 map): không rải vết dầu, vết ố, mảng vá, vết nứt,
   // vệt bánh xe (ô vẽ vẫn giữ trong ảnh gộp). Mật độ hạ theo phần đã bỏ (0,55 × 4,5 / 15) → nắp cống, song chắn rác,
   // lá khô vẫn nhiều như trước.
-  groundPerCell: 0.165,
+  groundPerCell: 0.073,   // lá khô giữ mật độ cũ (0,165 × 2 / 4,5)
   wallEvery: 2.6,
   wallChance: 0.7,
   ground: [
-    { id: D.Manhole, w: 0.8, weight: 1.5 }, { id: D.Drain, w: 0.9, weight: 1 }, { id: D.Leaves, w: 1.4, weight: 2 },
+    // Bỏ nắp cống, song chắn rác thoát nước cả 4 map (người dùng 2026-12-21): chỉ còn lá khô
+    { id: D.Leaves, w: 1.4, weight: 2 },
   ],
   wall: [
     { id: D.Khoan, w: 0.32, h: 0.42, y: [1.1, 1.8], weight: 3 }, { id: D.HutHam, w: 0.3, h: 0.4, y: [1.1, 1.8], weight: 3 },
@@ -45,11 +46,10 @@ export interface GroundTuning { groundPerCell: number; ground: { id: number; w: 
 export const DECAL_GROUND_BY_MAP: Record<string, GroundTuning> = {
   // Huế: sân, phố lát đá sạch (người dùng 2026-12-13: sàn bẩn quá) — lá khô, chỉ vài nắp cống / song chắn rác
   hue: {
-    groundPerCell: 0.1,
+    groundPerCell: 0.07,
     ground: [
-      { id: D.Leaves, w: 1.4, weight: 4 }, { id: D.Manhole, w: 0.8, weight: 1 }, { id: D.Drain, w: 0.9, weight: 0.7 },
+      { id: D.Leaves, w: 1.4, weight: 4 },
     ],
-    max: { [D.Manhole]: 5, [D.Drain]: 3 },
   },
 };
 
@@ -407,8 +407,8 @@ export function placeQuads(map: MapData, ground: Ground | null, walls: Walls | n
           const q = tryPlaceOnWall(map, b, fx, fz, (k + r()) / steps, kind, r, walls, sf.base);
           if (q) {
             // Tháp trên đảo giữa hồ Hà Nội có tâm (44, 0), chân đế rộng 3,6 m.
-            if (map.id === 'ha_noi' && q.id === D.CamDo &&
-                Math.abs(q.o.x - 44) <= 1.8 && Math.abs(q.o.z) <= 1.8) break;
+            // Người dùng 2026-12-21: bỏ hết mọi hình dán trên tháp (cả thân tháp, không chỉ chân đế)
+            if (map.id === 'ha_noi' && Math.abs(q.o.x - 44) <= 3.5 && Math.abs(q.o.z) <= 3.5) break;
             // Bỏ sọc ố đen, giữ chuỗi ngẫu nhiên và vị trí các hình dán khác.
             const cleanWall = map.id === 'hue' && cleanMonumentWall(q.o.x, q.o.z);
             if (q.id !== D.Streak && (!cleanWall || q.id === D.Moss)) out.push(q);

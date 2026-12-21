@@ -133,6 +133,32 @@ def facade(M, floors, wall, rr, ground_type):
         vis.tplane((cx_, cy_), w, h, rect, mat, M=M, z=z)
     for sx in (-1, 1): bx((sx*1.9, floors*FLOOR/2, 0.08), (0.2, floors*FLOOR, 0.16), shade(wall, 0.88))
     gt = ground_type
+    # Bỏ cửa hàng ở chỗ chỉ định (người dùng 2026-12-21): vẫn chạy đủ các lần bốc ngẫu nhiên / lấy biển như cũ để
+    # phần còn lại của map không xê dịch, nhưng không vẽ gì; mặt tiền thành tường trơn
+    global vis
+    fx_, fz_ = float(M[0, 3]), float(M[2, 3])
+    if os.environ.get('SHOW_SHOPS') and gt in ('shop', 'gate'):
+        print('SHOP', SIGN_I[0] % len(R['shop']), round(fx_, 2), round(fz_, 2))
+    hide = gt in ('shop', 'shutter', 'gate') and any(math.hypot(fx_ - hx, fz_ - hz) < 1.0 for hx, hz in HIDE_SHOP_AT)
+    real_vis = vis
+    if hide:
+        vis = _NullVis()
+    try:
+        _facade_ground(M, floors, wall, rr, gt, bx, tp)
+    finally:
+        vis = real_vis
+    if hide:
+        bx((0, 1.7, 0.015), (3.6, 3.4, 0.03), shade(wall, 0.95))
+        bx((0, 0.5, 0.03), (3.6, 1.0, 0.03), shade(wall, 0.82))
+    _facade_upper(M, floors, wall, rr, gt, bx, tp)
+
+class _NullVis:
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+
+HIDE_SHOP_AT = []   # (x, z) gốc mặt tiền các cửa hàng bỏ đi
+
+def _facade_ground(M, floors, wall, rr, gt, bx, tp):
     if gt in ('shop', 'shutter', 'gate'):
         if gt == 'shutter':
             bx((0, 1.2, 0.03), (3.3, 2.4, 0.06), C['shutter'], mat='metal')
@@ -181,6 +207,8 @@ def facade(M, floors, wall, rr, ground_type):
     tp(-1.55, 2.3 if gt != 'house' and gt != 'wall' else 2.35, 0.3, 0.15, rr.choice(R['number']), {'shutter': 0.065, 'shop': 0.045, 'gate': 0.045}.get(gt, 0.012))    # house number, flat on the shutter / panel / wall
     if rr.random() < 0.15:   # electricity meters
         for k in range(3): bx((1.72, 1.7 + k*0.3, 0.12), (0.18, 0.25, 0.12), hexc('#8c9193'), mat='metal')
+
+def _facade_upper(M, floors, wall, rr, gt, bx, tp):
     for f in range(1, floors):
         y0 = f*FLOOR
         if rr.random() < 0.6:

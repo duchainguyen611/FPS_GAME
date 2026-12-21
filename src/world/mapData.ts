@@ -297,7 +297,7 @@ const LABELS: Record<string, string> = {
   // Hà Nội
   Cho_Pho_Co: 'Chợ Phố Cổ', Cau_thang_cho: 'Cầu thang chợ', Ban_cong: 'Ban công', Gieng_troi: 'Giếng trời',
   Nha_xuyen: 'Nhà xuyên', Ham_kho: 'Hầm kho', Doc_pho: 'Dốc phố', Ngo_tren: 'Ngõ trên', Phong_tren: 'Phòng trên',
-  Cay_da: 'Cây đa', Doc_canh_sat: 'Dốc đặc nhiệm', San_thuong_ho: 'Sân thượng hồ', Bo_ho: 'Bờ hồ', Cau_do: 'Cầu đỏ',
+  Cay_da: 'Cây đa', Doc_canh_sat: 'Dốc đặc nhiệm', San_thuong_ho: 'Sân thượng hồ Sen', Bo_ho: 'Ven hồ Sen', Cau_do: 'Cầu đỏ',
   Dao_giua_ho: 'Đảo giữa hồ', Pho_duong_tau: 'Phố đường tàu', Ngo_tau: 'Ngõ tàu', Cua_B: 'Cửa B',
   Cau_thang_ban_cong: 'Cầu thang ban công', Ngo_san_thuong: 'Ngõ sân thượng', Ngo_quanh_co: 'Ngõ quanh co',
   Ngo_hep: 'Ngõ hẹp', Ngo_zic_zac: 'Ngõ zíc zắc', Ngo_canh: 'Ngõ canh', Go_cao: 'Gờ cao', Ngo_cua_nam: 'Ngõ cửa nam',

@@ -189,7 +189,7 @@ def props():
                 vis.cyl((x0 + sx*w/2, yy, z0), (x0 + sx*(BAN['wall'] - 0.17), yy + 0.04, z0), 0.012, m.C['dark'], seg=4, mat='metal')
     bang_ron(cx(17) + 2.0, cz(22), R['banner'][0])                # ngõ zíc zắc
     bang_ron((cx(27) + cx(28))/2, cz(20), R['banner'][1])         # đường tàu vào B
-    for (y, x, z, yaw, k) in ((1.2, cx(8) + 1.0, cz(2) - 1.4, 0, 0), (1.2, cx(26), cz(3) - 1.4, 0, 1), (0.0, cx(2) - 1.4, cz(14), 90, 3),
+    for (y, x, z, yaw, k) in ((1.2, cx(8) + 1.0, cz(2) + 0.5, 0, 0), (1.2, cx(26), cz(3) - 1.4, 0, 1), (0.0, cx(2) - 1.4, cz(14), 90, 3),
                               (0.0, cx(8) - 1.4, cz(19), 90, 2), (0.0, cx(21), cz(20) - 1.4, 0, 7), (0.0, cx(12) + 0.3, cz(25), 90, 5),
                               (0.0, cx(28) + 1.4, cz(24), 90, 6), (0.0, cx(21), cz(29) + 1.4, 180, 4)):
         at(y, m.street_plate, x, z, yaw, R['street'][k])
@@ -225,6 +225,7 @@ def main():
     city = layout()
     png, R, im = K1.build_atlas(H.SIGNS)
     K1.bind(city, THEME, R); K.use(city)
+    m.HIDE_SHOP_AT[:] = [(18.0, 16.0)]   # nhà thuốc sát cánh cửa đôi ngõ B (người dùng 2026-12-21)
     import shopfront; m.SHOP_KINDS = shopfront.KINDS['ha_noi']   # cửa hàng bày đúng thứ ghi trên biển
     n = K.connectivity(); print('reachable cells', n)
     K.ground(THEME); K.buildings(THEME); K.building_collision(); props(); themed()

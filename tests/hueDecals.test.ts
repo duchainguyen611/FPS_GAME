@@ -17,17 +17,13 @@ describe('sàn sạch', () => {
     });
   }
 
-  it('keeps only a few manholes and drain grates on the Huế floor', () => {
-    const c = groundCounts('hue');
-    const man = c.get(DECAL_ID.Manhole) ?? 0, drain = c.get(DECAL_ID.Drain) ?? 0;
-    expect(man).toBeLessThanOrEqual(5);
-    expect(drain).toBeLessThanOrEqual(3);
-    expect(man + drain).toBeGreaterThan(0);
-  });
-
-  it('keeps the manholes, drain grates and dry leaves on the other maps', () => {
-    const c = groundCounts('ha_noi');
-    expect(c.get(DECAL_ID.Manhole) ?? 0).toBeGreaterThan(5);
-    expect(c.get(DECAL_ID.Leaves) ?? 0).toBeGreaterThan(5);
-  });
+  // Người dùng 2026-12-21: bỏ hết nắp cống, song chắn rác thoát nước ở cả 4 bản đồ
+  for (const id of ['hue', 'ha_noi', 'sai_gon', 'da_nang'] as const) {
+    it(`has no manholes or drain grates on the ${id} floor, but keeps dry leaves`, () => {
+      const c = groundCounts(id);
+      expect(c.get(DECAL_ID.Manhole) ?? 0).toBe(0);
+      expect(c.get(DECAL_ID.Drain) ?? 0).toBe(0);
+      if (id !== 'da_nang') expect(c.get(DECAL_ID.Leaves) ?? 0).toBeGreaterThan(5);   // Đà Nẵng: sàn đo trên mô hình, không có ở đây
+    });
+  }
 });
