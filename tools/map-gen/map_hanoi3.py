@@ -154,18 +154,23 @@ def props():
     m.motorbike(cx(12) - 0.8, cz(24) + 1.0, 0, rng.choice(m.SIGNS))
     # ---------------- khu B: sân thượng, bờ hồ, cầu, đảo, liễu
     H.pavilion((cx(26) + cx(27))/2, (cz(15) + cz(16))/2)
-    for (r, c_) in ((12, 22), (12, 29), (19, 29), (18, 22)): H.willow(cx(c_) + rng.uniform(-0.6, 0.6), cz(r) + rng.uniform(-0.6, 0.6))
+    # Move toward the promenade interior; leave extra space beside the southeast lamp.
+    for r, c, dx, dz in ((12, 22, 2, 2), (12, 29, -2, 2),
+                         (19, 29, -3.2, -2), (18, 22, 2, -1)):
+        H.willow(cx(c) + dx + rng.uniform(-0.6, 0.6), cz(r) + dz + rng.uniform(-0.6, 0.6))
     for (x, z, yaw) in ((cx(23) - 0.6, cz(16), 90), (cx(29) + 0.6, cz(16), -90)): m.bench(x, z, yaw)
     # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
-    for (x, z) in ((cx(22) - 1.0, cz(14)), (cx(29) + 1.0, cz(19)), (cx(25), cz(19) + 1.0)): m.lamp(x, z)
+    for (x, z) in ((cx(22), cz(14)), (cx(29), cz(19) - 1.6), (cx(25), cz(19))):
+        m.lamp(x, z)
     for k in range(3): at(1.2, m.crates, cx(24) + k*3.0, cz(10) + 1.0, 0.6, 0.6, 0.9, hexc('#6b5238'))   # chậu cây sân thượng (che thấp)
     at(1.2, m.crates, cx(25) + 2.0, cz(9), 1.2, 1.2, 1.2, hexc('#7a5234'))
     at(1.2, H.xe_hoa, cx(28), cz(7), 0)
     # ---------------- phố đường tàu: tàu đỗ dọc phố, cột điện, dây
     turned(90, (cx(23), cz(28)), H.train, cx(23), cz(28) - 4.9, 1)
     m.quan_coc(cx(26), cz(29) + 0.6); m.quan_coc(cx(19) + 0.5, cz(29) + 0.6)
-    for (x, z) in ((cx(20), cz(29) + 1.7), (cx(25), cz(29) + 1.7), (cx(28) + 1.7, cz(29) + 1.7),
-                   (cx(28) + 1.7, cz(25)), (cx(28) + 1.7, cz(21))): m.pole(x, z)
+    for x, z in ((cx(20), cz(29)), (cx(25), cz(29)), (cx(28) - 0.4, cz(29)),
+                 (cx(28) - 0.4, cz(25)), (cx(28) - 0.4, cz(21))):
+        m.pole(x, z)
     for (a, b) in zip(m.POLES[:-1], m.POLES[1:]): m.wire((a[0], a[1] - 0.6, a[2]), (b[0], b[1] - 0.6, b[2]), sag=0.7)
     # ---------------- chỗ xuất phát
     for x in (cx(13), cx(17)): m.motorbike(x, cz(29) + 1.0, 0, rng.choice(m.SIGNS))
@@ -185,8 +190,8 @@ def props():
     bang_ron(cx(17) + 2.0, cz(22), R['banner'][0])                # ngõ zíc zắc
     bang_ron((cx(27) + cx(28))/2, cz(20), R['banner'][1])         # đường tàu vào B
     for (y, x, z, yaw, k) in ((1.2, cx(8) + 1.0, cz(2) - 1.4, 0, 0), (1.2, cx(26), cz(3) - 1.4, 0, 1), (0.0, cx(2) - 1.4, cz(14), 90, 3),
-                              (0.0, cx(8) - 1.4, cz(19), 90, 2), (0.0, cx(21), cz(20) - 1.4, 0, 7), (0.0, cx(12) - 1.4, cz(25), 90, 5),
-                              (0.0, cx(28) + 1.4, cz(24), 90, 6), (0.0, cx(9), cz(27) - 1.4, 0, 4)):
+                              (0.0, cx(8) - 1.4, cz(19), 90, 2), (0.0, cx(21), cz(20) - 1.4, 0, 7), (0.0, cx(12) + 0.3, cz(25), 90, 5),
+                              (0.0, cx(28) + 1.4, cz(24), 90, 6), (0.0, cx(21), cz(29) + 1.4, 180, 4)):
         at(y, m.street_plate, x, z, yaw, R['street'][k])
     vis.tplane((0, 2.6), 5.0, 0.625, R['decal'][6], 'decal', M=m.ry(90, (cx(2) - 2.0, 0, cz(18))), z=0.02)
     vis.tplane((0, 4.0), 5.0, 0.625, R['decal'][7], 'decal', M=m.ry(-90, (cx(28) + 2.0, 0, cz(26))), z=0.02)
@@ -200,9 +205,16 @@ def themed():
     P.mieu(mx, mz + 2.6, 0)                                       # miếu dưới gốc đa
     P.cay_bang(cx(13) - 0.6, cz(18) + 0.6)
     # đèn lồng ngôi sao Hàng Mã giăng ngang phố sang B
-    for k, c_ in enumerate((20, 21, 22)):
-        m.wire((cx(c_), 4.6, cz(20) - 2.0), (cx(c_), 4.6, cz(21) + 2.0), sag=0.4)
-        P.star_lantern(cx(c_), 3.7, (cz(20) + cz(21))/2 + (-1.2 if k % 2 else 1.2), P.RED if k % 2 else P.YEL)
+    z0, z1 = cz(20) - 2.0, cz(21) + 2.0
+    # The gate spans column 20. Hang lanterns on the two clear spans only.
+    for c in (19, 21):
+        x = cx(c)
+        m.wire((x, 4.6, z0), (x, 4.6, z1), sag=0.4)
+        for i, vertex in enumerate((2, 3, 4)):
+            t = vertex / 6
+            hook = 4.6 - 4 * 0.4 * t * (1 - t)
+            P.star_lantern(x, hook - 0.58, z0 + (z1 - z0) * t,
+                           P.RED if i == 1 else P.YEL, yaw=(-9, 5, 12)[i], hanger=0.58)
     # cờ trên tường nhà: game dựng (cột chéo + lá cờ bay theo gió) — src/world/wallFlags.ts
     # hoa giấy rủ qua lan can ban công, góc trà đá và xe ba gác phía Ăn trộm
     at(3.0, P.bougainvillea, cx(12) - 2.15, 1.0, cz(10), 7.0, None, 'z')
@@ -221,7 +233,7 @@ def main():
                 'Ham kho': (20, 5), 'Ngo hep': (18, 8), 'Ngo cua nam': (16, 11), 'Cay da': (16, 15), 'Cua B': (20, 21),
                 'Ngo zic zac': (23, 14), 'San thuong ho': (9, 25), 'Bo ho': (13, 23), 'Cau do': (15, 24), 'Dao giua ho': (15, 26),
                 'Pho duong tau': (28, 22), 'Ngo tau': (24, 27)}
-    return K.save('map_ha_noi', 'Pho Co Ha Noi', png, callouts, {'A': 'Khu A - Cho Pho Co', 'B': 'Khu B - Bo Ho (co san thuong)'}, OUT,
+    return K.save('map_ha_noi_cot_dien', 'Pho Co Ha Noi', png, callouts, {'A': 'Khu A - Cho Pho Co', 'B': 'Khu B - Bo Ho (co san thuong)'}, OUT,
                   # vung dat bom thu nho (nguoi dung 2026-12-12): A giua cho; B bao quanh ho (2026-12-13: bo + cau + dao, duoi nuoc khong dat duoc - game.ts)
                   plant={'A': (-40.0, -22.0, -24.0, -6.0), 'B': (29.0, -16.0, 54.5, 11.0, 42.0, -12.0)})
 

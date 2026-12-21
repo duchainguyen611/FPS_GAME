@@ -176,11 +176,6 @@ def cay_da(x, z):
 def willow(x, z):
     vis = m.vis
     vis.cyl((x, 0, z), (x, 3.5, z), 0.22, hexc('#5e4a3a'), r1=0.15, seg=7, mat='env')
-    for k in range(16):
-        a = k*2*math.pi/16
-        r0 = 0.9 + 0.5*(k % 2)
-        vis.cyl((x + r0*math.cos(a), 4.6, z + r0*math.sin(a)), (x + (r0 + 0.9)*math.cos(a), 1.5 + 0.4*(k % 3), z + (r0 + 0.9)*math.sin(a)),
-                0.16, hexc('#6c8a4a'), r1=0.05, seg=4, mat='env')
     vis.sphere((x, 4.5, z), 1.7, hexc('#6c8a4a'), seg=7, rings=4, mat='env', sy=0.6)
     m.col((x, 1.75, z), (0.5, 3.5, 0.5), 'tree')
 

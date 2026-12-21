@@ -477,7 +477,7 @@ function baSon(k: Kit) {
   const C = 0xe0e0dc, D = 0x9a9a96;
   const L = 150;
   k.box(0, 10, 0, 16, 1.4, L, D);
-  for (let i = -3; i <= 3; i++) if (i) k.cyl(0, 0, i * 28, 1.6, 2, 10, D, 8);
+  for (const z of [-84, -56, -28, 28, 56]) k.cyl(0, 0, z, 1.6, 2, 10, D, 8);
   k.box(0, 0, 0, 6, 62, 4, C);
   k.box(0, 62, 0, 4, 10, 3, C);
   for (const s of [-1, 1]) for (let i = 1; i <= 8; i++) {                              // dây văng (thanh mảnh, xiên)

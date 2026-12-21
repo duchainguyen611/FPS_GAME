@@ -25,8 +25,8 @@ export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang';
  */
 export const MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'hue', name: 'Huế', file: 'map_hue_gate_clean.glb' },
-  { id: 'ha_noi', name: 'Hà Nội', file: tiledFile('map_ha_noi') },
-  { id: 'sai_gon', name: 'Sài Gòn', file: tiledFile('map_sai_gon') },
+  { id: 'ha_noi', name: 'Hà Nội', file: tiledFile('map_ha_noi_cot_dien') },
+  { id: 'sai_gon', name: 'Sài Gòn', file: tiledFile('map_sai_gon_bien_ben_cang') },
   // Đà Nẵng: mô hình không kèm hộp va chạm — scripts/import-mesh-map.mjs dựng va chạm từ hình, dời gốc (bản map_da_nang.glb)
   { id: 'da_nang', name: 'Đà Nẵng', file: daNangFile() },
 ];

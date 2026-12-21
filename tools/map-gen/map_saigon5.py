@@ -216,9 +216,9 @@ def props():
     # chữ khu: game sơn giữa ô viền (src/world/sitePaint.ts)
     # ---------------- bien ten pho
     for (y, x, z, yaw, k) in ((0.0, X(5) - 1.4, Z(3), 90, 0), (0.0, X(17) - 1.6, Z(14), 90, 1), (0.0, X(13) - 1.6, Z(24), 90, 2),
-                              (0.0, X(28) - 1.6, Z(12), 90, 3), (0.0, X(35) - 1.6, Z(3), 90, 4), (0.0, X(19) - 1.6, Z(29), 0, 5)):
+                              (0.0, X(28) - 1.6, Z(12), 90, 3), (0.0, X(35) - 1.6, Z(3), 90, 4), (0.0, X(19) - 1.6, Z(29), 90, 5)):
         at(y, m.street_plate, x, z, yaw, R['street'][k])
-    for r in (4, 8): m.pole(X(5) - 1.7, Z(r))
+    for r in (4, 8): m.pole(X(5) + 0.4, Z(r))
     for (a, b) in zip(m.POLES[:-1], m.POLES[1:]): m.wire((a[0] + 0.6, a[1] - 0.6, a[2]), (b[0] + 0.6, b[1] - 0.6, b[2]), sag=0.8)
 
 def themed():
@@ -246,7 +246,7 @@ def main():
                 'Ben kenh': o(24, 18), 'Kho hang': o(25, 12), 'Hem C': o(25, 15), 'San sau': o(28, 17),
                 'Cua doi': o(1, 30), 'Ham tren': o(5, 30), 'Ham duoi': o(10, 27), 'Loi B-C': o(18, 26), 'Hem len B': o(14, 28),
                 'Hem ca': o(5, 35), 'Cho': o(21, 33), 'Thap dong ho': o(25, 39), 'Ngo thu B': o(25, 27), 'Cua sau B': o(28, 36)}
-    return K.save('map_sai_gon', 'Sai Gon', png, callouts,
+    return K.save('map_sai_gon_bien_ben_cang', 'Sai Gon', png, callouts,
                   {'A': 'Khu A - Ben cang Song', 'B': 'Khu B - Cho + thap dong ho', 'C': 'Khu C - Ben kenh'}, OUT,
                   # vung dat bom thu nho (nguoi dung 2026-12-12: khu bom to qua), son do quanh vung o trong game
                   plant={'A': (-72.0, 12.0, -56.0, 28.0), 'B': (40.0, 14.0, 56.0, 30.0), 'C': (-12.0, 23.0, 4.0, 37.0)})

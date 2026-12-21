@@ -984,7 +984,7 @@ function buildBackdrop(scene: THREE.Object3D, mapId: MapId, skyOnly = false) {
   const lm = skyOnly && mapId !== 'da_nang' ? null : buildLandmarks(mapId);
   if (lm) {
     scene.add(lm.mesh);
-    if (mapId === 'da_nang') scene.add(lm.flags);
+    if (mapId === 'ha_noi' || mapId === 'da_nang') scene.add(lm.flags);
   }
   // Bỏ nhà chung chung nằm trong góc nhìn tới công trình (kể cả nhà đứng chắn phía trước)
   const free = (ang: number) => !lm || lm.keepout.every((p) => {

@@ -127,13 +127,13 @@ def gate(x, y, z, yaw, col_, w=8.0, h=5.4, hole_w=6.0, spring=3.0):
     K.arch(x, y, z, yaw, col_, w=w, h=h, hole_w=hole_w, spring=spring)
     gate_roof(x, y, z, yaw, w, h)
 
-def star_lantern(x, y, z, col_=RED):
+def star_lantern(x, y, z, col_=RED, yaw=90, hanger=0.9):
     """den ong sao - five-point star lantern (Hang Ma)"""
     vis = m.vis
-    vis.cyl((x, y + 0.35, z), (x, y + 0.9, z), 0.006, IRON, seg=3, mat='env', caps=False)
-    vis.prism([(a*0.7, b*0.7) for a, b in star(0.5, 0.22)], -0.06, 0.06, col_, M=mat4((x, y, z)) @ m.ry(90), mat='lamp_red')
+    vis.cyl((x, y + 0.35, z), (x, y + hanger, z), 0.008, IRON, seg=3, mat='env', caps=False)
+    vis.prism([(a*0.7, b*0.7) for a, b in star(0.5, 0.22)], -0.06, 0.06, col_, M=m.ry(yaw, (x, y, z)), mat='lamp_red')
     for dx, top in ((-0.206, -0.283), (0.0, -0.154), (0.206, -0.283)):      # tassels from the two lower points and the notch
-        vis.cyl((x + dx, y + top, z), (x + dx, y - 0.75, z), 0.012, YEL, seg=3, mat='env', caps=False)
+        vis.cyl((0, top, dx), (0, -0.75, dx), 0.012, YEL, seg=3, M=m.ry(yaw, (x, y, z)), mat='env', caps=False)
 
 def cay_bang(x, z, rr=None):
     """Indian-almond tree: layered flat canopy, a few rust-red leaves"""

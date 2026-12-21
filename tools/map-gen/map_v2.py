@@ -223,9 +223,7 @@ def roof_items(x, z, H, rr):
         vis.box((0, 0, 0), (3.4, 0.08, 3.0), C['tin'], M=mat4((x, H + 2.2, z)) @ rx(8), mat='metal')
         for sx in (-1.5, 1.5):
             for sz in (-1.3, 1.3): vis.box((x + sx, H + 1.1, z + sz), (0.08, 2.2, 0.08), C['dark'], mat='metal', skip=('-y',))
-    if rr.random() < 0.3:   # antenna
-        vis.cyl((x + 1.2, H, z + 1.2), (x + 1.2, H + 3.0, z + 1.2), 0.03, C['steel'], seg=5, mat='metal')
-        vis.box((x + 1.2, H + 2.6, z + 1.2), (1.2, 0.04, 0.04), C['steel'], mat='metal')
+    rr.random()  # Preserve the seeded layout after removing rooftop antennas.
 
 def buildings():
     heights = {}

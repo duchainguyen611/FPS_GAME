@@ -406,6 +406,9 @@ export function placeQuads(map: MapData, ground: Ground | null, walls: Walls | n
         for (let tryN = 0; tryN < 6; tryN++) {
           const q = tryPlaceOnWall(map, b, fx, fz, (k + r()) / steps, kind, r, walls, sf.base);
           if (q) {
+            // Tháp trên đảo giữa hồ Hà Nội có tâm (44, 0), chân đế rộng 3,6 m.
+            if (map.id === 'ha_noi' && q.id === D.CamDo &&
+                Math.abs(q.o.x - 44) <= 1.8 && Math.abs(q.o.z) <= 1.8) break;
             // Bỏ sọc ố đen, giữ chuỗi ngẫu nhiên và vị trí các hình dán khác.
             const cleanWall = map.id === 'hue' && cleanMonumentWall(q.o.x, q.o.z);
             if (q.id !== D.Streak && (!cleanWall || q.id === D.Moss)) out.push(q);
