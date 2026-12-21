@@ -32,6 +32,9 @@ export type BotMapPingKind = 'enemy' | 'spot' | 'coming' | 'help' | 'retreat';
 
 export type { SiteId };
 
+/** Bot đọc radar: số địch tối thiểu để kéo cả đội / gọi giúp, giây giao lại chỗ đứng, bán kính (m) bị áp sát, số địch dồn khu để Công đổi khu. */
+const RADAR_RALLY = { minEnemies: 2, refresh: 3, helpR: 15, fightR: 40, stack: 3 };
+
 export type AssignKind = 'attack' | 'hold' | 'fetchBomb' | 'postPlant' | 'retake' | 'save';
 
 export interface Assignment {
@@ -518,6 +521,8 @@ export class TeamBrain {
     this.siteContact.clear();
     this.quietSent.clear();
     for (const s of this.sites) this.defSeen[s].clear();
+    this.radarSwitched = false;
+    this.radarHelpAt.clear();
     this.antiExecCd = 0;
     this.delayCd = 0;
     this.cautious = false;
@@ -1205,19 +1210,6 @@ export class TeamBrain {
     return { site, score: score[site] };
   }
 
-  /**
-   * Địch đã thật sự bước vào khu `site` gần đây: thấy địch trong ROTATE.enteredR m quanh tâm khu (từ lúc xoay),
-   * đồng đội ngã ở khu, hoặc nghe tiếng đặt bom.
-   */
-  private enemyEntered(site: SiteId, time: number): boolean {
-    const c0 = this.map.siteCenters[site];
-    const since = time - this.rotatedAt;
-    for (const m of this.memory.values()) {
-      if (time - m.time <= since && Math.hypot(m.pos.x - c0.x, m.pos.z - c0.z) < ROTATE.enteredR) return true;
-    }
-    return this.recentDeaths.some((d) => time - d.time <= since + 2 && Math.hypot(d.x - c0.x, d.z - c0.z) < HELP_ROTATE.siteR);
-  }
-
   /** Ngưỡng tín hiệu mạnh (kéo cả đội): tăng dần mỗi lần bị lừa trong trận. */
   private strongSignal() { return Math.min(ROTATE.maxStrong, ROTATE.strong + this.fakedRotations * ROTATE.fakePenalty); }
 
@@ -1291,22 +1283,126 @@ export class TeamBrain {
     if (enemy && this.side === 'defend' && !this.planted && !this.saving) {
       const site = this.sites.find((s) => Math.hypot(at.x - this.map.siteCenters[s].x, at.z - this.map.siteCenters[s].z) <= PLAYER_CALL.defendRadius);
       if (site) {
-        // Như khi đội tự phát hiện địch đánh vào khu: cả đội kéo về (vòng lặp đổi khu giao chỗ đứng cho người còn đang bắn)
-        this.rotatedTo = site;
-        this.rotatedAt = time;
-        this.hitSite = site;
-        for (const b of alive) {
-          const a = this.assignments.get(b.c.id);
-          if (a?.site === site || b.c.action || a?.kind === 'save' || b.state === 'engage') continue;
-          const h = this.pickHold(site);
-          if (!h) continue;
-          this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal: h.p, holdKey: h.key });
-          b.onNewAssignment();
-        }
+        this.rallyDefense(site, time);
         return alive.map((b) => b.c);
       }
     }
     return this.sendHelpers(w, player, at, alive);
+  }
+
+  /** Khu bom gần (x, z) trong PLAYER_CALL.defendRadius, không có thì null. */
+  siteNear(x: number, z: number): SiteId | null {
+    return this.sites.find((s) => Math.hypot(x - this.map.siteCenters[s].x, z - this.map.siteCenters[s].z) <= PLAYER_CALL.defendRadius) ?? null;
+  }
+
+  /**
+   * Phe Thủ có người ping địch thật ở khu `site` (người chơi hay bot): TẤT CẢ đồng đội bot kéo về yểm trợ,
+   * kể cả neo khu kia (người dùng 2026-12-21). Người đang đấu súng / đặt / gỡ bom / save làm xong mới đi.
+   */
+  rallyDefense(site: SiteId, time: number) {
+    if (this.side !== 'defend' || this.planted || this.saving) return;
+    this.rotatedTo = site;
+    this.rotatedAt = time;
+    this.hitSite = site;
+    for (const b of this.bots) {
+      if (!b.c.alive) continue;
+      const a = this.assignments.get(b.c.id);
+      if (a?.site === site || b.c.action || a?.kind === 'save' || b.state === 'engage') continue;
+      const h = this.pickHold(site);
+      if (!h) continue;
+      this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal: h.p, holdKey: h.key });
+      b.onNewAssignment();
+    }
+  }
+
+  /**
+   * Bot đọc radar / bản đồ nút M như người chơi (người dùng 2026-12-21). `onRadar`: các địch đội mình đang thấy trên
+   * radar (đồng đội thấy, ping Z, tiếng súng không giảm thanh) — đúng những gì người chơi đội này thấy, không hơn.
+   * - Ghi vào bảng tin của đội: mọi bot biết chỗ địch để canh góc, ném lựu, né, như thể vừa nhìn radar.
+   * - Đồng đội (bot hay người) bị từ 2 địch áp sát: 1 bot rảnh gần nhất tới giúp.
+   * - Công chưa vào khu: radar thấy địch dồn đông ở khu định đánh, khu kia trống → đổi sang khu kia (mỗi vòng 1 lần).
+   * - Thủ: khu nào có từ 2 địch → cả đội kéo về (radarRally).
+   */
+  radarView(w: BotWorld, onRadar: { id: number; x: number; z: number }[]) {
+    if (w.phase !== 'live' || !onRadar.length) return;
+    const time = w.time;
+    for (const e of onRadar) {
+      const enemy = this.enemies.find((c) => c.id === e.id);
+      if (enemy && time - (this.radarSeen.get(e.id) ?? -1e9) >= 0.5) { this.radarSeen.set(e.id, time); this.report(enemy, enemy.pos.clone(), time, 'team'); }
+    }
+    this.radarHelp(w, onRadar);
+    this.radarSwitch(onRadar);
+    this.radarRally(w, onRadar);
+  }
+
+  private radarSeen = new Map<number, number>();
+  private radarHelpAt = new Map<number, number>();
+  private radarSwitched = false;
+
+  /** Đồng đội bị RADAR_RALLY.minEnemies địch trở lên trong RADAR_RALLY.helpR m: 1 bot rảnh gần nhất tới (mỗi người 8 giây 1 lần). */
+  private radarHelp(w: BotWorld, onRadar: { x: number; z: number }[]) {
+    const time = w.time;
+    for (const m of w.chars) {
+      if (!m.alive || m.team !== this.team) continue;
+      // Phe Thủ: người chơi đang đấu súng (vừa bắn) với địch gần → chỉ cần 1 địch là có người tới giúp
+      const need = this.side === 'defend' && m.human && time - m.lastShotTime < 1.5 ? 1 : RADAR_RALLY.minEnemies;
+      const nearFight = onRadar.filter((e) => Math.hypot(e.x - m.pos.x, e.z - m.pos.z) < (need === 1 ? RADAR_RALLY.fightR : RADAR_RALLY.helpR)).length;
+      if (nearFight < need || time - (this.radarHelpAt.get(m.id) ?? -1e9) < 8) continue;
+      this.radarHelpAt.set(m.id, time);
+      const free = this.bots.filter((b) => b.c.alive && b.c !== m && b.state !== 'engage' && !b.isSupporting(time)
+        && b.c.pos.distanceTo(m.pos) > RADAR_RALLY.helpR);
+      const sent = free.length ? this.sendHelpers(w, m, m.pos, free).slice(0, 1) : [];
+      const h = this.bots.find((b) => b.c === sent[0]);
+      if (h) {
+        this.say(h.c, `Copy, coming to ${this.placeName(m.pos.x, m.pos.z)}!`);
+        this.mapPing(h.c, m.pos.x, m.pos.z, 'coming');
+      }
+    }
+  }
+
+  /** Công: chưa vào khu mà radar thấy ≥ RADAR_RALLY.stack địch ở khu định đánh, khu khác không ai → đổi khu. */
+  private radarSwitch(onRadar: { x: number; z: number }[]) {
+    if (this.side !== 'attack' || this.planted || this.saving || this.radarSwitched || this.followDecided || this.executeAt !== null) return;
+    const at = (s: SiteId) => onRadar.filter((e) => this.siteNear(e.x, e.z) === s).length;
+    if (at(this.plan) < RADAR_RALLY.stack) return;
+    const other = this.sites.find((s) => s !== this.plan && at(s) === 0);
+    if (!other) return;
+    this.radarSwitched = true;
+    const from = this.plan;
+    this.plan = other;
+    this.fake = false;
+    this.attackStyle = this.attackStyle === 'fake' ? 'default' : this.attackStyle;
+    this.play = `${other}-${this.attackStyle}`;
+    const crew = this.bots.filter((b) => b.c.alive && this.assignments.get(b.c.id)?.kind !== 'fetchBomb');
+    this.assignAttack(crew, null);
+    const lead = crew[0];
+    if (lead) {
+      this.say(lead.c, `They're stacked ${from}, switching to ${other}!`);
+      const sc = this.map.siteCenters[other];
+      this.mapPing(lead.c, sc.x, sc.z, 'spot');
+    }
+  }
+
+  radarRally(w: BotWorld, onRadar: { x: number; z: number }[]) {
+    if (w.phase !== 'live' || this.side !== 'defend' || this.planted || this.saving) return;
+    const count = new Map<SiteId, { x: number; z: number }[]>();
+    for (const e of onRadar) {
+      const s = this.siteNear(e.x, e.z);
+      if (s) count.set(s, [...(count.get(s) ?? []), e]);
+    }
+    let best: SiteId | null = null, n = 0;
+    for (const [s, list] of count) if (list.length > n) { best = s; n = list.length; }
+    if (!best || n < RADAR_RALLY.minEnemies) return;
+    if (best === this.rotatedTo && w.time - this.rotatedAt < RADAR_RALLY.refresh) return;
+    const fresh = best !== this.rotatedTo;
+    this.rallyDefense(best, w.time);
+    if (!fresh) return;
+    const e = count.get(best)![0];
+    const caller = this.bots.filter((b) => b.c.alive).sort((a, b) => Math.hypot(a.c.pos.x - e.x, a.c.pos.z - e.z) - Math.hypot(b.c.pos.x - e.x, b.c.pos.z - e.z))[0];
+    if (caller) {
+      this.say(caller.c, `${n} at ${best}! Everyone rotate ${best}!`);
+      this.mapPing(caller.c, e.x, e.z, 'enemy');
+    }
   }
 
   /** Ping "Hỗ trợ tôi" trên bản đồ lớn: những đồng đội gần nhất (PLAYER_CALL.helpers) tới chỗ ping, không đổi kế hoạch đội. */
@@ -1554,8 +1650,11 @@ export class TeamBrain {
         const caller = alive.find((b) => this.assignments.get(b.c.id)?.site === hot) ?? alive[0];
         if (caller) {
           this.say(caller.c, `They're hitting ${hot}! Everyone rotate ${hot}!`);
+          // Chỉ ping chỗ đã thật sự thấy / được báo địch (không ping bừa giữa khu)
           const sc = this.map.siteCenters[hot];
-          this.mapPing(caller.c, sc.x, sc.z, 'enemy');
+          let seen: Vector3 | null = null;
+          for (const m of this.memory.values()) if (time - m.time < 3 && Math.hypot(m.pos.x - sc.x, m.pos.z - sc.z) < PLAYER_CALL.defendRadius) { seen = m.pos; break; }
+          if (seen) this.mapPing(caller.c, seen.x, seen.z, 'enemy');
         }
       }
       // Kiểm tra lại mỗi nhịp: ai chưa về khu đang giao tranh thì giao lệnh về ngay.
@@ -1582,24 +1681,8 @@ export class TeamBrain {
             this.mapPing(b.c, h.p.x, h.p.z, 'coming');
           }
         }
-        // Đánh giả: đã xoay mà lâu không ai bước vào khu, không đồng đội nào ngã ở đó → IGL hô "Fake, về lại!"
-        if (time - this.rotatedAt > ROTATE.fakeWait && !this.enemyEntered(to, time)) {
-          const caller = alive[0];
-          if (caller) {
-            this.say(caller.c, `Fake! Fall back to your spots, watch for the lurker!`);
-            const sc = this.map.siteCenters[to];
-            this.mapPing(caller.c, sc.x, sc.z, 'retreat');
-          }
-          for (const b of alive) {
-            const prev = this.beforeRotate.get(b.c.id);
-            if (!prev || b.state === 'engage') continue;
-            this.assignments.set(b.c.id, prev);
-            b.onNewAssignment();
-          }
-          this.beforeRotate.clear();
-          this.fakedRotations++;
-          this.rotatedTo = null;
-        }
+        // Không còn tự hô "Fake, về lại!" khi chỉ vì lâu không thấy ai: bot chỉ đổi khu theo tin thật
+        // (thấy địch, ping địch, súng nổ, đồng đội ngã) — người dùng 2026-12-21.
       }
     }
 

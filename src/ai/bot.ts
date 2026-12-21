@@ -85,6 +85,9 @@ const _sb = new Vector3();
  * Tầng cá nhân của bot: nhìn (nón 100° + tia dò), nghe, nhớ, tìm đường,
  * ngắm không hoàn hảo, phản xạ dao động, dừng lại để bắn, bắn theo loạt.
  */
+/** Bot đi nhặt AWP của đồng đội đã ngã trong bán kính này (m). */
+const AWP_SAVE_DIST = 60;
+
 export class Bot {
   state: State = 'idle';
   d: DiffParams;
@@ -872,7 +875,7 @@ export class Bot {
       if (m && m.distanceTo(c.pos) > (surv ? 7 : 9) && Math.random() < (surv ? SURVIVAL.nadeChance : this.utility * 0.2)) {
         let type: GrenadeId | null = this.hasNade('luuNo') ? 'luuNo' : this.brain.side === 'defend' && this.hasNade('luuChay') ? 'luuChay' : null;
         if (!type && surv && this.hasNade('luuKhoi') && this.knownNear(w, 20) >= SURVIVAL.smokeWhen) type = 'luuKhoi';
-        const say = type === 'luuNo' ? 'Fire in the hole!' : type === 'luuChay' ? 'Molly out!' : 'Smoking them off!';
+        const say = type === 'luuNo' ? 'Nade out, finish him!' : type === 'luuChay' ? 'Molly out!' : 'Smoking them off!';
         if (type) this.queueThrow(type, type === 'luuKhoi' ? _tp.copy(c.pos).lerp(m, 0.6) : m, t + 2.5, say);
       }
     }
@@ -1057,10 +1060,39 @@ export class Bot {
   }
 
   /** Súng nằm gần (≤ 10 m) tốt hơn súng đang có. */
+  /**
+   * AWP của đồng đội đã ngã nằm dưới đất: khi quanh mình đã sạch địch (hoặc vòng đã kết thúc), bot còn sống gần nhất
+   * chưa có súng bắn tỉa đi nhặt về dùng (người dùng 2026-12-21). Chỉ một bot đi (bot gần nhất), tối đa AWP_SAVE_DIST m.
+   */
+  private teamAwpToSave(w: BotWorld): GroundItem | null {
+    const c = this.c;
+    if (c.slots.primary?.def.kind === 'sniper' || c.hasBomb) return null;
+    if (w.phase !== 'end' && !this.noEnemyNearby(w)) return null;
+    let best: GroundItem | null = null, bd = AWP_SAVE_DIST;
+    for (const it of w.items) {
+      if (it.w.def.kind !== 'sniper' || it.w.mag + it.w.reserve === 0) continue;
+      const owner = w.chars.find((x) => x.id === it.droppedBy);
+      if (!owner || owner.team !== c.team || owner.alive) continue;
+      const d = Math.hypot(it.pos.x - c.pos.x, it.pos.z - c.pos.z);
+      if (d >= bd) continue;
+      // Đồng đội bot khác (chưa có súng bắn tỉa) gần hơn thì để người đó đi
+      const closer = w.chars.some((x) => x !== c && x.alive && !x.human && x.team === c.team && x.slots.primary?.def.kind !== 'sniper'
+        && Math.hypot(it.pos.x - x.pos.x, it.pos.z - x.pos.z) < d);
+      if (closer) continue;
+      bd = d; best = it;
+    }
+    return best;
+  }
+
   private findBetterItem(w: BotWorld): GroundItem | null {
     const c = this.c;
     const a = this.brain.assignments.get(c.id);
     if (a?.plant || a?.defuse || a?.kind === 'fetchBomb') return null;
+    const awp = this.teamAwpToSave(w);
+    if (awp) {
+      if (this.fetchItem !== awp) this.brain.say(c, "Picking up the AWP!");
+      return awp;
+    }
     const myPrice = c.slots.primary?.def.price ?? 0;
     let best: GroundItem | null = null, bestScore = 0;
     for (const it of w.items) {

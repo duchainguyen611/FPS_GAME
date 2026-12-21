@@ -267,10 +267,6 @@ export const ROTATE = {
   crowdScore: 4,
   /** Khi xoay, mỗi khu không bị đánh giữ lại chừng này người neo (neo không bao giờ rời khu). */
   keepAnchor: 1,
-  /** Đã xoay chừng này giây mà không ai thấy địch vào khu, không đồng đội nào ngã ở đó → "Fake, về lại!". */
-  fakeWait: 12,
-  /** Địch cách tâm khu dưới chừng này (m) mới tính là "đã bước vào khu". */
-  enteredR: 20,
 };
 
 /**

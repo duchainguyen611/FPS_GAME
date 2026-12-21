@@ -195,7 +195,15 @@ function setModelLayer(root: THREE.Object3D, layer: number) {
   root.traverse((o) => o.layers.set(layer));
 }
 
+/** Tên lựu tiếng Việt hiện trên thanh bộ đàm khi hô "Fire in the hole!". */
+const NADE_VI: Record<GrenadeId, string> = { luuNo: 'lựu nổ', luuKhoi: 'lựu khói', luuChop: 'lựu chớp', luuChay: 'lựu cháy', luuMoi: 'lựu mồi' };
+
+/** Nửa góc nhìn (50°) để tính địch người chơi đang thấy trên màn hình. */
+const HUMAN_SIGHT_COS = Math.cos(50 * Math.PI / 180);
+
 export class Game implements BotWorld {
+  /** Lần gần nhất quét địch người chơi đang thấy (đưa lên radar đội). */
+  private humanSightAt = -1e9;
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
@@ -1600,6 +1608,29 @@ ${this.gpuName()}`;
     this.tickBuyRequests();
     // Địch bị đồng đội nhìn thấy → hiện trên radar
     for (const team of ['blue', 'orange'] as Team[]) for (const [id, seenAt] of this.brains[team].sighted) if (t - seenAt < 0.3) this.spotted[team].set(id, Math.max(t, this.spotted[team].get(id) ?? 0));
+    // Người chơi thấy địch (dù mải bắn, không bấm Z) → địch hiện trên radar đội, đồng đội bot đọc được (người dùng 2026-12-21)
+    if (!this.deathmatch && t - this.humanSightAt >= 0.25) {
+      this.humanSightAt = t;
+      for (const h of this.chars) {
+        if (!h.human || !h.alive) continue;
+        h.eye(_eye);
+        dirFromAngles(h.yaw, h.pitch, _dir);
+        for (const e of this.chars) {
+          if (!e.alive || e.team === h.team) continue;
+          _w.set(e.pos.x, e.pos.y + 1.3, e.pos.z);
+          _v.copy(_w).sub(_eye);
+          const d = _v.length();
+          if (d > 80 || _v.dot(_dir) / d < HUMAN_SIGHT_COS) continue;
+          if (!lineOfSight(this.boxes, _eye, _w) || this.grenades.smokeBlocks(_eye, _w, this.time)) continue;
+          this.spotted[h.team].set(e.id, Math.max(t, this.spotted[h.team].get(e.id) ?? 0));
+        }
+      }
+    }
+    // Bot nhìn radar như người: địch đang hiện trên radar đội mình (2 giây gần nhất)
+    if (!this.deathmatch) for (const team of ['blue', 'orange'] as Team[]) {
+      const seen = this.chars.filter((c) => c.alive && c.team !== team && t - (this.spotted[team].get(c.id) ?? -10) < 2).map((c) => ({ id: c.id, x: c.pos.x, z: c.pos.z }));
+      this.brains[team].radarView(this, seen);
+    }
     this.sounds = this.sounds.filter((s) => t - s.time < 0.6);
     if (this.mode === 'host') { this.recordHistory(); this.onHostTick?.(); }
     this.input.endTick();
@@ -3034,6 +3065,8 @@ ${this.gpuName()}`;
     const origin = round3(_eye.clone().addScaledVector(_dir, 0.35));
     this.grenades.throw(c, type, origin, vel);
     this.presentThrow(c, type);
+    // Ai ném lựu (người chơi hay đồng đội) cũng hô "Fire in the hole!" bằng giọng tiếng Anh (người dùng 2026-12-21)
+    if (!this.deathmatch) this.teamRadio(c, 'Fire in the hole!', null, true, `Ném ${NADE_VI[type]}!`, false);
     this.emit({ t: 'nade', c: c.id, ty: type, o: v3(origin, 1000), v: v3(vel, 1000), l: c.throwStrength < 0.6 ? 1 : undefined });
     this.sounds.push({ pos: c.pos.clone(), radius: SOUND.pin, team: c.team, sourceId: c.id, time: this.time, kind: 'pin' });
     c.lastShotTime = this.time;
