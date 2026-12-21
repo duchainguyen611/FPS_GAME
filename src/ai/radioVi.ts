@@ -70,6 +70,13 @@ const EXACT: Record<string, string> = {
   "I'll watch it!": 'Để tôi canh!',
   'Got you a gun!': 'Drop súng cho rồi!',
   "Bomb's gonna blow, get out!": 'Bom sắp nổ, chạy ra xa!',
+  'Smoking them off!': 'Smoke chặn tụi nó!',
+  'Nade out, finish him!': 'Nade, kết liễu nó!',
+  'Molly on him!': 'Molly vào nó!',
+  'Knife time!': 'Cầm dao chạy thôi!',
+  'Fake! Fall back to your spots, watch for the lurker!': 'Fake đấy! Về lại chỗ cũ, coi chừng lurk!',
+  'Falling back!': 'Đang lùi!',
+  'Copy, bomb spotted!': 'Rõ, thấy bom rồi!',
 };
 
 type Rule = [RegExp, (m: RegExpExecArray) => string];
@@ -98,6 +105,11 @@ const RULES: Rule[] = [
   [/^(.+) usually hits (A|B|C), stacking !$/, (m) => `${m[1]} hay đánh ${m[2]}, dồn người về ${m[2]}!`],
   [/^Bomb's down (.+), I'm watching it!$/, (m) => `Bom rơi ở ${placeVi(m[1])}, tôi canh bom!`],
   [/^Last one, going in (.+)!$/, (m) => `Còn mình tôi, vào ${placeVi(m[1])} đặt bom!`],
+  [/^Bomb to you, (.+)!$/, (m) => `Bom cho ${m[1]} nè!`],
+  [/^Route: via (.+)\.$/, (m) => `Đường đi: qua ${placeVi(m[1])}.`],
+  [/^(.+) down at (A|B|C)! Coming to help!$/, (m) => `${m[1]} chết ở ${m[2]}! Đang tới hỗ trợ!`],
+  [/^Nothing at (.+) for a while, they must be (.+)! Rotating!$/, (m) => `${placeVi(m[1])} im lâu rồi, chắc tụi nó ở ${placeVi(m[2])}! Rotate!`],
+  [/^Enemy (.+)! Go help!$/, (m) => `Địch ở ${placeVi(m[1])}! Qua hỗ trợ!`],
   [/^Go (.+)! Go go go!$/, (m) => `Vào ${placeVi(m[1])}! Go go go!`],
   [/^(.+) down, (.+)! Trade!$/, (m) => `${m[1]} chết ở ${placeVi(m[2])}! Trade đi!`],
   [/^(Sniper|They hold) (.+)! Smoke it, wait for it!$/, (m) => `${threatVi(m[1], m[2])}! Smoke đi, chờ khói rồi qua!`],
@@ -120,6 +132,7 @@ const RULES: Rule[] = [
   [/^Go (.+), with me!$/, (m) => `Đi ${placeVi(m[1])}, theo tôi!`],
   [/^Copy, all of us going (.+)!$/, (m) => `Rõ, cả team đi ${placeVi(m[1])}!`],
   [/^Copy, coming to (.+)!$/, (m) => `Rõ, đang tới ${placeVi(m[1])}!`],
+  [/^Go (.+)!$/, (m) => `Vào ${placeVi(m[1])}!`],
   [/^On my way to (.+)!$/, (m) => `Đang tới ${placeVi(m[1])}!`],
   [/^(One|Two|Three|Four|Five|\d+) pushing (.+)!$/, (m) => `Có ${NUM[m[1]] ?? m[1]} địch đang push ${placeVi(m[2])}!`],
   [/^(One|Two|Three|Four|Five|\d+) (.+)!$/, (m) => `Có ${NUM[m[1]] ?? m[1]} địch ở ${placeVi(m[2])}!`],
