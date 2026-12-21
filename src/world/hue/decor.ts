@@ -6,7 +6,7 @@ import { paintAtlas } from '../hue';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DISPLAY_DEPTH_SCALE, DISPLAY_WALL_GAP, displayKind, displayWidthScale, SHOP, SHOP_STREETS } from './frontage';
 import { hueHouses } from './build';
-import { NOT_FLOOR, OPEN, SOLIDS, type Open } from './layout';
+import { cleanMonumentWall, NOT_FLOOR, OPEN, SOLIDS, type Open } from './layout';
 
 /**
  * Trang trí map Huế (bước 3): mặt tiền nhà (cửa, cửa sổ, chân tường, gờ mái, biển quán), mái ngói, đèn trong hầm,
@@ -266,7 +266,10 @@ export function buildHueDecor(map: MapData): THREE.Group {
             face.wall(...pt(sc, DECOR.offset * 2), sy, S.h, S.w, sd.nx, sd.nz, signUV(Math.floor(hash(seed, 7) * SIGNS.length)));
         } else if (clear(f + W.sill + W.h / 2)) {
           wall(f + W.sill, W.h, W.w, cellUV(CELL.window[Math.floor(hash(seed, 3) * CELL.window.length)]));
-          if (bw >= 3.2 && hash(seed, 29) < DECOR.posterChance && clear(f + 1.5)) small.push({ ...at(W.w / 2 + 0.55, 1.35), w: 0.62, h: 0.3, uv: posterUV(Math.floor(hash(seed, 31) * 4)) });
+          if (bw >= 3.2 && hash(seed, 29) < DECOR.posterChance && clear(f + 1.5)) {
+            const poster = at(W.w / 2 + 0.55, 1.35);
+            if (!cleanMonumentWall(poster.x, poster.z)) small.push({ ...poster, w: 0.62, h: 0.3, uv: posterUV(Math.floor(hash(seed, 31) * 4)) });
+          }
         }
         // Biển tên đường (xanh) trên tường, ít gian có; cao hơn biển quán (đỉnh 3,4 m) để không chồng
         if (hash(seed, 37) < DECOR.streetChance && f + 3.85 < h.maxY - 0.6 && clear(f + 3.7)) small.push({ ...at(-bw / 2 + 0.9, 3.55), w: 1.1, h: 0.28, uv: streetUV(Math.floor(hash(seed, 41) * 8)) });

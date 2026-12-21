@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cleanMonumentWall } from './hue/layout';
 import { floorAt, type AABB } from './collision';
 import { CELL, GRID, ORIGIN, type MapData } from './mapData';
 
@@ -406,7 +407,8 @@ export function placeQuads(map: MapData, ground: Ground | null, walls: Walls | n
           const q = tryPlaceOnWall(map, b, fx, fz, (k + r()) / steps, kind, r, walls, sf.base);
           if (q) {
             // Bỏ sọc ố đen, giữ chuỗi ngẫu nhiên và vị trí các hình dán khác.
-            if (q.id !== D.Streak) out.push(q);
+            const cleanWall = map.id === 'hue' && cleanMonumentWall(q.o.x, q.o.z);
+            if (q.id !== D.Streak && (!cleanWall || q.id === D.Moss)) out.push(q);
             break;
           }
         }

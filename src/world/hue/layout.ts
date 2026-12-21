@@ -30,6 +30,12 @@ export const cellX = (c: number) => 1.5 * c - 75;
 /** Hàng r của bản vẽ → z mép bắc ô. */
 export const cellZ = (r: number) => 1.5 * r - 66;
 
+/** Tường sân bình phong và hai lối vào Cổng Ngọ, kể cả mặt tường ở mép sân. */
+export function cleanMonumentWall(x: number, z: number): boolean {
+  return (x >= cellX(33) - 1 && x <= cellX(55) + 1 && z >= cellZ(13) - 1 && z <= cellZ(23) + 1)
+    || (x >= -16 && x <= -2 && z >= 26 && z <= 39);
+}
+
 export const HUE_MAP = {
   /** Góc −X −Z, số ô 1,5 m mỗi cạnh (159 m). */
   origin: -79.5, grid: 106, cell: 1.5,
