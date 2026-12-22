@@ -18,7 +18,7 @@ import { TeamVoice } from '../audio/voice';
 import { reloadOptsFor } from '../audio/gunSynth';
 import { Input } from '../core/input';
 import { NetInput, type InputSource } from '../net/netInput';
-import { clamp, DEG, dirFromAngles, shuffle, yawTo } from '../core/math';
+import { clamp, DEG, dirFromAngles, shuffle, wrapAngle, yawTo } from '../core/math';
 import { BuyMenu } from '../ui/buyMenu';
 import { Hud } from '../ui/hud';
 import { Chat } from '../ui/chat';
@@ -279,6 +279,8 @@ export class Game implements BotWorld {
   private ggPicker: { until: number; level: number; levelUp: boolean } | null = null;
   /** Người chơi đang bất tử vì đang chọn súng (người dùng 2026-12-22). */
   private ggPickShield = false;
+  /** Hết bảo vệ hồi sinh của người chơi (đóng bảng chọn súng không cắt ngắn giây bảo vệ này). */
+  private ggSpawnGuardUntil = 0;
   private ggHud: GunGameHud | null = null;
   private ggBotNadeAt = new Map<number, number>();
   /** Đấu dao khi hòa: id những người đang đấu (null = không đấu); đã đấu rồi thì hết giờ là kết thúc hẳn. */
@@ -313,6 +315,12 @@ export class Game implements BotWorld {
   private acc = 0;
   private lastFrame = 0;
   private specIdx = 0;
+  /** id người đang xem lúc vòng kết thúc: giữ nguyên tới hết vòng, kể cả khi người đó chết vì bom (-1: chưa khoá). */
+  private specLock = -1;
+  /** Ai hạ ai (id nạn nhân → id kẻ hạ): camera xác quay về phía kẻ hạ. */
+  private killerOf = new Map<number, number>();
+  /** Lúc và chỗ bom nổ gần nhất: camera đồng đội quay về quả bom. */
+  private boom = { at: -1e9, pos: new THREE.Vector3() };
   /** Địch mỗi đội đang thấy (id → lúc thấy): hiện trên radar của đội đó. */
   spotted: Record<Team, Map<number, number>> = { blue: new Map(), orange: new Map() };
   private frameMouse = { x: 0, y: 0 };
@@ -1058,7 +1066,8 @@ export class Game implements BotWorld {
     this.phase = 'freeze';
     this.roundElapsed = 0;
     this.clearRoundVisuals();
-    this.deathCam.active = false;
+    this.deathCam.id = -1;
+    this.specLock = -1;
     this.presentRoundStart();
   }
 
@@ -1774,6 +1783,7 @@ ${this.gpuName()}`;
     // Chết là mất chuỗi: thẻ hạ gục và băng rôn (HẠ ĐÔI, HẠ BA…) đếm lại từ đầu (người dùng 2026-12-19)
     c.prepareRound(side, false);
     c.spawnProtectedUntil = this.time + (this.gunGame ? GUN_GAME.spawnProtectionSeconds : DEATHMATCH.spawnProtection);
+    if (c.isPlayer) this.ggSpawnGuardUntil = c.spawnProtectedUntil;
     c.money = ECON.max;
     c.armor = 100;
     c.helmet = true;
@@ -1801,7 +1811,8 @@ ${this.gpuName()}`;
       bot.newRound();
     }
     if (c.isPlayer) {
-      this.deathCam.active = false;
+      this.deathCam.id = -1;
+      this.specLock = -1;
       this.hud.damageReport(null, this.chars);
     }
   }
@@ -2067,7 +2078,8 @@ ${this.gpuName()}`;
       this.ggPickShield = true;
     } else if (this.ggPickShield) {
       this.ggPickShield = false;
-      if (p.alive) p.spawnProtectedUntil = Math.min(p.spawnProtectedUntil, t);
+      // Đóng bảng: hết bất tử của bảng, nhưng vẫn giữ giây bảo vệ đầu tiên sau hồi sinh (người dùng 2026-12-22)
+      if (p.alive) p.spawnProtectedUntil = Math.min(p.spawnProtectedUntil, Math.max(t, this.ggSpawnGuardUntil));
     }
   }
 
@@ -3341,6 +3353,8 @@ ${this.gpuName()}`;
 
   /** Hiển thị bom nổ (mọi máy). */
   presentExplode(p: THREE.Vector3) {
+    this.boom.at = this.time;
+    this.boom.pos.copy(p);
     this.bombMesh.visible = false;
     this.bombLed.visible = false;
     _n.set(0, 1, 0);
@@ -4038,6 +4052,7 @@ ${this.gpuName()}`;
     vic.health = 0;
     vic.deaths++;
     vic.deathTime = this.time;
+    if (att && att !== vic) this.killerOf.set(vic.id, att.id); else this.killerOf.delete(vic.id);
     vic.vel.set(0, 0, 0);
     this.cancelAction(vic);
     // Rơi bom và súng tốt nhất
@@ -4138,46 +4153,57 @@ ${this.gpuName()}`;
     if (this.player.alive || this.deathmatch || this.match.phase === 'over') return this.player;
     // Chờ 1,5 giây xem xác mình rồi chuyển sang đồng đội
     if (this.time - this.player.deathTime < 1.5) return this.player;
-    // Đội mình thua (hoặc hết người): camera thứ ba nhìn xuống chỗ mình nằm xuống
-    if (this.teamLost()) return this.player;
-    const pool = this.chars.filter((c) => c.alive && c.team === this.player.team);
-    return pool[this.specIdx % pool.length];
+    const team = this.player.team;
+    // Vòng đã kết thúc: giữ nguyên người đang xem (không nhảy camera khi họ chết vì bom nổ)
+    if (this.match.phase === 'end' && this.specLock >= 0) {
+      const lock = this.chars.find((c) => c.id === this.specLock);
+      if (lock) return lock;
+    }
+    const pool = this.chars.filter((c) => c.alive && c.team === team);
+    // Cả đội bị hạ: đứng ở xác người bị hạ cuối cùng
+    const t = pool.length ? pool[this.specIdx % pool.length]
+      : this.chars.filter((c) => c.team === team).reduce((a, c) => (c.deathTime > a.deathTime ? c : a), this.player);
+    if (this.match.phase === 'end') this.specLock = t.id;
+    return t;
   }
 
-  /** Đội người chơi đã thua vòng này, hoặc không còn ai sống. */
+  /** Đội người chơi không còn ai sống. */
   private teamLost() {
-    const m = this.match, team = this.player.team;
-    if (m.phase === 'end' && m.lastRound && m.lastRound.winner !== team) return true;
-    return !this.chars.some((c) => c.alive && c.team === team);
+    return !this.chars.some((c) => c.alive && c.team === this.player.team);
   }
 
   /**
-   * Camera thứ ba khi đội thua / hết người: bay lên cao, xoay chậm, nhìn xuống.
-   * Bom chưa đặt: xoay quanh xác người chơi; bom đã đặt: xoay quanh quả bom (chuyển êm khi bom vừa được đặt).
+   * Camera xác: đứng yên sau lưng xác (chỉ lùi rất chậm, tối đa 0,8 m), không bay vòng.
+   * 1,5 giây đầu quay nhanh nhưng êm về phía kẻ vừa hạ; sau đó giữ nguyên hướng nhìn.
    */
-  deathCam = { active: false, angle: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
-  private updateDeathCam(p: Character, dt: number) {
+  deathCam = { id: -1, yaw: 0, pitch: -0.6, back: 0 };
+  private updateDeathCam(v: Character, dt: number) {
     const dc = this.deathCam;
-    const bomb = this.match.bombPlanted && this.bombMesh.visible ? this.bombMesh.position : null;
-    const focus = bomb ? _n.set(bomb.x, bomb.y + 0.3, bomb.z) : _n.set(p.pos.x, p.pos.y + 0.3, p.pos.z);
-    if (!dc.active) {
-      dc.active = true;
-      dc.angle = p.yaw;
-      dc.pos.copy(this.camera.position);
-      dc.look.copy(focus);
-    }
-    dc.look.lerp(focus, Math.min(1, dt * 2.2));
-    const body = _w.copy(dc.look);
-    dc.angle += dt * 0.18;
-    // Hướng từ xác lên chỗ đặt camera (chếch 50°), lùi lại nếu vướng tường/mái
-    _dir.set(Math.sin(dc.angle) * 0.64, 0.77, Math.cos(dc.angle) * 0.64);
-    const want = 7.5;
+    if (dc.id !== v.id) { dc.id = v.id; dc.yaw = v.yaw; dc.pitch = -0.6; dc.back = 0; }
+    dc.back = Math.min(0.8, dc.back + dt * 0.12);
+    // Chỗ đặt camera: sau lưng, cao hơn xác; lùi lại nếu vướng tường/mái
+    const body = _w.copy(this.camera.position); body.y += 1;
+    _dir.set(Math.sin(v.yaw) * 2.5, 1.2, Math.cos(v.yaw) * 2.5);
+    const want = _dir.length() * (1 + dc.back / 2.5);
+    _dir.normalize();
     const hit = raycastWorld(this.boxes, body, _dir, want);
-    const dist = hit ? Math.max(1.2, hit.t - 0.4) : want;
-    _v.copy(body).addScaledVector(_dir, dist);
-    dc.pos.lerp(_v, Math.min(1, dt * 2.2));
-    this.camera.position.copy(dc.pos);
-    this.camera.lookAt(body);
+    const dist = hit ? Math.max(0.6, hit.t - 0.3) : want;
+    this.camera.position.copy(body).addScaledVector(_dir, dist);
+    // Hướng nhìn: về kẻ hạ (1,5 giây đầu), không thì về hướng bị bắn
+    if (this.time - v.deathTime < 1.5) {
+      const k = this.chars.find((c) => c.id === this.killerOf.get(v.id));
+      const tgt = k ? _n.set(k.pos.x, k.pos.y + k.eyeHeight(), k.pos.z)
+        : this.time - v.lastHurtTime < 3 ? _n.set(v.lastHurtFrom.x, v.lastHurtFrom.y + 1.4, v.lastHurtFrom.z) : null;
+      if (tgt) {
+        _v.copy(tgt).sub(this.camera.position);
+        const ty = Math.atan2(-_v.x, -_v.z);
+        const tp = Math.max(-1.1, Math.min(0.5, Math.atan2(_v.y, Math.hypot(_v.x, _v.z))));
+        const r = Math.min(1, dt * 6);
+        dc.yaw += wrapAngle(ty - dc.yaw) * r;
+        dc.pitch += (tp - dc.pitch) * r;
+      }
+    }
+    this.camera.rotation.set(dc.pitch, dc.yaw, 0, 'YXZ');
   }
 
   /**
@@ -4304,20 +4330,23 @@ ${this.gpuName()}`;
       const dot = lens && view.weapon.def.scope!.sight === 'dot';
       const fov = scoped ? view.weapon.def.scope!.fov[view.scope - 1] : this.settings.fov;
       if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.shadows.updateFrustums(); }
-      if (view === p && !p.alive) {
-        // Góc nhìn xác: lùi ra sau, nhìn xuống
-        this.camera.position.y += 2.2;
-        this.camera.position.x += Math.sin(p.yaw) * 2.5;
-        this.camera.position.z += Math.cos(p.yaw) * 2.5;
-        this.camera.rotation.set(-0.6, p.yaw, 0);
-        if (!this.deathmatch && this.time - p.deathTime >= 1.5 && this.teamLost()) this.updateDeathCam(p, dt);
-        else this.deathCam.active = false;
+      if (!view.alive) {
+        this.updateDeathCam(view, dt);
       } else {
-        this.deathCam.active = false;
+        this.deathCam.id = -1;
         this.camera.position.y += eyeH;
         const [ry, rp] = patternAt(view.weapon.def, view.recoil);
         // Camera theo nửa độ giật (như CS: đạn đi xa hơn tâm khi xả)
-        this.camera.rotation.set(view.pitch + rp * DEG * 0.5, view.yaw - ry * DEG * 0.5, 0);
+        let yaw = view.yaw - ry * DEG * 0.5, pitch = view.pitch + rp * DEG * 0.5;
+        // Bom nổ khi mình đang xem đồng đội: quay êm về quả bom để thấy vụ nổ
+        const sinceBoom = this.time - this.boom.at;
+        if (!p.alive && this.match.phase === 'end' && sinceBoom < 8) {
+          _v.copy(this.boom.pos).sub(this.camera.position);
+          const k = Math.min(1, sinceBoom / 0.8), e = k * k * (3 - 2 * k);
+          yaw += wrapAngle(Math.atan2(-_v.x, -_v.z) - yaw) * e;
+          pitch += (Math.atan2(_v.y + 1, Math.hypot(_v.x, _v.z)) - pitch) * e;
+        }
+        this.camera.rotation.set(pitch, yaw, 0, 'YXZ');
       }
       if (this.shake > 0) {
         this.camera.rotation.x += (Math.random() - 0.5) * this.shake * 0.05;
@@ -4366,10 +4395,9 @@ ${this.gpuName()}`;
       this.hud.setSpectate(p.alive && p.isSpawnProtected(this.time) ? 'Đang được bảo vệ sau hồi sinh'
         : !p.alive && this.ggDuel ? `Đang xem đấu dao: ${view.name} · Click để đổi người`
         : !p.alive && this.deathmatch ? `Hồi sinh sau ${Math.max(0, Math.ceil(this.respawnDelay() - (this.time - p.deathTime)))} giây`
+        : !p.alive && this.teamLost() ? 'Đội bạn đã bị hạ hết'
         : !p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người`
-        : !this.deathCam.active ? ''
-          : this.match.bombPlanted && this.match.phase === 'live' && this.bombMesh.visible ? 'Đội bạn đã hết người · Đang xem quả bom'
-            : 'Đội bạn đã thua vòng này');
+          : '');
       this.hud.setViewers(this.match.phase === 'over' ? 0 : this.viewerCount(view));
       if (this.gunGame) {
         this.ggHud?.markers(this.ggMarkers(view));

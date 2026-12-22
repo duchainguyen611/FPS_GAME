@@ -10,7 +10,7 @@ export const GUN_GAME = {
   killsPerLevel: 5,
   weaponSelectSeconds: 3,
   respawnSeconds: 3,
-  spawnProtectionSeconds: 1.5,
+  spawnProtectionSeconds: 1,   // bất tử 1 giây đầu sau hồi sinh (người dùng 2026-12-22)
   levelUpHeal: 30,
   knifeSpeedMultiplier: 1.15,
   grenadeRefillSeconds: 1.5,
