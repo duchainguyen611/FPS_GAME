@@ -41,7 +41,7 @@ main { display: grid; grid-template-columns: 1fr 300px; gap: 28px; padding: 40px
 .kicker { font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); }
 h1 { font-size: 84px; line-height: 1; letter-spacing: 8px; font-weight: 900; color: var(--gold); text-shadow: 0 3px 0 #7a3c00, 0 18px 50px rgba(255, 120, 20, 0.25); margin: 10px 0 16px; }
 .tagline { max-width: 44ch; font-size: 16px; line-height: 1.6; color: #d8cfc2; }
-.facts { list-style: none; display: flex; gap: 12px; margin-top: 28px; }
+.facts { list-style: none; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .facts li { padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 2px; min-width: 104px; }
 .facts b { font-size: 20px; color: var(--text); }
 .facts span { font-size: 12px; color: var(--muted); }

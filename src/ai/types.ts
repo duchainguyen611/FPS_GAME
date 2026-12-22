@@ -24,6 +24,11 @@ export interface BombView {
 
 export interface BotWorld {
   readonly deathmatch?: boolean;
+  /**
+   * Luật chế độ điều khiển thay não bot trong nhịp này (Vua súng: cầm dao lao vào chém, cấp Lựu đạn đứng ném).
+   * Trả true thì bot bỏ qua phần tự nghĩ / tự đi của nó.
+   */
+  modeControl?(c: import('../game/character').Character, dt: number): boolean;
   time: number;
   boxes: AABB[];
   nav: NavGrid;

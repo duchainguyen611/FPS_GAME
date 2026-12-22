@@ -35,6 +35,10 @@ export const GUN_PAINT: Record<string, GunPaint> = {
   nova: { poly: '#d35d4c', pump: '#d35d4c' },                       // Búa Tạ: báng + tay bơm đỏ
   sawedoff: { wood: '#a8733f', metal: '#59616a' },                  // Cuốc Chim: gỗ nâu, thép xám
   xm1014: { poly: '#4fc8e0', metal: '#23707f' },                    // Gió Lốc: xanh lơ
+  mag7: { poly: '#2c3e74', metal: '#3a3f58', pump: '#2c3e74', mag: '#34508f' }, // Sấm Sét: xanh mây giông, tia chớp vàng (hoa văn)
+  // Súng máy
+  m249: { poly: '#8c8478', metal: '#4a4540', mag: '#5a6b3a' },      // Voi Rừng: xám da voi, hộp đạn xanh rừng
+  negev: { poly: '#3a2a20', metal: '#5a4434', mag: '#d8cfb8' },     // Bò Tót: nâu đen, hộp đạn trắng ngà (vớ trắng bò tót)
   // Súng lục (metal = khóa nòng, poly = báng)
   glock18: { poly: '#e0463a' },                                     // Chào Mào: báng đỏ
   usp_s: { metal: '#829ab5', poly: '#29374b', mag: '#29374b' },      // Cú Mèo: thép xanh xám, báng xanh đậm
@@ -149,6 +153,11 @@ export const GUN_PATTERN: Record<string, GunPattern[]> = {
   mp9: [{ on: 'metal', color: '#ffd08a', mask: lineY(0.06, 0.005) }],                                    // ánh kim
   nova: [{ on: 'pump', color: '#7a2f27', mask: stripes(0.03, 0.3) }],                                     // rãnh tay bơm
   xm1014: [{ on: 'poly', color: '#eafcff', mask: `step(abs(p.y - 0.015 * sin(p.z * 50.0)), 0.005)` }],    // vệt gió
+  mag7: [{ on: 'poly', color: '#ffd23f', mask: `step(abs(p.y - (abs(fract(p.z * 14.0) - 0.5) - 0.25) * 0.05), 0.005)` },  // tia chớp gấp khúc
+    { on: 'mag', color: '#ffd23f', mask: `step(abs(p.y - (abs(fract(p.z * 14.0) - 0.5) - 0.25) * 0.05), 0.005)` }],
+  m249: [{ on: 'poly', color: '#a39a8c', mask: stripes(0.02, 0.25) },                                    // nếp nhăn da voi
+    { on: 'metal', color: '#efe6d2', mask: below(-0.03) }],                                               // ngà voi dưới thân
+  negev: [{ on: 'poly', color: '#c79a5a', mask: above(0.03) }],                                          // lưng nâu vàng bò tót
   glock18: [{ on: 'metal', color: '#e0463a', mask: and(zAbove(0.02), zBelow(0.06), above(0.042)) },      // má đỏ
     { on: 'metal', color: '#1e1e1e', mask: and(zBelow(0.005), above(0.058)) }],                           // mào đen
   p250: [{ on: 'metal', color: '#f2c94c', mask: and(zAbove(0.11), above(0.035)) }],                       // đầu vàng

@@ -265,7 +265,7 @@ export class Hud {
     }
     timer.classList.toggle('bomb', planted);
     timer.classList.toggle('warn', !match.practice && !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
-    this.set('round-label', match.deathmatch ? 'Tử chiến' : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
+    this.set('round-label', match.deathmatch ? (document.body.classList.contains('gg') ? 'Vua súng' : 'Tử chiến') : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
     for (const c of chars) {
       const el = this.portraits.get(c.id);
       if (!el) continue;
@@ -449,6 +449,16 @@ export class Hud {
   }
 
   setSpectate(text: string) { this.set('spectate', text); }
+
+  /** Số đồng đội đã chết đang xem người trong khung hình (như Valorant). 0 = ẩn. */
+  setViewers(n: number) {
+    const key = String(n);
+    if (this.last.viewers === key) return;
+    this.last.viewers = key;
+    const el = $('viewers');
+    el.classList.toggle('hidden', n <= 0);
+    el.textContent = n > 0 ? `\u{1F441} ${n} đang xem` : '';
+  }
 
   private shieldEl: HTMLElement | null = null;
   /** Viền vàng quanh màn hình khi đang bất tử sau hồi sinh (góc nhìn thứ nhất). strength 0–1, 0 = tắt. */

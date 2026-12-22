@@ -198,6 +198,8 @@ button.primary { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; 
 #center-msg { position: absolute; top: 28%; width: 100%; text-align: center; font-size: 34px; font-weight: 800; letter-spacing: 1px; opacity: 0; transition: opacity 0.3s; }
 #center-msg.show { opacity: 1; }
 #center-msg small { display: block; font-size: 16px; font-weight: 500; color: #eee; margin-top: 6px; }
+#viewers { position: absolute; top: 74px; right: 18px; padding: 3px 10px; border-radius: 4px; background: rgba(0,0,0,.45); color: #eee; font-size: 14px; letter-spacing: .5px; }
+#viewers.hidden { display: none; }
 #spectate { position: absolute; bottom: 90px; width: 100%; text-align: center; font-size: 16px; color: #eee; }
 
 #scoreboard table, #end-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -533,3 +535,122 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 .streak-call { font-size: 34px; font-weight: 900; letter-spacing: 3px; color: #ffd25a; text-shadow: 0 0 12px rgba(255,140,40,0.8), 0 2px 3px #000; }
 .streak-call.l1 { color: #f1f1f1; font-size: 26px; } .streak-call.l2 { color: #7fd4ff; }
 .streak-call.l4 { color: #ff9a3c; } .streak-call.l5 { color: #ff4a3a; font-size: 40px; }
+
+/* Vua súng (VuaSung.md mục 10) */
+#gg-hud.hidden, #gg-hud .hidden { display: none; }
+#gg-hud .gg-race { position: absolute; left: 14px; top: 242px; width: 300px; font-size: 12px; color: #eee; }
+#gg-hud .gg-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; margin-bottom: 3px; background: rgba(0,0,0,.45); border-radius: 3px; }
+#gg-hud .gg-row.me { background: rgba(255,200,60,.28); }
+#gg-hud .gg-rank { width: 16px; text-align: right; color: #ffd34d; font-weight: 700; }
+#gg-hud .gg-name { width: 78px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#gg-hud .gg-bar { position: relative; flex: 1; height: 8px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+#gg-hud .gg-bar b { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ffb13b, #ffd34d); }
+#gg-hud .gg-bar i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.6); z-index: 1; }
+#gg-hud .gg-lv { width: 70px; font-size: 11px; color: #bbb; }
+#gg-hud .gg-level { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); text-align: center; color: #eee; text-shadow: 0 1px 2px #000; }
+#gg-hud .gg-cur { font-size: 15px; font-weight: 700; letter-spacing: .5px; }
+#gg-hud .gg-boxes { display: flex; gap: 5px; justify-content: center; margin: 4px 0; }
+#gg-hud .gg-boxes i { width: 18px; height: 10px; border: 1px solid #ffd34d; border-radius: 2px; }
+#gg-hud .gg-boxes i.on { background: #ffd34d; }
+#gg-hud .gg-next { font-size: 12px; color: #bbb; }
+#gg-hud .gg-picker { position: absolute; left: 50%; top: 37%; transform: translateX(-50%); min-width: 260px; padding: 10px 14px; background: rgba(10,12,16,.82); border: 1px solid rgba(255,211,77,.5); border-radius: 6px; color: #eee; }
+#gg-hud .gg-pk-title { font-weight: 700; margin-bottom: 6px; }
+#gg-hud .gg-pk-title span { float: right; color: #ffd34d; }
+#gg-hud .gg-pk { padding: 3px 6px; border-radius: 3px; }
+#gg-hud .gg-pk.sel { background: rgba(255,211,77,.25); }
+#gg-hud .gg-pk kbd { display: inline-block; width: 18px; margin-right: 8px; text-align: center; background: #333; border-radius: 3px; }
+/* Vua súng: bỏ hàng 15 chân dung trên cùng, thanh đua bên trái đã đủ (người dùng 2026-12-22) */
+body.gg #row-deathmatch { display: none !important; }
+#gg-hud .gg-picker { min-width: 340px; }
+#gg-hud .gg-pk { display: flex; align-items: center; gap: 8px; }
+#gg-hud .gg-pk img { height: 34px; width: 110px; object-fit: contain; }
+#gg-hud .gg-pk kbd { flex: none; margin-right: 0; }
+/* Vua súng: thanh đua nằm ngang dưới đồng hồ, thay chỗ hàng chân dung (người dùng 2026-12-22) */
+#gg-hud .gg-race { left: 50%; top: 64px; width: auto; transform: translateX(-50%); display: flex; gap: 4px; }
+#gg-hud .gg-row { flex-direction: column; align-items: stretch; gap: 2px; width: 104px; margin: 0; padding: 4px 6px; }
+#gg-hud .gg-row > span:first-child { display: none; }
+#gg-hud .gg-row .gg-name { width: auto; display: flex; gap: 4px; font-weight: 700; }
+#gg-hud .gg-row .gg-name::before { content: attr(data-rank); color: #ffd34d; }
+#gg-hud .gg-row .gg-bar { flex: none; height: 6px; }
+#gg-hud .gg-row .gg-lv { width: auto; font-size: 10px; }
+/* Vua súng: dải tiến độ trên cùng — 8 icon nhóm súng, đường chấm, thẻ tên (người dùng 2026-12-22) */
+#gg-hud .gg-race { left: 50%; top: 62px; transform: translateX(-50%); display: block; width: 560px; padding: 4px 34px 18px 10px; background: linear-gradient(180deg, rgba(10,14,20,.72), rgba(10,14,20,.35)); border-radius: 4px; }
+#gg-hud .gg-head { font-size: 11px; color: #cfd8e3; text-align: center; margin-bottom: 2px; }
+#gg-hud .gg-icons { position: relative; display: flex; }
+#gg-hud .gg-ic { flex: 1; height: 22px; display: flex; align-items: center; justify-content: center; opacity: .45; font-size: 10px; }
+#gg-hud .gg-ic img { max-height: 18px; max-width: 52px; filter: brightness(0) invert(1); }
+#gg-hud .gg-ic .gg-svg svg { height: 16px; width: 16px; fill: #fff; }
+#gg-hud .gg-ic.done { opacity: .8; }
+#gg-hud .gg-ic.cur { opacity: 1; filter: drop-shadow(0 0 4px #4fc3ff); }
+#gg-hud .gg-ic.cur img { filter: brightness(0) invert(1) drop-shadow(0 0 3px #4fc3ff); }
+#gg-hud .gg-crown { position: absolute; right: -28px; top: 0; font-size: 18px; }
+#gg-hud .gg-track { position: relative; height: 3px; margin-top: 5px; background: rgba(255,255,255,.18); }
+#gg-hud .gg-track b { position: absolute; left: 0; top: 0; bottom: 0; background: #4fc3ff; box-shadow: 0 0 6px #4fc3ff; }
+#gg-hud .gg-track i { position: absolute; top: -3px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: #111; border: 1px solid #888; }
+#gg-hud .gg-track i.done { background: #4fc3ff; border-color: #4fc3ff; }
+#gg-hud .gg-track i.cur { background: #fff; border-color: #4fc3ff; box-shadow: 0 0 6px #4fc3ff; }
+#gg-hud .gg-tag { position: absolute; top: 8px; transform: translateX(-50%); padding: 1px 6px; font-size: 10px; white-space: nowrap; border-radius: 2px; background: rgba(0,0,0,.7); color: #eee; border: 1px solid rgba(255,255,255,.25); }
+#gg-hud .gg-tag.lead { border-color: #ffd34d; color: #ffd34d; }
+#gg-hud .gg-tag.me { border-color: #4fc3ff; }
+#gg-hud .gg-tag.lead.me { color: #ffd34d; }
+#gg-hud .gg-tag.me:not(.lead) { top: 22px; }
+#gg-hud .gg-ic .gg-svg svg * { fill: #fff !important; stroke: #fff !important; }
+/* Vua súng: ô cấp + 5 ô mạng ở góc trái dưới, chỗ trống trên thanh máu (người dùng 2026-12-22) */
+#gg-hud .gg-level { left: 22px; bottom: 96px; transform: none; text-align: left; padding: 6px 10px; background: rgba(8,9,12,.55); border-radius: 4px; }
+#gg-hud .gg-level .gg-boxes { justify-content: flex-start; }
+/* Vua súng: bảng chọn súng dạng ô như shop mua súng, nằm dưới dòng "Bạn đã bị hạ" (người dùng 2026-12-22) */
+#gg-hud .gg-picker { top: 42%; min-width: 0; padding: 10px 12px; }
+#gg-hud .gg-pk-grid { display: grid; grid-template-columns: repeat(5, 150px); gap: 8px; justify-content: center; }
+#gg-hud .gg-pk-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, 150px); }
+#gg-hud .gg-pk-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, 150px); }
+#gg-hud .gg-pk { position: relative; display: block; height: 92px; padding: 0; background: linear-gradient(#2a2c33, #1f2026); border: 1px solid #3a3c44; border-radius: 3px; }
+#gg-hud .gg-pk.sel { background: linear-gradient(#4a4020, #2a2614); border-color: #ffd34d; }
+#gg-hud .gg-pk kbd { position: absolute; left: 6px; top: 5px; width: 18px; margin: 0; font-size: 11px; }
+#gg-hud .gg-pk-ic { position: absolute; left: 10px; right: 10px; top: 22px; bottom: 20px; display: flex; align-items: center; justify-content: center; }
+#gg-hud .gg-pk-ic img { width: auto; height: auto; max-width: 100%; max-height: 100%; }
+#gg-hud .gg-pk span { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 12px; }
+/* Vua súng bản 3: sự kiện, dấu Lộ diện / khắc tinh, huy hiệu, danh hiệu cuối trận */
+#gg-hud .gg-event { position: absolute; left: 50%; top: 142px; transform: translateX(-50%); padding: 3px 12px; border-radius: 3px; background: rgba(255,140,30,.85); color: #111; font-weight: 700; font-size: 13px; }
+#gg-hud .gg-marks { position: absolute; inset: 0; pointer-events: none; }
+#gg-hud .gg-mark { position: absolute; left: -14px; top: -40px; width: 28px; height: 80px; border: 2px solid rgba(255,70,70,.9); border-radius: 12px; box-shadow: 0 0 10px rgba(255,60,60,.8), inset 0 0 8px rgba(255,60,60,.5); }
+#gg-hud .gg-mark.nemesis { border-color: #ff4d6d; }
+#gg-hud .gg-mark.nemesis::after { content: attr(data-label); position: absolute; top: -18px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; color: #ff4d6d; text-shadow: 0 1px 2px #000; }
+#gg-hud .gg-badges { position: absolute; right: 22px; top: 230px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+#gg-hud .gg-badge { padding: 4px 12px; border-radius: 3px; background: linear-gradient(90deg, rgba(255,211,77,.15), rgba(255,211,77,.85)); color: #111; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; font-size: 13px; animation: gg-badge 2.6s ease-out forwards; }
+@keyframes gg-badge { 0% { transform: translateX(30px); opacity: 0; } 10%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #gg-hud .gg-badge { animation: none; } }
+.gg-titles { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.gg-title { padding: 8px 14px; border: 1px solid rgba(255,211,77,.5); border-radius: 4px; background: rgba(255,211,77,.08); color: #eee; }
+.gg-title b { display: block; color: #ffd34d; font-size: 15px; }
+/* Khắc tinh: chỉ hiện chữ trên đầu, không viền (người dùng 2026-12-22) */
+#gg-hud .gg-mark.nemesis { border: none; box-shadow: none; width: 0; height: 0; left: 0; top: 0; }
+#gg-hud .gg-mark.nemesis::after { top: 0; transform: translate(-50%, -100%); font-size: 13px; padding: 1px 6px; background: rgba(0,0,0,.55); border-radius: 3px; }
+/* Khắc tinh: cỡ chữ theo khoảng cách (đặt trên phần tử, chữ ::after kế thừa) */
+#gg-hud .gg-mark.nemesis::after { font-size: inherit; }
+/* Tổng kết Vua súng: một dòng, không xuống dòng (người dùng 2026-12-22) */
+.gg-end-score { white-space: nowrap; font-size: 0.6em; }
+.gg-title { white-space: nowrap; }
+.gg-title b { display: inline; margin-right: 8px; }
+/* Dải tiến độ Vua súng: icon giữ màu súng, nhóm chưa tới thì mờ, nhóm hiện tại sáng viền xanh */
+#gg-hud .gg-ic img, #gg-hud .gg-ic.cur img { filter: none; }
+#gg-hud .gg-ic { opacity: .4; }
+#gg-hud .gg-ic.done { opacity: .75; }
+#gg-hud .gg-ic.cur { opacity: 1; filter: drop-shadow(0 0 4px #4fc3ff); }
+#gg-hud .gg-ic .gg-svg svg * { fill: revert-layer !important; stroke: revert-layer !important; }
+/* Bảng chọn súng cao lên một chút, không chạm biểu tượng hạ gục (người dùng 2026-12-22) */
+#gg-hud .gg-picker { top: 38.5%; }
+/* Bảng chọn súng gọn một hàng, nằm giữa dòng lý do chết và biểu tượng hạ gục (người dùng 2026-12-22) */
+#gg-hud .gg-picker { top: 41.5%; padding: 6px 10px 8px; max-width: 96vw; }
+#gg-hud .gg-pk-title { margin-bottom: 4px; font-size: 13px; }
+#gg-hud .gg-pk-grid, #gg-hud .gg-pk-grid:has(> :nth-child(2):last-child), #gg-hud .gg-pk-grid:has(> :nth-child(4):last-child) { display: flex; grid-template-columns: none; gap: 6px; }
+#gg-hud .gg-pk { width: 112px; height: 72px; flex: none; }
+#gg-hud .gg-pk-ic { top: 16px; bottom: 17px; left: 8px; right: 8px; }
+#gg-hud .gg-pk span { font-size: 11px; bottom: 2px; }
+#gg-hud .gg-pk kbd { top: 3px; left: 4px; font-size: 10px; width: 15px; }
+/* Nhóm nhiều súng (súng lục 10 khẩu): ô hẹp hơn; trong lúc chọn ẩn bảng sát thương */
+#gg-hud .gg-picker.many .gg-pk { width: 92px; }
+body.gg-picking #dmgreport { opacity: 0 !important; }
+/* Menu: hàng "Chế độ giải trí" cùng kiểu hàng Bản đồ (người dùng 2026-12-22) */
+.fun-modes { display: flex; gap: 4px; flex: 1; }
+.fun-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
+.fun-modes button:hover { background: #ff8a1f; color: #1a1006; border-color: #ff8a1f; }

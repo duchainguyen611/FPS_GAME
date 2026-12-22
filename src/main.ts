@@ -189,7 +189,7 @@ practiceMap.replaceChildren(...MAPS.map((map) => new Option(map.name, map.id)));
 practiceMap.value = settings.map;
 
 let starting = false;
-async function startLocal(practice?: { map: MapId; targets: number; side: Settings['side'] }, deathmatch = false) {
+async function startLocal(practice?: { map: MapId; targets: number; side: Settings['side'] }, deathmatch = false, gunGame = false) {
   if (starting) return;
   starting = true;
   const map = deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
@@ -210,7 +210,7 @@ async function startLocal(practice?: { map: MapId; targets: number; side: Settin
     } else if (deathmatch) {
       loading.textContent = 'Đang chuẩn bị hình ảnh trận Tử chiến…';
       await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      game.startDeathmatch(map);
+      if (gunGame) game.startGunGame(map); else game.startDeathmatch(map);
       // Giữ màn hình chờ qua khung đầu dựng đội hình và hậu kỳ.
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     } else game.startMatch();
@@ -230,14 +230,24 @@ $('play').addEventListener('click', () => void startLocal());
 const dmSetup = $('dm-setup');
 const dmStart = $('dm-start') as HTMLButtonElement;
 const dmBack = $('dm-back') as HTMLButtonElement;
-$('deathmatch').addEventListener('click', () => {
+let dmGunGame = false;
+const dmTitle = $('dm-title'), dmRules = $('dm-rules');
+const dmRulesText = dmRules.textContent ?? '';
+function openDmSetup(gunGame: boolean) {
   if (starting) return;
+  dmGunGame = gunGame;
+  dmTitle.textContent = gunGame ? 'Vua súng' : 'Tử chiến tự do';
+  dmRules.textContent = gunGame
+    ? '15 người, ai cũng là địch · 8 cấp vũ khí, mỗi cấp 5 mạng · đủ 5 mạng ở cấp Dao trước thì thắng · 10 phút'
+    : dmRulesText;
   menu.classList.add('hidden');
   dmSetup.classList.remove('hidden');
-});
+}
+$('deathmatch').addEventListener('click', () => openDmSetup(false));
+$('gungame').addEventListener('click', () => openDmSetup(true));
 dmStart.addEventListener('click', async () => {
   dmStart.disabled = dmBack.disabled = true;
-  try { await startLocal(undefined, true); } finally { dmStart.disabled = dmBack.disabled = false; }
+  try { await startLocal(undefined, true, dmGunGame); } finally { dmStart.disabled = dmBack.disabled = false; }
 });
 dmBack.addEventListener('click', () => {
   dmSetup.classList.add('hidden');

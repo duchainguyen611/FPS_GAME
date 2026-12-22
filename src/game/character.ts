@@ -133,6 +133,18 @@ export class Character {
   persona = '';
   /** Tử chiến: súng đã mua (giữ qua các lần hồi sinh). Mới vào chỉ có súng lục. */
   dmLoadout: { primary?: GunId; secondary?: GunId } = {};
+  /** Vua súng (VuaSung.md): cấp hiện tại 0..7, số mạng ở cấp này, khẩu đã chọn theo từng cấp, lúc ném lựu gần nhất. */
+  gg = { level: 0, kills: 0 };
+  ggPick: Partial<Record<number, WeaponId>> = {};
+  ggNadeAt = -1e9;
+  /** Vua súng bản 2: số mạng liên tiếp chưa chết, hết tăng tốc chuỗi lúc nào, id người vừa giết mình (trả thù). */
+  ggStreak = 0;
+  ggStreakUntil = -1e9;
+  ggLastKiller = -1;
+  /** Hệ số tốc độ chạy thêm từ luật chế độ (Vua súng: cấp Dao chạy nhanh hơn). */
+  speedMul = 1;
+  /** Hệ số trọng lực từ luật chế độ (Vua súng: sự kiện Trọng lực thấp). */
+  gravityMul = 1;
   mvps = 0;
   roundKills = 0;
   /** Tiền lúc vào vòng (trước khi mua): đội địch chỉ thấy được con số này. */
@@ -174,7 +186,7 @@ export class Character {
     if (this.crouchAmt > 0.5) s *= 0.34;
     // Lội nước: chậm hơn
     if (inWater(this.pos.x, this.pos.y, this.pos.z)) s *= WADE.speedMul;
-    return s * (1 - this.tag);
+    return s * this.speedMul * (1 - this.tag);
   }
 
   isReloading(time: number) { return time < this.reloadEnd; }
@@ -388,7 +400,7 @@ export class Character {
       const sp = this.hSpeed(), mx = this.maxSpeed();
       if (sp > mx) { this.vel.x *= mx / sp; this.vel.z *= mx / sp; }
     }
-    this.vel.y -= GRAVITY * dt;
+    this.vel.y -= GRAVITY * this.gravityMul * dt;
     const wasGround = this.onGround, fall = -this.vel.y;
     this.onGround = moveCharacter(boxes, this.pos, this.vel, dt, RADIUS, this.height(), this.onGround);
     if (!wasGround && this.onGround && fall > 3) this.landImpact = fall;

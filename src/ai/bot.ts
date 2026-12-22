@@ -627,6 +627,7 @@ export class Bot {
       c.move(0, 0, false, dt, w.boxes);
       return;
     }
+    if (w.modeControl?.(c, dt)) return;
     if (this.nextThink < 0) this.nextThink = w.time + Math.random() * THINK_SPREAD.startSpread;
     // Tìm đường trong nhịp này đã tốn quá ngân sách → chờ nhịp sau (bot đầu tiên của nhịp luôn được nghĩ)
     if (w.time >= this.nextThink && w.nav.spentMs <= THINK_SPREAD.pathMsPerTick) {

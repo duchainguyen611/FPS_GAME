@@ -145,8 +145,8 @@ export class Audio3D {
     if (kind !== 'lose') this.note(m, t + (kind === 'mvp' ? 0.98 : 0.38), root * 1.5, 0.9, 0.08, 'sine');
   }
 
-  /** Nhạc lúc mua đồ: nhịp trống trầm + bè đệm hồi hộp, lặp tới khi vào trận. */
-  startBuyMusic() {
+  /** Nhạc lúc mua đồ: nhịp trống trầm + bè đệm hồi hộp, lặp tới khi vào trận. beat nhỏ hơn = dồn dập hơn (Vua súng phút cuối). */
+  startBuyMusic(beat = 0.5) {
     this.stopBuyMusic();
     if (!this.ctx || !this.musicOn || this.ctx.state !== 'running') return;
     const ctx = this.ctx;
@@ -156,7 +156,6 @@ export class Audio3D {
     gain.connect(this.master);
     const bass = [73.4, 73.4, 82.4, 65.4];
     let step = 0;
-    const beat = 0.5;
     const tick = () => {
       if (!this.buyMusic) return;
       // Âm thanh đang bị ngắt (tạm dừng): không xếp nốt, tránh dồn cục khi bật lại
@@ -625,6 +624,25 @@ export class Audio3D {
     const t = this.ctx.currentTime;
     // Rút băng → lắp băng → kéo khóa nòng, giãn theo thời gian nạp; shotgun nạp từng viên
     this.playLayers(this.out(pos, 2, 'reload'), t, reloadLayers(Math.random, opts));
+  }
+
+  /** Còi báo động ngắn (Vua súng: có người lên cấp Dao): tiếng hú lên xuống `cycles` lần. */
+  siren(cycles = 3) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.02, per = 0.5;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(520, t);
+    for (let i = 0; i < cycles; i++) {
+      osc.frequency.linearRampToValueAtTime(980, t + i * per + per / 2);
+      osc.frequency.linearRampToValueAtTime(520, t + (i + 1) * per);
+    }
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
+    g.gain.setValueAtTime(0.12, t + cycles * per - 0.1);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + cycles * per);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + cycles * per + 0.05);
   }
 
   beep(freq: number, dur = 0.12, gain = 0.25) {

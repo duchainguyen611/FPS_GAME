@@ -66,6 +66,7 @@
     <div id="center-msg"></div>
     <div id="killbanner"></div>
     <div id="spectate"></div>
+    <div id="viewers" class="hidden"></div>
 
     <div id="scoreboard" class="hidden"></div>
     <div id="buymenu" class="hidden">
@@ -100,10 +101,14 @@
           <button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button>
         </div>
       </div>
+      <div class="row"><label>Chế độ giải trí</label>
+        <div class="fun-modes">
+          <button id="deathmatch"><span class="mode-icon" aria-hidden="true">☠️</span>Tử chiến tự do</button><button id="gungame"><span class="mode-icon" aria-hidden="true">👑</span>Vua súng</button>
+        </div>
+      </div>
       <button id="play" class="primary">VÀO TRẬN</button>
       <p id="menu-load" class="note"></p>
       <div class="play-modes">
-        <button id="deathmatch" class="deathmatch-action"><span class="mode-icon" aria-hidden="true">☠️</span>Tử chiến tự do</button>
         <button id="open-online" class="online-action"><svg class="mode-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>Chơi online với bạn bè</button>
         <button id="practice" class="practice-action">Phòng tập</button>
       </div>
@@ -115,7 +120,6 @@
         <b>R</b> nạp đạn · <b>1/2/3/4/5</b> đổi vũ khí · <b>Q</b> đổi nhanh · <b>Chuột phải</b> ngắm, đổi chế độ, đâm mạnh hoặc ném gần tùy vũ khí<br />
         <b>B</b> mua đồ · <b>E</b> (giữ) đặt bom, gỡ bom, nhặt súng · <b>G</b> vứt vũ khí · <b>Z</b> ping · <b>M</b> (giữ) bản đồ lớn, click để gọi đồng đội · <b>Tab</b> bảng điểm · <b>F</b> xem súng · <b>F1/F2</b> mua nhanh · <b>F11</b> toàn màn hình · <b>Esc</b> tạm dừng
       </div>
-      <p class="note">Phe Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phe Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đội nào thắng 13 vòng trước sẽ thắng trận; đổi phe sau vòng 12. Hòa 12–12 thì đá hiệp phụ: hai đội đổi phe sau mỗi vòng, đội nào hơn 2 vòng trước sẽ thắng.</p>
       <p class="credit">Made by <b>Nguyen Duc Hai</b></p>
     </div>
   </div>
@@ -151,8 +155,8 @@
 
   <div id="dm-setup" class="overlay hidden">
     <div class="panel dm-panel">
-      <h2>Tử chiến tự do</h2>
-      <p class="dm-rules">16 người, ai cũng là địch · 10 phút · hồi sinh sau 2 giây · bản đồ ngẫu nhiên</p>
+      <h2 id="dm-title">Tử chiến tự do</h2>
+      <p id="dm-rules" class="dm-rules">16 người, ai cũng là địch · 10 phút · hồi sinh sau 2 giây · bản đồ ngẫu nhiên</p>
       <div class="dm-label">Chọn nhân vật</div>
       <div class="seg dm-side" data-key="dmSide">
         <button data-v="defend"><b>Đặc nhiệm</b></button>
