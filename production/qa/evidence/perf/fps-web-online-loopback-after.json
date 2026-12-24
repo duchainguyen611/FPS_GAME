@@ -1,6 +1,0 @@
-{
-  "map": "hue",
-  "quality": "medium",
-  "signaling": "local-test-relay",
-  "error": "Không vào được phòng: hết thời gian chờ (mạng của hai máy có thể chặn kết nối trực tiếp)"
-}
