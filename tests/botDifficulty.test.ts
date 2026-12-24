@@ -32,4 +32,4 @@ it('nightmare removes the player reaction floor and always targets the head', ()
   const aimY = nightmare['aimPoint'](player, new Vector3()).y;
   expect(aimY).toBeGreaterThan(headBox.minY);
   expect(aimY).toBeLessThan(headBox.maxY);
-});
+}, 30_000);

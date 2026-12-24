@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Team } from '../src/game/character';
 import { Character } from '../src/game/character';
-import { assignVariants, PLAYER_POLICE_SLOT, ROSTER, ROSTER_PER_OUTFIT, rosterOf, type RosterOutfit } from '../src/game/roster';
+import { assignVariants, teamLineup, PLAYER_POLICE_SLOT, ROSTER, ROSTER_PER_OUTFIT, rosterOf, type RosterOutfit } from '../src/game/roster';
 
 const OUTFITS: RosterOutfit[] = ['police', 'thief'];
 /** Hai đội, mỗi đội `n` người; id xen kẽ hai đội như thứ tự vào phòng ngẫu nhiên. */
@@ -53,6 +53,15 @@ describe('roster 16 nhân vật', () => {
     const a = chars.map((c) => rosterOf('thief', c.id).id);
     assignVariants([...chars]);
     expect(chars.map((c) => rosterOf('thief', c.id).id)).toEqual(a);
+  });
+
+  it('đội hình ở sảnh (teamLineup) là đội hình trong trận, người chơi đứng đầu danh sách', () => {
+    const chars = teams(5);
+    for (let seed = 0; seed < 50; seed++) {
+      assignVariants(chars, chars[0].id, null, seed);
+      for (const t of ['blue', 'orange'] as Team[]) for (const o of OUTFITS)
+        expect(wornBy(chars, t, o)).toEqual(teamLineup(seed, t, 5).map((v) => rosterOf(o, 1000 * 8 + v).id));
+    }
   });
 
   it('theo hạt giống của trận: ai cũng có thể ra đủ 8 mẫu, đội không trùng, mọi máy thấy giống nhau', () => {

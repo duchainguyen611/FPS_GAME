@@ -16,8 +16,6 @@ import { buildSaPaMeshes } from './saPa/build';
 import { buildStallUmbrellas, buildCartHandles } from './daNangScenery';
 import { buildDnStairs } from './dnStairs';
 
-/** Độ phản chiếu thật của nước kênh Đà Nẵng (min / max theo góc nhìn, cap: độ sáng lớn nhất của ảnh phản chiếu). */
-export const DA_NANG_WATER = { min: 0.06, max: 0.35, cap: 0.6 };
 import { buildMarketLights } from './marketLights';
 import { buildMeshFlags } from './meshFlags';
 import { buildWallFlags, WALL_FLAGS, dropCombatFlags } from './wallFlags';
@@ -294,11 +292,9 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   });
   // Vật cản thêm để cân bằng map (maps/mapProps.ts)
   for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : p.look === 'kiosk' ? buildKiosk(p) : buildCrateStack(p, crate));
-  // Hà Nội: mặt hồ có đảo + cầu đỏ; Sài Gòn: kênh (vật liệu "water" của .glb) thành nước thật
-  // Đà Nẵng: kênh hẹp giữa hai bờ tường cao, phản chiếu thật toàn trời sáng trên đầu → lại gần nước bạc trắng, xa thì
-  // xanh (người dùng 2026-12-13): phản chiếu nhẹ hơn để gần / xa cùng màu nước
-  if (map.id === 'ha_noi' || map.id === 'sai_gon') applyLakeWater(glb);
-  if (map.id === 'da_nang') applyLakeWater(glb, { refl: DA_NANG_WATER });
+  // Hà Nội: mặt hồ có đảo + cầu đỏ; Sài Gòn, Đà Nẵng: kênh (vật liệu "water" của .glb) thành nước thật, cùng màu và cùng
+  // độ phản chiếu (người dùng 2026-12-25: nước Đà Nẵng đẹp như Hà Nội)
+  if (map.id !== 'hue') applyLakeWater(glb);
   // Đà Nẵng: cầu thang chữ L (nhà 2 tầng khu B: thép gấp khúc bậc gỗ; CẦU MÁI: đợt bậc đá bên hông) thay bậc của mô hình
   if (map.id === 'da_nang') {
     const mats = new Map<string, THREE.Material>();

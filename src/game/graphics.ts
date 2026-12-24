@@ -19,12 +19,16 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
  * Chọn bằng ảnh so sánh 4 tổ hợp (production/qa/evidence/gfx/diag_L*.png). Mặt khuất nắng vẫn đủ sáng để thấy địch.
  */
 export const LIGHTING = {
-  sunColor: 0xffe8c8, sunIntensity: 3.0,
+  // 2026-12-24: nắng, sương, chân trời, chỉnh màu cùng ngả vàng → cả 4 map xỉn một màu be. Giữ nắng ấm nhẹ, sương và
+  // chân trời về xám sáng để màu nhà, mái, biển hiệu tách nhau.
+  sunColor: 0xfff0dc, sunIntensity: 3.0,
   /** Vị trí mặt trời (hướng nắng chiều); mặt nước, sương lấy hướng từ đây. */
   sunPosition: [-50, 70, 35] as [number, number, number],
-  skyColor: 0xc8d6ec, groundColor: 0x6b5a44, skyIntensity: 0.34,
+  skyColor: 0xc8d8f0, groundColor: 0x6a6055, skyIntensity: 0.48,
   environmentIntensity: 0.24,
   exposure: 0.76,
+  /** Sương xa; dải trời giữa và sát chân trời; quầng mặt trời trên trời. */
+  fogColor: 0xdcd8ce, horizonMid: 0xe6ddcd, horizonLow: 0xeed2ae, sunGlow: 0xffe2b8,
 };
 
 // ───────────────────────── Bóng đổ nhiều tầng ─────────────────────────
@@ -139,11 +143,11 @@ export class SunShadows {
 
 // ───────────────────────── Bù sáng vùng có mái che ─────────────────────────
 
-/** Một vùng bù sáng: hộp thế giới (min, max), màu, độ mạnh, độ mềm mép (m). */
-export interface LocalFill { min: [number, number, number]; max: [number, number, number]; color: number; strength: number; soft: number }
+/** Một vùng bù sáng: hộp thế giới (min, max), màu, độ mạnh, độ mềm mép (m); `ceil`: thêm sáng cho mặt úp (trần gỗ sẫm được đèn lồng hắt lên). */
+export interface LocalFill { min: [number, number, number]; max: [number, number, number]; color: number; strength: number; soft: number; ceil?: number }
 
 const fillU = {
-  lfOn: { value: 0 }, lfSoft: { value: 1 },
+  lfOn: { value: 0 }, lfSoft: { value: 1 }, lfCeil: { value: 0 },
   lfMin: { value: new THREE.Vector3() }, lfMax: { value: new THREE.Vector3() }, lfCol: { value: new THREE.Color() },
 };
 
@@ -160,6 +164,7 @@ export function setLocalFill(f: LocalFill | null) {
   fillU.lfMin.value.set(...f.min); fillU.lfMax.value.set(...f.max);
   fillU.lfCol.value.set(f.color).multiplyScalar(f.strength);
   fillU.lfSoft.value = f.soft;
+  fillU.lfCeil.value = f.ceil ?? 0;
 }
 
 function patchLocalFill(sh: THREE.WebGLProgramParametersWithUniforms) {
@@ -168,7 +173,7 @@ function patchLocalFill(sh: THREE.WebGLProgramParametersWithUniforms) {
   Object.assign(sh.uniforms, fillU);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-uniform float lfOn, lfSoft;
+uniform float lfOn, lfSoft, lfCeil;
 uniform vec3 lfMin, lfMax, lfCol;`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (lfOn > 0.5) {
@@ -179,7 +184,7 @@ uniform vec3 lfMin, lfMax, lfCol;`)
     if (lfK > 0.0) {
       // Đèn ở trên: mặt ngửa lên sáng hơn mặt đứng, mặt úp xuống tối nhất
       float lfUp = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-      reflectedLight.indirectDiffuse += lfCol * lfK * (0.7 + 0.3 * lfUp) * BRDF_Lambert(material.diffuseColor);
+      reflectedLight.indirectDiffuse += lfCol * lfK * (0.7 + 0.3 * lfUp + lfCeil * max(-lfUp, 0.0)) * BRDF_Lambert(material.diffuseColor);
     }
   }`);
 }
@@ -204,9 +209,9 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     vignette: { value: 0.32 },
-    saturation: { value: 1.12 },
+    saturation: { value: 1.16 },
     contrast: { value: 1.06 },
-    tint: { value: new THREE.Color(1.03, 1.0, 0.96) },
+    tint: { value: new THREE.Color(1.01, 1.0, 0.985) },
     shadowTint: { value: new THREE.Color(0.94, 0.98, 1.06) },
     grain: { value: 0.018 },
     time: { value: 0 },
@@ -810,7 +815,7 @@ export const ATMOSPHERE = {
   /** Độ loãng theo độ cao (1/m): lên 17 m sương còn một nửa. */
   heightFalloff: 0.04,
   /** Màu sương phía mặt trời (cộng vào màu sương thường) và độ tập trung của quầng. */
-  sunColor: [1.0, 0.86, 0.62],
+  sunColor: [1.0, 0.9, 0.74],
   sunPower: 6,
   sunAmount: 0.55,
 };
@@ -885,9 +890,9 @@ export function skyMaterial(sunDir: THREE.Vector3) {
       sunDir: { value: sunDir.clone().normalize() },
       time: { value: 0 },
       top: { value: new THREE.Color(0x6f9ccc) },
-      mid: { value: new THREE.Color(0xf3d6a6) },
-      low: { value: new THREE.Color(0xf6c58e) },
-      sunCol: { value: new THREE.Color(0xffd9a0) },
+      mid: { value: new THREE.Color(LIGHTING.horizonMid) },
+      low: { value: new THREE.Color(LIGHTING.horizonLow) },
+      sunCol: { value: new THREE.Color(LIGHTING.sunGlow) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;

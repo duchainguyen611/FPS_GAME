@@ -306,6 +306,8 @@ export class Game implements BotWorld {
   playerVariant: number | null = null;
   /** Hạt giống chia mẫu nhân vật của trận; máy chủ phòng gửi cho máy khách để mọi máy thấy giống nhau. */
   lookSeed: number | null = null;
+  /** Hạt giống sảnh Đấu thường đã bốc cho trận sắp vào (đội đứng ở sảnh = đội trong trận), dùng một lần; null = bốc mới. */
+  nextLookSeed: number | null = null;
   /** Chế độ Vua súng (VuaSung.md) — một biến thể của Tử chiến tự do. */
   gunGame = false;
   private gunGameNext = false;
@@ -460,8 +462,8 @@ export class Game implements BotWorld {
     this.scene.add(this.camera);
 
     // Ánh nắng chiều vàng ấm
-    this.scene.background = new THREE.Color(0xf3d6a6);
-    this.scene.fog = new THREE.Fog(0xf0d3a8, FOG_NEAR, FOG_FAR);
+    this.scene.background = new THREE.Color(LIGHTING.horizonMid);
+    this.scene.fog = new THREE.Fog(LIGHTING.fogColor, FOG_NEAR, FOG_FAR);
     this.hemi = new THREE.HemisphereLight(LIGHTING.skyColor, LIGHTING.groundColor, LIGHTING.skyIntensity);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(LIGHTING.sunColor, LIGHTING.sunIntensity);
@@ -890,6 +892,8 @@ export class Game implements BotWorld {
     for (const l of this.lobby) l.m.root.removeFromParent();
     this.lobby = [];
     if (!keep) { for (const m of this.lobbyPool.values()) this.removeCharacterModel(m); this.lobbyPool.clear(); }
+    // Vào trận trên đúng bản đồ đang hiện ở sảnh thì useMap không gọi menuCamera → tự trả đèn trời về mức trong trận
+    if (!keep) this.hemi.intensity = LIGHTING.skyIntensity;
   }
 
   /** Mô hình nhân vật sảnh đã dựng, theo phe | bộ đồ | thứ tự trùng (dùng lại khi đổi phe, cấp Vua súng, tab). */
@@ -1330,7 +1334,8 @@ export class Game implements BotWorld {
     // Online Đấu đội / Vua súng: nhân vật ngẫu nhiên cả 16 mẫu nên phe của hai đội cũng bốc, không theo lựa chọn Tử chiến của chủ phòng
     if (online && deathmatch && (this.teamDmNext || this.gunGameNext)) side = 'random';
     if (side === 'random') side = Math.random() < 0.5 ? 'attack' : 'defend';
-    this.lookSeed = practice ? null : Math.floor(Math.random() * 0x7fffffff);
+    this.lookSeed = practice ? null : this.nextLookSeed ?? Math.floor(Math.random() * 0x7fffffff);
+    this.nextLookSeed = null;
     this.match = new Match(side, practice, deathmatch, deathmatch && this.teamDmNext);
     this.gunGame = deathmatch && !this.teamDmNext && this.gunGameNext;
     this.gunGameNext = this.teamDmNext = false;

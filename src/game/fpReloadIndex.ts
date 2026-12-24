@@ -6,3 +6,5 @@ export {};
 import './fpReloadHeavy';
 import './fpReloadPistolSmg';
 import './fpReloadRifle';
+// Sau cùng: đè kịch bản cũ của P90 và R8
+import './fpReloadHeld';

@@ -34,7 +34,7 @@ Thanh đầu cao 72 px, giống nhau ở mọi màn. Mục đang mở có gạch
 ![Đấu thường](sanh-game/dau-thuong.jpg)
 
 - Nền là cảnh thật của bản đồ đang chọn, đổi bản đồ thì đổi nền.
-- Đội 5 người đứng giữa. Phòng thủ: 5 đặc nhiệm. Tấn công: 5 khủng bố. Ngẫu nhiên: lẫn hai phe.
+- Đội 5 người đứng giữa. Phòng thủ: 5 đặc nhiệm. Tấn công: 5 khủng bố. Ngẫu nhiên: lẫn hai phe. Cả 5 người (bạn và đồng đội) bốc ngẫu nhiên trong 8 mẫu của phe, không trùng nhau, bốc lại mỗi lần mở màn; vào trận đúng đội hình đang đứng.
 - Góc trái dưới: "Đặt bom, 5 đấu 5", tên bản đồ chữ lớn, một dòng mô tả.
 - Hàng dưới: Bản đồ, Phe, Độ khó bot, nút **Vào trận**.
 

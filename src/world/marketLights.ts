@@ -10,7 +10,7 @@ import type { LocalFill } from '../game/graphics';
  * Chỉ ở Cao / Cực cao: vùng bù sáng gắn cùng bóng nhiều tầng; hình đèn gắn userData.hq (game bật / tắt theo mức
  * đồ họa). Thấp / Trung bình giữ như cũ.
  * Mái chợ (Sài Gòn bản thi đấu v5): mặt dưới y = 5,8, phủ x 32…64, z 4…40; sàn chợ y = 0.
- * Huế: Chợ Mái khu B cũng tối dưới mái → cùng cách bù sáng.
+ * Huế (Chợ Mái khu B) và Đà Nẵng (nhà lồng khu B) cũng tối dưới mái → cùng cách bù sáng, đã có đèn lồng nên không thêm đèn.
  */
 export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots: [number, number][]; color: number; fill: LocalFill }> = {
   sai_gon: {
@@ -21,10 +21,15 @@ export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots
     /** Hộp bù sáng: dưới mái (mép mờ dần 2,5 m ra ngoài). */
     fill: { min: [32, 0, 4], max: [64, 5.8, 40], color: 0xfff0d6, strength: 1.1, soft: 2.5 },
   },
-  // Huế v4: Chợ Mái khu B — mái x −60…−36, z 9,2…37,2, cao 7 m; đã có đèn lồng nên không thêm hình đèn
+  // Huế v4: Chợ Mái khu B — mái x −62…−34, z 8…39, mặt dưới cao ~7 m. Gỗ cột / trần sẫm nên cần sáng hơn Sài Gòn.
   hue: {
     roofY: 7, lampY: 7, spots: [], color: 0xffe2b8,
-    fill: { min: [-60, 0, 9.2], max: [-36, 7, 37.2], color: 0xffe2b8, strength: 1.0, soft: 2.5 },
+    fill: { min: [-62, 0, 8], max: [-34, 7.5, 39], color: 0xfff0dc, strength: 2.3, soft: 2.5, ceil: 0.7 },
+  },
+  // Đà Nẵng: nhà lồng chợ khu B — sàn y 4, trần y ~11, lòng nhà x −68…−34, z −45…−13
+  da_nang: {
+    roofY: 11, lampY: 11, spots: [], color: 0xffecd2,
+    fill: { min: [-68, 4, -45], max: [-34, 11, -13], color: 0xf4efe6, strength: 0.85, soft: 2.5 },
   },
 };
 

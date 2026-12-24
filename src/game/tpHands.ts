@@ -134,8 +134,10 @@ const BONE_FROM_MESH: Record<Side, THREE.Matrix4> = {
  * Đo báng súng từ hình khối (gốc súng ≈ ngay trên báng / vòng cò, mũi súng +Z, lên +Y): lấy các đỉnh dưới gốc, sau
  * hộp tiếp đạn → mép trên / dưới và tâm trước–sau của báng, bề ngang. Không có báng (dao, lựu) → null.
  */
-function measureGrip(gun: THREE.Object3D, hold: string): TpGrip | null {
-  gun.updateMatrixWorld(true);
+export function measureGrip(gun: THREE.Object3D, hold: string): TpGrip | null {
+  // Cập nhật cả xương cha: getWorldPosition bên dưới tự cập nhật cha, nên cha còn cũ thì `inv` lệch với điểm đo → chỗ cầm sai
+  // bị nhớ mãi cho khẩu đó (người dùng 2026-12-24: tay trái giơ ra ngoài, không đỡ M4A1-S)
+  gun.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(gun.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
   const pts: THREE.Vector3[] = [];
   gun.traverse((o) => {

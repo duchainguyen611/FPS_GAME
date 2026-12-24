@@ -1,10 +1,21 @@
 import type * as THREE from 'three';
+import type { HandPose } from './fpHand';
 
 /**
  * Giao diện chung cho hoạt ảnh nạp đạn thủ tục theo loại súng (kiểu CS2), đè lên clip Reload gốc trong GLB.
  * Mỗi module (súng trường / súng lục + tiểu liên / shotgun + bắn tỉa + súng máy) đăng ký một ReloadStyle cho các khẩu của nó.
  * FpHands (fpHandRig.ts) gọi sample() mỗi khung khi đang nạp và trộn kết quả vào IK hai tay + tư thế ngón.
  */
+/** Bộ phận / vật do style tự đặt mỗi khung (băng, ổ quay, kẹp đạn): node con của súng tên `name`. */
+export interface ReloadPart {
+  name: string;
+  /** Vị trí theo kịch bản, hệ súng. */
+  m: THREE.Matrix4;
+  /** Vị trí trong hệ xương bàn tay trái khi đang cầm; k = 1 bám hẳn vào tay thật (sau IK), 0 theo `m`. */
+  inHand?: THREE.Matrix4; k: number;
+  visible: boolean;
+}
+
 export interface ReloadSample {
   /** Dời / xoay thêm cả súng (hệ camera, m / rad): nghiêng súng khi rút băng, giật khi kéo khoá. */
   gunOffset?: THREE.Vector3; gunRot?: THREE.Euler;
@@ -16,11 +27,15 @@ export interface ReloadSample {
   rightHand?: 'grip' | 'pinch' | 'open' | 'press';
   /** Vị trí / ẩn băng đạn (hệ súng) nếu style tự điều khiển băng; null = để clip gốc. */
   magPos?: THREE.Vector3 | null; magVisible?: boolean;
+  /** Tư thế ngón tay trái riêng (đè leftHand; leftPoseW: trọng số, mặc định theo leftTarget.w), hướng cẳng tay trái (khuỷu → cổ tay, hệ súng), các vật style tự đặt. */
+  leftPose?: HandPose; leftPoseW?: number; leftFore?: THREE.Vector3; parts?: ReloadPart[];
 }
 
 export interface ReloadStyle {
   /** Các khẩu (id vũ khí, không có _vN) dùng style này. */
   weapons: string[];
+  /** true = luôn dùng thay clip Reload gốc (fpReloadHeld.ts); không có = chỉ khi bật __vmNewDR. */
+  held?: boolean;
   /** t: giây kể từ lúc bắt đầu nạp; dur: tổng thời gian nạp của luật chơi (không được đổi). */
   sample(weapon: string, t: number, dur: number, gun: THREE.Object3D): ReloadSample;
 }

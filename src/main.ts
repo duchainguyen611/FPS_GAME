@@ -10,7 +10,7 @@ import type { Side, Team } from './game/character';
 import { colorIconUrl, weaponIconUrl } from './game/weaponIcons';
 import { portraitUrl } from './game/portraits';
 import { LEVELS } from './game/gunGame';
-import { ROSTER_PER_OUTFIT } from './game/roster';
+import { ROSTER_PER_OUTFIT, teamLineup } from './game/roster';
 import { LOBBY_FUN_VIEWS, LOBBY_ONLINE_VIEW, LOBBY_VIEWS, type LobbyLayout, type LobbyView } from './game/lobbyViews';
 import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, MAP_BLURB, ONLINE_RULE, PRACTICE_DISTANCE } from './ui/hubData';
 import { DIFFICULTIES, hostRoom, joinRoom, maxHumans, teamSize, type BotCounts, type ClientSession, type HostSession } from './net/session';
@@ -134,6 +134,10 @@ const funSide = { random: localStorage.getItem(FUN_RANDOM_KEY) === '1', roll: { 
 const rollsAll = () => !!funSel.mode.tiers || funSel.mode.id === 'teamdeathmatch';
 function rollFunSide() { funSide.roll = { side: Math.random() < 0.5 ? 'attack' : 'defend', variant: Math.floor(Math.random() * ROSTER_PER_OUTFIT) }; }
 rollFunSide();
+/** Đấu thường: hạt giống đội hình 5 người (cả người chơi lẫn đồng đội), bốc lại mỗi lần mở màn; vào trận đúng 5 mẫu đang đứng ở sảnh. */
+let normalSeed = 0;
+function rollNormalTeam() { normalSeed = Math.floor(Math.random() * 0x7fffffff); }
+rollNormalTeam();
 /** Bản đồ làm nền cho màn đang mở: Đấu giải trí theo chế độ (lobbyViews.ts), Phòng tập theo bản đồ tập, còn lại theo Đấu thường. */
 function sceneMap(): MapId {
   if (screen === 'fun') return LOBBY_FUN_VIEWS[funSel.mode.id]?.map ?? settings.map;
@@ -155,7 +159,8 @@ function updateCrew() {
   let view: LobbyView | null = null;
   if (screen === 'normal') {
     const sides: Side[] = settings.side === 'random' ? mixed(5) : Array(5).fill(settings.side);
-    spec = sides.map((side, i) => ({ side, weapon: CREW_WEAPONS[side][i], variant: i }));
+    const looks = teamLineup(normalSeed, 'blue', sides.length);   // chơi đơn: người chơi luôn ở đội blue
+    spec = sides.map((side, i) => ({ side, weapon: CREW_WEAPONS[side][i], variant: looks[i] }));
   } else if (screen === 'fun') {
     const rnd = funSide.random || rollsAll();
     const side: Side = rnd ? funSide.roll.side : settings.dmSide === 'attack' ? 'attack' : 'defend';
@@ -247,6 +252,7 @@ function showScreen(s: Screen) {
   if (!settingsEl.classList.contains('hidden') && !settingsFrom) closeSettings();
   if (s === 'online') { status(''); renderLobby(); }
   if (s === 'practice') markPracticeMap(practicePick.map);
+  if (s === 'normal') rollNormalTeam();
   if (s === 'fun') { rollFunSide(); fillImages(); void shootCards(); }
   updateCrew();
 }
@@ -420,7 +426,8 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
       settings.dmSide = keepSide;
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     } else {
-      game.playerVariant = Math.floor(Math.random() * ROSTER_PER_OUTFIT);   // Đấu thường: 1 trong 8 mẫu của phe
+      game.playerVariant = null;   // Đấu thường: cả đội theo hạt giống đã bốc ở sảnh
+      game.nextLookSeed = normalSeed;
       game.startMatch();
     }
     menu.classList.add('hidden');

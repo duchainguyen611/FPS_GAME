@@ -43,7 +43,7 @@ export type LobbyLayout = 'line' | 'hero' | 'duel' | 'group' | 'solo' | 'right';
 export const LOBBY_FRAMING = {
   fov: 38,
   /** Đèn trời sáng hơn trong sảnh (nhân vật không bị tối như bóng đen). */
-  skyBoost: 2.4,
+  skyBoost: 1.7,
   line: { dist: 5.2, camH: 1.0, lookH: 1.25, spacing: 0.96, shift: -0.45 },   // Đấu thường: 5 người xếp vòng cung
   duel: { dist: 4.3, camH: 1.05, lookH: 1.2, spacing: 0, shift: 0 },        // Vua súng: nhân vật chính + một khủng bố đứng bên chĩa súng sang
   hero: { dist: 3.0, camH: 1.05, lookH: 1.3, spacing: 0.95, shift: 0 },        // Đấu giải trí: 1 người trước, đám đông sau
@@ -51,7 +51,7 @@ export const LOBBY_FRAMING = {
   solo: { dist: 6.2, camH: 1.25, lookH: 1.75, spacing: 0, shift: -0.3 },      // Phòng tập: trường bắn (người bắn trước, bia ở xa)
   right: { dist: 4.6, camH: 1.4, lookH: 1.35, spacing: 0, shift: -1.95 },      // Cài đặt: 1 người trong khung xem trước bên phải
   /** Khung xem trước ở Cài đặt: camera riêng trước mặt nhân vật (dist m, độ cao mắt/điểm nhìn), sáng hơn cảnh sảnh. */
-  preview: { fov: 35, dist: 5, camH: 1.4, lookH: 1.45, skyBoost: 3.4, exposure: 1.15 },
+  preview: { fov: 35, dist: 5, camH: 1.4, lookH: 1.45, skyBoost: 2.4, exposure: 1.15 },
 } satisfies Record<LobbyLayout, unknown> & { fov: number; skyBoost: number; preview: unknown };
 
 /**

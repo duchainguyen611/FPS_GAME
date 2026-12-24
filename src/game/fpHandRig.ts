@@ -1208,13 +1208,42 @@ export class FpHands {
    * Style nạp đạn thủ tục (fpReloadApi.ts): lấy mẫu khung này; dời / xoay gốc viewmodel (hệ cha, ~hệ camera), đặt / ẩn băng.
    * Hết nạp hoặc khẩu không có style → trả gốc viewmodel và băng về như cũ (một lần).
    */
+  private partBase = new Map<string, { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; vis: boolean }>();
+  /** Đặt các vật của style (ReloadSample.parts) sau khi tay trái đã giải IK: vật đang cầm bám đúng bàn tay thật. Hết nạp thì trả chỗ cũ. */
+  private placeParts(bone: THREE.Object3D | null) {
+    const parts = this.rs?.parts;
+    if (!parts) {
+      for (const b of this.partBase.values()) { b.o.position.copy(b.p); b.o.quaternion.copy(b.q); b.o.visible = b.vis; }
+      this.partBase.clear();
+      return;
+    }
+    bone?.updateWorldMatrix(true, false);
+    for (const part of parts) {
+      let b = this.partBase.get(part.name);
+      if (!b) {
+        const o = part.name === 'Magazine' ? this.mag : this.gun.getObjectByName(part.name);
+        if (!o) continue;
+        const mag = o === this.mag;
+        b = { o, p: (mag && this.magBase ? this.magBase : o.position).clone(), q: (mag ? this.magQuat : o.quaternion).clone(), vis: mag || o.visible };
+        this.partBase.set(part.name, b);
+      }
+      _m.multiplyMatrices(this.gun.matrixWorld, part.m).premultiply(_pm.copy(b.o.parent!.matrixWorld).invert()).decompose(b.o.position, b.o.quaternion, _ts);
+      if (part.inHand && part.k > 0.001 && bone) {
+        _m.multiplyMatrices(bone.matrixWorld, part.inHand).premultiply(_pm.copy(b.o.parent!.matrixWorld).invert()).decompose(_tp2, _lq, _ts);
+        b.o.position.lerp(_tp2, part.k); b.o.quaternion.slerp(_lq, part.k);
+      }
+      b.o.visible = part.visible;
+      b.o.updateMatrixWorld(true);
+    }
+  }
+
   private applyStyle(s: HandState) {
     const style = s.reload ? reloadStyleOf(this.weapon) : undefined;
     this.openMix = -1; this.overW = 0;   // handleRack đặt lại nếu đang kéo tay khoá
     this.rs = style && s.reload ? style.sample(this.weapon, s.reload.t, s.reload.dur, this.gun) : s.draw && !s.reload ? this.rackSample(s.draw) : null;
     this.racking = !s.reload && !!this.rs;
     this.magSwap = -1; this.thumbLift = 0;
-    if (s.reload && this.rs) this.swapMag(this.rs, s.reload.t / Math.max(1e-3, s.reload.dur));
+    if (s.reload && this.rs && !this.rs.parts) this.swapMag(this.rs, s.reload.t / Math.max(1e-3, s.reload.dur));
     else if (s.draw && !s.reload) this.drawMagIn(s.draw);
     // Bộ tư thế tay trái: chạy sau nhịp đổi băng (neo 'mag' đọc vị trí băng của nhịp); đích tay trái của style / kéo khoá
     // nhường dần theo trọng số bộ tư thế (style vẫn lo súng, băng, tay phải)
@@ -1739,7 +1768,8 @@ export class FpHands {
       _pole.copy(a.pole).applyQuaternion(_q3);
       // Tay thẳng: cẳng tay vặn theo trọn bàn tay (cổ tay không xoắn lệch với cổ găng)
       let twist = FP_SHOULDER.twist + (1 - FP_SHOULDER.twist) * ks;
-      if (a.elbow && w > 0.001) {
+      const sFore = !!(st && st.w > 0.001 && a.side === 'L' && this.rs?.leftFore);
+      if ((a.elbow || sFore) && w > 0.001) {
         // Tay trái súng trường (như cầm AK thật): khuỷu = cổ tay lùi theo trục bàn tay đúng chiều dài cẳng tay (cổ tay
         // thẳng, cẳng tay chúc dốc); vai ảo cách khuỷu đúng chiều dài cánh tay trên, về phía vai thật → khuỷu gập dưới súng.
         // Tay phải súng dài: cẳng tay dốc hơn trục bàn tay GRIP_BENT.dev (cổ tay lệch nhẹ như tay thật trên báng AK —
@@ -1747,7 +1777,11 @@ export class FpHands {
         // Tay trái có `fore`: cẳng tay theo hướng riêng trong hệ súng (cổ tay gập như tay thật đỡ ốp AK).
         _fw.copy(_hw);
         if (a.side === 'R') _fw.applyAxisAngle(_ax.copy(GUN_L).applyQuaternion(a.anchor.getWorldQuaternion(_q5)), -GRIP_BENT.dev);
-        else if (a.fore) {
+        else if (st && st.w > 0.001 && this.rs?.leftFore) {
+          // Style khai hướng cẳng tay riêng: trộn từ hướng lúc cầm
+          if (a.fore) { const [dr, bk] = a.fore; _fw.set(-Math.cos(dr) * Math.cos(bk), Math.sin(dr) * Math.cos(bk), Math.sin(bk)).applyQuaternion(a.anchor.getWorldQuaternion(_q5)); }
+          _fw.lerp(_hl.copy(this.rs.leftFore).applyQuaternion(this.gun.getWorldQuaternion(_q5)), st.w).normalize();
+        } else if (a.fore) {
           const [dr, bk] = a.fore;
           _fw.set(-Math.cos(dr) * Math.cos(bk), Math.sin(dr) * Math.cos(bk), Math.sin(bk)).applyQuaternion(a.anchor.getWorldQuaternion(_q5));
         }
@@ -1755,8 +1789,9 @@ export class FpHands {
         _sw.copy(a.real).applyMatrix4(parent.matrixWorld).sub(_ew).normalize().multiplyScalar(a.lower.position.length()).add(_ew);
         _dw.subVectors(_tp, _sw).normalize();
         _a.subVectors(_ew, _sw); _a.addScaledVector(_dw, -_a.dot(_dw));
-        if (_a.lengthSq() > 1e-10) _pole.lerp(_a.normalize(), w).normalize();
-        a.upper.position.lerp(parent.worldToLocal(_sw), w);
+        const we = a.elbow ? w : w * st!.w;   // súng lục: chỉ theo hướng cẳng tay của style, chỗ cầm giữ như cũ
+        if (_a.lengthSq() > 1e-10) _pole.lerp(_a.normalize(), we).normalize();
+        a.upper.position.lerp(parent.worldToLocal(_sw), we);
         a.upper.updateMatrixWorld(true);
         twist += (1 - twist) * w;
       }
@@ -1802,12 +1837,18 @@ export class FpHands {
         for (const i of MAG_THUMB.idx) pose.t[i] += (MAG_THUMB.t[i] - pose.t[i]) * this.thumbLift;
       }
       const hs = this.rs ? (a.side === 'L' ? this.rs.leftHand : this.rs.rightHand) : undefined;
-      if (st && st.w > 0.001 && (!hs || hs === 'grip') && a.frame) {
+      if (st && st.w > 0.001 && (!hs || hs === 'grip') && a.frame && !(a.side === 'L' && this.rs!.leftPose)) {
         // Style đưa tay về chỗ cầm: chỉ dùng tư thế nắm đã giải chạm khi cổ tay đã tới đúng khung cầm; còn cách xa thì ngón
         // thả lỏng (tư thế nắm đặt lệch chỗ sẽ gập xuyên thân súng)
         _m.multiplyMatrices(a.anchor.matrixWorld, a.frame).decompose(_tp2, _tq, _ts);
         const gw = 1 - smooth(GRIP_SNAP[0], GRIP_SNAP[1], _tp.distanceTo(_tp2));
         if (gw < 0.999) pose = mixPose(POSES.relaxed, pose, gw, this.pose === pose ? _free : this.pose);
+      }
+      const lpo = a.side === 'L' && (st || this.rs?.leftPoseW) ? this.rs!.leftPose : undefined;
+      if (lpo) {
+        // Trộn thẳng từ tư thế nắm: ngón mở / khép cùng nhịp tay rời / về chỗ cầm
+        mixPose(pose, lpo, this.rs!.leftPoseW ?? st!.w, this.pose);
+        pose = this.pose;
       }
       if (hs && hs !== 'grip' && (hs === 'press' || (a.side === 'L' ? this.rs!.leftTarget : this.rs!.rightTarget) !== null)) {
         // Trọng số tư thế ngón = trọng số mục tiêu tay. Mục tiêu null (style đã trả tay về chỗ cầm) → tư thế nắm đã giải chạm,
@@ -1860,7 +1901,8 @@ export class FpHands {
       // Theo clip gốc, tay ở / gần chỗ cầm: đẩy đủ (chỗ cầm nghỉ không chạm nên không đẩy gì; chỉ đẩy khi clip kéo súng / tay lệch)
       // Khẩu khai hold: tay đang ở / về chỗ cầm trong lúc clip còn nghiêng súng (đầu / cuối nạp) vẫn đẩy khỏi thân
       const hold = rt ? rAway : s.clip && a.frame ? this.fit.hold ?? 0 : 0;
-      if (cb <= 0.05) this.pushSmooth(a, _tp, _fq, _pole, twist, (a.frame || this.weapon !== 'dao') && (w < 0.999 || sw > 0.001 || lpa > 0.001 || hold > 0) && this.hull ? Math.max(1 - w, smooth(0, PUSH.full, sw) * rg, lpa, hold) : 0);
+      // Style có `parts`: đường tay đã vẽ sẵn ngoài thân súng, không đẩy (đẩy làm vật rời tay)
+      if (cb <= 0.05) this.pushSmooth(a, _tp, _fq, _pole, twist, !(a.side === 'L' && this.rs?.parts) && (a.frame || this.weapon !== 'dao') && (w < 0.999 || sw > 0.001 || lpa > 0.001 || hold > 0) && this.hull ? Math.max(1 - w, smooth(0, PUSH.full, sw) * rg, lpa, hold) : 0);
       // Băng theo tay trái sau khi tay đã đặt xong (kể cả cú đẩy ra khỏi thân)
       // Trộn về clip từ cb > 0,001 (không phải 0,05): cắt ở 0,05 thì bỏ 5 % độ lệch clip–IK trong 1 khung — tay trái nhảy
       // 2–14 cm lúc đầu / cuối nạp (phe thủ, 2026-12-24)
@@ -1875,7 +1917,7 @@ export class FpHands {
         // Bàn tay 5 ngón to hơn tay găng cũ: clip để lòng bàn tay / ngón lún thân súng → tịnh tiến cả cánh tay ra (góc khớp giữ)
         if ((a.frame || this.weapon !== 'dao') && this.hull) { a.bone.getWorldPosition(_tp); this.pushSmooth(a, _tp, _fq, _pole, twist, 1, true); }
       }
-      if (a.side === 'L') this.holdMag(a, hs === 'mag');
+      if (a.side === 'L') { this.holdMag(a, hs === 'mag'); this.placeParts(a.bone); }
       (a.lastPos ??= new THREE.Vector3()).copy(a.upper.position);   // mixer không ghi vị trí vai thì khung sau dùng vai gốc
     }
   }

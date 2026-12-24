@@ -18,6 +18,16 @@ describe('phản chiếu mặt nước', () => {
     expect(LAKE.reflect.cap).toBeLessThanOrEqual(1);
   });
 
+  it('mirrors at the largest water level when one mesh holds two heights (Da Nang canal + courtyard basin)', () => {
+    const quad = (w: number, y: number, x: number) => [[-w, -w], [w, -w], [w, w], [-w, -w], [w, w], [-w, w]].flatMap(([a, b]) => [x + a, y, b]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...quad(20, 1.8, 0), ...quad(2, 4.8, 40)], 3));
+    const material = new THREE.ShaderMaterial({ name: 'lake_water', uniforms: { uReflOn: { value: 0 }, uPlane: { value: 0 } } });
+    const reflection = new WaterReflection();
+    reflection.attach(new THREE.Scene().add(new THREE.Mesh(geo, material)));
+    expect(material.uniforms.uPlane.value).toBeCloseTo(1.8);
+  });
+
   it('reuses fast frames but redraws immediately after resizing or attaching a map', () => {
     const material = new THREE.ShaderMaterial({
       name: 'lake_water',

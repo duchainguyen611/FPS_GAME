@@ -13,8 +13,8 @@ import { LIGHTING } from '../game/graphics';
  * - Thấp / Trung bình: phản chiếu giả (màu trời / phố theo hướng tia phản xạ), như trước.
  */
 export const LAKE = {
-  /** Màu nước sâu (nhìn thẳng xuống) — xanh lam hơi ngả ngọc; màu chân trời / đỉnh trời / phố của phản chiếu giả. */
-  deep: 0x1a6a96, horizon: 0xe6d2ac, zenith: 0x7fa6cc, street: 0x6a5e4e, sun: 0xffe2b0,
+  /** Màu nước sâu (nhìn thẳng xuống), chung Hà Nội / Sài Gòn / Đà Nẵng — xanh ngọc trầm (2026-12-25, trước là xanh lam gắt như bể bơi); màu chân trời / đỉnh trời / phố của phản chiếu giả. */
+  deep: 0x2c5f66, horizon: 0xe6d2ac, zenith: 0x7fa6cc, street: 0x6a5e4e, sun: 0xffe2b0,
   /** Độ mạnh gợn sóng (độ dốc mặt nước) và tốc độ. */
   wave: 1, speed: 1,
   reflect: {
@@ -47,7 +47,7 @@ varying vec3 vW;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const FS = `
-uniform float uTime, uWave, uReflOn, uReflMin, uReflMax, uReflCap, uDistort, uOpacity;
+uniform float uTime, uWave, uReflOn, uReflMin, uReflMax, uReflCap, uDistort, uOpacity, uPlane;
 uniform vec3 uSun, uDeep, uHorizon, uZenith, uSunCol, uStreet;
 uniform sampler2D uRefl;
 uniform mat4 uTexMat;
@@ -84,7 +84,8 @@ void main() {
   // Phản chiếu giả: sát chân trời là phố quanh hồ (tối, ấm), cao hơn là trời
   vec3 sky = mix(uHorizon, uZenith, clamp((rd.y - 0.2) * 1.5, 0.0, 1.0));
   vec3 col = mix(deep, mix(uStreet, sky, smoothstep(0.08, 0.3, rd.y)), clamp(fres, 0.0, 0.85));
-  if (uReflOn > 0.0) {
+  // Chỉ mặt nước ở đúng độ cao mặt gương (bể nước nhỏ trên sân Đà Nẵng cao hơn kênh 3 m: giữ phản chiếu giả)
+  if (uReflOn > 0.0 && abs(vW.y - uPlane) < 0.3) {
     // Phản chiếu thật: ảnh cảnh qua gương mặt nước, méo theo gợn sóng. Ảnh HDR: trời sáng gấp mấy lần mức 1 → kìm độ
     // sáng về ngang trời của phản chiếu giả, không thì lại gần nước bạc trắng (người dùng 2026-12-13: nhìn xa xanh, lại
     // gần đổi màu). Chuyển dần theo khoảng cách (uReflOn 0…1), không bật / tắt đột ngột.
@@ -111,7 +112,7 @@ export function lakeWaterMaterial(deep: number = LAKE.deep, refl?: LakeWaterOpts
       uDeep: { value: new THREE.Color(deep) }, uHorizon: { value: new THREE.Color(LAKE.horizon) },
       uZenith: { value: new THREE.Color(LAKE.zenith) }, uSunCol: { value: new THREE.Color(LAKE.sun) },
       uStreet: { value: new THREE.Color(LAKE.street) },
-      uReflOn: { value: 0 }, uRefl: { value: null }, uTexMat: { value: new THREE.Matrix4() },
+      uReflOn: { value: 0 }, uPlane: { value: 0 }, uRefl: { value: null }, uTexMat: { value: new THREE.Matrix4() },
       uReflMin: { value: refl?.min ?? R.min }, uReflMax: { value: refl?.max ?? R.max }, uReflCap: { value: refl?.cap ?? R.cap }, uDistort: { value: R.distort },
       uRip: { value: Array.from({ length: RIP_N }, () => new THREE.Vector4()) },
     },
@@ -210,6 +211,9 @@ export class WaterReflection {
   /** Tam giác mặt nước (tọa độ thế giới, 9 số / tam giác) — để tính ô mặt nước trên màn hình. */
   private tris = new Float32Array(0);
   private boxes: THREE.Box3[] = [];
+  /** Phần mặt nước nằm ở độ cao mặt gương (`planeY`): tam giác và hộp của từng tam giác. */
+  private planeTris = new Float32Array(0);
+  private planeBoxes: THREE.Box3[] = [];
   private mat: THREE.ShaderMaterial | null = null;
   private planeY = 0;
   private rt: THREE.WebGLRenderTarget | null = null;
@@ -221,7 +225,7 @@ export class WaterReflection {
 
   /** Tìm mặt nước trong bản đồ vừa dựng (gọi sau mỗi lần dựng bản đồ). */
   attach(root: THREE.Object3D) {
-    this.meshes = []; this.boxes = []; this.mat = null;
+    this.meshes = []; this.boxes = []; this.planeBoxes = []; this.mat = null;
     this.frame = this.lastOn = this.nextReflectionAt = 0;
     const tris: number[] = [], v = new THREE.Vector3();
     root.updateMatrixWorld(true);
@@ -237,7 +241,32 @@ export class WaterReflection {
       for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld); tris.push(v.x, v.y, v.z); }
     });
     this.tris = new Float32Array(tris);
-    if (this.boxes.length) this.planeY = this.boxes.reduce((s, b) => s + b.max.y, 0) / this.boxes.length;
+    this.pickPlane();
+  }
+
+  /**
+   * Mặt gương = độ cao có diện tích nước lớn nhất. Một khối nước có thể gộp nhiều độ cao (Đà Nẵng: kênh 1,8 m và bể
+   * nước trên sân 4,8 m); lấy điểm cao nhất của khối thì gương nằm trên trời, kênh không soi bóng.
+   */
+  private pickPlane() {
+    const t = this.tris, area = new Map<number, number>(), key = (i: number) => Math.round((t[i + 1] + t[i + 4] + t[i + 7]) / 3 * 10);
+    for (let i = 0; i + 8 < t.length; i += 9) {
+      const a = Math.abs((t[i + 3] - t[i]) * (t[i + 8] - t[i + 2]) - (t[i + 6] - t[i]) * (t[i + 5] - t[i + 2])) / 2;
+      area.set(key(i), (area.get(key(i)) ?? 0) + a);
+    }
+    let best = 0, top = -1;
+    for (const [k, a] of area) if (a > top) { top = a; best = k; }
+    const keep: number[] = [];
+    let sum = 0;
+    for (let i = 0; i + 8 < t.length; i += 9) {
+      if (Math.abs(key(i) - best) > 1) continue;
+      for (let k = 0; k < 9; k++) keep.push(t[i + k]);
+      sum += t[i + 1] + t[i + 4] + t[i + 7];
+      this.planeBoxes.push(new THREE.Box3().setFromArray(t.subarray(i, i + 9)));
+    }
+    this.planeTris = new Float32Array(keep);
+    this.planeY = keep.length ? sum / (keep.length / 3) : 0;
+    if (this.mat?.uniforms.uPlane) this.mat.uniforms.uPlane.value = this.planeY;
   }
 
   /** Có mặt nước trên bản đồ này không. */
@@ -296,7 +325,7 @@ export class WaterReflection {
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_pv);
     let near = Infinity;
-    for (const b of this.boxes) if (_frustum.intersectsBox(_box.copy(b).expandByScalar(0.5))) near = Math.min(near, b.distanceToPoint(_camPos));
+    for (const b of this.planeBoxes) if (_frustum.intersectsBox(_box.copy(b).expandByScalar(0.5))) near = Math.min(near, b.distanceToPoint(_camPos));
     if (near >= LAKE.reflect.maxDist) return false;
 
     // Ảnh phản chiếu theo kích thước khung vẽ
@@ -364,7 +393,7 @@ export class WaterReflection {
    */
   private waterRect(cam: THREE.PerspectiveCamera): [number, number, number, number] | null {
     _pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const t = this.tris, eps = 1e-3;
+    const t = this.planeTris, eps = 1e-3;
     let X0 = 1, Y0 = 1, X1 = -1, Y1 = -1;
     for (let i = 0; i + 8 < t.length; i += 9) {
       for (let k = 0; k < 3; k++) _c[k].set(t[i + k * 3], t[i + k * 3 + 1], t[i + k * 3 + 2], 1).applyMatrix4(_pv);

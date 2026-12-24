@@ -458,7 +458,7 @@ export class ViewModel {
     } else if (shot) {
       r.shell = 'none';
       want = r.clips.has('FireLeft') && (r.leftShot = !r.leftShot) ? 'FireLeft' : 'Fire';
-    } else if (!oldDR() && c.isReloading(time) && reloadStyleOf(weaponFile(def.id))) {
+    } else if (c.isReloading(time) && (oldDR() ? reloadStyleOf(weaponFile(def.id))?.held : reloadStyleOf(weaponFile(def.id)))) {
       // Có style nạp đạn thủ tục (fpReloadApi): bỏ clip Reload gốc (clip làm súng chĩa dựng lên) — súng giữ dáng Idle,
       // chỉ đi theo gunOffset / gunRot và mục tiêu tay của style (FpHands.applyStyle)
     } else if ((c.isReloading(time) || (c.reloadEnd > 0 && (r.shell === 'start' || r.shell === 'loop'))) && def.shellReload && r.clips.has('ReloadShell')) {
@@ -556,10 +556,13 @@ export class ViewModel {
         // Súng săn nạp từng viên: tiến độ không theo từng viên (không về chỗ cầm giữa các viên) — mở nạp 0→0,1,
         // nhét đạn 0,5, đóng nạp 0,5→1 (cửa sổ về chỗ cầm nằm trong đoạn đóng nạp)
         const prog = r.one ? clamp(r.one.time / Math.max(1e-3, r.one.getClip().duration), 0, 1) : 1;
+        // P90, R8: động tác nạp dựng riêng (fpReloadHeld.ts), không theo clip
+        const held = clip === 'reload' && !!reloadStyleOf(weaponFile(def.id))?.held;
+        const reload = held ? { t: time - (c.reloadEnd - def.reloadTime), dur: def.reloadTime } : undefined;
         const clipP = clip === 'reload' && def.shellReload ? (r.shell === 'start' ? 0.1 * prog : r.shell === 'end' ? 0.5 + 0.5 * prog : 0.5)
           : clip === 'reload' ? clamp(1 - (c.reloadEnd - time) / def.reloadTime, 0, 1)
           : clip === 'draw' && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined;
-        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, clip, clipP, inspect, knife: r.kind === 'knife' && ka ? ka : undefined,
+        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, reload, clip: held ? undefined : clip, clipP: held ? undefined : clipP, inspect, knife: r.kind === 'knife' && ka ? ka : undefined,
           knifeDraw: r.kind === 'knife' && drawing && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined });
       }
     }

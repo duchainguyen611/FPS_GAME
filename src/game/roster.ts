@@ -75,6 +75,14 @@ function shuffledSlots(seed: number, n: number): number[] {
 }
 
 /**
+ * Mẫu của `n` người đầu một đội theo hạt giống trận: sảnh Đấu thường dựng đúng đội hình sẽ ra trận.
+ * @example teamLineup(seed, 'blue', 5) // [3, 0, 7, 1, 5]
+ */
+export function teamLineup(seed: number, team: Team, n: number): number[] {
+  return shuffledSlots(seed + (team === 'blue' ? 0 : 7919), ROSTER_PER_OUTFIT).slice(0, n);
+}
+
+/**
  * Chia chỗ cho mọi người trong trận: trong một đội (tối đa 8 người) không ai trùng mẫu, đổi phe vẫn không trùng.
  * Gọi trước khi dựng mô hình / chân dung và mỗi khi thêm người; gọi với danh sách rỗng khi về sảnh.
  * `seed`: hạt giống của trận, xáo mẫu của từng đội nên ai cũng ngẫu nhiên 1 trong 8 mẫu của phe mình (người dùng 2026-12-24).
@@ -87,7 +95,7 @@ export function assignVariants(chars: readonly { id: number; team: Team }[], loc
   const n = ROSTER_PER_OUTFIT;
   for (const team of ['blue', 'orange'] as Team[]) {
     const mates = chars.filter((c) => c.team === team);
-    const order = seed === null ? null : shuffledSlots(seed + (team === 'blue' ? 0 : 7919), n);
+    const order = seed === null ? null : teamLineup(seed, team, n);
     mates.forEach((c, i) => { const s = order ? order[i % n] : i % n; slots.set(c.id, { police: s, thief: s }); });
     const me = localId === null || (seed !== null && localVariant === null) ? undefined : mates.find((c) => c.id === localId);
     if (!me) continue;
