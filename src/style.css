@@ -389,8 +389,6 @@ button.secondary { width: 100%; margin-top: 8px; }
 .play-modes .online-action { background: #244f84; border-color: #6aa7ec; color: #f6faff; }
 .play-modes .online-action:hover { background: #3269a8; }
 .play-modes .practice-action { background: #292d36; border-color: #5f6572; }
-.practice-options { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; margin-top: 12px; text-align: left; }
-.practice-options select { width: 100%; padding: 7px; color: #f5f5f5; background: #252932; border: 1px solid #5f6572; border-radius: 4px; }
 #practice-tools { text-align: left; margin: 12px 0; }
 .practice-tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
 .practice-toggle { display: block; margin: 5px 0; }
@@ -687,3 +685,19 @@ body.gg-picking #dmgreport { opacity: 0 !important; }
 #gg-hud .gg-pk-ic { top: 26px; bottom: 26px; left: 14px; right: 14px; }
 #gg-hud .gg-pk span { font-size: 15px; font-weight: 600; bottom: 5px; }
 #gg-hud .gg-pk kbd { top: 6px; left: 7px; width: 22px; font-size: 13px; padding: 1px 0; background: #444; color: #fff; }
+
+/* ── Đấu đội: dòng trạng thái (tdmHud.ts) ── */
+#tdm-info { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); display: flex; gap: 16px; padding: 3px 12px; font-size: 13px; color: #dfe4ea; background: rgba(12,14,18,0.6); border-radius: 3px; white-space: nowrap; }
+#tdm-info.hidden { display: none; }
+#tdm-info b { color: #fff; }
+.tdm #topbar .portrait { width: 30px; }
+.tdm #money-row { display: none; }
+.tdm-board { width: 100%; border-collapse: collapse; }
+.tdm-boards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tdm-board caption { text-align: left; font-size: 20px; font-weight: 700; padding: 4px 8px; color: #8fb4ff; }
+.tdm-board.attack caption { color: #ffad6b; }
+.tdm-board caption b { float: right; font-size: 28px; line-height: 1; color: #fff; }
+.tdm-board th, .tdm-board td { padding: 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.tdm-board th:first-child, .tdm-board td:first-child { text-align: left; }
+.tdm-board .me { color: #ffd34d; font-weight: 700; }
+.tdm-board .dead td:first-child { opacity: 0.55; }

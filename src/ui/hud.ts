@@ -49,6 +49,8 @@ export const RADAR_SMALL_PROP = { area: 8, gap: 0.6, /** Khối cao có đáy d�
 export const HUD_KILL_CARDS = 5;
 
 export const sideClass = (side: Side) => (side === 'attack' ? 'orange' : 'blue');
+/** Màu tên / chân dung của một người: theo đội; Đấu đội không đổi phe nên theo phe, khớp ô điểm và radar. */
+export const nameClass = (c: Character): Team => (document.body.classList.contains('tdm') ? sideClass(c.side) : c.team);
 const sideDot = (c: Character) => (c.side === 'attack' ? '#ff7a1f' : '#3f7dff');
 const sideDead = (c: Character) => (c.side === 'attack' ? '#ff9a4d' : '#6c9dff');
 
@@ -116,7 +118,7 @@ export class Hud {
   /** Khung nhìn bản đồ lớn xoay theo `yaw` (cũng dùng để đổi độ dời chuột thành độ dời con trỏ trong thế giới). */
   bigMapView(yaw: number) {
     const m = this.map, pts: { x: number; z: number }[] = [...m.spawns.attack, ...m.spawns.defend, ...m.callouts];
-    for (const k of m.sites) { const r = m.bombsites[k]; pts.push({ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.maxZ }); }
+    if (!m.bombless) for (const k of m.sites) { const r = m.bombsites[k]; pts.push({ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.maxZ }); }
     return bigMapView(pts, yaw, this.bigMap.width);
   }
 
@@ -135,14 +137,14 @@ export class Hud {
     g.translate(W / 2, W / 2); g.rotate(yaw); g.scale(s, s); g.translate(-v.cx, -v.cz);
     g.drawImage(this.bigBg, ORIGIN, ORIGIN, MAP_SIZE, MAP_SIZE);
     g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2 / s;
-    for (const k of this.map.sites) { const r = this.map.bombsites[k]; g.strokeRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ); }
+    if (!this.map.bombless) for (const k of this.map.sites) { const r = this.map.bombsites[k]; g.strokeRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ); }
     g.restore();
     // Chữ luôn đứng thẳng, có viền tối (đọc được trên nền sáng lẫn tối). Chữ khu bom (A, B…) đỏ, không khung; tên
     // khu được dời (placeLabels) để không đè lên nhau hay lên chữ khu bom
     const B = BIG_MAP_LABEL;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.font = B.siteFont;
-    const siteAt = this.map.sites.map((k) => { const p = this.siteLetterAt(k); return { k, ...v.P(p.x, p.z) }; });
+    const siteAt = (this.map.bombless ? [] : this.map.sites).map((k) => { const p = this.siteLetterAt(k); return { k, ...v.P(p.x, p.z) }; });
     const reserved = siteAt.map((a) => ({ x: a.x, y: a.y, w: g.measureText(a.k).width, h: B.siteH }));
     for (const a of siteAt) {
       g.strokeStyle = B.outline; g.lineWidth = B.outlineW + 1; g.strokeText(a.k, a.x, a.y);
@@ -233,7 +235,7 @@ export class Hud {
       const row = $(`row-${id}`);
       for (const c of list) {
         const el = document.createElement('div');
-        el.className = `portrait${deathmatch ? '' : ` ${c.team}`}${c.isPlayer ? ' me' : ''}`;
+        el.className = `portrait${deathmatch ? '' : ` ${nameClass(c)}`}${c.isPlayer ? ' me' : ''}`;
         el.title = c.name;
         const img = portraitUrl(outfitOf(c.side), c.id);
         el.innerHTML = `${img ? `<img class="ava" src="${img}" width="34" height="40" alt="">` : avatarSvg(c.name, c.team)}${deathmatch ? `<span class="pkills">${c.kills}</span>` : ''}<span class="pname"></span><div class="hpbar"></div>`;
@@ -285,15 +287,15 @@ export class Hud {
     }
     timer.classList.toggle('bomb', planted);
     timer.classList.toggle('warn', !match.practice && !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
-    this.set('round-label', match.deathmatch ? (document.body.classList.contains('gg') ? 'Vua súng' : 'Tử chiến') : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
+    this.set('round-label', match.teams ? 'Đấu đội' : match.deathmatch ? (document.body.classList.contains('gg') ? 'Vua súng' : 'Tử chiến') : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
     for (const c of chars) {
       const el = this.portraits.get(c.id);
       if (!el) continue;
       el.classList.toggle('dead', !c.alive);
       el.classList.toggle('bomb', c.alive && c.hasBomb && c.team === myTeam);
-      (el.lastElementChild as HTMLElement).style.width = `${c.alive && (!match.deathmatch || c.isPlayer) ? c.health : 0}%`;
+      (el.lastElementChild as HTMLElement).style.width = `${c.alive && (!match.ffa || c.isPlayer) ? c.health : 0}%`;
     }
-    if (match.deathmatch) {
+    if (match.ffa) {
       const order = deathmatchStandings(chars);
       const key = order.map(({ player }) => `${player.id}:${player.kills}`).join(',');
       if (key === this.last.ffaOrder) return;
@@ -449,9 +451,9 @@ export class Hud {
     const name = WEAPONS[weaponId]?.name ?? weaponId, icon = colorIconUrl(weaponId);
     const weapon = icon ? `<img class="wi" src="${icon}" alt="${name}" title="${name}">` : `[${name}]`;
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
-    el.innerHTML = (killer ? `<span class="${killer.team}">${killer.name}</span>` : '') +
-      (killer && assister ? `<span class="as"> + </span><span class="${assister.team}">${assister.name}</span>` : '') +
-      `<span class="w">${weapon}</span>${wallbang ? WALLBANG_SVG : ''}${head ? HEADSHOT_SVG : ''}<span class="${victim.team}">${victim.name}</span>`;
+    el.innerHTML = (killer ? `<span class="${nameClass(killer)}">${killer.name}</span>` : '') +
+      (killer && assister ? `<span class="as"> + </span><span class="${nameClass(assister)}">${assister.name}</span>` : '') +
+      `<span class="w">${weapon}</span>${wallbang ? WALLBANG_SVG : ''}${head ? HEADSHOT_SVG : ''}<span class="${nameClass(victim)}">${victim.name}</span>`;
     this.killfeed.appendChild(el);
     while (this.killfeed.children.length > 6) this.killfeed.firstElementChild!.remove();
     setTimeout(() => el.remove(), 7000);
@@ -511,7 +513,7 @@ export class Hud {
     const clock = match.practice ? '∞' : match.bombPlanted ? '💣' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     const phase = match.phase === 'freeze' ? ' · Mua đồ' : match.phase === 'end' ? ' · Hết vòng' : '';
     const html = `<div class="sbx-head"><span>${info.mode}${info.map ? ` | ${info.map}` : ''}</span><span class="sbx-clock${match.bombPlanted ? ' bomb' : ''}">${clock}</span></div>`
-      + (match.deathmatch ? `<table class="ffa-table">${this.deathmatchTable(chars)}</table>`
+      + (match.teams ? this.tdmBoards(chars, match, myTeam) : match.deathmatch ? `<table class="ffa-table">${this.deathmatchTable(chars)}</table>`
         : `<div class="sbx-sub">Vòng ${match.round}${match.overtime ? ' (hiệp phụ)' : ''}${phase}</div>`
         + this.teamBlock(chars, match, myTeam, true) + this.middleStrip(match, myTeam, other) + this.teamBlock(chars, match, other, false));
     if (this.last.sb !== html) { this.last.sb = html; el.innerHTML = html; }
@@ -657,7 +659,7 @@ export class Hud {
       const g = p.dmgGiven.get(c.id), t = p.dmgTaken.get(c.id);
       const cell = (x: { dmg: number; hits: number } | undefined, cls: string, label: string) =>
         `<td class="${cls}">${x ? `${label} <b>${x.dmg}</b> <small>(${x.hits} phát)</small>` : '<small>—</small>'}</td>`;
-      return `<tr><td class="${c.team}${c.alive ? '' : ' dead'}">${c.isPlayer ? 'Bạn' : c.name}</td>${cell(g, 'given', 'Gây')}${cell(t, 'taken', 'Nhận')}</tr>`;
+      return `<tr><td class="${nameClass(c)}${c.alive ? '' : ' dead'}">${c.isPlayer ? 'Bạn' : c.name}</td>${cell(g, 'given', 'Gây')}${cell(t, 'taken', 'Nhận')}</tr>`;
     });
     if (!rows.length) { el.classList.remove('show'); return; }
     el.innerHTML = `<h4>SÁT THƯƠNG TRONG VÒNG</h4><table>${rows.join('')}</table>`;
@@ -668,6 +670,7 @@ export class Hud {
 
   /** Bảng thống kê cuối trận. */
   statsTable(chars: Character[], match: Match, rounds: number) {
+    if (match.teams) return `<tbody><tr><td>${this.tdmBoards(chars, match, chars.find((c) => c.isPlayer)?.team ?? 'blue')}</td></tr></tbody>`;
     if (match.deathmatch) return this.deathmatchTable(chars);
     const n = Math.max(1, rounds);
     let html = '<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th title="Sát thương trung bình mỗi vòng">ST/vòng</th><th title="Tỉ lệ hạ bằng phát vào đầu">% đầu</th><th>MVP</th></tr></thead><tbody>';
@@ -680,6 +683,18 @@ export class Hud {
       }
     }
     return html + '</tbody>';
+  }
+
+  /** Đấu đội: hai bảng cạnh nhau (đội mình trước), điểm đội và mạng / chết / hỗ trợ từng người. */
+  private tdmBoards(chars: Character[], match: Match, myTeam: Team) {
+    const board = (team: Team) => {
+      const side = match.sideOf[team];
+      const rows = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id)
+        .map((c) => `<tr class="${c.isPlayer ? 'me' : ''}${c.alive ? '' : ' dead'}"><td>${c.isPlayer ? 'Bạn' : c.name}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt)}</td></tr>`).join('');
+      return `<table class="tdm-board ${side}"><caption>${SIDE_NAME[side]}${team === myTeam ? ' (đội bạn)' : ''}<b>${match.score[team]}</b></caption>`
+        + `<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th>Sát thương</th></tr></thead><tbody>${rows}</tbody></table>`;
+    };
+    return `<div class="tdm-boards">${board(myTeam)}${board(myTeam === 'blue' ? 'orange' : 'blue')}</div>`;
   }
 
   private deathmatchTable(chars: Character[]) {
@@ -788,7 +803,7 @@ export class Hud {
     if (!letters) return c;
     g.fillStyle = 'rgba(255,70,50,0.9)';
     g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const k of this.map.sites) {
+    for (const k of this.map.bombless ? [] : this.map.sites) {
       const p = this.siteLetterAt(k);
       g.fillText(k, (p.x - ORIGIN) * s, (p.z - ORIGIN) * s);
     }

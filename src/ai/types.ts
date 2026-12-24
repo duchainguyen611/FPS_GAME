@@ -22,8 +22,14 @@ export interface BombView {
   defuser: Character | null;
 }
 
+/** Ai cũng là địch của nhau trong trận này không. */
+export const isFfa = (w: Pick<BotWorld, 'deathmatch' | 'ffa'>) => w.ffa ?? !!w.deathmatch;
+
 export interface BotWorld {
+  /** Chế độ hồi sinh, không có bom. */
   readonly deathmatch?: boolean;
+  /** Ai cũng là địch. Bỏ trống: như `deathmatch` (Đấu đội: deathmatch = true, ffa = false). */
+  readonly ffa?: boolean;
   /**
    * Luật chế độ điều khiển thay não bot trong nhịp này (Vua súng: cầm dao lao vào chém, cấp Lựu đạn đứng ném).
    * Trả true thì bot bỏ qua phần tự nghĩ / tự đi của nó.

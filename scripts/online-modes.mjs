@@ -1,13 +1,13 @@
 // Kiểm tra chơi online Tử chiến / Vua súng + độ khó bot ở phòng chờ (người dùng 2026-12-22).
 // Mỗi chế độ một phòng mới, hai cửa sổ: chủ phòng tạo phòng, "Khách" vào bằng mã. Cần mạng (máy chủ tìm phòng PeerJS công cộng).
-// Chạy: node scripts/online-modes.mjs [gg|dm|bomb ...] → ảnh ở production/qa/evidence/online-modes/
+// Chạy: node scripts/online-modes.mjs [gg|dm|bomb|tdm ...] → ảnh ở production/qa/evidence/online-modes/
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 const dir = 'production/qa/evidence/online-modes';
 mkdirSync(dir, { recursive: true });
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['bomb', 'gg', 'dm'];
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['bomb', 'gg', 'dm', 'tdm'];
+const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0] + 'play/';
 let browser;
@@ -65,6 +65,68 @@ async function bomb() {
   await close();
 }
 
+/** Khách bị hạ → bấm B trên máy khách → bấm phím 2 → hồi sinh cầm khẩu `id` (cả hai máy cùng thấy). */
+async function pickWhenDead(host, guest, name, id, shot) {
+  // Bot có thể đã hạ khách trước khi bị cho đứng yên: chờ khách sống lại ở cả hai máy rồi mới thử
+  await until(host, () => window.__game.chars.find((c) => c.name === 'Khách').alive, null, 15000);
+  await until(guest, () => window.__game.player.alive, null, 15000);
+  await guest.keyboard.press('KeyB'); await guest.waitForTimeout(200);
+  const isOpen = () => !document.querySelector('#gg-hud .gg-picker').classList.contains('hidden');
+  ok(!(await guest.evaluate(isOpen)), `${name}: còn sống bấm B không mở bảng`);
+  await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), v = g.chars.find((c) => c.team !== k.team); k.spawnProtectedUntil = 0; g.applyDamage(v, k, v.weapon.def, 999, 1, 'chest', 5); });
+  await until(guest, () => !window.__game.player.alive);
+  await guest.keyboard.press('KeyB');
+  ok(await until(guest, isOpen, null, 1500), `${name}: máy khách chết bấm B mở bảng chọn súng`);
+  await guest.screenshot({ path: `${dir}/${shot}.png` });
+  await guest.keyboard.press('Digit2');
+  ok(await until(host, (id) => { const k = window.__game.chars.find((c) => c.name === 'Khách'); return k.alive && k.weapon.def.id === id; }, id, 7000), `${name}: chọn khẩu 2 → hồi sinh cầm ${id}`);
+  ok(await until(guest, (id) => window.__game.player.weapon.def.id === id, id), `${name}: máy khách cầm ${id}`);
+  const left = await host.evaluate(() => { const g = window.__game; return g.chars.find((c) => c.name === 'Khách').spawnProtectedUntil - g.time; });
+  ok(left <= 1, `${name}: bất tử không quá 1 giây (còn ${left.toFixed(2)})`);
+}
+
+async function tdm() {
+  const { host, guest, close } = await room();
+  await host.click('#on-modeseg button[data-v="tdm"]');
+  ok(await until(guest, () => document.getElementById('on-modename').textContent === 'Đấu đội' && document.querySelectorAll('#on-blue li').length === 8 && document.querySelectorAll('#on-orange li').length === 8), 'Đấu đội: máy khách thấy chế độ, 8 chỗ mỗi đội');
+  await host.click('#on-diffseg button[data-v="nightmare"]');
+  ok(await until(guest, () => document.getElementById('on-diffname').textContent === 'Ác mộng'), 'Đấu đội: khách thấy độ khó bot chủ phòng chọn');
+  await host.screenshot({ path: `${dir}/phong_tdm_chu.png` });
+  await host.click('#on-go');
+  for (const p of [host, guest]) await until(p, () => window.__game.running && window.__game.chars.length > 0, null, 120000);
+  ok(await until(guest, () => window.__game.match.phase === 'live' && window.__game.chars.length === 16 && window.__game.match.teams && window.__game.map.id === 'sa_pa', null, 30000), 'Đấu đội: máy khách vào trận 16 người ở Sa Pa');
+  ok(await host.evaluate(() => window.__game.botDifficulty === 'nightmare' && window.__game.bots.length === 14), 'Đấu đội: 14 bot trong trận ở mức Ác mộng');
+  const worn = (pg) => pg.evaluate(async () => { const { rosterOf } = await import('/src/game/roster.ts'); return window.__game.chars.map((c) => `${c.name}:${rosterOf(c.side === 'defend' ? 'police' : 'thief', c.id).id}`).sort().join(' '); });
+  const [wa, wb] = [await worn(host), await worn(guest)];
+  ok(wa === wb, `Đấu đội: hai máy thấy cùng nhân vật (${wb.slice(0, 60)}…)`);
+  ok(await until(guest, () => document.getElementById('radio').childElementCount > 0, null, 40000), 'Đấu đội: máy khách thấy bộ đàm của bot');
+  ok(await until(guest, () => document.querySelectorAll('.cl').length > 0, null, 40000), 'Đấu đội: máy khách thấy bot chat');
+  await host.evaluate(() => { window.__game.bots.length = 0; });
+  // Máy khách gửi thẳng lệnh mua (bỏ qua giao diện): không có cửa hàng nên bị từ chối. Rồi chọn khẩu trong nhóm
+  const gun = () => host.evaluate(() => { const k = window.__game.chars.find((c) => c.name === 'Khách'); return [k.slots.primary?.def.id ?? null, k.slots.secondary?.def.id ?? null]; });
+  await guest.evaluate(() => { const g = window.__game; g.netCmd({ k: 'buy', id: 'ak47' }); g.netCmd({ k: 'buy', id: 'm4a4' }); });
+  await host.waitForTimeout(500);
+  ok((await gun())[0] === null, 'Đấu đội: chủ phòng từ chối máy khách mua súng ngoài nhóm');
+  await guest.evaluate(() => window.__game.netCmd({ k: 'ggpick', i: 2, eq: 1 }));
+  await host.waitForTimeout(500);
+  ok((await gun())[1] === 'deagle', 'Đấu đội: còn sống thì lệnh chọn khẩu không đổi súng ngay');
+  await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), v = g.chars.find((c) => c.team !== k.team); k.spawnProtectedUntil = 0; g.applyDamage(v, k, v.weapon.def, 999, 1, 'chest', 5); });
+  await host.waitForTimeout(3600);
+  ok((await gun())[1] === 'usp_s', 'Đấu đội: máy khách hồi sinh với khẩu đã chọn');
+  await pickWhenDead(host, guest, 'Đấu đội', 'glock18', 'khach_tdm_chon_sung');
+  const score = (p) => p.evaluate(() => JSON.stringify(window.__game.match.score));
+  await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), v = g.chars.find((c) => c.team !== k.team && !c.human); v.spawnProtectedUntil = 0; g.applyDamage(k, v, k.weapon.def, 999, 1, 'chest', 5); });
+  await host.waitForTimeout(500);
+  ok(await score(host) === await score(guest) && (await score(host)).includes('1'), `Đấu đội: điểm hai máy khớp ${await score(host)}`);
+  // Máy khách rời phòng lúc chờ hồi sinh
+  await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), v = g.chars.find((c) => c.team !== k.team); k.spawnProtectedUntil = 0; g.applyDamage(v, k, v.weapon.def, 999, 1, 'chest', 5); });
+  await guest.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await host.waitForTimeout(4500);
+  const left = await host.evaluate(() => { const g = window.__game; return { run: g.running, names: g.chars.filter((c) => c.human).map((c) => c.name) }; });
+  ok(left.run, `Đấu đội: khách rời lúc chờ hồi sinh, trận vẫn chạy (${JSON.stringify(left)})`);
+  await close();
+}
+
 async function ffa(mode) {
   const name = mode === 'gg' ? 'Vua súng' : 'Tử chiến';
   const { host, guest, close } = await room();
@@ -73,7 +135,7 @@ async function ffa(mode) {
   const seen = await until(guest, () => !document.getElementById('on-ffa').classList.contains('hidden') && document.getElementById('on-diffname').textContent === 'Dễ');
   ok(seen, `${name}: máy khách thấy chế độ + độ khó Dễ${seen ? '' : ' — ' + await guest.evaluate(() => JSON.stringify({ ffaHidden: document.getElementById('on-ffa').classList.contains('hidden'), diff: document.getElementById('on-diffname').textContent, mode: document.getElementById('on-modename').textContent }))} / chủ: ${await host.evaluate(() => document.querySelector('#on-diffseg button.on')?.dataset.v)}`);
   const slots = await guest.$$eval('#on-ffa-list li', (l) => l.map((x) => x.textContent));
-  ok(slots.length === 5, `${name}: 5 chỗ (${slots.join(' | ')})`);
+  ok(slots.length === 16, `${name}: 16 chỗ (${slots.join(' | ')})`);
   await host.screenshot({ path: `${dir}/phong_${mode}_chu.png` });
   await guest.screenshot({ path: `${dir}/phong_${mode}_khach.png` });
 
@@ -82,9 +144,9 @@ async function ffa(mode) {
   await until(guest, () => window.__game.match.phase === 'live', null, 30000);
   await host.waitForTimeout(4500);   // hết bảng chọn súng đầu trận
   const hs = await host.evaluate(() => { const g = window.__game; return { n: g.chars.length, gg: g.gunGame, dm: g.deathmatch, diff: g.botDifficulty }; });
-  ok(hs.n === 15 && hs.gg === (mode === 'gg') && hs.dm && hs.diff === 'easy', `${name}: chủ phòng ${hs.n} người, bot ${hs.diff}`);
+  ok(hs.n === 16 && hs.gg === (mode === 'gg') && hs.dm && hs.diff === 'easy', `${name}: chủ phòng ${hs.n} người, bot ${hs.diff}`);
   const gs = await guest.evaluate(() => { const g = window.__game; return { n: g.chars.length, gg: g.gunGame, dm: g.deathmatch, hud: !document.getElementById('gg-hud')?.classList.contains('hidden') }; });
-  ok(gs.n === 15 && gs.gg === (mode === 'gg') && gs.dm && gs.hud === (mode === 'gg'), `${name}: máy khách ${gs.n} người, Tử chiến=${gs.dm}, Vua súng=${gs.gg}`);
+  ok(gs.n === 16 && gs.gg === (mode === 'gg') && gs.dm && gs.hud === (mode === 'gg'), `${name}: máy khách ${gs.n} người, Tử chiến=${gs.dm}, Vua súng=${gs.gg}`);
 
   if (mode === 'gg') {
     // Mỗi người cấp riêng: Khách hạ 5 (lên cấp 2), Chủ hạ 2 (vẫn cấp 1, 2 mạng)
@@ -98,15 +160,7 @@ async function ffa(mode) {
     const onHost = await read(host), onGuest = await read(guest);
     ok(JSON.stringify(onHost) === JSON.stringify(want), `Vua súng: cấp riêng từng người trên máy chủ (Khách cấp ${onHost.kl + 1}·${onHost.kk} mạng, Chủ cấp ${onHost.hl + 1}·${onHost.hk} mạng)`);
     ok(JSON.stringify(onGuest) === JSON.stringify(want), `Vua súng: máy khách thấy đúng như vậy (Khách cấp ${onGuest.kl + 1}, Chủ cấp ${onGuest.hl + 1}·${onGuest.hk} mạng)`);
-    // Khách lên cấp: bảng chọn súng mở trên máy khách, máy chủ cho Khách bất tử tới khi chọn
-    ok(await until(guest, () => !document.querySelector('#gg-hud .gg-picker')?.classList.contains('hidden')), 'Vua súng: máy khách mở bảng chọn súng khi lên cấp');
-    const sh = await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'); return { left: +(k.spawnProtectedUntil - g.time).toFixed(2), alive: k.alive, deaths: k.deaths, np: g.ggNetPicker.get(k.id) && { until: +(g.ggNetPicker.get(k.id).until - g.time).toFixed(2) }, lv: k.gg.level, killer: g.chars.find((c) => c.id === k.ggLastKiller)?.name, died: +(g.time - k.deathTime).toFixed(2), hp: k.health, y: +k.pos.y.toFixed(1) }; });
-    ok(sh.left > 0.5, `Vua súng: Khách bất tử trong lúc chọn súng (còn ${sh.left} s · ${JSON.stringify(sh)})`);
-    await guest.screenshot({ path: `${dir}/khach_len_cap_chon_sung.png` });
-    await guest.keyboard.press('Digit2');
-    ok(await until(host, () => window.__game.chars.find((c) => c.name === 'Khách').weapon.def.id === 'negev'), 'Vua súng: chọn khẩu 2 → máy chủ đổi Khách sang Negev');
-    ok(await until(guest, () => window.__game.player.weapon.def.id === 'negev'), 'Vua súng: máy khách cầm Negev');
-    ok(await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'); return k.spawnProtectedUntil <= g.time + 0.1; }), 'Vua súng: chọn xong thì hết bất tử');
+    await pickWhenDead(host, guest, 'Vua súng', 'negev', 'khach_chet_chon_sung');
     await guest.waitForTimeout(500);
     await guest.screenshot({ path: `${dir}/khach_cam_sung_moi.png` });
     await host.screenshot({ path: `${dir}/tran_vua_sung_chu.png` });
@@ -127,7 +181,7 @@ async function ffa(mode) {
 }
 
 try {
-  for (const m of want) { console.log(`── ${m}`); if (m === 'bomb') await bomb(); else await ffa(m); }
+  for (const m of want) { console.log(`── ${m}`); if (m === 'bomb') await bomb(); else if (m === 'tdm') await tdm(); else await ffa(m); }
   ok(!errors.length, `không có lỗi trang (${errors.length})`);
 } finally { await browser.close(); await server.close(); }
 console.log(fails ? `${fails} mục HỎNG` : 'Tất cả ĐẠT');

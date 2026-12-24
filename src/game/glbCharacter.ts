@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { PLANT_BOMB_FORWARD, cutPose, plantPose } from './fpBombHands';
+import { BOMB_BOTTOM, BOMB_CENTER_Z } from './bombModel';
+const _bw = new THREE.Vector3(), _bd = new THREE.Vector3(), _bu = new THREE.Vector3(), _bl = new THREE.Vector3(), _br = new THREE.Vector3(), _bk = new THREE.Vector3();
 import { characterFileOf, characterModel, disposeSkeletons, isSwatFile, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
 
 /** Vật liệu mảnh mỏng không dựng vỏ viền đỏ (xem dress()). */
@@ -144,7 +147,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Đặt / gỡ bom người thứ ba: cúi ngực, hạ cánh tay (radian, xoay thêm quanh trục ngang của xương), nhịp gõ của cẳng tay phải. */
 const TP_BEND = -0.45, TP_ARM_DOWN = -0.6, TP_TAP = 0.35;
 /** Quả bom dưới đất khi đặt: cách người bao xa về phía trước (toạ độ của root). */
-const TP_PLANT_BOMB_Z = -0.42;
+const TP_PLANT_BOMB_Z = -PLANT_BOMB_FORWARD;   // cùng chỗ bom thật (fpBombHands.plantSpot)
 /**
  * Rút vũ khí ở góc nhìn người thứ ba (tp_animations không có clip Draw): trong phần đầu của def.drawTime
  * vật cầm tay chưa hiện (đang lấy ra), sau đó mới hiện trên tay — đổi từng quả lựu cũng thấy quả mới xuất hiện.
@@ -434,8 +437,9 @@ export class GlbCharacterModel {
     if (this.groundBomb) {
       this.groundBomb.visible = onGround;
       // Trước mặt (−Z của root theo hướng nhìn), nằm phẳng, mặt phím quay về người đặt
-      this.groundBomb.position.set(0, 0.03, TP_PLANT_BOMB_Z);
-      this.groundBomb.rotation.set(0, Math.PI, 0);
+      // Cùng chỗ, cùng hướng quả bom thật (plantSpot, rotation.y = yaw người đặt): gốc bom ở giữa đáy, nằm trên đất
+      this.groundBomb.position.set(0, 0, TP_PLANT_BOMB_Z);
+      this.groundBomb.rotation.set(0, 0, 0);
     }
     if (shown) { shown.g.visible = !defusing && !drawing && !onGround; if (shown.left) shown.left.visible = !defusing && !drawing; }
     if (defusing && !this.tool) this.tool = buildTool(this.socket);
@@ -559,7 +563,55 @@ export class GlbCharacterModel {
       const gunHold = hold !== 'Knife' && hold !== 'Grenade' && def.kind !== 'bomb';
       const wantR = gunHold && !c.action && !drawing && !!shown?.g.visible;
       this.tpHands.solve(this.root, shown?.g ?? null, shown?.left ?? null, def.id, hold, wantR, wantR && !c.isReloading(time), dt);
+      // Đặt / gỡ bom: hai tay đặt lên quả bom dưới đất như góc nhìn thứ nhất (cùng nhịp tiến độ)
+      if (plantP >= 0 && this.groundBomb?.visible) this.bombHandsTP(this.groundBomb, 'plant', plantP, false);
+      else if (defusing && GlbCharacterModel.bombWorld?.visible) {
+        const a = c.action!;
+        this.bombHandsTP(GlbCharacterModel.bombWorld, 'defuse', clamp((time - a.start) / Math.max(1e-3, a.end - a.start), 0, 1), c.kit);
+      }
     }
+  }
+
+  /** Quả bom đã đặt (thế giới, game.ts gán): người thứ ba gỡ bom đặt tay lên đúng quả này. */
+  static bombWorld: THREE.Object3D | null = null;
+
+  /**
+   * Tay người thứ ba trên quả bom (hệ bombObject: gốc giữa đáy, −z phía xa), khớp nhịp tay góc nhìn thứ nhất:
+   * - đặt: tay trái giữ mép trái; tay phải ngón trỏ gõ phím theo plantPose (cùng phím, cùng nhịp ấn); buông ở 90–100%;
+   * - gỡ: tay trái giữ mép trái; tay phải (kìm) lần lượt tới 3 dây ở bên phải bảng dây / hoặc đặt bộ gỡ bên phải.
+   * Cổ tay đặt lùi về phía người 8 cm và cao hơn điểm chạm 5 cm (bàn tay dài ~ 8–9 cm) → không bắt chéo, không xuyên bom.
+   */
+  private bombHandsTP(bomb: THREE.Object3D, kind: 'plant' | 'defuse', p: number, kit: boolean) {
+    const h = this.tpHands!;
+    bomb.updateWorldMatrix(true, false);
+    this.root.getWorldPosition(_bw);
+    const at = (x: number, y: number, z: number, out: THREE.Vector3) => {
+      out.set(x, y, z).applyMatrix4(bomb.matrixWorld);
+      _bd.set(_bw.x - out.x, 0, _bw.z - out.z).normalize();
+      return out.addScaledVector(_bd, 0.08).add(_bu.set(0, 0.05, 0));
+    };
+    if (kind === 'plant') {
+      const lift = smooth(clamp((p - 0.9) / 0.1, 0, 1));
+      const w = smooth(clamp((p - 0.2) / 0.06, 0, 1)) * (1 - lift);
+      h.reachWorld('L', at(-0.12, 0.06, 0, _bl), w);
+      const f = plantPose(p, _bk);
+      // keyPos là hệ thân bom → hệ bombObject: + (0, BOMB_BOTTOM, BOMB_CENTER_Z); ấn thì hạ 1,2 cm
+      at(_bk.x, _bk.y + BOMB_BOTTOM + 0.012 * (1 - f.press), _bk.z + BOMB_CENTER_Z, _br);
+      h.reachWorld('R', _br, w * Math.max(f.reach, 0.6));
+      return;
+    }
+    const inP = smooth(clamp(p / 0.1, 0, 1)), out = smooth(clamp((p - 0.97) / 0.03, 0, 1));
+    const w = inP * (1 - out);
+    h.reachWorld('L', at(-0.12, 0.06, 0, _bl), w);
+    if (kit) at(0.07, 0.1, 0.02, _br);
+    else {
+      const work = clamp((p - 0.12) / 0.86, 0, 0.999), seg = Math.floor(work * 3);
+      const cut = cutPose(work * 3 - seg);
+      at(-0.06 + seg * 0.04 + 0.03, 0.1 + 0.02 * cut.squeeze, 0, _br);
+    }
+    // Kìm / bộ gỡ đi từ trên xuống (như góc nhìn thứ nhất): lúc đưa vào tay phải ở cao hơn chỗ làm 15 cm rồi hạ xuống
+    _br.y += 0.15 * (1 - smooth(clamp((p - 0.06) / 0.08, 0, 1)));
+    h.reachWorld('R', _br, w);
   }
 
   private showGun(id: WeaponId) {

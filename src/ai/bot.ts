@@ -25,7 +25,8 @@ import { notePlay, starBonus, type StarCtx, type StarProfile } from './star';
 import { nadeSafe, type Mate } from './tactics/nadeSafety';
 import type { Assignment, TeamBrain } from './teamBrain';
 import { areOpponents } from '../game/match';
-import { DIFFICULTY, type BotWorld, type Difficulty, type DiffParams } from './types';
+import { TDM } from '../game/teamDeathmatch';
+import { DIFFICULTY, isFfa, type BotWorld, type Difficulty, type DiffParams } from './types';
 import { solveThrow, THROW, type ThrowSolution } from './utility';
 import { rollTraits, type Personality } from './personality';
 import { tacticalMapFor } from './world/tacticalMap';
@@ -527,7 +528,7 @@ export class Bot {
   private matesAtRisk(w: BotWorld, type: GrenadeId): Mate[] {
     const out: Mate[] = [];
     for (const m of w.chars) {
-      if (m === this.c || !m.alive || m.team !== this.c.team) continue;
+      if (!m.alive || !this.isMate(w, m)) continue;
       if (type === 'luuChop' && !m.human) {
         const b = this.brain.botOf?.(m);
         if (b && b.state !== 'engage') continue;
@@ -716,7 +717,7 @@ export class Bot {
     // 1. Nhìn: phát hiện tích luỹ dần (awareness 0 → 1), chỉ khi đủ 1 mới coi là thấy địch
     let best: Character | null = null, bestD = Infinity;
     for (const e of w.chars) {
-      if (!e.alive || !areOpponents(c, e, w.deathmatch)) continue;
+      if (!e.alive || !areOpponents(c, e, isFfa(w))) continue;
       const v = this.sight(w, e);
       let a = this.aware.get(e.id) ?? 0;
       if (!v) {
@@ -739,14 +740,14 @@ export class Bot {
       }
       this.aware.set(e.id, 1);
       // Báo lên bảng thông tin (độ trễ gọi 0,3–0,8 giây) và xếp câu báo
-      if (!w.deathmatch) this.brain.spot(c, e, t, this.traits.teamwork);
+      if (!isFfa(w)) this.brain.spot(c, e, t, this.traits.teamwork);
       const dd = v.dist * (e === this.target ? 0.7 : 1);
       if (dd < bestD) { bestD = dd; best = e; }
     }
     // Bị bắn mà không thấy kẻ bắn → báo đồng đội chỗ mình đứng
     if (c.lastHurtTime > this.lastHurtSeen) {
       this.lastHurtSeen = c.lastHurtTime;
-      if (!best && !w.deathmatch) this.brain.hurtCall(c, t, w);
+      if (!best && !isFfa(w)) this.brain.hurtCall(c, t, w);
     }
     if (best) {
       if (best !== this.target) this.acquire(w, best);
@@ -807,7 +808,7 @@ export class Bot {
     // 2. Nghe (§3.2): chỉ biết vị trí ƯỚC LƯỢNG (sai hướng ±15°, khoảng cách ±25%), tường làm nhỏ tiếng
     c.eye(_eye);
     for (const s of w.sounds) {
-      if (s.time <= this.lastSoundCheck || !areOpponents(c, { id: s.sourceId, team: s.team }, w.deathmatch)) continue;
+      if (s.time <= this.lastSoundCheck || !areOpponents(c, { id: s.sourceId, team: s.team }, isFfa(w))) continue;
       // Lựu mồi đang bắn gần người nghe hoặc gần nguồn: tiếng súng giả át tiếng bước chân, tiếng gỡ bom
       if ((s.kind === 'step' || s.kind === 'land' || s.kind === 'defuse') && w.decoyNear && (w.decoyNear(_eye.x, _eye.z) || w.decoyNear(s.pos.x, s.pos.z))) continue;
       const h = hear(w.boxes, _eye, s.pos, s.radius);
@@ -847,14 +848,14 @@ export class Bot {
 
     // 3b. Đồng đội ném chớp sắp nổ gần đây → quay mặt đi
     for (const f of w.flashesInAir()) {
-      if (areOpponents(c, f.owner, w.deathmatch) || f.type !== 'luuChop' || f.age < 0.9 || f.pos.distanceTo(c.pos) > 35) continue;
+      if (areOpponents(c, f.owner, isFfa(w)) || f.type !== 'luuChop' || f.age < 0.9 || f.pos.distanceTo(c.pos) > 35) continue;
       this.dodgeUntil = t + 0.9;
       this.dodgeEnemy = false;
       this.dodgeFrom.copy(f.pos);
     }
     // 3b'. Thấy quả "chớp" của địch bay tới → có thể quay mặt đi; lựu mồi trông y hệt nên cũng lừa được bot
     for (const f of w.flashesInAir()) {
-      if (!areOpponents(c, f.owner, w.deathmatch) || f.age < FLASH_READ.minAge || this.readFlashes.has(f)) continue;
+      if (!areOpponents(c, f.owner, isFfa(w)) || f.age < FLASH_READ.minAge || this.readFlashes.has(f)) continue;
       const d = f.pos.distanceTo(_eye);
       if (d > FLASH_READ.range || w.smokeBlocks(_eye, f.pos) || !lineOfSight(w.boxes, _eye, f.pos)) continue;
       const fx = (f.pos.x - _eye.x) / d, fy = (f.pos.y - _eye.y) / d, fz = (f.pos.z - _eye.z) / d;
@@ -1161,14 +1162,26 @@ export class Bot {
 
   // ───────────────────────── Kế hoạch ─────────────────────────
 
+  /** Đấu đội: chỗ đồng đội gọi tới (ping, chat "cứu", bot cần hỗ trợ). Tới nơi, hết giờ hoặc chết là xong. */
+  private rally: { goal: P; at: number } | null = null;
+  rallyTo(goal: P, time: number) { this.rally = { goal, at: time }; this.pathGoal = null; }
+
   private followPlan(w: BotWorld) {
     const c = this.c;
     if (w.deathmatch) {
       this.state = 'move';
+      const r = this.rally;
+      if (r) {
+        if (w.time - r.at > TDM.rallySeconds || c.deathTime > r.at || this.reached(r.goal, 3)
+          || (this.pathGoal === r.goal && this.pathIdx >= this.path.length)) { this.rally = null; this.pathGoal = null; }
+        else { if (this.pathGoal !== r.goal) this.setPath(w, r.goal); return; }
+      }
       if (this.pathGoal && !this.reached(this.pathGoal, 2.5) && this.pathIdx < this.path.length && w.time - this.lastRepath < 12) return;
       if (w.time - this.lastRepath < 0.7) return;
       const contact = w.time < this.attentionUntil ? this.attention : null;
-      const patrol = [...w.map.holds.mid, ...w.map.sites.flatMap((site) => w.map.holds[site]), ...w.map.spawns.attack, ...w.map.spawns.defend]
+      // Đấu đội: đi tới điểm tuần tra của bản đồ (ba đường A / giữa / B), không tràn vào khu hồi sinh của địch
+      const lanes = isFfa(w) ? undefined : w.map.patrol;
+      const patrol = (lanes?.length ? lanes : [...w.map.holds.mid, ...w.map.sites.flatMap((site) => w.map.holds[site]), ...w.map.spawns.attack, ...w.map.spawns.defend])
         .filter((point) => !this.reached(point, 8) && point !== this.pathGoal);
       const goal = contact && !this.reached(contact, 3) ? contact : patrol[Math.floor(Math.random() * patrol.length)];
       if (goal) this.setPath(w, goal);
@@ -1422,6 +1435,7 @@ export class Bot {
   }
 
   supportOffer(w: BotWorld, goal: P): number {
+    if (w.deathmatch) return Infinity;   // đấu đơn không giúp ai; Đấu đội bot tự đi săn, không theo lệnh yểm trợ rút lui
     if (!this.c.alive || this.c.health < RETREAT.lowHp || this.busyThrowing || this.state === 'engage'
       || this.state === 'search' || this.isSupporting(w.time) || !this.canLeaveForSupport(w)) return Infinity;
     const distance = Math.hypot(goal.x - this.c.pos.x, (goal.y ?? this.c.pos.y) - this.c.pos.y, goal.z - this.c.pos.z);
@@ -1630,7 +1644,7 @@ export class Bot {
     enemiesNear = Math.max(1, enemiesNear);
     let alliesNear = 1, tradeable = false;
     for (const m of w.chars) {
-      if (m === c || !m.alive || areOpponents(c, m, w.deathmatch)) continue;
+      if (m === c || !m.alive || areOpponents(c, m, isFfa(w))) continue;
       const d = m.pos.distanceTo(c.pos);
       if (d < DUEL.areaRadius) alliesNear++;
       if (d < DUEL.tradeDist) tradeable = true;
@@ -1641,7 +1655,7 @@ export class Bot {
       || (!!this.heardReload && t - this.heardReload.time < 2 && this.heardReload.pos.distanceTo(p) < 5)
       || t - this.heardDefuseAt < 1.5;
     const flash = this.jobs.some((j) => j.type === 'luuChop')
-      || w.flashesInAir().some((f) => f.owner.team === c.team && f.type === 'luuChop' && f.pos.distanceTo(p) < 12);
+      || w.flashesInAir().some((f) => (f.owner === c || this.isMate(w, f.owner)) && f.type === 'luuChop' && f.pos.distanceTo(p) < 12);
     const myKind = c.weapon.def.kind;
     const theirKind = e && seenRecently ? e.weapon.def.kind : myKind;
     const look = Math.abs(wrapAngle(yawTo(p.x - c.pos.x, p.z - c.pos.z) - c.yaw));
@@ -1695,8 +1709,11 @@ export class Bot {
     return r;
   }
 
+  /** `m` có phải đồng đội không. Tử chiến / Vua súng: không ai là đồng đội, kể cả người mặc đồ cùng phe. */
+  private isMate(w: BotWorld, m: Character): boolean { return m !== this.c && !areOpponents(this.c, m, isFfa(w)); }
+
   protected matesAlive(w: BotWorld): number {
-    if (w.deathmatch) return 0;
+    if (w.deathmatch) return 0;   // có hồi sinh: luôn đánh như chỉ còn mình, đuổi theo địch chứ không chờ ai
     let n = 0;
     for (const ch of w.chars) if (ch !== this.c && ch.alive && ch.team === this.c.team) n++;
     return n;
@@ -1736,7 +1753,7 @@ export class Bot {
     if (!enemies.length) { this.retreatR = Infinity; return; }
     cx /= enemies.length; cz /= enemies.length;
     const unit = (ch: Character): ForceUnit => ({ x: ch.pos.x, z: ch.pos.z, hp: ch.health, armor: ch.armor > 0, weapon: ch.slots.primary?.def.kind ?? ch.slots.secondary?.def.kind ?? 'knife' });
-    const allies = w.chars.filter((ch) => ch !== c && ch.alive && ch.team === c.team).map(unit);
+    const allies = w.chars.filter((ch) => ch.alive && this.isMate(w, ch)).map(unit);
     const R = localForceRatio(unit(c), allies, enemies);
     this.retreatR = R;
     const engagedClose = this.state === 'engage' && !!tg && tg.pos.distanceTo(c.pos) < 8;
@@ -1781,7 +1798,7 @@ export class Bot {
   private fallbackPoint(w: BotWorld, cx: number, cz: number): P | null {
     const c = this.c;
     const myD = Math.hypot(c.pos.x - cx, c.pos.z - cz);
-    const mates = w.chars.filter((ch) => ch !== c && ch.alive && ch.team === c.team && Math.hypot(ch.pos.x - cx, ch.pos.z - cz) > myD + 5)
+    const mates = w.chars.filter((ch) => ch.alive && this.isMate(w, ch) && Math.hypot(ch.pos.x - cx, ch.pos.z - cz) > myD + 5)
       .sort((p, q) => p.pos.distanceTo(c.pos) - q.pos.distanceTo(c.pos));
     const home = this.brain.side === 'attack' ? w.map.spawns.attack : w.map.spawns.defend;
     const targets: P[] = [...mates.slice(0, 1).map((m) => ({ x: m.pos.x, z: m.pos.z })), ...home.slice(0, 1)];
@@ -1888,7 +1905,7 @@ export class Bot {
   private fallbackPlan(w: BotWorld): boolean {
     const c = this.c, t = w.time;
     if (!this.fallbackGoal) return false;
-    const allies = w.chars.filter((ch) => ch !== c && ch.alive && ch.team === c.team && ch.pos.distanceTo(c.pos) < 12).length;
+    const allies = w.chars.filter((ch) => ch.alive && this.isMate(w, ch) && ch.pos.distanceTo(c.pos) < 12).length;
     const alone = this.matesAlive(w) === 0 && !this.survival(w);
     if (t >= this.fallbackUntil || w.bomb.state === 'planted' || allies >= 2 || alone) {
       if (allies >= 2 && t < this.fallbackUntil) this.brain.say(c, "Help's here, pushing back!");
@@ -1935,7 +1952,7 @@ export class Bot {
     const fx = -Math.sin(moveYaw), fz = -Math.cos(moveYaw);
     let near = 0, behind = 0;
     for (const m of w.chars) {
-      if (m === c || !m.alive || m.team !== c.team) continue;
+      if (!m.alive || !this.isMate(w, m)) continue;
       const dx = m.pos.x - c.pos.x, dz = m.pos.z - c.pos.z;
       if (Math.hypot(dx, dz) > 12) continue;
       near++;
@@ -1971,7 +1988,7 @@ export class Bot {
     const c = this.c;
     const me = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
     for (const m of w.chars) {
-      if (m === c || !m.alive || m.team !== c.team || m.hSpeed() < 1) continue;
+      if (!m.alive || !this.isMate(w, m) || m.hSpeed() < 1) continue;
       const a = this.brain.assignments.get(m.id);
       if (a?.lurk || a?.kind !== 'attack') continue;
       if (Math.hypot(wp.x - m.pos.x, wp.z - m.pos.z) > me + 4 && m.pos.distanceTo(c.pos) < 30) return true;

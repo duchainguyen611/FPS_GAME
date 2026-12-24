@@ -7,7 +7,7 @@ import Peer, { type DataConnection } from 'peerjs';
  */
 
 /** Đổi khi giao thức mạng thay đổi: máy khác phiên bản không vào chung phòng được. */
-export const NET_VERSION = 9;
+export const NET_VERSION = 10;
 const PREFIX = 'diemnong-p1-';
 /** Mã phòng: bỏ các chữ dễ nhầm (0/O, 1/I/L). */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

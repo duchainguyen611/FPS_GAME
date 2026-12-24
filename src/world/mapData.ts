@@ -1,6 +1,7 @@
 import type { GrenadeId } from '../game/weapons';
 import type { MeshFlag } from './meshFlags';
 import { buildHueMapData } from './hue/build';
+import { buildSaPaMapData } from './saPa/data';
 import { setPits, underWater, type AABB, type BoxKind, type Pit } from './collision';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
@@ -16,7 +17,7 @@ import { MAP_PROPS, type MapProp } from './maps/mapProps';
  * Bắc (-Z) là phe Phòng thủ, Nam (+Z) là phe Tấn công.
  * Tọa độ "ô" (c, r): c tăng theo +X, r tăng theo +Z. Thế giới: x = ORIGIN + c*CELL.
  */
-export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang';
+export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
 /**
@@ -49,6 +50,17 @@ function tiledFile(base: string): string {
   return base + '.glb';
 }
 export const isMapId = (v: unknown): v is MapId => MAPS.some((m) => m.id === v);
+
+/** Bản đồ chỉ dành cho Đấu đội (không có khu bom nên không nằm trong MAPS). Sa Pa dựng hoàn toàn bằng code (world/saPa/). */
+export const TDM_MAPS: { id: MapId; name: string; file: string | null }[] = [
+  { id: 'sa_pa', name: 'Sa Pa', file: null },
+];
+/** Mọi bản đồ của game, kể cả bản đồ riêng của Đấu đội. */
+export const ALL_MAPS = [...MAPS, ...TDM_MAPS];
+/** Tên và file của một bản đồ bất kỳ. */
+export const mapInfo = (id: MapId) => ALL_MAPS.find((m) => m.id === id) ?? MAPS[0];
+/** Như isMapId nhưng nhận cả bản đồ riêng của Đấu đội (dùng cho gói tin online). */
+export const isAnyMapId = (v: unknown): v is MapId => ALL_MAPS.some((m) => m.id === v);
 
 /**
  * Kích thước bản đồ đang chơi. Đổi theo bản đồ (buildMapData gán lại): mọi nơi dùng (lưới đường đi, radar,
@@ -138,6 +150,12 @@ export interface MapData {
   shops?: ShopFront[];
   /** Vật cản thêm bằng code (map .glb): hình dựng ở mapBuilder, hộp đã nằm trong shapes / boxes. */
   props?: MapProp[];
+  /** Không có khu đặt bom: `sites` chỉ là mốc kỹ thuật cho bot (tâm đường A, B), không vẽ và không đặt bom được. */
+  bombless?: boolean;
+  /** Điểm hồi sinh Đấu đội của từng phe, kèm hướng quay mặt ra lối đi. */
+  tdmSpawns?: { attack: (P & { yaw: number })[]; defend: (P & { yaw: number })[] };
+  /** Điểm bot Đấu đội tuần tra (rải trên các đường, ngoài khu hồi sinh). */
+  patrol?: P[];
 }
 
 /**
@@ -199,6 +217,9 @@ function kindOf(type: string, h: number, penetrable = false): BoxKind {
 }
 
 
+/** Bản đồ có dữ liệu va chạm trong src/world/maps/*.json. */
+type GlbMapId = Exclude<MapId, 'hue' | 'sa_pa'>;
+
 interface MapJson {
   /** 'nav': radar dựng từ lưới đi lại (xem MapData.radarFromNav). */
   radar?: 'nav';
@@ -208,7 +229,7 @@ interface MapJson {
   colliders: ColliderJson[];
   markers: Record<string, { x: number; y: number; z: number; extras: { size?: number[]; label?: string; rect?: number[] } }>;
 }
-const JSONS: Record<Exclude<MapId, 'hue'>, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson, da_nang: daNang as MapJson };
+const JSONS: Record<GlbMapId, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson, da_nang: daNang as MapJson };
 
 /** Đặt kích thước bản đồ đang chơi (bản đồ dựng bằng code). */
 export function setMapBounds(cell: number, grid: number, origin: number) {
@@ -272,6 +293,7 @@ export function holePatchBoxes(id: MapId): AABB[] {
 /** Dữ liệu bản đồ. Huế dựng bằng code (world/hue/); Hà Nội, Sài Gòn từ file: phần chiến thuật cho bot tính sau bằng prepareMap (mapAuto.ts). */
 export function buildMapData(id: MapId = 'hue'): MapData {
   if (id === 'hue') return buildHueMapData();
+  if (id === 'sa_pa') return buildSaPaMapData();
   return buildGenericMap(id);
 }
 
@@ -282,7 +304,7 @@ export const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.m
  * đặt bom dưới nước được (người dùng 2026-12-13). Vùng nước là của bản đồ dựng gần nhất (setPits).
  */
 export function bombsiteAt(map: MapData, x: number, z: number): SiteId | null {
-  if (underWater(x, z)) return null;
+  if (map.bombless || underWater(x, z)) return null;
   for (const s of map.sites) if (inRect(map.bombsites[s], x, z)) return s;
   return null;
 }
@@ -318,7 +340,7 @@ const LABELS: Record<string, string> = {
 };
 
 /** Tên khu bom và khu giữa của từng bản đồ mới. */
-const META: Record<Exclude<MapId, 'hue'>, Partial<Record<SiteId, string>> & { mid: string }> = {
+const META: Record<GlbMapId, Partial<Record<SiteId, string>> & { mid: string }> = {
   ha_noi: { A: 'Khu A · Chợ', B: 'Khu B · Hồ Sen', mid: 'Cây đa' },
   sai_gon: { A: 'Khu A · Bến Cảng Sông', B: 'Khu B · Chợ', C: 'Khu C · Bến Kênh', mid: 'Quảng trường giữa' },
   da_nang: { A: 'Khu A · Tháp Gạch', B: 'Khu B · Chợ Sông', mid: 'Cầu Kỳ Lân' },
@@ -328,7 +350,7 @@ const META: Record<Exclude<MapId, 'hue'>, Partial<Record<SiteId, string>> & { mi
  * Bản đồ dựng từ điểm mốc trong file (.glb): khu bom, điểm xuất phát, vùng mua, tên vị trí đều có sẵn kèm độ cao.
  * Chỗ giữ, tuyến đường, chỗ đặt bom, lựu ném vào khu: để trống, prepareMap tính từ lưới đường đi.
  */
-function buildGenericMap(id: Exclude<MapId, 'hue'>): MapData {
+function buildGenericMap(id: GlbMapId): MapData {
   const j = JSONS[id];
   setBounds(j);
   const meta = META[id];

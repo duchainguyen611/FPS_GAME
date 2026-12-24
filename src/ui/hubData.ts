@@ -15,6 +15,7 @@ export const MAP_BLURB: Record<MapId, string> = {
   ha_noi: 'Phố nghề, tháp giữa hồ',
   sai_gon: 'Kênh, chợ, dãy chung cư',
   da_nang: 'Tháp Chăm, Chợ Hàn, vòng quay',
+  sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
 };
 
 /** Tên và mô tả độ khó bot (mục 3.1). */
@@ -44,13 +45,25 @@ export interface FunMode {
 export const FUN_MODES: FunMode[] = [
   {
     id: 'deathmatch', name: 'Tử chiến', tagline: 'Ai hạ nhiều nhất thì thắng', accent: '#ff5a45', weapon: 'ak47',
-    rules: '15 người, ai cũng là địch. Hồi sinh sau 2 giây, trận 10 phút, bản đồ ngẫu nhiên.',
+    rules: '16 người, ai cũng là địch. Hồi sinh sau 2 giây, trận 10 phút, bản đồ ngẫu nhiên.',
   },
   {
     id: 'gungame', name: 'Vua súng', tagline: 'Hạ địch để đi qua 8 vũ khí', accent: '#3fd6c0', weapon: 'ak47', tiers: true,
-    rules: '15 người. Hạ 5 địch thì đổi vũ khí, xong cấp Dao trước là thắng. Trận 10 phút, bản đồ ngẫu nhiên.',
+    rules: '16 người. Hạ 5 địch thì đổi vũ khí, xong cấp Dao trước là thắng. Trận 10 phút, bản đồ ngẫu nhiên.',
+  },
+  {
+    id: 'teamdeathmatch', name: 'Đấu đội', tagline: '8 đấu 8, đội hạ nhiều hơn thắng', accent: '#7cc4ff', weapon: 'm4a4',
+    rules: '16 người, hai đội. Hồi sinh sau 3 giây, trận 12 phút. Mỗi 2 phút cả phòng đổi nhóm súng, từ súng lục tới súng trường. Chết rồi bấm B để chọn khẩu. Nhân vật ngẫu nhiên trong 16 mẫu, đồng đội cùng phe với bạn. Bản đồ Sa Pa.',
   },
 ];
+
+/** Luật một câu dưới ô chọn chế độ ở phòng chờ online. */
+export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm', string> = {
+  bomb: '5 đấu 5, đặt hoặc gỡ bom.',
+  dm: 'Ai cũng là địch, hạ nhiều nhất thì thắng.',
+  gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
+  tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
+};
 
 /** Súng 5 nhân vật sảnh cầm theo phe (chỉ để nhìn). */
 export const CREW_WEAPONS: Record<'attack' | 'defend', WeaponId[]> = {
@@ -58,5 +71,5 @@ export const CREW_WEAPONS: Record<'attack' | 'defend', WeaponId[]> = {
   defend: ['m4a4', 'famas', 'm4a1s', 'aug', 'm4a4'],
 };
 
-/** Phòng tập: khoảng cách đặt bia (m). */
-export const PRACTICE_DISTANCES = [5, 10, 20];
+/** Phòng tập: khoảng cách đặt bia cố định (m) — không cho chọn. */
+export const PRACTICE_DISTANCE = 5;

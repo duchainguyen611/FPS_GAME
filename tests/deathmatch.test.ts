@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { areOpponents, deathmatchStandings, DEATHMATCH, Match } from '../src/game/match';
 
 describe('deathmatch roster size', () => {
-  it('has 15 players split 10 police and 5 thief', () => {
-    expect(DEATHMATCH.playerCount).toBe(15);
+  it('has 16 players split 8 police and 8 thief', () => {
+    expect(DEATHMATCH.playerCount).toBe(16);
     expect(DEATHMATCH.perOutfit.police + DEATHMATCH.perOutfit.thief).toBe(DEATHMATCH.playerCount);
-    expect(DEATHMATCH.perOutfit).toEqual({ police: 10, thief: 5 });
+    expect(DEATHMATCH.perOutfit).toEqual({ police: 8, thief: 8 });
   });
 });
 import { Character } from '../src/game/character';

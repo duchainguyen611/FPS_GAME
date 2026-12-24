@@ -1,4 +1,5 @@
 import type { Side, Team } from './character';
+import { MAX_PLAYERS, TDM, tdmWinner } from './teamDeathmatch';
 
 /** Bậc tiền thua sau khi thua vòng súng lục (bậc 2 = $1.900). */
 export const ECON_PISTOL_LOSS_STEP = 2;
@@ -27,10 +28,10 @@ export const BOMB_BLAST = { damage: 500, sigma: 13 };
 /** Tử chiến: khẩu chính bot tự chọn lần đầu (người chơi tự mua, mới vào chỉ có súng lục). */
 export const DM_BOT_GUNS = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'mp9', 'ump45', 'p90', 'awp', 'xm1014'] as const;
 /**
- * Tử chiến: 15 người = 10 cảnh sát (5 cũ + 5 đặc nhiệm) + 5 khủng bố, mỗi người một bộ đồ khác nhau.
+ * Tử chiến / Vua súng: 16 người = 8 đặc nhiệm + 8 khủng bố, mỗi người một bộ đồ khác nhau (roster.ts). Vẫn là đấu đơn.
  * `perOutfit` là số người theo bộ đồ phe (phe nào mặc cảnh sát tùy bên Thủ/Công của trận).
  */
-export const DEATHMATCH = { playerCount: 15, perOutfit: { police: 10, thief: 5 }, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
+export const DEATHMATCH = { playerCount: MAX_PLAYERS.dm, perOutfit: { police: 8, thief: 8 }, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
 
 export function areOpponents(a: { id: number; team: Team }, b: { id: number; team: Team }, deathmatch = false) {
   return a.id !== b.id && (deathmatch || a.team !== b.team);
@@ -64,12 +65,21 @@ export class Match {
   /** Bậc tiền thua (0–5): thua +1, thắng −1 (kiểu CS:GO), về 0 khi đổi phe / hiệp phụ. */
   lossStreak: Record<Team, number> = { blue: 0, orange: 0 };
 
-  constructor(blueSide: Side, readonly practice = false, readonly deathmatch = false) {
+  /**
+   * deathmatch: chế độ hồi sinh, một đồng hồ 10 phút, không có bom (Tử chiến, Vua súng, Đấu đội).
+   * teams: Đấu đội — tính điểm theo đội, chỉ người khác đội mới là địch.
+   */
+  constructor(blueSide: Side, readonly practice = false, readonly deathmatch = false, readonly teams = false) {
     this.sideOf = { blue: blueSide, orange: blueSide === 'attack' ? 'defend' : 'attack' };
     if (practice) { this.phase = 'live'; this.timeLeft = 0; }
     // Tử chiến: đứng yên đếm ngược DEATHMATCH.countdown giây rồi mới bắt đầu 10 phút
-    if (deathmatch) { this.phase = 'freeze'; this.timeLeft = DEATHMATCH.countdown; }
+    if (deathmatch) { this.phase = 'freeze'; this.timeLeft = teams ? TDM.countdownSeconds : DEATHMATCH.countdown; }
   }
+
+  /** Ai cũng là địch của nhau (Tử chiến, Vua súng). */
+  get ffa() { return this.deathmatch && !this.teams; }
+  /** Thời lượng trận của chế độ hồi sinh (giây). */
+  get duration() { return this.teams ? TDM.durationSeconds : DEATHMATCH.duration; }
 
   teamOnSide(side: Side): Team { return this.sideOf.blue === side ? 'blue' : 'orange'; }
 
@@ -113,14 +123,15 @@ export class Match {
       if (this.phase === 'freeze') {
         if (this.timeLeft > 0) return ev;
         this.phase = 'live';
-        this.timeLeft = DEATHMATCH.duration;
+        this.timeLeft = this.duration;
         this.roundElapsed = 0;
         return ['live'];
       }
-      this.roundElapsed = Math.min(DEATHMATCH.duration, this.roundElapsed + dt);
+      this.roundElapsed = Math.min(this.duration, this.roundElapsed + dt);
       if (this.timeLeft > 0) return ev;
       this.timeLeft = 0;
       this.phase = 'over';
+      if (this.teams) this.matchWinner = tdmWinner(this.score);   // bằng điểm: null = hòa
       return ['matchOver'];
     }
     if (this.phase === 'live') {

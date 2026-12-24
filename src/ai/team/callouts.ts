@@ -20,6 +20,10 @@ export function killText(left: number, weakAt: string | null): string {
   return `Got one, ${left} left!`;
 }
 
+/** Đấu đội (có hồi sinh nên không đếm số còn lại): báo chỗ vừa hạ địch / chỗ đồng đội vừa ngã. */
+export const respawnKillText = (place: string) => `Got him, ${place}!`;
+export const mateDownText = (name: string, place: string) => `${name} down, ${place}!`;
+
 interface Pending { at: number; who: Character; place: string; isSite: boolean; ping: Vector3 }
 
 /**

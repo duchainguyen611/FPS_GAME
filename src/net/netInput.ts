@@ -5,6 +5,8 @@
 export interface InputSource {
   isDown(code: string): boolean;
   wasPressed(code: string): boolean;
+  /** Phím vật lý vừa bấm, không qua bảng phím đổi được (chỉ máy này có; menu số dùng). */
+  rawPressed?(code: string): boolean;
   wasClicked(): boolean;
   wasRightClicked(): boolean;
   readonly mouseLeft: boolean;

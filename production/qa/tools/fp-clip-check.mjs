@@ -26,6 +26,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await page.addInitScript((side) => localStorage.setItem('diem-nong-settings', JSON.stringify({ side, map: 'hue', quality: 'low', volume: 0, voice: 'off', music: 'off', ambient: 'off', showFps: 'off' })), side);
+  if (process.env.STEADY) await page.addInitScript((k) => { window.__vmReloadSteady = Number(k); }, process.env.STEADY);
   if (process.env.NEWDR) await page.addInitScript(() => { window.__vmNewDR = true; });   // đo cách rút / nạp mới (đã tắt) để so
   await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game && window.__game.map.id === 'hue', null, { timeout: 180000 });

@@ -1,7 +1,17 @@
-/** Bàn phím + chuột + khóa con trỏ. */
+import { keybinds } from './keybinds';
+
+/**
+ * Bàn phím + chuột + khóa con trỏ.
+ * isDown/wasPressed nhận mã gốc của hành động (vd 'KeyR' = nạp đạn); phím người chơi thật sự bấm
+ * được dịch qua bảng phím (Cài đặt › Phím). Menu cần phím vật lý (số trong bảng mua) dùng rawPressed.
+ */
 export class Input {
   private down = new Set<string>();
   private pressed = new Set<string>();
+  private rawDown = new Set<string>();
+  private rawPress = new Set<string>();
+  /** Phím vật lý → mã gốc đã dịch lúc nhấn (để nhả đúng mã dù bảng phím đổi giữa chừng). */
+  private held = new Map<string, string>();
   mouseDX = 0;
   mouseDY = 0;
   mouseLeft = false;
@@ -17,15 +27,27 @@ export class Input {
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       if (this.typing) return;
-      if (['Tab', 'Space', 'ControlLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code) && this.locked) e.preventDefault();
+      const code = keybinds.translate(e.code);
+      if (this.locked && (['Tab', 'Space', 'ControlLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code) || (code && code !== e.code))) e.preventDefault();
       if (e.code === 'Escape' && this.locked) document.exitPointerLock();
       if (e.code === 'F1' || e.code === 'F2') e.preventDefault(); // mua nhanh, không mở trợ giúp / đổi tên
       if (this.locked && (e.ctrlKey || e.metaKey) && e.code !== 'ControlLeft') e.preventDefault();
-      if (!this.down.has(e.code)) this.pressed.add(e.code);
-      this.down.add(e.code);
+      if (!this.rawDown.has(e.code)) this.rawPress.add(e.code);
+      this.rawDown.add(e.code);
+      if (!code || this.held.has(e.code)) return;
+      this.held.set(e.code, code);
+      if (!this.down.has(code)) this.pressed.add(code);
+      this.down.add(code);
     });
-    window.addEventListener('keyup', (e) => this.down.delete(e.code));
-    window.addEventListener('blur', () => { this.down.clear(); this.mouseLeft = this.mouseRight = false; });
+    window.addEventListener('keyup', (e) => {
+      this.rawDown.delete(e.code);
+      const code = this.held.get(e.code);
+      this.held.delete(e.code);
+      if (code && ![...this.held.values()].includes(code)) this.down.delete(code);
+    });
+    // Đổi phím giữa trận: nhả hết để không kẹt phím cũ
+    keybinds.onChange(() => this.releaseAll());
+    window.addEventListener('blur', () => { this.releaseAll(); this.mouseLeft = this.mouseRight = false; });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       // Trình duyệt đôi khi làm rơi mouseup khi khóa chuột (giữ bắn lâu → súng tự bắn mãi): đồng bộ theo e.buttons
@@ -50,7 +72,7 @@ export class Input {
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.canvas;
-      if (!this.locked) { this.down.clear(); this.mouseLeft = this.mouseRight = false; }
+      if (!this.locked) { this.releaseAll(); this.mouseLeft = this.mouseRight = false; }
       this.onLockChange(this.locked);
     });
   }
@@ -90,10 +112,15 @@ export class Input {
 
   setTyping(on: boolean) {
     this.typing = on;
-    if (on) { this.down.clear(); this.pressed.clear(); this.mouseLeft = this.mouseRight = false; }
+    if (on) { this.releaseAll(); this.pressed.clear(); this.rawPress.clear(); this.mouseLeft = this.mouseRight = false; }
   }
 
+  private releaseAll() { this.down.clear(); this.rawDown.clear(); this.held.clear(); }
+
+  /** Hành động có mã gốc `code` đang giữ (theo bảng phím). */
   isDown(code: string) { return this.down.has(code); }
+  /** Phím vật lý vừa bấm, không qua bảng phím (dùng cho số trong menu mua, Backspace). */
+  rawPressed(code: string) { return this.rawPress.has(code); }
   wasPressed(code: string) { return this.pressed.has(code); }
   wasClicked() { return this.clickPressed; }
   wasRightClicked() { return this.rightPressed; }
@@ -101,6 +128,7 @@ export class Input {
   /** Gọi cuối mỗi tick logic. */
   endTick() {
     this.pressed.clear();
+    this.rawPress.clear();
     this.clickPressed = false;
     this.rightPressed = false;
   }

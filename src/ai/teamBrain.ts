@@ -24,7 +24,7 @@ import { estimateWinProb } from './tactics/forceRatio';
 import { buyPlan } from './tactics/buyPlan';
 import { pickHiddenPlant } from './tactics/hiddenPlant';
 import { retakeStages } from './tactics/retake';
-import { CalloutQueue, hurtText, killText } from './team/callouts';
+import { CalloutQueue, hurtText, killText, mateDownText, respawnKillText } from './team/callouts';
 import type { BotWorld, Difficulty, SiteId, SoundEvent } from './types';
 
 /** Loại ping bản đồ bot dùng (khớp PingKind của giao diện). */
@@ -421,7 +421,11 @@ export class TeamBrain {
   }
 
   /** Vừa hạ một địch: báo còn mấy đứa, đứa nào yếu máu ở đâu (biết qua sát thương đội mình gây ra). */
-  killCall(w: BotWorld, killer: Character) {
+  killCall(w: BotWorld, killer: Character, victim?: Character) {
+    if (w.deathmatch) {
+      if (victim) this.say(killer, respawnKillText(this.placeName(victim.pos.x, victim.pos.z)));
+      return;
+    }
     const enemies = w.chars.filter((ch) => ch.team !== this.team && ch.alive);
     let weakAt: string | null = null;
     for (const e of enemies) {
@@ -431,6 +435,13 @@ export class TeamBrain {
       if (dealt >= 50 && info && w.time - info.time < 6) { weakAt = this.placeName(info.pos.x, info.pos.z); break; }
     }
     this.say(killer, killText(enemies.length, weakAt));
+  }
+
+  /** Đấu đội: đồng đội bot còn sống gần chỗ `victim` ngã nhất (trong 25 m) báo cho cả đội. */
+  mateDownCall(victim: Character) {
+    const near = this.bots.filter((b) => b.c.alive && b.c !== victim)
+      .map((b) => ({ c: b.c, d: b.c.pos.distanceTo(victim.pos) })).filter((x) => x.d < 25).sort((a, b) => a.d - b.d)[0];
+    if (near) this.say(near.c, mateDownText(victim.name, this.placeName(victim.pos.x, victim.pos.z)));
   }
 
   /** Tên nơi để báo (một nơi chỉ có một tên): khu bom "A · Chợ", giữa theo tên mid của map, còn lại theo callout gần nhất. */
@@ -1270,6 +1281,7 @@ export class TeamBrain {
     if (w.phase !== 'live') return [];
     const alive = this.bots.filter((b) => b.c.alive && b.c.team === this.team);
     if (!alive.length) return [];
+    if (w.deathmatch) return this.sendHelpers(w, player, at, alive);   // Đấu đội: không có khu bom để kéo cả đội
     if (this.side === 'attack' && !this.planted && !this.saving) {
       const near = this.sites.find((s) => Math.hypot(at.x - this.map.siteCenters[s].x, at.z - this.map.siteCenters[s].z) <= PLAYER_CALL.siteRadius);
       const site = near ?? (enemy ? null : this.sideOf(at, PLAYER_CALL.sideMargin));
@@ -1431,6 +1443,7 @@ export class TeamBrain {
     const out: Character[] = [];
     for (const b of this.bots) {
       if (!b.c.alive || b.c.action || b.state === 'engage' || b.c.pos.distanceTo(at) > PLAYER_RETREAT.radius) continue;
+      if (w.deathmatch) { b.rallyTo({ x: goal.x, z: goal.z }, w.time); out.push(b.c); continue; }
       const a = this.assignments.get(b.c.id);
       this.assignments.set(b.c.id, { kind: 'hold', site: a?.site ?? 'mid', route: [], goal: { x: goal.x, z: goal.z } });
       b.onNewAssignment();
@@ -1476,6 +1489,7 @@ export class TeamBrain {
     const site = this.nearestSite(at.x, at.z).s;
     for (const b of helpers) {
       const g = { x: goal.x + rand(-1.2, 1.2), z: goal.z + rand(-1.2, 1.2) };
+      if (w.deathmatch) { b.rallyTo(g, w.time); continue; }
       const attacking = this.side === 'attack' && !this.planted;
       this.assignments.set(b.c.id, attacking
         ? { kind: 'attack', site: this.plan, route: [], goal: g }

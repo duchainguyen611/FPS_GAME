@@ -358,6 +358,17 @@ export class TpHands {
     }
   }
 
+  /**
+   * Đưa cổ tay `side` tới `target` (thế giới), giữ hướng bàn tay của clip — dùng khi đặt / gỡ bom (tay trên quả bom).
+   * Gọi sau mixer.update; restore() trả về clip ở khung sau. w 0..1: trộn với tư thế clip.
+   */
+  reachWorld(side: Side, target: THREE.Vector3, w: number) {
+    const a = this.arms.find((x) => x.side === side);
+    if (!a || w < 0.01) return;
+    a.hand.getWorldQuaternion(_rot);
+    this.reach(a, w, _tg.copy(target), _rot.clone(), null, 0);
+  }
+
   private reach(a: Arm, w: number, target: THREE.Vector3, rot: THREE.Quaternion, slideAlong: THREE.Object3D | null, minZ: number) {
     if (!this.touched) {
       for (const x of this.arms) { x.base[0].copy(x.upper.quaternion); x.base[1].copy(x.lower.quaternion); x.base[2].copy(x.hand.quaternion); }

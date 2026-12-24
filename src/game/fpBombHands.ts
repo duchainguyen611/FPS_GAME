@@ -502,6 +502,18 @@ export const PLANT_KEYS = [6, 4, 1, 5, 8, 7, 3];
 /** Phím `k` của bàn phím trong hệ thân bom (khớp với lưới phím của viewmodel.ts). */
 export const keyPos = (k: number, out: THREE.Vector3) => out.set(-0.06 + (k % 3) * 0.035, 0.072, -0.03 - Math.floor(k / 3) * 0.03);
 
+/**
+ * Bom đặt xong nằm trước mũi chân người đặt PLANT_BOMB_FORWARD mét (cùng chỗ bom dưới đất của mô hình người thứ ba,
+ * TP_PLANT_BOMB_Z ở glbCharacter.ts). Chỉ là chỗ vẽ: vị trí luật của bom (bán kính gỡ, nổ) vẫn là chỗ người đứng.
+ */
+export const PLANT_BOMB_FORWARD = 0.35;
+/** Lúc quỳ đặt / gỡ bom camera quay dần nhìn vào bom dưới đất, bom nằm thấp hơn tâm màn hình ngần này (rad). Chỉ là hình. */
+export const PLANT_LOOK_BELOW = 0.42;
+/** Chỗ bom nằm dưới đất (thế giới) khi người đứng ở `pos` (chân), quay mặt `yaw`. */
+export function plantSpot(pos: { x: number; y: number; z: number }, yaw: number, out: THREE.Vector3): THREE.Vector3 {
+  return out.set(pos.x - Math.sin(yaw) * PLANT_BOMB_FORWARD, pos.y, pos.z - Math.cos(yaw) * PLANT_BOMB_FORWARD);
+}
+
 /** Một khung hình đặt bom. */
 export interface PlantFrame {
   /** 0..1: đang cầm → bom nằm dưới đất. */

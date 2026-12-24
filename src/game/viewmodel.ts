@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import { applyDraw, drawStyleFor } from './fpDraw';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp } from '../core/math';
-import { applySwatArms, fpModel, showSuppressor, swatArmsFor, weaponFile, outfitOf, type Outfit } from './assets';
+import { applySwatArms, applyThiefArms, armSkinOf, fpModel, showSuppressor, swatArmsFor, weaponFile, outfitOf, type Outfit } from './assets';
 import { muzzleFlashTexture } from './graphics';
 import { buildFlameProngs, flameTexture } from './effects';
 import type { Character } from './character';
 import { GRENADE_COLOR, GUN_LOOK, lookParts } from './meshes';
 import { WEAPONS, type WeaponId } from './weapons';
 import { FpHands } from './fpHandRig';
+import { reloadStyleOf } from './fpReloadApi';
 import { ShellEjector, ejectPort } from './shellEject';
-import { BombArms, BombHands, DefuseHands, plantPose, cutPose, kitPose } from './fpBombHands';
+import { defuseLid, buildBombBody, BOMB_BOTTOM, BOMB_CENTER_Z, BOMB_LED_OFF, BOMB_LED_ON, BOMB_SCREEN_IDLE, BOMB_SCREEN_ON } from './bombModel';
+import { BombArms, BombHands, DefuseHands, plantPose, plantSpot, cutPose, kitPose } from './fpBombHands';
+import type { FpBolt } from './fpBolt';
 
 /** Khối bo cạnh (cạnh vát bắt sáng, trông bớt "hộp giấy"); cache theo kích thước. */
 const geos = new Map<string, THREE.BufferGeometry>();
@@ -70,6 +73,9 @@ const FINGER_TIP = new THREE.Vector3(-0.068, -0.05, -0.02);
 const _t = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _m4 = new THREE.Matrix4(), _m5 = new THREE.Matrix4();
+const _qBase = new THREE.Quaternion(), _qT = new THREE.Quaternion(), _qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.1);
+const _baseInv = new THREE.Matrix4(), _t2 = new THREE.Vector3();
+const _gp = new THREE.Vector3(), _gs = new THREE.Vector3(), _gq = new THREE.Quaternion(), _one3 = new THREE.Vector3(1, 1, 1), _yAxis = new THREE.Vector3(0, 1, 0);
 /** Lựu đạn trên tay: quả lựu (ẩn khi rời tay), khoen chốt và tay trái giật chốt. */
 interface GrenadeRig { nade: THREE.Group; ring: THREE.Object3D; ringRest: THREE.Vector3; hand: THREE.Group; handRest: THREE.Vector3 }
 /**
@@ -91,9 +97,13 @@ interface GlbRig {
   firePending: boolean;
   /** Súng chính / khẩu tay trái (súng đôi) và đầu nòng; leftShot: phát vừa bắn là của tay trái. */
   gun: THREE.Object3D; gunL: THREE.Object3D | null; leftShot: boolean;
+  /** Giữ súng trong khung lúc nạp theo clip gốc (reloadSteady): xương WeaponSocket, tư thế nghỉ (hệ g), mức khử đã lọc. */
+  steady?: { g: THREE.Object3D; sock: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3; k: number };
   muzzle: THREE.Object3D; sight: THREE.Object3D | null;
   /** Súng săn nạp từng viên: mở (ReloadStart) → nhét từng viên (ReloadShell lặp) → đóng (ReloadEnd). */
   shell: 'none' | 'start' | 'loop' | 'end';
+  /** Tay khoá dựng bằng code (fpBolt.ts), null nếu súng không có. */
+  bolt: FpBolt | null;
   /** Dao: lần chém nhẹ sau dùng động tác Slash2 (xen kẽ hai đường chém). */
   slashAlt: boolean;
   extras: Record<string, unknown>;
@@ -117,11 +127,26 @@ interface DefuseRig {
 /** Gỡ bom (toạ độ trong thân bom): x của 3 dây, độ cao mặt dây, z chỗ cắt; mép trái tay trái giữ; chỗ kẹp bộ gỡ. */
 const WIRE_X = [-0.055, 0, 0.055], WIRE_Y = 0.064, WIRE_CUT_Z = -0.065;
 const DEFUSE_HOLD_L = new THREE.Vector3(-0.155, 0.0, -0.065);
-const KIT_AT = new THREE.Vector3(0.1, 0.085, -0.03);
+const KIT_AT = new THREE.Vector3(0.1, 0.095, -0.03);   // đáy hộp nằm trên gờ bảng dây (kể cả lúc ấn, lúc vặn)
 /** Nút bấm của bộ gỡ (hệ hộp): mặt trên, góc xa bên phải, ngay dưới đầu ngón cái. */
 const KIT_BTN = new THREE.Vector3(0.031, 0.022, -0.045);
 /** Đầu hàm kìm trong nhóm kìm. */
 const JAW_TIP = new THREE.Vector3(0, 0, -0.07);
+/** Dụng cụ gỡ đi từ trên xuống: điểm chờ cao hơn chỗ làm TOOL_ABOVE m theo pháp tuyến mặt trên bom; tới đó ở TOOL_DESCEND_AT
+ *  phần đường đi rồi hạ thẳng xuống. TOOL_HOP: nhấc kìm khi sang dây kế. */
+const TOOL_ABOVE = 0.12, TOOL_DESCEND_AT = 0.6, TOOL_HOP = 0.05;
+/** Pháp tuyến mặt trên thân bom gỡ (thân nghiêng 1,1 rad về phía mắt) trong hệ base. */
+const _up = new THREE.Vector3(0, Math.cos(1.1), Math.sin(1.1));
+const _above = new THREE.Vector3(), _rise = new THREE.Vector3(), _t3 = new THREE.Vector3();
+/** Đường dụng cụ: rest → phía trên `at` → hạ xuống `at` theo k 0..1 (ghi vào out). */
+function toolPath(rest: THREE.Vector3, at: THREE.Vector3, k: number, out: THREE.Vector3) {
+  _above.copy(at).addScaledVector(_up, TOOL_ABOVE);
+  if (k >= TOOL_DESCEND_AT) return out.lerpVectors(_above, at, ease((k - TOOL_DESCEND_AT) / (1 - TOOL_DESCEND_AT)));
+  // Chỗ nghỉ ở dưới mép phải: nhấc lên tới độ cao điểm chờ trước (nửa đầu), rồi mới đưa ngang tới trên bom (nửa sau)
+  _rise.copy(rest).addScaledVector(_up, _t3.subVectors(_above, rest).dot(_up));
+  const h = k / TOOL_DESCEND_AT;
+  return h < 0.5 ? out.lerpVectors(rest, _rise, ease(h / 0.5)) : out.lerpVectors(_rise, _above, ease((h - 0.5) / 0.5));
+}
 /** Dây đứt bật ra: nảy tắt dần (t giây sau khi cắt). */
 const PLIER_STEEL = 0xa8adb4;
 const springOut = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 22));
@@ -140,12 +165,62 @@ function skipHiddenMatrices<T extends { g: THREE.Object3D }>(v: T): T {
 /** Huỷ đặt bom giữa chừng: thời gian tay và bom về tư thế cầm (giây, theo quy ước blend 0,15–0,25 s). */
 const PLANT_CANCEL = 0.2;
 /** Quỳ đặt / gỡ bom: thời gian hạ / đứng (giây) và độ cao mắt khi quỳ (m). */
-const KNEEL_TIME = 0.35, KNEEL_EYE = 1.0;
+const KNEEL_TIME = 0.35, KNEEL_EYE = 0.85;
+/** Đặt xong / huỷ: camera ngẩng từ chỗ nhìn bom về góc nhìn của người chơi trong ngần này giây (thấy bom nằm lại). */
+const PLANT_LOOK_BACK = 0.6;
+/** Gỡ bom: đặt bom của tay đúng chỗ quả bom thật (true) hay giữ hoạt ảnh gỡ cũ theo camera (false, người dùng chọn). */
+const DEFUSE_ON_WORLD_BOMB = false;
+/** Gỡ bom: thời gian (giây) hai tay đưa từ dưới khung hình lên tới bom, camera cúi nhìn xuống (cùng lúc quỳ). */
+const DEFUSE_INTRO = 0.55;
+/** Gỡ bom: thời gian (giây) cất súng (hạ xuống khỏi khung hình) trước khi hai tay đưa tới bom. */
+const DEFUSE_HOLSTER = 0.2;
+/** Góc mở nắp bom của tay gỡ (rad): quá 90° để nắp nằm ngả ra sau, không vướng kìm. */
+const DEFUSE_LID_OPEN = 2.95;
 const _q = new THREE.Quaternion();
 const _fwd = new THREE.Vector3();
 /** Khẩu to / bullpup sát camera (P90, AUG, FAMAS): đẩy súng ra xa thêm (m) để nhìn như các khẩu khác. */
 export const VM_PUSH: Record<string, number> = { p90: 0.15, aug: 0.06, famas: 0.06 };
 const _zUnit = new THREE.Vector3(0, 0, 1);
+/**
+ * Nạp đạn theo clip .glb gốc (2026-12-24): clip Reload xoay / hạ xương WeaponSocket tới ~30° (AK: thân súng, tay cầm
+ * và băng rơi xuống dưới mép màn hình, người chơi chỉ thấy nòng — "nạp đạn bị mất tay"). Khử phần lệch đó bằng cách
+ * xoay / dời CẢ cụm tay + súng (nhóm g, cứng) quanh ổ súng: tay vẫn bám súng đúng như clip, chỉ cả cụm ở lại trong khung.
+ * RELOAD_STEADY = phần lệch được khử (0 = clip gốc, 1 = súng đứng yên như lúc nghỉ); RELOAD_STEADY_TAU = lọc vào / ra (s).
+ */
+const RELOAD_STEADY = 0.75, RELOAD_STEADY_TAU = 0.08;
+const _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sp = new THREE.Vector3(), _sp2 = new THREE.Vector3();
+function steadyOf(scene: THREE.Object3D, g: THREE.Group): GlbRig['steady'] {
+  const sock = scene.getObjectByName('WeaponSocket');
+  if (!sock) return undefined;
+  // Gọi sau mixer.update(0) với Idle trọng số 1 (buildGlb): tư thế nghỉ của ổ súng trong hệ g
+  g.updateMatrixWorld(true);
+  const q = sock.getWorldQuaternion(new THREE.Quaternion()).premultiply(g.getWorldQuaternion(_sq).invert());
+  const p = g.worldToLocal(sock.getWorldPosition(new THREE.Vector3()));
+  return { g, sock, q, p, k: 0 };
+}
+function reloadSteady(st: NonNullable<GlbRig['steady']>, on: boolean, dt: number) {
+  const g = st.g;
+  const keep = (globalThis as { __vmReloadSteady?: number }).__vmReloadSteady ?? RELOAD_STEADY;   // đo trước/sau: 0 = clip gốc
+  st.k += ((on ? keep : 0) - st.k) * (dt > 0.1 ? 1 : 1 - Math.exp(-dt / RELOAD_STEADY_TAU));
+  if (st.k < 1e-4) { if (g.position.lengthSq() || g.quaternion.w !== 1) { g.position.set(0, 0, 0); g.quaternion.identity(); } st.k = 0; return; }
+  // Ổ súng theo clip, trong hệ g chưa xoay (bỏ xoay / dời khử của khung trước)
+  g.position.set(0, 0, 0); g.quaternion.identity();
+  g.updateMatrixWorld(true);
+  const q = st.sock.getWorldQuaternion(_sq).premultiply(g.getWorldQuaternion(_sq2).invert());
+  const p = g.worldToLocal(st.sock.getWorldPosition(_sp));
+  // C = lệch (nghỉ ← clip) theo mức k; xoay quanh ổ súng rồi dời ổ súng về phía chỗ nghỉ
+  // (slerp từ đơn vị: không dùng slerpQuaternions(a, this) — hàm chép a đè lên chính đích)
+  const c = _sq2.copy(st.q).multiply(q.invert());
+  _sq.copy(c); c.identity().slerp(_sq, st.k);
+  g.quaternion.copy(c);
+  g.position.copy(p).sub(_sp2.copy(p).applyQuaternion(c)).add(_sp2.copy(st.p).sub(p).multiplyScalar(st.k));
+  g.updateMatrixWorld(true);
+}
+/**
+ * 2026-12-24 người dùng: rút súng và nạp đạn về y như bản cũ (80c4bbe, clip .glb gốc), giữ cách cầm 5 ngón.
+ * Tắt lớp rút fpDraw, style nạp fpReload*, lớp rút lựu; để code tại chỗ (đặt false để bật lại).
+ */
+const oldDR = () => !(globalThis as { __vmNewDR?: boolean }).__vmNewDR;   // __vmNewDR: bật lại cách mới để đo so sánh (fp-clip-check NEWDR=1)
 /** Động tác một lần chạy cho hết (không bị cắt khi không còn lý do giữ). */
 const FINISH = new Set(['Fire', 'FireLeft', 'ReloadEnd', 'Slash', 'Slash2', 'Stab', 'Throw', 'Lob']);
 
@@ -159,10 +234,7 @@ const KNIFE_POS = new THREE.Vector3(0.17, -0.18, -0.45);
 export const KNIFE_LIGHT_TIME = 0.38;
 export const KNIFE_HEAVY_TIME = 0.75;
 
-const LED_OFF = new THREE.MeshBasicMaterial({ color: 0x2a0d0d });
-const LED_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(3) });
-const SCREEN_IDLE = new THREE.MeshBasicMaterial({ color: 0x0e2a12 });
-const SCREEN_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x40ff70).multiplyScalar(1.6) });
+const LED_OFF = BOMB_LED_OFF, LED_ON = BOMB_LED_ON, SCREEN_IDLE = BOMB_SCREEN_IDLE, SCREEN_ON = BOMB_SCREEN_ON;
 /** Số chữ số mã khi đặt bom (mỗi chữ số một tiếng bíp). */
 export const PLANT_DIGITS = 7;
 
@@ -200,6 +272,26 @@ export class ViewModel {
   private kneelT = 0;
   /** Độ hạ mắt (m) khi quỳ đặt / gỡ bom; camera góc nhìn thứ nhất trừ đi (game.ts). Không ảnh hưởng va chạm, hitbox. */
   kneelDrop = 0;
+  /** 0..1: đặt bom, camera cúi nhìn bom trên đất (game.ts trộn pitch camera về PLANT_LOOK_PITCH theo số này). */
+  plantLook = 0;
+  /** 0..1: bom đã xuống tới đất (giữ 1 cả lúc buông). game.ts trộn FOV tay súng về FOV camera chính theo số này để bom
+   * dưới đất của tay khớp đúng chỗ trên màn hình với bom thật hiện ra lúc đặt xong. */
+  plantGround = 0;
+  /** Điểm (thế giới) camera quay nhìn vào khi quỳ đặt / gỡ bom, trọng số plantLook. */
+  lookAt = new THREE.Vector3();
+  /** Bom đã đặt (thế giới, game.ts gán): gỡ bom thì tay làm việc đúng chỗ, đúng hướng quả bom này. */
+  bombWorld: THREE.Object3D | null = null;
+  /** Khung gỡ bom hiện tại đặt bom của tay theo bom thật (true) hay theo hệ camera như cũ (không có bom thật). */
+  private defuseWorld = false;
+  /** Hướng nhìn (yaw) của người đang xem, cập nhật mỗi khung. */
+  private viewYaw = 0;
+  /** Camera chính (thế giới). Tay súng nằm ở cảnh riêng, camera riêng tại gốc → hệ tay súng = hệ camera chính. */
+  worldCamera: THREE.Camera | null = null;
+  /** Chỗ bom nằm dưới đất (thế giới) và hướng người đặt, cập nhật mỗi khung khi cầm bom. */
+  private plantAt = new THREE.Vector3();
+  private plantYaw = 0;
+  /** Tư thế tay bom của khung hình (animateBomb tính, placeBomb đặt sau khi root đã xong khung hình). */
+  private bombPend = { down: 0, reach: 0, key: new THREE.Vector3(), press: 0, lift: 0 };
   /** Hết động tác rút theo hình (≥ c.drawEnd): rút trong lúc tay gỡ bom đang rút xuống thì chạy lại từ đầu khi tay rút xong. */
   private lateDrawEnd = -1;
   private drawEndOf(c: Character) { return Math.max(c.drawEnd, this.lateDrawEnd); }
@@ -223,6 +315,10 @@ export class ViewModel {
   private outfit: Outfit = 'thief';
   /** Tay FP của bộ đồ đặc nhiệm (rằn ri + găng đen) hay tay phe thường. */
   private swatArms = false;
+  /** Bộ tay khủng bố của người đang xem (armSkinOf): tay áo, da / găng khớp nhân vật người thứ ba. */
+  private armSkin = '';
+  /** Bộ tay mỗi vũ khí đang mặc; khác armSkin thì thay đồ lúc cầm lên. */
+  private readonly gunSkin = new WeakMap<VmGun, string>();
   static readonly BOMB_THROW_TIME = 0.28;
   private defuse: DefuseRig | null = null;
 
@@ -280,6 +376,7 @@ export class ViewModel {
     const a = fpModel(this.outfit, id);
     if (!a || !a.animations.some((c) => c.name === 'Idle')) return null;
     if (this.swatArms) applySwatArms(a.scene);
+    else applyThiefArms(a.scene, this.armSkin);
     const g = new THREE.Group();
     g.add(a.scene);
     const mixer = new THREE.AnimationMixer(a.scene);
@@ -301,7 +398,7 @@ export class ViewModel {
     let hands: FpHands | null = null;
     if (a.scene.getObjectByName('FingerHand_R')) { mixer.update(0); hands = new FpHands(a.scene, file); }
     // Dao: bản cũ không có tay trái trong khung (GLB dao chỉ có tay găng phải) → ẩn bàn tay 5 ngón trái, khỏi hiện ở mép trái khi chém
-    if (def.slot === 'knife') { const fl = a.scene.getObjectByName('FingerHand_L'); if (fl) fl.visible = false; }
+    // (Người dùng 2026-12-24 muốn thấy tay trái khi cầm dao: không ẩn FingerHand_L nữa — trước đây ẩn làm lộ cẳng tay cụt.)
     return {
       g, muzzle: new THREE.Vector3(), kick,
       glb: {
@@ -311,6 +408,8 @@ export class ViewModel {
         gun, gunL: a.scene.getObjectByName('Weapon_' + file + '_L') ?? null, leftShot: false,
         muzzle: gun.getObjectByName('Muzzle') ?? gun.getObjectByName('Tip') ?? gun, sight: gun.getObjectByName('Sight') ?? null,
         shell: 'none', slashAlt: false, extras: a.extras,
+        bolt: null, // tay khoá dựng bằng code đã tắt: người dùng thấy xấu hơn không có
+        steady: steadyOf(a.scene, g),
       },
     };
   }
@@ -354,10 +453,14 @@ export class ViewModel {
         if (!ka.heavy) r.slashAlt = !r.slashAlt;
         want = ka.heavy ? 'Stab' : r.slashAlt && r.clips.has('Slash2') ? 'Slash2' : 'Slash';
         dur = ka.heavy ? KNIFE_HEAVY_TIME : KNIFE_LIGHT_TIME;
-      } else if (this.inspectT >= 0) { want = 'Inspect'; dur = ViewModel.INSPECT_TIME; }
+      }
+      // Khoe dao: không dùng clip Inspect (clip đưa tay rời cán, ngón lộn xộn) — FpHands xoay dao quanh chỗ nắm
     } else if (shot) {
       r.shell = 'none';
       want = r.clips.has('FireLeft') && (r.leftShot = !r.leftShot) ? 'FireLeft' : 'Fire';
+    } else if (!oldDR() && c.isReloading(time) && reloadStyleOf(weaponFile(def.id))) {
+      // Có style nạp đạn thủ tục (fpReloadApi): bỏ clip Reload gốc (clip làm súng chĩa dựng lên) — súng giữ dáng Idle,
+      // chỉ đi theo gunOffset / gunRot và mục tiêu tay của style (FpHands.applyStyle)
     } else if ((c.isReloading(time) || (c.reloadEnd > 0 && (r.shell === 'start' || r.shell === 'loop'))) && def.shellReload && r.clips.has('ReloadShell')) {
       // (reloadEnd > 0 mà đã quá giờ: viên vừa nhét chưa được tickWeapon cộng — vẫn đang nạp, không chạy đóng nạp rồi mở lại
       //  trong 1 khung giữa hai viên: tay súng giật 24–37° mỗi viên)
@@ -428,6 +531,9 @@ export class ViewModel {
     r.prev?.setEffectiveWeight(r.prevW);
     r.one?.setEffectiveWeight(r.oneW);
     r.mixer.update(dt);
+    // Súng lục: clip nghiêng súng để lộ ổ băng mà tay phải vẫn trong khung → giữ clip gốc (khử thì tay cầm rơi khỏi mép dưới)
+    if (r.steady) reloadSteady(r.steady, r.kind === 'gun' && def.kind !== 'pistol' && (c.isReloading(time) || (!!def.shellReload && r.shell === 'end' && r.oneName === 'ReloadEnd')), dt);
+    r.bolt?.update(dt);
     if (r.hands) {
       // Ngón trỏ giữ bóp cò trong lúc còn bắn (bắn liên thanh: giữ suốt loạt), nhả ra khi thôi bắn
       if (shot && r.kind === 'gun') r.trigT = Math.max(0.09, (60 / def.rpm) * 1.3);
@@ -440,13 +546,22 @@ export class ViewModel {
       // Súng săn: đoạn đóng nạp (ReloadEnd, sau khi hết isReloading) vẫn tính là clip nạp để tay về chỗ cầm dần
       const shellEnd = r.kind === 'gun' && !!def.shellReload && r.shell === 'end' && r.oneName === 'ReloadEnd';
       const clip = drawing && r.kind !== 'knife' ? 'draw' as const : r.kind === 'gun' && (c.isReloading(time) || shellEnd) ? 'reload' as const : undefined;
-      // Súng săn nạp từng viên: tiến độ không theo từng viên (không về chỗ cầm giữa các viên) — mở nạp 0→0,1,
-      // nhét đạn 0,5, đóng nạp 0,5→1 (cửa sổ về chỗ cầm nằm trong đoạn đóng nạp)
-      const prog = r.one ? clamp(r.one.time / Math.max(1e-3, r.one.getClip().duration), 0, 1) : 1;
-      const clipP = clip === 'reload' && def.shellReload ? (r.shell === 'start' ? 0.1 * prog : r.shell === 'end' ? 0.5 + 0.5 * prog : 0.5)
-        : clip === 'reload' ? clamp(1 - (c.reloadEnd - time) / def.reloadTime, 0, 1)
-        : clip === 'draw' && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined;
-      r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, clip, clipP });
+      const inspect = this.inspectT >= 0 ? this.inspectT : undefined;
+      if (!oldDR()) {
+        const reload = r.kind === 'gun' && c.isReloading(time) ? { t: time - (c.reloadEnd - def.reloadTime), dur: def.reloadTime } : undefined;
+        const ds = r.kind === 'gun' && time < this.drawEndOf(c) && def.drawTime > 0 ? drawStyleFor(def.id, def.kind) : null;
+        const draw = ds ? { p: Math.max(0, 1 - (this.drawEndOf(c) - time) / def.drawTime), tiltFrom: ds.tiltFrom, rackAt: ds.rackAt, rackBack: ds.rackBack } : undefined;
+        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, reload, draw, inspect });
+      } else {
+        // Súng săn nạp từng viên: tiến độ không theo từng viên (không về chỗ cầm giữa các viên) — mở nạp 0→0,1,
+        // nhét đạn 0,5, đóng nạp 0,5→1 (cửa sổ về chỗ cầm nằm trong đoạn đóng nạp)
+        const prog = r.one ? clamp(r.one.time / Math.max(1e-3, r.one.getClip().duration), 0, 1) : 1;
+        const clipP = clip === 'reload' && def.shellReload ? (r.shell === 'start' ? 0.1 * prog : r.shell === 'end' ? 0.5 + 0.5 * prog : 0.5)
+          : clip === 'reload' ? clamp(1 - (c.reloadEnd - time) / def.reloadTime, 0, 1)
+          : clip === 'draw' && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined;
+        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, clip, clipP, inspect, knife: r.kind === 'knife' && ka ? ka : undefined,
+          knifeDraw: r.kind === 'knife' && drawing && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined });
+      }
     }
   }
 
@@ -596,24 +711,8 @@ export class ViewModel {
       }
       case 'bom': {
         // Thân bom: 4 thỏi thuốc nổ quấn băng keo, bàn phím, màn hình mã, dãy đèn, dây điện
-        const body = new THREE.Group();
-        for (let i = 0; i < 4; i++) box(i % 2 ? 0xa88450 : 0xb8925a, 0.06, 0.08, 0.17, -0.09 + i * 0.06, 0, -0.06, body);
-        box(0x2b2b2b, 0.25, 0.085, 0.03, 0, 0, -0.02, body);
-        box(0x2b2b2b, 0.25, 0.085, 0.03, 0, 0, -0.11, body);
-        box(0x1f1f22, 0.15, 0.025, 0.12, -0.02, 0.05, -0.065, body);
-        for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) box(0x5a5d62, 0.025, 0.01, 0.022, -0.06 + k * 0.035, 0.066, -0.03 - r * 0.03, body);
-        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.006, 0.03), SCREEN_IDLE);
-        screen.position.set(0.04, 0.066, -0.035);
-        body.add(screen);
-        const leds: THREE.Mesh[] = [];
-        for (let i = 0; i < PLANT_DIGITS; i++) {
-          const led = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.006, 0.008), LED_OFF);
-          led.position.set(0.012 + i * 0.009, 0.066, -0.075);
-          body.add(led);
-          leds.push(led);
-        }
-        box(0xc23b2e, 0.012, 0.012, 0.16, 0.1, 0.045, -0.06, body).rotation.z = 0.4;
-        box(0x2a6fd0, 0.012, 0.012, 0.16, 0.112, 0.035, -0.06, body).rotation.z = 0.4;
+        // Cùng một hình với bom thế giới / người thứ ba (bombModel.ts)
+        const { body, leds, screen } = buildBombBody(box);
         g.add(body);
         // Tay 5 ngón .glb đúng phe: hai tay thẳng đỡ dưới hai đầu khối bom (bom nặng). Cảnh tay nằm ở nhóm chứa
         // (vai cố định theo camera), thân bom ở nhóm g (hạ xuống, đưa xa khi đặt).
@@ -709,7 +808,7 @@ export class ViewModel {
       if (k <= 0) { this.plantLast = null; this.plantCancelAt = -1; }
       const last = this.plantLast;
       const down = last ? last.down * k : 0, reach = last ? last.reach * k : 0;
-      g.position.set(0.06 - 0.06 * down, -0.21 - 0.05 * down, -0.46 - 0.12 * down);
+      g.position.set(0.06, -0.21, -0.46);
       // Khoe bom (F): nâng nhẹ, ngửa mặt phím về phía mắt và xoay ~25° quanh trục dọc rồi về. Xoay nhóm chứa thân bom
       // (tay 5 ngón bám theo thân), không xoay root: vai cố định theo camera nên bom và hai tay luôn trong khung.
       const ip = this.inspectT >= 0 && !last ? this.inspectT : -1;
@@ -720,8 +819,9 @@ export class ViewModel {
         g.rotation.set(0.3 * env, yaw * env, -0.05 * yaw * env);
       } else g.rotation.set(0, 0, 0);
       rig.body.position.set(0, 0, 0);
-      rig.body.rotation.set(1.1 * down, 0, 0);
-      this.poseBombHands(rig, reach, last ? last.key : bombKey(0, _kv), 0, 0);
+      rig.body.rotation.set(0, 0, 0);
+      this.setBombPend(down, reach, last ? last.key : bombKey(0, _kv), 0, 0);
+      this.plantLook = Math.max(this.plantLook, down);
       for (const l of rig.leds) l.material = LED_OFF;
       rig.screen.material = SCREEN_IDLE;
       return;
@@ -729,31 +829,67 @@ export class ViewModel {
     this.plantCancelAt = -1;
     const plant = plantPose(p, _kv);
     const { down, reach, press, lift, settle, digits } = plant;
-    // Bom xuống thấp và xa hơn (nằm trên đất), ra giữa màn hình, mặt phím ngửa lên về phía mắt. Bom nặng: nhấc nhẹ
-    // lên trước khi hạ, chạm đất thì lún một chút rồi đứng yên (settle); mỗi lần nhấn phím bom nhún rất nhẹ.
-    g.position.set(0.06 - 0.06 * down, -0.21 - 0.05 * down - 0.004 * settle, -0.46 - 0.12 * down);
+    // Tư thế cầm (hệ camera); placeBomb trộn về chỗ nằm trên đất (hệ thế giới) theo down. Chạm đất lún nhẹ (settle),
+    // mỗi lần nhấn phím bom nhún rất nhẹ. Lúc buông (lift) bom nằm yên dưới đất, chỉ hai tay rút lên.
+    g.position.set(0.06, -0.21, -0.46);
     g.rotation.set(0, 0, 0);
-    rig.body.rotation.set(1.1 * down, 0, 0);
-    rig.body.position.set(0, -0.0015 * press * (1 - lift), 0);
+    rig.body.rotation.set(0, 0, 0);
+    rig.body.position.set(0, -0.004 * settle - 0.0015 * press * (1 - lift), 0);
+    this.plantLook = Math.max(this.plantLook, down);   // vẫn cúi nhìn lúc buông: thấy hai tay rời ra, bom nằm lại (ngẩng lên dần sau khi đặt xong)
     rig.leds.forEach((l, i) => { l.material = i < digits ? LED_ON : LED_OFF; });
     rig.screen.material = p >= 0.9 ? SCREEN_ON : SCREEN_IDLE;
-    this.poseBombHands(rig, reach, _kv, press, lift);
+    this.setBombPend(down, reach, _kv, press, lift);
     this.plantLast = { down, reach, key: (this.plantLast?.key ?? new THREE.Vector3()).copy(_kv) };
     void time;
+  }
+
+  private setBombPend(down: number, reach: number, key: THREE.Vector3, press: number, lift: number) {
+    const b = this.bombPend;
+    b.down = down; b.reach = reach; b.key.copy(key); b.press = press; b.lift = lift;
+  }
+
+  /**
+   * Gọi sau khi root đã xong khung hình: trộn nhóm mang bom từ tư thế cầm (hệ camera) về chỗ nằm trên đất trước mũi chân
+   * (plantSpot, hệ thế giới, nằm phẳng theo hướng người đặt) theo `down`, rồi đặt hai tay theo thân bom. Khi down = 1 bom
+   * đứng yên trong thế giới dù camera cúi / đứng dậy / lắc, và trùng chỗ mô hình bom thật hiện ra lúc đặt xong.
+   */
+  private placeBomb(rig: BombRig) {
+    const b = this.bombPend, g = rig.holder;
+    this.plantGround = b.down;
+    if (b.down > 0) this.lookAt.copy(this.plantAt).y += BOMB_BOTTOM;
+    if (b.down > 0.0005 && g.parent && this.worldCamera) {
+      g.parent.updateWorldMatrix(true, false);
+      this.worldCamera.updateMatrixWorld();
+      // Thân bom: đáy ở y −0,0425, tâm ở z −0,065 (hệ thân) → gốc thân cao 0,043 m, lùi 0,065 m để tâm bom ở đúng chỗ đặt
+      _gq.setFromAxisAngle(_yAxis, this.plantYaw);
+      _gp.set(0, BOMB_BOTTOM, BOMB_CENTER_Z).applyQuaternion(_gq).add(this.plantAt);
+      _m5.compose(_gp, _gq, _one3);
+      // Thế giới → hệ camera chính (= hệ camera tay súng) → hệ cha của nhóm mang bom
+      _m5.premultiply(this.worldCamera.matrixWorldInverse);
+      _m4.copy(g.parent.matrixWorld).invert().multiply(_m5).decompose(_gp, _gq, _gs);
+      // Nhấc nhẹ lên giữa đường hạ (bom nặng), rồi đặt xuống
+      const e = b.down;
+      g.position.lerp(_gp, e);
+      g.position.y += 0.03 * Math.sin(Math.PI * e) * (1 - e);
+      g.quaternion.slerp(_gq, e);
+    }
+    this.poseBombHands(rig, b.reach, b.key, b.press, b.lift, b.down);
   }
 
   /**
    * Đặt hai tay theo thân bom: reach 0 = tay phải giữ mép phải, 1 = ngón trỏ trên phím `key` (hệ thân bom); press 0..1 = nhấn xuống;
    * lift 0..1 = buông bom, hai tay đưa lên khỏi màn hình. Tay không nghiêng theo thân bom (ống tay luôn về phía camera).
    */
-  private poseBombHands(rig: BombRig, reach: number, key: THREE.Vector3, press: number, lift: number) {
+  private poseBombHands(rig: BombRig, reach: number, key: THREE.Vector3, press: number, lift: number, down = 0) {
     rig.body.updateMatrix();
     const m = rig.body.matrix;
     if (rig.hands) {
       // Tay 5 ngón: thân bom trong hệ nhóm chứa = nhóm g × thân; độ nghiêng thân cho biết đã đặt xuống tới đâu
       rig.holder.updateMatrix();
       const body = _m4.multiplyMatrices(rig.holder.matrix, m);
-      rig.hands.pose(body, clamp(rig.body.rotation.x / 1.1, 0, 1), reach, key, press, lift);
+      // Buông bom: hai tay rút xuống, về phía người (ra khỏi khung hình) trước khi bom thật thay chỗ — bom vẫn nằm yên
+      if (lift > 0) { const e = body.elements; e[13] -= 0.32 * lift; e[14] += 0.22 * lift; }
+      rig.hands.pose(body, clamp(down, 0, 1), reach, key, press, lift);
       return;
     }
     if (!rig.hand || !rig.finger) return;
@@ -854,8 +990,8 @@ export class ViewModel {
     }
     // Nút bấm đỏ to dưới ngón cái (lún xuống khi ấn, để mắt thấy rõ nhịp bấm)
     const kitBtn: THREE.Mesh = box(0xc0302a, 0.016, 0.008, 0.02, KIT_BTN.x, KIT_BTN.y, KIT_BTN.z, kit);
-    box(0x222222, 0.006, 0.006, 0.06, -0.02, -0.01, -0.08, kit).rotation.x = 0.5;
-    box(0x222222, 0.006, 0.006, 0.06, 0.02, -0.01, -0.08, kit).rotation.x = 0.5;
+    box(0x222222, 0.006, 0.006, 0.06, -0.02, 0.004, -0.08, kit).rotation.x = 0.35;   // kẹp chạm mặt bảng dây, không cắm xuyên
+    box(0x222222, 0.006, 0.006, 0.06, 0.02, 0.004, -0.08, kit).rotation.x = 0.35;   // kẹp chạm mặt bảng dây, không cắm xuyên
     if (!arms) {
       box(GLOVE, 0.085, 0.06, 0.09, 0.045, -0.02, 0.04, kit);
       box(CUFF, 0.1, 0.1, 0.05, 0.1, -0.03, 0.07, kit).rotation.y = 1.1;
@@ -884,10 +1020,44 @@ export class ViewModel {
     r.base.position.set(0, -0.29 - 0.08 * (1 - inP) + Math.sin(time * 1.7) * 0.002, -0.64);
     r.base.rotation.set(0, 0, 0);
     r.body.rotation.set(1.1, 0, 0);
+    // Quỳ gỡ: bom của tay nằm đúng chỗ, đúng hướng quả bom thật dưới đất (camera cúi nhìn vào nó, FOV tay = FOV camera).
+    // Dụng cụ / tay vẫn tính theo hệ camera cũ (TOOL_CAM) rồi đổi sang hệ bom.
+    const bw = this.bombWorld, cam = this.worldCamera;
+    // Người dùng 2026-12-24: "giống hệt gỡ bom cũ nhưng quỳ xuống làm ở dưới đất" — giữ nguyên hoạt ảnh gỡ cũ (hệ camera,
+    // FOV tay súng); chỉ thêm quỳ (kneelDrop) và cúi nhìn xuống quả bom thật (plantLook). game.ts ẩn bom thật lúc mình
+    // đang gỡ để không thấy hai quả. Nhánh đặt theo bom thật dưới đây để tắt (DEFUSE_ON_WORLD_BOMB).
+    if (bw) {
+      this.lookAt.setFromMatrixPosition(bw.matrixWorld).y += BOMB_BOTTOM;
+    }
+    this.defuseWorld = DEFUSE_ON_WORLD_BOMB && !!(bw && cam && bw.visible);
+    _qBase.identity();
+    if (this.defuseWorld) {
+      r.body.rotation.set(0, 0, 0);
+      r.g.updateWorldMatrix(true, false);
+      cam!.updateMatrixWorld();
+      bw!.updateMatrixWorld();
+      // Người gỡ thường đứng đối diện người đặt: quay bom của tay nửa vòng nếu cần để mép trái bom ở bên trái người gỡ,
+      // nắp bản lề ở mép xa (mở ra phía sau bom) — không thì hai tay bắt chéo, nắp lật lên trước mặt
+      let yaw = bw!.rotation.y;
+      if (Math.cos(yaw - this.viewYaw) < 0) yaw += Math.PI;
+      _gq.setFromAxisAngle(_yAxis, yaw);
+      _m5.compose(bw!.position, _gq, _one3).multiply(_m4.makeTranslation(0, BOMB_BOTTOM, BOMB_CENTER_Z)).premultiply(cam!.matrixWorldInverse);
+      _m4.copy(r.g.matrixWorld).invert().multiply(_m5).decompose(r.base.position, r.base.quaternion, _gs);
+      _qBase.copy(r.base.quaternion).invert();
+      this.lookAt.setFromMatrixPosition(bw!.matrixWorld).y += BOMB_BOTTOM;
+      this.plantLook = Math.max(this.plantLook, ease(clamp(p / 0.08, 0, 1)));
+      this.plantGround = 1;
+    }
+    r.base.updateMatrix();
+    _baseInv.copy(r.base.matrix).invert();
+    /** Điểm ở hệ camera cũ (base cũ ở (0, −0,29, −0,64), không xoay) → hệ base hiện tại. */
+    const toBase = (v: THREE.Vector3) => this.defuseWorld ? v.add(_t2.set(0, -0.29, -0.64)).applyMatrix4(_baseInv) : v;
     r.body.updateMatrix();
     const m = r.body.matrix;
     // Nắp lật lên (bản lề mép xa) sau khi tay trái giữ chắc
-    r.lid.rotation.x = -1.25 * ease(clamp((p - 0.04) / 0.08, 0, 1));   // ngả ra sau, không dựng đứng che tầm nhìn
+    // Bản lề mép xa: lật quá thẳng đứng (DEFUSE_LID_OPEN > 90°), nắp ngả hẳn ra sau bom → kìm / bộ gỡ đi tới dây
+    // không chạm nắp (người dùng 2026-12-24: kìm chạm nắp). Kiểm bằng OBB trong plant-defuse-v5-video.mjs.
+    r.lid.rotation.x = -DEFUSE_LID_OPEN * defuseLid(p);
     // Tay trái: từ ngoài mép trái màn hình đưa vào giữ mép bom
     r.left.position.copy(DEFUSE_HOLD_L).applyMatrix4(m).add(_t.set(-0.15 * (1 - inP), -0.05 * (1 - inP), 0.05 * (1 - inP)));
     r.left.position.y += Math.sin(time * 2.3) * 0.002;
@@ -910,35 +1080,45 @@ export class ViewModel {
       // Từ dây trước sang dây sau: trượt ngang trong 25% đầu đoạn
       if (from && local < 0.25) {
         const prev = new THREE.Vector3(WIRE_X[seg - 1] + 0.004, WIRE_Y + 0.012, WIRE_CUT_Z).applyMatrix4(m);
-        target.lerpVectors(prev, target, ease(local / 0.25)).y += Math.sin((local / 0.25) * Math.PI) * 0.02;
+        // Sang dây kế: nhấc kìm lên theo pháp tuyến mặt trên của bom rồi hạ xuống (không lướt sát bảng dây)
+        target.lerpVectors(prev, target, ease(local / 0.25)).addScaledVector(_up, Math.sin((local / 0.25) * Math.PI) * TOOL_HOP);
       }
       // Nhịp cắt (fpBombHands.cutPose): dò dây lắc cổ tay, bóp thì vặn cổ tay, cắt xong giật kìm ra
       const cut = p < 0.12 ? cutPose(0) : cutPose(local);
       squeeze = cut.squeeze;
       _e.set(-0.7, 0.35, cut.roll);
-      const tip = _t.copy(JAW_TIP).applyEuler(_e);
+      // Hướng kìm giữ như cũ so với thân bom: cũ thân nghiêng 1,1 rad về phía mắt, giờ thân phẳng (hệ bom) → xoay thêm −1,1
+      _qT.setFromEuler(_e);
+      if (this.defuseWorld) _qT.premultiply(_qTilt);
+      const tip = _t.copy(JAW_TIP).applyQuaternion(_qT);
       const atWire = target.sub(tip);
-      const rest = new THREE.Vector3(0.26, -0.12, -0.36);   // ngoài mép phải dưới màn hình
-      r.pliers.position.lerpVectors(rest, atWire, reach);
-      r.pliers.position.y += cut.tug;
-      r.pliers.position.z += cut.tug * 0.6;
+      const rest = toBase(new THREE.Vector3(0.26, -0.12, -0.36));   // ngoài mép phải dưới màn hình
+      // Từ trên xuống: ngoài màn hình → điểm trên dây TOOL_ABOVE m (theo pháp tuyến mặt trên bom) → hạ thẳng xuống dây
+      toolPath(rest, atWire, reach, r.pliers.position);
+      // Giật kìm: lên và về phía người (hệ camera)
+      r.pliers.position.add(_t2.set(0, cut.tug, cut.tug * 0.6).applyQuaternion(_qBase));
       if (p >= 0.995) r.pliers.position.lerp(rest, 0.5);
-      r.pliers.rotation.copy(_e);
+      r.pliers.quaternion.copy(_qT);
       // Hàm kìm: mở khi đưa tới, lách nhẹ khi dò, bóp mạnh lúc cắt rồi mở ra
       r.jawL.rotation.y = cut.open; r.jawR.rotation.y = -cut.open;
     } else {
       for (let i = 0; i < 3; i++) cutAt.push(0.97);
       const clip = ease(clamp((p - 0.1) / 0.1, 0, 1));
       const at = _v.copy(KIT_AT).applyMatrix4(m);
-      const rest = new THREE.Vector3(0.28, -0.14, -0.36);
-      r.kit.position.lerpVectors(rest, at, clip);
+      const rest = toBase(new THREE.Vector3(0.28, -0.14, -0.36));
+      // Từ trên xuống: đưa hộp tới trên mặt bom rồi hạ thẳng xuống, đặt lên mặt trên
+      toolPath(rest, at, clip, r.kit.position);
       // Nhịp bộ gỡ (fpBombHands.kitPose): ngón cái ấn nút, hộp đè xuống theo, cổ tay vặn qua lại
       const kp = kitPose(work);
       thumb = kp.thumb * clip;
       squeeze = kp.push * clip;
       r.kit.position.y -= 0.006 * kp.push * clip;
       r.kitBtn.position.y = KIT_BTN.y - 0.005 * thumb;
-      r.kit.rotation.set(1.1 * clip, -0.2, kp.roll * clip);
+      // Hộp nằm song song mặt bom ngay từ lúc tới điểm phía trên (trước khi hạ xuống)
+      const lay = clamp(clip / TOOL_DESCEND_AT, 0, 1);
+      r.kit.rotation.set(1.1 * lay, -0.2, kp.roll * clip);
+      // Hệ bom: cũ thân nghiêng 1,1 → nghiêng của hộp so với thân là (1,1·clip − 1,1); lúc chưa kẹp giữ hướng hệ camera
+      if (this.defuseWorld) { _qT.setFromEuler(_e.set(1.1 * clip - 1.1, -0.2, kp.roll * clip)); r.kit.quaternion.copy(_qT); }
       const lit = Math.min(5, Math.floor(work * 5 + 1e-6));
       r.kitLeds.forEach((l, i) => { l.material = i < lit ? LED_ON : LED_OFF; });
       r.kitScreen.material = p >= 0.97 ? SCREEN_ON : SCREEN_IDLE;
@@ -966,11 +1146,12 @@ export class ViewModel {
     const a = fpModel(outfit, 'luuNo');
     if (!a) return null;
     if (swat) applySwatArms(a.scene);
+    else applyThiefArms(a.scene, this.armSkin);
     return BombArms.from(a.scene);
   }
 
   /** Dao: chuột trái = chém ngang, chuột phải = kéo về rồi đâm mạnh. */
-  knifeSwing(heavy: boolean) { this.knifeAnim = { heavy, t: 0 }; this.knifeNew = true; }
+  knifeSwing(heavy: boolean) { this.knifeAnim = { heavy, t: 0 }; this.knifeNew = true; this.inspectT = -1; }
   /** Vừa có nhát chém / đâm mới (tay .glb chạy lại động tác từ đầu). */
   private knifeNew = false;
 
@@ -1060,12 +1241,24 @@ export class ViewModel {
   private nadePinT = 0;
   /**
    * Lớp động tác lựu theo video CS2, cộng vào root sau clip .glb (không đổi tư thế nghỉ):
-   * giữ chốt: ngả tay ra sau lấy đà ·
+   * rút: vung từ dưới-trái, lật cổ tay ~90° rồi nảy nhẹ về chỗ cầm · giữ chốt: ngả tay ra sau lấy đà ·
    * ném: duỗi ra trước-lên rồi tay rơi khỏi khung.
    */
-  private grenadeLayer(c: Character, throwing: boolean, dt: number) {
+  private grenadeLayer(c: Character, time: number, throwing: boolean, drawTime: number, dt: number) {
     const R = this.root;
     const sm = (t: number) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
+    if (!oldDR() && !throwing && time < this.drawEndOf(c) && drawTime > 0) {
+      const p = clamp(1 - (this.drawEndOf(c) - time) / drawTime, 0, 1);
+      const sweep = 1 - sm(p / 0.3);           // 0–0,15 s: vào từ dưới-trái
+      const flip = 1 - sm((p - 0.15) / 0.55);  // 0,08–0,35 s: lật cổ tay ngửa → dựng
+      const bounce = Math.sin(Math.PI * clamp((p - 0.4) / 0.5, 0, 1));
+      R.position.x += -0.13 * sweep;
+      R.position.y += -0.12 * sweep + 0.012 * bounce;
+      R.position.z += 0.02 * sweep;
+      R.rotation.z += 1.35 * flip;
+      R.rotation.y += -0.25 * sweep;
+      R.rotation.x += -0.05 * bounce;
+    }
     this.nadePinT = !throwing && c.pinPulled ? this.nadePinT + dt : 0;
     const cocked = this.nadePinT >= PIN_TIME;
     this.nadeCock += ((cocked ? 1 : 0) - this.nadeCock) * Math.min(1, dt * 9);
@@ -1111,7 +1304,7 @@ export class ViewModel {
         this.shells.eject(def, _v, _fwd);
       }
     }
-    if (v?.glb) { v.glb.firePending = true; }
+    if (v?.glb) { v.glb.firePending = true; v.glb.bolt?.fire(); }
     this.kickVel += v?.kick ?? 2.6;
     this.flashTime = 0.05;
     this.flash.rotation.z = Math.random() * Math.PI;
@@ -1235,16 +1428,12 @@ export class ViewModel {
    * (renderer.initTexture) — lần rút đầu giữa trận khỏi dựng mô hình + tải ảnh. Đổi phe thì bỏ bộ cũ như update.
    */
   prepareFor(c: Character): Set<THREE.Texture> {
-    const outfit = outfitOf(c.side), swatArms = swatArmsFor(outfit);
-    if (outfit !== this.outfit || swatArms !== this.swatArms) {
-      this.outfit = outfit;
-      this.swatArms = swatArms;
-      for (const [id, g] of this.guns) { this.root.remove(g.g); this.guns.delete(id); if (this.shown === id) this.shown = null; }
-    }
-    for (const id of Object.keys(WEAPONS) as WeaponId[]) if (!this.guns.has(id)) {
-      const v = skipHiddenMatrices(this.build(id));
+    this.wear(c);
+    for (const id of Object.keys(WEAPONS) as WeaponId[]) {
+      const had = this.guns.get(id);
+      if (had) { this.dressGun(had); continue; }
+      const v = this.addGun(id);
       v.g.visible = false;
-      this.guns.set(id, v);
     }
     const tex = new Set<THREE.Texture>();
     for (const v of this.guns.values()) v.g.traverse((o) => {
@@ -1256,6 +1445,30 @@ export class ViewModel {
       if (sk) { if (!sk.boneTexture) sk.computeBoneTexture(); if (sk.boneTexture) tex.add(sk.boneTexture); }
     });
     return tex;
+  }
+  /**
+   * Tay của người đang xem: đổi phe thì dựng lại vũ khí (cả bom: tay cầm bom là tay .glb của phe); cùng phe khủng bố khác
+   * nhân vật thì chỉ ghi bộ tay mới, từng khẩu thay đồ khi cầm lên (dressGun).
+   */
+  private wear(c: Character) {
+    const outfit = outfitOf(c.side), swatArms = swatArmsFor(outfit);
+    this.armSkin = armSkinOf(outfit, c.id);
+    if (outfit === this.outfit && swatArms === this.swatArms) return;
+    this.outfit = outfit;
+    this.swatArms = swatArms;
+    for (const [id, g] of this.guns) { this.root.remove(g.g); this.guns.delete(id); if (this.shown === id) this.shown = null; }
+  }
+  private addGun(id: WeaponId): VmGun {
+    const v = skipHiddenMatrices(this.build(id));
+    this.guns.set(id, v);
+    this.gunSkin.set(v, this.armSkin);
+    return v;
+  }
+  /** Khẩu `v` mặc đúng bộ tay của người đang xem (chỉ đổi màu / vật liệu, có cache). */
+  private dressGun(v: VmGun) {
+    if (this.gunSkin.get(v) === this.armSkin) return;
+    this.gunSkin.set(v, this.armSkin);
+    applyThiefArms(v.g, this.armSkin);
   }
   hideAll() {
     // Không dispose vật liệu: dispose nhả chương trình shader vừa biên dịch (không còn vật liệu nào dùng)
@@ -1279,6 +1492,9 @@ export class ViewModel {
   update(c: Character, dt: number, gameTime: number, mouseDX: number, mouseDY: number) {
     const time = this.visualTime(gameTime, dt);
     this.shells.update(dt);
+    // Nhìn bom: animateBomb / gỡ bom đặt lại khi đang quỳ; thôi quỳ thì ngẩng dần về góc nhìn người chơi (PLANT_LOOK_BACK)
+    this.plantLook = Math.max(0, this.plantLook - dt / PLANT_LOOK_BACK);
+    this.plantGround = 0;   // animateBomb đặt lại khi đang cầm bom
     // Quỳ khi đặt / gỡ bom: hạ mắt xuống (ease), đứng lên khi xong hoặc huỷ. Chỉ là hiệu ứng nhìn (game.ts đọc kneelDrop).
     const pa = c.action;
     const pp = pa ? (time - pa.start) / Math.max(1e-6, pa.end - pa.start) : 1;
@@ -1287,17 +1503,27 @@ export class ViewModel {
     this.kneelDrop = Math.max(0, c.eyeHeight() - KNEEL_EYE) * ease(this.kneelT);
     // Gỡ bom: cất súng, hiện hai tay thao tác trên bảng dây của bom
     const defusing = c.action?.kind === 'defuse';
+    this.viewYaw = c.yaw;
     if (defusing) {
       const a = c.action!;
-      if (this.shown) this.guns.get(this.shown)!.g.visible = false;
+      // Ấn E: cất súng trước (hạ nhanh xuống khỏi khung hình trong DEFUSE_HOLSTER giây), tay không rồi mới đưa xuống bom
+      const hs = (time - a.start) / DEFUSE_HOLSTER;
+      const gun = this.shown ? this.guns.get(this.shown)! : null;
+      if (gun) gun.g.visible = hs < 1;
       this.flash.visible = false;
       this.prongs.visible = false;
       this.flashLight.intensity = 0;
       this.root.position.copy(this.offset);
       this.root.rotation.set(0, 0, 0);
+      if (hs < 1) { const e = ease(clamp(hs, 0, 1)); this.root.position.y -= 0.4 * e; this.root.rotation.x = -0.6 * e; }
       this.defuseEnd = -1;
       this.animateDefuse(c.kit, clamp((time - a.start) / (a.end - a.start), 0, 1), time, a.end - a.start, outfitOf(c.side));
-      this.defuse!.g.position.set(0, 0, 0);
+      // Mở đầu như đặt bom: vừa quỳ / cúi nhìn xuống, hai tay (cùng bom, dụng cụ) đưa từ dưới khung hình lên tới bom
+      // trong DEFUSE_INTRO giây — ngược với lúc thôi gỡ (rút xuống). Sau đó hoạt ảnh gỡ cũ chạy nguyên.
+      const ie = ease(clamp((time - a.start - DEFUSE_HOLSTER) / DEFUSE_INTRO, 0, 1));
+      this.defuse!.g.visible = time - a.start >= DEFUSE_HOLSTER;
+      this.defuse!.g.position.set(0, -0.22 * (1 - ie), 0.08 * (1 - ie));
+      this.plantLook = Math.max(this.plantLook, ie);
       this.barrelDir.set(0, 0, -1);
       return;
     }
@@ -1305,14 +1531,18 @@ export class ViewModel {
       // Thôi gỡ (huỷ hoặc xong): hai tay và dụng cụ rút xuống khỏi màn hình trong PLANT_CANCEL giây rồi mới hiện súng
       if (this.defuseEnd < 0) this.defuseEnd = time;
       const k = ease(clamp((time - this.defuseEnd) / PLANT_CANCEL, 0, 1));
+      // Bom nằm lại dưới đất (bom thật ở đúng chỗ đó): chỉ hai tay và dụng cụ rút đi
+      if (this.defuseWorld) this.defuse.body.visible = false;
       this.defuse.g.position.set(0, -0.22 * k, 0.08 * k);
       if (k < 1) { this.root.position.copy(this.offset); this.root.rotation.set(0, 0, 0); return; }
       {
         this.defuse.g.visible = false;
+        this.defuse.body.visible = true;
         this.defuse.g.position.set(0, 0, 0);
         this.defuseEnd = -1;
         // Vũ khí đã đổi trong lúc rút tay: động tác rút chạy lại từ đầu (chỉ phần hình, luật bắn vẫn theo c.drawEnd)
-        if (time < c.drawEnd) this.lateDrawEnd = time + c.weapon.def.drawTime;
+        // Thôi gỡ: rút súng lại như bình thường (súng đã cất lúc ấn E)
+        this.lateDrawEnd = time + c.weapon.def.drawTime;
         if (this.shown) this.guns.get(this.shown)!.g.visible = true;
       }
     }
@@ -1322,20 +1552,13 @@ export class ViewModel {
     }
     const throwing = this.nadeThrow >= 0 && !!this.nadeThrowId;
     // Tay .glb theo trang phục phe của người đang xem (cảnh sát / khủng bố): đổi phe thì dựng lại
-    const outfit = outfitOf(c.side);
-    const swatArms = swatArmsFor(outfit);
-    if (outfit !== this.outfit || swatArms !== this.swatArms) {
-      this.outfit = outfit;
-      this.swatArms = swatArms;
-      // Bom cũng dựng lại: tay cầm bom là tay .glb của phe (fpBombHands.ts)
-      for (const [id, g] of this.guns) { this.root.remove(g.g); this.guns.delete(id); if (this.shown === id) this.shown = null; }
-    }
+    this.wear(c);
     const def = throwing ? WEAPONS[this.nadeThrowId!] : c.weapon.def;
     if (this.shown !== def.id) {
       this.inspectT = -1;
       if (this.shown) this.guns.get(this.shown)!.g.visible = false;
       let v = this.guns.get(def.id);
-      if (!v) { v = skipHiddenMatrices(this.build(def.id)); this.guns.set(def.id, v); }
+      if (!v) v = this.addGun(def.id);
       v.g.visible = true;
       this.shown = def.id;
       // Cầm lại vũ khí: xoá động tác dở của lần cầm trước (đổi súng nhanh 2 ↔ 3 khi đang rút dở thì clip "Draw"
@@ -1352,6 +1575,7 @@ export class ViewModel {
       }
     }
     const v = this.guns.get(def.id)!;
+    this.dressGun(v);
     const kind = def.kind;
 
     // Lò xo giật lùi (chia bước nhỏ để lò xo ổn định khi khung hình chậm)
@@ -1378,6 +1602,7 @@ export class ViewModel {
     }
     const planting = kind === 'bomb' && c.action?.kind === 'plant' && v.bomb;
     if (c.action && !planting) lower = 0.5;
+    if (v.bomb) { plantSpot(c.pos, c.yaw, this.plantAt); this.plantYaw = c.yaw; }
     if (v.bomb) this.animateBomb(v, v.bomb, planting ? clamp((time - c.action!.start) / (c.action!.end - c.action!.start), 0, 1) : -1, time);
     // Ngắm qua thước ngắm (súng máy): đưa súng vào giữa, nâng lên ngang mắt, bớt lắc
     const iron = c.scope > 0 && def.scope?.sight === 'iron' && !throwing;
@@ -1421,13 +1646,14 @@ export class ViewModel {
         }
       }
     }
-    // Dao: dáng rút mới (fpDraw knife, người dùng duyệt); súng / lựu rút theo clip .glb gốc
-    if (kind === 'knife' && v.glb && !throwing && time < this.drawEndOf(c) && def.drawTime > 0) {
+    // Rút súng theo nhóm (fpDraw.ts): lớp đè quán tính/nghiêng/lên đạn, thời gian vẫn theo this.drawEndOf(c)
+    // Dao giữ dáng rút mới (fpDraw knife, người dùng duyệt); súng về clip gốc
+    if ((!oldDR() || kind === 'knife') && v.glb && !throwing && time < this.drawEndOf(c) && def.drawTime > 0) {
       const ds = drawStyleFor(def.id, kind);
       if (ds) applyDraw(this.root, ds, Math.max(0, 1 - (this.drawEndOf(c) - time) / def.drawTime));   // đồng hồ hình có thể trễ hơn lúc bắt đầu rút vài ms
     }
     // Lựu (tay .glb): lớp rút / lấy đà / vung kiểu CS2 đè lên clip, vị trí nghỉ giữ nguyên
-    if (v.glb && kind === 'grenade') this.grenadeLayer(c, throwing, dt);
+    if (v.glb && kind === 'grenade') this.grenadeLayer(c, time, throwing, def.drawTime, dt);
     if (this.bombThrow >= 0) {
       if (kind !== 'bomb') this.bombThrow = -1;
       else {
@@ -1445,6 +1671,7 @@ export class ViewModel {
       }
     }
     // Tay 5 ngón cầm bom: đặt xương sau khi root đã xong khung hình; lúc ném, vai kéo về vai thật (khuỷu gập theo đà)
+    if (v.bomb) this.placeBomb(v.bomb);
     if (v.bomb?.hands) {
       this.root.updateMatrix();
       v.bomb.hands.apply(this.root.matrix, this.bombThrow >= 0 ? Math.sin(Math.PI * this.bombThrow) : 0);

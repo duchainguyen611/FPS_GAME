@@ -7,8 +7,9 @@ import { v3 } from '../game/game';
 import { shotDefinition, WEAPONS, type GrenadeId, type Slot, type WeaponId } from '../game/weapons';
 import { NetInput, packInput, type InputPacket } from './netInput';
 import { ClientRoom, HostRoom, NET_VERSION } from './room';
+import { MAX_PLAYERS } from '../game/teamDeathmatch';
 import { loadMapModel, mapReady } from '../game/assets';
-import { isMapId, type MapId } from '../world/mapData';
+import { isAnyMapId, type MapId } from '../world/mapData';
 
 /**
  * Chơi online kiểu "phòng bạn bè":
@@ -26,13 +27,12 @@ const SLOTS: Slot[] = ['primary', 'secondary', 'knife', 'grenade', 'bomb'];
 export interface LobbyPlayer { key: string; name: string; team: Team; host?: boolean }
 /** Số bot mỗi đội trong phòng chờ. */
 export type BotCounts = Record<Team, number>;
-const TEAM_SIZE = 5;
-/** Tử chiến / Vua súng online: tối đa 5 người thật, bot lấp đủ 15 (người dùng 2026-12-22). */
-export const FFA_HUMANS = 5;
+/** Số người mỗi đội theo chế độ: đặt bom 5, còn lại 8 (Tử chiến / Vua súng: 8 bộ đồ mỗi phe, vẫn đấu đơn). */
+export const teamSize = (mode: OnlineMode) => MAX_PLAYERS[mode] / 2;
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
-const isMode = (m: unknown): m is OnlineMode => m === 'bomb' || m === 'dm' || m === 'gg';
+const isMode = (m: unknown): m is OnlineMode => m === 'bomb' || m === 'dm' || m === 'gg' || m === 'tdm';
 /** Số người thật tối đa của phòng theo chế độ. */
-export const maxHumans = (mode: OnlineMode) => (mode === 'bomb' ? TEAM_SIZE * 2 : FFA_HUMANS);
+export const maxHumans = (mode: OnlineMode) => MAX_PLAYERS[mode];
 
 const r = (x: number, k: number) => Math.round(x * k) / k;
 
@@ -178,11 +178,12 @@ export class HostSession {
   /** Chủ phòng đổi bản đồ (người trong phòng thấy ngay và tải sẵn). */
   setMap(map: MapId) { if (this.map !== map) { this.map = map; this.sendLobby(); } }
 
-  /** Chủ phòng đổi chế độ. Tử chiến / Vua súng chỉ 5 người thật: phòng đang đông hơn thì không đổi được (trả false). */
+  /** Chủ phòng đổi chế độ. Phòng hoặc một đội đang đông hơn chế độ mới cho phép thì không đổi được (trả false). */
   setMode(mode: OnlineMode): boolean {
     if (this.inMatch || !isMode(mode)) return false;
     if (this.players().length > maxHumans(mode)) return false;
-    if (this.mode !== mode) { this.mode = mode; this.sendLobby(); }
+    if ((['blue', 'orange'] as Team[]).some((t) => this.players().filter((p) => p.team === t).length > teamSize(mode))) return false;
+    if (this.mode !== mode) { this.mode = mode; this.kicked = { blue: 0, orange: 0 }; this.sendLobby(); }
     return true;
   }
 
@@ -196,7 +197,7 @@ export class HostSession {
   /** Số bot sẽ vào mỗi đội khi bắt đầu trận. */
   bots(): BotCounts {
     const all = this.players();
-    const free = (t: Team) => Math.max(0, TEAM_SIZE - all.filter((p) => p.team === t).length);
+    const free = (t: Team) => Math.max(0, teamSize(this.mode) - all.filter((p) => p.team === t).length);
     return { blue: Math.max(0, free('blue') - this.kicked.blue), orange: Math.max(0, free('orange') - this.kicked.orange) };
   }
 
@@ -211,7 +212,7 @@ export class HostSession {
   addBot(team: Team) {
     if (this.inMatch) return;
     const all = this.players();
-    const free = Math.max(0, TEAM_SIZE - all.filter((p) => p.team === team).length);
+    const free = Math.max(0, teamSize(this.mode) - all.filter((p) => p.team === team).length);
     this.kicked[team] = Math.min(this.kicked[team], free);
     if (this.kicked[team] <= 0) return;
     this.kicked[team]--;
@@ -241,7 +242,7 @@ export class HostSession {
       case 'team': {
         const p = this.lobby.get(key);
         if (p && !this.inMatch && (msg.team === 'blue' || msg.team === 'orange')) {
-          if (this.mode === 'bomb' && this.players().filter((x) => x.team === msg.team).length >= 5) return;
+          if (p.team !== msg.team && this.players().filter((x) => x.team === msg.team).length >= teamSize(this.mode)) return;
           p.team = msg.team;
           this.sendLobby();
         }
@@ -294,7 +295,7 @@ export class HostSession {
       this.inputs.set(key, h.input as NetInput);
     }
     const list: RosterEntry[] = roster.map(({ id, name, team, human }) => ({ id, name, team, human }));
-    for (const [id, key] of this.keyOf) this.room.send(key, { k: 'start', roster: list, me: id, blue: g.match.sideOf.blue, map: g.map.id, mode: this.mode });
+    for (const [id, key] of this.keyOf) this.room.send(key, { k: 'start', roster: list, me: id, blue: g.match.sideOf.blue, map: g.map.id, mode: this.mode, lk: g.lookSeed });
     this.inMatch = true;
     this.tick(true);
   }
@@ -390,7 +391,7 @@ export class ClientSession {
       case 'err': this.onError(msg.msg); break;
       case 'bye': this.lost(); break;
       case 'start': {
-        const map: MapId = isMapId(msg.map) ? msg.map : 'hue';
+        const map: MapId = isAnyMapId(msg.map) ? msg.map : 'hue';
         if (!mapReady(map)) {
           // Chưa tải xong bản đồ: chờ tải, giữ lại các tin tới trong lúc đó
           this.held = [];
@@ -416,7 +417,7 @@ export class ClientSession {
 
   private startMatch(msg: any, map: MapId) {
     const g = this.game;
-    g.startClient(msg.roster, msg.me, msg.blue, map, isMode(msg.mode) ? msg.mode : 'bomb');
+    g.startClient(msg.roster, msg.me, msg.blue, map, isMode(msg.mode) ? msg.mode : 'bomb', typeof msg.lk === 'number' ? msg.lk : null);
     this.myId = msg.me;
     this.seq = 0;
     this.pending = [];

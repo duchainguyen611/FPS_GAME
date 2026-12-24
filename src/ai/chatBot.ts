@@ -55,6 +55,32 @@ export function enemyReply(text: string, rnd: Rnd = Math.random): string | null 
   return rnd() < 0.35 ? pick(['?', 'lol', '😂', 'tập trung đánh đi', 'haha'], rnd) : null;
 }
 
+/** Tình huống bot tự gõ chat ở Đấu đội. */
+export type TdmChatEvent = 'start' | 'death' | 'streak' | 'lead' | 'behind' | 'lastLead' | 'lastBehind' | 'lastDraw' | 'end';
+const TDM_CHAT: Record<TdmChatEvent, string[]> = {
+  start: ['glhf', 'chào cả phòng', 'gl hf anh em', 'vào việc thôi'],
+  death: ['nt', 'bắn hay đấy', 'đợi đấy, ra liền', 'núp kỹ thế 😅', 'pha đó hên thôi', 'ui trượt mất', 'lần sau tính tiếp'],
+  streak: ['ai cản nổi không 😎', 'ez', 'đang vào tay', 'tiếp đi nào'],
+  lead: ['Vượt điểm rồi, giữ nhịp nhé!', 'Dẫn rồi, đừng lao lẻ!', 'Ngon, cứ đi cùng nhau!'],
+  behind: ['Bị vượt điểm rồi, đi cùng nhau nào!', 'Tập trung lại, gỡ được mà!', 'Đừng lao lẻ nữa anh em!'],
+  lastLead: ['Còn 1 phút, giữ điểm nhé!', 'Phút cuối, chơi chắc thôi!'],
+  lastBehind: ['Còn 1 phút, dồn lên gỡ nào!', 'Phút cuối rồi, đẩy mạnh lên!'],
+  lastDraw: ['Đang hòa, còn 1 phút thôi!', 'Hòa điểm, mạng nào cũng quý!'],
+  end: ['gg', 'gg wp', 'gg, vui phết'],
+};
+export const tdmChat = (e: TdmChatEvent, rnd: Rnd = Math.random): string => pick(TDM_CHAT[e], rnd);
+
+/** Đồng đội đáp chat đội ở Đấu đội: không có vòng, tiền hay khu bom. `coming`: đã có người đi tới. */
+export function tdmTeamReply(text: string, coming: boolean, rnd: Rnd = Math.random): string | null {
+  if (coming) return pick(['Rõ, tôi đang tới.', 'Tới liền!', 'Ok, qua chỗ bạn đây.'], rnd);
+  if (parseCommand(text)?.kind === 'help') return 'Chưa thể tới hỗ trợ lúc này.';
+  const t = normalizeChat(text);
+  if (/(?:^|\s)(?:nt|nice try)(?=[\s!.?]|$)/.test(t)) return pick(['ty', 'mạng sau gỡ lại', 'cảm ơn bro'], rnd);
+  if (/(?:^|\s)(?:ns|nice|ngon|hay|dinh|qua dinh)(?=[\s!.?]|$)/.test(t)) return pick(['ty 😎', 'chuyện nhỏ', 'ez'], rnd);
+  if (/(?:^|\s)gg(?=[\s!.?]|$)/.test(t)) return 'gg';
+  return rnd() < 0.5 ? pick(['ok', 'rõ', '👍', 'ok bro', 'nhận'], rnd) : null;
+}
+
 /** Đồng đội tự chat đội cuối vòng (thỉnh thoảng). */
 export function roundEndChat(won: boolean, rnd: Rnd = Math.random): string | null {
   if (rnd() > 0.3) return null;

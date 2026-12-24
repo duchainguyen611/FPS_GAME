@@ -29,7 +29,17 @@ export class GunGameHud {
     this.picker = this.root.querySelector('.gg-picker')!;
   }
 
-  show(v: boolean) { this.root.classList.toggle('hidden', !v); }
+  /** pickerOnly: Đấu đội chỉ dùng bảng chọn súng, không có thanh đua và cấp. */
+  show(v: boolean, pickerOnly = false) {
+    this.root.classList.toggle('hidden', !v && !pickerOnly);
+    this.race.classList.toggle('hidden', !v);
+    this.level.classList.toggle('hidden', !v);
+    if (!v) { this.setEvent(''); this.markers([]); }
+    this.drawPicker(null);
+  }
+
+  /** Đấu đội: chỉ vẽ bảng chọn súng. */
+  pickerOnly(p: PickerView | null) { this.drawPicker(p); }
 
   private eventText = '';
   /** Dòng sự kiện đang chạy dưới dải tiến độ ('' = ẩn). */

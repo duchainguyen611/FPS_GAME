@@ -43,24 +43,205 @@ export interface DrawStyle {
   settleAt?: number;
   /** false = không có cú lên đạn (shotgun, P90, Deagle…) — rõ ràng thay cho mẹo rackAt = 2. */
   rack?: boolean;
+  /** Tay lên đạn (fpHandRig): trái (mặc định) / phải (khoá nòng súng tỉa). */
+  rackHand?: 'left' | 'right';
+  /**
+   * Chỗ tay khoá trên súng dài (fpHandRig, GLB không có node riêng): 'right' bên phải hộp khoá (AK/Galil/SG/MG),
+   * 'top-rear' chữ T đuôi nóc (M4), 'left-top' (AUG), 'under-carry' dưới quai xách (FAMAS). Không có = tay trái không với.
+   */
+  rackHandle?: 'over' | 'right' | 'top-rear' | 'left-top' | 'under-carry' | 'top-knob' | 'left-side';
+  /** Dời chỗ đặt tay khoá (hệ súng, m) so với điểm mặc định của rackHandle. */
+  rackSpot?: [number, number, number];
+  /** Pha cắm hộp đạn khi rút (fpHandRig.drawMagIn, CZ75 theo CS2): khoảng p [bắt đầu, xong]. */
+  magIn?: [number, number];
   /** Súng đôi: khẩu trái (WeaponSocket_L) xoay ngược chiều khẩu phải theo yaw / roll của lớp rút. */
   mirrorLeft?: boolean;
+  /** Độ dài kéo tay khoá dọc trục súng (m), mặc định rackBack × 1,4. */
+  rackPull?: number;
   /** Dao (2026-12-24): vào khung bằng smootherstep — vận tốc 0 ở đầu và cuối, không lật vọt ở khung đầu; vào lệch bằng smootherstep 15% đầu (vận tốc 0 ở p = 0). */
   easeIn?: boolean;
 }
 
 
-/** Kiểu rút còn dùng: chỉ dao (súng / lựu rút theo clip .glb gốc từ 2026-12-24). */
+/** Bảng cấu hình theo nhóm (ghi chú: cảm giác muốn có) */
 export const DRAW_STYLES: Record<string, DrawStyle> = {
+  // Súng lục: lật một vòng cổ tay (360°) vào khung rồi bắt lại, nghiêng trái khoe bệ trượt, kéo-nhả bệ trượt
+  pistol: { lift: 0.14, side: 0.05, drop: 0.02, pitch: -0.5, yaw: 0.4, roll: 1.4, enterEnd: 0.42,
+    tiltRoll: 0.55, tiltPitch: 0.15, tiltYaw: -0.25, tiltX: -0.03, tiltY: 0.02, tiltFrom: 0.38, rackAt: 0.64,
+    rackBack: 0.05, rackPitch: 0.22, rackRoll: -0.15, overshoot: 0.5, shake: 0 },
+  // AK/Galil: vung từ dưới lên, nghiêng ~55° sang trái để tay phải giật tay khoá bên phải — giật mạnh, nảy
+  // AK theo CS2 (dense-ak47.jpg): vào từ dưới, dựng gần đứng + lật trái khoe tay khoá phải; tay trái vòng qua nóc kéo
+  // khoá dọc thân ~0,5 rồi xoè bật ra; súng ngã về tư thế 0,6–0,8; đứng yên từ 0,85.
+  akStyle: { lift: 0.1, side: 0, drop: 0.04, pitch: 0.25, yaw: 0.05, roll: 0, enterEnd: 0.14, noSpin: true,
+    hold: { pitch: 0.55, roll: -1.3, yaw: 0.15, x: -0.08, y: -0.06, z: -0.18, in: 0.28, to: 0.6 }, settleAt: 0.85,
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.12, rackAt: 0.5,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0.05, overshoot: 0.3, shake: 0, rackHandle: 'over', rackPull: 0.07 },
+  // M4/Famas/AUG/SG553: vào gọn, nghiêng phải ~35° khoe cửa nhả khoá, đập nút — cú giật ngắn và chắc
+  m4Style: { lift: 0.15, side: 0.07, drop: 0.03, pitch: -0.6, yaw: 0.45, roll: 0.8, enterEnd: 0.4,
+    tiltRoll: 0.6, tiltPitch: 0.12, tiltYaw: -0.2, tiltX: -0.02, tiltY: 0.02, tiltFrom: 0.36, rackAt: 0.66,
+    rackBack: 0.035, rackPitch: 0.1, rackRoll: -0.25, overshoot: 0.5, shake: 0 },
+  // Tiểu liên: lắc mạnh khi vào (lật nửa vòng), nghiêng trái, kéo khoá ngắn
+  smg: { lift: 0.08, side: 0.06, drop: 0.02, pitch: -0.4, yaw: 0.35, roll: -0.7, enterEnd: 0.4,
+    tiltRoll: -0.7, tiltPitch: 0.15, tiltYaw: 0.2, tiltX: -0.03, tiltY: 0.02, tiltFrom: 0.38, rackAt: 0.64,
+    rackBack: 0.04, rackPitch: 0.14, rackRoll: 0.25, overshoot: 0.55, shake: 0 },
+  // Bắn tỉa khoá nòng: vung súng dài lên từ dưới, nghiêng phải khoe khoá nòng, kéo-đẩy khoá rõ
+  bolt: { lift: 0.13, side: 0.06, drop: 0.04, pitch: -0.45, yaw: 0.35, roll: 0.5, enterEnd: 0.42,
+    tiltRoll: 0.7, tiltPitch: 0.1, tiltYaw: -0.08, tiltX: -0.02, tiltY: 0.03, tiltFrom: 0.38, rackAt: 0.68,
+    rackBack: 0.07, rackPitch: -0.12, rackRoll: 0.3, overshoot: 0.45, shake: 0 },
+  // Bắn tỉa bán tự động: vung lên, nghiêng trái kéo cần bên trái
+  dmr: { lift: 0.13, side: 0.07, drop: 0.04, pitch: -0.45, yaw: 0.4, roll: -0.5, enterEnd: 0.42,
+    tiltRoll: -0.75, tiltPitch: 0.12, tiltYaw: 0.25, tiltX: -0.03, tiltY: 0.03, tiltFrom: 0.38, rackAt: 0.66,
+    rackBack: 0.055, rackPitch: 0.12, rackRoll: 0.3, overshoot: 0.5, shake: 0 },
+  // Shotgun bơm: quăng lên (lật nửa vòng ngang), ngóc nòng rồi BƠM mạnh — giật lùi sâu, chúc nòng, nảy lại
+  pump: { lift: 0.15, side: 0.08, drop: 0.03, pitch: -0.8, yaw: 0.6, roll: 1.2, enterEnd: 0.4,
+    tiltRoll: 0.3, tiltPitch: 0.3, tiltYaw: -0.15, tiltX: -0.02, tiltY: 0.04, tiltFrom: 0.36, rackAt: 0.6,
+    rackBack: 0.09, rackPitch: 0.35, rackRoll: 0.08, overshoot: 0.8, shake: 0 },
+  // XM1014: nghiêng trái kéo cần
+  autoShotgun: { lift: 0.15, side: 0.08, drop: 0.03, pitch: -0.7, yaw: 0.5, roll: -0.8, enterEnd: 0.4,
+    tiltRoll: -0.8, tiltPitch: 0.15, tiltYaw: 0.2, tiltX: -0.03, tiltY: 0.03, tiltFrom: 0.36, rackAt: 0.64,
+    rackBack: 0.05, rackPitch: 0.15, rackRoll: 0.3, overshoot: 0.6, shake: 0 },
+  // Súng máy: nâng nặng từ dưới (chậm, quán tính), lắc mạnh rồi rung khi tì lại, kéo khoá nặng
+  mg: { lift: 0.16, side: 0.1, drop: 0.06, pitch: -0.5, yaw: 0.3, roll: 0.5, enterEnd: 0.5,
+    tiltRoll: -0.55, tiltPitch: 0.2, tiltYaw: 0.15, tiltX: -0.02, tiltY: 0.0, tiltFrom: 0.45, rackAt: 0.7,
+    rackBack: 0.06, rackPitch: 0.2, rackRoll: 0.2, overshoot: 0.9, shake: 1 },
+  // R8 ổ quay (CS2): vung từ trái-dưới vào nằm ngang (yaw −1, roll −1,5), xoay dựng lại, nghiêng phải nhẹ, ngón cái kéo búa ~0,8. Không có bệ trượt — lật cổ tay vào khung, nghiêng nhẹ khoe ổ quay, ngón cái phải kéo búa (súng nảy nhẹ).
+  // rackAt = 2: fpHandRig bỏ qua động tác tay trái kẹp đuôi súng (trước đây bàn tay to giữa màn hình ở ~60%).
+  revolver: { lift: 0.15, side: -0.04, drop: 0.02, pitch: 0.3, yaw: -1.0, roll: -1.5, enterEnd: 0.5, noSpin: true,
+    tiltRoll: 0.2, tiltPitch: 0.04, tiltYaw: -0.1, tiltX: 0.02, tiltY: -0.01, tiltFrom: 0.5, rackAt: 2,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.3, shake: 0, cockAt: 0.8 },
+  // ---- CS2 (2026-12-23, .scratch/draw-spec-*.md): không lật 360°, súng DỰNG nòng (hold) trong lúc tay lên đạn ----
+  // Súng lục bệ trượt (Glock, P2000, P250, Five-SeveN): nhô từ đáy nòng dựng, tay trái kẹp kéo bệ trượt, hạ về idle êm
+  pistolRack: { lift: 0.1, side: 0.02, drop: 0.04, pitch: 0.2, yaw: 0.05, roll: 0, enterEnd: 0.2, noSpin: true,
+    hold: { pitch: 1.0, roll: 0, yaw: 0.1, x: -0.01, y: -0.01, z: -0.08, in: 0.32, to: 0.62 }, settleAt: 0.92,
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.12, rackAt: 0.45,
+    rackBack: 0.04, rackPitch: 0.06, rackRoll: 0, overshoot: 0.25, shake: 0 },
+  // USP-S: nòng giảm thanh dựng gần đứng hẳn
+  usp: { lift: 0.1, side: 0.02, drop: 0.04, pitch: 0.2, yaw: 0.05, roll: 0, enterEnd: 0.2, noSpin: true,
+    hold: { pitch: 1.25, roll: 0, yaw: 0.1, x: -0.01, y: -0.01, z: -0.08, in: 0.32, to: 0.6 }, settleAt: 0.9,
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.18, rackAt: 0.42,
+    rackBack: 0.04, rackPitch: 0.06, rackRoll: 0, overshoot: 0.25, shake: 0 },
+  // Tec-9: vào từ phải-dưới, dựng ~60°, lật trái nhẹ, tay trái kéo cần ở đỉnh
+  tec9: { lift: 0.1, side: 0.06, drop: 0.04, pitch: 0.2, yaw: 0.05, roll: -0.3, enterEnd: 0.22, noSpin: true,
+    hold: { pitch: 1.0, roll: -0.25, yaw: 0.1, x: -0.01, y: -0.01, z: -0.08, in: 0.32, to: 0.66 }, settleAt: 0.95,
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.15, rackAt: 0.52,
+    rackBack: 0.05, rackPitch: 0.06, rackRoll: 0, overshoot: 0.25, shake: 0 },
+  // CZ75: nghiêng trái ~40° khoe báng (nạp hộp đạn — chưa có hộp đạn rời trong tay), cuối kéo bệ trượt
+  cz75: { lift: 0.1, side: 0.03, drop: 0.04, pitch: 0.15, yaw: 0.05, roll: -0.4, enterEnd: 0.2, noSpin: true,
+    hold: { pitch: 0.35, roll: -0.7, yaw: 0.1, x: -0.01, y: -0.01, z: -0.08, in: 0.32, to: 0.74 }, settleAt: 0.96,
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.5, rackAt: 0.68,
+    rackBack: 0.04, rackPitch: 0.05, rackRoll: 0, overshoot: 0.25, shake: 0 },
+  // Dual Berettas: hai súng vào nằm nghiêng từ hai bên rồi cổ tay dựng lại — khẩu trái xoay ngược chiều (mirrorLeft)
+  dual: { lift: 0.1, side: 0, drop: 0.05, pitch: 0.4, yaw: 0.2, roll: 0.9, enterEnd: 0.5, noSpin: true, settleAt: 0.95, mirrorLeft: true,
+    hold: { pitch: 0.45, roll: 0, yaw: 0, x: 0, y: 0.02, in: 0.35, to: 0.6 },
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2, rack: false,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.3, shake: 0 },
+  // Desert Eagle: không tay trái; tung dựng thẳng đứng giữ lâu, hạ chúc về với cú bắt nặng
+  deagle: { lift: 0.1, side: 0.04, drop: 0.05, pitch: 0.3, yaw: 0.1, roll: 0.2, enterEnd: 0.3, noSpin: true,
+    hold: { pitch: 1.3, roll: 0.25, yaw: 0.15, x: 0, y: -0.01, z: -0.08, in: 0.32, to: 0.62 }, settleAt: 0.95,
+    tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2, rack: false,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.55, shake: 0 },
+  // Galil: như AK, dựng ít hơn (~50°), lật ~40°, nhanh hơn
+  galilStyle: { lift: 0.1, side: 0, drop: 0.04, pitch: 0.25, yaw: 0.05, roll: 0, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.5, roll: -0.8, yaw: 0.12, x: -0.04, y: -0.06, z: -0.15, in: 0.12, to: 0.52 }, settleAt: 0.78, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.42,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'over', rackPull: 0.07 },
+  // M4A4: dựng ~70°, gần như không lật, tay trái kéo chữ T đuôi nóc xuống dọc trục
+  m4Draw: { lift: 0.1, side: 0, drop: 0.04, pitch: 0.25, yaw: 0.05, roll: 0.05, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.9, roll: 0.1, yaw: 0.05, x: -0.01, y: 0.04, in: 0.12, to: 0.55 }, settleAt: 0.78, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.42,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'top-rear', rackSpot: [0, 0, -0.03], rackPull: 0.06 },
+  // M4A1-S: như M4A4, dựng hơn, lật phải ~15° (ống giảm thanh dài — giới hạn 1,2 rad)
+  m4sDraw: { lift: 0.1, side: 0, drop: 0.04, pitch: 0.25, yaw: 0.05, roll: 0.1, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.95, roll: 0.25, yaw: 0.05, x: -0.01, y: 0.03, in: 0.12, to: 0.6 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.48,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'top-rear', rackSpot: [0, 0, -0.03], rackPull: 0.06 },
+  // FAMAS: vào gần tư thế từ mép dưới, ngóc nhẹ, tay trái kéo-vỗ tay khoá dưới quai xách
+  famasDraw: { lift: 0.1, side: 0, drop: 0.05, pitch: 0.25, yaw: 0, roll: 0, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.45, roll: -0.1, yaw: 0.05, x: 0, y: 0.02, in: 0.12, to: 0.55 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.12, rackAt: 0.36,
+    rackBack: 0.015, rackPitch: 0.04, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'under-carry', rackSpot: [0, -0.05, 0], rackPull: 0.05 },
+  // AUG: vào nghiêng (ngóc ~35°, lật trái, quay ngang), tay trái kéo tay khoá trái phía trên
+  augDraw: { lift: 0.1, side: 0.02, drop: 0.04, pitch: 0.3, yaw: 0.3, roll: -0.3, enterEnd: 0.14, noSpin: true,
+    hold: { pitch: 0.6, roll: -0.35, yaw: 0.35, x: -0.02, y: 0.03, in: 0.14, to: 0.62 }, settleAt: 0.82, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.15, rackAt: 0.5,
+    rackBack: 0.015, rackPitch: 0.04, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'left-top', rackSpot: [-0.03, 0.02, 0], rackPull: 0.06 },
+  // SG553: dựng gắt nhất (giới hạn 1,3 rad tránh chạm camera), lật trái ~30°, tay úp tay khoá phải phía trước
+  sgDraw: { lift: 0.1, side: 0, drop: 0.04, pitch: 0.3, yaw: 0.05, roll: 0, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.65, roll: -0.6, yaw: 0.1, x: -0.04, y: -0.06, z: -0.15, in: 0.12, to: 0.5 }, settleAt: 0.75, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.38,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'over', rackSpot: [0, 0, 0.04], rackPull: 0.06 },
+  // Negev/M249: vào gần nằm ngang từ phải, lật trái ~30°, tay vươn qua nắm tay khoá phải, tì có rung nặng
+  mgDraw: { lift: 0.12, side: 0.08, drop: 0.03, pitch: 0.1, yaw: -0.6, roll: -0.4, enterEnd: 0.18, noSpin: true,
+    hold: { pitch: 0.3, roll: -0.55, yaw: -0.3, x: -0.01, y: 0.02, in: 0.15, to: 0.55 }, settleAt: 0.9, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.12, rackAt: 0.35,
+    rackBack: 0.02, rackPitch: 0.08, rackRoll: 0, overshoot: 0.8, shake: 1, rackHandle: 'right', rackPull: 0.08 },
+  // MP9 / Bizon: dựng ngóc nòng, tay trái úp nóc kéo cần ở đuôi
+  smgRear: { lift: 0.1, side: 0.04, drop: 0.03, pitch: 0.3, yaw: 0.3, roll: -0.2, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 1.1, roll: -0.3, yaw: 0.3, x: 0.02, y: 0.03, in: 0.12, to: 0.45 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.25,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.35, shake: 0, rackHandle: 'top-rear', rackSpot: [0, 0.02, -0.08], rackPull: 0.05 },
+  // PP-Bizon: dựng đứng ~70°, tay trái trùm nóc kéo cần bên phải
+  bizonDraw: { lift: 0.1, side: 0, drop: 0.03, pitch: 0.3, yaw: 0.05, roll: -0.15, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 1.1, roll: -0.25, yaw: 0.1, x: -0.02, y: 0.03, in: 0.12, to: 0.4 }, settleAt: 0.7, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.32,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.35, shake: 0, rackHandle: 'right', rackSpot: [0, 0, 0.04], rackPull: 0.05 },
+  // MP7: dựng ~60°, lật trái, tay trái nắm chữ T đuôi kéo; nhanh (xong ~0,5)
+  mp7Draw: { lift: 0.1, side: 0, drop: 0.01, pitch: 0.3, yaw: 0.05, roll: -0.3, enterEnd: 0.1, noSpin: true,
+    hold: { pitch: 1.0, roll: -0.5, yaw: 0.1, x: -0.02, y: 0.03, in: 0.1, to: 0.4 }, settleAt: 0.65, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.06, rackAt: 0.2,
+    rackBack: 0.015, rackPitch: 0.05, rackRoll: 0, overshoot: 0.25, shake: 0, rackHandle: 'top-rear', rackPull: 0.05 },
+  // MAC-10: lăn ngang ~80° phải, tay trái úp kéo núm trên nóc
+  mac10Draw: { lift: 0.1, side: -0.02, drop: 0.03, pitch: 0.15, yaw: 0.3, roll: 0.6, enterEnd: 0.1, noSpin: true,
+    hold: { pitch: 0.2, roll: 0.5, yaw: 0.3, x: 0.02, y: -0.02, in: 0.1, to: 0.5 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.08, rackAt: 0.35,
+    rackBack: 0.015, rackPitch: 0.04, rackRoll: 0, overshoot: 0.4, shake: 0, rackHandle: 'top-knob', rackPull: 0.04 },
+  // MP5-SD / UMP-45: nằm chéo nòng chĩa trái, tay trái vỗ / kéo cần phía trước bên trái
+  smgHK: { lift: 0.1, side: 0.04, drop: 0.03, pitch: 0.3, yaw: 0.5, roll: -0.1, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.45, roll: -0.2, yaw: 0.6, x: -0.02, y: 0.02, in: 0.12, to: 0.45 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.32,
+    rackBack: 0.015, rackPitch: -0.09, rackRoll: 0, overshoot: 0.4, shake: 0, rackHandle: 'left-top', rackSpot: [0, 0, 0.12], rackPull: 0.03 },
+  // UMP-45 (2026-12-23): như smgHK nhưng tay trái tới cần muộn hơn và cao hơn — tránh lòng bàn tay xuyên thân súng ở ~0,1 s
+  umpDraw: { lift: 0.1, side: 0.04, drop: 0.03, pitch: 0.3, yaw: 0.5, roll: -0.1, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.45, roll: -0.2, yaw: 0.6, x: -0.06, y: 0.0, in: 0.12, to: 0.45 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.34,
+    rackBack: 0.015, rackPitch: -0.09, rackRoll: 0, overshoot: 0.4, shake: 0, rackHandle: 'left-side', rackPull: 0.03 },
+  // P90 / Nova / XM1014: trồi lên ngóc nòng, không lên đạn, không bơm
+  simpleRaise: { lift: 0.1, side: 0.03, drop: 0.05, pitch: 0.4, yaw: 0.1, roll: -0.15, enterEnd: 0.15, noSpin: true,
+    hold: { pitch: 0.5, roll: -0.1, yaw: 0.05, x: 0, y: 0.02, in: 0.12, to: 0.32 }, settleAt: 0.62, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.3, shake: 0, rack: false },
+  // Nova / XM1014 (2026-12-23 theo draw-review): như simpleRaise nhưng ít tụt, giữ cao hơn
+  shotgunRaise: { lift: 0.17, side: 0.03, drop: 0.02, pitch: 0.4, yaw: 0.1, roll: -0.15, enterEnd: 0.15, noSpin: true,
+    hold: { pitch: 0.5, roll: -0.1, yaw: 0.05, x: 0, y: 0.04, in: 0.12, to: 0.45 }, settleAt: 0.72, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.3, shake: 0, rack: false },
+  // MAG-7: vào ngang từ trái nòng chĩa trái, quay về thẳng, không bơm
+  mag7Draw: { lift: 0.17, side: -0.2, drop: 0.0, pitch: 0.1, yaw: 1.1, roll: -0.2, enterEnd: 0.32, noSpin: true,
+    hold: { pitch: 0.05, roll: -0.15, yaw: 0.9, x: -0.16, y: 0.03, in: 0.26, to: 0.45 }, settleAt: 0.7, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.35, shake: 0, rack: false },
+  // Sawed-off: vung từ trên — dựng đứng rồi chúc vào tư thế quanh cổ tay, nảy rõ
+  sawedSpin: { lift: 0.2, side: 0.03, drop: -0.25, pitch: 1.4, yaw: 0.1, roll: 0, enterEnd: 0.3, noSpin: true,
+    hold: { pitch: 0.9, roll: 0, yaw: 0, x: -0.04, y: 0.02, in: 0.15, to: 0.42 }, settleAt: 0.68, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2,
+    rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.8, shake: 0, rack: false },
+  // SSG08: trồi lên từ dưới-phải, nòng ngóc nhẹ, gần như không lật (tay phải làm khoá — chưa có tay phải lên đạn)
+  ssgBolt: { lift: 0.13, side: 0.05, drop: 0.05, pitch: 0.26, yaw: 0.08, roll: 0.17, enterEnd: 0.18, noSpin: true,
+    hold: { pitch: 0.15, roll: 0.1, yaw: 0, x: 0, y: 0.03, in: 0.15, to: 0.4 }, settleAt: 0.6, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.15, rackAt: 0.35,
+    rackBack: 0.06, rackPitch: -0.04, rackRoll: 0, overshoot: 0.25, shake: 0, rackHand: 'right' },
+  // G3SG1: ngóc nòng mạnh ~35°, tay trái giơ cao vỗ cần phía trước nóc hộp khoá
+  hkSlap: { lift: 0.13, side: 0.05, drop: 0.04, pitch: 0.4, yaw: 0.15, roll: -0.2, enterEnd: 0.12, noSpin: true,
+    hold: { pitch: 0.6, roll: -0.25, yaw: 0.15, x: -0.02, y: 0.01, z: -0.06, in: 0.12, to: 0.42 }, settleAt: 0.75, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.1, rackAt: 0.3,
+    rackBack: 0.02, rackPitch: -0.08, rackRoll: 0, overshoot: 0.4, shake: 0, rackHandle: 'left-top', rackSpot: [0, -0.03, 0.12], rackPull: 0.03 },
+  // SCAR-20: vào từ dưới ngóc ~20°, không nghiêng; tay trái kéo cần lên đạn bên trái về sau
+  scarDmr: { lift: 0.13, side: 0.03, drop: 0.05, pitch: 0.35, yaw: 0.05, roll: 0, enterEnd: 0.15, noSpin: true,
+    hold: { pitch: 0.35, roll: -0.05, yaw: 0.05, x: 0, y: 0.02, in: 0.15, to: 0.55 }, settleAt: 0.8, tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 0.15, rackAt: 0.4,
+    rackBack: 0.02, rackPitch: 0.05, rackRoll: 0, overshoot: 0.3, shake: 0, rackHandle: 'left-top', rackPull: 0.05 },
   // Dao (2026-12-24, kiểu CS2): trồi từ dưới-phải, chúc mũi + lật cổ tay ~50° rồi dựng về, smootherstep không giật khung đầu
   knife: { lift: 0.1, side: 0.05, drop: 0.12, pitch: -0.35, yaw: 0.3, roll: 0.9, enterEnd: 0.55,
     tiltRoll: 0, tiltPitch: 0, tiltYaw: 0, tiltX: 0, tiltY: 0, tiltFrom: 2, rackAt: 2,
     rackBack: 0, rackPitch: 0, rackRoll: 0, overshoot: 0.4, shake: 0, easeIn: true },
 };
 
-/** Kiểu rút theo loại vũ khí: dao có lớp rút riêng; còn lại null (theo clip gốc). */
-export function drawStyleFor(_id: string, kind: string): DrawStyle | null {
-  return kind === 'knife' ? DRAW_STYLES.knife : null;
+const BY_ID: Record<string, string> = {
+  ak47: 'akStyle', galil: 'galilStyle', m4a4: 'm4Draw', m4a1s: 'm4sDraw', famas: 'famasDraw', aug: 'augDraw', sg553: 'sgDraw',
+  // AWP: giữ nguyên kiểu 'bolt' (người dùng: giữ AWP như hiện tại)
+  awp: 'bolt', ssg08: 'ssgBolt', g3sg1: 'hkSlap', scar20: 'scarDmr',
+  mp9: 'smgRear', bizon: 'bizonDraw', mp7: 'mp7Draw', mac10: 'mac10Draw', mp5sd: 'smgHK', ump45: 'umpDraw', p90: 'simpleRaise',
+  nova: 'shotgunRaise', xm1014: 'shotgunRaise', mag7: 'mag7Draw', sawedoff: 'sawedSpin',
+  m249: 'mgDraw', negev: 'mgDraw', r8: 'revolver',
+  glock18: 'pistolRack', p2000: 'pistolRack', p250: 'pistolRack', five_seven: 'pistolRack', usp_s: 'usp',
+  tec9: 'tec9', cz75: 'cz75', dual_berettas: 'dual', deagle: 'deagle',
+};
+
+/** Chọn kiểu rút theo id súng, rơi về theo loại (kind); null = không đè (lựu, bom...) */
+export function drawStyleFor(id: string, kind: string): DrawStyle | null {
+  const k = BY_ID[id] ?? (kind === 'pistol' || kind === 'smg' || kind === 'knife' ? kind
+    : kind === 'rifle' ? 'm4Style' : kind === 'shotgun' ? 'pump' : kind === 'sniper' ? 'bolt' : null);
+  return k ? DRAW_STYLES[k] : null;
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t);

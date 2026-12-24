@@ -21,11 +21,13 @@ export const LOBBY_VIEWS: Record<MapId, LobbyView> = {
   ha_noi: { x: 38, z: 11, yaw: 2.642 },          // bờ hồ Sen phía nam, nhìn chéo qua mặt nước: tháp giữa hồ phía sau
   sai_gon: { x: -4, z: 36, yaw: Math.PI },        // mép bắc khu C (Bến kênh): sân khu C, bờ kênh, chung cư phía sau lưng
   da_nang: { x: 0, z: 64, yaw: 0, y: 4 },         // sau khu xuất phát phe tấn công: biển phía sau lưng (mặt đường cao 4 m)
+  sa_pa: { x: 0.2, z: 13.2, yaw: Math.PI },
 };
 
 /** Đấu giải trí: chế độ → bản đồ nền + chỗ đứng (giống ảnh mẫu: Tử chiến ở Đà Nẵng, Vua súng ở Sài Gòn). */
 export const LOBBY_FUN_VIEWS: Record<string, { map: MapId; view: LobbyView }> = {
   deathmatch: { map: 'da_nang', view: { x: 6.7, z: 56.2, yaw: -1.225, y: 4 } },   // phố ven biển (mặt đường 4 m), vòng quay (x −87, z 90) phía sau
+  teamdeathmatch: { map: 'sa_pa', view: { x: 0.2, z: 13.2, yaw: Math.PI } },   // sân chợ phiên, sau lưng là quán gỗ và núi tuyết
   gungame: { map: 'sai_gon', view: { x: 4.5, z: -36, yaw: Math.PI } },   // dãy chung cư; cột bê tông lệch trái, không chen giữa hai người
 };
 
@@ -69,22 +71,3 @@ export function lobbySlots(layout: LobbyLayout, n: number, spacing: number): [nu
   });
 }
 
-/**
- * Phòng tập ở sảnh: dáng trường bắn như ảnh mẫu phong-tap.jpg. Chỗ đứng [ngang, tiến về camera] (m) so với tâm khung.
- * Bia đứng xa dần theo khoảng cách đang chọn (thu nhỏ cho vừa khung: `targetBack` m lùi cho mỗi mét thật).
- */
-export const PRACTICE_RANGE = {
-  shooter: [1.0, 0.7] as [number, number],   // ngang dương = bên trái màn hình (camera nhìn ngược hướng nhân vật)
-  /** Người bắn quay lưng về camera, hơi quay về phía bia (radian). */
-  shooterTurn: Math.PI - 0.6,
-  targetX: -0.3,
-  targetBase: 0.2,
-  targetBack: 0.42,
-  /** Bia phụ đứng xa phía sau bên phải. */
-  extra: [-2.6, -10] as [number, number],
-};
-
-/** Chỗ bia chính theo khoảng cách đang chọn (5, 10, 20 m). */
-export function practiceTargetAt(meters: number): [number, number] {
-  return [PRACTICE_RANGE.targetX, PRACTICE_RANGE.targetBase - Math.sqrt(meters) * PRACTICE_RANGE.targetBack * 2];
-}

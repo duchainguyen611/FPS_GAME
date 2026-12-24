@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { characterFileOf, characterModel, type Outfit } from './assets';
+import { characterKeyOf, characterModel, type Outfit } from './assets';
+import { ROSTER_PER_OUTFIT } from './roster';
 
 /**
  * Ảnh đại diện trên thanh điểm: chụp phần đầu – vai của chính mô hình .glb nhân vật (cảnh sát / khủng bố,
  * đúng bộ đồ người đó đang mặc). Chụp một lần mỗi bộ đồ rồi giữ lại dạng ảnh PNG (data URL).
  */
-const W = 68, H = 80;   // gấp đôi khung 34×40 của ảnh đại diện cho màn hình nét
+const W = 136, H = 160;   // gấp đôi khung 34×40 của ảnh đại diện cho màn hình nét
 const cache = new Map<string, string | null>();
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -30,11 +31,11 @@ function setup() {
 }
 
 /** Ảnh đại diện của bộ đồ `variant` (cùng cách chọn với nhân vật 3D), null nếu chưa có mô hình / WebGL. */
-export function portraitUrl(outfit: Outfit, variant: number, deathmatch?: boolean): string | null {
-  const id = characterFileOf(outfit, variant, deathmatch);
+export function portraitUrl(outfit: Outfit, variant: number): string | null {
+  const id = characterKeyOf(outfit, variant);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id)!;
-  const m = characterModel(outfit, variant, deathmatch);
+  const m = characterModel(outfit, variant);
   if (!m) return null;
   if (!setup()) { cache.set(id, null); return null; }
   const body = m.scene;
@@ -62,16 +63,10 @@ export function portraitUrl(outfit: Outfit, variant: number, deathmatch?: boolea
   return url;
 }
 
-/** Chuẩn bị cả trang phục Tử chiến và các chế độ 5v5 trước khi hiện menu. */
+/** Chụp sẵn chân dung cả 16 nhân vật trước khi hiện menu. */
 export async function warmPortraits() {
-  for (const outfit of ['police', 'thief'] as const) {
-    const files = new Set<string>();
-    for (let variant = 0; ; variant++) {
-      const file = characterFileOf(outfit, variant, true);
-      if (!file || files.has(file)) break;
-      files.add(file);
-      portraitUrl(outfit, variant, true);
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    }
+  for (const outfit of ['police', 'thief'] as const) for (let variant = 0; variant < ROSTER_PER_OUTFIT; variant++) {
+    portraitUrl(outfit, variant);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
 }

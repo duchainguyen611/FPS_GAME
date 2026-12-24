@@ -12,6 +12,7 @@ import { buildHueMeshes, buildHueWater } from './hue/build';
 import { buildHueDecor, buildRowHouses } from './hue/decor';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
+import { buildSaPaMeshes } from './saPa/build';
 import { buildStallUmbrellas, buildCartHandles } from './daNangScenery';
 import { buildDnStairs } from './dnStairs';
 
@@ -465,6 +466,7 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
   root.name = 'map';
   scene.add(root);
   buildMapInto(map, root);
+  if (map.bombless) return root;   // Đấu đội: không có khu đặt bom, không sơn vạch / chữ khu
   root.add(buildSitePaint(map));   // vạch sơn đỏ quanh khu đặt bom (cả 4 bản đồ)
   root.add(buildSiteLetters(map));   // chữ khu sơn giữa ô viền (cả 4 bản đồ; mô hình không vẽ chữ)
   return root;
@@ -473,6 +475,8 @@ export function buildMapMeshes(map: MapData, scene: THREE.Scene) {
 function buildMapInto(map: MapData, scene: THREE.Object3D) {
   // Huế: nhà phố dựng bằng code, di tích từ map_hue.glb
   if (map.id === 'hue') return buildHue(scene, map);
+  // Sa Pa: dựng hoàn toàn bằng code (saPa/)
+  if (map.id === 'sa_pa') { buildBackdrop(scene, 'sa_pa', true); scene.add(buildSaPaMeshes()); return; }
   const glb = mapModel(map.id);
   if (glb) return buildGlbMap(map, scene, glb.scene);
   // Không tải được .glb: dựng phố bằng code từ lưới và hộp va chạm như cũ
