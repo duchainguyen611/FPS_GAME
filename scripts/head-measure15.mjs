@@ -25,7 +25,7 @@ try {
   });
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
-  await page.click('#deathmatch');
+  await page.click('#tab-fun'); await page.click('#deathmatch');
   await page.click('#dm-start');
   await page.waitForFunction(() => window.__game.running && window.__game.models.size >= 14, null, { timeout: 120000 });
   await page.waitForTimeout(3000);

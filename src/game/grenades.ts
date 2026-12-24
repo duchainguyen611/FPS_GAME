@@ -57,10 +57,20 @@ export class Grenades {
     const far = new THREE.Vector3(0, -200, 0);
     this.spawnSmoke(far, 0);
     this.spawnSmoke(far, 0);
-    const s = this.smokes[1];
+    const s = this.smokes[this.smokes.length - 1];
     s.mat.transparent = true; s.mat.depthWrite = false;
     this.spawnFire(far, owner, 0);
     for (const x of [...this.smokes, ...this.fires]) x.mesh.count = 1;
+  }
+
+  /**
+   * Như `prewarm` nhưng trả lưới tạm (đã thêm vào cảnh, không vào danh sách khói / lửa) để biên dịch đúng biến thể của
+   * map vừa tải (đèn, sương, thế hệ bóng CSM_GEN). Người gọi gỡ khỏi cảnh sau khi biên dịch.
+   */
+  warmMeshes(owner: Character): THREE.InstancedMesh[] {
+    const ns = this.smokes.length, nf = this.fires.length;
+    this.prewarm(owner);
+    return [...this.smokes.splice(ns), ...this.fires.splice(nf)].map((x) => x.mesh);
   }
 
   clear() {

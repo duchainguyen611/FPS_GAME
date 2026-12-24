@@ -124,6 +124,9 @@ const MAPS = {
       ...['canopy_green', 'canopy_red'].map((material) => ({ node: 'TubeHouses_4_3', material, boxes: [[53.9, 60.1, 6.4, 7.0, 34.5, 36.05]] })),
       // Hộp gỗ nâu góc tây nam trong nhà (x −48…−46,4, z −8…−6,5, cao 1,05 m): người dùng bảo xoá (2026-12-13)
       { node: 'Nha2Tang_SanCho_B', material: 'v5_mat_53', boxes: [[-48.05, -46.35, 3.99, 5.06, -8.05, -6.45]] },
+      // Cột cờ Flag_A (34, −56) giữa chỗ hồi sinh phe thủ và A: lá cờ đã bỏ (COMBAT_FLAG_DROP), còn trơ cột + đế →
+      // người dùng bảo xoá (2026-12-22)
+      { node: 'Flag_A', boxes: [[31, 37, 0, 20, -59, -53]] },
     ],
     // Biển CHỢ HÀN (mặt tiền chợ, site B): nhà trắng mái cam phía trước che nửa phải → đứng dưới phố chỉ đọc được
     // "CHỢ HÀ"; dời biển + bảng nền sang trái (người dùng 2026-12-13)

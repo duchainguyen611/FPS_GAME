@@ -1,0 +1,423 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { HAND, POSES, buildHand, hideBlockHands, setPose, type HandPose, type Side } from './fpHand';
+import type { HandGrip } from './fpGrips';
+import { gripFrame } from './fpHandRig';
+
+/**
+ * Bàn tay 5 ngón cho nhân vật góc nhìn thứ ba (bot, người chơi khác, nhân vật ở sảnh).
+ *
+ * 1. Hình khối: dùng chung bàn tay của góc nhìn thứ nhất (fpHand.ts: lòng, gò cái, 3 đốt mỗi ngón). Mỗi kiểu cầm là một
+ *    tư thế ngón tĩnh, "nướng" thành MỘT hình khối gộp (cache theo tay / tư thế / màu, dùng chung mọi nhân vật), gắn vào
+ *    xương Hand_R / Hand_L. Khối tay cũ trong mesh (đỉnh gắn Hand_*) được dồn về một điểm lúc chạy — không sửa .glb.
+ * 2. Cầm súng như góc nhìn thứ nhất: sau AnimationMixer, IK hai đoạn (giải tích) kéo cổ tay phải vào báng súng (khung cầm
+ *    gripFrame của FP: lòng áp mặt phải báng, khớp ngón trỏ ngay trước báng, ngón trỏ vào vòng cò) và cổ tay trái vào ốp
+ *    lót tay (lòng ngửa đỡ dưới ốp, ngón vòng lên mặt kia, ngón cái mặt gần) hoặc ôm tay phải (súng lục hai tay).
+ *    Chỗ cầm đo một lần từ hình khối súng TP (cache theo khẩu). Chỉ chạy khi nhân vật vừa được vẽ và cách máy quay < IK_FAR.
+ *
+ * Hệ xương tay TP (tư thế gắn): ngón duỗi −Y, ngón cái +Z, lòng tay phải +X. Hệ bàn tay FP: ngón −Y, cái +X, lòng −Z
+ * → mesh tay xoay quanh Y (phải −90°, trái +90°).
+ */
+
+/** Bật bàn tay 5 ngón TP; tắt để so: localStorage 'diem-nong-tp-hands' = 'off'. */
+export const tpHandsOn = () => { try { return globalThis.localStorage?.getItem('diem-nong-tp-hands') !== 'off'; } catch { return true; } };
+
+/** Màu găng / da TP sáng hơn khối tay cũ (găng đen của đặc nhiệm chìm trong bóng, không đọc được ngón). */
+export const TP_HAND_LOOK = { bright: 1.5, roughness: 0.85, floor: 0x8a8680, floorMix: 0.75 };
+/** IK: xa hơn `far` (m) thì để tay theo clip, mờ dần trong `fade` m cuối (không giật ở ngưỡng); tốc độ trộn vào / ra (1/s). */
+/**
+ * `hold` (s): còn coi là "vừa thấy" bao lâu sau lần vẽ cuối — tay ra mép khung / bị che một khung không làm IK tắt-bật
+ * (trước đây: tay ra khỏi khung → IK tắt → tay theo clip quay vào khung → IK bật → lại ra: tay nhấp nháy, đổi dáng).
+ * `lodHys`: độ trễ LOD (phần khoảng cách) để không đổi qua lại tay 5 ngón / khối găng quanh ngưỡng `lod`.
+ */
+export const TP_IK = { far: 30, fade: 6, rate: 10, lod: 40, hold: 0.4, lodHys: 0.1 };
+/**
+ * Tay trái đỡ ốp súng dài: xoay hàng khớp ngón về phía trước `yaw` (rad), đẩy lòng ra mặt gần `out` (m),
+ * lùi dọc nòng tối đa `slideMax` (m) khi với không tới chỗ cầm của file súng (vai → cổ tay ≤ reach·`reachK`), nhưng không lùi
+ * quá trước hộp tiếp đạn `magGap` (m). Súng dài với không tới (AWP, Nova…): kéo cả khẩu lùi về người dọc trục súng, tối đa
+ * `pullMax` (m), hội tụ `pullRate` phần thiếu mỗi khung (chỉ dời chỗ gắn súng, không đụng hoạt ảnh).
+ * `pumpLift` (m): súng săn bơm — nâng tay trái ôm hẳn ống bơm (đáy ống bơm thấp hơn chỗ cầm). `roll`: nghiêng lòng tay về mặt gần súng để nhìn ngang vẫn thấy ngón cái và gốc ngón.
+ */
+export const TP_LEFT = { pullMax: 0.14, pullRate: 0.5, noNode: 0.5, yaw: 0.55, roll: 0.7, out: 0.006, slideMax: 0.3, reachK: 0.97, magGap: 0.07, pumpLift: 0.018 };
+/** Tay xa (> TP_IK.lod m): một khối "găng" (rộng, dài, dày m) cùng màu, không đổ bóng — vẫn thấy tay ở tầm bắn tỉa. */
+export const TP_MITTEN = { w: 0.08, l: 0.13, t: 0.04 };
+/** Súng lục hai tay: tay trái ôm ngoài tay phải — lệch ra (m), hạ xuống (m), ra trước (m) trong hệ súng. */
+export const TP_PISTOL_L = { out: 0.016, down: 0.03, fwd: 0.012 };
+
+/** Tay phải trên báng: ngón trỏ vào vòng cò (gập vừa), ba ngón dưới quấn quanh báng, ngón cái vòng mặt kia. */
+const TRIGGER: HandPose = { t: [0.55, 0.9, 0.2, 0.35, 0.45], f: [[0.02, 0.75, 0.9, 0.35], [0, 1.4, 1.45, 0.7], [-0.02, 1.45, 1.45, 0.7], [-0.05, 1.5, 1.45, 0.7]] };
+/** Tay trái ngửa đỡ ốp: bốn ngón vòng lên mặt xa, ngón cái dọc mặt gần. */
+const CRADLE: HandPose = { t: [0.25, 0.9, 0.35, 0.2, 0.25], f: [[0.04, 0.9, 1.0, 0.45], [0.0, 0.95, 1.05, 0.5], [-0.03, 1.0, 1.05, 0.5], [-0.07, 1.05, 1.05, 0.5]] };
+/** Tay trái súng lục: ôm ngoài các ngón tay phải. */
+const WRAP: HandPose = { t: [0.45, 0.9, 0.3, 0.3, 0.35], f: [[0.0, 1.25, 1.2, 0.6], [0, 1.3, 1.25, 0.6], [-0.02, 1.35, 1.25, 0.6], [-0.05, 1.4, 1.25, 0.6]] };
+/** Tư thế ngón theo kiểu cầm (tên hậu tố hoạt ảnh trong glbCharacter): [tay phải, tay trái]. */
+export const HOLD_POSES: Record<string, [HandPose, HandPose]> = {
+  Rifle: [TRIGGER, CRADLE], SMG: [TRIGGER, CRADLE], Shotgun: [TRIGGER, CRADLE], Sniper: [TRIGGER, CRADLE], MG: [TRIGGER, CRADLE],
+  Pistol: [TRIGGER, WRAP], Dual: [TRIGGER, TRIGGER], Knife: [POSES.fist, POSES.relaxed], Grenade: [POSES.grab, POSES.relaxed],
+};
+const DEAD: [HandPose, HandPose] = [POSES.relaxed, POSES.relaxed];
+/** Kiểu cầm có tay trái đỡ ốp / ôm báng. */
+const LONG = new Set(['Rifle', 'SMG', 'Shotgun', 'Sniper', 'MG']);
+
+/** Vật liệu chung cho mọi bàn tay (màu theo đỉnh). */
+let sharedMat: THREE.MeshStandardMaterial | null = null;
+const handMat = () => (sharedMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: TP_HAND_LOOK.roughness, metalness: 0 }));
+
+const geoCache = new Map<string, THREE.BufferGeometry>();
+const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4();
+/** Hình khối gộp của một bàn tay ở một tư thế (trong hệ gốc bàn tay FP), dùng chung. */
+function bakedHand(side: Side, poseKey: string, pose: HandPose, color: THREE.Color, pad: THREE.Color | null): THREE.BufferGeometry {
+  const key = `${side}|${poseKey}|${color.getHexString()}|${pad?.getHexString() ?? '-'}`;
+  let g = geoCache.get(key);
+  if (g) return g;
+  const h = buildHand(side, handMat(), color, pad);
+  setPose(h, pose);
+  h.root.updateMatrixWorld(true);
+  _inv.copy(h.root.matrixWorld).invert();
+  const parts: THREE.BufferGeometry[] = [];
+  h.root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    parts.push(m.geometry.clone().applyMatrix4(_m.multiplyMatrices(_inv, m.matrixWorld)));
+    m.geometry.dispose();
+  });
+  g = mergeGeometries(parts) ?? new THREE.BufferGeometry();
+  for (const p of parts) p.dispose();
+  g.computeBoundingSphere();
+  geoCache.set(key, g);
+  return g;
+}
+
+const mittens = new Map<string, THREE.BufferGeometry>();
+/** Khối găng tầm xa (hệ bàn tay FP: ngón −Y, lòng −Z), dùng chung theo màu. */
+function mittenGeo(color: THREE.Color): THREE.BufferGeometry {
+  const key = color.getHexString();
+  let g = mittens.get(key);
+  if (!g) {
+    g = new THREE.BoxGeometry(TP_MITTEN.w, TP_MITTEN.l, TP_MITTEN.t).translate(0, -TP_MITTEN.l / 2, -0.005);
+    const n = g.getAttribute('position').count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    mittens.set(key, g);
+  }
+  return g;
+}
+
+/** Màu găng / da đọc từ khối tay cũ, nhớ theo hình khối (chỉ lần dồn đỉnh đầu tiên đọc được). */
+interface HandInfo { color: THREE.Color; pad: THREE.Color | null }
+function handInfoOf(mesh: THREE.SkinnedMesh): HandInfo | null {
+  const ud = mesh.geometry.userData as { tpHandInfo?: HandInfo | null };
+  if (ud.tpHandInfo === undefined) {
+    const i = hideBlockHands(mesh);
+    // Sáng hơn 1,5 lần; màu quá tối (găng đen) trộn về xám găng chiến thuật để ngón còn đọc được trong bóng
+    const floor = new THREE.Color(TP_HAND_LOOK.floor);
+    const lift = (c: THREE.Color) => {
+      const o = c.clone().multiplyScalar(TP_HAND_LOOK.bright);
+      const lum = (x: THREE.Color) => 0.2126 * x.r + 0.7152 * x.g + 0.0722 * x.b;
+      return lum(o) < lum(floor) ? o.lerp(floor, TP_HAND_LOOK.floorMix) : o;
+    };
+    ud.tpHandInfo = i && { color: lift(i.color), pad: i.pad && lift(i.pad) };
+  }
+  return ud.tpHandInfo;
+}
+
+/** Chỗ cầm của một khẩu TP (hệ gốc súng): báng cho tay phải, điểm đỡ ốp / ôm báng cho tay trái. */
+interface TpGrip { right: THREE.Matrix4; left: THREE.Matrix4 | null; minZ: number }
+const gripCache = new Map<string, TpGrip | null>();
+const _ray = new THREE.Raycaster();
+const BONE_FROM_MESH: Record<Side, THREE.Matrix4> = {
+  R: new THREE.Matrix4().makeRotationY(-Math.PI / 2).invert(),
+  L: new THREE.Matrix4().makeRotationY(Math.PI / 2).invert(),
+};
+
+/**
+ * Đo báng súng từ hình khối (gốc súng ≈ ngay trên báng / vòng cò, mũi súng +Z, lên +Y): lấy các đỉnh dưới gốc, sau
+ * hộp tiếp đạn → mép trên / dưới và tâm trước–sau của báng, bề ngang. Không có báng (dao, lựu) → null.
+ */
+function measureGrip(gun: THREE.Object3D, hold: string): TpGrip | null {
+  gun.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(gun.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+  const pts: THREE.Vector3[] = [];
+  gun.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || /mag/i.test(mesh.name) || /Magazine|LeftGun/.test(mesh.parent?.name ?? '')) return;
+    if (o.name === 'LeftGun' || o.parent?.name === 'LeftGun') return;
+    m.multiplyMatrices(inv, mesh.matrixWorld);
+    const p = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(m).clone());
+  });
+  const grip = pts.filter((p) => p.y < -0.025 && p.z < 0.02 && p.z > -0.16);
+  if (grip.length < 4) return null;
+  let minY = 0, halfW = 0;
+  for (const p of grip) { minY = Math.min(minY, p.y); halfW = Math.max(halfW, Math.abs(p.x)); }
+  const band = (y0: number, y1: number) => {
+    const s = grip.filter((p) => p.y <= y0 && p.y >= y1);
+    if (!s.length) return null;
+    let a = Infinity, b = -Infinity;
+    for (const p of s) { a = Math.min(a, p.z); b = Math.max(b, p.z); }
+    return { mid: (a + b) / 2, half: (b - a) / 2 };
+  };
+  const len = -minY;
+  const up = band(-0.02, -0.02 - len * 0.45) ?? { mid: -0.03, half: 0.018 };
+  const lo = band(minY + len * 0.4, minY) ?? up;
+  const r: HandGrip = {
+    top: [0, -0.012, up.mid], bottom: [0, minY, lo.mid], halfW: Math.min(0.02, Math.max(0.01, halfW)),
+    front: Math.min(0.025, Math.max(0.012, up.half)), trigger: [0, 0, 0.03], index: 0.006,
+  };
+  const right = gripFrame(r, 'R');
+  let left: THREE.Matrix4 | null = null;
+  const lg = gun.getObjectByName('LeftHandGrip');
+  if (hold === 'Pistol') {
+    left = gripFrame(r, 'L').premultiply(new THREE.Matrix4().makeTranslation(TP_PISTOL_L.out, -TP_PISTOL_L.down, TP_PISTOL_L.fwd));
+  } else if (LONG.has(hold)) {
+    // Không có điểm LeftHandGrip (mp9, mac10…): đỡ dưới thân súng ở TP_LEFT.noNode phần đường từ báng tới đầu nòng
+    const mz = gun.getObjectByName('Muzzle');
+    const at = lg ? lg.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)
+      : new THREE.Vector3(0, 0, (mz ? mz.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).z : 0.25) * TP_LEFT.noNode);
+    // Mặt dưới ốp tại chỗ cầm
+    // Hình khối thấp đa giác: đỉnh chỉ ở góc hộp → bắn tia (từ dưới lên, từ trái vào) tìm mặt dưới / mặt gần của ốp
+    const hit = (o: THREE.Vector3, d: THREE.Vector3) => {
+      _ray.set(o.applyMatrix4(gun.matrixWorld), d.transformDirection(gun.matrixWorld));
+      const h = _ray.intersectObject(gun, true).find((x) => x.object.visible !== false);
+      return h ? h.point.applyMatrix4(inv) : null;
+    };
+    const bottom = hit(new THREE.Vector3(0, -0.4, at.z), new THREE.Vector3(0, 1, 0))?.y ?? at.y - 0.02;
+    const near = hit(new THREE.Vector3(0.4, (bottom + at.y) / 2, at.z), new THREE.Vector3(-1, 0, 0))?.x ?? 0.02;
+    // Bàn tay trái ngửa: lòng (−Z_fp) lên +Y súng, ngón (−Y_fp) ngang sang −X rồi xoay về trước, ngón cái (−X_fp) dọc nòng
+    const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0));
+    basis.premultiply(new THREE.Matrix4().makeRotationZ(TP_LEFT.roll)).premultiply(new THREE.Matrix4().makeRotationY(TP_LEFT.yaw));
+    const palm = new THREE.Vector3(0, (HAND.knuckleY[1] + 0.016) / 2, -HAND.palmT / 2).applyMatrix4(basis);
+    // Lòng tay nghiêng `roll` về mặt gần: điểm tựa dời từ giữa mặt dưới ra góc dưới-gần của ốp
+    const sn = Math.sin(TP_LEFT.roll), cs = Math.cos(TP_LEFT.roll), mid = (bottom + at.y) / 2;
+    const target = new THREE.Vector3(near * 0.5 * (1 + sn) + TP_LEFT.out, bottom * cs + mid * (1 - cs) + (hold === 'Shotgun' ? TP_LEFT.pumpLift : 0), at.z);
+    left = basis.setPosition(target.sub(palm));
+  }
+  const mw = gun.getObjectByName('MagWell');
+  const minZ = mw ? mw.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).z + TP_LEFT.magGap : 0.12;
+  return { right, left, minZ };
+}
+
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _p = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qa = new THREE.Quaternion();
+const _md = new THREE.Matrix4(), _s = new THREE.Vector3();
+const _dir0 = new THREE.Vector3(), _dir1 = new THREE.Vector3();
+const _tg = new THREE.Vector3(), _rot = new THREE.Quaternion(), _el = new THREE.Vector3(), _end = new THREE.Vector3(), _pole = new THREE.Vector3();
+const _twh = new THREE.Quaternion(), _yAxis = new THREE.Vector3(0, 1, 0);
+/** Phần độ vặn cổ tay chuyển sang cẳng tay (0 = cổ tay chịu hết). */
+export const TP_TWIST = 0.5;
+const _u0 = new THREE.Quaternion(), _l0 = new THREE.Quaternion(), _h0 = new THREE.Quaternion(), _lq = new THREE.Quaternion();
+
+/** Xoay xương `bone` (theo hệ thế giới) để hướng từ `from` tới `cur` thành hướng tới `to`. */
+function swing(bone: THREE.Object3D, from: THREE.Vector3, cur: THREE.Vector3, to: THREE.Vector3) {
+  _dir0.subVectors(cur, from).normalize();
+  _dir1.subVectors(to, from).normalize();
+  _q.setFromUnitVectors(_dir0, _dir1);
+  bone.getWorldQuaternion(_qa);
+  _qa.premultiply(_q);
+  bone.parent!.getWorldQuaternion(_q2);
+  bone.quaternion.copy(_q2.invert().multiply(_qa));
+  bone.updateMatrixWorld(true);
+}
+
+interface Arm { side: Side; upper: THREE.Object3D; lower: THREE.Object3D; hand: THREE.Object3D; base: THREE.Quaternion[]; w: number; twist: number }
+
+/** Bàn tay 5 ngón + IK cầm súng của một nhân vật TP. */
+export class TpHands {
+  private meshes: { side: Side; mesh: THREE.Mesh; outline: THREE.Mesh | null }[] = [];
+  private info: HandInfo | null = null;
+  private poseKey = '';
+  private arms: Arm[] = [];
+  private touched = false;
+  /** Khoảng cách tới máy quay ở lần vẽ gần nhất; -1 = khung trước không được vẽ. */
+  private seenDist = -1;
+  /** Thời gian (s) từ lần vẽ gần nhất; trọng số IK theo tầm xa đã làm mượt. */
+  private seenAge = Infinity;
+  private fade = 0;
+
+  /**
+   * `outline`: tạo vỏ viền đỏ cho hình khối tay (glbCharacter truyền vào; trả null = không viền).
+   * Gọi trước khi glbCharacter tạo vỏ viền thân (vỏ thân dùng chung hình khối đã dồn đỉnh tay).
+   */
+  constructor(scene: THREE.Object3D, private outline?: (g: THREE.BufferGeometry) => THREE.Mesh | null) {
+    const skinned: THREE.SkinnedMesh[] = [];
+    scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skinned.push(m); });
+    for (const m of skinned) {
+      if (!m.skeleton.bones.some((b) => /^Hand_[LR]$/.test(b.name))) continue;
+      const i = handInfoOf(m);
+      if (i && !this.info) this.info = i;
+    }
+    if (!this.info) return;
+    for (const side of ['R', 'L'] as Side[]) {
+      const hand = scene.getObjectByName('Hand_' + side);
+      const lower = scene.getObjectByName('LowerArm_' + side), upper = scene.getObjectByName('UpperArm_' + side);
+      if (!hand) continue;
+      const mesh = new THREE.Mesh(undefined, handMat());
+      mesh.name = 'tp_hand_' + side;
+      mesh.rotation.y = side === 'R' ? -Math.PI / 2 : Math.PI / 2;
+      // Không đổ bóng (đo 2026-12-24: hai tay × 15 nhân vật thêm ~2 ms vẽ, phần lớn ở lượt bóng)
+      mesh.castShadow = false; mesh.receiveShadow = true;
+      // Đánh dấu "vừa được vẽ" + khoảng cách máy quay (để chỉ giải IK cho nhân vật trong tầm nhìn, ở gần)
+      mesh.onBeforeRender = (_r, _s2, cam) => {
+        if ((cam as THREE.Camera & { isOrthographicCamera?: boolean }).isOrthographicCamera) return;   // lượt bóng
+        this.seenDist = mesh.getWorldPosition(_p).distanceTo(cam.getWorldPosition(_t));
+        this.seenAge = 0;
+      };
+      // Xa hơn TP_IK.lod (m): không vẽ tay (tay chỉ còn vài điểm ảnh) — LOD do renderer tự cập nhật theo máy quay
+      const lod = new THREE.LOD();
+      lod.addLevel(mesh, 0);
+      const far = new THREE.Mesh(mittenGeo(this.info.color), handMat());
+      far.rotation.y = mesh.rotation.y;
+      far.castShadow = false;
+      lod.addLevel(far, TP_IK.lod, TP_IK.lodHys);
+      hand.add(lod);
+      this.meshes.push({ side, mesh, outline: null });
+      if (upper && lower) this.arms.push({ side, upper, lower, hand, base: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], w: 0, twist: NaN });
+    }
+    this.setHold('Rifle', true);
+  }
+
+  /** Viền đỏ của tay theo viền thân. */
+  setOutline(on: boolean) { for (const m of this.meshes) if (m.outline) m.outline.visible = on; }
+
+  /** Đổi tư thế ngón theo kiểu cầm (chỉ đổi hình khối khi kiểu cầm đổi; hình khối lấy từ cache chung). */
+  setHold(hold: string, alive: boolean) {
+    if (!this.info) return;
+    const key = alive ? (HOLD_POSES[hold] ? hold : 'Rifle') : 'Dead';
+    if (key === this.poseKey) return;
+    this.poseKey = key;
+    const poses = alive ? HOLD_POSES[key] : DEAD;
+    for (const h of this.meshes) {
+      h.mesh.geometry = bakedHand(h.side, key, poses[h.side === 'R' ? 0 : 1], this.info.color, this.info.pad);
+      if (this.outline) {
+        const was = h.outline?.visible ?? false;
+        h.outline?.removeFromParent();
+        h.outline = this.outline(h.mesh.geometry);
+        if (h.outline) { h.outline.visible = was; h.mesh.add(h.outline); }
+      }
+    }
+  }
+
+  /** Trả xương tay về tư thế clip (gọi ngay trước mixer.update — mixer không ghi lại rãnh đứng yên). */
+  restore() {
+    if (!this.touched) return;
+    for (const a of this.arms) { a.upper.quaternion.copy(a.base[0]); a.lower.quaternion.copy(a.base[1]); a.hand.quaternion.copy(a.base[2]); }
+    this.touched = false;
+  }
+
+  /**
+   * IK cầm súng (gọi sau mixer.update và các chỉnh thân). `gun`: gốc súng đang hiện; `leftGun`: khẩu tay trái (súng đôi).
+   * wantR / wantL: tay có nên bám súng không (trộn mượt theo TP_IK.rate). `root`: gốc nhân vật (cập nhật ma trận một lần).
+   */
+  solve(root: THREE.Object3D, gun: THREE.Object3D | null, leftGun: THREE.Object3D | null, gunKey: string, hold: string, wantR: boolean, wantL: boolean, dt: number) {
+    const k = Math.min(1, dt * TP_IK.rate);
+    for (const a of this.arms) a.w += ((a.side === 'R' ? wantR : wantL) ? 1 - a.w : -a.w) * k;
+    this.seenAge += dt;
+    const want = this.seenAge > TP_IK.hold || this.seenDist < 0 ? 0 : Math.min(1, Math.max(0, (TP_IK.far - this.seenDist) / TP_IK.fade));
+    this.fade += (want - this.fade) * k;
+    if (this.fade < 0.01) this.fade = 0;
+    const fade = this.fade;
+    if (!gun || fade <= 0 || this.arms.every((a) => a.w < 0.01)) return;
+    let g = gripCache.get(gunKey);
+    if (g === undefined) { g = measureGrip(gun, hold); gripCache.set(gunKey, g); }
+    if (!g) return;
+    let lg: TpGrip | null = null;
+    if (leftGun) {
+      const lk = gunKey + ':L';
+      lg = gripCache.get(lk) ?? null;
+      if (!gripCache.has(lk)) { lg = measureGrip(leftGun, 'Pistol'); gripCache.set(lk, lg); }
+    }
+    root.updateMatrixWorld(true);
+    const armL = this.arms.find((a) => a.side === 'L');
+    if (armL && g.left && !leftGun && LONG.has(hold) && armL.w > 0.01) {
+      // Kéo súng về phía người cho tay trái với tới ốp (dời chỗ gắn súng theo trục súng)
+      const ud = gun.userData as { tpBaseZ?: number; tpPull?: number };
+      ud.tpBaseZ ??= gun.position.z;
+      _md.multiplyMatrices(gun.matrixWorld, g.left).multiply(BONE_FROM_MESH.L);
+      _tg.setFromMatrixPosition(_md);
+      const S = armL.upper.getWorldPosition(_a);
+      const reach = (S.distanceTo(armL.lower.getWorldPosition(_b)) + _b.distanceTo(armL.hand.getWorldPosition(_c))) * TP_LEFT.reachK;
+      const pull = Math.min(TP_LEFT.pullMax, Math.max(0, (ud.tpPull ?? 0) + (_tg.distanceTo(S) - reach) * TP_LEFT.pullRate));
+      if (Math.abs(pull - (ud.tpPull ?? 0)) > 1e-4) {
+        ud.tpPull = pull;
+        gun.position.z = ud.tpBaseZ - pull;
+        gun.updateMatrixWorld(true);
+      }
+    }
+    for (const a of this.arms) {
+      const w = a.w * fade;
+      if (w < 0.01) continue;
+      let frame: THREE.Matrix4 | null, on = gun;
+      if (a.side === 'R') frame = g.right;
+      else if (leftGun && lg) { on = leftGun; frame = mirrorGrip(lg.right); }
+      else frame = g.left;
+      if (!frame) continue;
+      // Khung xương tay mong muốn (thế giới) = súng · khung cầm (hệ bàn tay FP) · (mesh trong xương)⁻¹
+      _md.multiplyMatrices(on.matrixWorld, frame).multiply(BONE_FROM_MESH[a.side]);
+      _md.decompose(_tg, _rot, _s);
+      this.reach(a, w, _tg, _rot, a.side === 'L' && !leftGun && hold !== 'Pistol' ? on : null, g.minZ);
+    }
+  }
+
+  private reach(a: Arm, w: number, target: THREE.Vector3, rot: THREE.Quaternion, slideAlong: THREE.Object3D | null, minZ: number) {
+    if (!this.touched) {
+      for (const x of this.arms) { x.base[0].copy(x.upper.quaternion); x.base[1].copy(x.lower.quaternion); x.base[2].copy(x.hand.quaternion); }
+      this.touched = true;
+    }
+    const S = a.upper.getWorldPosition(_a), E = a.lower.getWorldPosition(_b), W = a.hand.getWorldPosition(_c);
+    const l1 = S.distanceTo(E), l2 = E.distanceTo(W), reach = (l1 + l2) * TP_LEFT.reachK;
+    // Tay trái với không tới chỗ cầm: lùi dọc nòng (về phía người) cho tới khi với tới
+    if (slideAlong && target.distanceTo(S) > reach) {
+      _dir0.set(0, 0, -1).transformDirection(slideAlong.matrixWorld);
+      // Giới hạn lùi: không qua trước hộp tiếp đạn (chỗ cầm phải còn trên ốp lót tay)
+      _p.copy(target).applyMatrix4(_inv.copy(slideAlong.matrixWorld).invert());
+      const room = Math.min(TP_LEFT.slideMax, Math.max(0, _p.z - minZ));
+      let moved = 0;
+      while (target.distanceTo(S) > reach && moved < room) { target.addScaledVector(_dir0, 0.01); moved += 0.01; }
+    }
+    _u0.copy(a.upper.quaternion); _l0.copy(a.lower.quaternion); _h0.copy(a.hand.quaternion);
+    // Khuỷu: trong mặt phẳng vai–đích–điểm cực (dưới, ra ngoài, hơi sau)
+    const d = Math.min(target.distanceTo(S), l1 + l2 - 1e-4);
+    const n = _end.subVectors(target, S).normalize();
+    const pole = _pole.set(a.side === 'R' ? -0.6 : 0.6, -1, -0.3).transformDirection(a.upper.parent!.parent!.matrixWorld);
+    pole.addScaledVector(n, -pole.dot(n)).normalize();
+    const cosA = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+    _el.copy(S).addScaledVector(n, l1 * cosA).addScaledVector(pole, l1 * Math.sqrt(1 - cosA * cosA));
+    _end.multiplyScalar(d).add(S);
+    swing(a.upper, S, E, _el);
+    a.lower.getWorldPosition(E); a.hand.getWorldPosition(W);
+    swing(a.lower, E, W, _end);
+    a.lower.getWorldQuaternion(_lq);
+    a.hand.quaternion.copy(_lq.invert().multiply(rot));
+    // Chia độ vặn quanh trục cẳng tay (Y xương) làm đôi: nửa cho cẳng tay, nửa cho cổ tay → không vặn xoắn ở cổ tay
+    const hq = a.hand.quaternion;
+    // Góc vặn quanh Y; quanh ±180° hai khung liền nhau có thể ra +179° / −179° → nửa góc +90° / −90°: cẳng tay lật 180°
+    // qua lại (đứng thở ở sảnh: cổ găng / cẳng tay nhấp nháy). Chọn nhánh gần góc khung trước để nửa góc liên tục.
+    let th = 2 * Math.atan2(hq.y, hq.w);
+    if (Number.isFinite(a.twist)) { while (th - a.twist > Math.PI) th -= 2 * Math.PI; while (th - a.twist < -Math.PI) th += 2 * Math.PI; }
+    if (Math.abs(th) > 2 * Math.PI) th -= Math.sign(th) * 2 * Math.PI;
+    a.twist = th;
+    _twh.setFromAxisAngle(_yAxis, th * TP_TWIST);
+    a.lower.quaternion.multiply(_twh);
+    hq.premultiply(_twh.invert());
+    // Trộn với tư thế clip theo trọng số
+    if (w < 0.999) {
+      a.upper.quaternion.copy(_u0.slerp(a.upper.quaternion, w));
+      a.lower.quaternion.copy(_l0.slerp(a.lower.quaternion, w));
+      a.hand.quaternion.copy(_h0.slerp(a.hand.quaternion, w));
+    }
+    a.upper.updateMatrixWorld(true);
+  }
+}
+
+const mirrorCache = new WeakMap<THREE.Matrix4, THREE.Matrix4>();
+/** Khung cầm báng tay phải → tay trái (đối xứng qua mặt phẳng giữa súng) cho khẩu thứ hai của súng đôi. */
+function mirrorGrip(r: THREE.Matrix4): THREE.Matrix4 {
+  let m = mirrorCache.get(r);
+  if (!m) {
+    // Lật X của súng và X của bàn tay (tay trái là ảnh gương của tay phải)
+    const f = new THREE.Matrix4().makeScale(-1, 1, 1);
+    m = f.clone().multiply(r).multiply(f);
+    mirrorCache.set(r, m);
+  }
+  return m;
+}

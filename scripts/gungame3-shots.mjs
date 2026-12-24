@@ -20,7 +20,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'medium', difficulty: 'normal', voice: 'off', music: 'off', ambient: 'off', volume: 0 })));
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
-  await page.click('#gungame');
+  await page.click('#tab-fun'); await page.click('#gungame');
   await page.waitForTimeout(300);
   await page.click('#dm-start');
   await page.waitForFunction(() => window.__game.running && window.__game.gunGame && window.__game.match.phase === 'live', null, { timeout: 120000 });

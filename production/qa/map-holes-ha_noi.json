@@ -1,8 +1,8 @@
 {
- "comps": 33766,
+ "comps": 33523,
  "shots": [
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -47.47,
     4.48,
@@ -20,7 +20,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -47.47,
     4.48,
@@ -38,7 +38,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -47.47,
     4.48,
@@ -56,7 +56,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -40.87,
     4.48,
@@ -74,7 +74,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -40.87,
     4.48,
@@ -92,7 +92,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -40.87,
     4.48,
@@ -110,43 +110,43 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -20.16,
-    0.9,
-    -40
+    0,
+    -40.01
    ],
    "max": [
     -20,
     14.5,
     -36
    ],
-   "tris": 30,
+   "tris": 32,
    "valid": 18,
    "through": 18,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_1 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_1 [env]",
    "min": [
     -20.16,
-    0.6,
-    -36
+    0,
+    -36.01
    ],
    "max": [
     -20,
     14.2,
     -32
    ],
-   "tris": 30,
+   "tris": 32,
    "valid": 18,
    "through": 18,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.76,
@@ -164,7 +164,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     4.09,
@@ -176,13 +176,13 @@
     -29.48
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.76,
@@ -200,7 +200,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     4.09,
@@ -212,13 +212,13 @@
     -29.35
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -35.11,
     3.52,
@@ -236,7 +236,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -35.15,
     3.85,
@@ -248,13 +248,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -32.82,
     3.52,
@@ -272,7 +272,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -32.85,
     3.85,
@@ -284,13 +284,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -34.19,
     3.52,
@@ -308,7 +308,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -34.23,
     3.85,
@@ -320,13 +320,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -30.46,
     3.52,
@@ -344,7 +344,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -30.49,
     3.85,
@@ -356,13 +356,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -29.22,
     3.52,
@@ -380,7 +380,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -29.26,
     3.85,
@@ -392,13 +392,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 86,
-   "through": 86,
+   "valid": 88,
+   "through": 88,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -17.72,
     3.52,
@@ -416,7 +416,7 @@
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -17.76,
     3.85,
@@ -428,13 +428,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 73,
-   "through": 73,
+   "valid": 74,
+   "through": 74,
    "frac": 1,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -18.46,
     3.52,
@@ -452,7 +452,7 @@
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -18.49,
     3.85,
@@ -464,13 +464,13 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 74,
-   "through": 74,
+   "valid": 75,
+   "through": 75,
    "frac": 1,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -18.13,
     3.52,
@@ -488,7 +488,7 @@
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -18.16,
     3.85,
@@ -500,31 +500,31 @@
     -27.05
    ],
    "tris": 20,
-   "valid": 74,
-   "through": 74,
+   "valid": 75,
+   "through": 75,
    "frac": 1,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -20.16,
-    0,
-    -32.01
+    0.3,
+    -32
    ],
    "max": [
     -20,
     13.9,
     -28
    ],
-   "tris": 32,
+   "tris": 30,
    "valid": 18,
    "through": 18,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -20.88,
     3.82,
@@ -542,7 +542,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -20.95,
     4.15,
@@ -560,7 +560,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -20.88,
     3.82,
@@ -578,7 +578,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -20.95,
     4.15,
@@ -596,7 +596,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.52,
@@ -614,7 +614,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     3.85,
@@ -626,13 +626,13 @@
     -25.79
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.52,
@@ -650,7 +650,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     3.85,
@@ -662,13 +662,13 @@
     -26.26
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.52,
@@ -686,7 +686,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     3.85,
@@ -698,13 +698,13 @@
     -24.7
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.52,
@@ -722,7 +722,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     3.85,
@@ -734,13 +734,13 @@
     -21.61
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.52,
@@ -758,7 +758,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     3.85,
@@ -770,13 +770,13 @@
     -21.53
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.47,
     3.52,
@@ -794,7 +794,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     -47.55,
     3.85,
@@ -806,13 +806,13 @@
     -21.9
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     38.95,
     3.52,
@@ -830,7 +830,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     38.91,
     3.85,
@@ -842,13 +842,13 @@
     -15.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     38.75,
     3.52,
@@ -866,7 +866,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     38.71,
     3.85,
@@ -878,13 +878,13 @@
     -15.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     37.91,
     3.52,
@@ -902,7 +902,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_2 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_2 [env]",
    "min": [
     37.87,
     3.85,
@@ -914,13 +914,13 @@
     -15.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     46.87,
     3.52,
@@ -938,7 +938,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     46.84,
     3.85,
@@ -950,13 +950,13 @@
     -15.05
    ],
    "tris": 20,
-   "valid": 87,
-   "through": 87,
+   "valid": 90,
+   "through": 90,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     46.15,
     3.52,
@@ -974,7 +974,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     46.11,
     3.85,
@@ -986,13 +986,13 @@
     -15.05
    ],
    "tris": 20,
-   "valid": 83,
-   "through": 83,
+   "valid": 85,
+   "through": 85,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -47.47,
     3.52,
@@ -1010,7 +1010,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -47.55,
     3.85,
@@ -1022,13 +1022,13 @@
     -14.92
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1046,7 +1046,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1058,13 +1058,13 @@
     -9.34
    ],
    "tris": 20,
-   "valid": 59,
-   "through": 59,
+   "valid": 61,
+   "through": 61,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1082,7 +1082,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1094,13 +1094,13 @@
     -11.12
    ],
    "tris": 20,
-   "valid": 43,
-   "through": 43,
+   "valid": 44,
+   "through": 44,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1118,7 +1118,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1130,13 +1130,13 @@
     -8.71
    ],
    "tris": 20,
-   "valid": 65,
-   "through": 65,
+   "valid": 67,
+   "through": 67,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -10.84,
     3.52,
@@ -1154,7 +1154,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -10.87,
     3.85,
@@ -1166,13 +1166,13 @@
     -7.05
    ],
    "tris": 20,
-   "valid": 49,
-   "through": 49,
+   "valid": 50,
+   "through": 50,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -10.42,
     3.52,
@@ -1190,7 +1190,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -10.46,
     3.85,
@@ -1202,13 +1202,13 @@
     -7.05
    ],
    "tris": 20,
-   "valid": 52,
-   "through": 52,
+   "valid": 53,
+   "through": 53,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -6.98,
     3.52,
@@ -1226,7 +1226,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -7.02,
     3.85,
@@ -1238,13 +1238,13 @@
     -7.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -5.73,
     3.52,
@@ -1262,7 +1262,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -5.77,
     3.85,
@@ -1274,13 +1274,13 @@
     -7.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     24.52,
     3.52,
@@ -1298,7 +1298,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     24.45,
     3.85,
@@ -1310,13 +1310,13 @@
     -9.58
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     55.9,
     3.4,
@@ -1334,7 +1334,7 @@
    "straight": 28
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     57.75,
     4,
@@ -1352,7 +1352,7 @@
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1370,7 +1370,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1382,13 +1382,13 @@
     -5.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1406,7 +1406,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1418,13 +1418,13 @@
     -4.42
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     55.9,
     3.4,
@@ -1442,7 +1442,7 @@
    "straight": 28
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -16.88,
     3.52,
@@ -1460,7 +1460,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -16.95,
     3.85,
@@ -1472,13 +1472,13 @@
     -2.56
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -16.88,
     3.52,
@@ -1496,7 +1496,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -16.95,
     3.85,
@@ -1508,13 +1508,13 @@
     -1.12
    ],
    "tris": 20,
-   "valid": 83,
-   "through": 83,
+   "valid": 85,
+   "through": 85,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -16.88,
     3.52,
@@ -1532,7 +1532,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -16.95,
     3.85,
@@ -1544,13 +1544,13 @@
     -0.73
    ],
    "tris": 20,
-   "valid": 86,
-   "through": 86,
+   "valid": 88,
+   "through": 88,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     55.9,
     3.4,
@@ -1568,7 +1568,7 @@
    "straight": 28
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1586,7 +1586,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1598,13 +1598,13 @@
     2.73
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1622,7 +1622,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1634,13 +1634,13 @@
     3.15
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -20.96,
     3.52,
@@ -1658,7 +1658,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -21.04,
     3.85,
@@ -1670,13 +1670,13 @@
     -0.45
    ],
    "tris": 20,
-   "valid": 89,
-   "through": 89,
+   "valid": 91,
+   "through": 91,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -24.88,
     3.52,
@@ -1694,7 +1694,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -24.95,
     3.85,
@@ -1706,13 +1706,13 @@
     1.85
    ],
    "tris": 20,
-   "valid": 83,
-   "through": 83,
+   "valid": 85,
+   "through": 85,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -24.88,
     3.52,
@@ -1730,7 +1730,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     -24.95,
     3.85,
@@ -1742,13 +1742,13 @@
     2.96
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.52,
     3.52,
@@ -1766,7 +1766,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.45,
     3.85,
@@ -1778,13 +1778,13 @@
     3.15
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -55.47,
     3.52,
@@ -1802,7 +1802,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -55.55,
     3.85,
@@ -1814,13 +1814,13 @@
     5.61
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.48,
     3.52,
@@ -1838,7 +1838,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.55,
     3.85,
@@ -1850,13 +1850,13 @@
     6.51
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.88,
     3.52,
@@ -1874,7 +1874,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.95,
     3.85,
@@ -1886,13 +1886,13 @@
     7.38
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -17.59,
     3.52,
@@ -1910,7 +1910,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -17.68,
     3.85,
@@ -1922,13 +1922,13 @@
     3.55
    ],
    "tris": 20,
-   "valid": 59,
-   "through": 59,
+   "valid": 61,
+   "through": 61,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -17.25,
     3.52,
@@ -1946,7 +1946,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -17.33,
     3.85,
@@ -1958,13 +1958,13 @@
     3.55
    ],
    "tris": 20,
-   "valid": 59,
-   "through": 59,
+   "valid": 61,
+   "through": 61,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.48,
     3.52,
@@ -1982,7 +1982,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.55,
     3.85,
@@ -1994,13 +1994,13 @@
     10.23
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.48,
     3.52,
@@ -2018,7 +2018,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.55,
     3.85,
@@ -2030,13 +2030,13 @@
     8.83
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.48,
     3.52,
@@ -2054,7 +2054,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -31.55,
     3.85,
@@ -2066,13 +2066,13 @@
     9.05
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.88,
     3.52,
@@ -2090,7 +2090,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.95,
     3.85,
@@ -2102,13 +2102,13 @@
     10.64
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.52,
     3.52,
@@ -2126,7 +2126,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.45,
     3.85,
@@ -2138,13 +2138,13 @@
     10.5
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.52,
     3.52,
@@ -2162,7 +2162,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.45,
     3.85,
@@ -2174,13 +2174,13 @@
     10.96
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -55.47,
     3.52,
@@ -2198,7 +2198,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -55.55,
     3.85,
@@ -2210,13 +2210,13 @@
     13.43
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -55.47,
     3.52,
@@ -2234,7 +2234,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -55.55,
     3.85,
@@ -2246,13 +2246,13 @@
     13.36
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -9.15,
     3.52,
@@ -2270,7 +2270,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -9.24,
     3.85,
@@ -2282,13 +2282,13 @@
     11.55
    ],
    "tris": 20,
-   "valid": 60,
-   "through": 60,
+   "valid": 62,
+   "through": 62,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -1.64,
     3.52,
@@ -2306,7 +2306,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -1.72,
     3.85,
@@ -2318,13 +2318,13 @@
     11.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -0.85,
     3.52,
@@ -2342,7 +2342,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -0.94,
     3.85,
@@ -2354,13 +2354,13 @@
     11.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     4.53,
     3.52,
@@ -2378,7 +2378,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     4.45,
     3.85,
@@ -2390,13 +2390,13 @@
     13.88
    ],
    "tris": 20,
-   "valid": 83,
-   "through": 83,
+   "valid": 85,
+   "through": 85,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     4.53,
     3.52,
@@ -2414,7 +2414,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     4.45,
     3.85,
@@ -2426,13 +2426,13 @@
     15.35
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     13.63,
     3.52,
@@ -2450,7 +2450,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     13.59,
     3.85,
@@ -2462,13 +2462,13 @@
     16.95
    ],
    "tris": 20,
-   "valid": 80,
-   "through": 80,
+   "valid": 82,
+   "through": 82,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     14.3,
     3.52,
@@ -2486,7 +2486,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     14.27,
     3.85,
@@ -2498,13 +2498,13 @@
     16.95
    ],
    "tris": 20,
-   "valid": 71,
-   "through": 71,
+   "valid": 73,
+   "through": 73,
    "frac": 1,
    "straight": 21
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     13.97,
     3.52,
@@ -2522,7 +2522,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     13.93,
     3.85,
@@ -2534,13 +2534,13 @@
     16.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.52,
     3.52,
@@ -2558,7 +2558,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     24.45,
     3.85,
@@ -2570,13 +2570,13 @@
     14.81
    ],
    "tris": 20,
-   "valid": 83,
-   "through": 83,
+   "valid": 85,
+   "through": 85,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     55.85,
     3.4,
@@ -2591,10 +2591,10 @@
    "valid": 112,
    "through": 112,
    "frac": 1,
-   "straight": 26
+   "straight": 28
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     58.95,
     4,
@@ -2612,7 +2612,7 @@
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.88,
     3.52,
@@ -2630,7 +2630,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.95,
     3.85,
@@ -2642,13 +2642,13 @@
     18.79
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.88,
     3.52,
@@ -2666,7 +2666,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     -24.95,
     3.85,
@@ -2678,13 +2678,13 @@
     19.31
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     40.52,
     3.52,
@@ -2696,13 +2696,13 @@
     15.48
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 81,
+   "valid": 78,
+   "through": 78,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     40.44,
     3.85,
@@ -2714,13 +2714,13 @@
     15.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 76,
+   "through": 76,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -2738,7 +2738,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -2750,13 +2750,13 @@
     18.27
    ],
    "tris": 20,
-   "valid": 80,
-   "through": 80,
+   "valid": 82,
+   "through": 82,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -2774,7 +2774,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -2786,13 +2786,13 @@
     21.27
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -2810,7 +2810,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -2822,13 +2822,13 @@
     22.88
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -24.88,
     3.52,
@@ -2846,7 +2846,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -24.95,
     3.85,
@@ -2858,13 +2858,13 @@
     23.42
    ],
    "tris": 20,
-   "valid": 43,
-   "through": 43,
+   "valid": 44,
+   "through": 44,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.52,
     3.52,
@@ -2882,7 +2882,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.45,
     3.85,
@@ -2894,13 +2894,13 @@
     22.82
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.52,
     3.52,
@@ -2918,7 +2918,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.45,
     3.85,
@@ -2930,13 +2930,13 @@
     23.18
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.52,
     3.52,
@@ -2954,7 +2954,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.45,
     3.85,
@@ -2966,13 +2966,13 @@
     22.99
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -2990,7 +2990,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -3002,13 +3002,13 @@
     26.74
    ],
    "tris": 20,
-   "valid": 68,
-   "through": 68,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -3026,7 +3026,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -3038,13 +3038,13 @@
     26.84
    ],
    "tris": 20,
-   "valid": 65,
-   "through": 65,
+   "valid": 67,
+   "through": 67,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -10.77,
     3.52,
@@ -3062,7 +3062,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -10.81,
     3.85,
@@ -3074,13 +3074,13 @@
     28.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -10.55,
     3.52,
@@ -3098,7 +3098,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -10.59,
     3.85,
@@ -3110,13 +3110,13 @@
     28.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -6.41,
     3.52,
@@ -3134,7 +3134,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -6.45,
     3.85,
@@ -3146,13 +3146,13 @@
     28.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -7.03,
     3.52,
@@ -3170,7 +3170,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -7.07,
     3.85,
@@ -3182,13 +3182,13 @@
     28.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -6.66,
     3.52,
@@ -3206,7 +3206,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -6.7,
     3.85,
@@ -3218,13 +3218,13 @@
     28.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     4.53,
     3.52,
@@ -3242,7 +3242,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     4.45,
     3.85,
@@ -3254,13 +3254,13 @@
     27.57
    ],
    "tris": 20,
-   "valid": 92,
-   "through": 92,
+   "valid": 94,
+   "through": 94,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     4.53,
     3.52,
@@ -3278,7 +3278,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     4.45,
     3.85,
@@ -3290,13 +3290,13 @@
     25.8
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     17.5,
     3.85,
@@ -3308,13 +3308,13 @@
     23.55
    ],
    "tris": 20,
-   "valid": 45,
+   "valid": 47,
    "through": 28,
-   "frac": 0.62,
+   "frac": 0.6,
    "straight": 11
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     17.87,
     3.85,
@@ -3332,7 +3332,7 @@
    "straight": 9
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     18.66,
     3.52,
@@ -3350,7 +3350,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     18.57,
     3.85,
@@ -3362,13 +3362,13 @@
     23.55
    ],
    "tris": 20,
-   "valid": 54,
-   "through": 53,
+   "valid": 55,
+   "through": 54,
    "frac": 0.98,
    "straight": 20
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -3386,7 +3386,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -3398,13 +3398,13 @@
     26.11
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -3422,7 +3422,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -3434,13 +3434,13 @@
     25.44
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -3458,7 +3458,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -3470,13 +3470,13 @@
     26.45
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -3494,7 +3494,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -3506,13 +3506,13 @@
     31.15
    ],
    "tris": 20,
-   "valid": 68,
-   "through": 68,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -3530,7 +3530,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -3542,13 +3542,13 @@
     31.22
    ],
    "tris": 20,
-   "valid": 68,
-   "through": 68,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.47,
     3.52,
@@ -3566,7 +3566,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -55.55,
     3.85,
@@ -3578,13 +3578,13 @@
     31.61
    ],
    "tris": 20,
-   "valid": 68,
-   "through": 68,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -48.87,
     3.52,
@@ -3602,7 +3602,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -48.95,
     3.85,
@@ -3614,13 +3614,13 @@
     29.59
    ],
    "tris": 20,
-   "valid": 65,
-   "through": 65,
+   "valid": 67,
+   "through": 67,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.48,
     3.52,
@@ -3638,7 +3638,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.55,
     3.85,
@@ -3650,13 +3650,13 @@
     29.32
    ],
    "tris": 20,
-   "valid": 43,
-   "through": 43,
+   "valid": 44,
+   "through": 44,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.48,
     3.52,
@@ -3674,7 +3674,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.55,
     3.85,
@@ -3686,13 +3686,13 @@
     31.34
    ],
    "tris": 20,
-   "valid": 68,
-   "through": 68,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.48,
     3.52,
@@ -3710,7 +3710,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.55,
     3.85,
@@ -3722,13 +3722,13 @@
     29.22
    ],
    "tris": 20,
-   "valid": 43,
-   "through": 43,
+   "valid": 44,
+   "through": 44,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.52,
     3.52,
@@ -3746,7 +3746,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.45,
     3.85,
@@ -3758,13 +3758,13 @@
     29.47
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.52,
     3.52,
@@ -3782,7 +3782,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     44.45,
     3.85,
@@ -3794,13 +3794,13 @@
     30.33
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -3818,7 +3818,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -3830,13 +3830,13 @@
     30.31
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -3854,7 +3854,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -3866,13 +3866,13 @@
     29.58
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.12,
     3.52,
@@ -3890,7 +3890,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     51.05,
     3.85,
@@ -3902,13 +3902,13 @@
     30.89
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -48.87,
     3.52,
@@ -3926,7 +3926,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -48.95,
     3.85,
@@ -3938,13 +3938,13 @@
     37.92
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.48,
     3.52,
@@ -3962,7 +3962,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.55,
     3.85,
@@ -3974,13 +3974,13 @@
     37.61
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.48,
     3.52,
@@ -3998,7 +3998,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.55,
     3.85,
@@ -4010,13 +4010,13 @@
     38.7
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.48,
     3.52,
@@ -4034,7 +4034,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -15.55,
     3.85,
@@ -4046,13 +4046,13 @@
     39.29
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -7.48,
     3.52,
@@ -4070,7 +4070,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_5 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_5 [env]",
    "min": [
     -7.57,
     3.85,
@@ -4082,31 +4082,13 @@
     35.55
    ],
    "tris": 20,
-   "valid": 90,
-   "through": 90,
+   "valid": 93,
+   "through": 93,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
-   "min": [
-    -8.16,
-    0,
-    36.2
-   ],
-   "max": [
-    -8,
-    10.2,
-    40.01
-   ],
-   "tris": 20,
-   "valid": 18,
-   "through": 18,
-   "frac": 1,
-   "straight": 18
-  },
-  {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     10.47,
     3.52,
@@ -4124,7 +4106,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     10.44,
     3.85,
@@ -4136,13 +4118,13 @@
     40.95
    ],
    "tris": 20,
-   "valid": 49,
-   "through": 49,
+   "valid": 50,
+   "through": 50,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     51.12,
     3.52,
@@ -4154,13 +4136,13 @@
     38.84
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 81,
+   "valid": 72,
+   "through": 72,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     51.05,
     3.85,
@@ -4172,13 +4154,13 @@
     38.92
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     51.12,
     3.52,
@@ -4190,13 +4172,13 @@
     39.22
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 81,
+   "valid": 78,
+   "through": 78,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     51.05,
     3.85,
@@ -4208,13 +4190,13 @@
     39.31
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 76,
+   "through": 76,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     51.12,
     3.52,
@@ -4226,13 +4208,13 @@
     37.33
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 81,
+   "valid": 75,
+   "through": 75,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     51.05,
     3.85,
@@ -4244,13 +4226,13 @@
     37.41
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 73,
+   "through": 73,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -48.87,
     3.52,
@@ -4268,7 +4250,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -48.95,
     3.85,
@@ -4280,13 +4262,13 @@
     42.5
    ],
    "tris": 20,
-   "valid": 80,
-   "through": 80,
+   "valid": 82,
+   "through": 82,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -29.34,
     3.52,
@@ -4304,7 +4286,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -29.38,
     3.85,
@@ -4316,13 +4298,13 @@
     44.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -29.53,
     3.52,
@@ -4340,7 +4322,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -29.56,
     3.85,
@@ -4352,13 +4334,13 @@
     44.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -21.52,
     3.52,
@@ -4376,7 +4358,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -21.55,
     3.85,
@@ -4388,13 +4370,13 @@
     44.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -21.73,
     3.52,
@@ -4412,7 +4394,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -21.77,
     3.85,
@@ -4424,13 +4406,13 @@
     44.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     17.23,
     3.52,
@@ -4448,7 +4430,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     17.19,
     3.85,
@@ -4460,13 +4442,13 @@
     48.95
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     44.52,
     3.52,
@@ -4484,7 +4466,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     44.45,
     3.85,
@@ -4496,13 +4478,13 @@
     44.98
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     44.52,
     3.52,
@@ -4520,7 +4502,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     44.45,
     3.85,
@@ -4532,13 +4514,13 @@
     45.04
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -55.47,
     3.52,
@@ -4556,7 +4538,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -55.55,
     3.85,
@@ -4568,13 +4550,13 @@
     51.53
    ],
    "tris": 20,
-   "valid": 43,
-   "through": 43,
+   "valid": 44,
+   "through": 44,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -50.76,
     3.52,
@@ -4592,7 +4574,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -50.85,
     3.85,
@@ -4604,13 +4586,13 @@
     51.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -51.41,
     3.52,
@@ -4628,7 +4610,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -51.49,
     3.85,
@@ -4640,13 +4622,13 @@
     51.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -38.78,
     3.52,
@@ -4664,7 +4646,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_6 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_6 [env]",
    "min": [
     -38.87,
     3.85,
@@ -4676,13 +4658,31 @@
     51.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    -24,
+    0,
+    51.84
+   ],
+   "max": [
+    -20.2,
+    10.2,
+    52
+   ],
+   "tris": 20,
+   "valid": 17,
+   "through": 17,
+   "frac": 1,
+   "straight": 17
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     51.12,
     3.52,
@@ -4694,13 +4694,13 @@
     55.46
    ],
    "tris": 12,
-   "valid": 45,
-   "through": 36,
-   "frac": 0.8,
+   "valid": 42,
+   "through": 42,
+   "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     51.05,
     3.85,
@@ -4712,13 +4712,13 @@
     55.54
    ],
    "tris": 20,
-   "valid": 43,
-   "through": 34,
-   "frac": 0.79,
+   "valid": 42,
+   "through": 42,
+   "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     51.12,
     3.52,
@@ -4736,7 +4736,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     51.05,
     3.85,
@@ -4748,13 +4748,13 @@
     53.95
    ],
    "tris": 20,
-   "valid": 55,
-   "through": 55,
+   "valid": 50,
+   "through": 50,
    "frac": 1,
-   "straight": 18
+   "straight": 15
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -12.93,
     3.52,
@@ -4772,7 +4772,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -13.01,
     3.85,
@@ -4784,13 +4784,13 @@
     55.55
    ],
    "tris": 20,
-   "valid": 68,
-   "through": 68,
+   "valid": 70,
+   "through": 70,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -15.01,
     3.52,
@@ -4808,7 +4808,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -15.1,
     3.85,
@@ -4820,13 +4820,13 @@
     55.55
    ],
    "tris": 20,
-   "valid": 46,
-   "through": 46,
+   "valid": 47,
+   "through": 47,
    "frac": 1,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     9.3,
     3.52,
@@ -4844,7 +4844,7 @@
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     9.22,
     3.85,
@@ -4856,13 +4856,13 @@
     55.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 79,
+   "through": 79,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     18.06,
     3.52,
@@ -4874,13 +4874,13 @@
     55.47
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 63,
-   "frac": 0.78,
+   "valid": 75,
+   "through": 75,
+   "frac": 1,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     17.97,
     3.85,
@@ -4892,13 +4892,13 @@
     55.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 56,
-   "frac": 0.73,
+   "valid": 73,
+   "through": 73,
+   "frac": 1,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     40.69,
     3.52,
@@ -4910,13 +4910,13 @@
     55.47
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 81,
+   "valid": 75,
+   "through": 75,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     40.6,
     3.85,
@@ -4928,13 +4928,13 @@
     55.55
    ],
    "tris": 20,
-   "valid": 77,
-   "through": 77,
+   "valid": 73,
+   "through": 73,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -56,
     0,
@@ -4952,7 +4952,7 @@
    "straight": 4
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     42.2,
     2.8,
@@ -4970,1231 +4970,79 @@
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
-    27.23,
-    1.49,
-    -14.4
-   ],
-   "max": [
-    28.33,
-    4.64,
-    -14.09
-   ],
-   "tris": 12,
-   "valid": 48,
-   "through": 48,
-   "frac": 1,
-   "straight": 12
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    27.62,
-    1.88,
-    -13.87
-   ],
-   "max": [
-    28.66,
-    4.65,
-    -13.31
-   ],
-   "tris": 12,
-   "valid": 40,
-   "through": 40,
-   "frac": 1,
-   "straight": 12
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.96,
-    2.29,
-    -13.76
-   ],
-   "max": [
-    27.8,
-    4.64,
-    -12.92
-   ],
-   "tris": 12,
-   "valid": 36,
-   "through": 36,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.86,
-    1.49,
-    -13.11
-   ],
-   "max": [
-    27.41,
-    4.64,
-    -12.07
-   ],
-   "tris": 12,
-   "valid": 32,
-   "through": 32,
-   "frac": 1,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.32,
-    1.88,
-    -13.5
-   ],
-   "max": [
-    26.64,
-    4.65,
-    -12.4
-   ],
-   "tris": 12,
-   "valid": 40,
-   "through": 40,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.55,
-    2.28,
-    -13.1
-   ],
-   "max": [
-    26.1,
-    4.65,
-    -12.07
-   ],
-   "tris": 12,
-   "valid": 29,
-   "through": 29,
-   "frac": 1,
-   "straight": 11
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.16,
-    1.49,
-    -13.77
-   ],
-   "max": [
-    26,
-    4.63,
-    -12.92
-   ],
-   "tris": 12,
-   "valid": 24,
-   "through": 24,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.31,
-    1.88,
-    -13.87
-   ],
-   "max": [
-    25.34,
-    4.65,
-    -13.31
-   ],
-   "tris": 12,
-   "valid": 21,
-   "through": 21,
-   "frac": 1,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.64,
-    2.28,
-    -14.4
-   ],
-   "max": [
-    25.73,
-    4.66,
-    -14.09
-   ],
-   "tris": 12,
-   "valid": 31,
-   "through": 31,
-   "frac": 1,
-   "straight": 9
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.31,
-    1.49,
-    -15.18
-   ],
-   "max": [
-    25.34,
-    4.64,
-    -14.62
-   ],
-   "tris": 12,
-   "valid": 20,
-   "through": 20,
-   "frac": 1,
-   "straight": 7
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.16,
-    1.89,
-    -15.57
-   ],
-   "max": [
-    26,
-    4.64,
-    -14.73
-   ],
-   "tris": 12,
-   "valid": 25,
-   "through": 25,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.55,
-    2.28,
-    -16.42
-   ],
-   "max": [
-    26.1,
-    4.65,
-    -15.39
-   ],
-   "tris": 12,
-   "valid": 29,
-   "through": 29,
-   "frac": 1,
-   "straight": 11
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.32,
-    1.49,
-    -16.09
-   ],
-   "max": [
-    26.64,
-    4.64,
-    -14.99
-   ],
-   "tris": 12,
-   "valid": 38,
-   "through": 38,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.86,
-    1.88,
-    -16.42
-   ],
-   "max": [
-    27.41,
-    4.65,
-    -15.39
-   ],
-   "tris": 12,
-   "valid": 34,
-   "through": 34,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.96,
-    2.29,
-    -15.57
-   ],
-   "max": [
-    27.8,
-    4.64,
-    -14.73
-   ],
-   "tris": 12,
-   "valid": 37,
-   "through": 37,
-   "frac": 1,
-   "straight": 7
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    27.62,
-    1.49,
-    -15.18
-   ],
-   "max": [
-    28.66,
-    4.64,
-    -14.62
-   ],
-   "tris": 12,
-   "valid": 38,
-   "through": 38,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.95,
+    26.95,
     3.48,
-    -15.9
+    -13.9
    ],
    "max": [
-    28.18,
+    30.18,
     5.52,
-    -12.59
+    -10.59
    ],
    "tris": 42,
-   "valid": 91,
-   "through": 91,
+   "valid": 121,
+   "through": 121,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
-    55.28,
-    1.49,
-    -14.17
-   ],
-   "max": [
-    56.38,
-    4.64,
-    -13.85
-   ],
-   "tris": 12,
-   "valid": 25,
-   "through": 21,
-   "frac": 0.84,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    55.67,
-    1.88,
-    -13.63
-   ],
-   "max": [
-    56.7,
-    4.65,
-    -13.08
-   ],
-   "tris": 12,
-   "valid": 13,
-   "through": 13,
-   "frac": 1,
-   "straight": 4
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    55.02,
-    2.29,
-    -13.52
-   ],
-   "max": [
-    55.85,
-    4.64,
-    -12.68
-   ],
-   "tris": 12,
-   "valid": 33,
-   "through": 32,
-   "frac": 0.97,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    54.91,
-    1.49,
-    -12.87
-   ],
-   "max": [
-    55.46,
-    4.64,
-    -11.83
-   ],
-   "tris": 12,
-   "valid": 26,
-   "through": 26,
-   "frac": 1,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    54.37,
-    1.88,
-    -13.26
-   ],
-   "max": [
-    54.69,
-    4.65,
-    -12.16
-   ],
-   "tris": 12,
-   "valid": 42,
-   "through": 42,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.6,
-    2.28,
-    -12.86
-   ],
-   "max": [
-    54.16,
-    4.65,
-    -11.83
-   ],
-   "tris": 12,
-   "valid": 37,
-   "through": 37,
-   "frac": 1,
-   "straight": 13
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.21,
-    1.49,
-    -13.53
-   ],
-   "max": [
-    54.05,
-    4.63,
-    -12.68
-   ],
-   "tris": 12,
-   "valid": 32,
-   "through": 32,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.36,
-    1.88,
-    -13.63
-   ],
-   "max": [
-    53.39,
-    4.65,
-    -13.08
-   ],
-   "tris": 12,
-   "valid": 37,
-   "through": 37,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.69,
-    2.28,
-    -14.17
-   ],
-   "max": [
-    53.78,
-    4.66,
-    -13.85
-   ],
-   "tris": 12,
-   "valid": 51,
-   "through": 51,
-   "frac": 1,
-   "straight": 14
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.36,
-    1.49,
-    -14.94
-   ],
-   "max": [
-    53.39,
-    4.64,
-    -14.38
-   ],
-   "tris": 12,
-   "valid": 34,
-   "through": 34,
-   "frac": 1,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.21,
-    1.89,
-    -15.33
-   ],
-   "max": [
-    54.05,
-    4.64,
-    -14.49
-   ],
-   "tris": 12,
-   "valid": 31,
-   "through": 31,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.6,
-    2.28,
-    -16.18
-   ],
-   "max": [
-    54.16,
-    4.65,
-    -15.15
-   ],
-   "tris": 12,
-   "valid": 33,
-   "through": 33,
-   "frac": 1,
-   "straight": 13
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    54.37,
-    1.49,
-    -15.85
-   ],
-   "max": [
-    54.69,
-    4.64,
-    -14.75
-   ],
-   "tris": 12,
-   "valid": 36,
-   "through": 36,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    54.91,
-    1.88,
-    -16.18
-   ],
-   "max": [
-    55.46,
-    4.65,
-    -15.15
-   ],
-   "tris": 12,
-   "valid": 25,
-   "through": 25,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    55.02,
-    2.29,
-    -15.33
-   ],
-   "max": [
-    55.85,
-    4.64,
-    -14.49
-   ],
-   "tris": 12,
-   "valid": 27,
-   "through": 26,
-   "frac": 0.96,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    55.67,
-    1.49,
-    -14.94
-   ],
-   "max": [
-    56.71,
-    4.64,
-    -14.38
-   ],
-   "tris": 12,
-   "valid": 11,
-   "through": 11,
-   "frac": 1,
-   "straight": 2
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53,
+    51,
     3.48,
-    -15.66
+    -13.66
    ],
    "max": [
-    56.23,
+    54.23,
     5.52,
-    -12.35
+    -10.35
    ],
    "tris": 42,
-   "valid": 125,
-   "through": 125,
+   "valid": 136,
+   "through": 136,
    "frac": 1,
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
-    54.23,
-    1.49,
-    13.62
-   ],
-   "max": [
-    55.33,
-    4.64,
-    13.94
-   ],
-   "tris": 12,
-   "valid": 26,
-   "through": 25,
-   "frac": 0.96,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    54.62,
-    1.88,
-    14.16
-   ],
-   "max": [
-    55.66,
-    4.65,
-    14.71
-   ],
-   "tris": 12,
-   "valid": 18,
-   "through": 18,
-   "frac": 1,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.97,
-    2.29,
-    14.26
-   ],
-   "max": [
-    54.81,
-    4.64,
-    15.1
-   ],
-   "tris": 12,
-   "valid": 21,
-   "through": 21,
-   "frac": 1,
-   "straight": 7
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.86,
-    1.49,
-    14.92
-   ],
-   "max": [
-    54.41,
-    4.64,
-    15.96
-   ],
-   "tris": 12,
-   "valid": 14,
-   "through": 13,
-   "frac": 0.93,
-   "straight": 4
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.32,
-    1.88,
-    14.53
-   ],
-   "max": [
-    53.64,
-    4.65,
-    15.63
-   ],
-   "tris": 12,
-   "valid": 24,
-   "through": 24,
-   "frac": 1,
-   "straight": 5
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.55,
-    2.28,
-    14.92
-   ],
-   "max": [
-    53.11,
-    4.65,
-    15.95
-   ],
-   "tris": 12,
-   "valid": 22,
-   "through": 20,
-   "frac": 0.91,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.16,
-    1.49,
-    14.26
-   ],
-   "max": [
-    53.01,
-    4.63,
-    15.1
-   ],
-   "tris": 12,
-   "valid": 25,
-   "through": 25,
-   "frac": 1,
-   "straight": 4
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    51.31,
-    1.88,
-    14.16
-   ],
-   "max": [
-    52.34,
-    4.65,
-    14.71
-   ],
-   "tris": 12,
-   "valid": 34,
-   "through": 34,
-   "frac": 1,
-   "straight": 12
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    51.64,
-    2.28,
-    13.62
-   ],
-   "max": [
-    52.73,
-    4.66,
-    13.94
-   ],
-   "tris": 12,
-   "valid": 46,
-   "through": 46,
-   "frac": 1,
-   "straight": 12
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    51.31,
-    1.49,
-    12.85
-   ],
-   "max": [
-    52.35,
-    4.64,
-    13.4
-   ],
-   "tris": 12,
-   "valid": 37,
-   "through": 37,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.16,
-    1.89,
-    12.46
-   ],
-   "max": [
-    53,
-    4.64,
-    13.3
-   ],
-   "tris": 12,
-   "valid": 30,
-   "through": 30,
-   "frac": 1,
-   "straight": 4
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    52.55,
-    2.28,
-    11.61
-   ],
-   "max": [
-    53.11,
-    4.65,
-    12.64
-   ],
-   "tris": 12,
-   "valid": 38,
-   "through": 38,
-   "frac": 1,
-   "straight": 13
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.32,
-    1.49,
-    11.93
-   ],
-   "max": [
-    53.64,
-    4.64,
-    13.04
-   ],
-   "tris": 12,
-   "valid": 37,
-   "through": 37,
-   "frac": 1,
-   "straight": 7
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.86,
-    1.88,
-    11.61
-   ],
-   "max": [
-    54.41,
-    4.65,
-    12.64
-   ],
-   "tris": 12,
-   "valid": 30,
-   "through": 30,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53.97,
-    2.29,
-    12.46
-   ],
-   "max": [
-    54.81,
-    4.64,
-    13.3
-   ],
-   "tris": 12,
-   "valid": 27,
-   "through": 27,
-   "frac": 1,
-   "straight": 5
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    54.62,
-    1.49,
-    12.85
-   ],
-   "max": [
-    55.66,
-    4.64,
-    13.4
-   ],
-   "tris": 12,
-   "valid": 22,
-   "through": 22,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    51.95,
+    48.75,
     3.48,
-    12.13
+    10.13
    ],
    "max": [
-    55.19,
+    51.98,
     5.52,
-    15.44
+    13.44
    ],
    "tris": 42,
-   "valid": 103,
-   "through": 103,
+   "valid": 133,
+   "through": 133,
+   "frac": 1,
+   "straight": 36
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    26.56,
+    3.48,
+    7.21
+   ],
+   "max": [
+    29.79,
+    5.52,
+    10.53
+   ],
+   "tris": 42,
+   "valid": 115,
+   "through": 115,
    "frac": 1,
    "straight": 27
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.84,
-    1.49,
-    9.71
-   ],
-   "max": [
-    27.94,
-    4.64,
-    10.03
-   ],
-   "tris": 12,
-   "valid": 43,
-   "through": 43,
-   "frac": 1,
-   "straight": 9
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    27.23,
-    1.88,
-    10.25
-   ],
-   "max": [
-    28.26,
-    4.65,
-    10.8
-   ],
-   "tris": 12,
-   "valid": 40,
-   "through": 40,
-   "frac": 1,
-   "straight": 12
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.57,
-    2.29,
-    10.35
-   ],
-   "max": [
-    27.41,
-    4.64,
-    11.19
-   ],
-   "tris": 12,
-   "valid": 31,
-   "through": 31,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.47,
-    1.49,
-    11.01
-   ],
-   "max": [
-    27.02,
-    4.64,
-    12.04
-   ],
-   "tris": 12,
-   "valid": 32,
-   "through": 32,
-   "frac": 1,
-   "straight": 8
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.93,
-    1.88,
-    10.62
-   ],
-   "max": [
-    26.25,
-    4.65,
-    11.72
-   ],
-   "tris": 12,
-   "valid": 38,
-   "through": 38,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.16,
-    2.28,
-    11.01
-   ],
-   "max": [
-    25.71,
-    4.65,
-    12.04
-   ],
-   "tris": 12,
-   "valid": 28,
-   "through": 28,
-   "frac": 1,
-   "straight": 11
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.77,
-    1.49,
-    10.35
-   ],
-   "max": [
-    25.61,
-    4.63,
-    11.19
-   ],
-   "tris": 12,
-   "valid": 21,
-   "through": 21,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    23.92,
-    1.88,
-    10.25
-   ],
-   "max": [
-    24.95,
-    4.65,
-    10.8
-   ],
-   "tris": 12,
-   "valid": 21,
-   "through": 17,
-   "frac": 0.81,
-   "straight": 7
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.24,
-    2.28,
-    9.71
-   ],
-   "max": [
-    25.34,
-    4.66,
-    10.03
-   ],
-   "tris": 12,
-   "valid": 29,
-   "through": 29,
-   "frac": 1,
-   "straight": 9
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    23.92,
-    1.49,
-    8.94
-   ],
-   "max": [
-    24.95,
-    4.64,
-    9.49
-   ],
-   "tris": 12,
-   "valid": 20,
-   "through": 16,
-   "frac": 0.8,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.77,
-    1.89,
-    8.55
-   ],
-   "max": [
-    25.61,
-    4.64,
-    9.39
-   ],
-   "tris": 12,
-   "valid": 21,
-   "through": 21,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.16,
-    2.28,
-    7.7
-   ],
-   "max": [
-    25.71,
-    4.65,
-    8.73
-   ],
-   "tris": 12,
-   "valid": 28,
-   "through": 28,
-   "frac": 1,
-   "straight": 11
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    25.93,
-    1.49,
-    8.02
-   ],
-   "max": [
-    26.25,
-    4.64,
-    9.13
-   ],
-   "tris": 12,
-   "valid": 36,
-   "through": 36,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.47,
-    1.88,
-    7.7
-   ],
-   "max": [
-    27.02,
-    4.65,
-    8.73
-   ],
-   "tris": 12,
-   "valid": 32,
-   "through": 32,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    26.57,
-    2.29,
-    8.55
-   ],
-   "max": [
-    27.41,
-    4.64,
-    9.39
-   ],
-   "tris": 12,
-   "valid": 31,
-   "through": 31,
-   "frac": 1,
-   "straight": 6
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    27.23,
-    1.49,
-    8.94
-   ],
-   "max": [
-    28.26,
-    4.64,
-    9.49
-   ],
-   "tris": 12,
-   "valid": 38,
-   "through": 38,
-   "frac": 1,
-   "straight": 10
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.56,
-    3.48,
-    8.21
-   ],
-   "max": [
-    27.79,
-    5.52,
-    11.53
-   ],
-   "tris": 42,
-   "valid": 85,
-   "through": 85,
-   "frac": 1,
-   "straight": 27
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -10.45,
     2.86,
@@ -6212,7 +5060,7 @@
    "straight": 14
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -11.51,
     2.86,
@@ -6230,7 +5078,7 @@
    "straight": 3
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -13.23,
     2.86,
@@ -6248,7 +5096,7 @@
    "straight": 5
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -11.51,
     2.86,
@@ -6266,7 +5114,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -10.7,
     4.16,
@@ -6284,7 +5132,7 @@
    "straight": 8
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -12.1,
     4.16,
@@ -6302,7 +5150,7 @@
    "straight": 2
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -13,
     4.16,
@@ -6320,7 +5168,7 @@
    "straight": 5
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -12.16,
     4.16,
@@ -6338,7 +5186,7 @@
    "straight": 13
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -10.74,
     4.16,
@@ -6356,7 +5204,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.42,
     3.43,
@@ -6368,13 +5216,13 @@
     -23.02
    ],
    "tris": 20,
-   "valid": 83,
+   "valid": 81,
    "through": 42,
-   "frac": 0.51,
+   "frac": 0.52,
    "straight": 20
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.44,
     2.61,
@@ -6387,20 +5235,20 @@
    ],
    "tris": 20,
    "valid": 79,
-   "through": 37,
-   "frac": 0.47,
+   "through": 38,
+   "frac": 0.48,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.41,
-    2.52,
+    2.51,
     -23.07
    ],
    "max": [
     -15.84,
-    3.24,
+    3.25,
     -22.47
    ],
    "tris": 20,
@@ -6410,7 +5258,7 @@
    "straight": 12
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.25,
     3.3,
@@ -6428,7 +5276,7 @@
    "straight": 6
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.4,
     3.12,
@@ -6440,13 +5288,13 @@
     -22.47
    ],
    "tris": 20,
-   "valid": 97,
-   "through": 84,
-   "frac": 0.87,
+   "valid": 95,
+   "through": 82,
+   "frac": 0.86,
    "straight": 30
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.6,
     3.19,
@@ -6458,13 +5306,13 @@
     -19.51
    ],
    "tris": 20,
-   "valid": 92,
-   "through": 87,
+   "valid": 96,
+   "through": 91,
    "frac": 0.95,
    "straight": 28
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.21,
     3.56,
@@ -6482,7 +5330,7 @@
    "straight": 12
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.25,
     2.32,
@@ -6500,7 +5348,7 @@
    "straight": 12
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.48,
     2.71,
@@ -6518,7 +5366,7 @@
    "straight": 13
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.24,
     2.54,
@@ -6530,13 +5378,13 @@
     -23.14
    ],
    "tris": 20,
-   "valid": 68,
+   "valid": 66,
    "through": 12,
    "frac": 0.18,
    "straight": 10
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.47,
     2.59,
@@ -6548,13 +5396,13 @@
     -24.09
    ],
    "tris": 20,
-   "valid": 75,
+   "valid": 73,
    "through": 29,
-   "frac": 0.39,
+   "frac": 0.4,
    "straight": 14
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.25,
     2.84,
@@ -6572,7 +5420,7 @@
    "straight": 16
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.19,
     2.63,
@@ -6584,16 +5432,16 @@
     -22.87
    ],
    "tris": 20,
-   "valid": 64,
+   "valid": 62,
    "through": 10,
    "frac": 0.16,
    "straight": 8
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.19,
-    3.19,
+    3.18,
     -25.04
    ],
    "max": [
@@ -6608,7 +5456,7 @@
    "straight": 9
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.4,
     2.68,
@@ -6626,7 +5474,7 @@
    "straight": 16
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.39,
     3.13,
@@ -6638,13 +5486,13 @@
     -23.5
    ],
    "tris": 20,
-   "valid": 93,
-   "through": 77,
-   "frac": 0.83,
+   "valid": 99,
+   "through": 83,
+   "frac": 0.84,
    "straight": 26
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.2,
     3.23,
@@ -6656,13 +5504,13 @@
     -24.21
    ],
    "tris": 20,
-   "valid": 70,
+   "valid": 72,
    "through": 18,
-   "frac": 0.26,
+   "frac": 0.25,
    "straight": 12
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -16.47,
     2.46,
@@ -6674,13 +5522,13 @@
     -22.6
    ],
    "tris": 20,
-   "valid": 77,
+   "valid": 81,
    "through": 34,
-   "frac": 0.44,
+   "frac": 0.42,
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
     -34.51,
     1.8,
@@ -6698,10 +5546,10 @@
    "straight": 12
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     -37.1,
-    3.63,
+    3.62,
     -27.98
    ],
    "max": [
@@ -6716,15 +5564,15 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     -40.32,
-    3.87,
+    3.86,
     -29.1
    ],
    "max": [
     -40.02,
-    4.41,
+    4.42,
     -28.3
    ],
    "tris": 12,
@@ -6734,7 +5582,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     -27.98,
     3.92,
@@ -6742,7 +5590,7 @@
    ],
    "max": [
     -27.68,
-    4.47,
+    4.48,
     -30.9
    ],
    "tris": 12,
@@ -6752,10 +5600,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     -49.1,
-    3.63,
+    3.62,
     -11.98
    ],
    "max": [
@@ -6770,7 +5618,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     57.1,
     4,
@@ -6788,10 +5636,10 @@
    "straight": 30
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     2.9,
-    3.63,
+    3.62,
     -7.98
    ],
    "max": [
@@ -6806,10 +5654,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_8 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_8 [metal]",
    "min": [
     -16.32,
-    3.63,
+    3.62,
     -5.1
    ],
    "max": [
@@ -6824,10 +5672,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     24.02,
-    3.63,
+    3.62,
     -3.7
    ],
    "max": [
@@ -6842,10 +5690,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -35.7,
-    3.63,
+    3.62,
     -0.32
    ],
    "max": [
@@ -6860,10 +5708,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -31.98,
-    3.63,
+    3.62,
     0.3
    ],
    "max": [
@@ -6878,7 +5726,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     57.1,
     4,
@@ -6896,7 +5744,7 @@
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     57.1,
     4,
@@ -6914,10 +5762,10 @@
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -55.98,
-    3.63,
+    3.62,
     8.3
    ],
    "max": [
@@ -6932,10 +5780,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -48.32,
-    3.63,
+    3.62,
     10.9
    ],
    "max": [
@@ -6950,7 +5798,7 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     57.1,
     4,
@@ -6968,10 +5816,10 @@
    "straight": 36
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -24.32,
-    3.63,
+    3.62,
     14.9
    ],
    "max": [
@@ -6986,10 +5834,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     22.9,
-    3.63,
+    3.62,
     16.02
    ],
    "max": [
@@ -7004,10 +5852,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     31.68,
-    3.63,
+    3.62,
     18.9
    ],
    "max": [
@@ -7022,10 +5870,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     36.3,
-    3.63,
+    3.62,
     15.68
    ],
    "max": [
@@ -7040,10 +5888,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     4.02,
-    3.63,
+    3.62,
     20.3
    ],
    "max": [
@@ -7058,10 +5906,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -13.1,
-    3.63,
+    3.62,
     28.02
    ],
    "max": [
@@ -7076,10 +5924,10 @@
    "straight": 9
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     11.68,
-    3.63,
+    3.62,
     26.9
    ],
    "max": [
@@ -7094,10 +5942,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     24.3,
-    3.63,
+    3.62,
     23.68
    ],
    "max": [
@@ -7112,10 +5960,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -55.98,
-    3.63,
+    3.62,
     32.3
    ],
    "max": [
@@ -7130,10 +5978,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -48.32,
-    3.63,
+    3.62,
     34.9
    ],
    "max": [
@@ -7148,10 +5996,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -15.98,
-    3.63,
+    3.62,
     32.3
    ],
    "max": [
@@ -7166,10 +6014,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     4.3,
-    3.63,
+    3.62,
     35.68
    ],
    "max": [
@@ -7184,10 +6032,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -41.1,
-    3.63,
+    3.62,
     44.02
    ],
    "max": [
@@ -7202,10 +6050,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -15.98,
-    3.63,
+    3.62,
     40.3
    ],
    "max": [
@@ -7220,10 +6068,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_9 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     -55.98,
-    3.63,
+    3.62,
     44.3
    ],
    "max": [
@@ -7238,10 +6086,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     38.9,
-    3.63,
+    3.62,
     48.02
    ],
    "max": [
@@ -7256,10 +6104,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_9 [metal]",
    "min": [
     51.68,
-    3.63,
+    3.62,
     46.9
    ],
    "max": [
@@ -7274,10 +6122,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     -43.7,
-    3.63,
+    3.62,
     51.68
    ],
    "max": [
@@ -7292,10 +6140,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     -11.7,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7310,10 +6158,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     -7.7,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7328,10 +6176,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     -3.7,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7346,10 +6194,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     0.3,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7364,10 +6212,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     20.3,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7376,16 +6224,16 @@
     55.98
    ],
    "tris": 12,
-   "valid": 75,
-   "through": 18,
-   "frac": 0.24,
-   "straight": 12
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     28.3,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7400,10 +6248,10 @@
    "straight": 18
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     48.3,
-    3.63,
+    3.62,
     55.68
    ],
    "max": [
@@ -7412,67 +6260,67 @@
     55.98
    ],
    "tris": 12,
-   "valid": 72,
+   "valid": 66,
    "through": 15,
-   "frac": 0.21,
+   "frac": 0.23,
    "straight": 9
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
-    24.75,
+    25.75,
     4.42,
     -6.25
    ],
    "max": [
-    25.25,
+    26.25,
     4.67,
     -5.75
    ],
    "tris": 12,
-   "valid": 81,
-   "through": 72,
+   "valid": 99,
+   "through": 88,
    "frac": 0.89,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
-    54.75,
+    53.75,
+    4.42,
+    12.15
+   ],
+   "max": [
+    54.25,
+    4.67,
+    12.65
+   ],
+   "tris": 12,
+   "valid": 144,
+   "through": 128,
+   "frac": 0.89,
+   "straight": 32
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
+   "min": [
+    37.75,
     4.42,
     13.75
    ],
    "max": [
-    55.25,
+    38.25,
     4.67,
     14.25
    ],
    "tris": 12,
-   "valid": 111,
-   "through": 99,
+   "valid": 99,
+   "through": 88,
    "frac": 0.89,
    "straight": 24
   },
   {
-   "mesh": "map_ha_noi_visual_10 [metal]",
-   "min": [
-    37.75,
-    4.42,
-    14.75
-   ],
-   "max": [
-    38.25,
-    4.67,
-    15.25
-   ],
-   "tris": 12,
-   "valid": 81,
-   "through": 72,
-   "frac": 0.89,
-   "straight": 24
-  },
-  {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     21.5,
     2.9,
@@ -7492,7 +6340,7 @@
  ],
  "walks": [
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     55.9,
     3.4,
@@ -7524,7 +6372,7 @@
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     57.75,
     4,
@@ -7556,7 +6404,7 @@
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     55.9,
     3.4,
@@ -7588,7 +6436,7 @@
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_3 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_3 [env]",
    "min": [
     55.9,
     3.4,
@@ -7620,7 +6468,7 @@
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     55.85,
     3.4,
@@ -7652,7 +6500,7 @@
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_4 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_4 [env]",
    "min": [
     58.95,
     4,
@@ -7684,334 +6532,275 @@
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
-    24.95,
+    26.95,
     3.48,
-    -15.9
+    -13.9
    ],
    "max": [
-    28.18,
+    30.18,
     5.52,
-    -12.59
+    -10.59
    ],
    "tris": 42,
    "stand": 2,
    "pts": [
     [
-     26.47,
+     28.47,
      3.5,
-     -14.38
+     -12.38
     ],
     [
-     26.47,
+     28.47,
      3.5,
-     -14.11
+     -12.11
     ]
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
-    55.67,
-    1.88,
-    -13.63
+    51,
+    3.48,
+    -13.66
    ],
    "max": [
-    56.7,
-    4.65,
-    -13.08
+    54.23,
+    5.52,
+    -10.35
    ],
-   "tris": 12,
+   "tris": 42,
+   "stand": 3,
+   "pts": [
+    [
+     52.52,
+     3.5,
+     -12.14
+    ],
+    [
+     52.52,
+     3.5,
+     -11.87
+    ],
+    [
+     52.52,
+     3.5,
+     -11.87
+    ]
+   ]
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    48.75,
+    3.48,
+    10.13
+   ],
+   "max": [
+    51.98,
+    5.52,
+    13.44
+   ],
+   "tris": 42,
+   "stand": 3,
+   "pts": [
+    [
+     50.27,
+     3.5,
+     11.64
+    ],
+    [
+     50.27,
+     3.5,
+     11.92
+    ],
+    [
+     50.27,
+     3.5,
+     11.92
+    ]
+   ]
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    26.56,
+    3.48,
+    7.21
+   ],
+   "max": [
+    29.79,
+    5.52,
+    10.53
+   ],
+   "tris": 42,
+   "stand": 3,
+   "pts": [
+    [
+     28.08,
+     3.5,
+     8.73
+    ],
+    [
+     28.08,
+     3.5,
+     9.01
+    ],
+    [
+     28.08,
+     3.5,
+     9.01
+    ]
+   ]
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    -10.7,
+    4.16,
+    10.08
+   ],
+   "max": [
+    -8.29,
+    5.04,
+    12.55
+   ],
+   "tris": 42,
+   "stand": 2,
+   "pts": [
+    [
+     -10.39,
+     4.2,
+     10.59
+    ],
+    [
+     -10.39,
+     4.2,
+     10.59
+    ]
+   ]
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    -12.1,
+    4.16,
+    10.58
+   ],
+   "max": [
+    -9.69,
+    5.04,
+    13.05
+   ],
+   "tris": 42,
+   "stand": 3,
+   "pts": [
+    [
+     -10.55,
+     4.2,
+     10.89
+    ],
+    [
+     -10.35,
+     4.2,
+     10.89
+    ],
+    [
+     -10.35,
+     4.2,
+     10.89
+    ]
+   ]
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    -13,
+    4.16,
+    9.4
+   ],
+   "max": [
+    -10.6,
+    5.04,
+    11.87
+   ],
+   "tris": 42,
+   "stand": 3,
+   "pts": [
+    [
+     -10.85,
+     4.2,
+     10.33
+    ],
+    [
+     -10.85,
+     4.2,
+     10.53
+    ],
+    [
+     -10.85,
+     4.2,
+     10.74
+    ]
+   ]
+  },
+  {
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
+   "min": [
+    -12.16,
+    4.16,
+    8.18
+   ],
+   "max": [
+    -9.76,
+    5.04,
+    10.64
+   ],
+   "tris": 42,
    "stand": 1,
    "pts": [
     [
-     56.05,
-     3.4,
-     -13.4
+     -10.83,
+     4.2,
+     10.33
     ]
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
+   "mesh": "map_ha_noi_cot_dien_visual_7 [env]",
    "min": [
-    55.02,
-    2.29,
-    -15.33
+    -10.74,
+    4.16,
+    8.59
    ],
    "max": [
-    55.85,
-    4.64,
-    -14.49
-   ],
-   "tris": 12,
-   "stand": 2,
-   "pts": [
-    [
-     55.54,
-     2.12,
-     -15.1
-    ],
-    [
-     55.54,
-     2.12,
-     -14.95
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    55.67,
-    1.49,
-    -14.94
-   ],
-   "max": [
-    56.71,
-    4.64,
-    -14.38
-   ],
-   "tris": 12,
-   "stand": 2,
-   "pts": [
-    [
-     56.05,
-     3.4,
-     -14.71
-    ],
-    [
-     56.05,
-     3.4,
-     -14.56
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    53,
-    3.48,
-    -15.66
-   ],
-   "max": [
-    56.23,
-    5.52,
-    -12.35
+    -8.33,
+    5.04,
+    11.06
    ],
    "tris": 42,
    "stand": 3,
    "pts": [
     [
-     54.52,
-     3.5,
-     -14.14
+     -10.43,
+     4.2,
+     10.55
     ],
     [
-     54.52,
-     3.5,
-     -13.87
+     -10.43,
+     4.2,
+     10.55
     ],
     [
-     54.52,
-     3.5,
-     -13.87
+     -10.43,
+     4.2,
+     10.55
     ]
    ]
   },
   {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    51.95,
-    3.48,
-    12.13
-   ],
-   "max": [
-    55.19,
-    5.52,
-    15.44
-   ],
-   "tris": 42,
-   "stand": 3,
-   "pts": [
-    [
-     53.47,
-     3.5,
-     13.64
-    ],
-    [
-     53.47,
-     3.5,
-     13.92
-    ],
-    [
-     53.47,
-     3.5,
-     13.92
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_7 [env]",
-   "min": [
-    24.56,
-    3.48,
-    8.21
-   ],
-   "max": [
-    27.79,
-    5.52,
-    11.53
-   ],
-   "tris": 42,
-   "stand": 3,
-   "pts": [
-    [
-     26.08,
-     3.5,
-     9.73
-    ],
-    [
-     26.08,
-     3.5,
-     10.01
-    ],
-    [
-     26.08,
-     3.5,
-     10.01
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_8 [metal]",
-   "min": [
-    57.1,
-    4,
-    -14.55
-   ],
-   "max": [
-    58.9,
-    5.1,
-    -13.45
-   ],
-   "tris": 44,
-   "stand": 84,
-   "pts": [
-    [
-     57.17,
-     3.4,
-     -14.47
-    ],
-    [
-     57.17,
-     3.4,
-     -14.32
-    ],
-    [
-     57.17,
-     3.4,
-     -14.17
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_9 [metal]",
-   "min": [
-    57.1,
-    4,
-    1.45
-   ],
-   "max": [
-    58.9,
-    5.1,
-    2.55
-   ],
-   "tris": 44,
-   "stand": 84,
-   "pts": [
-    [
-     57.17,
-     3.4,
-     1.52
-    ],
-    [
-     57.17,
-     3.4,
-     1.67
-    ],
-    [
-     57.17,
-     3.4,
-     1.82
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_9 [metal]",
-   "min": [
-    57.1,
-    4,
-    5.45
-   ],
-   "max": [
-    58.9,
-    5.1,
-    6.55
-   ],
-   "tris": 44,
-   "stand": 84,
-   "pts": [
-    [
-     57.17,
-     3.4,
-     5.52
-    ],
-    [
-     57.17,
-     3.4,
-     5.67
-    ],
-    [
-     57.17,
-     3.4,
-     5.82
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_9 [metal]",
-   "min": [
-    57.1,
-    4,
-    9.45
-   ],
-   "max": [
-    58.9,
-    5.1,
-    10.55
-   ],
-   "tris": 44,
-   "stand": 84,
-   "pts": [
-    [
-     57.17,
-     3.4,
-     9.52
-    ],
-    [
-     57.17,
-     3.4,
-     9.67
-    ],
-    [
-     57.17,
-     3.4,
-     9.82
-    ]
-   ]
-  },
-  {
-   "mesh": "map_ha_noi_visual_10 [metal]",
+   "mesh": "map_ha_noi_cot_dien_visual_10 [metal]",
    "min": [
     21.5,
     2.9,
@@ -8023,7 +6812,7 @@
     50.6
    ],
    "tris": 12,
-   "stand": 64,
+   "stand": 128,
    "pts": [
     [
      21.58,
@@ -8033,12 +6822,12 @@
     [
      21.58,
      3,
-     49.62
+     49.47
     ],
     [
      21.58,
      3,
-     49.77
+     49.62
     ]
    ]
   }

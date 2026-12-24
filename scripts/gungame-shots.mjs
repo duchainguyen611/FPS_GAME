@@ -21,7 +21,7 @@ try {
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
   await page.screenshot({ path: `${dir}/0_menu.png` });
-  await page.click('#gungame');
+  await page.click('#tab-fun'); await page.click('#gungame');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${dir}/1_bang_vao.png` });
   await page.click('#dm-start');

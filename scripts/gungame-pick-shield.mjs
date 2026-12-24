@@ -13,7 +13,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'low', voice: 'off', music: 'off', ambient: 'off', volume: 0 })));
   await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
-  await page.click('#gungame'); await page.waitForTimeout(300); await page.click('#dm-start');
+  await page.click('#tab-fun'); await page.click('#gungame'); await page.waitForTimeout(300); await page.click('#dm-start');
   await page.waitForFunction(() => window.__game.running && window.__game.match.phase === 'live', null, { timeout: 120000 });
   await page.waitForTimeout(4000);   // hết bảng chọn đầu trận
   const hurt = () => page.evaluate(() => { const g = window.__game, p = g.player; const k = g.chars.find((c) => c.alive && c !== p); p.health = 100; g.applyDamage(k, p, k.weapon.def, 30, 1, 'chest', 5); return 100 - p.health; });

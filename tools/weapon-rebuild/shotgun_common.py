@@ -47,7 +47,8 @@ def build_body():
             cyl('z', (sx * rx, ry), 0.0055, rz0, rz1, 'metal', 0.0004, n=12 if HI else 6)
     # Cò, vòng cò
     tz = C.get('trig_z', 0.0)
-    prism(round_corners([(tz + 0.022, 0.012), (tz + 0.030, 0.004), (tz + 0.033, -0.008), (tz + 0.030, -0.020), (tz + 0.026, -0.023), (tz + 0.027, -0.010), (tz + 0.025, 0.002), (tz + 0.019, 0.010)], 0.002, 2),
+    # Cò: mặt trước LÕM (ngón trỏ nằm trong lòng cong), mũi cò hướng về nòng — bản cũ bị ngược, đã lật quanh z=0.02617 (fix_trigger.mjs)
+    prism(round_corners([(tz + 0.0303, 0.012), (tz + 0.0223, 0.004), (tz + 0.0193, -0.008), (tz + 0.0223, -0.020), (tz + 0.0263, -0.023), (tz + 0.0253, -0.010), (tz + 0.0273, 0.002), (tz + 0.0333, 0.010)], 0.002, 2),
           'x', -0.003, 0.003, 'metal', 0.0005)
     prism(offset_path([(tz + 0.070, C.get('guard_top', 0.015)), (tz + 0.070, -0.028), (tz + 0.064, -0.034), (tz + 0.015, -0.034), (tz + 0.010, -0.028), (tz + 0.010, C.get('guard_top', 0.015))], 0.0020), 'x', -0.004, 0.004, 'poly', 0.0006)
     if C.get('grip'):

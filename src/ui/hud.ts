@@ -242,6 +242,26 @@ export class Hud {
         this.portraits.set(c.id, el);
       }
     }
+    this.prewarmDeadPortraits();
+  }
+
+  /**
+   * Vẽ trước ảnh chân dung kiểu "đã chết" (filter grayscale + brightness) bằng bản sao gần trong suốt, 3 khung rồi xóa.
+   * Lần đầu trình duyệt vẽ filter này ở tiến trình GPU mất ~100–150 ms → khựng ở lần giết đầu mỗi trận
+   * (đo 2026-12-24, trace: RasterDecoderImpl::DoEndRasterCHROMIUM 150 ms; tô xám trước thì khung lớn nhất 37–58 ms).
+   */
+  private prewarmDeadPortraits() {
+    const clones: HTMLElement[] = [];
+    for (const el of this.portraits.values()) {
+      const k = el.cloneNode(true) as HTMLElement;
+      k.classList.add('dead');
+      k.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
+      k.style.setProperty('opacity', '0.01', 'important');
+      el.parentElement?.appendChild(k);
+      clones.push(k);
+    }
+    if (!clones.length) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { for (const k of clones) k.remove(); })));
   }
 
   updateTop(match: Match, chars: Character[], myTeam: Team) {
@@ -280,7 +300,9 @@ export class Hud {
       this.last.ffaOrder = key;
       const row = $('row-deathmatch');
       for (const { player, rank } of order) {
-        const el = this.portraits.get(player.id)!;
+        // Máy khách online có thể vẽ trước khi nhận sự kiện đầu vòng (chân dung chưa dựng): bỏ qua, lần sau xếp lại
+        const el = this.portraits.get(player.id);
+        if (!el) { this.last.ffaOrder = ''; continue; }
         el.title = `Hạng ${rank} · ${player.name} · ${player.kills} mạng`;
         el.querySelector('.pkills')!.textContent = String(player.kills);
         row.appendChild(el);

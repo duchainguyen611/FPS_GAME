@@ -7,6 +7,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Side } from './character';
 import { MAPS, type MapId } from '../world/mapData';
 import { suppressorOf, WEAPONS, type WeaponId } from './weapons';
+import { fitFingerHands } from './fpHand';
+import { FP_GRIPS } from './fpGrips';
+import { FpHands } from './fpHandRig';
 
 /** Release per-instance bone textures. Outline meshes can share a skeleton. */
 export function disposeSkeletons(root: THREE.Object3D) {
@@ -60,7 +63,9 @@ const useV2 = (f: string, tp = false) => {
   try { return globalThis.localStorage?.getItem('diem-nong-gun-v2') !== 'off'; } catch { return true; }
 };
 /** Đường dẫn file mô hình (bỏ đuôi .glb) theo cờ bản nâng cấp. */
-const glbName = (f: string, tp = false) => (useV2(f, tp) ? `${f}_${GUN_V3.has(f) ? 'v3' : 'v2'}` : f);
+/** Tay lựu đạn góc nhìn thứ nhất bản v3: bỏ 2 miếng 'gear' tối dính trên cẳng tay phe thief (chỉ fp/, không có bản người thứ ba). */
+const FP_NADE_V3 = new Set(['luu_no', 'luu_chop', 'luu_khoi', 'luu_chay']);
+const glbName = (f: string, tp = false) => (useV2(f, tp) ? `${f}_${GUN_V3.has(f) || (!tp && FP_NADE_V3.has(f)) ? 'v3' : 'v2'}` : f);
 
 
 /**
@@ -509,12 +514,33 @@ function liftSwatDecals(root: THREE.Object3D) {
  * (người dùng 2026-12-21): ẩn vật liệu lúc nạp, không sửa file .glb gốc. Bật lại: localStorage 'diem-nong-swat-logo' = 'on'.
  */
 const SWAT_INSIGNIA = new Set(['decal', 'sleeve_badge']);
+/**
+ * Trong khối "decal", mắt kính lấy ô ảnh (384..512, 320..416) px của atlas 512 (police_dn.py: goggle_lens) — ô duy nhất có u > 0,75;
+ * logo ngực (u 0..1, tâm 0,5) và cấp hiệu cổ (u 224..384) đều nằm bên trái. Bỏ mọi tam giác khác, giữ tam giác mắt kính.
+ * Trả false nếu khối không có mắt kính (để ẩn cả vật liệu như cũ).
+ */
+function keepGoggleLens(geo: THREE.BufferGeometry): boolean {
+  const uv = geo.getAttribute('uv');
+  if (!uv) return false;
+  const src = geo.index ? Array.from(geo.index.array) : Array.from({ length: uv.count }, (_, i) => i);
+  const keep: number[] = [];
+  for (let i = 0; i + 2 < src.length; i += 3) {
+    const u = (uv.getX(src[i]) + uv.getX(src[i + 1]) + uv.getX(src[i + 2])) / 3;
+    if (u > 0.75) keep.push(src[i], src[i + 1], src[i + 2]);
+  }
+  if (!keep.length) return false;
+  geo.setIndex(keep);
+  return true;
+}
 function hideSwatInsignia(root: THREE.Object3D) {
   try { if (globalThis.localStorage?.getItem('diem-nong-swat-logo') === 'on') return; } catch { /* không có localStorage */ }
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    for (const mt of ([] as THREE.Material[]).concat(m.material)) if (SWAT_INSIGNIA.has(mt.name)) mt.visible = false;
+    const mats = ([] as THREE.Material[]).concat(m.material);
+    // Mắt kính xanh (goggle_lens) cũng dùng vật liệu "decal" và bị gộp chung khối với logo: giữ lại mắt kính thay vì ẩn cả vật liệu
+    if (mats.length === 1 && mats[0].name === 'decal' && keepGoggleLens(m.geometry)) return;
+    for (const mt of mats) if (SWAT_INSIGNIA.has(mt.name)) mt.visible = false;
   });
   hideSwatShoulderCaps(root);
 }
@@ -592,6 +618,25 @@ export function fpModel(outfit: Outfit, id: WeaponId): { scene: THREE.Object3D; 
   return { scene: cloneSkinned(g.scene), animations: g.animations, extras };
 }
 
+/** Bàn tay 5 ngón góc nhìn thứ nhất (fpHand.ts); tắt để so với tay khối cũ: localStorage 'diem-nong-fp-hands' = 'off'. */
+const fpHandsOn = () => { try { return localStorage.getItem('diem-nong-fp-hands') !== 'off'; } catch { return true; } };
+/**
+ * Thay tay khối bằng bàn tay 5 ngón và giải sẵn tư thế nắm của khẩu này lúc đang tải (đặt cảnh ở khung đầu của Idle),
+ * để lần đầu cầm súng giữa trận không phải giải (~20 ms).
+ */
+function prepFingerHands(g: GLTF, file: string) {
+  if (!fitFingerHands(g.scene)) return;
+  const idle = g.animations.find((c) => c.name === 'Idle');
+  if (!idle) return;
+  const mx = new THREE.AnimationMixer(g.scene);
+  mx.clipAction(idle).play();
+  mx.update(0);
+  g.scene.updateMatrixWorld(true);
+  new FpHands(g.scene, file);
+  mx.stopAllAction();
+  mx.uncacheRoot(g.scene);
+}
+
 /** Tải toàn bộ mô hình. onProgress(đã xong, tổng). Lỗi từng file chỉ ghi log, không chặn game. */
 export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'hue') {
   const base = new URL('../assets/', location.href).href;
@@ -620,6 +665,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
         // Mesh có khung xương: hộp bao lúc đứng yên không theo hoạt ảnh → tắt cắt theo khung nhìn
         g.scene.traverse((m) => { m.frustumCulled = false; });
         tuckSleeves(g.scene);
+        if (fpHandsOn() && FP_GRIPS[f]) prepFingerHands(g, f);
         fp[o].set(f, g);
         derive(f, g, (n, d) => { fp[o].set(n, d); paint(d.scene, n); });
         paint(g.scene, f);

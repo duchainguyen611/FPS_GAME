@@ -1,0 +1,92 @@
+TIẾN ĐỘ: TAY GÓC NHÌN THỨ NHẤT, RÚT SÚNG, NẠP ĐẠN, BOM
+Cập nhật: 2026-12-23. Chưa commit.
+
+TRẠNG THÁI CHUNG
+- Cả 4 agent đang làm đều dừng giữa chừng: tài khoản chạm giới hạn 5 giờ, mở lại lúc 17:50.
+  Phần đã làm vẫn còn nguyên. Khi hết giới hạn, gửi tin để chúng làm tiếp.
+- Server dev (npm run dev) đã tắt. Cần bật lại khi chơi thử.
+
+=====================================================================
+A. ĐÃ HOÀN THIỆN
+=====================================================================
+1. Tay 5 ngón
+   - Lòng bàn tay trái áp sát súng, không đè lên súng.
+   - Ngón út trái quặp vào súng.
+   - Tay phải: chỉ ngón trỏ nằm trong vòng cò, 4 ngón còn lại ôm báng.
+   - Cổ tay trái thẳng. Cánh tay trái chéo xuống.
+   - Tay to và khỏe như CS2. Ánh sáng tay dịu đi.
+   - Súng đẩy xa màn hình (VM_FOV 60). Riêng P90, AUG, FAMAS đẩy thêm.
+2. Vỏ đạn văng ra từ thân súng, có ở mọi súng.
+3. Rút súng: mỗi loại súng có kiểu rút riêng (fpDraw.ts).
+   Riêng súng lục, tay trái kéo bệ trượt.
+   Súng dài và súng tỉa: tay không kéo khoá, chỉ súng chuyển động (thử 2 lần không đạt nên tắt).
+4. Đặt bom và gỡ bom theo tay mới (fpBombHands.ts).
+5. Nạp đạn theo từng loại súng, thay cho clip nạp đạn có sẵn trong file súng:
+   - Súng trường, 7 khẩu (fpReloadRifle.ts). Ảnh gần M4A4 thấy rõ trình tự:
+     nắm băng, rút ra, cầm băng mới, cắm vào, vỗ.
+   - Súng lục và tiểu liên, 17 khẩu (fpReloadPistolSmg.ts).
+     Tay không còn che màn hình. Nòng luôn hướng ra trước.
+   - Shotgun, bắn tỉa, súng máy, 10 khẩu (fpReloadHeavy.ts).
+   - Thay băng 6 bước dùng chung cho mọi súng (swapMag trong fpHandRig.ts).
+6. Tay đè súng lúc đứng yên, nạp đạn, khoe súng (F), lên đạn súng tỉa: đã giảm nhiều.
+   - AK, M4A4, M4A1-S, XM1014, M249, Galil, SG553, SCAR-20, G3SG1: 0.
+   - AUG: 0 ở cả 2 phe (đã dời tay trái lên tay cầm trước).
+   - Lỗi tay phải đè vào AUG và Galil sau khi gộp tay: đã sửa.
+7. FPS
+   - Mỗi bàn tay gộp từ 17 khối thành 1 khối có khớp.
+     Số lần vẽ mỗi khung giảm từ khoảng 124 xuống 90–98, gần bằng bản cũ (88–94).
+   - Phần đẩy tay ra khỏi súng nhanh hơn 4–20 lần.
+   - Mỗi khung không tạo đối tượng mới nữa (đã làm ở cả 3 file nạp đạn).
+8. Kiểm tra lần gần nhất
+   - tsc: sạch.
+   - vitest: 611/612 qua. Test đỏ là botDifficulty, test này lúc qua lúc hỏng.
+
+=====================================================================
+B. ĐANG LÀM DỞ (bị dừng vì hết lượt) VÀ SẼ LÀM
+=====================================================================
+Agent kiểm tra tay đè súng (fpHandRig.ts)
+ - Sửa công cụ chụp để súng nào cũng nạp đạn (cho băng còn 1 viên).
+ - Viết script chụp mọi súng: 8 pha nạp đạn, rút súng, khoe súng. Ghép thành bảng ảnh theo nhóm.
+ - Soát toàn bộ 34 súng, dao, lựu đạn, bom.
+   Tiêu chí: đúng thực tế, đúng logic, giống game FPS.
+   Lập danh sách lỗi và chuyển cho từng agent sửa.
+ - Chụp lại AK và Glock để xác nhận băng đạn nằm trong tay.
+
+Agent nạp đạn súng trường
+ - Chụp lại AK sau khi thêm SWAP_LIFT.
+ - M4A1-S: tay trái mở và nhấc lên ở 6%; súng xoay ngang ở 79%.
+ - Kiểm tra pha kéo khoá (0,7–0,84) có chồng lên swapMag (0,72–0,9) không.
+ - Đo tay đè súng cả 7 khẩu. Chụp lại phe cảnh sát. Xoá đoạn mã thừa.
+
+Agent nạp đạn súng lục và tiểu liên
+ - Khớp thời điểm với MAG_SWAP. Nghiêng súng để thấy ổ đạn.
+ - Đo tay đè súng cả 17 khẩu. Chụp lại phe cảnh sát.
+ - Dual Berettas ở 35%: đưa súng lên trong khung hình.
+
+Agent nạp đạn shotgun, bắn tỉa, súng máy
+ - Đang chuyển test sang cách làm mới.
+ - Nghiêng hoặc hạ súng để thấy ổ đạn và băng trong tay
+   (AWP, M249 hiện đang thay băng dưới mép màn hình).
+ - AWP ở 75%: có bàn tay lạ to bên phải.
+ - SSG08, AWP, MAG-7: còn đè súng 1–4 điểm khi tay quay về chỗ cầm.
+ - Đo lại Nova, XM1014, Sawed-off, M249. Chụp phe cảnh sát.
+
+Lỗi đã biết, chưa sửa
+ - Nova: ngón tay kẹp nhưng không có viên đạn, vì chưa có mô hình viên đạn.
+ - FAMAS: báng trắng bị cháy sáng. Lỗi do vật liệu và ánh sáng, không do cách nạp.
+ - Glock 6 điểm, Nova 13 điểm, Negev 4 điểm đè súng lúc đứng yên (ngón cái hoặc gò ngón cái).
+ - Ghi chú tham khảo CS2 viết theo trí nhớ, chưa đối chiếu với video.
+
+=====================================================================
+C. SAU KHI TẤT CẢ XONG
+=====================================================================
+1. Chạy tsc và toàn bộ vitest. Soi lại ảnh.
+2. Đo FPS khi máy rảnh: production/qa/tools/idle-perf.mjs, so với bản commit cũ, 3 lượt xen kẽ.
+3. Quay video bằng Playwright. Làm trang web trình bày gồm:
+   tay, vỏ đạn, rút súng, nạp đạn, khoe súng, đặt/gỡ bom; có ảnh trước/sau và video.
+
+FILE CHÍNH
+ src/game/fpHandRig.ts, fpHand.ts, fpGrips.ts, viewmodel.ts, game.ts, shellEject.ts,
+ fpDraw.ts, fpBombHands.ts, fpReloadApi.ts, fpReloadIndex.ts, fpReloadRifle.ts,
+ fpReloadPistolSmg.ts, fpReloadHeavy.ts
+ Ảnh: production/qa/evidence/fp-reload/, fp-clip-check/, fp-hand-skin/, aug-foregrip/

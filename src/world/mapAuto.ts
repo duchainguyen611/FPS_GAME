@@ -13,6 +13,9 @@ import { NavGrid, type NavPoint } from './nav';
 export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
   // Dữ liệu bản đồ không đổi trong trận → tính một lần mỗi bản đồ, đổi qua lại ở menu khỏi tính lại (~1 giây)
   let p = prepared.get(id);
+  // Đang dựng từng phần (prepareMapAsync) mà cần ngay: dựng nốt phần còn lại luôn bây giờ
+  const job = building.get(id);
+  if (!p && job) { job.finish(); p = prepared.get(id); }
   if (!p) {
     setPits([]);   // bản đồ không có hồ lội được (Huế) không tự đặt → khỏi dính hồ của bản đồ trước
     const map = buildMapData(id);
@@ -30,6 +33,62 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
   return { map: p.map, nav: p.nav };
 }
 const prepared = new Map<MapId, { map: MapData; nav: NavGrid; bounds: { cell: number; grid: number; origin: number }; pits: Pit[] }>();
+
+/** Bản đồ đang dựng từng phần: `finish` dựng nốt ngay (đồng bộ), `done` xong khi dựng xong. */
+const building = new Map<MapId, { finish: () => void; done: Promise<void> }>();
+
+/**
+ * Như {@link prepareMap} nhưng không chặn luồng lâu: lưới đường đi (phần nặng, 1–4 giây) dựng thành nhiều lát,
+ * mỗi lát tối đa `budgetMs`, giữa hai lát chờ `pause()` (game: chờ khung hình kế). Kết quả y hệt prepareMap.
+ * Gọi lại khi đang dựng thì chờ chung một lần dựng; gọi prepareMap(id) giữa chừng thì phần còn lại dựng ngay.
+ * Biến chung (kích thước bản đồ, vùng nước) chỉ đổi trong từng lát rồi trả lại như trước lát.
+ * Khác prepareMap: KHÔNG đặt kích thước bản đồ chung thành của `id` khi xong.
+ * @example await prepareMapAsync('sai_gon', () => new Promise((r) => requestAnimationFrame(() => r())));
+ */
+export function prepareMapAsync(id: MapId, pause: () => Promise<void>, budgetMs = 8): Promise<void> {
+  if (prepared.has(id)) return Promise.resolve();
+  const old = building.get(id);
+  if (old) return old.done;
+  // Giữ biến chung của bản đồ đang dùng, dựng trong "phạm vi" của bản đồ mới rồi trả lại
+  const saved = () => ({ cell: CELL, grid: GRID, origin: ORIGIN, pits: getPits() });
+  const restore = (s: ReturnType<typeof saved>) => { setMapBounds(s.cell, s.grid, s.origin); setPits(s.pits); };
+  let outer = saved();
+  setPits([]);
+  const map = buildMapData(id);
+  const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
+  const nav = new NavGrid(map.boxes, undefined, true);   // chụp ORIGIN của bản đồ này
+  restore(outer);
+  const navSteps = nav.steps(map.boxes);
+  const steps = (function* () {
+    yield* navSteps;
+    if (map.auto) yield* deriveTacticsSteps(map, nav);
+  })();
+  let finished = false;
+  const enter = () => { outer = saved(); setMapBounds(bounds.cell, bounds.grid, bounds.origin); setPits(pits); };
+  /** Chạy tiếp tối đa `ms` (Infinity: tới hết). Xong lưới thì tính nốt chiến thuật và lưu. */
+  const run = (ms: number) => {
+    if (finished) return;
+    enter();
+    try {
+      const t0 = performance.now();
+      for (;;) {
+        if (steps.next().done) {
+          if (map.radarFromNav && !map.radar) map.radar = buildNavRadar(map, nav);
+          prepared.set(id, { map, nav, bounds, pits });
+          finished = true;
+          building.delete(id);
+          return;
+        }
+        if (performance.now() - t0 >= ms) return;
+      }
+    } finally { restore(outer); }
+  };
+  const done = (async () => {
+    while (!finished) { await pause(); run(budgetMs); }
+  })();
+  building.set(id, { finish: () => run(Infinity), done });
+  return done;
+}
 
 type Pt = { x: number; y: number; z: number };
 
@@ -168,11 +227,17 @@ function pickSpread(cands: { p: Pt; s: number }[], n: number, gap: number): Pt[]
 const eye = (p: Pt, h = 1.6) => ({ x: p.x, y: p.y + h, z: p.z });
 
 function deriveTactics(map: MapData, nav: NavGrid) {
+  for (const _ of deriveTacticsSteps(map, nav)) { /* chạy hết */ }
+}
+
+/** {@link deriveTactics} chia bước: dừng được trước mỗi khu bom và trước phần giữ giữa (prepareMapAsync). */
+function* deriveTacticsSteps(map: MapData, nav: NavGrid): Generator<void, void, void> {
   const boxes = map.boxes;
   const tSpawn = centroid(map.spawns.attack), dSpawn = centroid(map.spawns.defend);
   const named = map.callouts.map((c) => ({ ...c, y: nav.heightsAt(c.x, c.z)[0] ?? 0 }));
   const dZone = map.zones.find((z) => z.id === 'D');
   for (const site of map.sites) {
+    yield;
     const r = map.bombsites[site];
     const c = map.siteCenters[site];
     const center: Pt = { x: c.x, y: c.y ?? 0, z: c.z };
@@ -272,6 +337,7 @@ function deriveTactics(map: MapData, nav: NavGrid) {
   // ── Giữ giữa: phía Phòng thủ của khu giữa, nhìn được tâm khu giữa ──
   // (bản đồ đã ghi sẵn chỗ giữ giữa — vd. Huế: sau bia đá — thì giữ nguyên)
   if (map.holds.mid.length) return;
+  yield;
   const mid = map.zones.find((z) => z.id === 'mid')!;
   const mc: Pt = { x: (mid.minX + mid.maxX) / 2, z: (mid.minZ + mid.maxZ) / 2, y: 0 };
   mc.y = nav.heightsAt(mc.x, mc.z)[0] ?? 0;

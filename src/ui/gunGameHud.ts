@@ -122,7 +122,7 @@ export class GunGameHud {
     this.pickerKey = key;
     const lv = LEVELS[p.level];
     const cur = p.pick ?? lv.weapons[0];
-    this.picker.innerHTML = `<div class="gg-pk-title">Chọn súng: ${lv.name} <span>${Math.max(0, p.left).toFixed(1)} giây</span></div><div class="gg-pk-grid">`
+    this.picker.innerHTML = `<div class="gg-pk-title">Chọn súng lần hồi sinh: ${lv.name} <span>${Math.max(0, p.left).toFixed(1)} giây</span></div><div class="gg-pk-grid" style="--gg-cols:${Math.min(5, lv.weapons.length > 4 ? Math.ceil(lv.weapons.length / 2) : lv.weapons.length)}">`
       + lv.weapons.slice(0, 10).map((id, i) => {
         const icon = colorIconUrl(id);
         return `<div class="gg-pk${id === cur ? ' sel' : ''}"><kbd>${(i + 1) % 10}</kbd><div class="gg-pk-ic">${icon ? `<img src="${icon}" alt="">` : ''}</div><span>${WEAPONS[id].name}</span></div>`;

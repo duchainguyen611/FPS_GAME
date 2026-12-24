@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { supportBelow } from './collision';
+import { supportBelow, type AABB } from './collision';
 import type { MapData, SiteId } from './mapData';
 
 /** Vạch sơn đỏ quanh khu đặt bom: bề rộng vạch, bước lấy mẫu độ cao nền, màu. */
@@ -52,8 +52,8 @@ export function buildSitePaint(map: MapData): THREE.Mesh {
 }
 
 /** Có vật cao (≥ 2 m trên nền y, tới sát nền: chòi, nhà) đứng ở (x, z). Mái cao phía trên không tính. */
-function tallAt(map: MapData, x: number, y: number, z: number) {
-  return map.boxes.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && b.maxY > y + 2 && b.minY < y + 0.5);
+function tallAt(boxes: readonly AABB[], x: number, y: number, z: number) {
+  return boxes.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && b.maxY > y + 2 && b.minY < y + 0.5);
 }
 
 /** Cạnh nửa ô chữ đầy cỡ của khu (m). */
@@ -69,11 +69,15 @@ function letterHalf(map: MapData, s: SiteId) {
  */
 export function siteLetterSpot(map: MapData, s: SiteId): { x: number; y: number; z: number; h: number } {
   const r = map.bombsites[s], base = map.siteCenters[s].y ?? 0, full = letterHalf(map, s);
+  // Mọi điểm dò nằm trong ô viền nới (full + 0,3) m: chỉ xét hộp chạm vùng này (bản đồ file có 10–19 nghìn hộp,
+  // duyệt hết mỗi điểm dò mất ~0,4 giây mỗi khu); kết quả như duyệt hết
+  const g = full + 1;
+  const near = map.boxes.filter((b) => b.maxX > r.minX - g && b.minX < r.maxX + g && b.maxZ > r.minZ - g && b.minZ < r.maxZ + g);
   const ground = (x: number, z: number) => {
     const y = supportBelow(map.boxes, x, base + SITE_PAINT.reach, z, 0.05, 4);
     if (!(y >= base - 0.2)) return NaN;
     // vật cao đứng trên đó (chòi, nhà) thì không sơn chữ được; đồ thấp (thùng, thần công, chậu cây) đè lên sơn như thật
-    return tallAt(map, x, y, z) ? NaN : y;
+    return tallAt(near, x, y, z) ? NaN : y;
   };
   /** Nền dưới cả ô chữ tâm (x, z), nửa cạnh h: độ cao giữa ô, hoặc NaN nếu có chỗ hụt / lệch bậc / bị đè. */
   const fits = (x: number, z: number, h: number) => {

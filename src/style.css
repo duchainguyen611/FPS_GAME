@@ -485,6 +485,23 @@ h3.group { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; co
 .on-team li .on-kick, .on-team li .on-add { float: right; margin: -2px 0 0; padding: 1px 8px; font-size: 12px; font-style: normal; width: auto; min-width: 0; }
 .on-team li .on-kick { color: #ff8a80; border-color: rgba(255,138,128,0.35); }
 .on-team li small { color: #ffb35a; margin-left: 6px; }
+.on-team li.bot { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.on-team li.bot .on-diff, .on-team li.bot .on-diff-v { margin-left: auto; order: 1; }
+.on-team li.bot .on-kick { float: none; margin: 0; order: 2; flex: 0 0 auto; width: auto; }
+.on-team li.bot .on-diff { flex: 0 0 auto; width: auto; }
+.on-team li .on-diff { padding: 1px 4px; height: 22px; }
+/* Ô chọn độ khó bot (phòng online): đổi một bot là cả phòng đổi theo */
+.on-diff { padding: 2px 6px; font-size: 12px; color: #f5f5f5; background: #252932; border: 1px solid #5f6572; border-radius: 4px; cursor: pointer; }
+.on-team li .on-diff-v { float: right; margin-right: 6px; font-size: 12px; color: #9aa; font-style: normal; }
+/* Tử chiến / Vua súng online: một danh sách 5 chỗ */
+.on-ffa { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 12px; }
+.on-ffa h3 { margin: 0 0 8px; font-size: 15px; color: #ffd34d; }
+.on-ffa h3 span { color: #aaa; font-weight: normal; font-size: 13px; }
+.on-ffa ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.on-ffa li { padding: 4px 0; color: #ddd; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.on-ffa li.bot { color: #777; font-style: italic; }
+.on-ffa li small { color: #ffb35a; margin-left: 6px; }
+.on-ffa-diff select { width: auto; }
 .on-status { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: #ffb37a; }
 
 /* Menu mua: bảng đội bên trái (tiền, giáp, súng của từng người; nhờ mua / mua giúp) */
@@ -654,3 +671,19 @@ body.gg-picking #dmgreport { opacity: 0 !important; }
 .fun-modes { display: flex; gap: 4px; flex: 1; }
 .fun-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
 .fun-modes button:hover { background: #ff8a1f; color: #1a1006; border-color: #ff8a1f; }
+
+/* Hiện bảng mua súng / bảng chọn súng Vua súng: mờ dần + phóng nhẹ (dùng scale riêng để không đè transform căn giữa) */
+@keyframes panel-pop { from { opacity: 0; scale: 0.94; } to { opacity: 1; scale: 1; } }
+#buymenu:not(.hidden) { animation: panel-pop 0.16s ease-out; }
+#gg-hud .gg-picker:not(.hidden) { animation: panel-pop 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { #buymenu:not(.hidden), #gg-hud .gg-picker:not(.hidden) { animation: none; } }
+/* Bảng chọn súng Vua súng to rõ như shop súng; chỉ mở khi đang chờ hồi sinh nên được chiếm giữa màn (người dùng 2026-12-23) */
+#gg-hud .gg-picker { top: 50%; transform: translate(-50%, -50%); padding: 16px 20px 18px; max-width: 94vw; background: rgba(14,15,19,.94); border: 1px solid #4a4c55; border-top: 3px solid #ffd34d; border-radius: 6px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#gg-hud .gg-pk-title { margin-bottom: 12px; font-size: 20px; letter-spacing: .5px; }
+#gg-hud .gg-pk-title span { font-size: 16px; }
+#gg-hud .gg-pk-grid, #gg-hud .gg-pk-grid:has(> :nth-child(2):last-child), #gg-hud .gg-pk-grid:has(> :nth-child(4):last-child) { display: grid; grid-template-columns: repeat(var(--gg-cols, 4), 180px); gap: 10px; justify-content: center; }
+#gg-hud .gg-pk, #gg-hud .gg-picker.many .gg-pk { width: 180px; height: 116px; }
+#gg-hud .gg-pk:hover { border-color: #8a8c95; }
+#gg-hud .gg-pk-ic { top: 26px; bottom: 26px; left: 14px; right: 14px; }
+#gg-hud .gg-pk span { font-size: 15px; font-weight: 600; bottom: 5px; }
+#gg-hud .gg-pk kbd { top: 6px; left: 7px; width: 22px; font-size: 13px; padding: 1px 0; background: #444; color: #fff; }

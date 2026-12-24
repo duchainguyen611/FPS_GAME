@@ -110,6 +110,20 @@ export function fixZFighting(
   skip: (m: THREE.Mesh) => boolean = () => false,
   onLift?: (center: THREE.Vector3, mesh: THREE.Mesh) => void,
 ): number {
+  const it = fixZFightingSteps(root, skip, onLift);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/**
+ * Như {@link fixZFighting} nhưng chia bước (generator): mỗi `yield` là chỗ dừng được để nhường luồng, chạy hết
+ * thì trả số tam giác đã đẩy. Không được sửa hình dưới `root` giữa các bước.
+ * @example const it = fixZFightingSteps(glb); while (!it.next().done) await nextFrame();
+ */
+export function* fixZFightingSteps(
+  root: THREE.Object3D,
+  skip: (m: THREE.Mesh) => boolean = () => false,
+  onLift?: (center: THREE.Vector3, mesh: THREE.Mesh) => void,
+): Generator<void, number, void> {
   const meshes: THREE.Mesh[] = [];
   root.updateWorldMatrix(true, true);
   root.traverse((o) => {
@@ -125,9 +139,11 @@ export function fixZFighting(
   const planes = new Map<string, Tri[]>();
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   const dStep = ZFIGHT.planeTol * 2;
-  meshes.forEach((m, mi) => {
+  for (let mi = 0; mi < meshes.length; mi++) {
+    yield;
+    const m = meshes[mi];
     const g = m.geometry, pos = g.getAttribute('position'), col = g.getAttribute('color') as THREE.BufferAttribute | undefined;
-    if (!pos) return;
+    if (!pos) continue;
     const idx = g.index, count = (idx ? idx.count : pos.count) / 3;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const groupMat = (t: number) => {
@@ -136,6 +152,7 @@ export function fixZFighting(
       return mats[0];
     };
     for (let t = 0; t < count; t++) {
+      if ((t & 2047) === 2047) yield;
       const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
       va.fromBufferAttribute(pos, i0).applyMatrix4(m.matrixWorld);
       vb.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld);
@@ -158,7 +175,7 @@ export function fixZFighting(
       const list = planes.get(key);
       if (list) list.push(tri); else planes.set(key, [tri]);
     }
-  });
+  }
 
   // Trong mỗi mặt phẳng (và mặt phẳng kề bên theo d): tìm cặp chồng nhau khác nhóm màu
   const pairs: [Tri, Tri][] = [];
@@ -169,7 +186,9 @@ export function fixZFighting(
     const s = lifted.get(t.mesh) ?? new Map<number, Tri>();
     s.set(t.tri, t); lifted.set(t.mesh, s);
   };
+  let np = 0;
   for (const [key, list] of planes) {
+    if ((++np & 255) === 0) yield;
     const parts = key.split(','), dk = Number(parts[3]);
     const others = [list, planes.get(`${parts[0]},${parts[1]},${parts[2]},${dk + 1}`) ?? []];
     const all = others.flat();
@@ -215,7 +234,10 @@ export function fixZFighting(
     if (!s) { s = componentSizes(meshes[t.mesh]); sizes.set(t.mesh, s); }
     return s[t.tri];
   };
+  yield;
+  let np2 = 0;
   for (const [A, B] of pairs) {
+    if ((++np2 & 63) === 0) yield;
     const sa = sizeOf(A), sb = sizeOf(B);
     lift(sa < sb - 1e-4 || (Math.abs(sa - sb) <= 1e-4 && A.area <= B.area) ? A : B, ZFIGHT.lift);
   }
@@ -224,6 +246,7 @@ export function fixZFighting(
   let total = 0;
   const inv = new THREE.Matrix4(), inv3 = new THREE.Matrix3(), off = new THREE.Vector3();
   for (const [mi, tris] of lifted) {
+    yield;
     const m = meshes[mi];
     // Mặt trên / mặt dưới dùng chung đỉnh mà đẩy ngược chiều nhau thì triệt tiêu → tách đỉnh (chỉ số tam giác giữ nguyên)
     if (m.geometry.index && [...tris.values()].some((T) => T.liftBy !== ZFIGHT.lift)) m.geometry = m.geometry.toNonIndexed();

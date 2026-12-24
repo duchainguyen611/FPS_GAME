@@ -1,0 +1,258 @@
+{
+ "comps": 29194,
+ "shots": [
+  {
+   "mesh": "merged_sandstone [sandstone]",
+   "min": [
+    68.3,
+    4,
+    -40.67
+   ],
+   "max": [
+    69.7,
+    4.35,
+    -39.33
+   ],
+   "tris": 36,
+   "valid": 57,
+   "through": 57,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "merged_concrete_wall [concrete_wall]",
+   "min": [
+    -14.25,
+    4,
+    -62.25
+   ],
+   "max": [
+    -13.75,
+    4.3,
+    -61.75
+   ],
+   "tris": 28,
+   "valid": 99,
+   "through": 99,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "merged_concrete_wall [concrete_wall]",
+   "min": [
+    13.75,
+    4,
+    -62.25
+   ],
+   "max": [
+    14.25,
+    4.3,
+    -61.75
+   ],
+   "tris": 28,
+   "valid": 99,
+   "through": 99,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "merged_concrete_wall [concrete_wall]",
+   "min": [
+    -58.25,
+    4,
+    -12.25
+   ],
+   "max": [
+    -57.75,
+    4.3,
+    -11.75
+   ],
+   "tris": 28,
+   "valid": 108,
+   "through": 108,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.48,
+    4,
+    -9.18
+   ],
+   "max": [
+    -43.12,
+    4.34,
+    -8.82
+   ],
+   "tris": 56,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.52,
+    4.34,
+    -8.96
+   ],
+   "max": [
+    -43.31,
+    4.94,
+    -8.44
+   ],
+   "tris": 16,
+   "valid": 8,
+   "through": 8,
+   "frac": 1,
+   "straight": 2
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.07,
+    4,
+    -10.03
+   ],
+   "max": [
+    -42.63,
+    4.44,
+    -9.57
+   ],
+   "tris": 56,
+   "valid": 33,
+   "through": 11,
+   "frac": 0.33,
+   "straight": 0
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.58,
+    4.43,
+    -9.79
+   ],
+   "max": [
+    -42.9,
+    5.24,
+    -9.52
+   ],
+   "tris": 16,
+   "valid": 6,
+   "through": 6,
+   "frac": 1,
+   "straight": 1
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.39,
+    4.43,
+    -9.77
+   ],
+   "max": [
+    -42.89,
+    5.09,
+    -9.31
+   ],
+   "tris": 16,
+   "valid": 9,
+   "through": 9,
+   "frac": 1,
+   "straight": 1
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.54,
+    4,
+    -10.8
+   ],
+   "max": [
+    -43.16,
+    4.38,
+    -10.4
+   ],
+   "tris": 56,
+   "valid": 36,
+   "through": 36,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.34,
+    4.37,
+    -11.26
+   ],
+   "max": [
+    -43.09,
+    4.97,
+    -10.65
+   ],
+   "tris": 16,
+   "valid": 8,
+   "through": 8,
+   "frac": 1,
+   "straight": 1
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.64,
+    4.37,
+    -10.56
+   ],
+   "max": [
+    -43.37,
+    5.14,
+    -10.08
+   ],
+   "tris": 16,
+   "valid": 6,
+   "through": 6,
+   "frac": 1,
+   "straight": 1
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -42.96,
+    4,
+    -11.16
+   ],
+   "max": [
+    -42.64,
+    4.3,
+    -10.84
+   ],
+   "tris": 56,
+   "valid": 48,
+   "through": 23,
+   "frac": 0.48,
+   "straight": 9
+  },
+  {
+   "mesh": "dn_stairs []",
+   "min": [
+    -43.2,
+    4.3,
+    -10.97
+   ],
+   "max": [
+    -42.83,
+    4.73,
+    -10.59
+   ],
+   "tris": 16,
+   "valid": 7,
+   "through": 7,
+   "frac": 1,
+   "straight": 1
+  }
+ ],
+ "walks": []
+}

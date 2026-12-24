@@ -14,7 +14,8 @@ def build_body():
             a, b = sorted((sx * 0.0245, sx * 0.0262))
             prism(round_corners([(-0.170, 0.010), (0.080, 0.010), (0.080, 0.050), (-0.170, 0.050)], 0.010), 'x', a, b, 'poly', 0.0006)
     # Cò, nút chọn chế độ, nòng có đầu bù giật
-    prism(round_corners([(0.000, -0.018), (0.008, -0.022), (0.010, -0.034), (0.004, -0.036), (0.002, -0.026)], 0.002, 2), 'x', -0.003, 0.003, 'metal', 0.0004)
+    # Cò: mặt trước LÕM (ngón trỏ nằm trong lòng cong), mũi cò hướng về nòng — bản cũ bị ngược, đã lật quanh z=0.00508 (fix_trigger.mjs)
+    prism(round_corners([(0.0102, -0.018), (0.0022, -0.022), (0.0002, -0.034), (0.0062, -0.036), (0.0082, -0.026)], 0.002, 2), 'x', -0.003, 0.003, 'metal', 0.0004)
     cyl('z', (0, 0.035), 0.0085, 0.175, 0.215, 'metal')
     tube('z', (0, 0.035), 0.0040, 0.0100, 0.212, 0.230, 'metal', n=16 if HI else 8)
     # Kính ngắm phản xạ: đế, thân, kính hai đầu

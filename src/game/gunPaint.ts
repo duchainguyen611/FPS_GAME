@@ -16,7 +16,7 @@ export const GUN_PAINT: Record<string, GunPaint> = {
   m4a4: { metal: '#68798d', poly: '#46413a', mag: '#403932' },      // Gấu Ngựa: thép xanh xám, báng nâu đậm
   m4a1s: { poly: '#d9b77a', metal: '#7a5a38', mag: '#5d4a34' },     // Mèo Rừng: cát, kim loại nâu
   galil: { poly: '#9aa3ad', metal: '#7d858f', mag: '#5d6670' },     // Sói Xám: xám, bụng trắng (hoa văn)
-  famas: { poly: '#e2552f', mag: '#fff0e0' },                       // Cáo Lửa: cam đỏ
+  famas: { poly: '#e2552f', mag: '#b8a690' },                      // Cáo Lửa: cam đỏ
   sg553: { poly: '#a8754a', metal: '#5a3c22', mag: '#e8d6b0' },     // Chim Cắt: nâu, băng kem
   aug: { poly: '#4f9bd9', metal: '#24364a', mag: '#eaf3fb' },       // Ó Biển: xanh biển, băng trắng
   ssg08: { poly: '#2f4f8a', metal: '#c8d0da' },                     // Én Bạc: báng xanh đậm, thân bạc
@@ -137,7 +137,7 @@ export const GUN_PATTERN: Record<string, GunPattern[]> = {
   m4a1s: [{ on: 'poly', color: '#5a3c22', mask: spots(0.035, 0.3) }, { on: 'metal', color: '#d9b77a', mask: spots(0.04, 0.22, 0.5) }], // đốm báo
   galil: [{ on: 'poly', color: '#e6ebf0', mask: below(0.025) },                                          // bụng trắng: ốp tay
     { on: 'metal', color: '#e6ebf0', mask: and(zAbove(-0.06), zBelow(0.25), below(0.03)) }],             // và thân
-  famas: [{ on: 'poly', color: '#fff0e0', mask: zBelow(-0.2) }],                                          // chóp đuôi cáo trắng
+  famas: [{ on: 'poly', color: '#c4b29c', mask: zBelow(-0.2) }],                                          // chóp đuôi cáo trắng
   sg553: [{ on: 'poly', color: '#e8d6b0', mask: below(-0.04) }],                                          // bụng kem
   aug: [{ on: 'poly', color: '#eaf3fb', mask: below(-0.03) }],                                           // bụng trắng
   ssg08: [{ on: 'poly', color: '#d6dde6', mask: lineY(-0.02, 0.006) }],                                   // vệt bạc dọc báng

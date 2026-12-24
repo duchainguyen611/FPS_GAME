@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+const server = await createServer({ root: process.cwd(), server: { port: 0, hmr: false, watch: null }, logLevel: 'error' });
+await server.listen();
+const browser = await chromium.launch({ channel: 'msedge', args: ['--use-angle=d3d11', '--mute-audio'] });
+const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ side: 'attack', map: 'hue', quality: 'low', volume: 0, voice: 'off', music: 'off', ambient: 'off' })));
+await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load', timeout: 180000 });
+await page.waitForFunction(() => !!window.__game && window.__game.map.id === 'hue', null, { timeout: 180000 });
+await page.evaluate(() => { const g = window.__game; g.startPractice('hue', 0, 'attack'); for (const id of ['menu', 'practice-setup']) document.getElementById(id)?.classList.add('hidden'); });
+await page.waitForTimeout(3000);
+console.log(await page.evaluate(async () => {
+  const g = window.__game, me = g.player, mod = await import('/src/game/character.ts');
+  const w = mod.newWeapon('ak47'); me.slots[w.def.slot] = w; me.switchTo(w.def.slot, g.time);
+  await new Promise(r => setTimeout(r, 1500));
+  me.weapon.mag = 1; me.reloadEnd = 0;
+  const ok = me.startReload(g.time);
+  const r0 = [me.weapon.def.id, me.weapon.mag, me.weapon.reserve, ok, me.reloadEnd, g.time, g.running];
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify([r0, me.weapon.mag, me.reloadEnd, g.time]);
+}));
+await browser.close(); await server.close();

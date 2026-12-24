@@ -20,7 +20,7 @@ try {
   await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'medium', difficulty: 'normal', voice: 'off', music: 'off', ambient: 'off', volume: 0 })));
   await page.goto(url, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
-  await page.click('#deathmatch');
+  await page.click('#tab-fun'); await page.click('#deathmatch');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${dir}/chon_do_kho.png` });
   if (process.argv.includes('--play')) {

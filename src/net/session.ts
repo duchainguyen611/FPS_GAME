@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Character, Purchase, Team, WeaponState } from '../game/character';
 import { newWeapon } from '../game/character';
-import type { Game, NetEvent, RosterEntry } from '../game/game';
+import type { Game, NetEvent, OnlineMode, RosterEntry } from '../game/game';
+import type { Difficulty } from '../ai/types';
 import { v3 } from '../game/game';
 import { shotDefinition, WEAPONS, type GrenadeId, type Slot, type WeaponId } from '../game/weapons';
 import { NetInput, packInput, type InputPacket } from './netInput';
@@ -26,6 +27,12 @@ export interface LobbyPlayer { key: string; name: string; team: Team; host?: boo
 /** Số bot mỗi đội trong phòng chờ. */
 export type BotCounts = Record<Team, number>;
 const TEAM_SIZE = 5;
+/** Tử chiến / Vua súng online: tối đa 5 người thật, bot lấp đủ 15 (người dùng 2026-12-22). */
+export const FFA_HUMANS = 5;
+export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
+const isMode = (m: unknown): m is OnlineMode => m === 'bomb' || m === 'dm' || m === 'gg';
+/** Số người thật tối đa của phòng theo chế độ. */
+export const maxHumans = (mode: OnlineMode) => (mode === 'bomb' ? TEAM_SIZE * 2 : FFA_HUMANS);
 
 const r = (x: number, k: number) => Math.round(x * k) / k;
 
@@ -60,6 +67,9 @@ function encodeSlow(c: Character) {
     dr: [...c.damageThisRound],
     gb: c.gearBuys.map(buyRec),
     rq: c.buyReq ? c.buyReq.id : 0,
+    // Vua súng: cấp, số mạng ở cấp, chuỗi hạ; hệ số tốc độ / trọng lực để máy khách tự dự đoán đúng
+    gg: [c.gg.level, c.gg.kills, c.ggStreak, r(c.ggStreakUntil, 1000)],
+    mu: [r(c.speedMul, 1000), r(c.gravityMul, 1000)],
   };
 }
 type Slow = ReturnType<typeof encodeSlow>;
@@ -96,6 +106,8 @@ function applySlow(g: Game, c: Character, o: Slow) {
   c.dmgTaken = new Map(o.dt.map(([id, dmg, hits]) => [id, { dmg, hits }]));
   c.damageThisRound = new Map(o.dr as [number, number][]);
   c.gearBuys = o.gb.map(purchase).filter((b): b is Purchase => !!b);
+  if (Array.isArray(o.gg)) [c.gg.level, c.gg.kills, c.ggStreak, c.ggStreakUntil] = o.gg;
+  if (Array.isArray(o.mu)) [c.speedMul, c.gravityMul] = o.mu;
 }
 
 function encodeMatch(g: Game) {
@@ -127,6 +139,9 @@ const vec = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 export class HostSession {
   readonly lobby = new Map<string, LobbyPlayer>();
   inMatch = false;
+  /** Chế độ trận và độ khó bot chủ phòng chọn ở phòng chờ. */
+  mode: OnlineMode = 'bomb';
+  difficulty: Difficulty = 'hard';
   /** Số chỗ bot chủ phòng đã kích khỏi mỗi đội (chỗ trống còn lại vẫn để bot vào thay). */
   private kicked: BotCounts = { blue: 0, orange: 0 };
   onLobby: () => void = () => {};
@@ -163,6 +178,21 @@ export class HostSession {
   /** Chủ phòng đổi bản đồ (người trong phòng thấy ngay và tải sẵn). */
   setMap(map: MapId) { if (this.map !== map) { this.map = map; this.sendLobby(); } }
 
+  /** Chủ phòng đổi chế độ. Tử chiến / Vua súng chỉ 5 người thật: phòng đang đông hơn thì không đổi được (trả false). */
+  setMode(mode: OnlineMode): boolean {
+    if (this.inMatch || !isMode(mode)) return false;
+    if (this.players().length > maxHumans(mode)) return false;
+    if (this.mode !== mode) { this.mode = mode; this.sendLobby(); }
+    return true;
+  }
+
+  /** Độ khó bot (mọi bot trong phòng cùng một mức: đổi một bot là cả phòng đổi theo). */
+  setDifficulty(d: Difficulty) {
+    if (this.inMatch || !DIFFICULTIES.includes(d) || this.difficulty === d) return;
+    this.difficulty = d;
+    this.sendLobby();
+  }
+
   /** Số bot sẽ vào mỗi đội khi bắt đầu trận. */
   bots(): BotCounts {
     const all = this.players();
@@ -189,7 +219,7 @@ export class HostSession {
   }
 
   private sendLobby() {
-    this.room.broadcast({ k: 'lobby', players: this.players().map(({ name, team, host }) => ({ name, team, host })), bots: this.bots(), map: this.map });
+    this.room.broadcast({ k: 'lobby', players: this.players().map(({ name, team, host }) => ({ name, team, host })), bots: this.bots(), map: this.map, mode: this.mode, diff: this.difficulty });
     this.onLobby();
   }
 
@@ -200,7 +230,8 @@ export class HostSession {
         if (msg.v !== NET_VERSION) { this.room.send(key, { k: 'err', msg: 'Phiên bản game khác chủ phòng — hãy tải lại trang (Ctrl+F5) rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
         if (this.inMatch) { this.room.send(key, { k: 'err', msg: 'Phòng đang trong trận — chờ hết trận rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
         const all = this.players();
-        if (all.length >= 10) { this.room.send(key, { k: 'err', msg: 'Phòng đã đủ 10 người.' }); setTimeout(() => this.room.kick(key), 500); return; }
+        const cap = maxHumans(this.mode);
+        if (all.length >= cap) { this.room.send(key, { k: 'err', msg: `Phòng đã đủ ${cap} người.` }); setTimeout(() => this.room.kick(key), 500); return; }
         const blue = all.filter((p) => p.team === 'blue').length;
         const name = String(msg.name ?? '').trim().slice(0, 16) || `Người ${all.length + 1}`;
         this.lobby.set(key, { key, name, team: blue <= all.length - blue ? 'blue' : 'orange' });
@@ -210,7 +241,7 @@ export class HostSession {
       case 'team': {
         const p = this.lobby.get(key);
         if (p && !this.inMatch && (msg.team === 'blue' || msg.team === 'orange')) {
-          if (this.players().filter((x) => x.team === msg.team).length >= 5) return;
+          if (this.mode === 'bomb' && this.players().filter((x) => x.team === msg.team).length >= 5) return;
           p.team = msg.team;
           this.sendLobby();
         }
@@ -253,7 +284,7 @@ export class HostSession {
     };
     g.ground.onRemove = (it) => this.events.push({ t: 'rm', i: it.id });
     const online = [...this.lobby.values()].map(({ key, name, team }) => ({ key, name, team }));
-    const roster = g.startMatch(online, this.me, this.bots());
+    const roster = g.startHosted(online, this.me, this.bots(), this.mode, this.map, this.difficulty);
     for (const h of g.humans) {
       if (h.local) continue;
       const key = roster.find((x) => x.id === h.c.id)?.key;
@@ -263,7 +294,7 @@ export class HostSession {
       this.inputs.set(key, h.input as NetInput);
     }
     const list: RosterEntry[] = roster.map(({ id, name, team, human }) => ({ id, name, team, human }));
-    for (const [id, key] of this.keyOf) this.room.send(key, { k: 'start', roster: list, me: id, blue: g.match.sideOf.blue, map: g.map.id });
+    for (const [id, key] of this.keyOf) this.room.send(key, { k: 'start', roster: list, me: id, blue: g.match.sideOf.blue, map: g.map.id, mode: this.mode });
     this.inMatch = true;
     this.tick(true);
   }
@@ -283,7 +314,7 @@ export class HostSession {
     for (const t of ['blue', 'orange'] as Team[]) sp[t] = [...g.spotted[t]].filter(([, at]) => g.time - at < 2).map(([id]) => id);
     const ak: Record<number, number> = {};
     for (const [key, inp] of this.inputs) { const c = this.charOf.get(key); if (c) ak[c.id] = inp.ack; }
-    this.room.broadcast({ k: 't', tm: r(g.time, 1000), f: g.chars.map(encodeFast), s: slow, m: encodeMatch(g), b: encodeBomb(g), sp, ak, e: this.events });
+    this.room.broadcast({ k: 't', tm: r(g.time, 1000), f: g.chars.map(encodeFast), s: slow, m: encodeMatch(g), b: encodeBomb(g), sp, ak, gg: g.netGg(), e: this.events });
     this.events = [];
     if (!g.running) this.inMatch = false; // hết trận: về phòng chờ, chơi lại được
   }
@@ -304,7 +335,7 @@ export class HostSession {
 interface Sample { tm: number; f: Fast }
 
 export class ClientSession {
-  onLobby: (players: { name: string; team: Team; host?: boolean }[], bots?: BotCounts, map?: MapId) => void = () => {};
+  onLobby: (players: { name: string; team: Team; host?: boolean }[], bots?: BotCounts, map?: MapId, mode?: OnlineMode, diff?: Difficulty) => void = () => {};
   onStart: () => void = () => {};
   /** Báo đang tải bản đồ lúc vào trận ('' = xong). */
   onLoading: (text: string) => void = () => {};
@@ -355,7 +386,7 @@ export class ClientSession {
     if (this.held) { this.held.push(msg); return; }
     const g = this.game;
     switch (msg.k) {
-      case 'lobby': this.onLobby(msg.players, msg.bots, msg.map); break;
+      case 'lobby': this.onLobby(msg.players, msg.bots, msg.map, isMode(msg.mode) ? msg.mode : 'bomb', DIFFICULTIES.includes(msg.diff) ? msg.diff : 'hard'); break;
       case 'err': this.onError(msg.msg); break;
       case 'bye': this.lost(); break;
       case 'start': {
@@ -385,7 +416,7 @@ export class ClientSession {
 
   private startMatch(msg: any, map: MapId) {
     const g = this.game;
-    g.startClient(msg.roster, msg.me, msg.blue, map);
+    g.startClient(msg.roster, msg.me, msg.blue, map, isMode(msg.mode) ? msg.mode : 'bomb');
     this.myId = msg.me;
     this.seq = 0;
     this.pending = [];
@@ -454,7 +485,10 @@ export class ClientSession {
     // Đồng hồ: theo giờ máy chủ phòng (chỉnh dần, lệch nhiều thì nhảy luôn)
     if (!this.synced || Math.abs(msg.tm - g.time) > 0.3) g.time = msg.tm;
     else g.time += (msg.tm - g.time) * 0.05;
+    const me = g.player, prevLevel = me.gg.level, wasAlive = me.alive;
     for (const [id, o] of Object.entries(msg.s as Record<string, Slow>)) { const c = byId(+id); if (c) applySlow(g, c, o); }
+    g.applyNetGg(msg.gg);
+    if (this.synced) g.clientGgWatch(prevLevel, wasAlive);
     applyMatch(g, msg.m);
     const b = msg.b;
     g.bomb.state = b.st; g.bomb.carrier = byId(b.c); g.bomb.site = b.s; g.bomb.defuser = byId(b.d);

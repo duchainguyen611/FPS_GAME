@@ -1,0 +1,101 @@
+TIẾN ĐỘ TAY / SÚNG GÓC NHÌN THỨ NHẤT — bàn giao sáng 2026-12-24
+Sáng mai: nói với Claude "đọc file TIEN-DO-2026-12-23-DEM.txt và làm tiếp".
+Chưa commit gì. Mọi thay đổi nằm trong working tree nhánh agent/map-agent/ha-noi-den-sao-ngo-46.
+Lúc dừng: tất cả agent và máy chủ dev đã tắt. `npx tsc --noEmit` sạch.
+
+================================================================
+YÊU CẦU CỦA NGƯỜI DÙNG (bắt buộc)
+================================================================
+- Claude là người kiểm tra cuối, 4 tiêu chí theo thứ tự:
+  1. Không lag, không tụt FPS, tay và súng không đè nhau.
+  2. Đúng logic, đúng thực tế, giống video CS2 trong repo (YTSave...mp4); tay mềm mại, tự nhiên.
+  3. Qua 1+2 mới cho bot test mọi súng × 4 map × mọi chế độ.
+  4. Claude tự xem góc nhìn thứ nhất từng vũ khí: bắn, nạp, khoe, rút — so với video.
+- Chỉ học ĐỘNG TÁC từ video, giữ tư thế cầm nghỉ hiện tại.
+- Chất lượng trên hết: đẹp, mượt, không máy móc, "nhìn là muốn chơi lâu". Không vá được thì làm mới.
+  Khẩu nào tay trái cứng đơ/xấu thì làm lại hết (kể cả lúc cầm nghỉ). Thứ thêm vào mà xấu hơn thì bỏ.
+- AWP: người dùng đổi ý 2026-12-24 → SỬA CẢ AWP.
+- Khi xong: trang so sánh trước/sau production/qa/fp-compare/index.html (ảnh bản cũ từ worktree
+  C:\Users\Admin\AppData\Local\Temp\claude\s\451689085826\scratchpad\base, ảnh bản mới, khung video),
+  bảng kết quả production/qa/final-check-<ngày>.md.
+
+================================================================
+VIỆC CHÍNH ĐANG DỞ: TAY TRÁI THEO BỘ TƯ THẾ TỪ VIDEO (cách mới, người dùng duyệt)
+================================================================
+Lý do: phần lớn lỗi (đè súng, che màn hình, lơ lửng) do tay trái IK tự nối đích → đi thẳng xuyên súng.
+Cách mới: mỗi khẩu × động tác có chuỗi khoá tư thế tay trái đặt theo khung video, tay đi theo đường cong.
+
+Đã có:
+- src/game/fpLeftPose.ts — hợp đồng dữ liệu: LeftKey {at, anchor, pos, palm, fingers, w, ref},
+  LeftClip {keys, curve, loop, dur}, LeftAction 'draw'|'reload'|'inspect'|'idle'|'fire',
+  registerLeftPoses(), leftClipFor(). (idle/fire/loop/dur do agent hạ tầng thêm.)
+- Dữ liệu 5 nhóm (CHƯA chạy trong game, chưa file nào import, toạ độ là ước, chưa chụp thử):
+  src/game/fpLeftPoses/pistol.ts   — Glock, Deagle, R8 theo khung thật; USP/P2000/P250/Tec9/FiveSeven/CZ75
+                                     đang mượn clip Glock (phải làm lại theo khung từng khẩu); Deagle khoe phải
+                                     làm lại (tay trái gần như ngoài khung); Dual không dùng cách mới.
+  src/game/fpLeftPoses/smg.ts      — 7 khẩu; MAC-10, UMP-45 theo khung; mốc nạp các khẩu khác ước (t0+11),
+                                     cần trích thêm khung phủ hết lượt nạp.
+  src/game/fpLeftPoses/shotgun.ts  — 4 khẩu; chỉ Nova theo khung (đoạn Nova không có cảnh nạp); 3 khẩu kia
+                                     mượn khuôn Nova; neo 'magwell' = cửa nạp; nạp từng viên = clip 2 nhịp.
+  src/game/fpLeftPoses/rifle.ts    — 7 khẩu; AK, M4A1-S, SG553 theo khung; Galil/FAMAS/M4A4/AUG ước.
+  src/game/fpLeftPoses/sniperMg.ts — (kiểm tra nội dung; agent bị dừng trước khi báo cáo; AWP mới được thêm vào việc).
+- Spec + tờ khung video: .scratch/lefthand-{pistol,smg,shotgun,rifle,sniper-mg}.md,
+  .scratch/lh-pistol/, .scratch/smg-frames/, .scratch/rifle-frames/; shotgun ở scratchpad
+  (C:\Users\Admin\AppData\Local\Temp\claude\s\451689085826\scratchpad\{nova,sawed,mag7,xm}.jpg — có thể mất).
+
+CHƯA CÓ (việc đầu tiên sáng mai):
+- src/game/fpLeftPoseRig.ts: lấy mẫu clip (Catmull-Rom + easing, slerp lòng bàn tay, ngón chuyển dần,
+  không cấp phát mỗi khung); giải neo theo node GLB (Magazine/Bolt/Eject/Muzzle/slide; 'mag' đi theo băng,
+  'grip' = chỗ cầm nghỉ); gắn vào fpHandRig.ts: có clip thì đích tay trái lấy từ clip (thay handleRack/
+  swapMag/đích file nạp), trộn vào/ra mềm; không có clip thì giữ hành vi cũ. 'idle' lặp thở nhẹ, quán tính
+  cổ tay; 'fire' sau bắn; 'reload' chạy lại mỗi viên cho shotgun.
+- Thu nhỏ cẳng tay trái góc nhìn thứ nhất 15–20% lúc chạy (không sửa GLB).
+- src/game/fpLeftPoses/index.ts import 5 file nhóm; import nó từ rig/viewmodel.
+- tests/unit/fpLeftPose/ (liên tục 60 Hz ≤3,5 cm/khung, đúng khoá).
+- production/qa/tools/fp-left-shots.mjs <súng,…> <draw|reload|inspect|idle|fire> → tờ 8 pha × 2 phe.
+Sau đó cho 5 agent nhóm chụp, đặt cạnh khung video, chỉnh tới khi đẹp + 0 điểm đè 2 phe.
+Đo: SIDE=attack|defend TAG=x node production/qa/tools/fp-clip-check.mjs <súng,…> draw,reload,inspect
+(công cụ đã sửa: nhận cả dấu phẩy lẫn dấu cách; trước đây dấu cách chỉ đo khẩu đầu).
+
+================================================================
+ĐÃ XONG TRONG ĐÊM (theo báo cáo agent; Claude chưa tự kiểm hết)
+================================================================
+- Lag tay: nguyên nhân chính là cập nhật ma trận cho ~40 khẩu ẩn mỗi khung. Đã sửa (skipHiddenMatrices
+  trong viewmodel.ts): render khi rút/nạp 4,27 → 2,43 ms, khựng lớn nhất 192 → 58 ms; render đứng yên
+  ngang bản cũ. Nạp sẵn shader bật lửa/đạn shotgun. Còn khung 37–163 ms nghi do máy bận → ĐO LẠI KHI RẢNH.
+  Báo cáo: production/qa/perf-hands-2026-12-24.md.
+- Lựu đạn: rút chốt, ném dài hơn, bật lửa lựu cháy thấy rõ (đã xem ảnh, đạt). Tay lựu _v3.
+- FAMAS hết trắng cháy.
+- Tay khoá AK dựng bằng code: người dùng chê xấu → ĐÃ TẮT (viewmodel.ts bolt: null). fpBolt.ts + test còn,
+  hỏi người dùng có xoá không.
+- Rút súng (kiểu cũ): đa số 0 điểm đè 2 phe: Glock, USP-S (tiltFrom 0.18), P2000, P250, Five-SeveN, Tec9,
+  Dual (2 súng xoay ngược), Deagle, R8, MP9, MP7, Bizon, Nova, XM1014, Sawed-off, MAG-7, UMP-45 (tay 'left-side'),
+  FAMAS, G3SG1, M4A4/M4A1-S (tay úp nóc), MAC-10 ('top-knob'), SG553, Negev, M249, SSG08.
+  CZ75 cắm hộp đạn khi rút: bỏ (xấu), giữ kiểu cũ.
+- Nạp (kiểu cũ):
+  AK: hết đè 33 điểm (cổ tay xoay muộn khi buông tay khoá) + thấy băng trong tay (AK_SWAP_LIFT).
+  M4A4: tay hạ vỗ nút ngang như video, 0 điểm. M4A1-S/SG553: thử mới xấu → yêu cầu trả về bản cũ
+  (chưa nhận xác nhận — kiểm lại).
+  Glock/USP/P2000/P250/Five-SeveN/MP7/MP5-SD: 0 điểm. Glock cầm gần ngang như video.
+  Nova/XM1014/Sawed-off: có viên đạn đỏ trong tay. MAG-7, G3SG1 (làm lại theo video) thấy tay cầm băng.
+  M249/Negev: ngón cái phải giảm 13–14 → 1–6 điểm (rw=0 khi đổi băng, pushOut tắt dần).
+- Khoe súng: 7 súng trường 0 điểm.
+- Test map/bot đỏ trước đây chỉ do hết giờ khi máy bận.
+
+CÒN LỖI (kiểu cũ, sẽ do cách mới thay):
+- Nạp: MAC-10 2–3 điểm (ngón cái phải chạm băng), UMP-45 phòng thủ 7, Dual 3–6, CZ75 1–4, MP7 lẻ 21 cuối lượt,
+  UMP-45 16 cuối lượt, Negev tay trái 22 điểm đầu lượt, M249/Negev ngón cái 1–6, G3SG1 lẻ 1.
+- MAC-10 rút: số đo 0 hoặc 1 tuỳ lượt.
+
+================================================================
+KIỂM CUỐI (sau khi xong tay trái)
+================================================================
+1. npx tsc --noEmit; npx vitest run; npx vite build --outDir <thư mục tạm>.
+2. FPS khi máy RẢNH: production/qa/tools/idle-perf.mjs xen kẽ bản cũ/mới 3 lượt; draw-reload-perf.mjs.
+3. fp-clip-check 34 súng × 2 phe × idle/draw/reload/inspect/fire.
+4. Ảnh game cạnh khung video từng súng (.scratch/frames.mjs, mốc .scratch/VIDEO-MOC.md), tự xem.
+5. Bot: production/qa/tools/bot-gun-rotation.mjs, bot-modes-test.mjs, 4 map, các chế độ.
+6. Trang so sánh + bảng kết quả.
+
+Báo cáo liên quan: production/qa/reload-review-2026-12-23.md, watch-2026-12-23.md, perf-hands-2026-12-24.md,
+fp-hand-audit-2026-12-23.md, bot-test-*.md, draw-review-*.md. Ảnh: production/qa/evidence/cs2-*-impl/, fp-clip-check/.

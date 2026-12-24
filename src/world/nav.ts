@@ -31,44 +31,60 @@ export interface NavPoint { x: number; z: number; y: number }
  */
 export class NavGrid {
   readonly res = 1;
-  readonly n: number;
+  readonly n!: number;
   /** Ô không có nút đi được nào. */
-  readonly blocked: Uint8Array;
+  readonly blocked!: Uint8Array;
   /** Ô dưới nước (lội): làm mượt đường không được cắt tắt qua nước khi đường tìm được đi vòng trên cạn. */
-  private wet: Uint8Array;
+  private wet!: Uint8Array;
   /** Bản đồ phẳng (mọi nút ở mặt đất): làm mượt đường kiểu 2D cũ, nhanh hơn. */
-  readonly flat: boolean;
+  readonly flat!: boolean;
   /** Nút trong ô c: cellStart[c] .. cellStart[c+1]-1; nodeY: độ cao mặt đứng. */
-  private cellStart: Int32Array;
-  private nodeY: Float32Array;
-  private nodeCell: Int32Array;
-  private edgeStart: Int32Array;
-  private edgeTo: Int32Array;
-  private edgeCost: Float32Array;
-  private near: AABB[][];
-  private g: Float32Array;
-  private f: Float32Array;
-  private parent: Int32Array;
-  private state: Uint8Array; // 0 chưa xét, 1 mở, 2 đóng (chỉ đúng khi seen[u] = lượt tìm hiện tại)
-  private seen: Uint32Array; // lượt tìm đã chạm nút: khỏi xóa cả mảng state mỗi lần tìm
+  private cellStart!: Int32Array;
+  private nodeY!: Float32Array;
+  private nodeCell!: Int32Array;
+  private edgeStart!: Int32Array;
+  private edgeTo!: Int32Array;
+  private edgeCost!: Float32Array;
+  private near!: AABB[][];
+  private g!: Float32Array;
+  private f!: Float32Array;
+  private parent!: Int32Array;
+  private state!: Uint8Array; // 0 chưa xét, 1 mở, 2 đóng (chỉ đúng khi seen[u] = lượt tìm hiện tại)
+  private seen!: Uint32Array; // lượt tìm đã chạm nút: khỏi xóa cả mảng state mỗi lần tìm
   private searchId = 0;
   /** Nhớ kết quả các câu hỏi đường đi lặp lại y hệt (lưới không đổi nên kết quả không đổi). */
   private memo = new Map<string, NavPoint[] | null>();
   /** Thời gian (ms) findPath đã tốn từ lần đặt về 0 gần nhất (game đặt về 0 đầu mỗi nhịp; AI chia việc theo số này). */
   spentMs = 0;
-  private heap: Int32Array;
+  private heap!: Int32Array;
   private heapSize = 0;
-  private pad: number;
-  private onTop: Map<AABB, AABB[]>;
+  private pad!: number;
+  private onTop!: Map<AABB, AABB[]>;
   /** Như onTop nhưng chia theo ô, cho các mặt có nhiều vật đặt lên (covered chỉ xét vật của ô đang hỏi). */
-  private onTopCells: Map<AABB, Map<number, AABB[]>>;
+  private onTopCells!: Map<AABB, Map<number, AABB[]>>;
 
   /** Góc −X −Z của lưới (chụp lúc dựng: nhiều bản đồ có thể dựng trước khi dùng). */
   readonly origin = ORIGIN;
 
-  constructor(boxes: AABB[], agentRadius = 0.45) {
+  /**
+   * Dựng lưới ngay (chặn luồng tới khi xong). `deferred = true`: chưa dựng gì — dùng {@link NavGrid.steps} để dựng
+   * từng phần (prepareMapAsync trong mapAuto.ts chia nhỏ ra nhiều khung, kết quả y hệt dựng một lần).
+   * @example const nav = new NavGrid(map.boxes);
+   */
+  constructor(boxes: AABB[], agentRadius = 0.45, deferred = false) {
+    if (!deferred) for (const _ of this.steps(boxes, agentRadius)) { /* chạy hết */ }
+  }
+
+  /**
+   * Các bước dựng lưới (generator, mỗi `yield` là một chỗ có thể dừng nhường luồng). Chỉ dùng với `deferred = true`,
+   * gọi đúng một lần. Kích thước bản đồ (MAP_SIZE) đọc ở bước đầu; vùng nước (setPits) phải là của bản đồ này
+   * mỗi lần chạy tiếp.
+   * @example const nav = new NavGrid(boxes, 0.45, true); for (const _ of nav.steps(boxes)) {}
+   */
+  *steps(boxes: AABB[], agentRadius = 0.45): Generator<void, void, void> {
+    const self = this as { -readonly [K in 'n' | 'blocked' | 'flat']: NavGrid[K] };
     const ORIGIN = this.origin;
-    const n = this.n = Math.round(MAP_SIZE / this.res);
+    const n = self.n = Math.round(MAP_SIZE / this.res);
     const N = n * n;
     this.pad = agentRadius + 0.05;
     // Hộp gần từng ô (đã nới theo bán kính) để mọi phép dò chỉ xét vài hộp
@@ -116,7 +132,9 @@ export class NavGrid {
 
     // 1. Nút: các mặt đứng được trong từng ô
     const ys: number[][] = Array.from({ length: N }, () => []);
+    yield;
     for (let c = 0; c < N; c++) {
+      if ((c & 63) === 63) yield;
       const { x, z } = this.centerOf(c);
       const cands = [0];
       for (const b of this.near[c]) {
@@ -140,7 +158,9 @@ export class NavGrid {
     let count = 0;
     for (let c = 0; c < N; c++) { ids.push(ys[c].map(() => count++)); }
     const adj: { to: number; cost: number }[][] = Array.from({ length: count }, () => []);
+    yield;
     for (let c = 0; c < N; c++) {
+      if ((c & 63) === 63) yield;
       if (!ys[c].length) continue;
       const ci = c % n, cj = Math.floor(c / n);
       const a = this.centerOf(c);
@@ -167,6 +187,7 @@ export class NavGrid {
       }
     }
 
+    yield;
     // 3. Bỏ nút không đi tới được từ mặt đất
     const reachable = new Uint8Array(count);
     const queue: number[] = [];
@@ -193,6 +214,7 @@ export class NavGrid {
       if (!back) keep[u] = 0;
     }
 
+    yield;
     // 4. Đóng gói
     const newId = new Int32Array(count).fill(-1);
     this.cellStart = new Int32Array(N + 1);
@@ -242,11 +264,11 @@ export class NavGrid {
     this.edgeStart[M] = to.length;
     this.edgeTo = Int32Array.from(to);
     this.edgeCost = Float32Array.from(cost);
-    this.blocked = new Uint8Array(N);
-    for (let c = 0; c < N; c++) this.blocked[c] = this.cellStart[c] === this.cellStart[c + 1] ? 1 : 0;
+    const blocked = self.blocked = new Uint8Array(N);
+    for (let c = 0; c < N; c++) blocked[c] = this.cellStart[c] === this.cellStart[c + 1] ? 1 : 0;
     let flat = true;
     for (let u = 0; u < M; u++) if (this.nodeY[u] > STEP_HEIGHT + 0.01) { flat = false; break; }
-    this.flat = flat;
+    self.flat = flat;
     this.g = new Float32Array(M);
     this.f = new Float32Array(M);
     this.parent = new Int32Array(M);

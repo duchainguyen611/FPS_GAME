@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildSiteLetters, buildSitePaint } from './sitePaint';
-import { fixZFighting } from './zFight';
+import { fixZFighting, fixZFightingSteps } from './zFight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mapModel } from '../game/assets';
 import { CELL, GRID, MAP_SIZE, ORIGIN, cx, cz, type MapData, type MapId } from './mapData';
@@ -274,11 +274,7 @@ function lam(color: number, roughness?: number, metalness?: number) {
 function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   const group = new THREE.Group();
   scene.add(group);
-  for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
-  glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
-  removeGlbBoxes(glb, GLB_REMOVE[map.id] ?? []);
-  tuneGlbMetal(glb);
-  applySignRenames(map.id, glb);   // tên đường / địa danh thật → tên hư cấu
+  prepGlb(map, glb);
   group.add(glb);
   fixGlbZFighting(glb);
   const ids = new Set(map.shapes.slice(0, map.glbShapes).map((_, i) => i));
@@ -896,7 +892,35 @@ function fixGlbZFighting(glb: THREE.Object3D) {
   if (glb.userData.zFixed) return;
   glb.userData.zFixed = true;
   glb.updateWorldMatrix(true, true);
-  fixZFighting(glb, (m) => m.name === 'decals' || m.name.startsWith('col_'));
+  fixZFighting(glb, GLB_ZSKIP);
+}
+const GLB_ZSKIP = (m: THREE.Mesh) => m.name === 'decals' || m.name.startsWith('col_');
+
+/** Sửa hình .glb (Hà Nội / Sài Gòn / Đà Nẵng) trước bước chống nhấp nháy: ẩn hộp va chạm, xóa vật thừa, kim loại, đổi tên biển. Một lần mỗi hình. */
+function prepGlb(map: MapData, glb: THREE.Object3D) {
+  if (glb.userData.prepped) return;
+  glb.userData.prepped = true;
+  for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
+  glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
+  removeGlbBoxes(glb, GLB_REMOVE[map.id] ?? []);
+  tuneGlbMetal(glb);
+  applySignRenames(map.id, glb);   // tên đường / địa danh thật → tên hư cấu
+}
+
+/**
+ * Chống nhấp nháy hình .glb của bản đồ (~0,3–1 giây CPU) làm trước, chia bước (mỗi `next()` một phần nhỏ) — dựng sẵn
+ * bản đồ ở sảnh không đứng hình. Chạy HẾT các bước rồi mới gọi buildMapMeshes (dựng hình sẽ bỏ qua bước này).
+ * Kết quả y hệt làm trong lúc dựng: các bước trước nó (prepGlb) được làm y như vậy, các bước sau chưa chạy.
+ * `null`: không có gì phải làm (Huế, chưa tải .glb, đã làm rồi).
+ * @example const it = glbZFixSteps(map); if (it) while (!it.next().done) await nextFrame();
+ */
+export function glbZFixSteps(map: MapData): Generator<void, number, void> | null {
+  const g = map.id === 'hue' ? null : mapModel(map.id)?.scene;
+  if (!g || g.userData.zFixed) return null;
+  prepGlb(map, g);
+  g.userData.zFixed = true;
+  g.updateWorldMatrix(true, true);
+  return fixZFightingSteps(g, GLB_ZSKIP);
 }
 
 /**

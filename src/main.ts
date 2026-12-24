@@ -1,11 +1,17 @@
 import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { isMapId, MAPS, type MapId } from './world/mapData';
-import { DEFAULT_SETTINGS, Game, type Settings } from './game/game';
+import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
+import type { Difficulty } from './ai/types';
 import { warmWeaponIcons } from './game/weaponIcons';
 import { warmPortraits } from './game/portraits';
 import { WEAPONS, type WeaponId } from './game/weapons';
-import type { Team } from './game/character';
-import { hostRoom, joinRoom, type BotCounts, type ClientSession, type HostSession } from './net/session';
+import type { Side, Team } from './game/character';
+import { colorIconUrl, weaponIconUrl } from './game/weaponIcons';
+import { portraitUrl } from './game/portraits';
+import { LEVELS } from './game/gunGame';
+import { LOBBY_FUN_VIEWS, LOBBY_ONLINE_VIEW, PRACTICE_RANGE, practiceTargetAt, type LobbyLayout, type LobbyView } from './game/lobbyViews';
+import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, MAP_BLURB, PRACTICE_DISTANCES } from './ui/hubData';
+import { DIFFICULTIES, FFA_HUMANS, hostRoom, joinRoom, maxHumans, type BotCounts, type ClientSession, type HostSession } from './net/session';
 
 const KEY = 'diem-nong-settings';
 const defaults: Settings = DEFAULT_SETTINGS;
@@ -58,13 +64,17 @@ if (inLauncher || inApp) {
 // Đã dựng xong cảnh và biên dịch shader → bỏ màn hình chờ
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('hidden')));
 if (!inLauncher && !inApp) setTimeout(() => void prebuildOtherMaps(), 2000);
-// Máy cảm ứng không có chuột: báo trước
-if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) {
-  $('play').insertAdjacentHTML('beforebegin', '<p class="note" style="color:#ffb37a">Game cần chuột và bàn phím — hãy chơi trên máy tính.</p>');
-}
+// ───────────── Sảnh game (SANH_GAME.md) ─────────────
+const menu = $('menu'), pause = $('pause'), end = $('end');
+const settingsEl = $('settings');
+type Screen = 'normal' | 'fun' | 'online' | 'practice' | 'settings';
+let screen: Screen = 'normal';
+const mapName = (id: MapId) => MAPS.find((m) => m.id === id)?.name ?? id;
 
-// Nút chọn bản đồ (màn hình chính, phòng online): dựng theo danh sách MAPS — thêm bản đồ mới là có nút, không phải
-// sửa tay play/index.html
+// Máy cảm ứng không có chuột: báo trước
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) $('touch-note').classList.remove('hidden');
+
+// Nút chọn bản đồ (Đấu thường, phòng online): dựng theo danh sách MAPS — thêm bản đồ mới là có nút
 document.querySelectorAll<HTMLElement>('.seg[data-key="map"]').forEach((seg) => {
   seg.replaceChildren(...MAPS.map((m) => {
     const b = document.createElement('button');
@@ -74,11 +84,12 @@ document.querySelectorAll<HTMLElement>('.seg[data-key="map"]').forEach((seg) => 
   }));
 });
 
-// Nút chọn kiểu "segmented"
-// (cùng một cài đặt có thể có nút ở nhiều nơi, ví dụ bản đồ ở màn hình chính và phòng online)
+/** Dòng mô tả dưới ô độ khó (theo độ khó đang chọn). */
+const refreshDiffDesc = () => document.querySelectorAll('.diff-desc').forEach((p) => { p.textContent = DIFF_INFO[settings.difficulty]?.desc ?? ''; });
+// Nút chọn kiểu "segmented" gắn với cài đặt (cùng một cài đặt có thể có nút ở nhiều nơi)
 const refreshSeg = (key: keyof Settings) => document.querySelectorAll<HTMLElement>(`.seg[data-key="${key}"]`).forEach((seg) =>
   seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key])));
-document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
+document.querySelectorAll<HTMLElement>('.seg[data-key]').forEach((seg) => {
   const key = seg.dataset.key as keyof Settings;
   seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
     (settings as any)[key] = b.dataset.v;
@@ -86,25 +97,188 @@ document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
     refreshSeg(key);
     game.applySettings(key === 'quality');
     if (key === 'map') onMapPicked();
+    if (key === 'difficulty') refreshDiffDesc();
+    if (key === 'side' || key === 'dmSide') updateCrew();
   }));
   refreshSeg(key);
 });
+refreshDiffDesc();
 
-/** Chọn bản đồ: tải sẵn hình bản đồ ngay (vào trận khỏi chờ), báo cho người trong phòng online. */
+/** Nhóm nút không gắn với cài đặt: bấm thì đánh dấu nút đó, gọi `on`. Trả hàm đánh dấu lại. */
+function pseg(el: HTMLElement, value: string, on: (v: string) => void) {
+  const mark = (v: string) => el.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  mark(value);
+  el.addEventListener('click', (e) => {
+    const v = (e.target as HTMLElement).closest('button')?.dataset.v;
+    if (!v) return;
+    mark(v);
+    on(v);
+  });
+  return mark;
+}
+
+// ── Nhân vật 3D ở sảnh: đổi theo màn, bản đồ, phe, chế độ ──
+const funSel = { mode: FUN_MODES[0], tier: -1 };
+let practiceSideV: Settings['side'] = settings.side;
+function mixed(n: number): Side[] { return Array.from({ length: n }, (_, i) => (i % 2 ? 'attack' : 'defend')); }
+/**
+ * Chọn nhân vật ở Đấu giải trí: Đặc nhiệm / Khủng bố / Ngẫu nhiên. Ngẫu nhiên: bốc phe + một trong 5 mẫu của phe đó
+ * (10 mẫu tất cả), bốc lại mỗi lần mở màn hoặc bấm nút; vào trận thì mặc phe đã bốc. Lưu riêng, không đổi khóa cài đặt cũ.
+ */
+const FUN_RANDOM_KEY = 'diem-nong-fun-random';
+const funSide = { random: localStorage.getItem(FUN_RANDOM_KEY) === '1', roll: { side: 'defend' as Side, variant: 0 } };
+function rollFunSide() { funSide.roll = { side: Math.random() < 0.5 ? 'attack' : 'defend', variant: Math.floor(Math.random() * 5) }; }
+rollFunSide();
+/** Bản đồ làm nền cho màn đang mở: Đấu giải trí theo chế độ (lobbyViews.ts), Phòng tập theo bản đồ tập, còn lại theo Đấu thường. */
+function sceneMap(): MapId {
+  if (screen === 'fun') return LOBBY_FUN_VIEWS[funSel.mode.id]?.map ?? settings.map;
+  if (screen === 'practice') return practicePick.map;
+  if (screen === 'online') return LOBBY_ONLINE_VIEW.map;
+  return settings.map;
+}
+function updateCrew() {
+  if (game.running) return;
+  let spec: { side: Side; weapon?: WeaponId; variant?: number; turn?: number; at?: [number, number] }[] | null = null;
+  let layout: LobbyLayout = 'line';
+  let view: LobbyView | null = null;
+  if (screen === 'normal') {
+    const sides: Side[] = settings.side === 'random' ? mixed(5) : Array(5).fill(settings.side);
+    spec = sides.map((side, i) => ({ side, weapon: CREW_WEAPONS[side][i], variant: i }));
+  } else if (screen === 'fun') {
+    // Vua súng không chọn phe: luôn như Ngẫu nhiên (phe không ảnh hưởng luật)
+    const rnd = funSide.random || !!funSel.mode.tiers;
+    const side: Side = rnd ? funSide.roll.side : settings.dmSide === 'attack' ? 'attack' : 'defend';
+    const weapon = funSel.mode.tiers && funSel.tier >= 0 ? LEVELS[funSel.tier].weapons[0] : funSel.mode.weapon;
+    spec = [{ side, weapon, variant: rnd ? funSide.roll.variant : 1 }];
+    // Vua súng: thêm một khủng bố; hai người chĩa súng ra hai phía khác nhau (tạo dáng, không chĩa vào nhau), cùng cầm vũ khí của cấp đang xem
+    if (funSel.mode.tiers) { spec[0].turn = 0.6; spec.push(side === 'attack' ? { side: 'defend', weapon, variant: 1, turn: -0.6 } : { side: 'attack', weapon, variant: (spec[0].variant! + 2) % 5, turn: -0.6 }); }   // người còn lại luôn khác phe; đặc nhiệm đi kèm luôn mẫu rằn ri xanh (mẫu 1)
+    // Tử chiến: đám đông hai phe đứng sau (ai cũng là địch); Vua súng: một người cầm vũ khí của cấp đang xem
+    if (!funSel.mode.tiers) for (let i = 0; i < 6; i++) { const sd: Side = i === 1 || i === 4 ? 'defend' : 'attack';   // ảnh mẫu: phần đông khủng bố, xen 2 đặc nhiệm
+      spec.push({ side: sd, weapon: CREW_WEAPONS[sd][i % 5], variant: i + 2 }); }
+    layout = funSel.mode.tiers ? 'duel' : 'hero';
+    view = LOBBY_FUN_VIEWS[funSel.mode.id]?.view ?? null;
+  } else if (screen === 'online' && !(host || client)) {
+    spec = (['attack', 'attack', 'defend', 'defend'] as Side[])   // ô đầu đứng bên phải màn hình → mẫu: đặc nhiệm trái, khủng bố phải
+      .map((side, i) => ({ side, weapon: CREW_WEAPONS[side][i], variant: i }));
+    layout = 'group';
+    view = LOBBY_ONLINE_VIEW.view;
+  } else if (screen === 'practice') {
+    // Trường bắn như ảnh mẫu: người bắn trước (quay lưng), bia phe kia ở khoảng cách đang chọn, một bia phụ xa hơn
+    const side: Side = practiceSideV === 'attack' ? 'attack' : 'defend';
+    const foe: Side = side === 'attack' ? 'defend' : 'attack';
+    spec = [
+      { side, weapon: CREW_WEAPONS[side][0], variant: 2, turn: PRACTICE_RANGE.shooterTurn, at: PRACTICE_RANGE.shooter },
+      { side: foe, variant: 4, at: practiceTargetAt(practicePick.dist) },
+      { side: foe, variant: 1, at: PRACTICE_RANGE.extra },
+    ];
+    layout = 'solo';
+  } else if (screen === 'settings') {
+    const side: Side = settings.side === 'attack' ? 'attack' : 'defend';
+    spec = [{ side, weapon: CREW_WEAPONS[side][0], variant: 3 }];
+    layout = 'right';
+  }
+  const want = sceneMap();
+  if (game.map.id !== want) {
+    game.setLobbyCrew(null);
+    if (!mapReady(want)) { void loadMapModel(want).then(() => { if (!game.running && sceneMap() === want) updateCrew(); }); return; }
+    game.useMap(want);
+  }
+  game.setLobbyCrew(spec, layout, view);
+  // Phòng tập: vòng dưới đất ở 5 / 10 / 20 m, vòng của khoảng cách đang chọn sáng lên
+  game.setLobbyMarks(screen === 'practice' ? PRACTICE_DISTANCES.map(practiceTargetAt) : null, PRACTICE_DISTANCES.indexOf(practicePick.dist));
+  updateBlur();
+  updatePreviewRect();
+  updatePracticeTag();
+}
+
+/** Phòng tập: nhãn "N m" trên đầu bia chính (nhân vật sảnh thứ 2). */
+function updatePracticeTag() {
+  const tag = document.getElementById('pr-tag');
+  if (!tag) return;
+  const b = screen === 'practice' && !game.running ? game.lobbyScreenBoxes()[1] : undefined;
+  if (!b) { tag.style.display = 'none'; return; }
+  tag.textContent = `${practicePick.dist} m`;
+  tag.style.display = '';
+  tag.style.left = `${(b.x + b.w / 2) * 100}%`;
+  tag.style.top = `${(b.y + b.h * 0.1) * 100}%`;   // khung bao cao 2 m, đầu ở ~1,85 m
+  // Bia đang trượt tới khoảng cách mới: nhãn bám theo đầu mỗi khung tới khi dừng
+  if (game.lobbyGliding && !practiceTagFollow) practiceTagFollow = requestAnimationFrame(() => { practiceTagFollow = 0; updatePracticeTag(); });
+}
+let practiceTagFollow = 0;
+addEventListener('resize', () => requestAnimationFrame(updatePracticeTag));
+
+/** Cài đặt: gắn canvas trong khung xem trước để game vẽ ảnh nhân vật (vẽ lại khi đổi nhân vật / cửa sổ); màn khác thì tắt. */
+const previewCanvas = document.createElement('canvas');
+previewCanvas.className = 'set-preview-cv';
+document.querySelector('#set-preview .set-preview-box')?.prepend(previewCanvas);
+function updatePreviewRect() {
+  const on = screen === 'settings' && !game.running && !settingsEl.classList.contains('hidden');
+  game.settingsPreviewCanvas = on ? previewCanvas : null;
+}
+addEventListener('resize', () => requestAnimationFrame(updatePreviewRect));
+
+/** Lớp mờ nền ở Đấu thường: khoét lỗ (mờ dần ở mép) đúng khung từng nhân vật để nhân vật nét, bản đồ phía sau mờ. */
+function updateBlur() {
+  const el = $('hub-blur');
+  const boxes = screen === 'normal' ? game.lobbyScreenBoxes() : [];
+  if (!boxes.length) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const W = innerWidth, H = innerHeight;
+  // Lỗ hình chữ nhật nới rộng 12% quanh từng nhân vật: nhân vật hoàn toàn không bị làm mờ
+  const px = boxes.map((b) => {
+    const pw = b.w * 0.12, ph = b.h * 0.06;
+    return `linear-gradient(#000, #000) ${Math.round((b.x - pw) * W)}px ${Math.round((b.y - ph) * H)}px / ${Math.round((b.w + 2 * pw) * W)}px ${Math.round((b.h + 2 * ph) * H)}px no-repeat`;
+  });
+  const mask = ['linear-gradient(#000, #000) 0 0 / 100% 100% no-repeat', ...px].join(', ');
+  // Dùng thuộc tính gộp `mask` (mỗi lớp có vị trí / cỡ riêng); mask-image không nhận vị trí
+  el.style.mask = mask;
+  el.style.setProperty('-webkit-mask', mask);
+  el.style.maskComposite = ['subtract', ...px.map(() => 'add')].join(', ');   // lớp trên cùng (cả màn) trừ đi các lỗ
+  (el.style as CSSStyleDeclaration & { webkitMaskComposite: string }).webkitMaskComposite = ['source-out', ...px.map(() => 'source-over')].join(', ');
+}
+addEventListener('resize', () => requestAnimationFrame(updateBlur));
+
+const ACCENTS: Record<Screen, string> = { normal: ACCENT.normal, fun: FUN_MODES[0].accent, online: ACCENT.online, practice: ACCENT.practice, settings: ACCENT.settings };
+/** Mở một màn của sảnh (thanh đầu giữ nguyên). */
+function showScreen(s: Screen) {
+  screen = s;
+  menu.dataset.screen = s;
+  menu.classList.remove('hidden');
+  document.documentElement.style.setProperty('--accent', s === 'fun' ? funSel.mode.accent : ACCENTS[s]);
+  document.querySelectorAll<HTMLElement>('.hub-tab[data-screen]').forEach((t) => t.classList.toggle('on', t.dataset.screen === s));
+  // Cài đặt: bảng riêng (cũng mở được khi tạm dừng), ở sảnh nằm dưới thanh đầu
+  settingsEl.classList.toggle('in-hub', s === 'settings');
+  settingsEl.classList.toggle('hidden', s !== 'settings');
+  if (s === 'settings') settingsFrom = null;
+  if (s === 'online') { status(''); renderLobby(); }
+  if (s === 'practice') markPracticeMap(practicePick.map);
+  if (s === 'fun') { if (funSide.random || funSel.mode.tiers) rollFunSide(); fillImages(); void shootCards(); }
+  updateCrew();
+}
+document.querySelectorAll<HTMLElement>('.hub-tab[data-screen]').forEach((t) => t.addEventListener('click', () => {
+  if (starting) return;
+  showScreen(t.dataset.screen as Screen);
+}));
+// Bảng phím: mở đè lên màn đang xem
+const keysPanel = $('keys-panel');
+$('open-keys').addEventListener('click', () => keysPanel.classList.toggle('hidden'));
+$('close-keys').addEventListener('click', () => keysPanel.classList.add('hidden'));
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !keysPanel.classList.contains('hidden')) keysPanel.classList.add('hidden'); });
+
+/** Chọn bản đồ: tải hình bản đồ, đổi cảnh nền (nhân vật sảnh dựng lại ở góc máy bản đồ mới), báo phòng online. */
 function onMapPicked() {
   const id = settings.map;
-  // Đổi cảnh nền sau khi trình duyệt kịp vẽ nút vừa bấm + dòng "Đang chuyển…" (dựng bản đồ chặn luồng chính ~1 giây lần đầu)
   const sub = $('menu-sub');
   if (!game.running) { sub.textContent = `Đang chuyển sang bản đồ ${mapName(id)}…`; sub.classList.add('busy'); }
   void loadMapModel(id)
     .then(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))))
-    .then(() => { if (!game.running && settings.map === id) game.useMap(id); })
+    .then(() => { if (!game.running && settings.map === id) updateCrew(); })
     .finally(() => { if (settings.map === id) { sub.classList.remove('busy'); updateMapLabels(); } });
   host?.setMap(id);
 }
-const mapName = (id: MapId) => MAPS.find((m) => m.id === id)?.name ?? id;
 function updateMapLabels() {
-  $('menu-sub').textContent = `FPS chiến thuật 5v5 · Bản đồ ${mapName(settings.map)} · Phiên bản 1.0 · Đặt bom / Gỡ bom`;
+  $('hub-mapname').textContent = mapName(settings.map).toUpperCase();
+  $('menu-sub').textContent = MAP_BLURB[settings.map] ?? '';
 }
 updateMapLabels();
 
@@ -117,6 +291,7 @@ async function ensureMap(id: MapId, show: (t: string) => void) {
   if (shown) show('');
 }
 
+// ── Cài đặt: 6 nhóm, cùng khóa localStorage như trước ──
 const slider = (id: string, key: 'sensitivity' | 'volume' | 'fov', fmt: (v: number) => string) => {
   const el = $(id) as HTMLInputElement;
   const label = $(`${id}-v`);
@@ -136,21 +311,33 @@ game.applySettings();
 // Game tự hạ đồ họa (màn hình đen) → lưu lại và cập nhật nút chọn
 game.onSettingsChanged = () => {
   save();
-  document.querySelectorAll<HTMLElement>('.seg').forEach((seg) => {
-    const key = seg.dataset.key as keyof Settings;
-    seg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings[key]));
-  });
+  document.querySelectorAll<HTMLElement>('.seg[data-key]').forEach((seg) => refreshSeg(seg.dataset.key as keyof Settings));
 };
+const setNav = $('set-nav');
+function showGroup(g: string) {
+  setNav.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.group === g));
+  settingsEl.querySelectorAll<HTMLElement>('.set-group').forEach((el) => el.classList.toggle('hidden', el.dataset.group !== g));
+  // Khung bên phải nhìn xuyên ra cảnh sảnh (nhân vật đứng trong khung); nhóm Tâm ngắm vẽ thêm tâm lên trên
+  $('set-preview').classList.toggle('xh', g === 'crosshair');
+  $('set-preview').querySelector('p')!.textContent = g === 'crosshair' ? 'Xem trước, phóng to gấp đôi' : 'Nhân vật của bạn';
+}
+setNav.addEventListener('click', (e) => { const g = (e.target as HTMLElement).closest('button')?.dataset.group; if (g) showGroup(g); });
+showGroup('controls');
 
-// Bảng cài đặt: mở từ màn hình chính hoặc khi tạm dừng
-const settingsEl = $('settings');
+// Cài đặt mở khi tạm dừng: bảng phủ cả màn hình, XONG quay về bảng tạm dừng
 let settingsFrom: HTMLElement | null = null;
-const openSettings = (from: HTMLElement) => { settingsFrom = from; from.classList.add('hidden'); settingsEl.classList.remove('hidden'); };
-$('open-settings').addEventListener('click', () => openSettings($('menu')));
-$('pause-settings').addEventListener('click', () => openSettings($('pause')));
+$('pause-settings').addEventListener('click', () => {
+  settingsFrom = pause;
+  pause.classList.add('hidden');
+  settingsEl.classList.remove('in-hub');
+  settingsEl.classList.remove('hidden');
+});
+$('close-settings').addEventListener('click', () => {
+  if (settingsFrom) { settingsEl.classList.add('hidden'); settingsFrom.classList.remove('hidden'); settingsFrom = null; return; }
+  showScreen('normal');
+});
 
-// Thoát game: trong launcher .exe đóng cửa sổ game (launcher hiện lại); trong ứng dụng thì quay về
-// màn hình launcher. Trang web thường không có nút này (trình duyệt không cho trang tự đóng tab).
+// Thoát game: chỉ trong launcher .exe / ứng dụng (trang web không tự đóng tab được)
 if (inLauncher || inApp) {
   const exit = $('exit-game');
   exit.classList.remove('hidden');
@@ -159,116 +346,178 @@ if (inLauncher || inApp) {
     else window.close();
   });
 }
-
 // Trang web thường: mời cài ứng dụng Điểm Nóng (/app/) để có launcher và chơi khi mất mạng
 if (!inLauncher && !inApp && location.protocol.startsWith('http')) {
   const installBtn = $('install-app');
   installBtn.classList.remove('hidden');
   installBtn.addEventListener('click', () => { location.href = new URL('../app/', location.href).href; });
-  // Bản thử trước lưu service worker ngay ở /play/: gỡ đi để trang web luôn là bản mới nhất
   navigator.serviceWorker?.getRegistrations().then((regs) => {
     for (const r of regs) if (new URL(r.scope).pathname.endsWith('/play/')) r.unregister();
   }).catch(() => {});
 }
-$('close-settings').addEventListener('click', () => {
-  settingsEl.classList.add('hidden');
-  settingsFrom?.classList.remove('hidden');
-  settingsFrom = null;
-});
 
-const menu = $('menu'), pause = $('pause'), end = $('end');
-const practiceSetup = $('practice-setup');
-const practiceMap = $('practice-map') as HTMLSelectElement;
-const practiceSide = $('practice-side') as HTMLSelectElement;
-const practiceDistance = $('practice-distance') as HTMLSelectElement;
+// ── Phòng tập ──
 const practiceStart = $('practice-start') as HTMLButtonElement;
-const practiceBack = $('practice-back') as HTMLButtonElement;
+const practiceDistance = $('practice-distance') as HTMLSelectElement;
 const practiceAmmo = $('practice-ammo') as HTMLInputElement;
 const practiceRespawn = $('practice-respawn') as HTMLInputElement;
-practiceMap.replaceChildren(...MAPS.map((map) => new Option(map.name, map.id)));
-practiceMap.value = settings.map;
+const practicePick = { map: settings.map as MapId, dist: 10, ammo: false, respawn: true };
+const practiceMapEl = $('practice-map');
+practiceMapEl.innerHTML = MAPS.map((m) => `<button data-v="${m.id}">${m.name}</button>`).join('');
+const markPracticeMapRaw = pseg(practiceMapEl, practicePick.map, (v) => {
+  if (!isMapId(v)) return;
+  practicePick.map = v;
+  // Nền đổi theo bản đồ tập (chỉ ở sảnh)
+  if (screen === 'practice') updateCrew();
+});
+function markPracticeMap(id: MapId) { practicePick.map = id; markPracticeMapRaw(id); }
+pseg($('practice-side'), practiceSideV, (v) => { practiceSideV = v as Settings['side']; updateCrew(); });
+$('practice-dist').innerHTML = PRACTICE_DISTANCES.map((d) => `<button data-v="${d}">${d} m</button>`).join('');
+pseg($('practice-dist'), String(practicePick.dist), (v) => { practicePick.dist = Number(v); if (screen === 'practice') updateCrew(); });
+pseg($('practice-ammo-seg'), 'off', (v) => { practicePick.ammo = v === 'on'; });
+pseg($('practice-respawn-seg'), 'on', (v) => { practicePick.respawn = v === 'on'; });
 
 let starting = false;
-async function startLocal(practice?: { map: MapId; targets: number; side: Settings['side'] }, deathmatch = false, gunGame = false) {
+async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, gunGame = false) {
   if (starting) return;
   starting = true;
   const map = deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
   const loading = $(practice ? 'practice-load' : deathmatch ? 'dm-load' : 'menu-load');
-  practiceStart.disabled = practiceBack.disabled = true;
+  const goBtns = ['play', 'dm-start', 'practice-start'].map((id) => $(id) as HTMLButtonElement);
+  goBtns.forEach((b) => { b.disabled = true; });
   leaveOnline();
   game.input.enterFullscreen();
   try {
-    // Bản đồ đã tải sẵn thì vào ngay để giữ thao tác bấm dùng cho khóa chuột.
     if (!mapReady(map)) await ensureMap(map, (text) => { loading.textContent = text; });
     if (practice) {
       loading.textContent = 'Đang chuẩn bị bia tập…';
       await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      game.startPractice(map, practice.targets, practice.side);
+      game.startPractice(map, 0, practice.side);
+      // startPractice đặt lại băng đạn / bia tự hồi sinh → áp lựa chọn ở sảnh SAU khi trận bắt đầu (SANH_GAME.md 3.4)
+      game.practiceInfiniteMagazine = practicePick.ammo;
+      game.practiceAutoRespawn = practicePick.respawn;
+      game.practiceTargetDistance = practicePick.dist;
       game.warmPracticeTargets();
       practiceAmmo.checked = game.practiceInfiniteMagazine;
       practiceRespawn.checked = game.practiceAutoRespawn;
+      practiceDistance.value = String(game.practiceTargetDistance);
     } else if (deathmatch) {
-      loading.textContent = 'Đang chuẩn bị hình ảnh trận Tử chiến…';
+      loading.textContent = 'Đang chuẩn bị hình ảnh trận…';
       await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      // Ngẫu nhiên: vào trận bằng phe vừa bốc (ghi vào dmSide như chọn tay)
+      if (funSide.random && !gunGame) { settings.dmSide = funSide.roll.side; save(); }
+      // Vua súng: không ghi đè lựa chọn phe của Tử chiến, chỉ mượn phe vừa bốc cho trận này
+      const keepSide = settings.dmSide;
+      if (gunGame) settings.dmSide = funSide.roll.side;
+      game.playerVariant = funSide.random || gunGame ? funSide.roll.variant : null;
       if (gunGame) game.startGunGame(map); else game.startDeathmatch(map);
-      // Giữ màn hình chờ qua khung đầu dựng đội hình và hậu kỳ.
+      settings.dmSide = keepSide;
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     } else game.startMatch();
     menu.classList.add('hidden');
-    practiceSetup.classList.add('hidden');
-    dmSetup.classList.add('hidden');
+    settingsEl.classList.add('hidden');
+    keysPanel.classList.add('hidden');
     game.input.lock();
     if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
   } finally {
     starting = false;
-    practiceStart.disabled = practiceBack.disabled = false;
+    goBtns.forEach((b) => { b.disabled = false; });
     loading.textContent = '';
   }
 }
 $('play').addEventListener('click', () => void startLocal());
-// Tử chiến: hiện bảng chọn độ khó bot trước khi vào trận
-const dmSetup = $('dm-setup');
+practiceStart.addEventListener('click', () => void startLocal({ map: practicePick.map, side: practiceSideV }));
+
+// ── Đấu giải trí: thẻ chế độ dựng từ FUN_MODES ──
+const funList = $('fun-list');
+funList.innerHTML = FUN_MODES.map((m, i) => `<button id="${m.id}" class="fun-card" data-i="${i}" style="--card:${m.accent}"><img alt="" data-variant="${i}"><b>${esc(m.name)}</b><span>${esc(m.tagline)}</span></button>`).join('')
+  + '<div class="fun-card soon">Chế độ mới, sắp ra mắt</div>';
 const dmStart = $('dm-start') as HTMLButtonElement;
-const dmBack = $('dm-back') as HTMLButtonElement;
-let dmGunGame = false;
-const dmTitle = $('dm-title'), dmRules = $('dm-rules');
-const dmRulesText = dmRules.textContent ?? '';
-function openDmSetup(gunGame: boolean) {
-  if (starting) return;
-  dmGunGame = gunGame;
-  dmTitle.textContent = gunGame ? 'Vua súng' : 'Tử chiến tự do';
-  dmRules.textContent = gunGame
-    ? '15 người, ai cũng là địch · 8 cấp vũ khí, mỗi cấp 5 mạng · đủ 5 mạng ở cấp Dao trước thì thắng · 10 phút'
-    : dmRulesText;
-  menu.classList.add('hidden');
-  dmSetup.classList.remove('hidden');
+pseg($('fun-side'), funSide.random ? 'random' : settings.dmSide, (v) => {
+  funSide.random = v === 'random';
+  localStorage.setItem(FUN_RANDOM_KEY, funSide.random ? '1' : '0');
+  if (funSide.random) rollFunSide();
+  else { settings.dmSide = v as Side; save(); }
+  updateCrew();
+});
+const tierRow = $('gg-tier-row');
+tierRow.innerHTML = LEVELS.map((l, i) => `<button data-i="${i}"><small>Cấp ${i + 1}</small><img alt="" data-w="${l.weapons[0]}"><span>${esc(l.name)}</span></button>`).join('');
+/** Ảnh trên thẻ / hàng cấp: chụp từ mô hình thật (có thể chưa sẵn ngay lúc mở game → thử lại khi mở màn). */
+function fillImages() {
+  funList.querySelectorAll<HTMLImageElement>('img[data-variant]').forEach((img) => {
+    if (img.getAttribute('src')) return;
+    const v = Number(img.dataset.variant);
+    const url = portraitUrl(v % 2 ? 'police' : 'thief', v);
+    if (url) img.src = url;
+  });
+  tierRow.querySelectorAll<HTMLImageElement>('img[data-w]').forEach((img) => {
+    if (img.getAttribute('src')) return;
+    const url = colorIconUrl(img.dataset.w as WeaponId) ?? weaponIconUrl(img.dataset.w as WeaponId);
+    if (url) img.src = url;
+  });
 }
-$('deathmatch').addEventListener('click', () => openDmSetup(false));
-$('gungame').addEventListener('click', () => openDmSetup(true));
+/**
+ * Ảnh nền thẻ chế độ: chụp cảnh bản đồ nền của từng chế độ (một lần, lần đầu mở Đấu giải trí),
+ * nhân vật trên thẻ là ảnh chân dung bên phải. Chưa chụp được (WebGL lỗi) thì thẻ nền tối như cũ.
+ */
+let cardsShot = false;
+async function shootCards() {
+  if (cardsShot) return;
+  cardsShot = true;
+  for (const [i, m] of FUN_MODES.entries()) {
+    const fv = LOBBY_FUN_VIEWS[m.id];
+    if (!fv) continue;
+    await loadMapModel(fv.map);
+    if (game.running || screen !== 'fun') { cardsShot = false; break; }
+    game.setLobbyCrew(null);
+    if (game.map.id !== fv.map) game.useMap(fv.map);
+    game.setLobbyCrew(null, 'hero', fv.view);
+    try {
+      const url = game.snapshot(480, 180);
+      funList.querySelector<HTMLElement>(`.fun-card[data-i="${i}"]`)?.style.setProperty('--shot', `url(${url})`);
+    } catch { /* không đọc được ảnh canvas */ }
+  }
+  updateCrew();
+}
+function renderTier() {
+  const t = Math.max(0, funSel.tier);
+  tierRow.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === t));
+  const l = LEVELS[t];
+  $('gg-tier-name').textContent = `Cấp ${t + 1}: ${l.name}`;
+  const names = l.weapons.map((w) => WEAPONS[w].name);
+  $('gg-tier-list').textContent = names.length > 3 ? `${names.slice(0, 3).join(', ')} và ${names.length - 3} khẩu khác` : names.join(', ');
+}
+function selectFunMode(i: number) {
+  funSel.mode = FUN_MODES[i];
+  funSel.tier = funSel.mode.tiers ? 0 : -1;
+  funList.querySelectorAll<HTMLElement>('.fun-card[data-i]').forEach((c) => c.classList.toggle('on', Number(c.dataset.i) === i));
+  $('dm-title').textContent = funSel.mode.name.toUpperCase();
+  $('dm-rules').textContent = funSel.mode.rules;
+  $('gg-tiers').classList.toggle('hidden', !funSel.mode.tiers);
+  menu.classList.toggle('has-tiers', !!funSel.mode.tiers);
+  renderTier();
+  if (screen === 'fun') { document.documentElement.style.setProperty('--accent', funSel.mode.accent); fillImages(); updateCrew(); }
+}
+funList.addEventListener('click', (e) => {
+  const c = (e.target as HTMLElement).closest<HTMLElement>('.fun-card[data-i]');
+  if (!c || starting) return;
+  if (screen !== 'fun') showScreen('fun');
+  selectFunMode(Number(c.dataset.i));
+});
+tierRow.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+  if (!b) return;
+  funSel.tier = Number(b.dataset.i);
+  renderTier();
+  updateCrew();   // nhân vật cầm vũ khí của cấp đó (chỉ để xem)
+});
+selectFunMode(0);
 dmStart.addEventListener('click', async () => {
-  dmStart.disabled = dmBack.disabled = true;
-  try { await startLocal(undefined, true, dmGunGame); } finally { dmStart.disabled = dmBack.disabled = false; }
-});
-dmBack.addEventListener('click', () => {
-  dmSetup.classList.add('hidden');
-  menu.classList.remove('hidden');
-});
-$('practice').addEventListener('click', () => {
-  if (starting) return;
-  menu.classList.add('hidden');
-  practiceSetup.classList.remove('hidden');
-});
-practiceStart.addEventListener('click', () => {
-  const map = practiceMap.value;
-  const choice = practiceSide.value;
-  const side = choice === 'attack' || choice === 'defend' || choice === 'random' ? choice : settings.side;
-  if (isMapId(map)) void startLocal({ map, targets: 0, side });
-});
-practiceBack.addEventListener('click', () => {
-  practiceSetup.classList.add('hidden');
-  menu.classList.remove('hidden');
+  dmStart.disabled = true;
+  try { await startLocal(undefined, true, funSel.mode.id === 'gungame'); } finally { dmStart.disabled = false; }
 });
 
+// ── Trong trận: bảng tạm dừng, công cụ phòng tập ──
 function practiceStatus(message = '') {
   $('practice-status').textContent = [message, `${game.practiceTargetCount} bia hiện có`].filter(Boolean).join(' · ');
 }
@@ -278,7 +527,6 @@ $('practice-add-ally').addEventListener('click', () => practiceStatus(game.addPr
 $('practice-switch-side').addEventListener('click', () => {
   const side = game.switchPracticeSide();
   if (!side) return;
-  practiceSide.value = side;
   practiceStatus(side === 'attack' ? 'Đã sang phe Tấn công.' : 'Đã sang phe Phòng thủ.');
 });
 $('practice-remove').addEventListener('click', () => practiceStatus(game.removePracticeTarget() ? 'Đã xóa bia cuối.' : 'Chưa có bia để xóa.'));
@@ -291,42 +539,51 @@ practiceRespawn.addEventListener('change', () => { game.practiceAutoRespawn = pr
 $('practice-change-map').addEventListener('click', () => {
   game.quit();
   pause.classList.add('hidden');
-  practiceSetup.classList.remove('hidden');
+  showScreen('practice');
 });
 
+/** Dòng phụ ở bảng tạm dừng / kết thúc: chế độ · bản đồ, đổi màu nhấn theo chế độ đang chơi (SANH_GAME.md mục 5). */
+function matchModeLine(): string {
+  const fun = game.gunGame ? FUN_MODES.find((m) => m.id === 'gungame') : game.deathmatch ? FUN_MODES.find((m) => m.id === 'deathmatch') : undefined;
+  const online = !!(host || client);
+  const accent = fun?.accent ?? (game.practicing ? ACCENT.practice : online ? ACCENT.online : ACCENT.normal);
+  document.documentElement.style.setProperty('--accent', accent);
+  const mode = fun?.name ?? (game.practicing ? 'Phòng tập' : 'Đặt bom');
+  return `${mode}${online ? ' · Online' : ''} · ${mapName(game.map.id)}`;
+}
 game.onPauseChange = (p) => {
+  if (p) $('pause-mode').textContent = matchModeLine();
   if (!p) settingsEl.classList.add('hidden');
   $('practice-tools').classList.toggle('hidden', !game.practicing);
+  pause.classList.toggle('practice-open', game.practicing);
   if (p && game.practicing) practiceStatus();
   pause.classList.toggle('hidden', !p || !settingsEl.classList.contains('hidden'));
 };
-// Chỉ tiếp tục khi khóa chuột thành công (trình duyệt chặn khóa lại ngay sau khi bấm Esc)
 $('resume').addEventListener('click', () => game.input.lock());
+/** Thoát trận về sảnh: dọn trận, camera và nhân vật sảnh đúng bản đồ đang chọn. */
+function backToHub(s: Screen = screen) {
+  showScreen(s);   // updateCrew() đưa nền về đúng bản đồ của màn
+}
 $('quit').addEventListener('click', () => {
   pause.classList.add('hidden');
   if (host || client) { leaveOnline(); return; }
-  const wasPractice = game.practicing;
   game.quit();
-  if (wasPractice) game.useMap(settings.map);
-  menu.classList.remove('hidden');
+  backToHub();
 });
-// Click vào màn hình khi đang chơi mà mất khóa chuột → khóa lại
 $('game').addEventListener('click', () => {
   if (game.running && !game.paused && !game.input.locked) game.input.lock();
 });
 
-game.onMatchEnd = () => end.classList.remove('hidden');
+game.onMatchEnd = () => { $('end-mode').textContent = matchModeLine(); end.classList.remove('hidden'); };
 $('again').addEventListener('click', () => {
   end.classList.add('hidden');
   // Chơi online: về phòng chờ, chủ phòng bắt đầu trận mới được
-  if (host || client) { onlineEl.classList.remove('hidden'); renderLobby(); return; }
-  // Dọn trận vừa xong (nhân vật, súng rơi, lựu…) và đưa camera về góc nhìn toàn cảnh như lúc mới mở game
+  if (host || client) { game.quit(); backToHub('online'); return; }
   game.quit();
-  menu.classList.remove('hidden');
+  backToHub();
 });
 
 // ───────────── Chơi online với bạn bè ─────────────
-const onlineEl = $('online');
 const nameEl = $('on-name') as HTMLInputElement;
 const codeEl = $('on-code') as HTMLInputElement;
 const NAME_KEY = 'diem-nong-name';
@@ -336,40 +593,88 @@ let client: ClientSession | null = null;
 let clientPlayers: { name: string; team: Team; host?: boolean }[] = [];
 let clientBots: BotCounts | undefined;
 let clientMap: MapId = 'hue';
+let clientMode: OnlineMode = 'bomb';
+let clientDiff: Difficulty = 'hard';
+let clientName = '';
 let busy = false;
-const status = (t: string) => { $('on-status').textContent = t; };
+const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng' };
+function status(t: string) {
+  const el = $('on-status');
+  el.textContent = t;
+  // Báo lỗi kết nối: khung đỏ dễ thấy; báo đang tải: dòng màu nhấn có vạch chạy (hub.css)
+  el.classList.toggle('err', /^(Không|Mất|Chủ phòng đã đóng|Lỗi)/.test(t) || /lỗi|mất kết nối|bị từ chối/i.test(t) && !/^Đang/.test(t));
+  el.classList.toggle('busy', /^Đang/.test(t));
+}
 const myName = () => {
   const n = nameEl.value.trim().slice(0, 16);
   if (n) localStorage.setItem(NAME_KEY, n);
   return n || 'Người chơi';
 };
-const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
+function esc(t: string) { return t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!)); }
+const markOnMode = pseg($('on-modeseg'), 'bomb', (v) => {
+  if (!host) return;
+  const m = v as OnlineMode;
+  if (!host.setMode(m)) status(`${MODE_NAME[m]} online tối đa ${maxHumans(m)} người — phòng đang có ${host.players().length} người.`);
+  else status('');
+  renderLobby();
+});
+// Độ khó bot: chọn một lần cho cả phòng (SANH_GAME.md 3.3)
+const markOnDiff = pseg($('on-diffseg'), 'hard', (v) => { if (host && (DIFFICULTIES as string[]).includes(v)) { host.setDifficulty(v as Difficulty); renderLobby(); } });
+
+/** Một ô người chơi trong phòng chờ: ảnh nhân vật, tên, dòng phụ, nút (nếu có). */
+function slot(cls: string, outfit: 'police' | 'thief', variant: number, name: string, sub: string, btn = '') {
+  const url = portraitUrl(outfit, variant);
+  return `<li class="${cls}">${url ? `<img alt="" src="${url}">` : '<i class="ph"></i>'}<div><b>${name}</b><small>${sub}</small></div>${btn}</li>`;
+}
 
 function renderLobby() {
   const inRoom = !!(host || client);
   $('on-home').classList.toggle('hidden', inRoom);
   $('on-lobby').classList.toggle('hidden', !inRoom);
+  if (screen === 'online' && !menu.classList.contains('hidden')) updateCrew();
   if (!inRoom) return;
   const players = host ? host.players() : clientPlayers;
   const botCounts = host ? host.bots() : clientBots;
+  const mode = host ? host.mode : clientMode, diff = host ? host.difficulty : clientDiff;
+  const ffa = mode !== 'bomb';
+  const me = host ? host.me.name : clientName;
+  const myTeam = host ? host.me.team : players.find((p) => p.name === me)?.team;
+  // Chủ phòng chọn; người vào phòng chỉ xem
+  for (const id of ['on-modeseg', 'on-mapseg', 'on-diffseg']) $(id).classList.toggle('hidden', !host);
+  for (const id of ['on-modename', 'on-mapname', 'on-diffname']) $(id).classList.toggle('hidden', !!host);
+  markOnMode(mode);
+  markOnDiff(diff);
+  $('on-modename').textContent = MODE_NAME[mode];
+  $('on-diffname').textContent = DIFF_INFO[diff].name;
+  $('on-mapname').textContent = mapName(host ? settings.map : clientMap);
+  $('on-maprow').classList.toggle('hidden', ffa);   // Tử chiến / Vua súng: bản đồ ngẫu nhiên
+  $('on-ffa').classList.toggle('hidden', !ffa);
+  document.querySelector<HTMLElement>('.on-teams')!.classList.toggle('hidden', ffa);
+  const dn = DIFF_INFO[diff].name;
+  const sub = (p: { name: string; host?: boolean }) => (p.name === me ? (p.host ? 'Bạn, chủ phòng' : 'Bạn') : p.host ? 'Chủ phòng' : 'Đã vào phòng');
+  if (ffa) {
+    $('on-ffa-n').textContent = `${players.length}/${FFA_HUMANS}`;
+    $('on-ffa-list').innerHTML = players.map((p, i) => slot('', p.team === 'blue' ? 'police' : 'thief', i, esc(p.name), sub(p))).join('')
+      + Array.from({ length: Math.max(0, FFA_HUMANS - players.length) }, (_, i) => slot('bot', i % 2 ? 'police' : 'thief', players.length + i, 'Bot', `<span class="on-diff-v">${dn}</span>`)).join('');
+  }
   for (const team of ['blue', 'orange'] as Team[]) {
     const list = players.filter((p) => p.team === team);
     const free = Math.max(0, 5 - list.length);
     const bots = Math.min(free, botCounts?.[team] ?? free);
-    // Chủ phòng: mỗi bot có nút kích, chỗ trống có nút thêm lại bot
-    const kick = host ? `<button class="on-kick" data-kick="${team}" title="Kích bot này">Kích</button>` : '';
-    const add = host ? `<button class="on-add" data-add="${team}">+ Thêm bot</button>` : '';
-    $(`on-${team}`).innerHTML = list.map((p) => `<li>${esc(p.name)}${p.host ? '<small>chủ phòng</small>' : ''}</li>`).join('')
-      + Array.from({ length: bots }, () => `<li class="bot">bot${kick}</li>`).join('')
-      + Array.from({ length: free - bots }, () => `<li class="empty">trống${add}</li>`).join('');
+    const outfit = team === 'blue' ? 'police' : 'thief';
+    const kick = host ? `<button class="on-kick" data-kick="${team}">Bỏ bot</button>` : '';
+    const add = host ? `<button class="on-add" data-add="${team}">Thêm bot</button>` : '';
+    $(`on-${team}`).innerHTML = list.map((p, i) => slot('', outfit, i, esc(p.name), sub(p))).join('')
+      + Array.from({ length: bots }, (_, i) => slot('bot', outfit, list.length + i, 'Bot', `<span class="on-diff-v">${dn}</span>`, kick)).join('')
+      + Array.from({ length: free - bots }, () => `<li class="empty"><i class="ph"></i><div><b>Trống</b><small>Chờ người vào</small></div>${add}</li>`).join('');
+    const joinBtn = document.querySelector<HTMLButtonElement>(`.on-team button[data-team="${team}"]`)!;
+    joinBtn.textContent = myTeam === team ? 'Đội của bạn' : 'Vào đội này';
+    joinBtn.classList.toggle('on', myTeam === team);
   }
   $('on-go').classList.toggle('hidden', !host);
   $('on-wait').classList.toggle('hidden', !!host);
-  // Bản đồ: chủ phòng chọn, người vào phòng chỉ xem
-  $('on-mapseg').classList.toggle('hidden', !host);
-  $('on-mapname').classList.toggle('hidden', !!host);
-  $('on-mapname').textContent = mapName(host ? settings.map : clientMap);
   if (host) $('on-code-v').textContent = host.code;
+  else if (client) $('on-code-v').textContent = codeEl.value.trim().toUpperCase();
 }
 
 /** Rời phòng (đóng phòng nếu là chủ phòng), dừng trận online nếu đang chơi. */
@@ -381,35 +686,26 @@ function leaveOnline(msg = '') {
   clientPlayers = [];
   clientBots = undefined;
   clientMap = 'hue';
+  clientMode = 'bomb';
+  clientDiff = 'hard';
   if (was && game.mode !== 'solo') { game.quit(); pause.classList.add('hidden'); end.classList.add('hidden'); }
+  if (was && !starting) backToHub('online');
   renderLobby();
-  status(msg);
-  if (was && msg) { menu.classList.add('hidden'); onlineEl.classList.remove('hidden'); }
-  else if (was) { onlineEl.classList.add('hidden'); menu.classList.remove('hidden'); }
+  if (was || msg) status(msg);
 }
 
-/** Vào trận online: ẩn các bảng, khóa chuột (trình duyệt chặn thì click vào màn hình để chơi). */
+/** Vào trận online: ẩn sảnh, khóa chuột (trình duyệt chặn thì click vào màn hình để chơi). */
 function enterMatch() {
-  onlineEl.classList.add('hidden');
   menu.classList.add('hidden');
   end.classList.add('hidden');
   pause.classList.add('hidden');
   settingsEl.classList.add('hidden');
+  keysPanel.classList.add('hidden');
   game.input.lock();
   if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
 }
 
-$('open-online').addEventListener('click', () => {
-  menu.classList.add('hidden');
-  onlineEl.classList.remove('hidden');
-  status('');
-  renderLobby();
-});
-$('on-back').addEventListener('click', () => {
-  if (host || client) { leaveOnline(); return; }
-  onlineEl.classList.add('hidden');
-  menu.classList.remove('hidden');
-});
+$('on-back').addEventListener('click', () => leaveOnline());
 $('on-create').addEventListener('click', async () => {
   if (busy) return;
   busy = true;
@@ -431,11 +727,13 @@ const join = async () => {
   busy = true;
   status('Đang vào phòng…');
   try {
-    const c = await joinRoom(game, code, myName());
+    clientName = myName();
+    const c = await joinRoom(game, code, clientName);
     client = c;
-    c.onLobby = (players, bots, map) => {
+    c.onLobby = (players, bots, map, mode, diff) => {
       clientPlayers = players; clientBots = bots;
-      // Tải sẵn bản đồ chủ phòng chọn, lúc vào trận khỏi phải chờ
+      if (mode) clientMode = mode;
+      if (diff) clientDiff = diff;
       if (map && isMapId(map)) { clientMap = map; void loadMapModel(map); }
       renderLobby();
     };
@@ -443,27 +741,26 @@ const join = async () => {
     c.onError = (m) => leaveOnline(m);
     c.onClosed = () => leaveOnline('Chủ phòng đã đóng phòng hoặc mất kết nối.');
     c.onStart = enterMatch;
-    status('Đã vào phòng.');
+    status('Đã vào phòng. Chờ chủ phòng bắt đầu.');
     renderLobby();
   } catch (e) {
-    status((e as Error).message);
+    status(`Không vào được phòng: ${(e as Error).message}`);
   } finally { busy = false; }
 };
 $('on-join').addEventListener('click', join);
-// Đóng tab / tải lại trang: báo cho mọi người trong phòng ngay
 window.addEventListener('pagehide', () => { host?.close(); client?.close(); });
 codeEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
-document.querySelectorAll<HTMLButtonElement>('.on-team button').forEach((b) => b.addEventListener('click', () => {
+document.querySelectorAll<HTMLButtonElement>('.on-team button[data-team]').forEach((b) => b.addEventListener('click', () => {
   const team = b.dataset.team as Team;
   if (host) {
-    if (host.me.team !== team && host.players().filter((p) => p.team === team).length >= 5) { status('Đội đó đã đủ 5 người.'); return; }
+    if (host.mode === 'bomb' && host.me.team !== team && host.players().filter((p) => p.team === team).length >= 5) { status('Đội đó đã đủ 5 người.'); return; }
     host.setMyTeam(team);
   } else client?.setTeam(team);
 }));
 $('on-copy').addEventListener('click', () => {
-  if (host) navigator.clipboard?.writeText(host.code).then(() => status('Đã sao chép mã phòng.'), () => {});
+  const code = $('on-code-v').textContent ?? '';
+  if (code) navigator.clipboard?.writeText(code).then(() => status('Đã sao chép mã phòng.'), () => status('Trình duyệt không cho sao chép, hãy chép tay mã phòng.'));
 });
-// Chủ phòng kích bot / thêm lại bot
 for (const team of ['blue', 'orange'] as Team[]) $(`on-${team}`).addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button');
   if (!host || !b) return;
@@ -473,13 +770,13 @@ for (const team of ['blue', 'orange'] as Team[]) $(`on-${team}`).addEventListene
 $('on-go').addEventListener('click', () => {
   if (!host) return;
   const bots = host.bots(), players = host.players();
-  const empty = (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
+  const empty = host.mode !== 'bomb' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
   if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
   game.input.enterFullscreen();
   if (mapReady(settings.map)) { host.start(); enterMatch(); return; }
   const h = host;
   void ensureMap(settings.map, status).then(() => {
-    if (host !== h) return; // đã rời phòng trong lúc chờ tải
+    if (host !== h) return;
     h.start();
     enterMatch();
   });
@@ -500,6 +797,8 @@ window.addEventListener('keydown', (e) => {
     settings.showFps = settings.showFps === 'on' ? 'off' : 'on';
     save();
     game.applySettings(false);
-    document.querySelectorAll<HTMLElement>('.seg[data-key="showFps"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === settings.showFps));
+    refreshSeg('showFps');
   }
 });
+
+showScreen('normal');

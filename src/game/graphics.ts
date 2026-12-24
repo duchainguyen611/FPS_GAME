@@ -410,6 +410,24 @@ void main() {`)
     });
   }
 
+  /** Biên dịch riêng `root` với đèn của `scene`, vào đích vẽ cảnh (đúng biến thể màu / nén tông như khi vẽ thật). */
+  precompileWith(root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene) {
+    this.withSceneTarget(() => { this.renderer.compile(root, camera, scene); });
+  }
+
+  /**
+   * Ảnh pháp tuyến của GTAO vẽ bằng vật liệu thay thế (overrideMaterial) mà renderer.compile không biên dịch: lưới instanced
+   * đục đầu tiên (khói) làm +1 shader giữa trận. Biên dịch sẵn bản đó cho các lưới `meshes` (chỉ khi GTAO bật).
+   */
+  precompileAoOverride(meshes: THREE.Mesh[]) {
+    if (!this.gtao.enabled || !meshes.length) return;
+    const nm = (this.gtao as unknown as { normalMaterial: THREE.Material }).normalMaterial;
+    const keep = meshes.map((m) => m.material);
+    for (const m of meshes) m.material = nm;
+    try { this.withSceneTarget(() => { for (const m of meshes) this.renderer.compile(m, this.camera, this.scene); }); }
+    finally { meshes.forEach((m, i) => { m.material = keep[i]; }); }
+  }
+
   precompileMap(root: THREE.Object3D) {
     // compileAsync bắt đầu biên dịch ngay rồi mới chờ driver, đích vẽ được trả lại trước khi nhường luồng.
     return this.withSceneTarget(() => this.renderer.compileAsync(root, this.camera, this.scene));

@@ -121,6 +121,7 @@ try {
         { name: 'dn_thung_kenh', at: { x: -32, y: 3.2, z: 3.6 }, look: { x: -32, y: 1.9, z: 0.5 }, back: 0, fly: true },
         { name: 'dn_thung_benca', at: { x: -20, y: 3.2, z: 73.4 }, look: { x: -20, y: 1.9, z: 70.3 }, back: 0, fly: true },
         { name: 'dn_thang_tay_A', at: { x: 45, y: 4, z: -29 }, look: { x: 37, y: 5.5, z: -39 }, back: 0 },
+        { name: 'dn_cot_co_A', at: { x: 22, y: 4, z: -54 }, look: { x: 34, y: 10, z: -56 }, back: 0 },
         // lan can đá dọc hông ba đợt thang khu A (world/dnStairs.ts DN_A_RAILS): từ phố, và từ đỉnh thang tây nhìn xuống
         { name: 'dn_lancan_tay', at: { x: 44.5, y: 4, z: -33 }, look: { x: 39, y: 5.5, z: -39 }, back: 0 },
         { name: 'dn_lancan_tay_tren', at: { x: 38.5, y: 7, z: -43.5 }, look: { x: 41.5, y: 4, z: -34 }, back: 0 },
