@@ -13,6 +13,8 @@ const OUTLINE_SKIP = new Set(['decal', 'sleeve_badge', 'glass']);
  */
 export const OLD_HEAD_SCALE = { width: 0.95, height: 0.82 };
 import type { Character } from './character';
+import { BONES, creatureGeometry, creatureMaterial, creatureMesh, creaturePose, type Bone } from './infection/creature';
+import type { CreatureLook } from './infection/mode';
 import { TpHands, tpHandsOn } from './tpHands';
 import { WEAPONS, type WeaponId } from './weapons';
 
@@ -139,7 +141,7 @@ function holdOf(id: WeaponId): string {
   return h;
 }
 
-const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
+const _eu = new THREE.Euler(), _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 const FADE = 0.15;
 const _z = new THREE.Vector3(0, 0, 1);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -309,6 +311,60 @@ export class GlbCharacterModel {
     this.tpHands?.setOutline(on);
   }
 
+  /** Đại Dịch: đang là zombie / Hero (game gán trước mỗi lần update); null = người thường. */
+  creature: CreatureLook | null = null;
+  private skin: { mesh: THREE.SkinnedMesh; hull: THREE.SkinnedMesh; hidden: THREE.Object3D[]; form: string } | null = null;
+
+  /** Đổi thân người ↔ thân zombie / Hero: ẩn lưới gốc, gắn lưới mới vào cùng bộ xương (hoạt ảnh giữ nguyên). */
+  private wearCreature() {
+    const k = this.creature, body = this.body!;
+    if (!k) {
+      if (!this.skin) return;
+      for (const o of [this.skin.mesh, this.skin.hull]) o.removeFromParent();
+      this.skin.mesh.skeleton.dispose();
+      for (const o of this.skin.hidden) o.visible = true;
+      for (const h of this.outlines) h.visible = this.outlined;
+      this.skin = null;
+      body.scale.set(1, 1, 1);
+      this.upperArmL?.scale.set(1, 1, 1); this.upperArmR?.scale.set(1, 1, 1);
+      return;
+    }
+    if (!this.skin) {
+      const hidden: THREE.Object3D[] = [];
+      body.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) hidden.push(o); });
+      const mesh = creatureMesh(k.form, (b) => body.getObjectByName(b)!), hull = new THREE.SkinnedMesh(mesh.geometry, outlineMaterial());
+      hull.bind(mesh.skeleton, mesh.bindMatrix);
+      hull.frustumCulled = false;
+      body.add(mesh, hull);
+      this.skin = { mesh, hull, hidden, form: '' };
+    }
+    const s = this.skin;
+    if (s.form !== k.form) {
+      s.form = k.form;
+      s.mesh.geometry = s.hull.geometry = creatureGeometry(k.form);
+      addOutlineNormals(s.mesh.geometry);
+      body.scale.set(...k.scale);
+      this.upperArmL?.scale.setScalar(k.arm); this.upperArmR?.scale.setScalar(k.arm);
+    }
+    for (const o of s.hidden) o.visible = false;
+    for (const h of this.outlines) h.visible = false;
+    s.mesh.material = creatureMaterial(k.finish);
+    s.mesh.castShadow = k.finish !== 'veil';
+    s.hull.visible = this.outlined && k.finish !== 'veil';
+  }
+
+  /** Dáng thân trên của zombie / Hero, ghi đè xương sau hoạt ảnh (chân vẫn theo clip). */
+  private poseCreature(c: Character, k: CreatureLook, time: number) {
+    const a = this.low, step = a ? (a.time / Math.max(0.01, a.getClip().duration)) * Math.PI * 2 : 0;
+    const pose = creaturePose({ form: k.form, time, step, run: clamp(c.hSpeed() / 6, 0, 1), air: !c.onGround, pitch: c.pitch, swing: k.swing, cast: k.cast, guard: k.guard, seed: c.id });
+    for (const b of BONES) {
+      const r = pose[b as Bone], o = r && this.body!.getObjectByName(b);
+      if (!r || !o) continue;
+      if (!this.tweaked.has(o)) this.tweaked.set(o, o.quaternion.clone());
+      o.quaternion.setFromEuler(_eu.set(r[0], r[1], r[2]));
+    }
+  }
+
   /** `variant`: chọn bộ đồ (thường là id nhân vật, để mỗi người một kiểu và giữ nguyên cả trận). */
   constructor(private variant: number) {}
 
@@ -320,6 +376,7 @@ export class GlbCharacterModel {
     disposeSkeletons(this.body);
     this.body.removeFromParent();
     this.body = null;
+    this.skin = null;
   }
 
   private dress(outfit: Outfit) {
@@ -416,6 +473,7 @@ export class GlbCharacterModel {
     if (outfit !== this.outfit) this.dress(outfit);
     if (!this.body) { this.root.visible = false; return; }
     this.root.visible = true;
+    this.wearCreature();
     this.root.position.lerpVectors(c.prevPos, c.pos, alpha);
     this.root.rotation.y = c.yaw;
     const def = c.weapon.def;
@@ -442,10 +500,11 @@ export class GlbCharacterModel {
       this.groundBomb.rotation.set(0, 0, 0);
     }
     if (shown) { shown.g.visible = !defusing && !drawing && !onGround; if (shown.left) shown.left.visible = !defusing && !drawing; }
+    if (this.skin && shown) { shown.g.visible = false; if (shown.left) shown.left.visible = false; if (this.backpack) this.backpack.visible = false; }
     if (defusing && !this.tool) this.tool = buildTool(this.socket);
     if (this.tool) { this.tool.pliers.visible = defusing && !c.kit; this.tool.kit.visible = defusing && c.kit; }
     const hold = holdOf(def.id);
-    this.tpHands?.setHold(hold, c.alive);
+    if (!this.skin) this.tpHands?.setHold(hold, c.alive);
 
     if (!c.alive) {
       // Chết: cả người ngã (hoạt ảnh chạy một lần rồi nằm yên)
@@ -523,6 +582,7 @@ export class GlbCharacterModel {
     }
     this.untweak();
     this.mixer.update(dt);
+    if (this.creature) { this.poseCreature(c, this.creature, time); return; }
     // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
     // Cầm / ném lựu: người đứng thẳng, không ngửa ra sau khi ném xa hay cúi khi ném xuống thấp
     if (!c.action && hold !== 'Grenade') this.tweak(this.chest, _q.setFromAxisAngle(_x, -c.pitch * 0.7));

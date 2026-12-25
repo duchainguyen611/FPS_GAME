@@ -82,6 +82,7 @@ export class NavGrid {
    * @example const nav = new NavGrid(boxes, 0.45, true); for (const _ of nav.steps(boxes)) {}
    */
   *steps(boxes: AABB[], agentRadius = 0.45): Generator<void, void, void> {
+    boxes = boxes.filter((b) => !b.crawl);   // lối chui: bot tự ngồi khi qua
     const self = this as { -readonly [K in 'n' | 'blocked' | 'flat']: NavGrid[K] };
     const ORIGIN = this.origin;
     const n = self.n = Math.round(MAP_SIZE / this.res);

@@ -47,6 +47,15 @@ describe('roster 16 nhân vật', () => {
     }
   });
 
+  it('Đại Dịch: 16 người chung một đội, 8 đặc nhiệm + 8 thường phục, không ai trùng dù người chơi đổi mẫu', () => {
+    const chars = Array.from({ length: 16 }, (_, i) => ({ id: 1 + i * 3, team: 'blue' as Team }));
+    for (const [me, variant, seed] of [[0, null, null], [0, 6, 123], [11, 2, 9], [15, null, 4]] as const) {
+      assignVariants(chars, chars[me].id, variant, seed);
+      const worn = chars.map((c, i) => rosterOf((i < 8) !== (me >= 8 && i % 8 === me % 8) ? 'police' : 'thief', c.id).id);
+      expect(new Set(worn).size).toBe(16);
+    }
+  });
+
   it('cùng danh sách thì cùng kết quả (các máy trong phòng thấy giống nhau)', () => {
     const chars = teams(5);
     assignVariants(chars);

@@ -16,6 +16,7 @@ export const MAP_BLURB: Record<MapId, string> = {
   sai_gon: 'Kênh, chợ, dãy chung cư',
   da_nang: 'Tháp Chăm, Chợ Hàn, vòng quay',
   sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
+  co_lang: 'Lăng tẩm cổ kiểu Huế, chiều tối, sương nhẹ',
 };
 
 /** Tên và mô tả độ khó bot (mục 3.1). */
@@ -55,14 +56,19 @@ export const FUN_MODES: FunMode[] = [
     id: 'teamdeathmatch', name: 'Đấu đội', tagline: '8 đấu 8, đội hạ nhiều hơn thắng', accent: '#7cc4ff', weapon: 'm4a4',
     rules: '16 người, hai đội. Hồi sinh sau 3 giây, trận 12 phút. Mỗi 2 phút cả phòng đổi nhóm súng, từ súng lục tới súng trường. Chết rồi bấm B để chọn khẩu. Nhân vật ngẫu nhiên trong 16 mẫu, đồng đội cùng phe với bạn. Bản đồ Sa Pa.',
   },
+  {
+    id: 'infection', name: 'Đại Dịch', tagline: 'Sống sót hoặc lây nhiễm', accent: '#8fd14a', weapon: 'xm1014',
+    rules: '16 người, 16 vòng, mỗi vòng 3 phút. Bấm B chọn vũ khí miễn phí trong 20 giây đầu, rồi 3 người thành zombie. Zombie nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Người cuối cùng có thể biến thành Hero. Bản đồ Cổ Lăng Đại Việt.',
+  },
 ];
 
 /** Luật một câu dưới ô chọn chế độ ở phòng chờ online. */
-export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm', string> = {
+export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf', string> = {
   bomb: '5 đấu 5, đặt hoặc gỡ bom.',
   dm: 'Ai cũng là địch, hạ nhiều nhất thì thắng.',
   gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
   tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
+  inf: '3 người đầu tiên thành zombie, lây dần cả phòng. 16 vòng, tính điểm cá nhân.',
 };
 
 /** Súng 5 nhân vật sảnh cầm theo phe (chỉ để nhìn). */

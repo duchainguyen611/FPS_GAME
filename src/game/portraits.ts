@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { characterKeyOf, characterModel, type Outfit } from './assets';
+import { BONES, creatureMesh, creaturePose, isHeroForm, type Bone, type FormId } from './infection/creature';
 import { ROSTER_PER_OUTFIT } from './roster';
 
 /**
@@ -57,10 +58,48 @@ export function portraitUrl(outfit: Outfit, variant: number): string | null {
   const url = renderer!.domElement.toDataURL('image/png');
   scene!.remove(body);
   cache.set(id, url);
+  releaseLater();
+  return url;
+}
+
+/**
+ * Ảnh đại diện của một chủng zombie / Hero (Đại Dịch), để đổi huy hiệu dưới màn hình khi người chơi biến đổi.
+ * Dựng cùng khối hình với nhân vật trong trận. Gọi sẵn lúc dựng trận (game.ts prewarmCreatures) để không khựng giữa vòng.
+ */
+export function creaturePortraitUrl(form: FormId): string | null {
+  const id = `form:${form}`;
+  if (cache.has(id)) return cache.get(id)!;
+  const m = characterModel('police', 0);
+  if (!m) return null;
+  if (!setup()) { cache.set(id, null); return null; }
+  const body = m.scene;
+  body.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
+  const idle = THREE.AnimationClip.findByName(m.animations, 'Idle_Pistol');
+  if (idle) { const mx = new THREE.AnimationMixer(body); mx.clipAction(idle).play(); mx.update(0); }
+  const pose = creaturePose({ form, time: 0, step: 0, run: 0, air: false, pitch: 0, swing: null, cast: 0, guard: false, seed: 1 });
+  for (const b of BONES) { const r = pose[b as Bone]; if (r) body.getObjectByName(b)?.rotation.set(r[0], r[1], r[2]); }
+  const mesh = creatureMesh(form, (b) => body.getObjectByName(b)!);
+  body.add(mesh);
+  scene!.add(body);
+  body.updateMatrixWorld(true);
+  const at = body.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3());
+  // Đầu zombie chúi tới và có sừng / gai: khung quanh xương đầu, rộng hơn chân dung người một chút
+  const span = isHeroForm(form) ? 0.66 : 0.72, cy = at.y + 0.03, dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(camera!.fov / 2));
+  camera!.position.set(at.x + dist * 0.2, cy + 0.04, at.z + dist + 0.1);
+  camera!.lookAt(at.x, cy, at.z);
+  renderer!.render(scene!, camera!);
+  const url = renderer!.domElement.toDataURL('image/png');
+  scene!.remove(body);
+  mesh.skeleton.dispose();
+  cache.set(id, url);
+  releaseLater();
+  return url;
+}
+
+function releaseLater() {
   // Chụp xong cả loạt thì giải phóng WebGL (trình duyệt giới hạn số context)
   clearTimeout(disposeTimer);
   disposeTimer = window.setTimeout(() => { renderer?.dispose(); renderer?.forceContextLoss(); renderer = null; scene = null; camera = null; }, 2000);
-  return url;
 }
 
 /** Chụp sẵn chân dung cả 16 nhân vật trước khi hiện menu. */

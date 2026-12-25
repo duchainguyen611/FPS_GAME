@@ -67,17 +67,19 @@ export class Match {
 
   /**
    * deathmatch: chế độ hồi sinh, một đồng hồ 10 phút, không có bom (Tử chiến, Vua súng, Đấu đội).
+   * infection: Đại Dịch — đồng hồ và vòng do InfectionMode chạy rồi ghi sang đây (infection/mode.ts).
    * teams: Đấu đội — tính điểm theo đội, chỉ người khác đội mới là địch.
    */
-  constructor(blueSide: Side, readonly practice = false, readonly deathmatch = false, readonly teams = false) {
+  constructor(blueSide: Side, readonly practice = false, readonly deathmatch = false, readonly teams = false, readonly infection = false) {
     this.sideOf = { blue: blueSide, orange: blueSide === 'attack' ? 'defend' : 'attack' };
     if (practice) { this.phase = 'live'; this.timeLeft = 0; }
+    if (infection) { this.phase = 'live'; this.timeLeft = 0; return; }
     // Tử chiến: đứng yên đếm ngược DEATHMATCH.countdown giây rồi mới bắt đầu 10 phút
     if (deathmatch) { this.phase = 'freeze'; this.timeLeft = teams ? TDM.countdownSeconds : DEATHMATCH.countdown; }
   }
 
   /** Ai cũng là địch của nhau (Tử chiến, Vua súng). */
-  get ffa() { return this.deathmatch && !this.teams; }
+  get ffa() { return this.deathmatch && !this.teams && !this.infection; }
   /** Thời lượng trận của chế độ hồi sinh (giây). */
   get duration() { return this.teams ? TDM.durationSeconds : DEATHMATCH.duration; }
 
@@ -117,7 +119,7 @@ export class Match {
    */
   tick(dt: number, alive: Record<Team, number>): string[] {
     const ev: string[] = [];
-    if (this.practice || this.phase === 'over') return ev;
+    if (this.practice || this.infection || this.phase === 'over') return ev;
     this.timeLeft -= dt;
     if (this.deathmatch) {
       if (this.phase === 'freeze') {

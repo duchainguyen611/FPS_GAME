@@ -13,6 +13,8 @@ export interface AABB {
   noShot?: boolean;
   /** Chỉ chặn đạn / lựu (bộ hộp khoét sát hình nhà): người đi đã có hộp gốc của nhà chặn, bỏ qua khi tính di chuyển. */
   shotOnly?: boolean;
+  /** Thanh ngang trên lối chui: đứng thì vướng, ngồi thì qua. Lưới đi của bot coi là lối đi được (bot tự ngồi khi qua). */
+  crawl?: boolean;
 }
 
 // Danh sách hộp dùng cho di chuyển (bỏ hộp shotOnly), nhớ theo mảng hộp; mảng chỉ thêm phần tử nên so độ dài là đủ

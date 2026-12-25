@@ -7,7 +7,7 @@ const alive = { blue: 8, orange: 8 };
 const live = () => { const m = new Match('defend', false, true, true); m.tick(TDM.countdownSeconds, alive); return m; };
 
 describe('Đấu đội: số người và đồng hồ', () => {
-  it('16 người ở ba chế độ giải trí, đặt bom giữ 10', () => expect(MAX_PLAYERS).toEqual({ bomb: 10, dm: 16, gg: 16, tdm: 16 }));
+  it('16 người ở bốn chế độ giải trí, đặt bom giữ 10', () => expect(MAX_PLAYERS).toEqual({ bomb: 10, dm: 16, gg: 16, tdm: 16, inf: 16 }));
 
   it('không kết thúc sớm khi một đội chết hết hoặc dẫn xa', () => {
     const m = live();

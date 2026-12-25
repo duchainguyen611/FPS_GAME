@@ -374,6 +374,45 @@ export class Audio3D {
     o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05); br.stop(t + dur + 0.05);
   }
 
+  /**
+   * Tiếng gầm của zombie (Đại Dịch): cùng cách tổng hợp với painCry nhưng dây thanh trầm, rung thô và nhiều hơi khàn.
+   * seed giữ giọng riêng từng con; loud = lúc bị nhiễm; pos null = chính mình.
+   */
+  zombieGrowl(pos: Vector3 | null, seed: number, loud: boolean) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime, dur = loud ? 1.15 : 0.55, base = 52 + ((seed * 29) % 7) * 6;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(loud ? 0.95 : 0.5, t + 0.07);
+    out.gain.setValueAtTime(loud ? 0.95 : 0.5, t + dur * 0.5);
+    out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    out.connect(this.out(pos, loud ? 5 : 3));
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base * 1.5, t);
+    o.frequency.linearRampToValueAtTime(base * 1.9, t + dur * 0.25);
+    o.frequency.exponentialRampToValueAtTime(base * 0.8, t + dur);
+    // Rung thô ~28 Hz: tiếng gằn trong họng
+    const lfo = ctx.createOscillator(), depth = ctx.createGain(), rough = ctx.createGain();
+    lfo.frequency.value = 24 + ((seed * 13) % 5) * 3;
+    depth.gain.value = 0.45;
+    rough.gain.value = 0.55;
+    lfo.connect(depth).connect(rough.gain);
+    const br = ctx.createBufferSource(), brG = ctx.createGain();
+    br.buffer = this.noise;
+    brG.gain.value = 0.35;
+    o.connect(rough);
+    br.connect(brG).connect(rough);
+    for (const [f, q, g] of [[330, 4, 1], [820, 6, 0.6], [2100, 5, 0.25]] as const) {
+      const bp = ctx.createBiquadFilter(), gg = ctx.createGain();
+      bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      gg.gain.value = g;
+      rough.connect(bp).connect(gg).connect(out);
+    }
+    o.start(t); lfo.start(t); br.start(t, Math.random() * 0.5);
+    o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05); br.stop(t + dur + 0.05);
+  }
+
   bounce(pos: Vector3) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

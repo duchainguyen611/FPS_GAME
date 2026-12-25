@@ -9,7 +9,7 @@ import { LEVELS, type GunGameLevel } from './gunGame';
 import { GRENADE_LIMIT, GRENADE_MAX, type GrenadeId } from './weapons';
 
 /** Số người tối đa (tính cả bot) theo chế độ. Đặt bom giữ 5 đấu 5. */
-export const MAX_PLAYERS = { bomb: 10, dm: 16, gg: 16, tdm: 16 } as const;
+export const MAX_PLAYERS = { bomb: 10, dm: 16, gg: 16, tdm: 16, inf: 16 } as const;
 
 /** Mọi nhóm súng của Vua súng trừ Lựu đạn và Dao, từ súng lục lên súng trường (người dùng 2026-12-24). */
 const GUN_GROUPS: GunGameLevel[] = ['pistol', 'shotgun', 'smg', 'mg', 'sniper', 'rifle'];

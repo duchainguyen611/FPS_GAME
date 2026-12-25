@@ -7,7 +7,7 @@ import type { GrenadeId } from './weapons';
  */
 export const GRENADE_RULES = {
   gravity: 9,
-  fuse: 1.6,            // lựu nổ, lựu chớp
+  fuse: 1.6,            // lựu chớp: nổ đúng giờ (kể cả trên không); lựu nổ: hết giờ VÀ đã chạm đất / mặt phẳng
   smokeDuration: 18,
   smokeRadius: 3.6,
   fireDuration: 7,
@@ -45,6 +45,8 @@ function gridOf(boxes: AABB[]): BoxGrid {
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, top = 0;
   for (const b of boxes) { minX = Math.min(minX, b.minX); minZ = Math.min(minZ, b.minZ); maxX = Math.max(maxX, b.maxX); maxZ = Math.max(maxZ, b.maxZ); top = Math.max(top, b.maxY); }
   if (!boxes.length) { minX = minZ = 0; maxX = maxZ = 1; }
+  // Chừa mép: quả lựu chạm mặt ngoài của hộp ngoài cùng thì tâm nằm ngoài khung hộp, vẫn phải tìm ra hộp đó
+  minX -= 0.1; minZ -= 0.1; maxX += 0.1; maxZ += 0.1;
   const nx = Math.max(1, Math.ceil((maxX - minX) / GRID_CELL)), nz = Math.max(1, Math.ceil((maxZ - minZ) / GRID_CELL));
   const cells: AABB[][] = Array.from({ length: nx * nz }, () => []);
   for (const b of boxes) {
@@ -58,15 +60,36 @@ function gridOf(boxes: AABB[]): BoxGrid {
   return g;
 }
 
-function hitsBox(boxes: AABB[], p: Vec3): AABB | null {
+function hitsBox(boxes: AABB[], p: Vec3, pad = R): AABB | null {
   const g = gridOf(boxes);
-  if (p.y - R > g.top) return null;
+  if (p.y - pad > g.top) return null;
   const c = Math.floor((p.x - g.minX) / GRID_CELL), r = Math.floor((p.z - g.minZ) / GRID_CELL);
   if (c < 0 || r < 0 || c >= g.nx || r >= g.nz) return null;
   for (const b of g.cells[r * g.nx + c]) {
-    if (insideSolid(b, p.x, p.y, p.z, R)) return b;
+    if (insideSolid(b, p.x, p.y, p.z, pad)) return b;
   }
   return null;
+}
+
+/**
+ * Điểm thả lựu: từ mắt ra trước `offset` mét theo hướng ném, nhưng dừng lại trước tường.
+ * Đứng sát tường mà thả thẳng ở `offset` thì quả lựu nằm trong tường, mọi hướng đều bị chặn nên dính luôn ở đó.
+ */
+export function throwOrigin(eye: Vec3, dir: Vec3, offset: number, boxes: AABB[]): Vec3 {
+  const at = (d: number) => ({ x: eye.x + dir.x * d, y: eye.y + dir.y * d, z: eye.z + dir.z * d });
+  const steps = 10, pad = R + 0.005;   // chừa thêm 5 mm: vị trí gửi qua mạng bị làm tròn tới mm
+  let free = 0;
+  for (let i = 1; i <= steps; i++) {
+    const d = (offset * i) / steps;
+    if (hitsBox(boxes, at(d), pad)) return at(free);
+    free = d;
+  }
+  return at(offset);
+}
+
+/** Lựu nổ phát nổ chưa: hết ngòi và đã chạm đất / mặt phẳng ít nhất một lần (chạm tường không tính). */
+export function heReady(age: number, grounded: boolean): boolean {
+  return grounded && age >= GRENADE_RULES.fuse;
 }
 
 /**
@@ -102,8 +125,9 @@ export function integrateGrenade(pos: Vec3, vel: Vec3, dt: number, boxes: AABB[]
       }
       // Đi tiếp theo hướng mới (trượt dọc mặt dốc) nếu không đâm vào gì
       pos.x += vel.x * h; pos.y += vel.y * h; pos.z += vel.z * h;
-      if (hitsBox(boxes, pos) || pos.y < floorAt(pos.x, pos.z) + R) { pos.x = px; pos.y = py; pos.z = pz; }
-      continue;
+      if (!hitsBox(boxes, pos) && pos.y >= floorAt(pos.x, pos.z) + R) continue;
+      // Khe giữa mái dốc và tường: không trượt tiếp được thì xét từng trục bên dưới để nảy khỏi tường (không thì treo mãi ở khe)
+      pos.x = px; pos.y = py; pos.z = pz;
     }
     pos.x += vel.x * h;
     if (hitsBox(boxes, pos)) { pos.x -= vel.x * h; bounce = Math.max(bounce, Math.abs(vel.x)); vel.x *= -0.45; vel.z *= 0.8; vel.y *= 0.8; }
@@ -134,10 +158,12 @@ export function simulateGrenade(type: GrenadeId, origin: Vec3, vel: Vec3, boxes:
   const pos = { x: origin.x, y: origin.y, z: origin.z };
   const v = { x: vel.x, y: vel.y, z: vel.z };
   const dt = 1 / 60;
+  let grounded = false;
   for (let age = dt; age <= maxTime; age += dt) {
     const r = integrateGrenade(pos, v, dt, boxes);
+    if (r.landed) grounded = true;
     const speed = Math.hypot(v.x, v.y, v.z);
-    if ((type === 'luuNo' || type === 'luuChop') && age >= G.fuse) return { pos, time: age };
+    if (type === 'luuNo' ? heReady(age, grounded) : type === 'luuChop' && age >= G.fuse) return { pos, time: age };
     if (type === 'luuKhoi' && age > 0.8 && speed < 0.3) return { pos, time: age };
     if (type === 'luuChay' && r.landed && age > 0.05) return { pos, time: age };
     if (type === 'luuChay' && age > G.molotovAirTime) return null;

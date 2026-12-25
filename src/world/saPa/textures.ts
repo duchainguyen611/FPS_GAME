@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { hash } from './kit';
 
 /** Ảnh bề mặt của map Sa Pa, vẽ bằng canvas lúc dựng map (không dùng ảnh ngoài). Mọi ảnh lặp liền mép. */
-const S = 512;
+export const S = 512;
 /** Số mét một ảnh phủ. */
 export const TILE = { planks: 2, stone: 2.4, clay: 3, tiles: 2, paving: 3.2, dirt: 5, straw: 1.2 } as const;
 
-type G = CanvasRenderingContext2D;
-function make(w: number, h: number, draw: (g: G) => void, repeat = true): THREE.CanvasTexture {
+export type G = CanvasRenderingContext2D;
+/** Ảnh vẽ bằng canvas (Cổ Lăng dùng chung các hàm vẽ này). */
+export function make(w: number, h: number, draw: (g: G) => void, repeat = true): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d')!);
@@ -18,7 +19,7 @@ function make(w: number, h: number, draw: (g: G) => void, repeat = true): THREE.
   return t;
 }
 /** Nhiễu nhiều tầng, lặp liền mép sau `S` điểm ảnh; `f`: số ô ở tầng đầu. */
-function fbm(x: number, y: number, f: number, seed: number, oct = 4) {
+export function fbm(x: number, y: number, f: number, seed: number, oct = 4) {
   let v = 0, a = 0.5, n = f;
   for (let o = 0; o < oct; o++) {
     const px = (x / S) * n, py = (y / S) * n, i = Math.floor(px), j = Math.floor(py), u = px - i, w = py - j;
@@ -38,7 +39,7 @@ function dust(g: G, seed: number, f: number, lo: number, hi: number, max: number
   g.putImageData(im, 0, 0);
 }
 /** Chấm loang lặp liền mép. */
-function specks(g: G, n: number, seed: number, colors: string[], r0: number, r1: number) {
+export function specks(g: G, n: number, seed: number, colors: string[], r0: number, r1: number) {
   for (let i = 0; i < n; i++) {
     const x = hash(i, seed) * S, y = hash(i, seed + 1) * S, r = r0 + hash(i, seed + 2) * (r1 - r0);
     g.fillStyle = colors[Math.floor(hash(i, seed + 3) * colors.length)];
@@ -48,7 +49,7 @@ function specks(g: G, n: number, seed: number, colors: string[], r0: number, r1:
     }
   }
 }
-const rgb = (r: number, g: number, b: number, k = 1) => `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
+export const rgb = (r: number, g: number, b: number, k = 1) => `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
 
 const PAINT: Record<keyof typeof TILE, (g: G) => void> = {
   // Ván gỗ pơ mu dựng đứng, bạc màu sương gió

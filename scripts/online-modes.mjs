@@ -1,12 +1,12 @@
 // Kiểm tra chơi online Tử chiến / Vua súng + độ khó bot ở phòng chờ (người dùng 2026-12-22).
 // Mỗi chế độ một phòng mới, hai cửa sổ: chủ phòng tạo phòng, "Khách" vào bằng mã. Cần mạng (máy chủ tìm phòng PeerJS công cộng).
-// Chạy: node scripts/online-modes.mjs [gg|dm|bomb|tdm ...] → ảnh ở production/qa/evidence/online-modes/
+// Chạy: node scripts/online-modes.mjs [gg|dm|bomb|tdm|inf ...] → ảnh ở production/qa/evidence/online-modes/
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 const dir = 'production/qa/evidence/online-modes';
 mkdirSync(dir, { recursive: true });
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['bomb', 'gg', 'dm', 'tdm'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['bomb', 'gg', 'dm', 'tdm', 'inf'];
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0] + 'play/';
@@ -127,6 +127,52 @@ async function tdm() {
   await close();
 }
 
+/** Đại Dịch: chủ phòng quyết định mọi luật, máy khách chỉ gửi lệnh và thấy đúng như chủ phòng. */
+async function infection() {
+  const { host, guest, close } = await room();
+  await host.click('#on-modeseg button[data-v="inf"]');
+  ok(await until(guest, () => document.getElementById('on-modename').textContent === 'Đại Dịch'), 'Đại Dịch: máy khách thấy chế độ');
+  for (const p of [host, guest]) ok(await p.evaluate(() => ['on-diffseg', 'on-diffname', 'on-difflabel'].every((id) => document.getElementById(id).classList.contains('hidden'))), 'Đại Dịch: phòng chờ không có mục độ khó');
+  await host.screenshot({ path: `${dir}/phong_inf_chu.png` });
+  await guest.screenshot({ path: `${dir}/phong_inf_khach.png` });
+  await host.click('#on-go');
+  for (const p of [host, guest]) await until(p, () => window.__game.running && window.__game.inf && window.__game.chars.length === 16, null, 120000);
+  ok(await until(guest, () => window.__game.inf?.rules.phase === 'prep' && window.__game.map.id === 'co_lang' && window.__game.chars.every((c) => c.team === 'blue'), null, 15000), 'Đại Dịch: máy khách vào Cổ Lăng, 16 người chung phe');
+  const worn = (pg) => pg.evaluate(async () => { const { rosterOf } = await import('/src/game/roster.ts'); return window.__game.chars.map((c) => `${c.name}:${rosterOf(c.side === 'defend' ? 'police' : 'thief', c.id).id}`).sort(); });
+  const [wa, wb] = [await worn(host), await worn(guest)];
+  ok(wa.join() === wb.join() && new Set(wb.map((x) => x.split(':')[1])).size === 16, 'Đại Dịch: hai máy thấy cùng 16 nhân vật, không trùng');
+  await guest.evaluate(() => window.__game.inf.act('equip', 'ak47'));
+  ok(await until(host, () => window.__game.chars.find((c) => c.name === 'Khách').slots.primary?.def.id === 'ak47', null, 3000), 'Đại Dịch: khách đổi súng lúc chuẩn bị');
+  // Bot đứng yên, hai người thật không thành zombie đầu vòng: kết quả không phụ thuộc may rủi
+  await host.evaluate(() => { const g = window.__game, r = g.inf.rules; g.inf.bots.update = () => {}; for (const c of g.chars) if (c.human) r.get(c.id).startedZombie = 99; r.timeLeft = 0.1; });
+  ok(await until(guest, () => window.__game.inf.rules.phase === 'active' && window.__game.inf.rules.infectedLeft === 3, null, 5000), 'Đại Dịch: khách thấy bùng dịch, 3 zombie');
+  await guest.evaluate(() => window.__game.inf.act('equip', 'awp'));
+  await host.waitForTimeout(400);
+  ok(await host.evaluate(() => window.__game.chars.find((c) => c.name === 'Khách').slots.primary?.def.id === 'ak47'), 'Đại Dịch: chủ phòng từ chối đổi súng khi đang đánh');
+  const claw = () => host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), r = g.inf.rules; for (const x of r.all()) if (x.id !== k.id) x.turnUntil = 0; return r.claw(g.chars.find((c) => g.inf.isZombie(c)).id, k.id); });
+  console.log('    cào:', await claw());
+  ok(await until(guest, () => window.__game.inf.isHuman(window.__game.player) && !window.__game.inf.slot(window.__game.player).serum, null, 3000), 'Đại Dịch: cào lần 1, khách mất huyết thanh, vẫn là người');
+  console.log('    cào:', await claw());
+  ok(await until(guest, () => window.__game.inf.turning(window.__game.player) && window.__game.infHud.panel === 'class', null, 2000), 'Đại Dịch: cào lần 2, máy khách tự mở bảng chọn zombie');
+  await guest.keyboard.press('Digit7');
+  ok(await until(host, () => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'); return !g.inf.turning(k) && g.inf.slot(k).cls === 'frenzy' && k.team === 'orange'; }, null, 2000), 'Đại Dịch: khách chọn Cuồng Thi, chủ phòng nhận');
+  await guest.waitForTimeout(1200);
+  await guest.screenshot({ path: `${dir}/tran_inf_khach.png` });
+  await host.screenshot({ path: `${dir}/tran_inf_chu.png` });
+  await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), h = g.player; k.spawnProtectedUntil = 0; g.applyDamage(h, k, h.weapon.def, 99999, 1, 'chest', 5); });
+  ok(await until(guest, () => window.__game.inf.role(window.__game.player) === 'respawning', null, 2000), 'Đại Dịch: khách bị súng hạ, chờ hồi sinh');
+  await guest.evaluate(() => window.__game.inf.act('class', 'ape'));
+  ok(await until(guest, () => window.__game.inf.role(window.__game.player) === 'zombie' && window.__game.inf.slot(window.__game.player).cls === 'ape', null, 7500), 'Đại Dịch: khách hồi sinh đúng chủng đã chọn');
+  const state = (p) => p.evaluate(() => { const r = window.__game.inf.rules; return JSON.stringify([r.phase, r.round, r.survivors, r.infectedLeft, r.all().map((x) => [x.id, x.role, x.score]).sort((a, b) => a[0] - b[0])]); });
+  await host.waitForTimeout(500);
+  const [sa, sb] = [await state(host), await state(guest)];
+  ok(sa === sb, `Đại Dịch: vai, điểm, số người hai máy khớp${sa === sb ? '' : `\n  ${sa}\n  ${sb}`}`);
+  await guest.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await host.waitForTimeout(4000);
+  ok(await host.evaluate(() => window.__game.running && window.__game.chars.length === 16), 'Đại Dịch: khách rời, trận vẫn chạy đủ 16');
+  await close();
+}
+
 async function ffa(mode) {
   const name = mode === 'gg' ? 'Vua súng' : 'Tử chiến';
   const { host, guest, close } = await room();
@@ -181,7 +227,7 @@ async function ffa(mode) {
 }
 
 try {
-  for (const m of want) { console.log(`── ${m}`); if (m === 'bomb') await bomb(); else if (m === 'tdm') await tdm(); else await ffa(m); }
+  for (const m of want) { console.log(`── ${m}`); if (m === 'bomb') await bomb(); else if (m === 'tdm') await tdm(); else if (m === 'inf') await infection(); else await ffa(m); }
   ok(!errors.length, `không có lỗi trang (${errors.length})`);
 } finally { await browser.close(); await server.close(); }
 console.log(fails ? `${fails} mục HỎNG` : 'Tất cả ĐẠT');

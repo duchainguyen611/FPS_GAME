@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import type { AABB, Vec3 } from '../world/collision';
-import { GRENADE_RULES, integrateGrenade, R } from './grenadePhysics';
+import { GRENADE_RULES, heReady, integrateGrenade, R } from './grenadePhysics';
 
-export { GRENADE_RULES, integrateGrenade, simulateGrenade } from './grenadePhysics';
+export { GRENADE_RULES, integrateGrenade, simulateGrenade, throwOrigin } from './grenadePhysics';
 import type { Character } from './character';
 import { weaponObject } from './meshes';
 import { decoyGun, WEAPONS, type GrenadeId, type WeaponId } from './weapons';
 
 export interface Projectile {
   type: GrenadeId; owner: Character; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D; age: number; done: boolean;
+  /** Đã chạm đất / mặt phẳng ít nhất một lần (chạm tường không tính): lựu nổ chỉ nổ sau đó. */
+  grounded: boolean;
   /** Lựu mồi: súng sẽ giả tiếng (chốt lúc ném) và đã ném trúng ai chưa (mỗi quả chỉ tính một lần). */
   gun?: WeaponId; hit?: boolean;
 }
@@ -49,7 +51,7 @@ export class Grenades {
     const mesh = weaponObject(type);
     mesh.position.copy(origin);
     this.scene.add(mesh);
-    this.projectiles.push({ type, owner, pos: origin.clone(), vel: vel.clone(), mesh, age: 0, done: false, gun: type === 'luuMoi' ? decoyGun(owner) : undefined });
+    this.projectiles.push({ type, owner, pos: origin.clone(), vel: vel.clone(), mesh, age: 0, done: false, grounded: false, gun: type === 'luuMoi' ? decoyGun(owner) : undefined });
   }
 
   /** Tạo tạm khói (cả dạng đục lẫn mờ) và lửa để biên dịch shader trước. */
@@ -91,11 +93,12 @@ export class Grenades {
       const r = integrateGrenade(p.pos, p.vel, dt, boxes);
       if (r.bounce > 2) this.ev.bounce(p.pos);
       const landed = r.landed;
+      if (landed) p.grounded = true;
       p.mesh.position.copy(p.pos);
       p.mesh.rotation.x += dt * Math.hypot(p.vel.x, p.vel.z) * 3;
 
       const speed = p.vel.length();
-      if ((p.type === 'luuNo' || p.type === 'luuChop') && p.age >= G.fuse) this.detonate(p, time);
+      if (p.type === 'luuNo' ? heReady(p.age, p.grounded) : p.type === 'luuChop' && p.age >= G.fuse) this.detonate(p, time);
       else if (p.type === 'luuKhoi' && p.age > 0.8 && speed < 0.3) this.detonate(p, time);
       else if (p.type === 'luuMoi' && p.age > 0.8 && speed < 0.3) this.startDecoy(p, time);
       else if (p.type === 'luuChay' && landed && p.age > 0.05) this.detonate(p, time);
@@ -163,6 +166,16 @@ export class Grenades {
       this.spawnFire(p.pos, p.owner, time);
     }
     this.ev.detonate(p.type, p.pos, p.owner, false);
+  }
+
+  /** Khói tức thì tại một chỗ (Đại Dịch: Hắc Vụ phun sương), tắt sau `duration` giây. */
+  smokeAt(pos: THREE.Vector3, time: number, duration: number, color = 0x565c62) {
+    this.spawnSmoke(pos, time);
+    const s = this.smokes[this.smokes.length - 1];
+    s.pos.y = pos.y;
+    s.start = time - 0.9;                 // bung nhanh hơn lựu khói
+    s.end = time + duration;
+    s.mat.color.setHex(color);
   }
 
   private spawnSmoke(pos: THREE.Vector3, time: number) {

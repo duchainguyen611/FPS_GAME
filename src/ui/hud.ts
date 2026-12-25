@@ -3,7 +3,8 @@ import { HIT_FEEL, markerScale } from '../game/hitFeel';
 import type { Character, Side, Team } from '../game/character';
 import { SIDE_NAME } from '../game/character';
 import { outfitOf } from '../game/assets';
-import { portraitUrl } from '../game/portraits';
+import { isHeroForm, type FormId } from '../game/infection/creature';
+import { creaturePortraitUrl, portraitUrl } from '../game/portraits';
 import { GEAR_SVG, colorIconUrl, weaponIconUrl } from '../game/weaponIcons';
 import { deathmatchStandings, RULES, type Match, type RoundEnd } from '../game/match';
 import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
@@ -51,8 +52,10 @@ export const HUD_KILL_CARDS = 5;
 export const sideClass = (side: Side) => (side === 'attack' ? 'orange' : 'blue');
 /** Màu tên / chân dung của một người: theo đội; Đấu đội không đổi phe nên theo phe, khớp ô điểm và radar. */
 export const nameClass = (c: Character): Team => (document.body.classList.contains('tdm') ? sideClass(c.side) : c.team);
-const sideDot = (c: Character) => (c.side === 'attack' ? '#ff7a1f' : '#3f7dff');
-const sideDead = (c: Character) => (c.side === 'attack' ? '#ff9a4d' : '#6c9dff');
+/** Đại Dịch: hai phe là người / zombie (theo đội), không theo bộ đồ. */
+const infTeam = () => document.body.classList.contains('inf');
+const sideDot = (c: Character) => ((infTeam() ? c.team === 'orange' : c.side === 'attack') ? '#ff7a1f' : '#3f7dff');
+const sideDead = (c: Character) => ((infTeam() ? c.team === 'orange' : c.side === 'attack') ? '#ff9a4d' : '#6c9dff');
 
 /** Chấm giả trên radar (lựu mồi của địch đang bắn): vẽ theo phe của người ném, đặt ở chỗ quả lựu. */
 export interface RadarFake { c: Character; x: number; z: number }
@@ -287,7 +290,7 @@ export class Hud {
     }
     timer.classList.toggle('bomb', planted);
     timer.classList.toggle('warn', !match.practice && !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
-    this.set('round-label', match.teams ? 'Đấu đội' : match.deathmatch ? (document.body.classList.contains('gg') ? 'Vua súng' : 'Tử chiến') : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
+    this.set('round-label', match.infection ? `Vòng ${match.round}` : match.teams ? 'Đấu đội' : match.deathmatch ? (document.body.classList.contains('gg') ? 'Vua súng' : 'Tử chiến') : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
     for (const c of chars) {
       const el = this.portraits.get(c.id);
       if (!el) continue;
@@ -342,7 +345,7 @@ export class Hud {
     el.classList.toggle('dot', on && dot);
   }
 
-  updateVitals(c: Character, time: number, sideLabel: string, infiniteAmmo = false) {
+  updateVitals(c: Character, time: number, sideLabel: string, infiniteAmmo = false, form: FormId | null = null) {
     this.set('hp', String(Math.max(0, Math.ceil(c.health))));
     $('hp').classList.toggle('low', c.health <= 25);
     this.set('ap', String(Math.ceil(c.armor)));
@@ -350,12 +353,12 @@ export class Hud {
     // Mua cả mũ: chiếc mũ úp lên đỉnh khiên giáp
     document.querySelector('#vitals .vital.ap')?.classList.toggle('helmet', c.armor > 0 && !!c.helmet);
     // Huy hiệu giữa dải đáy: chân dung nhân vật, viền theo phe
-    const emb = `${outfitOf(c.side)}:${c.id}`;
+    const emb = form ?? `${outfitOf(c.side)}:${c.id}`;   // form: dạng zombie / Hero đang mang (Đại Dịch)
     if (this.last.emblem !== emb) {
       this.last.emblem = emb;
-      const el = $('emblem'), u = portraitUrl(outfitOf(c.side), c.id);
+      const el = $('emblem'), u = form ? creaturePortraitUrl(form) : portraitUrl(outfitOf(c.side), c.id);
       el.style.backgroundImage = u ? `url("${u}")` : '';
-      el.className = c.side;
+      el.className = form ? `form ${isHeroForm(form) ? 'hero' : 'zombie'}` : c.side;
     }
     // Thẻ bài sau huy hiệu: bao nhiêu mạng hạ trong vòng thì bấy nhiêu thẻ (tối đa HUD_KILL_CARDS)
     const kc = String(Math.min(HUD_KILL_CARDS, c.roundKills));
@@ -445,11 +448,11 @@ export class Hud {
     this.centerTimer = dur;
   }
 
-  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null, wallbang = false) {
+  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null, wallbang = false, heroIcon = '') {
     const el = document.createElement('div');
     // Hình khẩu súng / lựu có màu giống menu mua (nòng quay sang phải, về phía người bị hạ); chưa có hình thì ghi tên
     const name = WEAPONS[weaponId]?.name ?? weaponId, icon = colorIconUrl(weaponId);
-    const weapon = icon ? `<img class="wi" src="${icon}" alt="${name}" title="${name}">` : `[${name}]`;
+    const weapon = heroIcon || (icon ? `<img class="wi" src="${icon}" alt="${name}" title="${name}">` : `[${name}]`);
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
     el.innerHTML = (killer ? `<span class="${nameClass(killer)}">${killer.name}</span>` : '') +
       (killer && assister ? `<span class="as"> + </span><span class="${nameClass(assister)}">${assister.name}</span>` : '') +

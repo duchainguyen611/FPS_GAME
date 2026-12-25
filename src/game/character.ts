@@ -143,6 +143,8 @@ export class Character {
   ggLastKiller = -1;
   /** Hệ số tốc độ chạy thêm từ luật chế độ (Vua súng: cấp Dao chạy nhanh hơn). */
   speedMul = 1;
+  /** Đại Dịch: hộp trúng đạn to nhỏ theo dáng zombie [bề ngang, chiều cao]. */
+  hitScale: [number, number] = [1, 1];
   /** Hệ số trọng lực từ luật chế độ (Vua súng: sự kiện Trọng lực thấp). */
   gravityMul = 1;
   mvps = 0;
@@ -419,10 +421,10 @@ export class Character {
   /** Các hộp trúng đạn theo vùng (đầu, ngực, bụng, chân). */
   hitboxes(): HitBox[] {
     const k = this.crouchAmt;
-    const { x, y, z } = this.pos;
+    const { x, y, z } = this.pos, [sw, sh] = this.hitScale;
     return HIT_ZONES.map(({ group, stand, crouch, hw }) => ({
       group,
-      box: { minX: x - hw, maxX: x + hw, minZ: z - hw, maxZ: z + hw, minY: y + lerp(stand[0], crouch[0], k), maxY: y + lerp(stand[1], crouch[1], k), kind: 'crate' },
+      box: { minX: x - hw * sw, maxX: x + hw * sw, minZ: z - hw * sw, maxZ: z + hw * sw, minY: y + lerp(stand[0], crouch[0], k) * sh, maxY: y + lerp(stand[1], crouch[1], k) * sh, kind: 'crate' },
     }));
   }
 }

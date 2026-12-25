@@ -1,6 +1,6 @@
 import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { mountKeybindsPanel } from './ui/keybindsPanel';
-import { ALL_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, type MapId } from './world/mapData';
+import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, type MapId } from './world/mapData';
 import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
 import type { Difficulty } from './ai/types';
 import { warmWeaponIcons } from './game/weaponIcons';
@@ -131,7 +131,7 @@ function mixed(n: number): Side[] { return Array.from({ length: n }, (_, i) => (
 const FUN_RANDOM_KEY = 'diem-nong-fun-random';
 const funSide = { random: localStorage.getItem(FUN_RANDOM_KEY) === '1', roll: { side: 'defend' as Side, variant: 0 } };
 /** Chế độ bốc cả 16 mẫu, không cho chọn phe. */
-const rollsAll = () => !!funSel.mode.tiers || funSel.mode.id === 'teamdeathmatch';
+const rollsAll = () => !!funSel.mode.tiers || funSel.mode.id === 'teamdeathmatch' || funSel.mode.id === 'infection';
 function rollFunSide() { funSide.roll = { side: Math.random() < 0.5 ? 'attack' : 'defend', variant: Math.floor(Math.random() * ROSTER_PER_OUTFIT) }; }
 rollFunSide();
 /** Đấu thường: hạt giống đội hình 5 người (cả người chơi lẫn đồng đội), bốc lại mỗi lần mở màn; vào trận đúng 5 mẫu đang đứng ở sảnh. */
@@ -148,7 +148,7 @@ function sceneMap(): MapId {
 /** Trong phòng chờ online: nền theo chế độ đang chọn (Đặt bom: bản đồ đang chọn). null = chưa vào phòng. */
 function roomScene(): { map: MapId; view: LobbyView } | null {
   if (!(host || client)) return null;
-  const mode = host ? host.mode : clientMode, fun = { bomb: '', dm: 'deathmatch', gg: 'gungame', tdm: 'teamdeathmatch' }[mode];
+  const mode = host ? host.mode : clientMode, fun = { bomb: '', dm: 'deathmatch', gg: 'gungame', tdm: 'teamdeathmatch', inf: 'infection' }[mode];
   const map = host ? settings.map : clientMap;
   return LOBBY_FUN_VIEWS[fun] ?? { map, view: LOBBY_VIEWS[map] };
 }
@@ -391,10 +391,11 @@ pseg($('practice-ammo-seg'), 'off', (v) => { practicePick.ammo = v === 'on'; });
 pseg($('practice-respawn-seg'), 'on', (v) => { practicePick.respawn = v === 'on'; });
 
 let starting = false;
-async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, gunGame = false, teams = false) {
+async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, fun: string = 'deathmatch') {
+  const gunGame = fun === 'gungame', teams = fun === 'teamdeathmatch', infection = fun === 'infection';
   if (starting) return;
   starting = true;
-  const map = teams ? TDM_MAPS[0].id : deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
+  const map = infection ? INFECTION_MAPS[0].id : teams ? TDM_MAPS[0].id : deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
   const loading = $(practice ? 'practice-load' : deathmatch ? 'dm-load' : 'menu-load');
   const goBtns = ['play', 'dm-start', 'practice-start'].map((id) => $(id) as HTMLButtonElement);
   goBtns.forEach((b) => { b.disabled = true; });
@@ -417,12 +418,12 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
       loading.textContent = 'Đang chuẩn bị hình ảnh trận…';
       await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
       // Ngẫu nhiên: vào trận bằng phe vừa bốc (ghi vào dmSide như chọn tay)
-      if (funSide.random && !gunGame && !teams) { settings.dmSide = funSide.roll.side; save(); }
+      if (funSide.random && !gunGame && !teams && !infection) { settings.dmSide = funSide.roll.side; save(); }
       // Vua súng, Đấu đội: không ghi đè lựa chọn phe của Tử chiến, chỉ mượn phe vừa bốc cho trận này
       const keepSide = settings.dmSide;
-      if (gunGame || teams) settings.dmSide = funSide.roll.side;
+      if (gunGame || teams || infection) settings.dmSide = funSide.roll.side;
       game.playerVariant = funSide.roll.variant;
-      if (gunGame) game.startGunGame(map); else if (teams) game.startTeamDeathmatch(map); else game.startDeathmatch(map);
+      if (gunGame) game.startGunGame(map); else if (teams) game.startTeamDeathmatch(map); else if (infection) game.startInfection(map); else game.startDeathmatch(map);
       settings.dmSide = keepSide;
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     } else {
@@ -505,6 +506,7 @@ function renderTier() {
 function selectFunMode(i: number) {
   funSel.mode = FUN_MODES[i];
   funSel.tier = funSel.mode.tiers ? 0 : -1;
+  $('fun-diff').classList.toggle('hidden', FUN_MODES[i].id === 'infection');   // Đại Dịch: bot luôn mức Khó
   funList.querySelectorAll<HTMLElement>('.fun-card[data-i]').forEach((c) => c.classList.toggle('on', Number(c.dataset.i) === i));
   $('dm-title').textContent = funSel.mode.name.toUpperCase();
   $('dm-rules').textContent = funSel.mode.rules;
@@ -531,7 +533,7 @@ tierRow.addEventListener('click', (e) => {
 selectFunMode(0);
 dmStart.addEventListener('click', async () => {
   dmStart.disabled = true;
-  try { await startLocal(undefined, true, funSel.mode.id === 'gungame', funSel.mode.id === 'teamdeathmatch'); } finally { dmStart.disabled = false; }
+  try { await startLocal(undefined, true, funSel.mode.id); } finally { dmStart.disabled = false; }
 });
 
 // ── Trong trận: bảng tạm dừng, công cụ phòng tập ──
@@ -560,7 +562,7 @@ $('practice-change-map').addEventListener('click', () => {
 
 /** Dòng phụ ở bảng tạm dừng / kết thúc: chế độ · bản đồ, đổi màu nhấn theo chế độ đang chơi (SANH_GAME.md mục 5). */
 function matchModeLine(): string {
-  const fun = game.teamDm ? FUN_MODES.find((m) => m.id === 'teamdeathmatch') : game.gunGame ? FUN_MODES.find((m) => m.id === 'gungame') : game.deathmatch ? FUN_MODES.find((m) => m.id === 'deathmatch') : undefined;
+  const fun = game.inf ? FUN_MODES.find((m) => m.id === 'infection') : game.teamDm ? FUN_MODES.find((m) => m.id === 'teamdeathmatch') : game.gunGame ? FUN_MODES.find((m) => m.id === 'gungame') : game.deathmatch ? FUN_MODES.find((m) => m.id === 'deathmatch') : undefined;
   const online = !!(host || client);
   const accent = fun?.accent ?? (game.practicing ? ACCENT.practice : online ? ACCENT.online : ACCENT.normal);
   document.documentElement.style.setProperty('--accent', accent);
@@ -613,7 +615,7 @@ let clientMode: OnlineMode = 'bomb';
 let clientDiff: Difficulty = 'hard';
 let clientName = '';
 let busy = false;
-const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng', tdm: 'Đấu đội' };
+const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng', tdm: 'Đấu đội', inf: 'Đại Dịch' };
 function status(t: string) {
   const el = $('on-status');
   el.textContent = t;
@@ -652,7 +654,7 @@ function renderLobby() {
   const players = host ? host.players() : clientPlayers;
   const botCounts = host ? host.bots() : clientBots;
   const mode = host ? host.mode : clientMode, diff = host ? host.difficulty : clientDiff;
-  const ffa = mode === 'dm' || mode === 'gg';
+  const ffa = mode === 'dm' || mode === 'gg' || mode === 'inf';   // Đại Dịch: chưa chia phe ở phòng chờ
   const seats = maxHumans(mode), perTeam = teamSize(mode);
   $('on-lobby').classList.toggle('big', seats > 10);
   const me = host ? host.me.name : clientName;
@@ -664,13 +666,16 @@ function renderLobby() {
   markOnDiff(diff);
   $('on-modename').textContent = MODE_NAME[mode];
   $('on-diffname').textContent = DIFF_INFO[diff].name;
-  $('on-mapname').textContent = mapName(mode === 'tdm' ? TDM_MAPS[0].id : host ? settings.map : clientMap);
+  // Đại Dịch không chia độ khó
+  if (mode === 'inf') for (const id of ['on-diffseg', 'on-diffname']) $(id).classList.add('hidden');
+  $('on-difflabel').classList.toggle('hidden', mode === 'inf');
+  $('on-mapname').textContent = mapName(mode === 'inf' ? INFECTION_MAPS[0].id : mode === 'tdm' ? TDM_MAPS[0].id : host ? settings.map : clientMap);
   $('on-moderule').textContent = ONLINE_RULE[mode];
-  if (ffa) $('on-mapname').textContent = 'Ngẫu nhiên khi vào trận';
+  if (ffa && mode !== 'inf') $('on-mapname').textContent = 'Ngẫu nhiên khi vào trận';
   if (mode !== 'bomb') { $('on-mapseg').classList.add('hidden'); $('on-mapname').classList.remove('hidden'); }   // Đấu đội chỉ có Sa Pa; Tử chiến / Vua súng ngẫu nhiên
   $('on-ffa').classList.toggle('hidden', !ffa);
   document.querySelector<HTMLElement>('.on-teams')!.classList.toggle('hidden', ffa);
-  const dn = DIFF_INFO[diff].name;
+  const dn = mode === 'inf' ? 'Lấp chỗ trống' : DIFF_INFO[diff].name;
   const sub = (p: { name: string; host?: boolean }) => (p.name === me ? (p.host ? 'Bạn, chủ phòng' : 'Bạn') : p.host ? 'Chủ phòng' : 'Đã vào phòng');
   /** Người thật nổi bật hơn bot; ô của mình viền màu nhấn. */
   const kind = (p: { name: string; host?: boolean }) => `human${p.name === me ? ' me' : ''}${p.host ? ' owner' : ''}`;
@@ -800,12 +805,12 @@ for (const team of ['blue', 'orange'] as Team[]) $(`on-${team}`).addEventListene
 $('on-go').addEventListener('click', () => {
   if (!host) return;
   const bots = host.bots(), players = host.players();
-  const empty = host.mode === 'dm' || host.mode === 'gg' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
+  const empty = host.mode === 'dm' || host.mode === 'gg' || host.mode === 'inf' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
   if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
   game.input.enterFullscreen();
   const h = host;
   // Tử chiến / Vua súng: bản đồ ngẫu nhiên như chơi đơn; trận dựng xong thì trả lựa chọn bản đồ của phòng
-  const map = h.mode === 'tdm' ? TDM_MAPS[0].id : h.mode === 'bomb' ? settings.map : MAPS[Math.floor(Math.random() * MAPS.length)].id;
+  const map = h.mode === 'inf' ? INFECTION_MAPS[0].id : h.mode === 'tdm' ? TDM_MAPS[0].id : h.mode === 'bomb' ? settings.map : MAPS[Math.floor(Math.random() * MAPS.length)].id;
   const go = () => { h.map = map; h.start(); h.map = settings.map; enterMatch(); };
   if (mapReady(map)) { go(); return; }
   void ensureMap(map, status).then(() => {

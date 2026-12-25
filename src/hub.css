@@ -392,8 +392,9 @@
 .on-lobby.big .on-slots li .on-add { position: absolute; right: 8px; top: 8px; min-height: 44px; font-size: 16px; padding: 0 12px; }
 @media (max-height: 820px) {   /* phòng chờ có 2 hàng chế độ: gọn lại để không hiện thanh cuộn */
   .on-side .hub-label, .on-side #on-maprow .hub-label:first-child { margin: 10px 0 5px; }
-  .on-side { padding: 14px 18px; }
+  .on-side { padding: 8px 18px; }
   .on-side .seg button, .on-side .pseg button { min-height: 40px; }
+  #on-modeseg button { padding: 0 8px; }
   .on-actions { padding-top: 10px; }
   .on-actions .go { min-height: 62px; }
 }

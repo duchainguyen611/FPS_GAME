@@ -31,6 +31,23 @@ export const LIGHTING = {
   fogColor: 0xdcd8ce, horizonMid: 0xe6ddcd, horizonLow: 0xeed2ae, sunGlow: 0xffe2b8,
 };
 
+/** Không khí riêng của một bản đồ: chỉ đổi số đưa vào shader (màu, cường độ), không biên dịch lại. */
+export interface Mood {
+  sun: number; sunK: number; sky: number; ground: number; skyK: number; env: number;
+  fog: number; /** Tầm nhìn của sương không khí (m). */ visibility: number;
+  top: number; mid: number; low: number; glow: number; cloud: number;
+}
+const DAY: Mood = {
+  sun: LIGHTING.sunColor, sunK: LIGHTING.sunIntensity, sky: LIGHTING.skyColor, ground: LIGHTING.groundColor, skyK: LIGHTING.skyIntensity, env: LIGHTING.environmentIntensity,
+  fog: LIGHTING.fogColor, visibility: 380, top: 0x6f9ccc, mid: LIGHTING.horizonMid, low: LIGHTING.horizonLow, glow: LIGHTING.sunGlow, cloud: 0xffffff,
+};
+/** Cổ Lăng: chiều tối, sương nhẹ, vẫn đọc được dáng người (Đại Dịch mục 7). Bản đồ khác: nắng chiều chung. */
+const DUSK: Mood = {
+  sun: 0xffb27c, sunK: 2.6, sky: 0xaebce4, ground: 0x6e5e58, skyK: 1.15, env: 0.3,
+  fog: 0x8d7f8c, visibility: 210, top: 0x3c5486, mid: 0xb08a80, low: 0xdc9a6c, glow: 0xffb070, cloud: 0xb890a0,
+};
+export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : DAY);
+
 // ───────────────────────── Bóng đổ nhiều tầng ─────────────────────────
 
 /** Cấu hình bóng đổ nhiều tầng theo mức đồ họa (null = một bản đồ bóng phủ cả bản đồ như cũ). */
@@ -89,6 +106,9 @@ export class SunShadows {
     }
     this.track(this.scene);
   }
+
+  /** Mặt trời đổi màu / cường độ (đổi bản đồ): chép sang đèn của các tầng. */
+  retint() { for (const l of this.csm?.lights ?? []) { l.color.copy(this.sun.color); l.intensity = this.sun.intensity; } }
 
   /** Gắn bóng nhiều tầng cho mọi vật liệu có ánh sáng chưa gắn trong `root`. Rẻ: chỉ tra bảng khi đã gắn. */
   track(root: THREE.Object3D, visibleOnly = false) {
@@ -873,15 +893,15 @@ export function installAtmosphere(sunDir: THREE.Vector3) {
 }
 
 /** Sương theo mức đồ họa: Cao / Cực cao = sương không khí; còn lại sương thẳng `near`..`far` như cũ. */
-export function setAtmosphere(fog: THREE.Fog, on: boolean, near: number, far: number) {
+export function setAtmosphere(fog: THREE.Fog, on: boolean, near: number, far: number, visibility = ATMOSPHERE.visibility) {
   fog.near = on ? -ATMOSPHERE.start : near;
-  fog.far = on ? ATMOSPHERE.visibility : far;
+  fog.far = on ? visibility : far;
 }
 
 // ───────────────────────── Bầu trời ─────────────────────────
 
 /** Bầu trời chiều: dải màu theo độ cao, quầng mặt trời và mây trôi chậm (nhiễu fbm). */
-export function skyMaterial(sunDir: THREE.Vector3) {
+export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -889,10 +909,11 @@ export function skyMaterial(sunDir: THREE.Vector3) {
     uniforms: {
       sunDir: { value: sunDir.clone().normalize() },
       time: { value: 0 },
-      top: { value: new THREE.Color(0x6f9ccc) },
-      mid: { value: new THREE.Color(LIGHTING.horizonMid) },
-      low: { value: new THREE.Color(LIGHTING.horizonLow) },
-      sunCol: { value: new THREE.Color(LIGHTING.sunGlow) },
+      top: { value: new THREE.Color(mood.top) },
+      mid: { value: new THREE.Color(mood.mid) },
+      low: { value: new THREE.Color(mood.low) },
+      sunCol: { value: new THREE.Color(mood.glow) },
+      cloudCol: { value: new THREE.Color(mood.cloud) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -902,7 +923,7 @@ export function skyMaterial(sunDir: THREE.Vector3) {
         gl_Position = p;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 sunDir, top, mid, low, sunCol;
+      uniform vec3 sunDir, top, mid, low, sunCol, cloudCol;
       uniform float time;
       varying vec3 vDir;
       ${NOISE_GLSL}
@@ -919,7 +940,7 @@ export function skyMaterial(sunDir: THREE.Vector3) {
           vec2 uv = d.xz / (h + 0.18) * 1.6 + vec2(time * 0.004, time * 0.0015);
           float c = fbm(vec3(uv, time * 0.002));
           c = smoothstep(0.48, 0.78, c) * smoothstep(0.02, 0.25, h);
-          vec3 cloud = mix(vec3(1.0, 0.92, 0.82), vec3(1.15, 1.0, 0.85), pow(sd, 4.0));
+          vec3 cloud = mix(vec3(1.0, 0.92, 0.82), vec3(1.15, 1.0, 0.85), pow(sd, 4.0)) * cloudCol;
           col = mix(col, cloud * mix(0.85, 1.05, sd), c * 0.75);
         }
         gl_FragColor = vec4(col, 1.0);

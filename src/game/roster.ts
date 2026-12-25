@@ -99,13 +99,17 @@ export function assignVariants(chars: readonly { id: number; team: Team }[], loc
     mates.forEach((c, i) => { const s = order ? order[i % n] : i % n; slots.set(c.id, { police: s, thief: s }); });
     const me = localId === null || (seed !== null && localVariant === null) ? undefined : mates.find((c) => c.id === localId);
     if (!me) continue;
-    // Người đang giữ mẫu mà người chơi cần thì đổi chỗ với người chơi
+    // Người đang giữ mẫu mà người chơi cần thì đổi chỗ với người chơi. Đội 16 người (Đại Dịch) mỗi mẫu có 2 người giữ
+    // (một đặc nhiệm, một thường phục): đổi cả cặp để không ai trùng.
     const mine = slots.get(me.id)!;
     const want: Record<RosterOutfit, number> = { police: localVariant ?? PLAYER_POLICE_SLOT, thief: localVariant ?? mine.thief };
     for (const o of ['police', 'thief'] as RosterOutfit[]) {
       const slot = ((want[o] % n) + n) % n, had = mine[o];
-      for (const c of mates) if (c !== me && slots.get(c.id)![o] === slot) slots.get(c.id)![o] = had;
-      mine[o] = slot;
+      for (const c of mates) {
+        const s = slots.get(c.id)!;
+        if (s[o] === slot) s[o] = had;
+        else if (s[o] === had) s[o] = slot;
+      }
     }
   }
 }

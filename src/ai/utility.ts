@@ -1,5 +1,5 @@
 import { yawTo } from '../core/math';
-import { GRENADE_RULES, simulateGrenade } from '../game/grenadePhysics';
+import { GRENADE_RULES, simulateGrenade, throwOrigin } from '../game/grenadePhysics';
 import type { GrenadeId } from '../game/weapons';
 import type { AABB, Vec3 } from '../world/collision';
 
@@ -35,7 +35,7 @@ function evalVel(boxes: AABB[], type: GrenadeId, eye: Vec3, vx: number, vy: numb
   const strength = (speed - THROW.min) / THROW.range;
   if (strength < -0.001 || strength > 1.001) return null;
   const dx = vx / speed, dy = vy / speed, dz = vz / speed;
-  const origin = { x: eye.x + dx * THROW.offset, y: eye.y + dy * THROW.offset, z: eye.z + dz * THROW.offset };
+  const origin = throwOrigin(eye, { x: dx, y: dy, z: dz }, THROW.offset, boxes);
   const res = simulateGrenade(type, origin, { x: vx, y: vy, z: vz }, boxes);
   if (!res) return null;
   const p = res.pos;

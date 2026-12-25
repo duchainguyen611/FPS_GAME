@@ -68,7 +68,7 @@ const KEY = 'diemNong.botLearning.v2';
 /** Trí nhớ lâu dài phai dần để theo kịp lối chơi mới. */
 const DECAY = 0.97;
 // Giá trị khởi tạo (ms) ước lượng từ mô phỏng 5v5, trước khi có lịch sử trên máy.
-const INITIAL_BIAS: Record<MapId, number> = { hue: 120, ha_noi: 45, sai_gon: 115, da_nang: 120, sa_pa: 45 };
+const INITIAL_BIAS: Record<MapId, number> = { hue: 120, ha_noi: 45, sai_gon: 115, da_nang: 120, sa_pa: 45, co_lang: 45 };
 const MAX_BIAS_MS = 200;
 /** Trọng số: kinh nghiệm lâu dài / trong trận. */
 const W_GLOBAL = 0.5, W_MATCH = 1.6;
@@ -109,6 +109,7 @@ export function resetLearning() {
     try { localStorage.removeItem(keyOf(m)); localStorage.removeItem(`diemNong.opponents.v1.${m}`); localStorage.removeItem(`diemNong.deathMap.v1.${m}`); } catch { /* bỏ qua */ }
   }
   try {
+    localStorage.removeItem('diemNong.infectionTactics.v2');
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
       if (key && (key === BOT_DECISIONS_KEY || key.startsWith(`${BOT_DECISIONS_KEY}:`))) localStorage.removeItem(key);
