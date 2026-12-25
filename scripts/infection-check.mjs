@@ -30,7 +30,7 @@ async function dao() {
   });
   ok(r.ok && r.finish.includes('weak') && r.finish.includes('base'), `zombie còn ít máu nhấp nháy (${JSON.stringify(r)})`);
   await page.waitForFunction(() => window.__game.inf.look(window.__z)?.finish === 'weak', null, { polling: 'raf', timeout: 3000 }).catch(() => {}); await shot('16_nhap_nhay');
-  const k = await ev(() => { const g = window.__game, h = window.__h, z = window.__z; h.pos.set(z.pos.x + 1.1, z.pos.y, z.pos.z); h.drawEnd = h.nextFire = 0; h.semiReady = true; g.tryFire(h, true); return { vai: g.inf.role(z), máu: z.health, súng: h.weapon.def.id }; });
+  const k = await ev(() => { const g = window.__game, h = window.__h, z = window.__z; h.pos.set(z.pos.x + 1.1, z.pos.y, z.pos.z); h.yaw = Math.atan2(1, 0); h.pitch = -0.25; h.drawEnd = h.nextFire = 0; h.semiReady = true; g.tryFire(h, true); return { vai: g.inf.role(z), máu: z.health, súng: h.weapon.def.id }; });
   ok(k.vai === 'eliminated', `một nhát dao kết liễu, không hồi sinh (${JSON.stringify(k)})`);
 }
 try {
@@ -83,7 +83,7 @@ try {
   ok(await ev(() => { const g = window.__game; return !g.inf.turning(g.player) && g.inf.slot(g.player).cls === 'frenzy' && g.infHud.panel === null; }), 'bấm 7: hoá Cuồng Thi ngay, bảng đóng');
   await wait(200); ok(await ev(() => document.getElementById('emblem').className === 'form zombie'), 'ảnh đại diện đổi thành zombie');
   await wait(900); const role = await ev(() => { const g = window.__game; return { r: g.inf.role(g.player), hp: g.player.health }; });
-  ok(role.r === 'zombie', `cào lần 1 mất huyết thanh, lần 2 hoá zombie (${JSON.stringify(inf)}, ${JSON.stringify(role)})`); await shot('07_la_zombie');
+  ok(role.r === 'zombie', `cào lần 1 mất huyết thanh, lần 2 hoá zombie (${JSON.stringify(inf)}, ${JSON.stringify(role)})`); ok(await ev(() => !document.querySelector('.inf-rage').innerHTML), 'thành zombie: thanh năng lượng mất'); await shot('07_la_zombie');
   await ev(() => { const g = window.__game; g.inf.skill(g.player, 'E'); g.inf.attack(g.player, false); }); await wait(180); await shot('08_zombie_cao');
   // Bị súng hạ: chọn chủng khi chờ, hồi sinh sau 5 giây
   await ev(() => { const g = window.__game, p = g.player, h = g.chars.find((c) => g.inf.isHuman(c)); p.spawnProtectedUntil = 0; g.applyDamage(h, p, h.weapon.def, 99999, 1, 'chest', 5); });
@@ -99,8 +99,10 @@ try {
   await ev(() => { window.__game.inf.rules.timeLeft = 0.1; }); await page.waitForFunction(() => window.__game.inf.rules.phase === 'active');
   const hero = await ev(() => { const g = window.__game, m = g.inf, r = m.rules, me = g.player.id; const self = r.get(me); if (self.role === 'zombie') { self.role = 'human'; self.serum = true; self.boss = false; g.player.team = 'blue'; } for (const x of r.all()) x.turnUntil = 0; const zb = r.all().find((x) => x.role === 'zombie').id; for (const x of r.all()) if (x.role === 'human' && x.id !== me && r.survivors > 3) { r.claw(zb, x.id); r.claw(zb, x.id); } return r.survivors; });
   await page.waitForFunction(() => window.__game.inf.rules.get(window.__game.player.id).offer, null, { timeout: 5000 }).catch(() => ok(false, `không có cửa sổ Hero (còn ${hero})`));
-  await page.keyboard.press('KeyF'); await wait(300); ok(await ev(() => window.__game.infHud.panel === 'hero'), 'còn 3 người: bấm F mở chọn Hero'); await shot('12_chon_hero');
-  await ev(() => window.__game.inf.act('hero', 'guardian')); await wait(1200);
+  await wait(500); await shot('11b_thanh_day');   await page.keyboard.press('KeyE'); await wait(300); ok(await ev(() => window.__game.infHud.panel === 'hero'), 'còn 3 người, thanh đầy: bấm E mở chọn Hero'); await shot('12_chon_hero');
+  await page.keyboard.press('KeyE'); await wait(250); ok(await ev(() => window.__game.infHud.panel === null && window.__game.inf.rules.get(window.__game.player.id).offer), 'bấm E lần nữa: đóng bảng, vẫn còn quyền biến hình');
+  await page.keyboard.press('KeyE'); await wait(250); ok(await ev(() => window.__game.infHud.panel === 'hero'), 'bấm E lại: mở lại bảng Hero');
+  await page.keyboard.press('Digit1'); await wait(1200);
   ok(await ev(() => window.__game.inf.isHero(window.__game.player) && window.__game.player.health === 2500), 'thành Hộ Vệ 2500 máu'); await shot('13_ho_ve');
   await ev(() => { const g = window.__game; g.inf.attack(g.player, false); }); await wait(170); await shot('14_ho_ve_chem');
   ok(await ev(() => document.getElementById('emblem').className === 'form hero'), 'ảnh đại diện đổi thành Hero');

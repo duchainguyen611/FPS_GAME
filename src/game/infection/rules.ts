@@ -141,6 +141,11 @@ export class InfectionRules {
   get elapsed() { return this.phase === 'active' ? INFECTION.roundSeconds - this.timeLeft : 0; }
   /** Hệ số sát thương súng của người thường (mục 3); Hero không hưởng. */
   get gunBuff() { return 1 + Math.min(INFECTION.gunBuffMax, this.infectedCount * INFECTION.gunBuffPerInfection); }
+  /** Thanh năng lượng: đã bao nhiêu người hoá zombie, bao nhiêu thì đầy (người còn sống được hoá Hero). */
+  get charge(): { now: number; full: number } {
+    const full = Math.max(1, this.slots.size - HERO_WINDOW.maxAlive);
+    return { now: this.heroOpened ? full : Math.min(full, Math.max(0, this.slots.size - this.survivors)), full };
+  }
   get combat() { return this.phase === 'active'; }
   maxHp(id: number): number {
     const s = this.get(id);
@@ -303,7 +308,7 @@ export class InfectionRules {
     return true;
   }
 
-  /** Xác nhận biến hình: chỉ người còn trong danh sách mời, trong 5 giây, tối đa 3 Hero. */
+  /** Xác nhận biến hình: chỉ người còn trong danh sách mời, trước khi hết vòng, tối đa 3 Hero. */
   chooseHero(id: number, hero: unknown): boolean {
     const s = this.slots.get(id);
     if (!s || !this.combat || s.role !== 'human' || !s.offer || this.time >= this.offerUntil) return false;
@@ -401,7 +406,7 @@ export class InfectionRules {
   private updateOffer(humans: number) {
     if (!this.heroOpened && humans <= HERO_WINDOW.maxAlive) {
       this.heroOpened = true;
-      this.offerUntil = this.time + HERO_WINDOW.seconds;
+      this.offerUntil = this.time + this.timeLeft;   // đầy thanh rồi thì hoá Hero lúc nào cũng được tới hết vòng
       const ids = this.all().filter((s) => s.role === 'human').map((s) => s.id);
       for (const id of ids) this.get(id).offer = true;
       this.events.push({ t: 'offer', ids });

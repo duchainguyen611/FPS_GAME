@@ -7,7 +7,7 @@
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
-const PER = 16, rounds = Number(process.argv[2] ?? 20), first = Number(process.argv[3] ?? 1), out = process.argv[4], par = Number(process.argv[5] ?? 4);
+const PER = 9, rounds = Number(process.argv[2] ?? 20), first = Number(process.argv[3] ?? 1), out = process.argv[4], par = Number(process.argv[5] ?? 4);
 const variants = (process.argv.length > 6 ? process.argv.slice(6) : ['|']).map((v) => ({ name: v.split('|')[0], set: v.split('|')[1] ?? '', all: [] }));
 const matches = Math.ceil(rounds / PER);
 const server = await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: 'error' });

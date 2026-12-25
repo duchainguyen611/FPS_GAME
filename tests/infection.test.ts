@@ -200,7 +200,7 @@ describe('Đại Dịch — hạ zombie', () => {
 });
 
 describe('Đại Dịch — Hero', () => {
-  it('còn 4 người chưa mở; còn 3 mở đúng một lần, 5 giây thì đóng', () => {
+  it('còn 4 người chưa mở; còn 3 mở đúng một lần, bấm lúc nào cũng được tới khi bị nhiễm hoặc hết vòng', () => {
     const r = active();
     thin(r, 4);
     expect(run(r, 0.1).some((e) => e.t === 'offer')).toBe(false);
@@ -208,11 +208,27 @@ describe('Đại Dịch — Hero', () => {
     const offers = run(r, 0.1).filter((e) => e.t === 'offer');
     expect(offers).toHaveLength(1);
     expect(of(r, 'human').every((s) => s.offer)).toBe(true);
-    const more = run(r, 5);
-    expect(more.filter((e) => e.t === 'offerEnd')).toHaveLength(1);
-    expect(r.chooseHero(of(r, 'human')[0].id, 'guardian')).toBe(false);
+    const more = run(r, 20);
+    expect(more.some((e) => e.t === 'offer' || e.t === 'offerEnd')).toBe(false);
+    const before = of(r, 'human').map((s) => s.id);
     thin(r, 2);
     expect(run(r, 6).some((e) => e.t === 'offer')).toBe(false);
+    const lost = before.find((id) => r.get(id).role !== 'human')!;
+    expect(r.get(lost).offer).toBe(false);   // đã thành zombie: hết quyền hoá Hero
+    expect(r.chooseHero(lost, 'guardian')).toBe(false);
+    expect(r.chooseHero(of(r, 'human')[0].id, 'guardian')).toBe(true);
+  });
+  it('thanh năng lượng đầy dần theo số người hoá zombie, đầy đúng lúc còn 3 người', () => {
+    const r = active();
+    expect(r.charge).toEqual({ now: INFECTION.players - r.survivors, full: 13 });
+    thin(r, 4);
+    run(r, 0.1);
+    expect(r.charge.now).toBe(12);
+    thin(r, 3);
+    run(r, 0.1);
+    expect(r.charge.now).toBe(13);
+    r.chooseHero(of(r, 'human')[0].id, 'blade');
+    expect(r.charge.now).toBe(13);
   });
   it('còn 0 người: kết thúc vòng, không có Hero', () => {
     const r = active();

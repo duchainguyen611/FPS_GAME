@@ -42,7 +42,7 @@ import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
 import { Character, newWeapon, RADIUS, SIDE_NAME, STAND_H, type Purchase, type Side, type Team } from './character';
 import { hasCharacterModels, mapReady, outfitOf, setDeathmatchCharacters, setLocalPlayerCharacter, weaponModel } from './assets';
-import { creaturePortraitUrl, portraitUrl } from './portraits';
+import { creatureFigureUrl, creaturePortraitUrl, portraitUrl } from './portraits';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
 import { LOBBY_FRAMING, LOBBY_VIEWS, lobbySlots, type LobbyLayout, type LobbyView } from './lobbyViews';
@@ -1624,7 +1624,7 @@ export class Game implements BotWorld {
   /** Đại Dịch: dựng hình và biên dịch shader của mọi dạng zombie / Hero trước vòng 1 (khỏi khựng lúc có người biến đổi). */
   private prewarmCreatures() {
     const g = new THREE.Group(), bone = new THREE.Object3D();
-    for (const f of FORMS) { creaturePortraitUrl(f); creatureGeometry(f, true); g.add(creatureMesh(f, () => bone)); }
+    for (const f of FORMS) { creaturePortraitUrl(f); creatureFigureUrl(f); creatureGeometry(f, true); g.add(creatureMesh(f, () => bone)); }
     const veil = creatureMesh('shade', () => bone);
     veil.material = creatureMaterial('veil');
     const active = creatureMesh('boss', () => bone);
@@ -2137,7 +2137,7 @@ export class Game implements BotWorld {
     document.getElementById('end-title')!.textContent = `HẠNG ${rank} / ${this.chars.length}`;
     document.getElementById('end-score')!.innerHTML = `${s.score} điểm`;
     document.getElementById('end-table')!.innerHTML = this.infHud!.endTable(m, order);
-    document.getElementById('end-rounds')!.innerHTML = `<div class="gg-titles"><div class="gg-title"><b>MVP trận</b> ${m.char(order[0])?.name ?? ''} · ${m.rules.get(order[0]).score} điểm</div><div class="gg-title">Người thắng ${w.human} vòng · Zombie thắng ${w.zombie} vòng${w.draw ? ` · Hòa ${w.draw}` : ''}</div></div>`;
+    document.getElementById('end-rounds')!.innerHTML = `<div class="gg-titles"><div class="gg-title"><b>MVP trận</b> ${m.char(order[0])?.name ?? ''} · ${m.rules.get(order[0]).score} điểm</div><div class="gg-title">Người thắng ${w.human} vòng · Quái vật thắng ${w.zombie} vòng${w.draw ? ` · Hòa ${w.draw}` : ''}</div></div>`;
     this.infHud!.show(false);
     this.audio.stopAmbient();
     this.audio.stopBuyMusic();
@@ -3458,7 +3458,7 @@ ${this.gpuName()}`;
     const m = this.inf, hud = this.infHud, p = this.player;
     if (!m || !hud) return false;
     if (inp.wasPressed('KeyB')) hud.toggle(m, p);
-    if (inp.wasPressed('KeyF') && m.slot(p).offer) hud.open('hero', m, p);
+    if (inp.wasPressed('KeyE') && m.slot(p).offer) { if (hud.panel === 'hero') hud.close(); else hud.open('hero', m, p); }
     hud.sync(m, p);
     if (!hud.panel) return false;
     if (inp.wasClicked() && inp.locked) hud.clickVirtual();

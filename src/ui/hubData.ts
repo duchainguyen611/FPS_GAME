@@ -58,7 +58,7 @@ export const FUN_MODES: FunMode[] = [
   },
   {
     id: 'infection', name: 'Đại Dịch', tagline: 'Sống sót hoặc lây nhiễm', accent: '#8fd14a', weapon: 'xm1014',
-    rules: '16 người, 16 vòng, mỗi vòng 3 phút. Bấm B chọn vũ khí miễn phí trong 20 giây đầu, rồi 3 người thành zombie. Zombie nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Người cuối cùng có thể biến thành Hero. Bản đồ Cổ Lăng Đại Việt.',
+    rules: '16 người, 9 vòng, mỗi vòng 3 phút (khoảng 30 phút một trận). Bấm B chọn vũ khí miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 người) thì bấm E hoá Hero. Bản đồ Cổ Lăng Đại Việt.',
   },
 ];
 
@@ -68,7 +68,7 @@ export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf', string> =
   dm: 'Ai cũng là địch, hạ nhiều nhất thì thắng.',
   gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
   tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
-  inf: '3 người đầu tiên thành zombie, lây dần cả phòng. 16 vòng, tính điểm cá nhân.',
+  inf: '3 người đầu tiên thành quái vật, lây dần cả phòng. 9 vòng, tính điểm cá nhân.',
 };
 
 /** Súng 5 nhân vật sảnh cầm theo phe (chỉ để nhìn). */

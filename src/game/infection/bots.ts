@@ -8,12 +8,13 @@
 import { Vector3 } from 'three';
 import { clamp, DEG, wrapAngle, yawTo } from '../../core/math';
 import { hear } from '../../ai/perception/hearing';
-import { lineOfSight } from '../../world/collision';
+import { blockedAt, floorAt, lineOfSight, supportBelow } from '../../world/collision';
 import type { NavPoint } from '../../world/nav';
-import { AREAS, HOP, JUMP_LINKS, landing, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
+import { AREAS, CAGE, HOP, JUMP_LINKS, landing, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
 import type { Character } from '../character';
 import { WEAPONS, type GrenadeId, type GunId } from '../weapons';
 import { AI, BOT, CLAW, HEROES, HERO_WINDOW, INFECTION, PICKABLE, SKILL } from './config';
+import { hopSpots, landed, steerJump } from './hops';
 import { reserveFrac, type InfectionMode } from './mode';
 import { InfectionTactics, loadTactics, saveTactics } from './tactics';
 
@@ -93,8 +94,7 @@ const inMap = (x: number, y: number, z: number) => {
 };
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const inside = (a: Area, p: { x: number; y: number; z: number }) => (!a.perch || Math.abs(p.y - a.y) < 0.6) && p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1;
-/** Bệ cao đang đứng (hoặc đích nằm trên đó). */
-const perchAt = (p: { x: number; y: number; z: number }): Perch | undefined => PERCHES.find((q) => Math.abs(p.y - q.y) < 0.6 && p.x > q.x0 - 0.35 && p.x < q.x1 + 0.35 && p.z > q.z0 - 0.35 && p.z < q.z1 + 0.35);
+const on = (p: { x: number; y: number; z: number }) => (q: Perch) => Math.abs(p.y - q.y) < 0.6 && p.x > q.x0 - 0.35 && p.x < q.x1 + 0.35 && p.z > q.z0 - 0.35 && p.z < q.z1 + 0.35;
 
 export class InfectionBots {
   private minds = new Map<number, Mind>();
@@ -110,6 +110,13 @@ export class InfectionBots {
 
   constructor(private m: InfectionMode) {}
   private get g() { return this.m.g; }
+  /** Bệ cao hoặc nóc nhảy tới được đang đứng (hoặc đích nằm trên đó); chỗ lưới đi bộ tới được thì không tính. */
+  private perchAt(p: { x: number; y: number; z: number }): Perch | undefined {
+    if (p.y < 0.4) return undefined;
+    const { nav, boxes } = this.g, near = [...PERCHES.filter(on(p)), ...hopSpots(nav, boxes).filter(on(p))].sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0];
+    if (near && PERCHES.includes(near)) return near;
+    return near && !nav.heightsAt(p.x, p.z).some((y) => Math.abs(y - p.y) < Math.abs(near.y - p.y) + 0.05) ? near : undefined;
+  }
   private readonly cfg = BOT;
 
   private mind(c: Character): Mind {
@@ -130,6 +137,7 @@ export class InfectionBots {
 
   /** Đầu vòng: quên hết, chọn chủng cho lần nhiễm tới. */
   newRound() {
+    hopSpots(this.g.nav, this.g.boxes);   // dò nóc nhảy tới được ngay lúc vào trận (nhớ lại, chỉ tốn lần đầu)
     this.shared.blue.clear();
     this.shared.orange.clear();
     this.searched.clear();
@@ -372,14 +380,14 @@ export class InfectionBots {
     b.moveAt = t;
   }
 
-  /** Cửa sổ Hero: còn đạn và vị trí yên thì có thể giữ súng, bị áp sát thì hoá Hero (mục 13.2). */
+  /** Thanh đầy: còn đạn và vị trí yên thì có thể giữ súng, bị áp sát thì hoá Hero (mục 13.2). */
   private considerHero(b: Mind) {
     const { m, g } = this, t = g.time;
     if (!b.heroAt) { b.heroAt = t + AI.heroThink[0] + Math.random() * (AI.heroThink[1] - AI.heroThink[0]); return; }
     if (t < b.heroAt) return;
     const c = b.c, th = this.threats(b, 3), left = m.rules.timeLeft;
     const need = (1 - reserveFrac(c)) * 0.8 + Math.min(4, th.filter((x) => x.d < 14).length) * 0.35 + clamp(left / 90, 0, 1) * 0.6 + (m.slot(c).serum ? 0 : 0.25);
-    if (need < AI.heroNeed) { m.request(c, 'decline', null); this.stats.heroKept++; return; }
+    if (need < AI.heroNeed) { b.heroAt = t + AI.heroThink[1]; this.stats.heroKept++; return; }   // còn giữ được thì để dành, lát xét lại
     const guards = m.rules.all().filter((s) => s.hero === 'guardian').length;
     const hero = guards ? 'blade' : m.rules.survivors > 1 && b.hold > 0.4 ? 'guardian' : pick(['guardian', 'blade'] as const);
     if (m.request(c, 'hero', hero)) this.stats.heroPicked++;
@@ -749,11 +757,13 @@ export class InfectionBots {
       this.pathBudget--;
       b.pathAt = t;
       const q = (v: number) => Math.round(v * 2) / 2;
-      b.path = g.nav.findPath(c.pos.x, c.pos.z, q(b.goal.x), q(b.goal.z), c.pos.y, b.goal.y);
+      const s = this.startCell(c);
+      b.path = g.nav.findPath(s.x, s.z, q(b.goal.x), q(b.goal.z), c.pos.y, b.goal.y);
       b.pi = 0;
       if (!b.path?.length && this.stepOff(b)) return this.followJump(b);
       if (!b.path?.length) { this.giveUp(b, 'không có đường'); return none; }
-      if (b.path.length > 1 && dist(b.path[0], c.pos) < 0.7) b.pi = 1;
+      if (dist(s, c.pos) > 0.05) b.path = [{ x: s.x, y: c.pos.y, z: s.z }, ...b.path];   // rời tường trước đã
+      else if (b.path.length > 1 && dist(b.path[0], c.pos) < 0.7) b.pi = 1;
       this.tryJumpLink(b);
       if (b.jump) return this.followJump(b);
     }
@@ -761,6 +771,10 @@ export class InfectionBots {
     if (!p) return none;
     while (b.pi < p.length - 1 && dist(p[b.pi], c.pos) < 0.5 && Math.abs(p[b.pi].y - c.pos.y) < 1) b.pi++;
     const w = p[b.pi], dx = w.x - c.pos.x, dz = w.z - c.pos.z, d = Math.hypot(dx, dz);
+    // Rơi xuống tầng dưới (hụt mép cầu thang, lỗ sàn): mốc ở ngay trên đầu, tính lại đường
+    if (c.onGround && d < 0.8 && w.y - c.pos.y > 1) { b.path = null; return none; }
+    // Lưới hết ở gần đích mà còn cách một quãng (sát tường, sát mép): đi thẳng nốt nếu trống
+    if (b.pi >= p.length - 1 && d < 1.5 && arrive < 2.5 && this.clear(c, b.goal)) { b.mark = { x: c.pos.x, z: c.pos.z, t }; return { x: (b.goal.x - c.pos.x) / arrive, z: (b.goal.z - c.pos.z) / arrive, jump: false }; }
     if (d < 0.3 && b.pi >= p.length - 1) { b.mark = { x: c.pos.x, z: c.pos.z, t }; return none; }
     // Kẹt: 0,7 s lách ngang + nhảy, 2 s tính lại đường, 3 lần thì bỏ đích
     if (dist(b.mark, c.pos) > 0.8) b.mark = { x: c.pos.x, z: c.pos.z, t };
@@ -781,7 +795,31 @@ export class InfectionBots {
     }
     let x = dx / (d || 1), z = dz / (d || 1);
     if (t < b.dodge.until) { x = x * 0.35 + b.dodge.x; z = z * 0.35 + b.dodge.z; const l = Math.hypot(x, z); x /= l; z /= l; }
+    // Qua cửa cũi: nắn vào giữa cửa cho khỏi vướng cột
+    else if (mustCrawl(c.pos.x, c.pos.y, c.pos.z, x)) { z += clamp(((CAGE.door[0] + CAGE.door[1]) / 2 - c.pos.z) * 2, -1, 1); const l = Math.hypot(x, z) || 1; x /= l; z /= l; }
     return { x, z, jump };
+  }
+
+  /** Điểm bắt đầu tìm đường: ô dưới chân; đang sát tường (ô bị chặn) thì ô kề bước tới được thật, không lấy nhầm ô bên kia tường. */
+  private startCell(c: Character): { x: number; z: number } {
+    const nav = this.g.nav, { x, y, z } = c.pos;
+    if (nav.isFree(x, z, y)) return { x, z };
+    let best: { x: number; z: number } | null = null, bd = Infinity;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const q = { x: Math.floor(x) + 0.5 + i, y, z: Math.floor(z) + 0.5 + j }, d = dist(q, c.pos);
+      if (d < bd && nav.isFree(q.x, q.z, y) && this.clear(c, q)) { best = q; bd = d; }
+    }
+    return best ?? { x, z };
+  }
+  /** Đi thẳng tới `q` được không: không vướng, không hụt chân. */
+  private clear(c: Character, q: At, from: At = c.pos) {
+    const n = Math.ceil(dist(from, q) / 0.3), y = from.y;
+    if (Math.abs(q.y - y) > 0.6) return false;
+    for (let i = 1; i <= n; i++) {
+      const x = from.x + ((q.x - from.x) * i) / n, z = from.z + ((q.z - from.z) * i) / n;
+      if (blockedAt(this.g.boxes, x, y + 0.5, z, 0.4, 1.3) || (supportBelow(this.g.boxes, x, y + 0.5, z, 0.3, 1) < y - 0.5 && floorAt(x, z) < y - 0.5)) return false;
+    }
+    return true;
   }
 
   /** Đổi mục tiêu / đường sau 3 lần thất bại, ghi lại chỗ kẹt để sửa lưới. */
@@ -820,28 +858,38 @@ export class InfectionBots {
       b.jump = { via: [{ x, y, z }], i: 0, until: this.g.time + AI.jumpSeconds };
       return true;
     }
-    return false;
+    // Trên nóc tường bao: dưới chân là một bệ cao thì xuống bệ đó trước (từ bệ đã biết đường xuống)
+    const p = PERCHES.map((q) => ({ q, l: landing(q, c.pos) })).filter(({ q, l }) => q.y < c.pos.y - 0.5 && dist(l, c.pos) < 3.5).sort((q, r) => dist(q.l, c.pos) - dist(r.l, c.pos))[0];
+    if (!p) return false;
+    b.path = null;
+    b.jump = { via: [p.l], i: 0, until: this.g.time + AI.jumpSeconds };
+    return true;
   }
 
   /** Lên, xuống, đi lại trên bệ cao: lưới đi bộ không có các bệ này. null: đi theo lưới như thường. */
   private followPerch(b: Mind): { x: number; z: number; jump: boolean } | null {
-    const c = b.c, t = this.g.time, goal = b.goal!, want = perchAt(goal), here = c.onGround ? perchAt(c.pos) : undefined, none = { x: 0, z: 0, jump: false };
+    const c = b.c, t = this.g.time, goal = b.goal!, want = this.perchAt(goal), here = c.onGround ? this.perchAt(c.pos) : undefined, none = { x: 0, z: 0, jump: false };
     if (!want && !here) return null;
     const start = (via: At[]) => { b.path = null; b.jump = { via, i: 0, until: t + AI.jumpSeconds * (via.length + 1) }; return this.followJump(b); };
     if (here && want === here) {
       const dx = goal.x - c.pos.x, dz = goal.z - c.pos.z, d = Math.hypot(dx, dz);
       b.mark = { x: c.pos.x, z: c.pos.z, t };
-      return d < 0.3 ? none : { x: dx / d, z: dz / d, jump: false };
+      if (d < 0.3) return none;
+      if (!here.exits || this.clear(c, goal)) return { x: dx / d, z: dz / d, jump: false };
+      // Vướng giữa đường (thân cây, vách): vòng qua một điểm đứng khác trên cùng nóc
+      const mid = here.posts.map(([x, z]) => ({ x, y: here.y, z })).filter((p) => dist(p, c.pos) > 0.12 && this.clear(c, p) && this.clear(c, goal, p)).sort((p, q) => dist(p, c.pos) + dist(p, goal) - dist(q, c.pos) - dist(q, goal))[0];
+      if (mid) { const l = dist(mid, c.pos); return { x: (mid.x - c.pos.x) / l, z: (mid.z - c.pos.z) / l, jump: false }; }
+      b.climb = null;
     }
-    if (here) return start(want?.over === here.id ? [...want.overVia!, landing(want, want.overVia!.at(-1)!)] : [here.exit]);
+    if (here) return start(want?.over === here.id ? [...want.overVia!, landing(want, want.overVia!.at(-1)!)] : [here.exits?.length ? [...here.exits].sort((p, q) => dist(p, c.pos) - dist(q, c.pos))[0] : here.exit]);
     // Chọn một trong các lối nhảy: gần hơn thì tốt, lệch ngẫu nhiên để cả đàn toả ra hai phía
-    if (b.climb?.perch !== want!.id) b.climb = { perch: want!.id, way: [...want!.climbs].map((way) => ({ way, v: dist(way.from, c.pos) + Math.random() * AI.climbSpread })).sort((p, q) => p.v - q.v)[0].way };
-    const { from, via } = b.climb!.way;
+    if (b.climb?.perch !== want!.id) b.climb = { perch: want!.id, way: [...want!.climbs].map((way) => ({ way, v: dist(way.from, c.pos) + (way.land ? dist(way.land, goal) * AI.hop.landWeight : Math.random() * AI.climbSpread) })).sort((p, q) => p.v - q.v)[0].way };
+    const { from, via, land } = b.climb!.way;
     if (dist(from, c.pos) < 0.9 && Math.abs(c.pos.y - from.y) < 0.5) {
       b.mark = { x: c.pos.x, z: c.pos.z, t };
       let busy = 0;
       for (const o of this.minds.values()) if (o !== b && o.c.alive && o.jump && o.climb?.way.from === from) busy++;
-      return busy >= AI.perchClimbers ? none : start([from, ...via, landing(want!, via.at(-1)!)]);
+      return busy >= AI.perchClimbers ? none : start([from, ...via, land ?? landing(want!, via.at(-1)!)]);
     }
     // Còn xa: đi bộ tới chân bậc
     b.goal = from;
@@ -851,7 +899,7 @@ export class InfectionBots {
     return f;
   }
   private followJump(b: Mind): { x: number; z: number; jump: boolean } {
-    const c = b.c, j = b.jump!, w = j.via[j.i], dx = w.x - c.pos.x, dz = w.z - c.pos.z, d = Math.hypot(dx, dz), t = this.g.time;
+    const c = b.c, j = b.jump!, w = j.via[j.i], t = this.g.time;
     const failed = t > j.until || (j.i > 0 && c.onGround && c.pos.y < Math.min(w.y, j.via[j.i - 1].y) - 0.3);   // hết giờ hoặc trượt chân rơi xuống
     if (failed) {
       this.stats.jumpFails++;
@@ -859,13 +907,11 @@ export class InfectionBots {
       if (++b.fails >= 3) this.giveUp(b, `nhảy hụt mốc ${j.i} [${j.via.map((v) => `${v.x.toFixed(1)},${v.y.toFixed(1)},${v.z.toFixed(1)}`).join(' > ')}] mặt đất ${c.onGround}`);
       return { x: 0, z: 0, jump: false };
     }
-    if (d < 0.35 && Math.abs(c.pos.y - w.y) < 0.12 && c.onGround) {
+    if (landed(c, w)) {
       if (++j.i >= j.via.length) { this.stats.jumps++; b.fails = 0; b.jump = b.path = null; b.mark = { x: c.pos.x, z: c.pos.z, t }; }
       return { x: 0, z: 0, jump: false };
     }
-    // Trên không / sát đích thì giảm lực để không trượt quá bục
-    const k = Math.min(1, d * 1.6);
-    return { x: (dx / (d || 1)) * k, z: (dz / (d || 1)) * k, jump: c.onGround && w.y > c.pos.y + 0.3 && d < 1.9 };
+    return steerJump(c, w, this.g.boxes);
   }
 
   /** Số đo cho script cân bằng. */

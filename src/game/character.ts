@@ -22,8 +22,8 @@ export interface WeaponState {
 export const RADIUS = 0.4;
 export const STAND_H = 1.8;
 export const CROUCH_H = 1.3;
-const GRAVITY = 20;
-const JUMP_V = 7;
+export const GRAVITY = 20;
+export const JUMP_V = 7;
 const FRICTION = 5.2;
 const STOP_SPEED = 1.9;
 const ACCEL = 5.5;

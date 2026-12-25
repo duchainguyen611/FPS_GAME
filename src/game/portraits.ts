@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { characterKeyOf, characterModel, type Outfit } from './assets';
 import { BONES, creatureMesh, creaturePose, isHeroForm, type Bone, type FormId } from './infection/creature';
+import { HERO_LOOK, ZOMBIES } from './infection/config';
 import { ROSTER_PER_OUTFIT } from './roster';
 
 /**
@@ -8,6 +9,8 @@ import { ROSTER_PER_OUTFIT } from './roster';
  * đúng bộ đồ người đó đang mặc). Chụp một lần mỗi bộ đồ rồi giữ lại dạng ảnh PNG (data URL).
  */
 const W = 136, H = 160;   // gấp đôi khung 34×40 của ảnh đại diện cho màn hình nét
+/** Ảnh toàn thân zombie / Hero trong bảng chọn (Đại Dịch): dọc, gấp đôi khung hiển thị. */
+const FULL = { w: 240, h: 368 };
 const cache = new Map<string, string | null>();
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -64,10 +67,11 @@ export function portraitUrl(outfit: Outfit, variant: number): string | null {
 
 /**
  * Ảnh đại diện của một chủng zombie / Hero (Đại Dịch), để đổi huy hiệu dưới màn hình khi người chơi biến đổi.
+ * `look`: có thì chụp toàn thân đúng vóc dáng của chủng (bảng chọn zombie / Hero), không thì chỉ phần đầu.
  * Dựng cùng khối hình với nhân vật trong trận. Gọi sẵn lúc dựng trận (game.ts prewarmCreatures) để không khựng giữa vòng.
  */
-export function creaturePortraitUrl(form: FormId): string | null {
-  const id = `form:${form}`;
+export function creaturePortraitUrl(form: FormId, look?: { scale: readonly number[]; arm: number }): string | null {
+  const id = `form:${form}${look ? ':full' : ''}`;
   if (cache.has(id)) return cache.get(id)!;
   const m = characterModel('police', 0);
   if (!m) return null;
@@ -81,15 +85,30 @@ export function creaturePortraitUrl(form: FormId): string | null {
   const mesh = creatureMesh(form, (b) => body.getObjectByName(b)!);
   body.add(mesh);
   scene!.add(body);
+  if (look) {
+    body.scale.set(look.scale[0], look.scale[1], look.scale[2]);
+    for (const n of ['UpperArm_L', 'UpperArm_R']) body.getObjectByName(n)?.scale.setScalar(look.arm);
+    body.rotation.y = 0.35;
+  }
   body.updateMatrixWorld(true);
   const at = body.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3());
   // Đầu zombie chúi tới và có sừng / gai: khung quanh xương đầu, rộng hơn chân dung người một chút
   const span = isHeroForm(form) ? 0.66 : 0.72, cy = at.y + 0.03, dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(camera!.fov / 2));
   camera!.position.set(at.x + dist * 0.2, cy + 0.04, at.z + dist + 0.1);
   camera!.lookAt(at.x, cy, at.z);
+  if (look) {
+    // Vừa khít cả người (kể cả sừng, gai, vuốt) trong khung dọc
+    const box = new THREE.Box3().setFromObject(mesh, true), c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3()), tan = Math.tan(THREE.MathUtils.degToRad(camera!.fov / 2));
+    renderer!.setSize(FULL.w, FULL.h, false);
+    camera!.aspect = FULL.w / FULL.h; camera!.updateProjectionMatrix();
+    camera!.position.set(c.x, c.y + 0.15, c.z + z.z / 2 + (Math.max(z.y, z.x / camera!.aspect) * 0.53) / tan);
+    camera!.lookAt(c);
+  }
   renderer!.render(scene!, camera!);
   const url = renderer!.domElement.toDataURL('image/png');
+  if (look) { renderer!.setSize(W, H, false); camera!.aspect = W / H; camera!.updateProjectionMatrix(); }
   scene!.remove(body);
+  body.scale.set(1, 1, 1);
   mesh.skeleton.dispose();
   cache.set(id, url);
   releaseLater();
@@ -109,3 +128,6 @@ export async function warmPortraits() {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
 }
+
+/** Ảnh toàn thân của một chủng zombie / Hero cho bảng chọn, đúng vóc dáng trong trận. Dựng sẵn lúc vào trận. */
+export const creatureFigureUrl = (form: FormId): string | null => creaturePortraitUrl(form, isHeroForm(form) ? HERO_LOOK[form] : ZOMBIES[form].look);

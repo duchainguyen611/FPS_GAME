@@ -129,13 +129,13 @@ export function mustCrawl(x: number, y: number, z: number, wx: number): boolean 
 const CRAWL = { near: 1.4, under: 0.6 };
 
 /** Một lối nhảy lên bệ: `from` là chỗ đứng trên lưới đi lại, `via` các điểm nhảy lần lượt. */
-export interface Climb { from: At; via: At[] }
+export interface Climb { from: At; via: At[]; /** Điểm đáp trên bệ; bỏ trống thì tính từ mốc cuối ({@link landing}). */ land?: At }
 /**
  * Bệ cao chỉ lên được bằng nhảy (người dùng 2026-12-25, ý từ Hoàng Lăng: bậc hòm, khối cao qua khe, trụ đứng lẻ, gờ tường).
  * Mỗi bệ có hai lối nhảy để zombie đánh được từ hai phía. `top` điểm đặt chân, `exit` chỗ nhảy xuống.
  * `over`: phải đứng trên bệ kia rồi mới nhảy tiếp (`overVia` tính từ bệ đó).
  */
-export interface Perch { id: string; name: string; cap: number; near: string; posts: [number, number][]; x0: number; z0: number; x1: number; z1: number; base: number; y: number; climbs: Climb[]; top: At; exit: At; over?: string; overVia?: At[] }
+export interface Perch { id: string; name: string; cap: number; near: string; posts: [number, number][]; x0: number; z0: number; x1: number; z1: number; base: number; y: number; climbs: Climb[]; top: At; exit: At; /** Mọi chỗ nhảy xuống được, chọn chỗ gần nhất. */ exits?: At[]; over?: string; overVia?: At[] }
 const v3 = (x: number, y: number, z: number): At => ({ x, y, z });
 const HIGH: Climb[] = [
   { from: v3(-2.9, 2.8, 23.6), via: [v3(-5.9, 3.7, 23.8)] },                                                  // từ mặt đài, qua khe

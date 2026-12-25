@@ -17,7 +17,7 @@ import type { Game, Human } from '../game';
 import { GRENADE_LIMIT, WEAPONS, type GrenadeId, type GunId, type WeaponDef, type WeaponId } from '../weapons';
 import { InfectionBots } from './bots';
 import {
-  CLAW, HERO_SWING, HEROES, INFECTION, KNOCKBACK, SCORE, SKILL, SUPPLY, ZOMBIES, ZOMBIE_SPAWN, type HeroId, type ZombieId,
+  CLAW, HERO_LOOK, HERO_SWING, HEROES, INFECTION, KNOCKBACK, SCORE, SKILL, SUPPLY, ZOMBIES, ZOMBIE_SPAWN, type HeroId, type ZombieId,
 } from './config';
 import { InfectionRules, type DownCause, type InfEvent, type InfSlot, type Role, type RoundWinner } from './rules';
 
@@ -420,7 +420,7 @@ export class InfectionMode {
     }
     const blink = this.finishable(c) && (t * INFECTION.blinkHz) % 1 < 0.5;
     const on = this.rules.skillActive(c.id), guard = hero && this.rules.skillActive(c.id, 'Q');
-    return { form, scale: hero ? (form === 'guardian' ? [1.08, 1.04, 1.08] : [1, 1.02, 1]) : ZOMBIES[s.cls].look.scale, arm: hero ? 1 : ZOMBIES[s.cls].look.arm, head: hero ? 1 : ZOMBIES[s.cls].look.head,
+    return { form, scale: hero ? [...HERO_LOOK[form as HeroId].scale] : ZOMBIES[s.cls].look.scale, arm: hero ? 1 : ZOMBIES[s.cls].look.arm, head: hero ? 1 : ZOMBIES[s.cls].look.head,
       finish: this.hidden(c) ? 'veil' : blink ? 'weak' : on || guard ? 'active' : 'base', swing, cast: hero ? 0 : Math.max(0, 1 - ce / 0.7), guard };
   }
 
