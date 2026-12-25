@@ -4,6 +4,10 @@ import { impactLayers, reloadLayers, weaponShot, type Layer, type ReloadOpts } f
 
 /** Khoảng cách tối thiểu (giây) giữa hai tiếng bị trúng đòn. */
 const HURT_GAP = 0.3;
+/** Dọn các chuỗi tiếng đã phát xong mỗi chừng này giây. */
+const SWEEP_GAP = 0.25;
+/** Trình duyệt tự ngắt tiếng: thử bật lại cách nhau chừng này (mili giây). */
+const REVIVE_GAP = 500;
 
 /** Âm thanh 3D tổng hợp bằng Web Audio API (HRTF) — chưa cần file âm thanh. */
 export class Audio3D {
@@ -28,8 +32,15 @@ export class Audio3D {
   private reloadIdx = 0;
 
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    this.ctx = new AudioContext();
+    if (this.ctx && (this.broken || this.ctx.state === 'closed')) { this.wanted = true; this.rebuild(); return; }
+    if (this.ctx) { this.wanted = true; if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => { /* thử lại ở revive */ }); return; }
+    const made = this.ctx = new AudioContext();
+    this.broken = false;
+    this.wanted = true;
+    // Trình duyệt tự ngắt giữa trận (đổi tai nghe, thiết bị ra lỗi, máy ngủ): bật lại, không thì im tới hết trận
+    made.onstatechange = () => this.revive();
+    // Thiết bị ra hoặc luồng tính tiếng hỏng: trình duyệt bỏ luôn bộ tiếng này, bật lại không được, phải dựng bộ mới
+    made.addEventListener?.('error', () => { if (this.ctx === made) { this.broken = true; this.revive(); } });
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
     this.master.connect(this.ctx.destination);
@@ -55,9 +66,58 @@ export class Audio3D {
     }
   }
 
+  /** Game đang muốn có tiếng (không phải tự tạm dừng). */
+  private wanted = false;
+  private reviveAt = -1e9;
+  /** Bộ tiếng đang dùng đã báo lỗi, không cứu được. */
+  private broken = false;
+  private revive() {
+    const c = this.ctx, now = performance.now(), dead = this.broken || c?.state === 'closed';
+    if (!c || !this.wanted || (c.state === 'running' && !dead) || now - this.reviveAt < REVIVE_GAP) return;
+    this.reviveAt = now;
+    if (dead) this.rebuild();
+    else c.resume().catch(() => { /* chưa được phép phát: lần sau thử lại */ });
+  }
+  /** Bỏ bộ tiếng hỏng, dựng lại đồ thị mới; file giọng đã giải mã dùng lại được, nhạc mua đồ và tiếng phố đang phát thì phát tiếp. */
+  private rebuild() {
+    const old = this.ctx, music = this.buyMusic?.beat, street = !!this.amb;
+    if (this.buyMusic) { clearTimeout(this.buyMusic.timer); this.buyMusic = null; }
+    this.stopAmbient();
+    this.ctx = null;
+    if (old) { old.onstatechange = null; if (old.state !== 'closed') void old.close().catch(() => { /* đã chết */ }); }
+    this.live.clear();
+    this.panners = []; this.longPanners = []; this.reloadPanners = [];
+    this.sweepAt = 0;
+    this.lastHurt = -1;   // đồng hồ của bộ mới chạy lại từ 0
+    this.ensure();
+    if (street) this.startAmbient();
+    if (music !== undefined) this.startBuyMusic(music);
+  }
+
+  /**
+   * Chuỗi node của tiếng đã phát xong → lúc xong và node nối vào phần dùng chung. Bộ định vị và master sống cả trận, nên chuỗi
+   * nào không tự gỡ thì vẫn nằm trong đồ thị tới lần dọn rác lớn kế tiếp; bắn dày vài nghìn chuỗi thừa làm luồng tiếng không
+   * tính kịp và game mất tiếng (người dùng 2026-12-25).
+   */
+  private live = new Map<AudioNode, { end: number; tail: AudioNode }>();
+  private sweepAt = 0;
+  private track(tail: AudioNode, end: number, dest?: AudioNode, head = tail) {
+    this.live.set(head, { end, tail });
+    const up = dest && this.live.get(dest);
+    if (up && up.end < end) up.end = end;
+  }
+  private sweep() {
+    const t = this.ctx!.currentTime;
+    if (t < this.sweepAt) return;
+    this.sweepAt = t + SWEEP_GAP;
+    for (const [n, l] of this.live) if (l.end + SWEEP_GAP < t) { l.tail.disconnect(); this.live.delete(n); }
+  }
+  /** Số chuỗi tiếng còn nối trong đồ thị. */
+  get voices() { return this.live.size; }
+
   /** Tạm dừng / về menu: ngắt hẳn mọi âm thanh đang chạy (nhạc, tiếng bíp bom, tiếng phố). */
-  pause() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
-  resume(): Promise<void> { this.ensure(); return this.ctx?.resume() ?? Promise.resolve(); }
+  pause() { this.wanted = false; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
+  resume(): Promise<void> { this.ensure(); this.wanted = true; return this.ctx?.resume() ?? Promise.resolve(); }
 
   setVolume(v: number) {
     this.volume = v;
@@ -66,6 +126,8 @@ export class Audio3D {
 
   setListener(pos: Vector3, fx: number, fy: number, fz: number) {
     if (!this.ctx) return;
+    this.revive();
+    this.sweep();
     const l = this.ctx.listener;
     const t = this.ctx.currentTime;
     if (l.positionX) {
@@ -99,6 +161,7 @@ export class Audio3D {
       const g = ctx.createGain();
       g.gain.value = 1 - 0.5 * occ;
       f.connect(g).connect(p);
+      this.track(g, t, undefined, f);
       return f;
     }
     return p;
@@ -109,7 +172,7 @@ export class Audio3D {
 
   // ───────────── Nhạc (tự soạn bằng bộ tổng hợp) ─────────────
   musicOn = true;
-  private buyMusic: { timer: number; gain: GainNode } | null = null;
+  private buyMusic: { timer: number; gain: GainNode; beat: number } | null = null;
 
   /** Nốt nhạc có bao âm êm (attack ngắn, tắt dần). */
   private note(dest: AudioNode, t: number, freq: number, dur: number, gain: number, type: OscillatorType = 'triangle') {
@@ -122,6 +185,7 @@ export class Audio3D {
     g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(dest);
+    this.track(g, t + dur + 0.05, dest);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -170,7 +234,7 @@ export class Audio3D {
       }
       this.buyMusic.timer = window.setTimeout(tick, beat * 4 * 1000);
     };
-    this.buyMusic = { timer: 0, gain };
+    this.buyMusic = { timer: 0, gain, beat };
     tick();
   }
 
@@ -208,6 +272,7 @@ export class Audio3D {
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(f).connect(g).connect(dest);
+    this.track(g, t + dur + 0.05, dest);
     src.start(t, Math.random() * 0.5, dur + 0.05);
   }
 
@@ -221,6 +286,7 @@ export class Audio3D {
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(dest);
+    this.track(g, t + dur + 0.02, dest);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -251,6 +317,7 @@ export class Audio3D {
         envelope.gain.linearRampToValueAtTime(0.16, t + 0.022);
         envelope.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
         air.connect(filter).connect(envelope).connect(dest);
+        this.track(envelope, t + 0.1, dest);
         air.start(t, Math.random() * 0.5, 0.1);
         return;
       }
@@ -342,6 +409,7 @@ export class Audio3D {
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 3800;
     out.connect(lp).connect(dest);
+    this.track(lp, t + dur + 0.05, dest);
     // Dây thanh
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
@@ -386,7 +454,9 @@ export class Audio3D {
     out.gain.exponentialRampToValueAtTime(loud ? 0.95 : 0.5, t + 0.07);
     out.gain.setValueAtTime(loud ? 0.95 : 0.5, t + dur * 0.5);
     out.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    out.connect(this.out(pos, loud ? 5 : 3));
+    const dest = this.out(pos, loud ? 5 : 3);
+    out.connect(dest);
+    this.track(out, t + dur + 0.05, dest);
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(base * 1.5, t);
@@ -411,6 +481,72 @@ export class Audio3D {
     }
     o.start(t); lfo.start(t); br.start(t, Math.random() * 0.5);
     o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05); br.stop(t + dur + 0.05);
+  }
+
+  /** Bùng dịch: cả bầy gầm vọng lại, ba họng trầm lệch nhịp, vút lên rồi kéo dài xuống. Không định vị, ai cũng nghe. */
+  monsterRoar() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
+    const grit = ctx.createWaveShaper(), curve = new Float32Array(257);
+    for (let i = 0; i < 257; i++) curve[i] = Math.tanh(((i - 128) / 128) * 3.2);
+    grit.curve = curve;
+    const out = ctx.createGain();
+    out.gain.value = 0.5;
+    grit.connect(out).connect(this.master);
+    this.track(out, t0 + 3.4);
+    for (const [at, base, dur, gain] of [[0, 46, 2.3, 1], [0.35, 61, 1.9, 0.7], [0.9, 38, 2.4, 0.8]] as const) {
+      const t = t0 + at, env = ctx.createGain(), o = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain(), rough = ctx.createGain(), br = ctx.createBufferSource(), brG = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.exponentialRampToValueAtTime(gain, t + 0.18);
+      env.gain.setValueAtTime(gain, t + dur * 0.45);
+      env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(base * 1.2, t);
+      o.frequency.linearRampToValueAtTime(base * 2.3, t + dur * 0.3);
+      o.frequency.exponentialRampToValueAtTime(base * 0.75, t + dur);
+      lfo.frequency.value = 21 + base / 8;
+      depth.gain.value = 0.5; rough.gain.value = 0.5;
+      lfo.connect(depth).connect(rough.gain);
+      br.buffer = this.noise; br.loop = true; br.playbackRate.value = 0.7; brG.gain.value = 0.5;
+      o.connect(rough); br.connect(brG).connect(rough);
+      // Khoang họng mở ra rồi khép lại
+      for (const [f, q, g] of [[260, 3, 1], [640, 4, 0.8], [1500, 4, 0.35]] as const) {
+        const bp = ctx.createBiquadFilter(), gg = ctx.createGain();
+        bp.type = 'bandpass'; bp.Q.value = q; gg.gain.value = g;
+        bp.frequency.setValueAtTime(f * 0.8, t); bp.frequency.linearRampToValueAtTime(f * 1.35, t + dur * 0.35); bp.frequency.linearRampToValueAtTime(f * 0.7, t + dur);
+        rough.connect(bp).connect(gg).connect(env);
+      }
+      env.connect(grit);
+      for (const x of [o, lfo, br]) { x.start(t); x.stop(t + dur + 0.05); }
+    }
+  }
+
+  /** Tia điện của Quái Trùm / Lôi Kích: lách tách cao rồi ù trầm. */
+  zap(pos: Vector3 | null, heavy: boolean) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, out = this.out(pos, heavy ? 4 : 2.5);
+    for (let i = 0; i < (heavy ? 6 : 3); i++) this.tone(out, t + i * 0.035 + Math.random() * 0.015, 0.04, 2400 + Math.random() * 1800, 500, 0.16, 'square');
+    this.tone(out, t, heavy ? 0.34 : 0.16, 190, 70, 0.3, 'sawtooth');
+  }
+  /** Lôi Kích gạt trúng đòn: hai lưỡi rìu chạm vuốt. */
+  clash(pos: Vector3 | null) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, out = this.out(pos, 4);
+    for (const [f, d] of [[2950, 0.4], [4310, 0.28], [1730, 0.22]]) this.tone(out, t, d, f, f * 0.96, 0.22, 'triangle');
+    this.tone(out, t, 0.08, 520, 160, 0.4, 'square');
+  }
+  /** Bom vừa chạm mặt, sắp nổ: nhịp bíp dồn; xung lực trầm, ký sinh the thé ướt. */
+  orbWarn(pos: Vector3, impulse: boolean) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, out = this.out(pos, 6);
+    for (const [i, at] of [0, 0.2, 0.34, 0.44].entries()) this.tone(out, t + at, 0.08, (impulse ? 420 : 1250) + i * (impulse ? 70 : 160), impulse ? 300 : 700, 0.4, impulse ? 'square' : 'sine');
+  }
+  /** Bom nổ: xung lực là tiếng dội trầm, ký sinh là tiếng vỡ bọng. */
+  orbBoom(pos: Vector3, impulse: boolean) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, out = this.out(pos, 7);
+    this.tone(out, t, impulse ? 0.4 : 0.2, impulse ? 150 : 520, impulse ? 38 : 120, 0.8, impulse ? 'sine' : 'triangle');
+    this.tone(out, t, 0.12, impulse ? 900 : 1900, 200, 0.25, 'sawtooth');
   }
 
   bounce(pos: Vector3) {
@@ -527,6 +663,7 @@ export class Audio3D {
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = buf; g.gain.value = gain;
     src.connect(g).connect(this.master);
+    this.track(g, this.ctx.currentTime + buf.duration + 0.05);
     src.start();
     return true;
   }
@@ -681,6 +818,7 @@ export class Audio3D {
     g.gain.setValueAtTime(0.12, t + cycles * per - 0.1);
     g.gain.exponentialRampToValueAtTime(0.0001, t + cycles * per);
     osc.connect(g); g.connect(this.master);
+    this.track(g, t + cycles * per + 0.05);
     osc.start(t); osc.stop(t + cycles * per + 0.05);
   }
 

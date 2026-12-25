@@ -16,7 +16,7 @@ export interface Purchase { id: string; cost: number; payer: Character; round: n
 
 export interface WeaponState {
   def: WeaponDef; mag: number; reserve: number; bought?: Purchase;
-  burstMode?: boolean; suppressorOff?: boolean; chargeEnd?: number;
+  burstMode?: boolean; suppressorOff?: boolean;
 }
 
 export const RADIUS = 0.4;
@@ -147,6 +147,14 @@ export class Character {
   hitScale: [number, number] = [1, 1];
   /** Hệ số trọng lực từ luật chế độ (Vua súng: sự kiện Trọng lực thấp). */
   gravityMul = 1;
+  /** Hệ số vận tốc bật nhảy và tốc độ ngang lúc bật (Đại Dịch: Ẩn Ảnh, Vượn Dịch). */
+  jumpMul = 1;
+  jumpForward = 1;
+  /** Số lần đã bật nhảy từ mặt đất; nhịp này có bấm đi / nhảy không (Đại Dịch: hồi máu khi đứng yên). */
+  jumpCount = 0;
+  wishing = false;
+  /** Đang lướt (Lưỡi Kiếm): giữ nguyên vận tốc ngang, bỏ qua phím đi, ma sát và trần tốc độ; vẫn va chạm như thường. */
+  glide = false;
   mvps = 0;
   roundKills = 0;
   /** Tiền lúc vào vòng (trước khi mua): đội địch chỉ thấy được con số này. */
@@ -250,7 +258,7 @@ export class Character {
       // Người sống sót giữ súng; đạn dự trữ được bù đầy
       for (const s of ['primary', 'secondary'] as Slot[]) {
         const w = this.slots[s];
-        if (w) { w.mag = w.def.mag; w.reserve = w.def.reserve; w.chargeEnd = undefined; }
+        if (w) { w.mag = w.def.mag; w.reserve = w.def.reserve; }
       }
       if (side === 'attack') this.kit = false;
     }
@@ -295,7 +303,6 @@ export class Character {
   switchTo(slot: Slot, time: number) {
     if (!this.slots[slot] || slot === this.current) return;
     if (this.action) return;
-    this.weapon.chargeEnd = undefined;
     this.lastSlot = this.current;
     this.current = slot;
     this.reloadEnd = 0;
@@ -313,7 +320,6 @@ export class Character {
     if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
     // reloadEnd > 0 kể cả khi đã hết giờ: lượt nạp đó chưa cộng đạn vào băng (tickWeapon làm) — không nạp lại từ đầu
     if (w.mag >= w.def.mag || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
-    w.chargeEnd = undefined;
     this.scope = 0;
     this.rescopeLevel = 0;
     this.reloadEnd = time + w.def.reloadTime + (w.def.shellReload ? 0.3 : 0);
@@ -341,7 +347,7 @@ export class Character {
     // Súng nạp từng viên: bóp cò thì dừng nạp
     if (firing && this.reloadEnd > 0 && this.weapon.def.shellReload && this.weapon.mag > 0) this.reloadEnd = 0;
     // Hồi giật khi không bắn
-    const interval = 60 / this.weapon.def.rpm;
+    const interval = 60 / (this.weapon.def.fan?.rpm ?? this.weapon.def.rpm);   // R8: bắn từng phát thì phát sau đã hồi hết
     if (!firing || time - this.lastShotTime > interval * 1.6) {
       if (time - this.lastShotTime > interval * 1.1) this.recoil = Math.max(0, this.recoil - dt * 11);
     }
@@ -366,6 +372,7 @@ export class Character {
   /** Di chuyển kiểu CS: ma sát + gia tốc. wish là vector hướng muốn đi (độ dài 0..1). */
   move(wishX: number, wishZ: number, jump: boolean, dt: number, boxes: AABB[]) {
     if (this.action) { wishX = 0; wishZ = 0; jump = false; }
+    this.wishing = jump || Math.hypot(wishX, wishZ) > 1e-4;
     this.tag = Math.max(0, this.tag - dt * 1.8);
     // Ngồi
     const targetCrouch = this.wantCrouch ? 1 : 0;
@@ -384,7 +391,7 @@ export class Character {
     if (wishLen > 1e-4) { wdx = wishX / wishLen; wdz = wishZ / wishLen; }
     const wishSpeed = this.maxSpeed() * Math.min(1, wishLen);
 
-    if (this.onGround) {
+    if (this.glide) { /* giữ đà */ } else if (this.onGround) {
       const speed = this.hSpeed();
       if (speed > 0) {
         const control = Math.max(speed, STOP_SPEED);
@@ -393,12 +400,12 @@ export class Character {
         this.vel.x *= ns; this.vel.z *= ns;
       }
       this.accelerate(wdx, wdz, wishSpeed, ACCEL, dt);
-      if (jump && this.crouchAmt < 0.5) { this.vel.y = JUMP_V; this.onGround = false; }
+      if (jump && this.crouchAmt < 0.5) { this.vel.y = JUMP_V * this.jumpMul; this.jumpCount++; this.onGround = false; this.leapAhead(); }
     } else {
       this.accelerate(wdx, wdz, Math.min(wishSpeed, AIR_WISH_CAP), AIR_ACCEL, dt);
     }
     // Không vượt tốc độ tối đa trên mặt đất
-    if (this.onGround) {
+    if (this.onGround && !this.glide) {
       const sp = this.hSpeed(), mx = this.maxSpeed();
       if (sp > mx) { this.vel.x *= mx / sp; this.vel.z *= mx / sp; }
     }
@@ -406,6 +413,13 @@ export class Character {
     const wasGround = this.onGround, fall = -this.vel.y;
     this.onGround = moveCharacter(boxes, this.pos, this.vel, dt, RADIUS, this.height(), this.onGround);
     if (!wasGround && this.onGround && fall > 3) this.landImpact = fall;
+  }
+
+  /** Bật nhảy có tăng tốc ngang: không vượt tốc độ chạy × hệ số, nhảy liền không cộng dồn. */
+  private leapAhead() {
+    if (this.jumpForward === 1) return;
+    const sp = this.hSpeed(), k = sp > 0 ? Math.min(sp, this.maxSpeed()) * this.jumpForward / sp : 1;
+    this.vel.x *= k; this.vel.z *= k;
   }
 
   private accelerate(dx: number, dz: number, wishSpeed: number, accel: number, dt: number) {

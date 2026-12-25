@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** Tên lớp vật liệu của map Sa Pa và Cổ Lăng (hàng dưới): mỗi lớp gộp thành một lưới (một lệnh vẽ). */
+/** Tên lớp vật liệu của map Sa Pa và Di Tích Cổ (hàng dưới): mỗi lớp gộp thành một lưới (một lệnh vẽ). */
 export type Layer = 'planks' | 'stone' | 'clay' | 'tiles' | 'paving' | 'dirt' | 'straw' | 'plain' | 'snow' | 'atlas' | 'glow' | 'far' | 'planksIn' | 'stoneIn' | 'pavingIn'
   | 'moss' | 'brick' | 'plaster' | 'lacquer' | 'bronze' | 'royal' | 'slate' | 'grass' | 'court' | 'granite' | 'deck' | 'gilt' | 'iron';
 export type V3 = [number, number, number];

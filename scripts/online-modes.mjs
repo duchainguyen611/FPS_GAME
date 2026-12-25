@@ -137,7 +137,7 @@ async function infection() {
   await guest.screenshot({ path: `${dir}/phong_inf_khach.png` });
   await host.click('#on-go');
   for (const p of [host, guest]) await until(p, () => window.__game.running && window.__game.inf && window.__game.chars.length === 16, null, 120000);
-  ok(await until(guest, () => window.__game.inf?.rules.phase === 'prep' && window.__game.map.id === 'co_lang' && window.__game.chars.every((c) => c.team === 'blue'), null, 15000), 'Đại Dịch: máy khách vào Cổ Lăng, 16 người chung phe');
+  ok(await until(guest, () => window.__game.inf?.rules.phase === 'prep' && window.__game.map.id === 'co_lang' && window.__game.chars.every((c) => c.team === 'blue'), null, 15000), 'Đại Dịch: máy khách vào Di Tích Cổ, 16 người chung phe');
   const worn = (pg) => pg.evaluate(async () => { const { rosterOf } = await import('/src/game/roster.ts'); return window.__game.chars.map((c) => `${c.name}:${rosterOf(c.side === 'defend' ? 'police' : 'thief', c.id).id}`).sort(); });
   const [wa, wb] = [await worn(host), await worn(guest)];
   ok(wa.join() === wb.join() && new Set(wb.map((x) => x.split(':')[1])).size === 16, 'Đại Dịch: hai máy thấy cùng 16 nhân vật, không trùng');
@@ -156,13 +156,31 @@ async function infection() {
   ok(await until(guest, () => window.__game.inf.turning(window.__game.player) && window.__game.infHud.panel === 'class', null, 2000), 'Đại Dịch: cào lần 2, máy khách tự mở bảng chọn zombie');
   await guest.keyboard.press('Digit7');
   ok(await until(host, () => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'); return !g.inf.turning(k) && g.inf.slot(k).cls === 'frenzy' && k.team === 'orange'; }, null, 2000), 'Đại Dịch: khách chọn Cuồng Thi, chủ phòng nhận');
-  await guest.waitForTimeout(1200);
+  // Chat đội tách theo phe sau khi biến đổi: khách là quái vật, chủ phòng là người
+  const heard = (page, text) => page.evaluate((x) => document.querySelector('#chat-log').textContent.includes(x), text);
+  const talk = (page, text, sc) => page.evaluate(([x, s]) => window.__game.chat.onSend(x, s), [text, sc]);
+  await talk(guest, 'quai-noi-doi', 'team'); await talk(host, 'nguoi-noi-doi', 'team'); await talk(guest, 'quai-noi-chung', 'all'); await talk(host, 'nguoi-noi-chung', 'all');
+  await guest.waitForTimeout(700);
+  ok(await host.evaluate(() => window.__game.player.team === 'blue') && await heard(guest, 'quai-noi-doi') && !(await heard(host, 'quai-noi-doi')), 'Đại Dịch: quái vật chat đội, người không thấy');
+  ok(await heard(host, 'nguoi-noi-doi') && !(await heard(guest, 'nguoi-noi-doi')), 'Đại Dịch: người chat đội, quái vật không thấy');
+  ok(await heard(host, 'quai-noi-chung') && await heard(guest, 'nguoi-noi-chung'), 'Đại Dịch: chat tất cả, hai phe cùng thấy');
+  await guest.waitForTimeout(500);
   await guest.screenshot({ path: `${dir}/tran_inf_khach.png` });
   await host.screenshot({ path: `${dir}/tran_inf_chu.png` });
   await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), h = g.player; k.spawnProtectedUntil = 0; g.applyDamage(h, k, h.weapon.def, 99999, 1, 'chest', 5); });
   ok(await until(guest, () => window.__game.inf.role(window.__game.player) === 'respawning', null, 2000), 'Đại Dịch: khách bị súng hạ, chờ hồi sinh');
   await guest.evaluate(() => window.__game.inf.act('class', 'ape'));
   ok(await until(guest, () => window.__game.inf.role(window.__game.player) === 'zombie' && window.__game.inf.slot(window.__game.player).cls === 'ape', null, 7500), 'Đại Dịch: khách hồi sinh đúng chủng đã chọn');
+  // V4.1.1: quả ném của khách hiện ở cả hai máy; cửa sổ Hero, chọn Lôi Kích, ngã thì ngồi xem phe người
+  await host.evaluate(() => { const g = window.__game, m = g.inf, k = g.chars.find((c) => c.name === 'Khách'); m.slot(k).cls = 'frenzy'; m.slot(k).readyE = 0; k.pitch = 0.3; m.skill(k, 'E'); });
+  ok(await until(guest, () => window.__game.inf.orbs.length > 0, null, 2500), 'Đại Dịch: khách thấy bom xung lực đang bay / sắp nổ');
+  await host.evaluate(() => { const g = window.__game, m = g.inf, r = m.rules, k = g.chars.find((c) => c.name === 'Khách'), s = r.get(k.id); s.role = 'human'; s.serum = true; k.team = 'blue'; k.alive = true; k.health = 100; for (const x of r.all()) x.turnUntil = 0; const z = r.all().find((x) => x.role === 'zombie').id; for (const x of r.all()) if (x.role === 'human' && x.id !== k.id && r.survivors > 3) { r.claw(z, x.id); r.claw(z, x.id); } });
+  ok(await until(guest, () => window.__game.inf.slot(window.__game.player).offer, null, 3000), 'Đại Dịch: khách được mời hoá Hero');
+  await guest.evaluate(() => window.__game.inf.act('hero', 'thunder'));
+  ok(await until(guest, () => window.__game.inf.isHero(window.__game.player) && window.__game.player.health > 10000, null, 2500), 'Đại Dịch: khách hoá Lôi Kích 11.000 máu');
+  await guest.waitForTimeout(1300); await guest.screenshot({ path: `${dir}/tran_inf_khach_loi_kich.png` });
+  await host.evaluate(() => { const g = window.__game, m = g.inf, k = g.chars.find((c) => c.name === 'Khách'); k.health = 0; m.rules.heroDown(k.id, m.rules.all().find((x) => x.role === 'zombie').id); m.flush(); });
+  ok(await until(guest, () => { const g = window.__game, s = g.inf.slot(g.player); return s.role === 'eliminated' && s.hero === 'thunder' && !g.player.alive && g.player.team === 'blue'; }, null, 2500), 'Đại Dịch: Hero của khách ngã, giữ phe người, không hồi sinh');
   const state = (p) => p.evaluate(() => { const r = window.__game.inf.rules; return JSON.stringify([r.phase, r.round, r.survivors, r.infectedLeft, r.all().map((x) => [x.id, x.role, x.score]).sort((a, b) => a[0] - b[0])]); });
   await host.waitForTimeout(500);
   const [sa, sb] = [await state(host), await state(guest)];

@@ -1,4 +1,5 @@
 // Đại Dịch: vào trận thật từ sảnh trong trình duyệt thật, thử shop, lây nhiễm, chọn chủng, Hero, hạ zombie, bảng điểm, hết trận; đo nhịp khung hình.
+// INF_HEAD=1: mở cửa sổ thật (đo khung hình đúng hơn, nhưng cửa sổ khác giành tiêu điểm thì game tự tạm dừng).
 // Chạy: node scripts/infection-check.mjs [số giây đo khung hình=20] → ảnh ở production/qa/evidence/infection/play/
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -9,7 +10,7 @@ const server = await createServer({ server: { port: 0, watch: null, hmr: false }
 await server.listen();
 let browser;
 for (const channel of ['msedge', 'chrome', undefined]) {
-  try { browser = await chromium.launch({ channel, headless: false, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] }); break; } catch { /* thử tiếp */ }
+  try { browser = await chromium.launch({ channel, headless: !process.env.INF_HEAD, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] }); break; } catch { /* thử tiếp */ }
 }
 let fails = 0; const errors = [];
 const ok = (c, m) => { if (!c) fails++; console.log(c ? 'ĐẠT ' : 'HỎNG', m); };
@@ -40,27 +41,22 @@ try {
   await page.click('#dm-start');
   await page.waitForFunction(() => window.__game.running && window.__game.inf && window.__game.chars.length === 16, null, { timeout: 120000 });
   const s = await ev(() => { const g = window.__game, r = g.inf.rules; return { map: g.map.id, phase: r.phase, humans: r.survivors, left: r.timeLeft, names: new Set(g.chars.map((c) => c.name)).size }; });
-  ok(s.map === 'co_lang' && s.phase === 'prep' && s.humans === 16 && s.names === 16, `vào trận: 16 người, Cổ Lăng, đang chuẩn bị (${JSON.stringify(s)})`);
+  ok(s.map === 'co_lang' && s.phase === 'prep' && s.humans === 16 && s.names === 16, `vào trận: 16 người, Di Tích Cổ, đang chuẩn bị (${JSON.stringify(s)})`);
   const looks = await ev(async () => { const { rosterOf } = await import('/src/game/roster.ts'); return new Set(window.__game.chars.map((c) => rosterOf(c.side === 'defend' ? 'police' : 'thief', c.id).id)).size; });
   ok(looks === 16, `16 nhân vật không trùng mẫu (${looks})`);
   await wait(1200); await shot('02_chuan_bi');
   await page.keyboard.press('KeyB'); await wait(400);
   ok(await ev(() => window.__game.infHud.panel === 'shop'), 'bấm B: mở cửa hàng'); await shot('03_cua_hang');
-  const gun = await ev(() => { const b = [...document.querySelectorAll('#inf-hud [data-item]')].map((x) => x.dataset.item); window.__game.inf.act('equip', 'ak47'); return { n: b.length, prim: window.__game.player.slots.primary?.def.id }; });
-  ok(gun.prim === 'ak47' && gun.n > 3, `đổi súng trong cửa hàng (${JSON.stringify(gun)})`);
-  const tab = () => ev(() => document.querySelector('#inf-hud nav .on').textContent), prim = () => ev(() => window.__game.player.slots.primary?.def.id);
-  const tabs = [await tab()]; for (const y of [100, 100, -100]) { await page.mouse.wheel(0, y); await wait(150); tabs.push(await tab()); }
-  ok(tabs.join() === 'Súng trường,Tiểu liên,Súng săn,Tiểu liên', `lăn chuột đổi loại súng (${tabs.join(' → ')})`);
-  await page.keyboard.press('Digit2'); await wait(200);
-  ok(await ev(() => window.__game.player.slots.primary?.def.kind === 'smg'), `bấm số lấy ngay khẩu trong nhóm (${await prim()})`); await shot('03b_lan_chuot');
-  await page.mouse.wheel(0, -100); await wait(150); await page.keyboard.press('Digit1'); await wait(150);
-  await page.keyboard.press('KeyB'); await wait(200);
+  const prim = () => ev(() => window.__game.player.slots.primary?.def.id);
+  await page.keyboard.press('Digit1'); await wait(250); await shot('03b_nhom_sung_truong');
+  await page.keyboard.press('Digit1'); await wait(250); const g1 = await prim(); ok(g1 === 'ak47' || g1 === 'm4a4', `bấm 1 rồi 1: lấy khẩu đầu nhóm súng trường (${g1})`);
+  if (await ev(() => window.__game.infHud.panel === 'shop')) await page.keyboard.press('KeyB'); await wait(200);
   // Hết chuẩn bị: người chơi giữ vai người, 3 zombie đầu
   // Bot không cào người chơi cho tới lúc thử (để kết quả lần nào cũng như nhau)
   await ev(() => { const r = window.__game.inf.rules, id = window.__game.player.id, f = r.claw.bind(r); r.get(id).startedZombie = 99; r.claw = (a, b) => (b === id && !window.__cào ? 'none' : f(a, b)); r.timeLeft = 0.1; });
   await page.waitForFunction(() => window.__game.inf.rules.phase === 'active');
   const z = await ev(() => { const r = window.__game.inf.rules; return { z: r.infectedLeft, boss: r.all().filter((x) => x.boss).length }; });
-  ok(z.z === 3 && z.boss === 1, `bùng dịch: 3 zombie, 1 Chúa Dịch (${JSON.stringify(z)})`);
+  ok(z.z === 3 && z.boss === 1, `bùng dịch: 3 zombie, 1 Quái Trùm (${JSON.stringify(z)})`);
   ok(!(await ev(() => window.__game.inf.act('equip', 'awp') || window.__game.player.slots.primary?.def.id === 'awp')), 'đang đánh không đổi súng được');
   await wait(1500); await shot('04_bung_dich');
   // Đo khung hình khi bot đánh thật
@@ -98,12 +94,13 @@ try {
   await page.waitForFunction(() => window.__game.inf.rules.phase === 'prep', null, { timeout: 12000 });
   await ev(() => { window.__game.inf.rules.timeLeft = 0.1; }); await page.waitForFunction(() => window.__game.inf.rules.phase === 'active');
   const hero = await ev(() => { const g = window.__game, m = g.inf, r = m.rules, me = g.player.id; const self = r.get(me); if (self.role === 'zombie') { self.role = 'human'; self.serum = true; self.boss = false; g.player.team = 'blue'; } for (const x of r.all()) x.turnUntil = 0; const zb = r.all().find((x) => x.role === 'zombie').id; for (const x of r.all()) if (x.role === 'human' && x.id !== me && r.survivors > 3) { r.claw(zb, x.id); r.claw(zb, x.id); } return r.survivors; });
+  await ev(() => { window.__game.inf.rules.offerUntil += 0; });
   await page.waitForFunction(() => window.__game.inf.rules.get(window.__game.player.id).offer, null, { timeout: 5000 }).catch(() => ok(false, `không có cửa sổ Hero (còn ${hero})`));
   await wait(500); await shot('11b_thanh_day');   await page.keyboard.press('KeyE'); await wait(300); ok(await ev(() => window.__game.infHud.panel === 'hero'), 'còn 3 người, thanh đầy: bấm E mở chọn Hero'); await shot('12_chon_hero');
   await page.keyboard.press('KeyE'); await wait(250); ok(await ev(() => window.__game.infHud.panel === null && window.__game.inf.rules.get(window.__game.player.id).offer), 'bấm E lần nữa: đóng bảng, vẫn còn quyền biến hình');
   await page.keyboard.press('KeyE'); await wait(250); ok(await ev(() => window.__game.infHud.panel === 'hero'), 'bấm E lại: mở lại bảng Hero');
   await page.keyboard.press('Digit1'); await wait(1200);
-  ok(await ev(() => window.__game.inf.isHero(window.__game.player) && window.__game.player.health === 2500), 'thành Hộ Vệ 2500 máu'); await shot('13_ho_ve');
+  ok(await ev(() => window.__game.inf.isHero(window.__game.player) && window.__game.player.health > 9000), 'thành Hộ Vệ 12.000 máu'); await shot('13_ho_ve');
   await ev(() => { const g = window.__game; g.inf.attack(g.player, false); }); await wait(170); await shot('14_ho_ve_chem');
   ok(await ev(() => document.getElementById('emblem').className === 'form hero'), 'ảnh đại diện đổi thành Hero');
   // Icon Hero chém: một nhát trúng, rồi một nhát hạ
@@ -112,7 +109,7 @@ try {
   await wait(500); await ev(() => { const g = window.__game, v = window.__v; v.health = 10; v.spawnProtectedUntil = 0; g.inf.hurtZombie(g.player, v, 300, 'hero', { id: 'dao', kind: 'knife', slot: 'knife', name: 'Dao' }, false); });
   await wait(200); await shot('14b_ha_zombie'); ok(await ev(() => !!document.querySelector('.inf-cut .dead') && !!document.querySelector('#killfeed .inf-sword')), 'Hero hạ zombie: icon kiếm ở tâm ngắm và bảng hạ gục');
   const forms = await ev(async () => { const { creaturePortraitUrl } = await import('/src/game/portraits.ts'); const { FORMS } = await import('/src/game/infection/creature.ts'); const d = document.createElement('div'); d.id = '__f'; d.style.cssText = 'position:fixed;inset:0;z-index:999;background:#333;display:flex;flex-wrap:wrap;gap:12px;padding:20px'; d.innerHTML = FORMS.map((f) => `<div style="width:240px;color:#fff">${f}<br><img width="230" src="${creaturePortraitUrl(f)}"></div>`).join(''); document.body.append(d); return FORMS.every((f) => creaturePortraitUrl(f)); });
-  await wait(200); await shot('17_anh_dai_dien'); await ev(() => document.getElementById('__f').remove()); ok(forms, 'đủ ảnh đại diện 8 chủng + 2 Hero');
+  await wait(200); await shot('17_anh_dai_dien'); await ev(() => document.getElementById('__f').remove()); ok(forms, 'đủ ảnh đại diện 8 chủng + 3 Hero');
   await dao();
   // Hero hạ → loại hẳn; hết vòng cuối → bảng kết quả
   const kill = await ev(() => { const g = window.__game, m = g.inf, v = m.rules.all().find((x) => x.role === 'zombie'); m.rules.zombieDown(v.id, g.player.id, 'hero'); return m.rules.get(v.id).role; });

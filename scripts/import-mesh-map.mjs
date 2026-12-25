@@ -13,6 +13,7 @@
 //  3. Không khí loang từ lớp trên cùng xuống qua các khối rỗng; khối rỗng không loang tới (trong ruột vật kín) → đặc.
 //  4. Gộp các khối đặc cùng loại thành hộp lớn (gộp tham lam theo x, z rồi y).
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fitBoxes, SoupGrid } from './lib/boxFit.mjs';
 import { TriGrid, signShifts, poleNudges, flagFixes, flagBox, signDupes, DN_FIX } from './lib/dnFix.mjs';
 import { flagFrame } from '../src/world/meshFlags.ts';
 
@@ -202,6 +203,8 @@ const MAPS = {
 };
 
 const id = process.argv[2] ?? 'da_nang';
+/** --json[=đường dẫn]: chỉ sinh lại hộp va chạm, không ghi đè .glb. */
+const JSON_ARG = process.argv.find((v) => v === '--json' || v.startsWith('--json=')), JSON_ONLY = !!JSON_ARG;
 const C = MAPS[id];
 if (!C) throw new Error(`Không có cấu hình cho bản đồ ${id}`);
 
@@ -748,7 +751,7 @@ function writeMergedGlb() {
   head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + js.length + 8 + body.length, 8);
   jh.writeUInt32LE(js.length, 0); jh.writeUInt32LE(0x4e4f534a, 4);
   bh.writeUInt32LE(body.length, 0); bh.writeUInt32LE(0x004e4942, 4);
-  writeFileSync(C.glb, Buffer.concat([head, jh, js, bh, body]));
+  if (!JSON_ONLY) writeFileSync(C.glb, Buffer.concat([head, jh, js, bh, body]));
   console.log(`${C.glb}: ${parts} phần hình → ${meshes.length} mesh gộp, ${lightNodes.length} đèn, ${(binOff / 1048576).toFixed(1)} MB`);
 }
 writeMergedGlb();
@@ -771,6 +774,8 @@ const highFloor = new Float32Array(NX * NZ).fill(NaN);
 
 const kindOf = (path) => { for (const [re, k] of C.kinds) if (re.test(path)) return L[k]; return L.building; };
 let triCount = 0;
+/** Mọi tam giác có va chạm (toạ độ game): để thu hộp về sát hình. */
+const soup = [];
 for (const [i, m] of worldM) {
   const n = nodes[i];
   if (n.mesh === undefined) continue;
@@ -803,6 +808,7 @@ for (const [i, m] of worldM) {
       nx /= nl; ny /= nl; nz /= nl;
       if (Math.min(ay, v[b + 1], v[c + 1]) > maxY) continue;
       triCount++;
+      for (const o of [a, b, c]) soup.push(v[o], v[o + 1], v[o + 2]);
       // Mặt sàn: tam giác hướng lên của node sàn; mặt hướng xuống của node sàn (mặt dưới cầu…) coi như vật thường
       const up = isFloor && ny > 0.6;
       const lu = Math.hypot(ux, uy, uz), lw = Math.hypot(wx, wy, wz), le = Math.hypot(v[c] - v[b], v[c + 1] - v[b + 1], v[c + 2] - v[b + 2]);
@@ -1011,6 +1017,7 @@ for (let gy = 0; gy < NY; gy++) for (let gz = 0; gz < NZ; gz++) for (let gx = 0;
   }
   console.log(`gộp lần hai: ${before} → ${boxes.length} hộp`);
 }
+{ const n = fitBoxes(boxes, new SoupGrid(soup)); console.log(`thu sát hình: ${n.rails} lan can, ${n.tops} chóp đồ vật`); }
 boxes.push(...stairBoxesOut);
 
 // ───── Lưới ô (radar dự phòng): ô đi được nếu phần lớn diện tích có sàn trống phía trên ─────
@@ -1108,7 +1115,7 @@ const wades = [];
   console.log(`mặt nước lội được: ${uniq.length} ô → ${wades.length} dải`);
 }
 const out = { source: C.src.split('/').pop(), radar: 'nav', flags: FLAGS, navGrid: { cell_size: C.cell, origin_xz: [C.origin, C.origin], rows }, colliders: boxes, markers };
-writeFileSync(C.json, JSON.stringify(out));
+writeFileSync(JSON_ARG?.slice(7) || C.json, JSON.stringify(out));
 const count = (t) => boxes.filter((b) => b.type === t).length;
 console.log(`${C.json}: ${boxes.length} hộp (nhà/nền ${count('building')}, thùng ${count('crate')}, xe ${count('vehicle')}, sạp ${count('stall')}, lan can ${count('railing')}, bồn ${count('planter')}, tường vô hình ${count('boundary')}), ` +
   `${Object.keys(markers).length} điểm mốc, khối kín lấp ${enclosed}, cột không sàn không hình ${boundaryCols}`);

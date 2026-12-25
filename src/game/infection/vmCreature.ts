@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import type { Character } from '../character';
 import { BONES, creatureGeometry, creatureMaterial, isHeroForm, type Bone, type FormId } from './creature';
+import type { HeroId } from './config';
 import type { CreatureLook } from './mode';
 
 type P3 = [number, number, number];
 type Arm = { u: P3; l: P3; h: P3 };
 const ORDER = 'XYZ' as const;
 /** Thế tay góc nhìn thứ nhất (rad) và chỗ vai so với mắt (m, hệ mô hình: z ra trước, x sang trái). */
-const FP: Record<'zombie' | 'guardian' | 'blade', { at: P3; R: Arm; L: Arm }> = {
+const FP: Record<'zombie' | HeroId, { at: P3; R: Arm; L: Arm }> = {
   zombie: { at: [0.25, 0.0, 0.08], R: { u: [-0.66, 0, 0.04], l: [-1.2, 0, 0.12], h: [-0.12, 0.5, 0] }, L: { u: [-0.66, 0, -0.04], l: [-1.2, 0, -0.12], h: [-0.12, -0.5, 0] } },
   guardian: { at: [0.24, -0.1, 0.06], R: { u: [-0.5, 0, 0], l: [-1.0, 0, 0.1], h: [0.55, 0, 0.5] }, L: { u: [-0.4, 0, 0], l: [-0.7, 0, 0], h: [0, 0, 0] } },
   blade: { at: [0.27, -0.08, 0.1], R: { u: [-0.45, 0, 0], l: [-1.0, 0, 0.12], h: [0.75, 0, 0.35] }, L: { u: [-0.45, 0, 0], l: [-1.0, 0, -0.12], h: [0.75, 0, -0.35] } },
+  // Hai rìu giữ ở hai mép dưới, lưỡi quay ra ngoài, giữa màn hình trống
+  thunder: { at: [0.33, -0.1, 0.1], R: { u: [-0.45, 0, -0.1], l: [-1.0, 0, 0.05], h: [0.62, 0.15, 0.1] }, L: { u: [-0.45, 0, 0.1], l: [-1.0, 0, -0.05], h: [0.62, -0.15, -0.1] } },
 };
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const out3 = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
@@ -45,7 +48,7 @@ export class VmCreature {
     if (!k) return;
     if (k.form !== this.form) { this.form = k.form; this.mesh.geometry = creatureGeometry(k.form, true); }
     this.mesh.material = creatureMaterial(k.finish === 'active' ? 'fpActive' : 'fp');
-    const hero = isHeroForm(k.form), P = FP[hero ? (k.form as 'guardian' | 'blade') : 'zombie'], sp = c.onGround ? c.hSpeed() : 0, run = Math.min(1, sp / 6);
+    const hero = isHeroForm(k.form), P = FP[hero ? (k.form as HeroId) : 'zombie'], sp = c.onGround ? c.hSpeed() : 0, run = Math.min(1, sp / 6);
     this.bob += dt * (4 + sp * 1.35);
     for (const [i, v] of [mdx, mdy].entries()) this.sway[i] += (Math.max(-0.05, Math.min(0.05, v * 0.0007)) - this.sway[i]) * Math.min(1, dt * 10);
     const br = Math.sin(time * 1.8), w = Math.sin(this.bob), sw = k.swing, big = hero ? 1 : 0.92 + 0.08 * k.scale[0];
@@ -53,7 +56,8 @@ export class VmCreature {
     for (const s of ['L', 'R'] as const) {
       const m = s === 'L' ? 1 : -1, A = P[s], u = [...A.u] as P3, l = [...A.l] as P3, h = [...A.h] as P3;
       if (!hero) { u[0] += m * w * 0.16 * run + br * 0.02 - k.cast * 0.5; u[2] += m * k.cast * 0.35; h[0] += br * 0.06 + 0.12 * Math.sin(time * 2.7 + m); }
-      else { u[0] += m * w * 0.05 * run + br * 0.012; if (k.guard && s === 'R') { u[0] -= 0.35; h[2] += 0.9; h[1] += 0.3; } }
+      else { u[0] += m * w * 0.05 * run + br * 0.012; if (k.guard && k.form === 'thunder') { u[0] -= 0.3; u[1] += m * -0.42; h[2] += m * -0.65; } else if (k.guard && s === 'R') { u[0] -= 0.35; h[2] += 0.9; h[1] += 0.3; }
+        if (k.cast > 0) { const q = Math.sin(k.cast * Math.PI); u[0] -= 0.4 * q; u[2] += m * -0.25 * q; } }
       const mine = sw && (sw.heavy ? k.form !== 'guardian' || s === 'R' : k.form === 'guardian' ? s === 'R' : sw.arm === s);
       if (sw && mine) {
         // Giơ lên, bổ chéo qua giữa màn hình, trở về

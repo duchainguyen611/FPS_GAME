@@ -4,7 +4,7 @@ Người dùng 2026-12-20: bỏ kiểu đọc kéo dài ("Rampaaage"), đọc ph
 Cách làm: giọng máy Windows (SAPI, Microsoft David) đọc SSML nhanh, hơi trầm;
 sau đó numpy thêm: hạ cao độ nhẹ, nén + bão hòa nhẹ, vang ngắn. Không dùng âm thanh của game khác.
 
-Chạy: python -I tools/announcer/make_announcer.py
+Chạy: python -I tools/announcer/make_announcer.py [--missing]   (--missing: chỉ tạo file chưa có, không ghi đè)
 Ghi ra public/assets/audio/announcer_v2/<tên>.wav (bản cũ ở announcer/ giữ nguyên).
 """
 import os
@@ -26,6 +26,10 @@ LINES = {
     'godlike': 'Godlike!', 'wicked_sick': 'Wicked sick!', 'first_blood': 'First blood!', 'headshot': 'Headshot!',
     'humiliation': 'Humiliation!',
 }
+# Đếm lùi 20 giây đầu vòng Đại Dịch (người dùng 2026-12-25): num_20 … num_1.
+NUMBERS = ('One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty').split()
+LINES.update({f'num_{i + 1}': f'{w}!' for i, w in enumerate(NUMBERS)})
+LINES['go'] = 'Go!'   # hết đếm lùi ở Tử chiến, Vua súng, Đấu đội
 
 
 def ssml(text: str) -> str:
@@ -96,6 +100,8 @@ def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     tmp = tempfile.mkdtemp()
     for name, text in LINES.items():
+        if '--missing' in sys.argv and os.path.exists(os.path.join(OUT, name + '.wav')):
+            continue
         raw = os.path.join(tmp, name + '.wav')
         with open(raw + '.ssml', 'w', encoding='utf8') as f:
             f.write(ssml(text))

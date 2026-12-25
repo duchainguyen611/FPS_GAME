@@ -10,7 +10,7 @@ import { colorIconUrl, GEAR_SVG, weaponIconUrl } from '../game/weaponIcons';
 /** Khẩu đại diện cho từng nhóm trên dải tiến độ (icon trắng). */
 const LEVEL_ICON: WeaponId[] = ['ak47', 'm249', 'awp', 'mp7', 'nova', 'deagle', 'luuNo', 'dao'];
 
-export interface PickerView { level: number; left: number; levelUp: boolean; pick?: WeaponId }
+export interface PickerView { level: number; left: number; levelUp: boolean; pick?: WeaponId; /** Còn sống, chọn là đổi ngay (5 giây đầu trận). */ now?: boolean }
 
 export class GunGameHud {
   private root: HTMLElement;
@@ -127,12 +127,12 @@ export class GunGameHud {
     document.body.classList.toggle('gg-picking', !!p);
     this.picker.classList.toggle('many', !!p && LEVELS[p.level].weapons.length > 7);
     if (!p) { this.pickerKey = ''; return; }
-    const key = `${p.level}|${p.pick ?? ''}|${p.left.toFixed(1)}`;
+    const key = `${p.now ? 1 : 0}|${p.level}|${p.pick ?? ''}|${p.left.toFixed(1)}`;
     if (key === this.pickerKey) return;
     this.pickerKey = key;
     const lv = LEVELS[p.level];
     const cur = p.pick ?? lv.weapons[0];
-    this.picker.innerHTML = `<div class="gg-pk-title">Chọn súng lần hồi sinh: ${lv.name} <span>${Math.max(0, p.left).toFixed(1)} giây</span></div><div class="gg-pk-grid" style="--gg-cols:${Math.min(5, lv.weapons.length > 4 ? Math.ceil(lv.weapons.length / 2) : lv.weapons.length)}">`
+    this.picker.innerHTML = `<div class="gg-pk-title">${p.now ? 'Đổi súng' : 'Chọn súng lần hồi sinh'}: ${lv.name} <span>${Math.max(0, p.left).toFixed(1)} giây</span></div><div class="gg-pk-grid" style="--gg-cols:${Math.min(5, lv.weapons.length > 4 ? Math.ceil(lv.weapons.length / 2) : lv.weapons.length)}">`
       + lv.weapons.slice(0, 10).map((id, i) => {
         const icon = colorIconUrl(id);
         return `<div class="gg-pk${id === cur ? ' sel' : ''}"><kbd>${(i + 1) % 10}</kbd><div class="gg-pk-ic">${icon ? `<img src="${icon}" alt="">` : ''}</div><span>${WEAPONS[id].name}</span></div>`;

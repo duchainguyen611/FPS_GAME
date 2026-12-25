@@ -31,7 +31,7 @@ export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots
     roofY: 11, lampY: 11, spots: [], color: 0xffecd2,
     fill: { min: [-68, 4, -45], max: [-34, 11, -13], color: 0xf4efe6, strength: 0.85, soft: 2.5 },
   },
-  // Cổ Lăng (Đại Dịch): cả sân, dưới mái, trong hầm được đèn lồng hắt ấm lên — trời tối mà vẫn đọc được dáng người
+  // Di Tích Cổ (Đại Dịch): cả sân, dưới mái, trong hầm được đèn lồng hắt ấm lên — trời tối mà vẫn đọc được dáng người
   co_lang: {
     roofY: 7, lampY: 7, spots: [], color: 0xffc890,
     fill: { min: [-39, -1, -32], max: [39, 6.6, 32], color: 0xffd2a4, strength: 0.95, soft: 2, ceil: 0.5 },

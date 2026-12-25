@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 const dir = 'production/qa/evidence/infection/creatures', what = process.argv[2] ?? 'all';
-const ALL = ['boss', 'mutant', 'armored', 'shade', 'healer', 'mist', 'ape', 'frenzy', 'guardian', 'blade'], forms = process.argv[3]?.split(',') ?? ALL;
+const ALL = ['boss', 'mutant', 'armored', 'shade', 'healer', 'mist', 'ape', 'frenzy', 'guardian', 'blade', 'thunder'], forms = process.argv[3]?.split(',') ?? ALL;
 mkdirSync(dir, { recursive: true });
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
@@ -23,7 +23,7 @@ await page.evaluate(() => {
   const g = window.__game;
   g.paused = true;
   g.requestedFrame = () => {};
-  window.__set = (c, form) => { const s = g.inf.slot(c); if (form === 'human') { s.role = 'human'; c.team = 'blue'; return; } if (form === 'guardian' || form === 'blade') { s.role = 'hero'; s.hero = form; } else { s.role = 'zombie'; s.cls = form; } c.team = s.role === 'hero' ? 'blue' : 'orange'; };
+  window.__set = (c, form) => { const s = g.inf.slot(c); if (form === 'human') { s.role = 'human'; c.team = 'blue'; return; } if (['guardian', 'blade', 'thunder'].includes(form)) { s.role = 'hero'; s.hero = form; } else { s.role = 'zombie'; s.cls = form; } c.team = s.role === 'hero' ? 'blue' : 'orange'; };
   window.__draw = (p, t, fov, vm) => {
     const c = g.camera; c.position.set(...p); c.lookAt(...t); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld();
     g.shadows.updateFrustums(); g.shadows.update(); g.renderer.shadowMap.needsUpdate = true; if (g.sky) g.sky.position.copy(c.position);

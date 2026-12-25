@@ -7,9 +7,9 @@ import { blockedAt } from '../src/world/collision';
 import { AREAS, HUMAN_SPAWNS, mustCrawl, PERCHES, ZOMBIE_SPAWNS, type At, type Climb } from '../src/world/coLang/layout';
 import { prepareMap } from '../src/world/mapAuto';
 
-// Bot Đại Dịch đi và nhảy tới mọi chỗ trên Cổ Lăng, bằng đúng mã lái của bot và vật lý của Character.
+// Bot Đại Dịch đi và nhảy tới mọi chỗ trên Di Tích Cổ, bằng đúng mã lái của bot và vật lý của Character.
 const { map, nav } = prepareMap('co_lang');
-const dt = 1 / 60, SPEEDS = [0.8, 1, 1.3];   // súng nặng, thường, Chúa Dịch nổi giận
+const dt = 1 / 60, SPEEDS = [0.8, 1, 1.3];   // súng nặng, thường, Quái Trùm nổi giận
 interface Pilot { mind(c: Character): { goal: At | null; climb: { perch: string; way: Climb } | null; roam: number }; follow(b: unknown, dt: number): { x: number; z: number; jump: boolean }; pathBudget: number; stats: { jumpFails: number } }
 function go(from: At, goal: At, speed: number, climb?: { perch: string; way: Climb }) {
   const g = { time: 0, nav, boxes: map.boxes, chars: [] }, bots = new InfectionBots({ g, role: () => 'human', slot: () => ({}) } as unknown as InfectionMode) as unknown as Pilot;
@@ -59,7 +59,7 @@ describe('Đại Dịch: bot nhảy và đi mọi chỗ', () => {
     expect(stuck).toEqual([]);
     expect(miss / n).toBeLessThan(0.01);
   }, 60000);
-  it('lỡ đứng trên nóc tường bao thì tự xuống', () => {
-    for (const x of [-7.4, -5, 12, -20]) expect(go({ x, y: 5, z: 33.5 }, HUMAN_SPAWNS[4], 1).ok, `x ${x}`).toBe(true);
+  it('nóc tường bao bị chặn: không ai đứng được trên đó (chạy nhảy thử ở coLangRim.test.ts)', () => {
+    for (const x of [-7.4, -5, 12, -20]) expect(blockedAt(map.boxes, x, 5.02, 33.5, 0.35, 1.8), `x ${x}`).toBe(true);
   });
 });

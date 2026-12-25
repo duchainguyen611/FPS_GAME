@@ -1,11 +1,11 @@
 import type { AABB, BoxKind } from '../collision';
 
 /**
- * Số đo bản đồ "Cổ Lăng Đại Việt" (chế độ Đại Dịch, đặc tả mục 7 và 12): lăng tẩm hư cấu theo kiểu cung đình Huế.
+ * Số đo bản đồ "Di Tích Cổ" (chế độ Đại Dịch, đặc tả mục 7 và 12): lăng tẩm hư cấu theo kiểu cung đình Huế.
  * Một nguồn duy nhất cho hộp va chạm (data.ts) và hình (build.ts): không có tường vô hình.
  *
  * Bắc = −Z (cổng tam quan), Nam = +Z (lối phụ). Ba tầng cao độ: đất 0 m; thềm đài 1,2 m; sàn trên 2,7–3,5 m
- * (tường thành, đài tế lễ, gác chuông, lầu điện, gò mộ). Hầm cổ mộ là đường hầm trong lòng gò, có hai cửa.
+ * (tường thành, đài tế lễ, gác chuông, lầu điện, gò mộ). Hầm Huyền Thạch là đường hầm trong lòng gò, có hai cửa.
  */
 export const CL = { cell: 1.5, grid: 60, origin: -45, halfX: 40, halfZ: 33, rim: { t: 1, h: 5 } } as const;
 /** Bậc nhảy thường: cao tối đa của một bục parkour (nhảy cao 1,22 m, lấy 80%). */
@@ -73,13 +73,13 @@ const wallZ = (z0: number, z1: number, x0: number, x1: number, h: number, skin: 
 
 /** Điện thờ: khối chính giữa bản đồ. */
 export const HALL = { x0: -11, z0: -1, x1: 11, z1: 11 };
-/** Gác chuông (sàn trên). */
+/** Gác Vọng Nguyệt (sàn trên). */
 export const TOWER = { x0: 26, z0: -14, x1: 36, z1: -5 };
 /** Gò mộ có hầm bên trong. */
 export const MOUND = { x0: 19, z0: 10, x1: 35, z1: 25, top: 3.4, ceil: 2.9, wall: 1.4 };
 /** Tường thành phía tây. */
 export const RAMPART = { x0: -40, z0: -17, x1: -35, z1: 7, h: 2.7 };
-/** Đài tế lễ hai tầng. */
+/** Đài Tinh Tú hai tầng. */
 export const ALTAR = { x0: -8, z0: 16, x1: 8, z1: 27, h1: 1.2, ix0: -4, iz0: 19.7, ix1: 4.2, iz1: 25, h2: 2.8 };
 /** Hồ sen (lội được) và cầu đá qua hồ. */
 export const POND = { x0: -33, z0: 14, x1: -17, z1: 27, floor: -0.38, water: -0.12 };
@@ -92,8 +92,8 @@ export const POND_BRIDGE = { x0: -26.6, x1: -23.4 };
 export const CAGE = { x0: 12, z0: 18.4, x1: 17.4, z1: 23.6, h: 2.7, door: [20.7, 22.3] as [number, number], doorH: 1.45, bar: 0.1 } as const;
 /** Hai nhà nhỏ một cửa, có ô bắn: miếu Thổ Địa (góc tây bắc), nhà bia (góc đông nam). `face`: hướng ra sân (dấu của z), `door`: phía có cửa. */
 export const HUTS = [
-  { id: 'shrine', sign: 'MIẾU THỔ ĐỊA', x0: -39.7, x1: -32.2, z0: -33, z1: -28.2, face: 1, side: 1 },
-  { id: 'stele_house', sign: 'NHÀ BIA', x0: 32.2, x1: 39.7, z0: 28.2, z1: 33, face: -1, side: -1 },
+  { id: 'shrine', sign: 'MIẾU SƠN LINH', x0: -39.7, x1: -32.2, z0: -33, z1: -28.2, face: 1, side: 1 },
+  { id: 'stele_house', sign: 'NHÀ BIA CÂM', x0: 32.2, x1: 39.7, z0: 28.2, z1: 33, face: -1, side: -1 },
 ] as const;
 const HUT = { wall: 0.5, h: 3, sill: 1.15, lintel: 1.95, door: 1.6, doorH: 2.5 } as const;
 /** Khoảng z của cửa nhà (sát tường ngoài bản đồ cho xa ô bắn). */
@@ -204,7 +204,7 @@ const HOPS: Solid[] = [
 
 function build(): Solid[] {
   const out: Solid[] = [], H = HALL, T = TOWER, M = MOUND, R = RAMPART, A = ALTAR;
-  // ── Cổng tam quan + tường ngăn sân trước
+  // ── Cổng Ba Vòm + tường ngăn sân trước
   for (const [a, b, h] of [[-10, -7.4, 4.3], [-5, -2, 5.2], [2, 5, 5.2], [7.4, 10, 4.3]]) out.push(S(a, -27, b, -24, 0, h, 'plaster', { hex: 0xd9a55a }));
   out.push(S(-2, -27, 2, -24, 3.7, 5.2, 'plaster', { hex: 0xd9a55a }), S(-7.4, -27, -5, -24, 2.9, 4.3, 'plaster', { hex: 0xd9a55a }), S(5, -27, 7.4, -24, 2.9, 4.3, 'plaster', { hex: 0xd9a55a }));
   out.push(...wallX(-40, -10, -26, -25.2, 3, 'moss', [[-24.5, -21, 3]]), ...wallX(10, 40, -26, -25.2, 3, 'moss', [[21, 24.5, 3], [35.4, 38.4, 3]]));
@@ -246,7 +246,7 @@ function build(): Solid[] {
   for (const [x, z] of [[27.25, 3.95], [29.95, 3.95], [27.25, -1.6], [29.95, -1.6]]) out.push(pillar(x, z, 0, UNDER));
   out.push(railX(H.x1, 17.6, 1.1, y), railX(20.2, 27, 1.1, y), railX(H.x1, 30.2, 4.1, y), railZ(1.2, 4.0, 30.1, y), railZ(T.z1, 1.2, 30.1, y), railZ(T.z1, 1, 27.1, y));
 
-  // ── Gác chuông
+  // ── Gác Vọng Nguyệt
   out.push(S(T.x0, T.z0, T.x1, T.z1, UNDER, DECK, 'planks'));
   for (const x of [T.x0 + 0.3, 31, T.x1 - 0.3]) for (const z of [T.z0 + 0.3, T.z1 - 0.3]) out.push(pillar(x, z, 0, UNDER), pillar(x, z, DECK, 6.7));
   out.push(S(29.4, -10.6, 32.6, -8.6, 0, UNDER, 'brick'));   // trụ gạch giữa tầng trệt
@@ -271,7 +271,7 @@ function build(): Solid[] {
   for (const x of [18, 23]) for (const z of [-21, -16]) out.push(pillar(x, z, 0, 3.4));
   out.push(S(19.7, -19.1, 21.3, -17.9, 0, 2.4, 'stone', { shape: 'stele' }));
 
-  // ── Đài tế lễ
+  // ── Đài Tinh Tú
   out.push(S(A.x0, A.z0, A.x1, A.z1, 0, A.h1, 'stone', { top: 'paving' }), S(A.ix0, A.iz0, A.ix1, A.iz1, A.h1, A.h2, 'stone', { top: 'paving' }));
   out.push(...flight(-2, 14.6, 2, A.z0, 0, A.h1, 'z', 1, 4, ['lo', 'hi']), ...flight(A.x1, 20.2, 9.6, 23, 0, A.h1, 'x', -1, 4, ['lo', 'hi']));
   out.push(...flight(-1.7, 17.6, 1.7, A.iz0, A.h1, A.h2, 'z', 1, 5, ['lo', 'hi']));
@@ -332,11 +332,17 @@ function build(): Solid[] {
 export const SOLIDS: readonly Solid[] = build();
 
 const KIND: Partial<Record<Skin, BoxKind>> = { lacquer: 'wood', wood: 'wood', planks: 'wood' };
+/** Bia đá: độ cao lưng rùa và nửa bề rộng, bề dày tấm bia (m), khớp hình ở build.ts. */
+const STELE = { turtle: 0.52, halfX: 0.6, halfZ: 0.15 };
 /** Hộp va chạm của một khối (cầu thang → từng bậc). */
 export function solidBoxes(s: Solid): AABB[] {
   // Sàn gỗ dày, bệ thờ: đặc như tường; chỉ lan can, cột mảnh là gỗ xuyên được
   const kind: BoxKind = s.shape === 'rail' ? 'wood' : s.skin === 'planks' || s.shape ? 'wall' : KIND[s.skin] ?? 'wall';
   const base = { minX: s.x0, maxX: s.x1, minZ: s.z0, maxZ: s.z1, minY: s.y0, maxY: s.y1, kind };
+  if (s.shape === 'stele') {   // bệ + rùa rộng đủ ô, tấm bia mỏng ở giữa: hộp ôm theo hình, không chắn khoảng trống hai bên
+    const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, { turtle, halfX, halfZ } = STELE;
+    return [{ ...base, maxY: s.y0 + turtle }, { ...base, minX: x - halfX, maxX: x + halfX, minZ: z - halfZ, maxZ: z + halfZ, minY: s.y0 + turtle }];
+  }
   if (!s.stairs) return [base];
   const { axis, up, n } = s.stairs, lo = axis === 'x' ? s.x0 : s.z0, hi = axis === 'x' ? s.x1 : s.z1, run = (hi - lo) / n;
   return Array.from({ length: n }, (_, i) => {
@@ -378,7 +384,7 @@ export interface Area {
   perch?: string;
 }
 export const AREAS: Area[] = [
-  { id: 'gate', name: 'Cổng tam quan', x0: -12, z0: -33, x1: 12, z1: -22, y: 0, capacity: 2, links: ['court', 'north_w', 'north_e'],
+  { id: 'gate', name: 'Cổng Ba Vòm', x0: -12, z0: -33, x1: 12, z1: -22, y: 0, capacity: 2, links: ['court', 'north_w', 'north_e'],
     posts: [at(-3.4, -21), at(8.6, -22.4)], escape: [at(0, -29.5), at(-7, -20)], supply: [at(0, -30), at(6.2, -21.4)] },
   { id: 'north_w', name: 'Sân trước tây', x0: -40, z0: -33, x1: -12, z1: -26, y: 0, capacity: 1, links: ['gate', 'west_yard'],
     posts: [at(-20, -30)], escape: [at(-22.8, -23.6)], supply: [at(-29, -29.6)] },
@@ -392,39 +398,51 @@ export const AREAS: Area[] = [
     posts: [at(-19, -8), at(-28, -16.6)], escape: [at(-17.4, -15), at(-33, 5)], supply: [at(-28.4, -6.4), at(-19, -19)] },
   { id: 'corridor_w', name: 'Hành lang tây', x0: -31, z0: 6, x1: -11, z1: 12, y: 0, capacity: 1, links: ['west_yard', 'pond', 'hall', 'back_yard'],
     posts: [at(-20, 9)], escape: [at(-15, 4), at(-14, 13)], supply: [] },
-  { id: 'hall', name: 'Điện', x0: -11, z0: -1, x1: 11, z1: 11, y: 0, capacity: 2, links: ['court', 'corridor_w', 'corridor_e', 'back_yard'],
+  { id: 'hall', name: 'Điện U Minh', x0: -11, z0: -1, x1: 11, z1: 11, y: 0, capacity: 2, links: ['court', 'corridor_w', 'corridor_e', 'back_yard'],
     posts: [at(-8, 3), at(7.2, 9)], escape: [at(-5, 12.6), at(5, 12.6), at(0, -2.4), at(13, 2.6)], supply: [at(8, 5)] },
   { id: 'gallery', name: 'Lầu điện', x0: -11, z0: -1, x1: 11, z1: 11, y: DECK, capacity: 4, links: ['court', 'bridge'],
     posts: [at(-7, 1.6, DECK), at(7.4, 1.4, DECK), at(-6.6, 8.6, DECK), at(6.2, 8.8, DECK), at(0, 8.8, DECK)], escape: [at(14, 2.6, DECK), at(-12.4, -0.4, DECK), at(5.3, -2.4)], supply: [] },
   { id: 'bridge', name: 'Cầu nối', x0: 11, z0: -5, x1: 30.2, z1: 4.2, y: DECK, capacity: 1, links: ['gallery', 'belfry'],
     posts: [at(24, 2.6, DECK)], escape: [at(18.9, -0.6), at(28.6, -6, DECK)], supply: [] },
-  { id: 'belfry', name: 'Gác chuông', x0: 26, z0: -14, x1: 36, z1: -5, y: DECK, capacity: 4, links: ['bridge', 'east_yard'],
+  { id: 'belfry', name: 'Gác Vọng Nguyệt', x0: 26, z0: -14, x1: 36, z1: -5, y: DECK, capacity: 4, links: ['bridge', 'east_yard'],
     posts: [at(27.4, -12.4, DECK), at(27.4, -6.8, DECK), at(34.2, -7, DECK), at(33.4, -12.4, DECK)], escape: [at(35, -15.2, DECK), at(28.6, -3, DECK), at(24.6, -9.5)], supply: [] },
   { id: 'east_yard', name: 'Sân đông', x0: 16, z0: -25, x1: 40, z1: 1, y: 0, capacity: 2, links: ['court', 'belfry', 'corridor_e', 'north_e', 'tomb_top'],
     posts: [at(17.6, -9.4), at(24.6, -18)], escape: [at(17.4, -12), at(38, -2)], supply: [at(23.6, -12), at(38, -10)] },
   { id: 'corridor_e', name: 'Hành lang đông', x0: 11, z0: 1, x1: 40, z1: 9, y: 0, capacity: 1, links: ['hall', 'east_yard', 'tomb_top', 'crypt', 'back_yard'],
     posts: [at(16.6, 2.6)], escape: [at(16, 9.4), at(24, -1.4)], supply: [at(33, 3)] },
-  { id: 'pond', name: 'Hồ sen', x0: -40, z0: 12, x1: -16, z1: 28, y: 0, capacity: 1, links: ['corridor_w', 'rampart', 'back_yard', 'south'],
+  { id: 'pond', name: 'Hồ Bích Liên', x0: -40, z0: 12, x1: -16, z1: 28, y: 0, capacity: 1, links: ['corridor_w', 'rampart', 'back_yard', 'south'],
     posts: [at(-15.4, 16)], escape: [at(-25, 12.8), at(-25, 28.4)], supply: [at(-35, 24)] },
   { id: 'back_yard', name: 'Sân sau', x0: -15, z0: 12, x1: 18, z1: 28, y: 0, capacity: 2, links: ['hall', 'altar', 'pond', 'crypt', 'south'],
     posts: [at(-11, 19.6), at(11, 15.6)], escape: [at(-15.6, 23), at(16.4, 18)], supply: [at(11, 27.4)] },
-  { id: 'altar', name: 'Đài tế lễ', x0: -8, z0: 16, x1: 8, z1: 27, y: ALTAR.h2, capacity: 4, links: ['back_yard'],
+  { id: 'altar', name: 'Đài Tinh Tú', x0: -8, z0: 16, x1: 8, z1: 27, y: ALTAR.h2, capacity: 4, links: ['back_yard'],
     posts: [at(-3.2, 20.7, 2.8), at(3.2, 20.7, 2.8), at(2.6, 24, 2.8), at(6.6, 17.6, 1.2)], escape: [at(6.4, 25.6, 1.2), at(-6.6, 18, 1.2), at(0, 28.2)], supply: [] },
-  { id: 'crypt', name: 'Hầm cổ mộ', x0: 19, z0: 10, x1: 35, z1: 25, y: 0, capacity: 3, links: ['back_yard', 'corridor_e', 'south'],
+  { id: 'crypt', name: 'Hầm Huyền Thạch', x0: 19, z0: 10, x1: 35, z1: 25, y: 0, capacity: 3, links: ['back_yard', 'corridor_e', 'south'],
     posts: [at(22.4, 21.6), at(27, 13), at(32, 13)], escape: [at(17.6, 14), at(36.6, 20.8)], supply: [at(27, 21.4)] },
   { id: 'tomb_top', name: 'Gò mộ', x0: 19, z0: 10, x1: 35, z1: 25, y: MOUND.top, capacity: 4, links: ['corridor_e', 'south'],
     posts: [at(21, 13, 3.4), at(33, 13.4, 3.4), at(32.6, 21, 3.4), at(21.4, 20.4, 3.4)], escape: [at(28.8, 8.8, 3.4), at(23, 26.2, 3.4), at(17.6, 17)], supply: [] },
   { id: 'cage', name: 'Cũi sắt', x0: CAGE.x0, z0: CAGE.z0, x1: CAGE.x1, z1: CAGE.z1, y: 0, capacity: 5, links: ['back_yard'], door: at(11.4, 21.5),
     posts: [at(16.4, 19.5), at(16.4, 22.5), at(14.6, 19.4), at(14.6, 22.6), at(16.5, 21)], escape: [at(10.8, 21.5)], supply: [] },
-  { id: 'shrine', name: 'Miếu Thổ Địa', x0: -39.7, z0: -33, x1: -32.2, z1: -28.2, y: 0, capacity: 4, links: ['north_w'], door: at(-31.6, -31.5),
+  { id: 'shrine', name: 'Miếu Sơn Linh', x0: -39.7, z0: -33, x1: -32.2, z1: -28.2, y: 0, capacity: 4, links: ['north_w'], door: at(-31.6, -31.5),
     posts: [at(-38.4, -29.6), at(-38.5, -32.2), at(-34.4, -29.5), at(-36.4, -29.5)], escape: [at(-30.8, -31)], supply: [] },
-  { id: 'stele_house', name: 'Nhà bia', x0: 32.2, z0: 28.2, x1: 39.7, z1: 33, y: 0, capacity: 4, links: ['south'], door: at(31.6, 31.5),
+  { id: 'stele_house', name: 'Nhà Bia Câm', x0: 32.2, z0: 28.2, x1: 39.7, z1: 33, y: 0, capacity: 4, links: ['south'], door: at(31.6, 31.5),
     posts: [at(38.4, 29.6), at(38.5, 32.2), at(34.4, 29.5), at(36.4, 29.5)], escape: [at(30.8, 31)], supply: [] },
   ...PERCHES.map((p): Area => ({ id: p.id, name: p.name, x0: p.x0, z0: p.z0, x1: p.x1, z1: p.z1, y: p.y, capacity: p.cap, links: [p.near], perch: p.id, door: p.climbs[0].via.at(-1)!, posts: p.posts.map(([x, z]) => at(x, z, p.y)), escape: [], supply: [] })),
   { id: 'south', name: 'Lối phụ', x0: -40, z0: 28, x1: 40, z1: 33, y: 0, capacity: 1, links: ['pond', 'back_yard', 'crypt', 'tomb_top'],
     posts: [at(-16, 30.4)], escape: [at(-14, 25.8), at(17, 27)], supply: [at(-28, 30.6), at(22, 31)] },
 ];
 export const SUPPLY_POINTS: At[] = AREAS.flatMap((a) => a.supply);
+/**
+ * Điểm đặt hòm đạn V4.1.1 (mục 5.1): 5 cụm, mỗi cụm 5 điểm. Đều ở sân thấp, gần lối ra hoặc đoạn nối nên phải rời chỗ thủ mới lấy được;
+ * `lane` là lối đi (hai hòm một cụm nên ở hai lối). tests/coLang.test.ts kiểm tra chỗ trống, đường đi, khoảng cách tới chỗ hồi sinh.
+ */
+const cluster = (name: string, pts: [lane: string, x: number, z: number][]) => pts.map(([lane, x, z]) => ({ x, y: 0, z, cluster: name, lane }));
+export const SUPPLY_CLUSTERS = [
+  ...cluster('Cổng Ba Vòm', [['gate', 0, -30], ['court', 6.2, -21.4], ['court', 0, -16], ['north_w', -29, -29.6], ['north_w', -14, -27.6]]),
+  ...cluster('Tường Thành', [['rampart', -33, 10.4], ['west_yard', -28.4, -6.4], ['west_yard', -19, -19], ['court', -10.4, -5], ['corridor_w', -22, 9]]),
+  ...cluster('Gác Vọng Nguyệt', [['east_yard', 23.6, -12], ['east_yard', 38, -10], ['north_e', 33, -29.6], ['corridor_e', 33, 3], ['north_e', 20, -24.6]]),
+  ...cluster('Hồ Bích Liên', [['pond', -35, 24], ['south', -28, 30.6], ['pond', -25, 12.8], ['back_yard', -13, 23], ['south', -14, 28.4]]),
+  ...cluster('Sân Sau – Hầm Huyền Thạch', [['back_yard', 11, 27.4], ['crypt', 27, 21.4], ['hall', 8, 5], ['corridor_e', 16.6, 9.4], ['crypt', 36.6, 20.8]]),
+];
 
 /** 16 chỗ xuất phát của người: rải quanh sân chầu, điện, sân sau. */
 export const HUMAN_SPAWNS: At[] = [
@@ -439,8 +457,8 @@ export const ZOMBIE_SPAWNS: At[] = [
 
 
 export const CALLOUTS = [
-  { name: 'Cổng tam quan', x: 0, z: -25.5 }, { name: 'Sân chầu', x: 0, z: -9.6 }, { name: 'Tường thành', x: -37.5, z: -6 }, { name: 'Gác chuông', x: 31, z: -9.5 },
-  { name: 'Điện', x: 0, z: 5 }, { name: 'Hành lang tây', x: -24, z: 8.6 }, { name: 'Cầu nối', x: 19, z: 2.6 }, { name: 'Hồ sen', x: -25, z: 20 },
-  { name: 'Đài tế lễ', x: 0, z: 22 }, { name: 'Hầm cổ mộ', x: 27, z: 17.5 }, { name: 'Lối phụ', x: 0, z: 30.6 },
-  { name: 'Cũi sắt', x: 14.7, z: 21 }, { name: 'Miếu Thổ Địa', x: -36, z: -30.6 }, { name: 'Nhà bia', x: 36, z: 30.6 }, { name: 'Đài cao', x: -6.5, z: 23 }, { name: 'Đảo sen', x: -31.5, z: 20.5 }, { name: 'Gờ tường đông', x: 39, z: 15 },
+  { name: 'Cổng Ba Vòm', x: 0, z: -25.5 }, { name: 'Sân chầu', x: 0, z: -9.6 }, { name: 'Tường thành', x: -37.5, z: -6 }, { name: 'Gác Vọng Nguyệt', x: 31, z: -9.5 },
+  { name: 'Điện U Minh', x: 0, z: 5 }, { name: 'Hành lang tây', x: -24, z: 8.6 }, { name: 'Cầu nối', x: 19, z: 2.6 }, { name: 'Hồ Bích Liên', x: -25, z: 20 },
+  { name: 'Đài Tinh Tú', x: 0, z: 22 }, { name: 'Hầm Huyền Thạch', x: 27, z: 17.5 }, { name: 'Lối phụ', x: 0, z: 30.6 },
+  { name: 'Cũi sắt', x: 14.7, z: 21 }, { name: 'Miếu Sơn Linh', x: -36, z: -30.6 }, { name: 'Nhà Bia Câm', x: 36, z: 30.6 }, { name: 'Đài cao', x: -6.5, z: 23 }, { name: 'Đảo sen', x: -31.5, z: 20.5 }, { name: 'Gờ tường đông', x: 39, z: 15 },
 ];

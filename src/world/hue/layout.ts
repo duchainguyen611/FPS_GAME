@@ -131,6 +131,14 @@ const S = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: numbe
 const SC = (r0: number, r1: number, c0: number, c1: number, y0: number, y1: number, kind: BoxKind, mat: Mat, extra: Partial<Solid> = {}): Solid =>
   S(cellX(c0), y0, cellZ(r0), cellX(c1 + 1), y1, cellZ(r1 + 1), kind, mat, extra);
 
+/** Lư hương đồng: bệ đá thấp bước lên được, thân tròn là 3 hộp chồng chéo (hình luHuongGeos ở build.ts dựng theo bệ). Một hộp vuông cao 1,6 m sẽ chắn khoảng trống quanh thân. */
+export const LU_HUONG = { base: 0.35, rim: 1.24, spans: [[0.88, 0.4], [0.4, 0.88], [0.68, 0.68]] } as const;
+function luHuong(x0: number, z0: number, x1: number, z1: number): Solid[] {
+  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, r = Math.min(x1 - x0, z1 - z0) / 2;
+  return [S(x0, 0, z0, x1, LU_HUONG.base, z1, 'planter', 'bronze', { floor: true }),
+    ...LU_HUONG.spans.map(([a, b]) => S(x - r * a, LU_HUONG.base, z - r * b, x + r * a, LU_HUONG.rim, z + r * b, 'planter', 'stone', { external: true }))];
+}
+
 /** Mặt nước: vẽ mặt nước. Hồ sen có lan can đá của di tích; Hào thành có lan can + chắn vô hình. */
 export const WATER = [
   { name: 'Hồ sen', x0: cellX(36), z0: cellZ(29), x1: cellX(52), z1: cellZ(37) },
@@ -293,7 +301,7 @@ const props: Solid[] = [
   ...relic('vac', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Rồng (vạc giữa mép nam, đối diện Cổng Rồng)
   ...relic('den', ...at(78, 79, 60, 61)), ...relic('chau', ...at(81, 82, 76, 77)), // Đại Nội, hành lang Thềm
   // Lư hương đồng giữa Đường giữa (bệ đá, hình vẽ riêng ở decor)
-  S(cellX(44) + 0.3, 0, cellZ(44) + 0.3, cellX(47) - 0.3, 1.6, cellZ(47) - 0.3, 'planter', 'bronze'),
+  ...luHuong(cellX(44) + 0.3, cellZ(44) + 0.3, cellX(47) - 0.3, cellZ(47) - 0.3),
 ];
 
 /** Tường thành phía đông (sau Hào thành) và tường sau Đại Nội: khối đá cao thay cho nhà. */

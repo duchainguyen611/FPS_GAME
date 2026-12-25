@@ -1,4 +1,4 @@
-// Ảnh soi bản đồ Cổ Lăng Đại Việt (Đại Dịch): node scripts/infection-map-shots.mjs [tên góc, cách nhau dấu phẩy] → production/qa/evidence/infection/map/
+// Ảnh soi bản đồ Di Tích Cổ (Đại Dịch): node scripts/infection-map-shots.mjs [tên góc, cách nhau dấu phẩy] → production/qa/evidence/infection/map/
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';

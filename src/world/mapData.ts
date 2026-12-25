@@ -58,7 +58,7 @@ export const TDM_MAPS: { id: MapId; name: string; file: string | null }[] = [
 ];
 /** Bản đồ riêng của chế độ Đại Dịch, dựng hoàn toàn bằng code (world/coLang/). */
 export const INFECTION_MAPS: { id: MapId; name: string; file: string | null }[] = [
-  { id: 'co_lang', name: 'Cổ Lăng Đại Việt', file: null },
+  { id: 'co_lang', name: 'Di Tích Cổ', file: null },
 ];
 /** Mọi bản đồ của game, kể cả bản đồ riêng của Đấu đội và Đại Dịch. */
 export const ALL_MAPS = [...MAPS, ...TDM_MAPS, ...INFECTION_MAPS];
@@ -157,6 +157,8 @@ export interface MapData {
   props?: MapProp[];
   /** Không có khu đặt bom: `sites` chỉ là mốc kỹ thuật cho bot (tâm đường A, B), không vẽ và không đặt bom được. */
   bombless?: boolean;
+  /** Độ phóng radar (px / m), bỏ trống = 1,5. Map nhỏ phóng to hơn để radar nhìn gần như các map đặt bom. */
+  radarZoom?: number;
   /** Điểm hồi sinh Đấu đội của từng phe, kèm hướng quay mặt ra lối đi. */
   tdmSpawns?: { attack: (P & { yaw: number })[]; defend: (P & { yaw: number })[] };
   /** Điểm bot Đấu đội tuần tra (rải trên các đường, ngoài khu hồi sinh). */

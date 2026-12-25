@@ -16,7 +16,7 @@ export const MAP_BLURB: Record<MapId, string> = {
   sai_gon: 'Kênh, chợ, dãy chung cư',
   da_nang: 'Tháp Chăm, Chợ Hàn, vòng quay',
   sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
-  co_lang: 'Lăng tẩm cổ kiểu Huế, chiều tối, sương nhẹ',
+  co_lang: 'Khu di tích bỏ hoang, chiều tối, sương nhẹ',
 };
 
 /** Tên và mô tả độ khó bot (mục 3.1). */
@@ -58,7 +58,7 @@ export const FUN_MODES: FunMode[] = [
   },
   {
     id: 'infection', name: 'Đại Dịch', tagline: 'Sống sót hoặc lây nhiễm', accent: '#8fd14a', weapon: 'xm1014',
-    rules: '16 người, 9 vòng, mỗi vòng 3 phút (khoảng 30 phút một trận). Bấm B chọn vũ khí miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 người) thì bấm E hoá Hero. Bản đồ Cổ Lăng Đại Việt.',
+    rules: '16 người, 9 vòng, mỗi vòng 3 phút (khoảng 30 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 người) thì bấm E chọn một trong ba Hero. Bản đồ Di Tích Cổ.',
   },
 ];
 

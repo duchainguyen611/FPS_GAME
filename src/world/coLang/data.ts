@@ -8,15 +8,16 @@ const rec = <T>(f: (k: 'A' | 'B') => T): SiteRec<T> => ({ A: f('A'), B: f('B') }
 /** Mọi hộp va chạm, lấy từ layout.ts (build.ts dựng hình từ cùng số đo). */
 export const coLangBoxes = (): AABB[] => [...SOLIDS.flatMap(solidBoxes), ...ROOFS.flatMap(roofBoxes), ...rimBoxes()];
 
-/** Dữ liệu bản đồ Cổ Lăng Đại Việt (chế độ Đại Dịch): không có khu đặt bom, `sites` chỉ là mốc kỹ thuật. */
+/** Dữ liệu bản đồ Di Tích Cổ (chế độ Đại Dịch): không có khu đặt bom, `sites` chỉ là mốc kỹ thuật. */
 export function buildCoLangMapData(): MapData {
   const { cell, grid: n, origin, halfX: X, halfZ: Z, rim } = CL;
   setMapBounds(cell, n, origin);
   const pond = (x0: number, x1: number) => ({ minX: x0, maxX: x1, minZ: POND.z0, maxZ: POND.z1, y: POND.floor });
   setPits([pond(POND.x0, POND_BRIDGE.x0), pond(POND_BRIDGE.x1, POND.x1)]);
   const shapes = coLangBoxes(), boxes = shapes.map((b) => ({ ...b }));
+  // Tường mép vô hình trùm từ mặt trong tường bao trở ra: nhảy từ mái miếu cũng không đứng được lên nóc tường (người dùng 2026-12-25)
   const e = rim.t, W = 1;
-  for (const r of [[-X - e - W, -Z - e - W, X + e + W, -Z - e], [-X - e - W, Z + e, X + e + W, Z + e + W], [-X - e - W, -Z - e, -X - e, Z + e], [X + e, -Z - e, X + e + W, Z + e]])
+  for (const r of [[-X - e - W, -Z - e - W, X + e + W, -Z], [-X - e - W, Z, X + e + W, Z + e + W], [-X - e - W, -Z, -X, Z], [X, -Z, X + e + W, Z]])
     boxes.push({ minX: r[0], minY: 0, minZ: r[1], maxX: r[2], maxY: 20, maxZ: r[3], kind: 'boundary' });
   for (const g of GRILLES) boxes.push({ ...g, kind: 'boundary' });   // song sắt: chặn người, đạn lọt qua
   const solid = shapes.filter((b) => b.minY < 0.5 && b.maxY > 0.5);
@@ -29,11 +30,11 @@ export function buildCoLangMapData(): MapData {
   const all: Rect = { minX: -X, minZ: -Z, maxX: X, maxZ: Z };
   const plain = (a: readonly P[]): P[] => a.map(({ x, z, y }) => ({ x, z, y }));
   return {
-    id: 'co_lang', name: 'Cổ Lăng Đại Việt', origin, size: cell * n, glbShapes: shapes.length, auto: false, bombless: true, midName: 'Sân chầu', radarFromNav: true,
+    id: 'co_lang', name: 'Di Tích Cổ', origin, size: cell * n, glbShapes: shapes.length, auto: false, bombless: true, radarZoom: 2.6, midName: 'Sân chầu', radarFromNav: true,
     grid, boxes, shapes,
     zones: [
-      { id: 'A', name: 'Điện', ...site('A') }, { id: 'B', name: 'Sân chầu', ...site('B') },
-      { id: 'D', name: 'Cổng tam quan', minX: -12, maxX: 12, minZ: -Z, maxZ: -22 }, { id: 'T', name: 'Lối phụ', minX: -X, maxX: X, minZ: 28, maxZ: Z },
+      { id: 'A', name: 'Điện U Minh', ...site('A') }, { id: 'B', name: 'Sân chầu', ...site('B') },
+      { id: 'D', name: 'Cổng Ba Vòm', minX: -12, maxX: 12, minZ: -Z, maxZ: -22 }, { id: 'T', name: 'Lối phụ', minX: -X, maxX: X, minZ: 28, maxZ: Z },
       { id: 'mid', name: 'Sân sau', minX: -15, maxX: 18, minZ: 12, maxZ: 28 },
     ],
     spawns: { attack: plain(HUMAN_SPAWNS), defend: plain(ZOMBIE_SPAWNS) },

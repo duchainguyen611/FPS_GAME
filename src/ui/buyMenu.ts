@@ -21,7 +21,7 @@ const DESC: Partial<Record<BuyId, string>> = {
   dual_berettas: 'Hai khẩu, 30 viên, bắn nhanh, nhiều đạn',
   p2000: '13 viên, chính xác',
   tec9: '18 viên, xuyên giáp tốt, chạy bắn vẫn trúng',
-  r8: 'Giữ chuột trái để lên cò rồi bắn · giữ chuột phải để quạt cò nhanh, độ tản lớn',
+  r8: 'Bấm chuột trái: bắn từng phát, chính xác · giữ chuột phải: quạt cò nhanh, tản hơn',
   ump45: 'Tiểu liên 25 viên, sát thương cao · thưởng 600',
   m4a1s: 'Súng trường 20 viên · chuột phải: tháo hoặc lắp ống giảm thanh',
   five_seven: '20 viên, xuyên giáp rất tốt',

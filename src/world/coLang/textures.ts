@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hash } from '../saPa/kit';
 import { fbm, make, rgb, S, specks, type G } from '../saPa/textures';
 
-/** Ảnh bề mặt của Cổ Lăng Đại Việt, vẽ bằng canvas lúc dựng map (không dùng ảnh ngoài). Mọi ảnh lặp liền mép. */
+/** Ảnh bề mặt của Di Tích Cổ, vẽ bằng canvas lúc dựng map (không dùng ảnh ngoài). Mọi ảnh lặp liền mép. */
 export const TILE = { granite: 2.4, moss: 2.6, brick: 1.6, plaster: 3.4, lacquer: 1.8, royal: 1.7, slate: 1.7, grass: 5, court: 2.4, deck: 2 } as const;
 export type Skin = keyof typeof TILE;
 
@@ -64,7 +64,7 @@ const PAINT: Record<Skin, (g: G) => void> = {
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${hash(i, 51) < 0.6 ? '50,20,14' : '255,226,206'},${0.04 + hash(i, 52) * 0.09})`; g.fillRect(hash(i, 53) * S, 0, 0.8 + hash(i, 54) * 3, S); }
     shade(g, (r, gr, b, x, y) => { const k = 0.86 + 0.26 * fbm(x, y, 6, 55, 4); return [r * k, gr * k, b * k]; });
   },
-  royal: (g) => glazed(g, [214, 150, 48], 61),    // hoàng lưu ly
+  royal: (g) => glazed(g, [70, 124, 134], 61),    // ngói men lam ngọc (hư cấu)
   slate: (g) => glazed(g, [104, 112, 96], 71),    // ngói âm dương phủ rêu
   // Cỏ úa lẫn đất, rêu
   grass: (g) => {
@@ -107,7 +107,7 @@ export function surface(id: Skin): THREE.CanvasTexture {
 const AW = 2048, AH = 2048;
 const uvOf = (x: number, y: number, w: number, h: number) => [(x + 2) / AW, 1 - (y + h - 2) / AH, (x + w - 2) / AW, 1 - (y + 2) / AH];
 /** Biển chữ (thứ tự ô trong ảnh). */
-export const SIGNS = ['CỔ LĂNG ĐẠI VIỆT', 'ĐIỆN THỜ', 'GÁC CHUÔNG', 'HẦM CỔ MỘ', 'ĐÀI TẾ LỄ', 'HỒ SEN', 'MIẾU THỔ ĐỊA', 'NHÀ BIA', 'CŨI SẮT'] as const;
+export const SIGNS = ['DI TÍCH CỔ', 'ĐIỆN U MINH', 'GÁC VỌNG NGUYỆT', 'HẦM HUYỀN THẠCH', 'ĐÀI TINH TÚ', 'HỒ BÍCH LIÊN', 'MIẾU SƠN LINH', 'NHÀ BIA CÂM', 'CŨI SẮT'] as const;
 export const ATLAS = {
   sign: (t: (typeof SIGNS)[number]) => { const i = SIGNS.indexOf(t); return uvOf((i % 3) * 682, Math.floor(i / 3) * 200, 682, 200); },
   drum: uvOf(0, 640, 768, 768),
@@ -116,7 +116,7 @@ export const ATLAS = {
   /** Gỗ chạm mây, sơn son thếp vàng (cửa, khám thờ). */
   carved: uvOf(1280, 640, 512, 768),
 };
-/** Mặt trống đồng Đông Sơn: ngôi sao, vòng răng lược, chim Lạc. */
+/** Mặt ấn đá hư cấu của khu di tích: ngôi sao, vòng răng lược, vòng ngọn lửa xen trăng khuyết. */
 function drum(g: G, cx: number, cy: number, R: number, ink: string) {
   g.strokeStyle = g.fillStyle = ink;
   g.beginPath();
@@ -124,9 +124,12 @@ function drum(g: G, cx: number, cy: number, R: number, ink: string) {
   g.fill();
   for (const [r, w] of [[0.27, 5], [0.3, 2], [0.4, 3], [0.43, 2], [0.66, 3], [0.69, 2], [0.8, 3], [0.84, 2], [0.95, 6]]) { g.lineWidth = (w * R) / 380; g.beginPath(); g.arc(cx, cy, R * r, 0, 7); g.stroke(); }
   for (const [r0, r1, n] of [[0.31, 0.39, 60], [0.7, 0.79, 110], [0.85, 0.93, 90]]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = a + Math.PI / n; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * r0, cy + Math.sin(a) * R * r0); g.lineTo(cx + Math.cos(b) * R * r1, cy + Math.sin(b) * R * r1); g.lineTo(cx + Math.cos(b + Math.PI / n) * R * r0, cy + Math.sin(b + Math.PI / n) * R * r0); g.fill(); }
-  for (let i = 0; i < 10; i++) {   // chim Lạc: mỏ dài, cánh xoè, đuôi
-    g.save(); g.translate(cx, cy); g.rotate((i / 10) * Math.PI * 2); g.translate(0, -R * 0.545); g.scale(R / 380, R / 380);
-    g.beginPath(); g.moveTo(-74, 4); g.lineTo(-38, -7); g.quadraticCurveTo(-28, -14, -16, -6); g.lineTo(6, -32); g.lineTo(20, -30); g.lineTo(16, -4); g.lineTo(62, -8); g.lineTo(70, 6); g.lineTo(18, 9); g.lineTo(26, 32); g.lineTo(12, 32); g.lineTo(-8, 9); g.lineTo(-34, 5); g.fill(); g.restore();
+  for (let i = 0; i < 12; i++) {   // ngọn lửa ba lưỡi xen trăng khuyết (hoa văn hư cấu)
+    g.save(); g.translate(cx, cy); g.rotate((i / 12) * Math.PI * 2); g.translate(0, -R * 0.545); g.scale(R / 380, R / 380);
+    g.beginPath();
+    if (i % 2) { g.arc(0, 0, 32, 0.5, Math.PI * 2 - 0.5); g.quadraticCurveTo(-22, 0, 32 * Math.cos(0.5), 32 * Math.sin(0.5)); }
+    else { g.moveTo(0, 38); g.quadraticCurveTo(-44, 24, -34, -14); g.quadraticCurveTo(-22, 4, -14, -4); g.quadraticCurveTo(-16, -30, 4, -44); g.quadraticCurveTo(2, -20, 16, -4); g.quadraticCurveTo(24, 2, 32, -16); g.quadraticCurveTo(46, 22, 0, 38); }
+    g.fill(); g.restore();
   }
 }
 /** Dải mây cuộn. */
@@ -154,9 +157,9 @@ function drawAtlas(g: G) {
   // Bia: khung mây, hàng chữ khắc
   g.fillStyle = '#4f524c'; g.fillRect(768, 640, 512, 768); g.strokeStyle = '#a9a78f'; g.lineWidth = 6; g.strokeRect(792, 664, 464, 720);
   clouds(g, 806, 720, 440, 34, '#a9a78f');
-  g.fillStyle = '#d6d2b4'; g.font = '700 46px "Times New Roman", serif'; g.fillText('CỔ LĂNG KÝ', 1024, 806);
+  g.fillStyle = '#d6d2b4'; g.font = '700 46px "Times New Roman", serif'; g.fillText('DI TÍCH KÝ', 1024, 806);
   g.font = '26px "Times New Roman", serif';
-  ['Non xanh nước biếc còn đây', 'Rêu phong mấy lớp bậc xây lối về', 'Chuông chiều vọng xuống hồ quê', 'Sen thơm giữ giấc người đi mở đường', 'Ngàn năm đất Việt quật cường', 'Hồn thiêng sông núi còn nương bóng cờ'].forEach((l, i) => g.fillText(l, 1024, 880 + i * 74, 420));
+  ['Non xanh nước biếc còn đây', 'Rêu phong mấy lớp bậc xây lối về', 'Chuông chiều vọng xuống hồ quê', 'Sen thơm giữ giấc người đi mở đường', 'Ngàn năm thành cũ kiên cường', 'Hồn thiêng sông núi còn nương bóng cờ'].forEach((l, i) => g.fillText(l, 1024, 880 + i * 74, 420));
   // Cửa chạm
   g.fillStyle = '#5a1812'; g.fillRect(1280, 640, 512, 768);
   for (let i = 0; i < 4; i++) { const x = 1280 + i * 128; g.fillStyle = '#7a261a'; g.fillRect(x + 8, 650, 112, 748); g.strokeStyle = '#d6a444'; g.lineWidth = 4; g.strokeRect(x + 16, 662, 96, 400); g.strokeRect(x + 16, 1080, 96, 300); g.lineWidth = 2.5; for (let k = 0; k < 9; k++) { const y = 690 + k * 42; g.beginPath(); g.moveTo(x + 64, y - 16); g.lineTo(x + 100, y + 4); g.lineTo(x + 64, y + 24); g.lineTo(x + 28, y + 4); g.closePath(); g.stroke(); } clouds(g, x + 18, 1180, 96, 24, '#d6a444'); clouds(g, x + 18, 1290, 96, 24, '#d6a444'); }

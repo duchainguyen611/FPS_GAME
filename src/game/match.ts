@@ -31,19 +31,28 @@ export const DM_BOT_GUNS = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 's
  * Tử chiến / Vua súng: 16 người = 8 đặc nhiệm + 8 khủng bố, mỗi người một bộ đồ khác nhau (roster.ts). Vẫn là đấu đơn.
  * `perOutfit` là số người theo bộ đồ phe (phe nào mặc cảnh sát tùy bên Thủ/Công của trận).
  */
-export const DEATHMATCH = { playerCount: MAX_PLAYERS.dm, perOutfit: { police: 8, thief: 8 }, duration: 600, respawn: 2, spawnProtection: 1, countdown: 3 };
+export const DEATHMATCH = { playerCount: MAX_PLAYERS.dm, perOutfit: { police: 8, thief: 8 }, duration: 600, respawn: 2, spawnProtection: 1, countdown: 5 };
 
 export function areOpponents(a: { id: number; team: Team }, b: { id: number; team: Team }, deathmatch = false) {
   return a.id !== b.id && (deathmatch || a.team !== b.team);
 }
 
-export function deathmatchStandings<T extends { id: number; kills: number; deaths: number }>(players: readonly T[]) {
-  const sorted = [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
-  let rank = 1;
-  return sorted.map((player, i) => {
-    if (i > 0 && player.kills !== sorted[i - 1].kills) rank = i + 1;
-    return { player, rank };
-  });
+/** Số bốc thăm 0..1 của một người trong trận có hạt giống `seed`: máy nào tính cũng ra như nhau, không đổi giữa trận. */
+export function tieDraw(seed: number, id: number): number {
+  let t = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) + Math.imul(id + 1, 0x6d2b79f5)) | 0;
+  t = Math.imul(t ^ (t >>> 15), 1 | t);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+}
+
+/**
+ * Xếp hạng Tử chiến, Vua súng (bảng Tab) và trong từng đội của Đấu đội (người dùng 2026-12-25): mạng hạ nhiều hơn → chết ít hơn →
+ * sát thương nhiều hơn → bốc thăm theo hạt giống của trận. Không ai đồng hạng.
+ */
+export function deathmatchStandings<T extends { id: number; kills: number; deaths: number; damageDealt: number }>(players: readonly T[], seed = 0) {
+  // Sát thương làm tròn như khi gửi qua mạng, để máy khách và chủ phòng ra cùng thứ tự
+  return [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || Math.round(b.damageDealt) - Math.round(a.damageDealt)
+    || tieDraw(seed, a.id) - tieDraw(seed, b.id) || a.id - b.id).map((player, i) => ({ player, rank: i + 1 }));
 }
 
 export interface RoundEnd { winner: Team; reason: RoundReason; winnerSide: Side; bombPlanted: boolean }
@@ -61,6 +70,8 @@ export class Match {
   history: RoundEnd[] = [];
   bombPlanted = false;
   bombTimeLeft = 0;
+  /** Hạt giống bốc thăm hạng khi bằng nhau mọi mặt; chủ phòng và máy khách dùng chung. */
+  tieSeed = 0;
   /** Số vòng thua liên tiếp của mỗi đội (tính tiền thua). */
   /** Bậc tiền thua (0–5): thua +1, thắng −1 (kiểu CS:GO), về 0 khi đổi phe / hiệp phụ. */
   lossStreak: Record<Team, number> = { blue: 0, orange: 0 };

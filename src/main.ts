@@ -11,7 +11,7 @@ import { colorIconUrl, weaponIconUrl } from './game/weaponIcons';
 import { portraitUrl } from './game/portraits';
 import { LEVELS } from './game/gunGame';
 import { ROSTER_PER_OUTFIT, teamLineup } from './game/roster';
-import { LOBBY_FUN_VIEWS, LOBBY_ONLINE_VIEW, LOBBY_VIEWS, type LobbyLayout, type LobbyView } from './game/lobbyViews';
+import { LOBBY_FUN_VIEWS, LOBBY_ONLINE_VIEW, LOBBY_VIEWS, LOBBY_HORDE, type LobbyLayout, type LobbyPerson, type LobbyView } from './game/lobbyViews';
 import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, MAP_BLURB, ONLINE_RULE, PRACTICE_DISTANCE } from './ui/hubData';
 import { DIFFICULTIES, hostRoom, joinRoom, maxHumans, teamSize, type BotCounts, type ClientSession, type HostSession } from './net/session';
 
@@ -154,7 +154,7 @@ function roomScene(): { map: MapId; view: LobbyView } | null {
 }
 function updateCrew() {
   if (game.running) return;
-  let spec: { side: Side; weapon?: WeaponId; variant?: number; turn?: number; at?: [number, number] }[] | null = null;
+  let spec: LobbyPerson[] | null = null;
   let layout: LobbyLayout = 'line';
   let view: LobbyView | null = null;
   if (screen === 'normal') {
@@ -169,11 +169,13 @@ function updateCrew() {
     // Vua súng: thêm một khủng bố; hai người chĩa súng ra hai phía khác nhau (tạo dáng, không chĩa vào nhau), cùng cầm vũ khí của cấp đang xem
     if (funSel.mode.tiers) { spec[0].turn = 0.6; spec.push(side === 'attack' ? { side: 'defend', weapon, variant: 1, turn: -0.6 } : { side: 'attack', weapon, variant: (spec[0].variant! + 2) % 5, turn: -0.6 }); }   // người còn lại luôn khác phe; đặc nhiệm đi kèm luôn mẫu rằn ri xanh (mẫu 1)
     // Tử chiến: đám đông hai phe đứng sau (ai cũng là địch); Vua súng: một người cầm vũ khí của cấp đang xem
-    if (!funSel.mode.tiers) for (let i = 0; i < 6; i++) { const sd: Side = i === 1 || i === 4 ? 'defend' : 'attack';   // ảnh mẫu: phần đông khủng bố, xen 2 đặc nhiệm
+    const horde = funSel.mode.id === 'infection';
+    if (horde) spec.push(...LOBBY_HORDE.map((creature) => ({ side: 'attack' as Side, variant: 0, creature })));   // Đại Dịch: một người đứng trước bầy quái vật
+    else if (!funSel.mode.tiers) for (let i = 0; i < 6; i++) { const sd: Side = i === 1 || i === 4 ? 'defend' : 'attack';   // ảnh mẫu: phần đông khủng bố, xen 2 đặc nhiệm
       // Đấu đội: đứng sau là đồng đội, cùng phe và khác mẫu với người chơi
       const mate = funSel.mode.id === 'teamdeathmatch', who = mate ? side : sd;
       spec.push({ side: who, weapon: CREW_WEAPONS[who][i % 5], variant: mate ? (funSide.roll.variant + 1 + i) % ROSTER_PER_OUTFIT : i + 2 }); }
-    layout = funSel.mode.tiers ? 'duel' : 'hero';
+    layout = funSel.mode.tiers ? 'duel' : horde ? 'horde' : 'hero';
     view = LOBBY_FUN_VIEWS[funSel.mode.id]?.view ?? null;
   } else if (screen === 'online' && !(host || client)) {
     spec = (['attack', 'attack', 'defend', 'defend'] as Side[])   // ô đầu đứng bên phải màn hình → mẫu: đặc nhiệm trái, khủng bố phải

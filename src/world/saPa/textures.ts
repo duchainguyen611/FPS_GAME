@@ -7,7 +7,7 @@ export const S = 512;
 export const TILE = { planks: 2, stone: 2.4, clay: 3, tiles: 2, paving: 3.2, dirt: 5, straw: 1.2 } as const;
 
 export type G = CanvasRenderingContext2D;
-/** Ảnh vẽ bằng canvas (Cổ Lăng dùng chung các hàm vẽ này). */
+/** Ảnh vẽ bằng canvas (Di Tích Cổ dùng chung các hàm vẽ này). */
 export function make(w: number, h: number, draw: (g: G) => void, repeat = true): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;

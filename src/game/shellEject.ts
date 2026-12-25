@@ -46,6 +46,10 @@ class ShellPool {
     s.r.set(0, 0, Math.PI / 2 + (Math.random() - 0.5) * 0.4);   // nằm ngang, dọc theo trục phải
     s.w.set((Math.random() - 0.5) * SHELL_SPIN, (Math.random() - 0.5) * SHELL_SPIN * 0.5, SHELL_SPIN * (0.7 + Math.random() * 0.6));
   }
+  clear() {
+    for (let i = 0; i < SHELL_MAX; i++) { this.shells[i].t = SHELL_LIFE; this.mesh.setMatrixAt(i, _zero); }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
   update(dt: number) {
     for (let i = 0; i < SHELL_MAX; i++) {
       const s = this.shells[i];
@@ -107,6 +111,8 @@ export class ShellEjector {
   }
 
   update(dt: number) { this.brass.update(dt); this.red.update(dt); }
+  /** Bỏ mọi vỏ đang bay ngay (tay súng vừa cất: chết, hoá quái vật, đổi người xem). */
+  clear() { this.brass.clear(); this.red.clear(); }
 }
 
 /** Cửa nhả vỏ nằm cách đầu trước của thân súng (theo chiều dài cả khẩu) bao nhiêu phần, theo loại súng. */

@@ -343,6 +343,27 @@ function slashTexture() {
   return tex;
 }
 
+/** Vết cào của quái vật: bốn rãnh song song, sâu và sẫm hơn vết dao. */
+function clawTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 160;
+  const x = c.getContext('2d')!;
+  x.lineCap = 'round';
+  [[22, 8, 238, 13], [58, 0, 250, 17], [96, 4, 246, 16], [132, 14, 226, 12]].forEach(([y, x0, x1, w]) => {
+    for (const [color, k, dy] of [['rgba(232,222,204,0.6)', 1, -2.5], ['rgba(18,13,10,0.97)', 0.62, 1]] as const) {
+      x.strokeStyle = color;
+      for (let i = 0; i < 44; i++) {
+        const at = (t: number) => [x0 + 8 + (x1 - x0 - 8) * t, y + dy + Math.sin(t * 2.6 + y) * 4 - t * 8] as const;
+        x.lineWidth = Math.max(0.5, w * k * Math.sin(((i + 0.5) / 44) * Math.PI) ** 0.7);
+        x.beginPath(); x.moveTo(...at(i / 44)); x.lineTo(...at((i + 1) / 44)); x.stroke();
+      }
+    }
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const _zAxis = new THREE.Vector3(0, 0, 1);
 
 /** Vết đạn, tia lửa/mảnh vụn, đường đạn, lửa đầu nòng (gom pool để không tạo rác). */
@@ -355,6 +376,7 @@ export class Effects {
   private slashes: THREE.Mesh[] = [];
   private slashRoot = new THREE.Group();
   private slashMaterial: THREE.MeshBasicMaterial;
+  private clawMaterial: THREE.MeshBasicMaterial;
   private slashIdx = 0;
   private dummy = new THREE.Object3D();
   private particles: THREE.InstancedMesh;
@@ -427,6 +449,8 @@ export class Effects {
     this.decals.count = 0;
     scene.add(this.decals);
     this.slashMaterial = new THREE.MeshBasicMaterial({ map: slashTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -1, depthWrite: false });
+    this.clawMaterial = this.slashMaterial.clone();
+    this.clawMaterial.map = clawTexture();
     scene.add(this.slashRoot);
     this.particles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), this.P);
     this.particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -588,13 +612,16 @@ export class Effects {
   }
 
   /** Dao chém vào tường: vết khía (nhẹ = vệt dài chéo, đâm = vết ngắn sâu) + vụn vật liệu. */
-  slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) {
+  slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) { this.scar(p, n, kind, heavy ? Math.PI / 2 : -0.35, heavy ? 0.6 : 0.4, heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, this.slashMaterial); }
+  /** Quái vật cào vào tường: bốn rãnh chéo theo tay vung (`left`: tay trái), đòn mạnh to hơn. */
+  claw(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, left: boolean) { this.scar(p, n, kind, left ? 0.75 : -0.75, 0.3, heavy ? 0.72 : 0.54, heavy ? 0.45 : 0.34, this.clawMaterial); }
+  private scar(p: THREE.Vector3, n: THREE.Vector3, kind: string, angle: number, jitter: number, w: number, h: number, material: THREE.MeshBasicMaterial) {
     if (this.noMark(p)) return;
     const d = this.dummy;
     d.position.copy(p);
     d.lookAt(this.v.copy(d.position).add(n));
-    d.rotateZ(heavy ? (Math.random() - 0.5) * 0.6 + Math.PI / 2 : -0.35 + (Math.random() - 0.5) * 0.4);
-    const size = this.s.set(heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, 0.09);
+    d.rotateZ(angle + (Math.random() - 0.5) * jitter);
+    const size = this.s.set(w, h, 0.09);
     const geometry = this.surfaces?.slashDecal(p, n, d.rotation, size);
     if (geometry) {
       const i = this.slashIdx++ % 40;
@@ -602,8 +629,9 @@ export class Effects {
       if (existing) {
         existing.geometry.dispose();
         existing.geometry = geometry;
+        existing.material = material;
       } else {
-        const mesh = new THREE.Mesh(geometry, this.slashMaterial);
+        const mesh = new THREE.Mesh(geometry, material);
         this.slashes[i] = mesh;
         this.slashRoot.add(mesh);
       }

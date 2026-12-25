@@ -2,6 +2,7 @@
 // Số liệu là BOT ĐẤU BOT, không phải cân bằng với người thật.
 // INF_LEARN=1: bot học tiếp từ trận này sang trận khác trên cùng một trang (mặc định: mỗi trận từ kinh nghiệm luyện sẵn). Kết quả .json có `store` để luyện.
 // INF_NAIVE=human|zombie|human,zombie: phe đó không dùng phần học, để đo việc học có lợi thật không.
+// INF_V4=1: chạy bản luật V4 để đối chứng (mặc định V4.1.1). INF_RUN=1: cả phe người chỉ chạy, không bắn (nhóm "chỉ chạy" của V4.1.1 mục 8).
 // Chạy: node scripts/infection-sim.mjs [số vòng=20] [hạt giống đầu=1] [file kết quả .json | -] [số trang song song=4] [biến thể…]
 // Biến thể thử số khác mà không sửa file: "tên|KNOCKBACK.maxSpeed=3;INFECTION.gunVsZombie=2" (nhiều biến thể dùng chung một máy chủ, cùng bộ hạt giống).
 import { createServer } from 'vite';
@@ -46,7 +47,7 @@ async function work(_, pageNo) {
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }
   for (let job; (job = jobs.shift());) {
     const { v, seed } = job;
-    const r = await page.evaluate(({ seed, set, learn, naive, PER }) => {
+    const r = await page.evaluate(({ seed, set, learn, naive, PER, v4, runOnly }) => {
       const cfg = { ...window.__cfg, HUMAN: window.__tac.HUMAN_PLANS.hold, ZOMBIE: window.__tac.ZOMBIE_PLANS.chase };
       for (const [o, k, v] of (window.__undo ?? []).reverse()) o[k] = v;
       window.__undo = [];
@@ -63,13 +64,15 @@ async function work(_, pageNo) {
       const g = window.__game;
       document.body.style.display = 'none';
       g.presentRoundStart = g.presentInfection = () => {};
+      if (v4) localStorage.setItem('diemNong.daiDich', '4'); else localStorage.removeItem('diemNong.daiDich');
       if (!learn) localStorage.removeItem('diemNong.infectionTactics.v2');   // mỗi trận bắt đầu từ kinh nghiệm luyện sẵn
       g.startInfection();
       g.humans = []; g.player.human = g.player.isPlayer = false;
       g.running = false;
       const m = g.inf, r = m.rules, list = [], ms = [];
-      let cur = null, last = '';
+      let cur = null, last = '', prev = {};
       const fresh = () => ({ seed, round: r.round, first: 0, hero: 0, heroes: 0, infected: 0, winner: '', length: 0, survive: [], alive: 0, classes: {}, ammo: 0, supplies: 0, kills: 0, perm: 0, spots: [] });
+      if (runOnly) { g.__fire ??= g.tryFire; g.tryFire = (c, ...a) => (m.isHuman(c) ? false : g.__fire.call(g, c, ...a)); m.bots.throwNade = () => false; m.bots.shootTarget = () => null; m.bots.knifePrey = () => null; }
       const old = m.onEvent;
       m.onEvent = (e) => {
         if (e.t === 'selected') { cur = fresh(); for (const x of r.all()) if (x.role === 'zombie') cur.classes[x.cls] = (cur.classes[x.cls] ?? 0) + 1; }
@@ -80,7 +83,7 @@ async function work(_, pageNo) {
         if (e.t === 'supplyGone' && e.by !== null) cur.ammo++;
         if (e.t === 'down') { cur.kills++; if (e.permanent) cur.perm++; }
         if (e.t === 'result') {
-          cur.winner = e.winner; cur.length = +(180 - r.timeLeft0).toFixed(1); cur.alive = r.survivors;
+          const L = structuredClone(m.log); cur.log = { serum: L.firstSerum, infection: L.firstInfection, ...Object.fromEntries(['pushed', 'supplyTaken', 'supplySpawned', 'parasite', 'marks', 'cleansed'].map((k) => [k, L[k] - (prev[k] ?? 0)])), waves: L.waves.filter((x) => x.round === cur.round), heroes: L.heroes.filter((x) => x.round === cur.round).map((x) => ({ hero: x.hero, lived: +((x.to || 180 - r.timeLeft0) - x.from).toFixed(1), kills: x.kills })) }; prev = L; cur.score = r.all().reduce((a, x) => a + x.roundScore, 0); cur.winner = e.winner; cur.length = +(180 - r.timeLeft0).toFixed(1); cur.alive = r.survivors;
           for (const c of g.chars) if (r.get(c.id).role === 'human') cur.spots.push([Math.round(c.pos.x), Math.round(c.pos.y), Math.round(c.pos.z)]);
           list.push(cur); cur = null;
         }
@@ -99,7 +102,7 @@ async function work(_, pageNo) {
       while (r.phase !== 'over' && ms.length < 60 * 210 * PER) { const t = performance.now(); g.tick(1 / 60); ms.push(performance.now() - t); }
       ms.sort((a, b) => a - b);
       return { seed, list, plans, store: learn ? m.bots.tactics.store : null, bot: m.bots.stats, avg: ms.reduce((a, b) => a + b, 0) / ms.length, p99: ms[Math.floor(ms.length * 0.99)], max: ms.at(-1), done: r.phase === 'over' };
-    }, { seed, PER, set: v.set, learn: !!process.env.INF_LEARN, naive: (process.env.INF_NAIVE ?? '').split(',') });
+    }, { seed, PER, v4: !!process.env.INF_V4, runOnly: !!process.env.INF_RUN, set: v.set, learn: !!process.env.INF_LEARN, naive: (process.env.INF_NAIVE ?? '').split(',') });
     r.page = pageNo;
     v.all.push(r);
     if (variants.length === 1) console.log(`trận ${seed}: ${r.list.map((x) => `${x.winner[0]}${x.length.toFixed(0)}${x.heroes ? `h${x.heroes}` : ''}`).join(' ')} | kẹt ${r.bot.giveUps} | nhịp ${r.avg.toFixed(2)} ms, p99 ${r.p99.toFixed(1)}, max ${r.max.toFixed(0)}${r.done ? '' : ' CHƯA XONG'}`);
@@ -127,6 +130,9 @@ const text = [`${n} vòng, hạt giống ${first}–${first + matches - 1}, ${((
   `Lây đầu tiên: TB ${mean(R.filter((x) => x.first).map((x) => x.first)).toFixed(1)} s, trung vị ${med(R.map((x) => x.first))} s; số người bị lây TB ${mean(R.map((x) => x.infected)).toFixed(1)}/13`,
   `Người bị lây sống TB ${mean(R.flatMap((x) => x.survive)).toFixed(1)} s; vòng dài TB ${mean(R.map((x) => x.length)).toFixed(1)} s; còn sống cuối vòng TB ${mean(R.map((x) => x.alive)).toFixed(2)}`,
   `Vòng có Hero ${ci(H.length, n)}; Hero đầu ở TB ${mean(H.map((x) => x.hero)).toFixed(1)} s; người thắng khi có Hero ${H.length ? ci(H.filter((x) => x.winner === 'human').length, H.length) : '—'}`,
+  `Vỡ huyết thanh đầu: TB ${mean(R.filter((x) => x.log.serum).map((x) => x.log.serum)).toFixed(1)} s; vòng không ai bị lây ${ci(R.filter((x) => !x.infected).length, n)}; đẩy lùi TB ${(sum((x) => x.log.pushed) / n).toFixed(0)} m/vòng; ký sinh: dấu ${sum((x) => x.log.marks)}, gỡ ${sum((x) => x.log.cleansed)}, lây ${sum((x) => x.log.parasite)}`,
+  ...[1, 2, 3].map((k) => { const X = R.filter((x) => x.heroes === k); return `${k} Hero: ${X.length ? `người thắng ${ci(X.filter((x) => x.winner === 'human').length, X.length)}` : '—'}`; }),
+  ...['guardian', 'blade', 'thunder'].map((id) => { const X = R.flatMap((x) => x.log.heroes.filter((h) => h.hero === id)); return `${id}: ${X.length} lượt, sống TB ${mean(X.map((h) => h.lived ?? 0)).toFixed(1)} s, hạ TB ${mean(X.map((h) => h.kills ?? 0)).toFixed(2)}`; }),
   `Zombie bị hạ TB ${(sum((x) => x.kills) / n).toFixed(1)}/vòng, loại hẳn ${(sum((x) => x.perm) / n).toFixed(1)}; hộp đạn nhặt ${sum((x) => x.ammo)}/${sum((x) => x.supplies)}`,
   `Chủng: ${top(cls)}`, `Chiến thuật (chặng dùng, % vòng thắng): ${planText(all)}`, `Kẹt: đi lại đường ${(all.reduce((a, x) => a + x.bot.replans, 0) / n).toFixed(2)}/vòng, bỏ đích ${(all.reduce((a, x) => a + x.bot.giveUps, 0) / n).toFixed(2)}/vòng, lên bệ ${(all.reduce((a, x) => a + (x.bot.jumps ?? 0), 0) / n).toFixed(1)} lượt, hụt ${(all.reduce((a, x) => a + (x.bot.jumpFails ?? 0), 0) / n).toFixed(1)}; chỗ: ${top(stuck)}`,
   `Chỗ sống sót nhiều nhất: ${top(spots)}`,

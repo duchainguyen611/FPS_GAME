@@ -16,7 +16,9 @@ export interface Projectile {
 }
 /** Lựu mồi đang nằm trên đất phát tiếng súng giả. */
 export interface Decoy { pos: THREE.Vector3; owner: Character; gun: WeaponId; start: number; end: number; mesh: THREE.Object3D; nextShot: number; left: number; lastShot: number }
-export interface SmokeCloud { pos: THREE.Vector3; start: number; end: number; mesh: THREE.InstancedMesh; mat: THREE.MeshLambertMaterial; puffs: { o: THREE.Vector3; s: number }[] }
+export interface SmokeCloud { pos: THREE.Vector3; start: number; end: number; mesh: THREE.InstancedMesh; mat: THREE.MeshLambertMaterial; puffs: { o: THREE.Vector3; s: number }[];
+  /** Bán kính khói che (m). */ radius: number;
+  /** Từ tâm khói tới điểm b: đi được bao xa trước khi gặp vật cản (khói không xuyên tường). Bỏ trống: khói cầu như lựu khói. */ clip?: (core: THREE.Vector3, b: THREE.Vector3) => number }
 export interface FireArea { pos: THREE.Vector3; start: number; end: number; owner: Character; mesh: THREE.InstancedMesh; seeds: { x: number; z: number; s: number; p: number }[]; nextSound: number }
 
 export interface GrenadeEvents {
@@ -28,6 +30,8 @@ export interface GrenadeEvents {
   decoyShot(pos: THREE.Vector3, owner: Character, gun: WeaponId): void;
 }
 
+/** Tâm khối khói cao chừng này (m) so với mặt đất. */
+const SMOKE_CORE = 1.6;
 const puffGeo = new THREE.IcosahedronGeometry(1, 3); // tròn mịn → khói mềm
 const flameGeo = new THREE.ConeGeometry(0.35, 1, 5);
 flameGeo.translate(0, 0.5, 0);
@@ -169,9 +173,19 @@ export class Grenades {
   }
 
   /** Khói tức thì tại một chỗ (Đại Dịch: Hắc Vụ phun sương), tắt sau `duration` giây. */
-  smokeAt(pos: THREE.Vector3, time: number, duration: number, color = 0x565c62) {
+  smokeAt(pos: THREE.Vector3, time: number, duration: number, color = 0x565c62, radius: number = GRENADE_RULES.smokeRadius, clip?: SmokeCloud['clip']) {
     this.spawnSmoke(pos, time);
     const s = this.smokes[this.smokes.length - 1];
+    s.radius = radius;
+    s.clip = clip;
+    // Cuộn khói nằm trong bán kính, không tràn qua vật cản
+    const core = new THREE.Vector3(pos.x, pos.y + SMOKE_CORE, pos.z), k = radius / GRENADE_RULES.smokeRadius;
+    for (const pf of s.puffs) {
+      pf.o.x *= k; pf.o.z *= k; pf.s *= Math.min(1, k);
+      if (!clip) continue;
+      const d = _p.copy(pf.o).setY(pf.o.y - SMOKE_CORE), l = d.length() || 1, free = clip(core, _s.copy(core).add(d));
+      if (free < l + pf.s * 0.6) { d.multiplyScalar(Math.max(0, free - pf.s * 0.6) / l); pf.o.set(d.x, d.y + SMOKE_CORE, d.z); }
+    }
     s.pos.y = pos.y;
     s.start = time - 0.9;                 // bung nhanh hơn lựu khói
     s.end = time + duration;
@@ -190,7 +204,7 @@ export class Grenades {
       mesh.setColorAt(i, _c.setScalar(0.82 + Math.random() * 0.18));
     }
     this.scene.add(mesh);
-    this.smokes.push({ pos: new THREE.Vector3(pos.x, Math.max(0, pos.y - R), pos.z), start: time, end: time + GRENADE_RULES.smokeDuration, mesh, mat, puffs });
+    this.smokes.push({ pos: new THREE.Vector3(pos.x, Math.max(0, pos.y - R), pos.z), start: time, end: time + GRENADE_RULES.smokeDuration, mesh, mat, puffs, radius: GRENADE_RULES.smokeRadius });
   }
 
   private spawnFire(pos: THREE.Vector3, owner: Character, time: number) {
@@ -240,16 +254,20 @@ export class Grenades {
     for (const s of this.smokes) {
       const grow = Math.min(1, (time - s.start) / 1.2);
       const fade = Math.min(1, (s.end - time) / 2.5);
-      const r = GRENADE_RULES.smokeRadius * (0.3 + 0.7 * grow) * (fade > 0.3 ? 1 : fade / 0.3);
+      const r = s.radius * (0.3 + 0.7 * grow) * (fade > 0.3 ? 1 : fade / 0.3);
       if (r < 0.8) continue;
       // Khối khói xấp xỉ bằng hình cầu, tâm cao 1,6 m
-      const cx = s.pos.x, cy = s.pos.y + 1.6, cz = s.pos.z;
+      const cx = s.pos.x, cy = s.pos.y + SMOKE_CORE, cz = s.pos.z;
       const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
       const len2 = dx * dx + dy * dy + dz * dz || 1;
       let t = ((cx - a.x) * dx + (cy - a.y) * dy + (cz - a.z) * dz) / len2;
       t = Math.max(0, Math.min(1, t));
       const px = a.x + dx * t - cx, py = (a.y + dy * t - cy) * 1.3, pz = a.z + dz * t - cz;
-      if (px * px + py * py + pz * pz < r * r) return true;
+      if (px * px + py * py + pz * pz >= r * r) continue;
+      if (!s.clip) return true;
+      // Khói bị chặn sau vật cản: chỉ che khi chỗ tia đi qua thông với tâm khói
+      const core = _p.set(cx, cy, cz), at = _s.set(a.x + dx * t, a.y + dy * t, a.z + dz * t);
+      if (s.clip(core, at) >= core.distanceTo(at) - 0.05) return true;
     }
     return false;
   }

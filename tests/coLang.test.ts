@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_MAPS, isAnyMapId, isMapId } from '../src/world/mapData';
 import { prepareMap } from '../src/world/mapAuto';
 import { blockedAt, floorAt, lineOfSight, moveCharacter, supportBelow } from '../src/world/collision';
-import { AREAS, CAGE, CL, GRILLES, HUMAN_SPAWNS, JUMP_LINKS, landing, mustCrawl, PERCHES, SUPPLY_POINTS, ZOMBIE_SPAWNS, type At } from '../src/world/coLang/layout';
+import { AREAS, CAGE, CL, GRILLES, HUMAN_SPAWNS, JUMP_LINKS, landing, mustCrawl, PERCHES, SUPPLY_CLUSTERS, SUPPLY_POINTS, ZOMBIE_SPAWNS, type At } from '../src/world/coLang/layout';
 import { CROUCH_H, STAND_H } from '../src/game/character';
 import { ZOMBIES } from '../src/game/infection/config';
 
@@ -27,7 +27,7 @@ function walk(a: At, b: At): number | null {
 }
 const POSTS = AREAS.flatMap((a) => a.posts.map((p, i) => ({ ...p, name: `${a.id}#${i}` })));
 
-describe('map Cổ Lăng Đại Việt', () => {
+describe('map Di Tích Cổ', () => {
   it('là bản đồ riêng của Đại Dịch, không vào danh sách đặt bom', () => {
     expect(ALL_MAPS.map((m) => m.id)).toContain('co_lang');
     expect([isMapId('co_lang'), isAnyMapId('co_lang')]).toEqual([false, true]);
@@ -36,7 +36,7 @@ describe('map Cổ Lăng Đại Việt', () => {
     expect(HUMAN_SPAWNS).toHaveLength(16);
     expect(ZOMBIE_SPAWNS.length).toBeGreaterThanOrEqual(12);
     expect(SUPPLY_POINTS.length).toBeGreaterThanOrEqual(12);
-    const all = [...HUMAN_SPAWNS.map((p) => ({ ...p, name: 'người' })), ...ZOMBIE_SPAWNS.map((p) => ({ ...p, name: 'zombie' })), ...SUPPLY_POINTS.map((p) => ({ ...p, name: 'đạn' })), ...POSTS,
+    const all = [...HUMAN_SPAWNS.map((p) => ({ ...p, name: 'người' })), ...ZOMBIE_SPAWNS.map((p) => ({ ...p, name: 'zombie' })), ...SUPPLY_POINTS.map((p) => ({ ...p, name: 'đạn' })), ...SUPPLY_CLUSTERS.map((p) => ({ ...p, name: `đạn ${p.cluster}` })), ...POSTS,
       ...AREAS.flatMap((a) => a.escape.map((p) => ({ ...p, name: `thoát ${a.id}` })))];
     const bad: string[] = [];
     for (const p of all) {
@@ -47,11 +47,21 @@ describe('map Cổ Lăng Đại Việt', () => {
     HUMAN_SPAWNS.forEach((p, i) => { for (const q of HUMAN_SPAWNS.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(2); });
   });
   it('đi thật bằng vật lý của game: từ mọi chỗ xuất phát tới mọi chỗ giữ, thoát, tiếp tế đều tới', () => {
-    const goals = [...POSTS.filter((p) => !AREAS.some((a) => a.perch && p.name.startsWith(a.id + '#'))), ...SUPPLY_POINTS.map((p) => ({ ...p, name: 'đạn' })), ...AREAS.flatMap((a) => a.escape.map((p) => ({ ...p, name: `thoát ${a.id}` })))], bad: string[] = [];
+    const goals = [...POSTS.filter((p) => !AREAS.some((a) => a.perch && p.name.startsWith(a.id + '#'))), ...SUPPLY_POINTS.map((p) => ({ ...p, name: 'đạn' })), ...SUPPLY_CLUSTERS.map((p) => ({ ...p, name: `đạn ${p.cluster}` })), ...AREAS.flatMap((a) => a.escape.map((p) => ({ ...p, name: `thoát ${a.id}` })))], bad: string[] = [];
     for (const a of [HUMAN_SPAWNS[4], HUMAN_SPAWNS[11], ZOMBIE_SPAWNS[0], ZOMBIE_SPAWNS[8], ZOMBIE_SPAWNS[12], ZOMBIE_SPAWNS[18]]) for (const b of goals)
       if (walk(a, b) === null) bad.push(`${a.x},${a.z} → ${b.name} ${b.x},${b.y},${b.z}`);
     for (const b of goals) if (walk(b, HUMAN_SPAWNS[0]) === null) bad.push(`${b.name} ${b.x},${b.y},${b.z} → sân chầu`);
     expect(bad).toEqual([]);
+  });
+  it('hòm đạn V4.1.1: 5 cụm, mỗi cụm ≥ 4 điểm ở ≥ 2 lối, không trùng, không ở chỗ thủ hay chỗ zombie hồi sinh', () => {
+    const names = [...new Set(SUPPLY_CLUSTERS.map((p) => p.cluster))];
+    expect(names).toHaveLength(5);
+    expect(SUPPLY_CLUSTERS.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(SUPPLY_CLUSTERS.map((p) => `${p.x},${p.z}`)).size).toBe(SUPPLY_CLUSTERS.length);
+    for (const n of names) { const l = SUPPLY_CLUSTERS.filter((p) => p.cluster === n); expect(l.length).toBeGreaterThanOrEqual(4); expect(new Set(l.map((p) => p.lane)).size).toBeGreaterThanOrEqual(2); }
+    const near = (p: { x: number; y: number; z: number }, list: At[], r: number) => list.some((q) => Math.abs(q.y - p.y) < 1 && Math.hypot(p.x - q.x, p.z - q.z) < r);
+    expect(SUPPLY_CLUSTERS.filter((p) => near(p, ZOMBIE_SPAWNS, 3)).map((p) => `${p.x},${p.z}`)).toEqual([]);
+    expect(SUPPLY_CLUSTERS.filter((p) => near(p, POSTS, 1.5)).map((p) => `${p.x},${p.z}`)).toEqual([]);
   });
   it('từ sân chầu ra khu xa: 8–15 giây', () => {
     const out: Record<string, number> = {};

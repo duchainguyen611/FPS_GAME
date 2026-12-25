@@ -5,7 +5,7 @@ import { ALTAR, CAGE, CL, DECK, GRILLES, HALL, HUTS, hutDoor, hutWindows, MOUND,
 import { ATLAS, atlas, SIGNS, surface, TILE, type Skin as Tex } from './textures';
 
 /**
- * Hình map Cổ Lăng Đại Việt (đặc tả Đại Dịch mục 7, 12): lăng tẩm hư cấu kiểu cung đình Huế lúc chiều muộn.
+ * Hình map Di Tích Cổ (đặc tả Đại Dịch mục 7, 12): khu di tích hoàn toàn hư cấu lúc chiều muộn, không chép công trình có thật (người dùng 2026-12-25).
  * Mọi khối lấy thẳng số đo ở layout.ts (cùng nguồn với hộp va chạm); chi tiết thêm chỉ nhô vài cm hoặc nằm trên 3 m.
  */
 const LAYER: Record<Skin, Layer> = { stone: 'granite', moss: 'moss', brick: 'brick', plaster: 'plaster', wood: 'deck', lacquer: 'lacquer', bronze: 'bronze', paving: 'court', planks: 'deck' };
@@ -16,13 +16,15 @@ const O4 = [[0, 0], [0, 0], [0, 0], [0, 0]];
 export const FILL = 0.1;
 /** Màu nhân của phần sáng bù: ảnh sơn son và vôi vàng vẽ gần trắng, màu nằm ở đỉnh. */
 const GLOW_TINT: Partial<Record<Layer, number>> = { lacquer: 0xb04030, plaster: 0xe0a860 };
+/** Pha lê xanh của khu di tích (hư cấu). */
+const CRYSTAL = 0x7fe6e0;
 /** Mức sáng đèn lồng (nhân màu, để bloom bắt được). */
 const LAMP = 0xffb45a;
 
 /** Thanh gỗ / đá theo trục, bỏ mặt dưới khi chạm đất. */
 const bar = (k: Kit, l: Layer, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, hex: number, o: Parameters<Kit['box']>[8] = {}) => k.box(l, x0, y0, z0, x1, y1, z1, hex, o);
 
-// ───────────── Mái cung đình ─────────────
+// ───────────── Mái ─────────────
 
 function roof(k: Kit, r: Roof) {
   const [p, q] = roofBoxes(r), X = r.ridge === 'x', royal = r.tier !== 'plain', cover: Layer = royal ? 'royal' : 'slate';
@@ -34,7 +36,7 @@ function roof(k: Kit, r: Roof) {
     quad(cover, at(lo, 0, side), at(hi, 0, side), at(hi, 1, side), at(lo, 1, side), [[lo, 0], [hi, 0], [hi, L], [lo, L]], 0xffffff);
     // Diềm ngói: hàng đầu ngói tròn dọc mép mái
     const n = Math.round((hi - lo) / 0.21);
-    for (let i = 0; i < n; i++) { const s = lo + ((i + 0.5) * (hi - lo)) / n, a = at(s, 0, side, 0.03), b = at(s, 0.05, side, 0.03); k.log('plain', a, b, 0.062, 6, royal ? 0xb87a28 : 0x4c5244, royal ? 0xe0a64a : 0x686c58); }
+    for (let i = 0; i < n; i++) { const s = lo + ((i + 0.5) * (hi - lo)) / n, a = at(s, 0, side, 0.03), b = at(s, 0.05, side, 0.03); k.log('plain', a, b, 0.062, 6, royal ? 0x2f5660 : 0x4c5244, royal ? 0x5f97a0 : 0x686c58); }
   }
   for (const e of [lo, hi]) {   // đầu hồi: ván sơn son, viền vàng
     const a = at(e, 0, 1), c = at(e, 0, -1), top = at(e, 1, 1), w = (v: V3) => [X ? v[2] : v[0], v[1]], out = X ? e === hi : e === lo;
@@ -45,26 +47,37 @@ function roof(k: Kit, r: Roof) {
   for (let s = lo + 0.4; s < hi; s += 0.62) { if (X) bar(k, 'lacquer', s - 0.045, y0 - 0.07, r.z0 + 0.08, s + 0.045, y0 - 0.002, r.z1 - 0.08, DARK, { skip: 't' }); else bar(k, 'lacquer', r.x0 + 0.08, y0 - 0.07, s - 0.045, r.x1 - 0.08, y0 - 0.002, s + 0.045, DARK, { skip: 't' }); }
   // Bờ nóc, đầu đao cong
   const ridge = (a: number, b: number, h: number, t: number, hex: number) => (X ? bar(k, 'plaster', a, y1 - 0.08, mid - t, b, y1 + h, mid + t, hex) : bar(k, 'plaster', mid - t, y1 - 0.08, a, mid + t, y1 + h, b, hex));
-  ridge(lo, hi, 0.3, 0.14, 0xe8d2a4); ridge(lo - 0.05, hi + 0.05, 0.36, 0.09, royal ? GOLD : 0x8a8a76);
+  ridge(lo, hi, 0.3, 0.14, 0xe8d2a4); ridge(lo - 0.05, hi + 0.05, 0.36, 0.09, royal ? 0xb9a86c : 0x8a8a76);
   for (const [sx, e] of [[-1, lo], [1, hi]]) for (const side of [1, -1]) {
     let v = at(e, 0, side, 0.08);
-    for (let i = 1; i <= 5; i++) { const t = i / 5, base = at(e + sx * 0.55 * t, 0, side, 0.08 + 0.75 * t * t), w: V3 = X ? [base[0], base[1], base[2] + side * 0.35 * t] : [base[0] + side * 0.35 * t, base[1], base[2]]; k.log('plain', v, w, 0.085 * (1 - t * 0.72), 6, royal ? 0xc89238 : 0x6e705c, -1); v = w; }
-    k.log('plain', at(e - sx * 0.02, 0, side, 0.05), at(e - sx * 0.02, 1, side, 0.05), 0.08, 6, royal ? 0xc89238 : 0x6e705c, -1);   // bờ dải
+    for (let i = 1; i <= 5; i++) { const t = i / 5, base = at(e + sx * 0.55 * t, 0, side, 0.08 + 0.75 * t * t), w: V3 = X ? [base[0], base[1], base[2] + side * 0.35 * t] : [base[0] + side * 0.35 * t, base[1], base[2]]; k.log('plain', v, w, 0.085 * (1 - t * 0.72), 6, royal ? 0x3f6d78 : 0x6e705c, -1); v = w; }
+    k.log('plain', at(e - sx * 0.02, 0, side, 0.05), at(e - sx * 0.02, 1, side, 0.05), 0.08, 6, royal ? 0x3f6d78 : 0x6e705c, -1);   // bờ dải
   }
   if (!royal) return;
-  // Lưỡng long chầu nhật: mặt trời giữa nóc, hai rồng cuộn
+  // Đỉnh nóc hư cấu: viên pha lê đặt trên trăng khuyết, hai bên là dải lông vũ đá xoè cao dần
   const c = (lo + hi) / 2, P = (s: number, h: number): V3 => (X ? [s, y1 + 0.34 + h, mid] : [mid, y1 + 0.34 + h, s]), big = Math.min(1, (hi - lo) / 12);
-  k.log('gilt', X ? [c, y1 + 0.34 + 0.34 * big, mid - 0.05] : [mid - 0.05, y1 + 0.34 + 0.34 * big, c], X ? [c, y1 + 0.34 + 0.34 * big, mid + 0.05] : [mid + 0.05, y1 + 0.34 + 0.34 * big, c], 0.3 * big, 16, 0xf0b84a, 0xf4c45c);
-  for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI, v = P(c + Math.cos(a) * 0.32 * big, (0.34 + Math.sin(a) * 0.32) * big), w = P(c + Math.cos(a) * 0.52 * big, (0.34 + Math.sin(a) * 0.52) * big); k.log('plain', v, w, 0.035 * big, 5, 0xe0982e, -1); }
-  for (const s of [-1, 1]) {
-    const len = Math.min(3.4, (hi - lo) * 0.3), n = 18, pt = (t: number) => P(c + s * (0.85 * big + t * len), (0.18 + 0.2 * Math.sin(t * 11) + 0.5 * (1 - t) ** 3 + 0.35 * t * t) * big + 0.05);
-    for (let i = 0; i < n; i++) { const t = i / n, a = pt(t), b = pt((i + 1) / n); k.log('plain', a, b, (0.115 - 0.075 * t) * big + 0.012, 7, i % 2 ? 0x2f7a68 : 0x3c927a, -1); if (i % 2 === 0) k.log('plain', a, [a[0], a[1] + 0.17 * big, a[2]], 0.025, 4, 0xe0a63c, -1); }
-    const h = pt(0); k.lathe('plain', h[0], h[1] - 0.08 * big, h[2], [[0, 0], [0.15 * big, 0.06 * big], [0.13 * big, 0.17 * big], [0, 0.24 * big]], 8, 0x3c927a); k.log('plain', h, [h[0] + (X ? -s * 0.24 * big : 0), h[1] + 0.02, h[2] + (X ? 0 : -s * 0.24 * big)], 0.06 * big, 6, 0xd9b04c, 0xb03020);
+  const gem = P(c, 0.3 * big);
+  k.lathe('glow', gem[0], gem[1], gem[2], [[0, 0], [0.2 * big, 0.3 * big], [0.14 * big, 0.5 * big], [0, 0.86 * big]], 6, CRYSTAL);
+  for (let i = 0; i < 12; i++) {   // trăng khuyết ôm viên pha lê, mỏng dần về hai đầu
+    const f = (q: number) => Math.PI * (1.14 + (q / 12) * 0.72 + (q / 12 - 0.5) * 0.62), at2 = (q: number) => P(c + Math.cos(f(q)) * 0.56 * big, (0.62 + Math.sin(f(q)) * 0.56) * big), m = 1 - Math.abs((i + 0.5) / 6 - 1);
+    k.log('gilt', at2(i), at2(i + 1), (0.025 + 0.075 * m) * big, 7, 0xd8c890, -1);
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const t = i / 8, len = Math.min(3.2, (hi - lo) * 0.28), a = P(c + s * (0.8 * big + t * len), 0), h = (0.95 - 0.7 * t) * big, b = P(c + s * (0.8 * big + t * len + 0.34 * big), h * 0.7), d = P(c + s * (0.8 * big + t * len + 0.5 * big), h);
+    k.log('plain', a, b, (0.085 - 0.035 * t) * big + 0.01, 6, i % 2 ? 0x4a5f7a : 0x5d7894, -1); k.log('plain', b, d, 0.035 * big + 0.008, 5, 0xc9b26a, -1);
   }
 }
 
 // ───────────── Khối va chạm → hình ─────────────
 
+/** Mặt trên dốc của thành cầu thang (4 góc theo chiều ngửa lên trời; quay ngược thì bị ẩn, thành thành "thanh tàng hình"). */
+export function curbTop(s: Solid): { pts: [V3, V3, V3, V3]; uv: number[][] } {
+  const { axis, up, n } = s.stairs!, X = axis === 'x', lo = X ? s.x0 : s.z0, hi = X ? s.x1 : s.z1, a0 = X ? s.z0 : s.x0, a1 = X ? s.z1 : s.x1;
+  const st = (s.y1 - s.y0) / n, yLo = s.y0 + st * 0.5 + (s.lift ?? 0), yHi = s.y1 + st * 0.5 + (s.lift ?? 0), [ya, yb] = up > 0 ? [yLo, yHi] : [yHi, yLo], w = a1 - a0;
+  return X
+    ? { pts: [[lo, ya, a1], [hi, yb, a1], [hi, yb, a0], [lo, ya, a0]], uv: [[lo, 0], [hi, 0], [hi, w], [lo, w]] }
+    : { pts: [[a0, ya, lo], [a0, yb, hi], [a1, yb, hi], [a1, ya, lo]], uv: [[lo, 0], [hi, 0], [hi, w], [lo, w]] };
+}
 /** Cầu thang: bậc có mũi nhạt; thành bậc vẽ dốc liền. */
 function stairs(k: Kit, s: Solid) {
   const { axis, up, n } = s.stairs!, X = axis === 'x';
@@ -80,8 +93,8 @@ function stairs(k: Kit, s: Solid) {
   const yLo = s.y0 + st * 0.5 + s.lift, yHi = s.y1 + st * 0.5 + s.lift, [ya, yb] = up > 0 ? [yLo, yHi] : [yHi, yLo], P = (t: number, y: number, a: number): V3 => (X ? [t, y, a] : [a, y, t]);
   const face = (a: V3, b: V3, c: V3, d: V3, flip: boolean, hex = HEX.moss) => { const uv = (v: V3) => [X ? v[0] : v[2], v[1]]; if (flip) k.quad('moss', b, a, d, c, [uv(b), uv(a), uv(d), uv(c)], hex); else k.quad('moss', a, b, c, d, [uv(a), uv(b), uv(c), uv(d)], hex); };
   face(P(lo, s.y0, a1), P(hi, s.y0, a1), P(hi, yb, a1), P(lo, ya, a1), !X); face(P(lo, s.y0, a0), P(hi, s.y0, a0), P(hi, yb, a0), P(lo, ya, a0), X);
-  const tuv = [[lo, 0], [hi, 0], [hi, a1 - a0], [lo, a1 - a0]];
-  if (X) k.quad('granite', P(lo, ya, a1), P(hi, yb, a1), P(hi, yb, a0), P(lo, ya, a0), tuv, 0xf0eee4); else k.quad('granite', P(hi, yb, a0), P(lo, ya, a0), P(lo, ya, a1), P(hi, yb, a1), tuv, 0xf0eee4);
+  const top = curbTop(s);
+  k.quad('granite', ...top.pts, top.uv, 0xf0eee4);
   for (const [t, y] of [[lo, ya], [hi, yb]]) { const e = t === lo ? -1 : 1, f: Face = X ? (e < 0 ? 'w' : 'e') : e < 0 ? 'n' : 's'; k.panel('moss', f, X ? t : (a0 + a1) / 2, X ? (a0 + a1) / 2 : t, s.y0, y, a1 - a0, 0, [0, 0, a1 - a0, y - s.y0], HEX.moss); }
   // Đầu thành: khối mây cuộn
   const f = up > 0 ? lo : hi, c = P(f + up * 0.17, s.y0 + (up > 0 ? ya : yb) - s.y0, (a0 + a1) / 2);
@@ -104,35 +117,40 @@ function parapet(k: Kit, s: Solid) {
   const X = s.x1 - s.x0 > s.z1 - s.z0;
   k.box('moss', s.x0, s.y0, s.z0, s.x1, s.y1 - 0.14, s.z1, HEX.moss, { skip: 'tb', ao: 0.84 });
   k.box('granite', s.x0 - 0.03, s.y1 - 0.14, s.z0 - 0.03, s.x1 + 0.03, s.y1, s.z1 + 0.03, 0xf0eee2, {});
-  // Ô gạch hoa đúc xanh lục kiểu Huế
+  // Ô thoáng: nan đá bắt chéo, viên pha lê ở giữa (hoa văn hư cấu)
   const a = X ? s.x0 : s.z0, b = X ? s.x1 : s.z1, n = Math.max(1, Math.floor((b - a) / 0.62)), w = (b - a) / n;
-  for (let i = 0; i < n; i++) { const c = a + (i + 0.5) * w, y0 = s.y0 + 0.26, y1 = s.y1 - 0.24; for (const e of [-1, 1]) { const f: Face = X ? (e < 0 ? 'n' : 's') : e < 0 ? 'w' : 'e', p = X ? (e < 0 ? s.z0 : s.z1) : e < 0 ? s.x0 : s.x1; k.panel('plain', f, X ? c : p, X ? p : c, y0, y1, w * 0.7, 0.008, [0, 0, 1, 1], 0x33524a); for (const d of [-0.17, 0, 0.17]) { const o = NORMAL[f], cx = (X ? c + d * w / 0.62 : p) + o[0] * 0.02, cz = (X ? p : c + d * w / 0.62) + o[2] * 0.02; k.log('plain', [cx, y0, cz], [cx, y1, cz], 0.028, 5, 0x5c8a74, -1); } } }
+  for (let i = 0; i < n; i++) { const c = a + (i + 0.5) * w, y0 = s.y0 + 0.26, y1 = s.y1 - 0.24; for (const e of [-1, 1]) { const f: Face = X ? (e < 0 ? 'n' : 's') : e < 0 ? 'w' : 'e', p = X ? (e < 0 ? s.z0 : s.z1) : e < 0 ? s.x0 : s.x1; k.panel('plain', f, X ? c : p, X ? p : c, y0, y1, w * 0.7, 0.008, [0, 0, 1, 1], 0x2c3a42); const o = NORMAL[f], G = (d: number, y: number): V3 => [(X ? c + d : p) + o[0] * 0.02, y, (X ? p : c + d) + o[2] * 0.02], q = w * 0.3, my = (y0 + y1) / 2; k.log('plain', G(-q, y0), G(q, y1), 0.026, 5, 0x7f8f92, -1); k.log('plain', G(q, y0), G(-q, y1), 0.026, 5, 0x7f8f92, -1); k.log('plain', G(-0.05, my), G(0.05, my), 0.055, 6, 0x5fb3b0, 0x5fb3b0); } }
 }
 
-/** Tượng quan đứng chầu bằng đá: áo thụng, mũ cánh chuồn, tay chắp. Vừa trong hộp 0,84 × 0,84 × 2,1 m. */
+/** Tượng lính gác hư cấu: áo choàng trùm đầu, mắt pha lê, hai tay chống trường đao đá. Vừa trong hộp 0,84 × 0,84 × 2,1 m. */
 function statue(k: Kit, s: Solid) {
-  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, f = x < 0 ? 1 : -1, H = 0xdcdcd0;
+  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, f = x < 0 ? 1 : -1, H = 0xcfd4d2, D = 0x9aa3a4;
   k.box('granite', s.x0, 0, s.z0, s.x1, 0.26, s.z1, 0xf0efe6, { skip: 'b', ao: 0.8 });
-  const L = (y: number, pr: number[][], sx = 1, sz = 1, seg = 14) => k.lathe('granite', x, y, z, pr, seg, H, sx, sz);
-  L(0.26, [[0.36, 0], [0.33, 0.1], [0.27, 0.6], [0.25, 0.85], [0.29, 1.12], [0.25, 1.28], [0.1, 1.36]], 0.86, 1.05); L(1.6, [[0.07, 0], [0.12, 0.06], [0.125, 0.16], [0.09, 0.26], [0, 0.29]]);
-  L(1.76, [[0.14, 0], [0.15, 0.07], [0.12, 0.16], [0.08, 0.27], [0, 0.3]], 1, 1, 10);
-  for (const e of [-1, 1]) { k.log('granite', [x, 1.84, z + e * 0.1], [x - f * 0.06, 1.88, z + e * 0.32], 0.028, 5, H, H); k.log('granite', [x, 1.38, z + e * 0.27], [x + f * 0.27, 1.14, z + e * 0.05], 0.1, 8, H, H); }
-  k.box('granite', x + (f > 0 ? 0.26 : -0.32), 1.04, z - 0.05, x + (f > 0 ? 0.32 : -0.26), 1.52, z + 0.05, 0xf0efe6);
+  const L = (y: number, pr: number[][], hex = H, seg = 8, dx = 0) => k.lathe('granite', x + f * dx, y, z, pr, seg, hex, 0.9, 1.05);
+  L(0.26, [[0.37, 0], [0.34, 0.12], [0.24, 0.7], [0.25, 0.98], [0.34, 1.16], [0.22, 1.34], [0.1, 1.4]]);   // áo choàng xếp cạnh
+  L(1.56, [[0.2, 0], [0.2, 0.16], [0.15, 0.34], [0.05, 0.5], [0, 0.54]], H, 8, -0.02);   // mũ trùm nhọn
+  k.box('granite', x + (f > 0 ? 0.1 : -0.2), 1.62, z - 0.1, x + (f > 0 ? 0.2 : -0.1), 1.84, z + 0.1, 0x3c4446);   // khoang mặt tối
+  for (const e of [-1, 1]) {
+    k.box('glow', x + (f > 0 ? 0.2 : -0.215), 1.74, z + e * 0.045 - 0.02, x + (f > 0 ? 0.215 : -0.2), 1.765, z + e * 0.045 + 0.02, CRYSTAL);
+    k.log('granite', [x, 1.38, z + e * 0.29], [x + f * 0.29, 1.12, z + e * 0.04], 0.085, 7, H, H);
+    k.log('granite', [x - f * 0.05, 1.42, z + e * 0.24], [x - f * 0.12, 1.66, z + e * 0.37], 0.05, 5, D, -1);   // gai vai
+  }
+  k.box('granite', x + (f > 0 ? 0.29 : -0.33), 0.3, z - 0.045, x + (f > 0 ? 0.33 : -0.29), 1.02, z + 0.045, D); k.box('granite', x + (f > 0 ? 0.27 : -0.35), 1.02, z - 0.15, x + (f > 0 ? 0.35 : -0.27), 1.09, z + 0.15, H); k.log('granite', [x + f * 0.31, 1.09, z], [x + f * 0.31, 1.36, z], 0.03, 6, D, D);
 }
 
-function urn(k: Kit, s: Solid) {   // vạc đồng ba chân
+function urn(k: Kit, s: Solid) {   // chậu lửa pha lê bốn trụ (hư cấu)
   const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, h = s.y1;
-  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; k.log('bronze', [x + Math.cos(a) * 0.42, 0, z + Math.sin(a) * 0.42], [x + Math.cos(a) * 0.46, 0.5, z + Math.sin(a) * 0.46], 0.09, 8, 0x6e6440, 0x6e6440); }
-  k.lathe('bronze', x, 0.32, z, [[0.2, 0], [0.55, 0.12], [0.72, 0.42], [0.7, 0.66], [0.62, 0.76], [0.74, 0.84], [0.74, 0.9], [0.62, 0.9], [0.56, 0.7], [0, 0.6]], 24, 0x857748);
-  for (const y of [0.72, 0.94]) k.lathe('gilt', x, y, z, [[0.735, 0], [0.75, 0.02], [0.735, 0.04]], 24, 0xb89a50);
-  for (const e of [-1, 1]) for (const d of [-0.12, 0.12]) k.log('bronze', [x + e * 0.66, h - 0.2, z + d], [x + e * 0.66, h, z + d * 0.6], 0.04, 6, 0x857748, 0x857748);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.log('bronze', [x + Math.cos(a) * 0.56, 0, z + Math.sin(a) * 0.56], [x + Math.cos(a) * 0.4, 0.5, z + Math.sin(a) * 0.4], 0.08, 4, 0x4f5a5c, 0x4f5a5c); k.log('bronze', [x + Math.cos(a) * 0.66, 0.62, z + Math.sin(a) * 0.66], [x + Math.cos(a) * 0.7, h, z + Math.sin(a) * 0.7], 0.045, 4, 0x6b7678, 0x6b7678); }
+  k.lathe('bronze', x, 0.3, z, [[0.16, 0], [0.42, 0.1], [0.7, 0.44], [0.74, 0.6], [0.72, 0.66], [0.6, 0.66], [0.5, 0.5], [0, 0.44]], 8, 0x5f6a6c);
+  k.lathe('gilt', x, 0.86, z, [[0.735, 0], [0.76, 0.03], [0.735, 0.06]], 8, 0xb0a070);
+  for (const [dx, dz, r, t] of [[0, 0, 0.17, h - 0.8], [0.22, 0.08, 0.1, 0.28], [-0.16, 0.2, 0.09, 0.24], [-0.08, -0.24, 0.1, 0.3]]) k.lathe('glow', x + dx, 0.76, z + dz, [[r * 0.7, 0], [r, t * 0.45], [0, t]], 5, CRYSTAL);
 }
 
-function stele(k: Kit, s: Solid) {   // bia trên lưng rùa cách điệu
+function stele(k: Kit, s: Solid) {   // bia trên bệ đá tám cạnh, chóp pha lê (hư cấu)
   const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, H = 0xe2e2d6;
   k.box('granite', s.x0, 0, s.z0, s.x1, 0.22, s.z1, H, { skip: 'b', ao: 0.82 });
-  k.lathe('granite', x, 0.22, z, [[0.96, 0], [0.92, 0.14], [0.6, 0.3], [0, 0.36]], 16, 0xc8cabb, 0.78, 0.58);
-  k.box('granite', x - 0.55, 0.45, z - 0.13, x + 0.55, 2.06, z + 0.13, H); k.lathe('granite', x, 2.0, z, [[0.62, 0], [0.56, 0.16], [0.34, 0.32], [0, 0.4]], 16, H, 1, 0.24);
+  k.lathe('granite', x, 0.22, z, [[0.96, 0], [0.96, 0.1], [0.82, 0.1], [0.82, 0.2], [0.68, 0.2], [0.68, 0.3], [0, 0.3]], 8, 0xc8cabb, 0.78, 0.58);
+  k.box('granite', x - 0.55, 0.45, z - 0.13, x + 0.55, 2.06, z + 0.13, H); k.lathe('granite', x, 2.0, z, [[0.66, 0], [0.6, 0.12], [0.12, 0.34], [0, 0.4]], 4, H, 1, 0.3); k.lathe('glow', x, 2.02, z - 0.0, [[0.1, 0], [0.12, 0.1], [0, 0.24]], 6, CRYSTAL, 1, 1.7);
   for (const f of ['n', 's'] as Face[]) k.panel('atlas', f, x, f === 'n' ? z - 0.13 : z + 0.13, 0.58, 2.02, 0.98, 0.006, ATLAS.stele);
 }
 
@@ -265,9 +283,9 @@ function paper(k: Kit, x: number, y: number, z: number, hex = 0xff7a3c) {
 }
 function details(k: Kit) {
   const H = HALL, T = TOWER, M = MOUND;
-  sign(k, 'CỔ LĂNG ĐẠI VIỆT', 'n', 0, -27, 4.0, 3.6); sign(k, 'CỔ LĂNG ĐẠI VIỆT', 's', 0, -24, 4.0, 3.6);
-  sign(k, 'ĐIỆN THỜ', 'n', 0, H.z0 + 0.3, 5.55, 3.2); sign(k, 'GÁC CHUÔNG', 'w', T.x0 + 0.2, -9.5, 5.75, 2.8);
-  sign(k, 'HẦM CỔ MỘ', 'w', M.x0, 14, 2.56, 1.6); sign(k, 'HẦM CỔ MỘ', 'e', M.x1, 20.8, 2.56, 1.6); sign(k, 'ĐÀI TẾ LỄ', 's', 0, ALTAR.z1, 0.5, 2.4);
+  sign(k, 'DI TÍCH CỔ', 'n', 0, -27, 4.0, 3.6); sign(k, 'DI TÍCH CỔ', 's', 0, -24, 4.0, 3.6);
+  sign(k, 'ĐIỆN U MINH', 'n', 0, H.z0 + 0.3 - 0.21, 5.55, 3.2); sign(k, 'GÁC VỌNG NGUYỆT', 'w', T.x0 + 0.2, -9.5, 5.75, 2.8);
+  sign(k, 'HẦM HUYỀN THẠCH', 'w', M.x0, 14, 2.56, 1.6); sign(k, 'HẦM HUYỀN THẠCH', 'e', M.x1, 20.8, 2.56, 1.6); sign(k, 'ĐÀI TINH TÚ', 's', 0, ALTAR.z1, 0.5, 2.4);
   // Khám thờ giữa lầu + vách sau bệ thờ: cửa chạm
   for (const f of ['n', 's'] as Face[]) k.panel('atlas', f, 0, f === 'n' ? 3.9 : 5.7, DECK + 0.05, DECK + 2.05, 3.8, 0.008, ATLAS.carved);
   k.panel('atlas', 'n', 0, 6.6, 1.3, 3.1, 4.6, 0.008, ATLAS.carved); k.panel('atlas', 's', 0, 7, 0.1, 3.1, 4.6, 0.008, ATLAS.carved);
@@ -307,7 +325,7 @@ function details(k: Kit) {
   bar(k, 'iron', C.x0 - 0.02, C.doorH, C.door[0], C.x0 + C.bar + 0.02, C.doorH + 0.12, C.door[1], 0x6a6c70);   // đà sắt ngang cửa: phải ngồi mới chui qua
   sign(k, 'CŨI SẮT', 'w', C.x0 - 0.03, (C.door[0] + C.door[1]) / 2, 2.34, 1.5); paper(k, (C.x0 + C.x1) / 2, C.h, (C.z0 + C.z1) / 2, 0xffa050);
   k.quad('granite', [C.x0, 0.012, C.z1], [C.x1, 0.012, C.z1], [C.x1, 0.012, C.z0], [C.x0, 0.012, C.z0], [[C.x0, C.z1], [C.x1, C.z1], [C.x1, C.z0], [C.x0, C.z0]], 0xffffff);
-  // Miếu Thổ Địa, nhà bia: biển trên cửa, khung cửa, bậu ô bắn, đèn
+  // Miếu Sơn Linh, nhà bia: biển trên cửa, khung cửa, bậu ô bắn, đèn
   for (const h of HUTS) {
     const [d0, d1] = hutDoor(h), dx = h.side > 0 ? h.x1 : h.x0, fz = h.face > 0 ? h.z1 : h.z0, x0 = h.side > 0 ? dx - 0.54 : dx - 0.04, x1 = x0 + 0.58;
     sign(k, h.sign, h.side > 0 ? 'e' : 'w', dx, (d0 + d1) / 2, 2.6, 1.7);
@@ -364,7 +382,7 @@ function scenery(k: Kit) {
   k.tint('far', (x, z, c, n) => { const l = 0.34 + 0.5 * Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]), t = 1 - Math.exp(-Math.max(0, Math.hypot(x, z) - 42) / 105); return c.map((v, i) => v * l * [1.1, 0.92, 0.86][i] * (1 - t) + HAZE[i] * t); });
 }
 
-/** Dựng toàn bộ hình Cổ Lăng, mỗi lớp vật liệu một lưới. */
+/** Dựng toàn bộ hình Di Tích Cổ, mỗi lớp vật liệu một lưới. */
 export function buildCoLangMeshes(): THREE.Group {
   const k = new Kit(), group = new THREE.Group();
   group.name = 'co-lang';

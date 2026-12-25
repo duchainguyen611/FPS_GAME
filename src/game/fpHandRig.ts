@@ -518,7 +518,7 @@ function aim(bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
  * pole: hướng khuỷu tay (thế giới). Sau đó chia `twist` phần độ vặn của bàn tay quanh trục cẳng tay sang cẳng tay
  * (cổ găng vuông không bị xoắn lệch với lòng bàn tay).
  */
-function twoBone(upper: THREE.Object3D, lower: THREE.Object3D, hand: THREE.Object3D, target: THREE.Vector3, rot: THREE.Quaternion, pole: THREE.Vector3, twist: number) {
+export function twoBone(upper: THREE.Object3D, lower: THREE.Object3D, hand: THREE.Object3D, target: THREE.Vector3, rot: THREE.Quaternion, pole: THREE.Vector3, twist: number) {
   upper.getWorldPosition(_a); lower.getWorldPosition(_b); hand.getWorldPosition(_c);
   const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c);
   _d.subVectors(target, _a);

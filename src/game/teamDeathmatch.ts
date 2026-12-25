@@ -20,7 +20,7 @@ export const TDM = {
   maxPlayers: MAX_PLAYERS.tdm,
   teamSize: 8,
   durationSeconds: GUN_GROUPS.length * GROUP_SECONDS,
-  countdownSeconds: 3,
+  countdownSeconds: 5,          // đứng yên, bấm B đổi súng (người dùng 2026-12-25)
   respawnSeconds: 3,
   /** Mỗi nhóm súng dùng bao lâu, và thứ tự nhóm (tên theo LEVELS của Vua súng). Hết nhóm cuối là hết trận. */
   groupSeconds: GROUP_SECONDS,

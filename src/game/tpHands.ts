@@ -226,6 +226,8 @@ interface Arm { side: Side; upper: THREE.Object3D; lower: THREE.Object3D; hand: 
 /** Bàn tay 5 ngón + IK cầm súng của một nhân vật TP. */
 export class TpHands {
   private meshes: { side: Side; mesh: THREE.Mesh; outline: THREE.Mesh | null }[] = [];
+  /** Nhóm gần / xa của từng tay: renderer tự bật lại lưới con mỗi khung, nên muốn ẩn tay phải ẩn cả nhóm. */
+  private lods: THREE.LOD[] = [];
   private info: HandInfo | null = null;
   private poseKey = '';
   private arms: Arm[] = [];
@@ -272,6 +274,7 @@ export class TpHands {
       far.castShadow = false;
       lod.addLevel(far, TP_IK.lod, TP_IK.lodHys);
       hand.add(lod);
+      this.lods.push(lod);
       this.meshes.push({ side, mesh, outline: null });
       if (upper && lower) this.arms.push({ side, upper, lower, hand, base: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], w: 0, twist: NaN });
     }
@@ -280,6 +283,9 @@ export class TpHands {
 
   /** Viền đỏ của tay theo viền thân. */
   setOutline(on: boolean) { for (const m of this.meshes) if (m.outline) m.outline.visible = on; }
+
+  /** Hiện / ẩn hai bàn tay người (Đại Dịch: quái vật và Hero có tay riêng). */
+  setVisible(on: boolean) { for (const l of this.lods) l.visible = on; }
 
   /** Đổi tư thế ngón theo kiểu cầm (chỉ đổi hình khối khi kiểu cầm đổi; hình khối lấy từ cache chung). */
   setHold(hold: string, alive: boolean) {

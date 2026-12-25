@@ -4,6 +4,9 @@
  * Camera đặt trước mặt nhân vật, nhìn vào họ, phía sau là cảnh đặc trưng của bản đồ. Chỉnh ở đây, không sửa game.ts.
  */
 import type { MapId } from '../world/mapData';
+import type { ZombieId } from './infection/config';
+import type { Side } from './character';
+import type { WeaponId } from './weapons';
 
 export interface LobbyView {
   /** Tâm chỗ đứng (m, toạ độ bản đồ). Độ cao mặt đất game tự dò. */
@@ -36,7 +39,21 @@ export const LOBBY_FUN_VIEWS: Record<string, { map: MapId; view: LobbyView }> = 
 /** Chơi online (màn tạo phòng): nền cố định ở phố Sài Gòn thoáng như ảnh mẫu online-tao-phong.jpg. */
 export const LOBBY_ONLINE_VIEW: { map: MapId; view: LobbyView } = { map: 'sai_gon', view: { x: 2, z: -36, yaw: Math.PI } };
 
-export type LobbyLayout = 'line' | 'hero' | 'duel' | 'group' | 'solo' | 'right';
+/** Một người (hoặc quái vật) đứng ở sảnh. `turn`: quay thêm (rad); `at`: chỗ đứng riêng [ngang, tiến về camera]. */
+export interface LobbyPerson {
+  side: Side;
+  weapon?: WeaponId;
+  variant?: number;
+  turn?: number;
+  at?: [number, number];
+  /** Đại Dịch: mang hình quái vật này thay cho người. */
+  creature?: ZombieId;
+}
+
+/** Bầy quái vật sau lưng người ở sảnh Đại Dịch, khớp thứ tự chỗ đứng 'horde' trong lobbySlots (trùm đứng ngay sau vai người; không lùi quá 2,7 m kẻo chạm bình phong). */
+export const LOBBY_HORDE: ZombieId[] = ['boss', 'mutant', 'shade', 'armored', 'healer', 'ape', 'frenzy', 'mist'];
+
+export type LobbyLayout = 'line' | 'hero' | 'horde' | 'duel' | 'group' | 'solo' | 'right';
 
 /**
  * Khung hình theo kiểu xếp. dist: camera cách tâm (m); camH / lookH: độ cao mắt camera / điểm nhìn so với mặt đất;
@@ -49,6 +66,7 @@ export const LOBBY_FRAMING = {
   line: { dist: 5.2, camH: 1.0, lookH: 1.25, spacing: 0.96, shift: -0.45 },   // Đấu thường: 5 người xếp vòng cung
   duel: { dist: 4.3, camH: 1.05, lookH: 1.2, spacing: 0, shift: 0 },        // Vua súng: nhân vật chính + một khủng bố đứng bên chĩa súng sang
   hero: { dist: 3.0, camH: 1.05, lookH: 1.3, spacing: 0.95, shift: 0 },        // Đấu giải trí: 1 người trước, đám đông sau
+  horde: { dist: 4.1, camH: 0.95, lookH: 1.3, spacing: 0, shift: 0 },       // Đại Dịch: 1 người trước, bầy quái vật sau
   group: { dist: 5.4, camH: 1.25, lookH: 1.2, spacing: 0.72, shift: -0.85 },  // Chơi online: 4 người lệch phải
   solo: { dist: 6.2, camH: 1.25, lookH: 1.75, spacing: 0, shift: -0.3 },      // Phòng tập: trường bắn (người bắn trước, bia ở xa)
   right: { dist: 4.6, camH: 1.4, lookH: 1.35, spacing: 0, shift: -1.95 },      // Cài đặt: 1 người trong khung xem trước bên phải
@@ -65,6 +83,10 @@ export function lobbySlots(layout: LobbyLayout, n: number, spacing: number): [nu
   if (layout === 'hero') {
     const back: [number, number][] = [[-0.85, -2.3], [0.85, -2.4], [-1.7, -2.8], [1.7, -2.7], [-2.6, -3.3], [2.6, -3.2], [0, -3.5]];
     return Array.from({ length: n }, (_, i) => (i === 0 ? [0, 0] : back[(i - 1) % back.length]));
+  }
+  if (layout === 'horde') {
+    const pack: [number, number][] = [[0.86, -1.35], [-0.8, -1.3], [-1.5, -1.75], [1.75, -1.9], [-2.25, -2.1], [2.55, -2.2], [-0.42, -2.5], [0.4, -2.6]];
+    return Array.from({ length: n }, (_, i) => (i === 0 ? [0, 0] : pack[(i - 1) % pack.length]));
   }
   const mid = (n - 1) / 2;
   return Array.from({ length: n }, (_, i) => {

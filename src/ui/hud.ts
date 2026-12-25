@@ -290,6 +290,7 @@ export class Hud {
     }
     timer.classList.toggle('bomb', planted);
     timer.classList.toggle('warn', !match.practice && !planted && (match.phase === 'live' && match.timeLeft < 15 || match.phase === 'freeze'));
+    $('kcards').classList.toggle('hidden', !!(match.infection || match.deathmatch));   // thẻ số mạng chỉ dùng ở Đặt bom (người dùng 2026-12-25)
     this.set('round-label', match.infection ? `Vòng ${match.round}` : match.teams ? 'Đấu đội' : match.deathmatch ? (document.body.classList.contains('gg') ? 'Vua súng' : 'Tử chiến') : match.practice ? 'Phòng tập' : match.phase === 'freeze' ? `Vòng ${match.round} · Mua đồ` : planted ? 'Bom đã đặt' : `Vòng ${match.round}`);
     for (const c of chars) {
       const el = this.portraits.get(c.id);
@@ -299,7 +300,7 @@ export class Hud {
       (el.lastElementChild as HTMLElement).style.width = `${c.alive && (!match.ffa || c.isPlayer) ? c.health : 0}%`;
     }
     if (match.ffa) {
-      const order = deathmatchStandings(chars);
+      const order = deathmatchStandings(chars, match.tieSeed);
       const key = order.map(({ player }) => `${player.id}:${player.kills}`).join(',');
       if (key === this.last.ffaOrder) return;
       this.last.ffaOrder = key;
@@ -516,7 +517,7 @@ export class Hud {
     const clock = match.practice ? '∞' : match.bombPlanted ? '💣' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     const phase = match.phase === 'freeze' ? ' · Mua đồ' : match.phase === 'end' ? ' · Hết vòng' : '';
     const html = `<div class="sbx-head"><span>${info.mode}${info.map ? ` | ${info.map}` : ''}</span><span class="sbx-clock${match.bombPlanted ? ' bomb' : ''}">${clock}</span></div>`
-      + (match.teams ? this.tdmBoards(chars, match, myTeam) : match.deathmatch ? `<table class="ffa-table">${this.deathmatchTable(chars)}</table>`
+      + (match.teams ? this.tdmBoards(chars, match, myTeam) : match.deathmatch ? `<table class="ffa-table">${this.deathmatchTable(chars, match)}</table>`
         : `<div class="sbx-sub">Vòng ${match.round}${match.overtime ? ' (hiệp phụ)' : ''}${phase}</div>`
         + this.teamBlock(chars, match, myTeam, true) + this.middleStrip(match, myTeam, other) + this.teamBlock(chars, match, other, false));
     if (this.last.sb !== html) { this.last.sb = html; el.innerHTML = html; }
@@ -674,7 +675,7 @@ export class Hud {
   /** Bảng thống kê cuối trận. */
   statsTable(chars: Character[], match: Match, rounds: number) {
     if (match.teams) return `<tbody><tr><td>${this.tdmBoards(chars, match, chars.find((c) => c.isPlayer)?.team ?? 'blue')}</td></tr></tbody>`;
-    if (match.deathmatch) return this.deathmatchTable(chars);
+    if (match.deathmatch) return this.deathmatchTable(chars, match);
     const n = Math.max(1, rounds);
     let html = '<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th title="Sát thương trung bình mỗi vòng">ST/vòng</th><th title="Tỉ lệ hạ bằng phát vào đầu">% đầu</th><th>MVP</th></tr></thead><tbody>';
     const best = [...chars].sort((a, b) => b.kills * 2 + b.damageDealt / 50 + b.mvps * 3 - (a.kills * 2 + a.damageDealt / 50 + a.mvps * 3))[0];
@@ -692,16 +693,16 @@ export class Hud {
   private tdmBoards(chars: Character[], match: Match, myTeam: Team) {
     const board = (team: Team) => {
       const side = match.sideOf[team];
-      const rows = chars.filter((c) => c.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id)
-        .map((c) => `<tr class="${c.isPlayer ? 'me' : ''}${c.alive ? '' : ' dead'}"><td>${c.isPlayer ? 'Bạn' : c.name}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt)}</td></tr>`).join('');
+      const rows = deathmatchStandings(chars.filter((c) => c.team === team), match.tieSeed)
+        .map(({ player: c, rank }) => `<tr class="${c.isPlayer ? 'me' : ''}${c.alive ? '' : ' dead'}"><td>${rank}</td><td>${c.isPlayer ? 'Bạn' : c.name}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${c.assists}</td><td>${Math.round(c.damageDealt)}</td></tr>`).join('');
       return `<table class="tdm-board ${side}"><caption>${SIDE_NAME[side]}${team === myTeam ? ' (đội bạn)' : ''}<b>${match.score[team]}</b></caption>`
-        + `<thead><tr><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th>Sát thương</th></tr></thead><tbody>${rows}</tbody></table>`;
+        + `<thead><tr><th>Hạng</th><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Hỗ trợ</th><th>Sát thương</th></tr></thead><tbody>${rows}</tbody></table>`;
     };
     return `<div class="tdm-boards">${board(myTeam)}${board(myTeam === 'blue' ? 'orange' : 'blue')}</div>`;
   }
 
-  private deathmatchTable(chars: Character[]) {
-    const rows = deathmatchStandings(chars).map(({ player: c, rank }) =>
+  private deathmatchTable(chars: Character[], match: Match) {
+    const rows = deathmatchStandings(chars, match.tieSeed).map(({ player: c, rank }) =>
       `<tr${c.isPlayer ? ' class="me"' : ''}><td>${rank}</td><td>${c.name}</td><td>${c.kills}</td><td>${c.deaths}</td><td>${Math.round(c.damageDealt)}</td></tr>`);
     return `<thead><tr><th>Hạng</th><th>Người chơi</th><th>Hạ</th><th>Chết</th><th>Sát thương</th></tr></thead><tbody>${rows.join('')}</tbody>`;
   }
@@ -827,7 +828,7 @@ export class Hud {
   drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null, pings: { pos: { x: number; z: number }; kind: string }[] = [], fakes: RadarFake[] = []) {
     const g = this.rctx;
     const W = this.radar.width, R = W / 2;
-    const scale = 1.5; // px radar / m
+    const scale = this.map.radarZoom ?? 1.5; // px radar / m
     g.clearRect(0, 0, W, W);
     g.save();
     g.beginPath(); g.arc(R, R, R - 2, 0, Math.PI * 2); g.clip();

@@ -4,14 +4,14 @@ import type { HeroId, ZombieId } from './config';
 import { SKILL, ZOMBIES } from './config';
 
 /**
- * Hình 8 chủng zombie và 2 Hero của Đại Dịch (đặc tả mục 4, 12), dựng bằng khối vát gắn thẳng vào xương nhân vật có sẵn:
+ * Hình 8 chủng zombie và 3 Hero của Đại Dịch (đặc tả mục 4, 12), dựng bằng khối vát gắn thẳng vào xương nhân vật có sẵn:
  * giữ mọi hoạt ảnh chân của game, mỗi con một lệnh vẽ, không cần file mô hình ngoài. Không có máu me.
  *
  * Trục mô hình lúc nghỉ: mặt về +Z, trái là +X, mọi xương song song trục thế giới; tay chân duỗi theo −Y.
  */
 export type FormId = ZombieId | HeroId;
-export const FORMS: FormId[] = ['boss', 'mutant', 'armored', 'shade', 'healer', 'mist', 'ape', 'frenzy', 'guardian', 'blade'];
-export const isHeroForm = (f: FormId): f is HeroId => f === 'guardian' || f === 'blade';
+export const FORMS: FormId[] = ['boss', 'mutant', 'armored', 'shade', 'healer', 'mist', 'ape', 'frenzy', 'guardian', 'blade', 'thunder'];
+export const isHeroForm = (f: FormId): f is HeroId => f === 'guardian' || f === 'blade' || f === 'thunder';
 
 /** Xương dùng tới, thứ tự = chỉ số trong skinIndex. */
 export const BONES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'] as const;
@@ -145,7 +145,7 @@ function pauldron(s: Sculpt, x: number, w: number, hex: number, edge: number, sp
 }
 
 const EXTRA: Record<ZombieId, (s: Sculpt, b: Build) => void> = {
-  // Chúa Dịch: giáp sinh học đỏ sẫm, vai rất rộng, sừng, lõi sáng giữa ngực
+  // Quái Trùm: giáp sinh học đỏ sẫm, vai rất rộng, sừng, lõi sáng giữa ngực
   boss: (s, b) => {
     const P = 0x3a1014, E = 0x7a2420;
     for (const x of [-1, 1]) {
@@ -247,21 +247,56 @@ function sword(s: Sculpt, H: Bone, len: number, w: number, hilt: number, steel: 
   for (let i = 0; i < 6; i++) { const z = 0.12 + (i + 0.5) * h, k = i === 5 ? 0.12 : 1; s.box(H, [0, y, z], 0.022, w, 0.022 * (k < 1 ? 0.4 : 1), w * k, h, steel, [90, 0, 0]); if (i < 5) for (const x of [-1, 1]) s.box(H, [x * 0.0125, y, z], 0.004, w * 0.22, 0.004, w * 0.22, h * 0.86, glow, [90, 0, 0], 1); }
   for (const e of [-1, 1]) s.box(H, [0, y + (e * w) / 2, 0.12 + h * 2.5], 0.006, 0.012, 0.006, 0.012, h * 5, glow, [90, 0, 0], 0.8);
 }
+/** Rìu ngắn lưỡi cong: cán dọc +Z bàn tay, lưỡi trăng khuyết phía trước nắm tay, gai nhỏ phía sau. */
+function axe(s: Sculpt, H: Bone, steel: number, trim: number, glow: number) {
+  const y = -0.075, at = 0.34, R = 0.2, n = 7, half = 1.02;
+  s.path(H, [[0, y + 0.012, -0.13], [0, y, 0.0], [0, y + 0.006, 0.2], [0, y, 0.44]], 0.019, 0.016, 0x2a1c14, 0, 7);
+  s.orb(H, [0, y + 0.012, -0.14], 0.027, trim); for (const z of [0.09, 0.2]) s.rod(H, [0, y, z], [0, y, z + 0.025], 0.024, 0.024, trim, 0, 7);
+  s.box(H, [0, y - 0.01, at], 0.05, 0.13, 0.046, 0.1, 0.075, trim); s.rod(H, [0, y, 0.43], [0, y, 0.49], 0.02, 0.003, steel);
+  s.path(H, [[0, y + 0.03, at], [0, y + 0.085, at + 0.012], [0, y + 0.13, at - 0.02]], 0.026, 0.002, steel);
+  const p = (a: number, r: number): P3 => [0, y - 0.015 - Math.cos(a) * r, at + Math.sin(a) * r];
+  for (let i = 0; i < n; i++) {
+    const a = -half + ((i + 0.5) * 2 * half) / n, w = (2 * half) / n, inner = 0.045 + 0.075 * Math.abs(a / half) ** 1.5, c = p(a, (R + inner) / 2);
+    s.box(H, c, 0.006, R * w * 1.04, 0.03, inner * w * 1.04, R - inner, i % 2 ? steel : mix(steel, 0x5b4a3a, 0.16), [(-a * 180) / Math.PI, 0, 0]);
+    s.rod(H, p(a - w / 2, R), p(a + w / 2, R), 0.0055, 0.0055, glow, 0.9, 4);
+  }
+  // Tia sét khắc trên hai mặt lưỡi
+  for (const x of [-1, 1]) for (const [a, b] of [[[-0.5, 0.07], [-0.15, 0.13]], [[-0.15, 0.13], [0.12, 0.1]], [[0.12, 0.1], [0.55, 0.17]]]) { const u = p(a[0], a[1]), v = p(b[0], b[1]); s.rod(H, [x * 0.013, u[1], u[2]], [x * 0.01, v[1], v[2]], 0.0045, 0.0035, glow, 1, 4); }
+}
+/** Tia sét gãy khúc nổi trên giáp, đi từ (x, y) xuống. */
+function bolt(s: Sculpt, bone: Bone, [x, y, z]: P3, h: number, hex: number, flip = 1) {
+  const q: P3[] = [[0.3, 0.5], [-0.28, 0.08], [0.12, 0.05], [-0.3, -0.5]].map(([u, v]) => [x + u * h * 0.5 * flip, y + v * h, z]);
+  s.path(bone, q, h * 0.075, h * 0.035, hex, 1, 4);
+}
+/** Màu của từng Hero: giáp, vải tối, viền, ánh sáng, thép, dải khố, độ to. */
+const HERO_SKIN: Record<HeroId, { plate: number; dark: number; trim: number; glow: number; steel: number; sash: number; k: number }> = {
+  guardian: { plate: 0x2b3f63, dark: 0x17202f, trim: 0xc99a3e, glow: 0xffc34a, steel: 0x8f9db0, sash: 0x7a1f1c, k: 1.12 },
+  blade: { plate: 0xb4bac0, dark: 0x1f2226, trim: 0x59616a, glow: 0x35e6a4, steel: 0xd9dee2, sash: 0x2a5a4a, k: 0.96 },
+  thunder: { plate: 0x86572b, dark: 0x1b1f45, trim: 0x4a2f1a, glow: 0xffa126, steel: 0xb9bcc2, sash: 0x2b3070, k: 1.06 },
+};
+/** Vết xước sáng trên giáp đồng. */
+function scratches(s: Sculpt, k: number) {
+  for (let i = 0; i < 9; i++) { const x = (rnd(i, 4) - 0.5) * 0.28 * k, y = 0.03 + rnd(i, 5) * 0.18, l = 0.03 + rnd(i, 6) * 0.045; s.rod('Chest', [x, y, 0.1485], [x + l, y + l * (rnd(i, 7) - 0.3), 0.1485], 0.0022, 0.001, 0xd9a565, 0, 3); }
+}
 function hero(s: Sculpt, id: HeroId) {
-  const G = id === 'guardian', plate = G ? 0x2b3f63 : 0xb4bac0, dark = G ? 0x17202f : 0x1f2226, trim = G ? 0xc99a3e : 0x59616a, glow = G ? 0xffc34a : 0x35e6a4, steel = G ? 0x8f9db0 : 0xd9dee2, k = G ? 1.12 : 0.96, skin = 0xc49a78;
+  const G = id === 'guardian', T1 = id === 'thunder', { plate, dark, trim, glow, steel, sash, k } = HERO_SKIN[id], skin = 0xc49a78;
   s.box('Hips', [0, 0.02, 0], 0.31 * k, 0.22, 0.3 * k, 0.21, 0.2, dark); s.box('Hips', [0, 0.09, 0], 0.34 * k, 0.24, 0.34 * k, 0.24, 0.05, trim); drumFace(s, 'Hips', [0, 0.09, 0.128], 0.04, glow, 0.8);
   s.box('Spine', [0, 0.09, 0], 0.27 * k, 0.2, 0.3 * k, 0.21, 0.22, dark); for (let i = 0; i < 3; i++) s.box('Spine', [0, 0.03 + i * 0.06, 0.02], 0.27 * k, 0.21, 0.29 * k, 0.215, 0.045, i % 2 ? plate : mix(plate, dark, 0.3));
   s.box('Chest', [0, 0.1, 0], 0.33 * k, 0.25, 0.42 * k, 0.27, 0.26, plate); s.box('Chest', [0, 0.11, 0.122], 0.26 * k, 0.05, 0.34 * k, 0.04, 0.2, mix(plate, 0xffffff, 0.1)); s.box('Chest', [0, 0.225, 0.01], 0.4 * k, 0.28, 0.3 * k, 0.22, 0.035, trim);
-  drumFace(s, 'Chest', [0, 0.115, 0.152], G ? 0.082 : 0.062, glow, 0.9); s.box('Chest', [0, 0.12, -0.13], 0.24 * k, 0.06, 0.3 * k, 0.05, 0.22, dark);
+  if (T1) { bolt(s, 'Chest', [0, 0.12, 0.152], 0.17, glow); scratches(s, k); } else drumFace(s, 'Chest', [0, 0.115, 0.152], G ? 0.082 : 0.062, glow, 0.9); s.box('Chest', [0, 0.12, -0.13], 0.24 * k, 0.06, 0.3 * k, 0.05, 0.22, dark);
   // Khố giáp có dải trước sau
-  s.box('Hips', [0, -0.12, 0.115], 0.09, 0.02, 0.13, 0.03, 0.3, G ? 0x7a1f1c : 0x2a5a4a); s.box('Hips', [0, -0.12, -0.115], 0.13, 0.02, 0.15, 0.03, 0.32, G ? 0x7a1f1c : 0x2a5a4a);
+  s.box('Hips', [0, -0.12, 0.115], 0.09, 0.02, 0.13, 0.03, 0.3, sash); s.box('Hips', [0, -0.12, -0.115], 0.13, 0.02, 0.15, 0.03, 0.32, sash);
   s.box('Neck', [0, 0.03, 0], 0.13, 0.13, 0.12, 0.12, 0.12, dark); s.box('Head', [0, 0.12, 0], 0.145, 0.175, 0.15, 0.18, 0.2, skin);
   // Mũ
   s.box('Head', [0, 0.215, -0.005], 0.195, 0.225, 0.12, 0.14, 0.11, plate); s.box('Head', [0, 0.17, 0], 0.2, 0.235, 0.198, 0.23, 0.03, trim); s.box('Head', [0, 0.1, -0.07], 0.185, 0.09, 0.195, 0.1, 0.16, plate);
   for (const x of [-1, 1]) { s.box('Head', [x * 0.09, 0.085, 0.02], 0.02, 0.12, 0.024, 0.15, 0.15, plate, [0, 0, x * 4]); s.box('Head', [x * 0.036, 0.128, 0.092], 0.034, 0.01, 0.036, 0.01, 0.014, glow, [0, 0, x * 8], 0.9); }
   s.box('Head', [0, 0.055, 0.08], 0.12, 0.04, 0.14, 0.045, 0.085, dark);
   if (G) { s.rod('Head', [0, 0.26, 0], [0, 0.33, 0], 0.02, 0.012, trim); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 1.9; s.rod('Head', [0, 0.28, 0.02], [Math.sin(a) * 0.15, 0.28 + Math.cos(a) * 0.17, -0.01], 0.012, 0.004, i % 2 ? trim : 0x9a2a22, 0, 4); } }   // chùm lông chim Lạc
-  else { s.path('Head', [[0, 0.24, 0.08], [0, 0.3, 0.02], [0, 0.29, -0.1], [0, 0.22, -0.19]], 0.018, 0.008, glow, 0.6); s.path('Head', [[0, 0.2, -0.1], [0, 0.12, -0.2], [0, -0.05, -0.23], [0, -0.2, -0.2]], 0.03, 0.01, 0x17181a); }
+  else if (T1) {
+    // Hai sừng đồng vuốt ra sau và sống mũ gãy khúc
+    for (const x of [-1, 1]) s.path('Head', [[x * 0.085, 0.19, 0.03], [x * 0.14, 0.24, -0.02], [x * 0.15, 0.3, -0.1], [x * 0.11, 0.35, -0.17]], 0.028, 0.003, mix(plate, 0xffffff, 0.12), 0, 6);
+    s.path('Head', [[0, 0.2, 0.115], [0, 0.265, 0.05], [0, 0.262, -0.04], [0, 0.235, -0.11]], 0.012, 0.006, glow, 0.8, 4);
+  } else { s.path('Head', [[0, 0.24, 0.08], [0, 0.3, 0.02], [0, 0.29, -0.1], [0, 0.22, -0.19]], 0.018, 0.008, glow, 0.6); s.path('Head', [[0, 0.2, -0.1], [0, 0.12, -0.2], [0, -0.05, -0.23], [0, -0.2, -0.2]], 0.03, 0.01, 0x17181a); }
   for (const [S, x] of SIDES) {
     const U: Bone = `UpperArm_${S}`, L: Bone = `LowerArm_${S}`, H: Bone = `Hand_${S}`, T: Bone = `UpperLeg_${S}`, K: Bone = `LowerLeg_${S}`, F: Bone = `Foot_${S}`;
     if (G) { pauldron(s, x, 0.25, plate, trim, 0); s.path(U, [[x * 0.14, -0.03, 0.1], [x * 0.175, 0.02, 0], [x * 0.14, -0.03, -0.1]], 0.009, 0.009, glow, 1, 4); } else { pauldron(s, x, 0.17, plate, trim, 0); s.path(U, [[x * 0.09, -0.02, 0.07], [x * 0.13, 0.02, 0], [x * 0.09, -0.02, -0.07]], 0.006, 0.006, glow, 1, 4); }
@@ -273,7 +308,7 @@ function hero(s: Sculpt, id: HeroId) {
     s.box(T, [0, -0.2, 0], 0.13 * k, 0.145 * k, 0.165 * k, 0.18 * k, 0.44, dark); s.box(T, [x * 0.02, -0.17, 0.03], 0.13 * k, 0.13 * k, 0.16 * k, 0.16 * k, 0.28, plate); s.box(T, [x * 0.04, -0.03, 0], 0.17 * k, 0.21 * k, 0.15 * k, 0.19 * k, 0.12, mix(plate, dark, 0.25));
     s.box(K, [0, -0.2, 0], 0.095 * k, 0.11 * k, 0.12 * k, 0.14 * k, 0.4, dark); s.box(K, [0, -0.19, 0.03], 0.095 * k, 0.09 * k, 0.13 * k, 0.11 * k, 0.32, plate); s.box(K, [0, 0.0, 0.075], 0.1 * k, 0.05, 0.08 * k, 0.05, 0.12, trim); s.box(K, [0, -0.2, 0.09 * k], 0.01, 0.006, 0.014, 0.006, 0.2, glow, [0, 0, 0], 0.9);
     s.box(F, [0, -0.015, 0.04], 0.115 * k, 0.27, 0.095 * k, 0.16, 0.11, plate); s.box(F, [0, -0.055, 0.04], 0.12 * k, 0.28, 0.12 * k, 0.28, 0.025, trim);
-    if (!G) sword(s, H, 0.82, 0.055, 0.08, steel, trim, glow);
+    if (T1) { axe(s, H, steel, trim, glow); bolt(s, L, [x * 0.004, -0.13, 0.074], 0.15, glow, x); } else if (!G) sword(s, H, 0.82, 0.055, 0.08, steel, trim, glow);
   }
   if (G) { sword(s, 'Hand_R', 1.3, 0.13, 0.26, steel, trim, glow); drumFace(s, 'UpperArm_L', [0.05, 0.0, 0.14], 0.045, glow, 0.8); }
 }
@@ -314,6 +349,7 @@ const mats = new Map<Finish, THREE.MeshStandardMaterial>();
 /** Một vật liệu chung cho mọi con; `active`: kỹ năng đang bật (gân sáng hơn); `veil`: Ẩn Ảnh đang ẩn; `fp…`: cảnh tay góc nhìn thứ nhất (không gắn bóng nhiều tầng). */
 export function creatureMaterial(f: Finish): THREE.MeshStandardMaterial {
   let m = mats.get(f);
+  if (m && f === 'veil') m.opacity = SKILL.shadeOpacity;   // độ mờ theo bản luật của trận
   if (!m) {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.08 });
     m.name = 'creature'; m.userData.surface = -1;
@@ -367,12 +403,17 @@ function beat(sw: SwingPose, base: number, up: number, down: number) {
 export function creaturePose(p: PoseIn): Pose {
   const o: Pose = {}, w = Math.sin(p.step), br = Math.sin(p.time * 1.9 + p.seed * 1.7), sw = p.swing;
   if (isHeroForm(p.form)) {
-    const G = p.form === 'guardian', lean = 0.06 + p.run * 0.16;
+    const G = p.form === 'guardian', T = p.form === 'thunder', lean = (T ? 0.2 : 0.06) + p.run * 0.16;
     let twist = w * 0.07 * p.run, cx = lean + br * 0.012;
     let R: { u: P3; l: P3; h: P3 }, L: { u: P3; l: P3; h: P3 };
     if (G) { R = { u: [-0.25 + w * 0.12 * p.run, 0, -0.2], l: [-1.75, 0, 0], h: [0, 0, 0.12] }; L = { u: [-0.35 - w * 0.4 * p.run, 0, 0.22], l: [-0.9, 0, 0], h: [0, 0, 0] }; }
+    // Lôi Kích: người chúi thấp, vai mở, rìu thủ hai bên
+    else if (T) { R = { u: [-0.1 + w * 0.32 * p.run, 0, -0.62], l: [-1.3 + br * 0.03, 0, 0], h: [0.1, 0, 0.1] }; L = { u: [-0.1 - w * 0.32 * p.run, 0, 0.62], l: [-1.3 + br * 0.03, 0, 0], h: [0.1, 0, -0.1] }; if (p.air) { R.u[2] -= 0.35; L.u[2] += 0.35; } }
     else { R = { u: [0.15 + w * 0.35 * p.run, 0, -0.32], l: [-1.05, 0, 0], h: [0.35, 0, 0] }; L = { u: [0.15 - w * 0.35 * p.run, 0, 0.32], l: [-1.05, 0, 0], h: [0.35, 0, 0] }; }
     if (p.guard && G) { R = { u: [-1.0, 0.75, -0.1], l: [-1.0, 0, 0], h: [0, 0.2, 0.9] }; L = { u: [-1.15, -0.45, 0.1], l: [-0.7, 0, 0], h: [0, 0, 0] }; }
+    if (p.guard && T) { R = { u: [-1.25, 0.75, -0.05], l: [-1.15, 0, 0], h: [0.1, 0, 0.5] }; L = { u: [-1.35, -0.75, 0.05], l: [-1.15, 0, 0], h: [0.1, 0, -0.5] }; }
+    // Vừa biến hình: vươn hai tay đưa vũ khí lên cao rồi hạ về thế thủ
+    if (p.cast > 0) { const q = Math.sin(Math.min(1, p.cast * 1.15) * Math.PI); for (const [A, m] of [[R, -1], [L, 1]] as const) { A.u[0] -= 2 * q; A.u[2] += m * 0.4 * q; A.l[0] += 0.55 * q; } cx -= 0.22 * q; }
     if (sw) {
       const b = (a: number, u: number, d: number) => beat(sw, a, u, d), arm = (A: typeof R, s: number, k: number) => { A.u = [b(A.u[0], sw.heavy ? -2.75 : -2.0, -0.65), b(0, s * 0.3 * k, s * -0.35 * k), b(A.u[2], s * -0.75, s * 0.35)]; A.l = [b(A.l[0], -1.2, -0.12), 0, 0]; A.h = [b(A.h[0], -0.2, 0.75), 0, b(A.h[2], 0, 0)]; };
       if (G) { arm(R, 1, 1); L.u = [b(L.u[0], -2.3, -0.75), b(0, -0.5, -0.5), 0.1]; L.l = [b(L.l[0], -1.2, -0.35), 0, 0]; twist += b(0, -0.55, 0.6); }

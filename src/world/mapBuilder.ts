@@ -474,7 +474,7 @@ function buildMapInto(map: MapData, scene: THREE.Object3D) {
   if (map.id === 'hue') return buildHue(scene, map);
   // Sa Pa: dựng hoàn toàn bằng code (saPa/)
   if (map.id === 'sa_pa') { buildBackdrop(scene, 'sa_pa', true); scene.add(buildSaPaMeshes()); return; }
-  // Cổ Lăng Đại Việt (Đại Dịch): cũng dựng bằng code (coLang/)
+  // Di Tích Cổ (Đại Dịch): cũng dựng bằng code (coLang/)
   if (map.id === 'co_lang') { buildBackdrop(scene, 'co_lang', true); scene.add(buildCoLangMeshes()); return; }
   const glb = mapModel(map.id);
   if (glb) return buildGlbMap(map, scene, glb.scene);

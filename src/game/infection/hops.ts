@@ -20,7 +20,7 @@ export const landed = (c: Character, w: At) => c.onGround && Math.abs(c.pos.y - 
 export function steerJump(c: Character, w: At, boxes: AABB[]): Step {
   const dx = w.x - c.pos.x, dz = w.z - c.pos.z, d = Math.hypot(dx, dz), nx = dx / (d || 1), nz = dz / (d || 1), J = AI.jumpSteer;
   const along = c.vel.x * nx + c.vel.z * nz, sx = c.vel.x - nx * along, sz = c.vel.z - nz * along, up = w.y > c.pos.y + 0.3;
-  const g = GRAVITY * c.gravityMul, vy = c.onGround ? (up ? JUMP_V : 0) : c.vel.y;
+  const g = GRAVITY * c.gravityMul, vy = c.onGround ? (up ? JUMP_V * c.jumpMul : 0) : c.vel.y;
   // Còn bao lâu thì rơi xuống ngang mặt bục
   const air = c.onGround && !up ? 0 : (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * (c.pos.y - w.y)))) / g, need = air > 0.05 ? d / air : d * J.brake;
   if (!c.onGround) {
@@ -37,7 +37,7 @@ export function steerJump(c: Character, w: At, boxes: AABB[]): Step {
 
 const DT = 1 / 60, R = 0.42, H = 1.8;
 let dummy: Character | null = null;
-/** Nhảy được chắc tay: thử với tốc độ chậm (súng nặng), thường, nhanh (Chúa Dịch nổi giận), đứng lệch hai phía. */
+/** Nhảy được chắc tay: thử với tốc độ chậm (súng nặng), thường, nhanh (Quái Trùm nổi giận), đứng lệch hai phía. */
 const works = (boxes: AABB[], a: At, b: At) => AI.hop.speeds.every((k, i) => attempt(boxes, { ...a, x: a.x + (i - 1) * 0.2, z: a.z + (1 - i) * 0.2 }, b, k));
 /** Đi / nhảy thử từ `a` tới `b` bằng vật lý thật. */
 function attempt(boxes: AABB[], a: At, b: At, speed: number): boolean {
@@ -65,7 +65,7 @@ function points(boxes: AABB[], nav: NavGrid, s: (typeof SOLIDS)[number]): At[] {
 }
 
 const cache = new WeakMap<NavGrid, Perch[]>();
-/** Mọi nóc nhảy tới được trên Cổ Lăng, ngoài các bệ dựng tay. Dò một lần cho mỗi lưới. */
+/** Mọi nóc nhảy tới được trên Di Tích Cổ, ngoài các bệ dựng tay. Dò một lần cho mỗi lưới. */
 export function hopSpots(nav: NavGrid, boxes: AABB[]): Perch[] {
   const old = cache.get(nav);
   if (old) return old;

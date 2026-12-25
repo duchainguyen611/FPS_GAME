@@ -69,7 +69,7 @@ function encodeSlow(c: Character) {
     rq: c.buyReq ? c.buyReq.id : 0,
     // Vua súng: cấp, số mạng ở cấp, chuỗi hạ; hệ số tốc độ / trọng lực để máy khách tự dự đoán đúng
     gg: [c.gg.level, c.gg.kills, c.ggStreak, r(c.ggStreakUntil, 1000)],
-    mu: [r(c.speedMul, 1000), r(c.gravityMul, 1000)],
+    mu: [r(c.speedMul, 1000), r(c.gravityMul, 1000), r(c.jumpMul, 1000), r(c.jumpForward, 1000), c.glide ? 1 : 0],
   };
 }
 type Slow = ReturnType<typeof encodeSlow>;
@@ -107,7 +107,7 @@ function applySlow(g: Game, c: Character, o: Slow) {
   c.damageThisRound = new Map(o.dr as [number, number][]);
   c.gearBuys = o.gb.map(purchase).filter((b): b is Purchase => !!b);
   if (Array.isArray(o.gg)) [c.gg.level, c.gg.kills, c.ggStreak, c.ggStreakUntil] = o.gg;
-  if (Array.isArray(o.mu)) [c.speedMul, c.gravityMul] = o.mu;
+  if (Array.isArray(o.mu)) { [c.speedMul, c.gravityMul, c.jumpMul, c.jumpForward] = o.mu; c.glide = !!o.mu[4]; }
 }
 
 function encodeMatch(g: Game) {

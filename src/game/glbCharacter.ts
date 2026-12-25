@@ -323,6 +323,7 @@ export class GlbCharacterModel {
       for (const o of [this.skin.mesh, this.skin.hull]) o.removeFromParent();
       this.skin.mesh.skeleton.dispose();
       for (const o of this.skin.hidden) o.visible = true;
+      this.tpHands?.setVisible(true);
       for (const h of this.outlines) h.visible = this.outlined;
       this.skin = null;
       body.scale.set(1, 1, 1);
@@ -347,6 +348,7 @@ export class GlbCharacterModel {
       this.upperArmL?.scale.setScalar(k.arm); this.upperArmR?.scale.setScalar(k.arm);
     }
     for (const o of s.hidden) o.visible = false;
+    this.tpHands?.setVisible(false);
     for (const h of this.outlines) h.visible = false;
     s.mesh.material = creatureMaterial(k.finish);
     s.mesh.castShadow = k.finish !== 'veil';

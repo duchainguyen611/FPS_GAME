@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { characterKeyOf, characterModel, type Outfit } from './assets';
-import { BONES, creatureMesh, creaturePose, isHeroForm, type Bone, type FormId } from './infection/creature';
-import { HERO_LOOK, ZOMBIES } from './infection/config';
+import { BONES, creatureGeometry, creatureMesh, creaturePose, isHeroForm, type Bone, type FormId } from './infection/creature';
+import { HERO_LOOK, ZOMBIES, type ZombieId } from './infection/config';
 import { ROSTER_PER_OUTFIT } from './roster';
 
 /**
@@ -11,6 +11,8 @@ import { ROSTER_PER_OUTFIT } from './roster';
 const W = 136, H = 160;   // gấp đôi khung 34×40 của ảnh đại diện cho màn hình nét
 /** Ảnh toàn thân zombie / Hero trong bảng chọn (Đại Dịch): dọc, gấp đôi khung hiển thị. */
 const FULL = { w: 240, h: 368 };
+/** Icon hai bàn vuốt của quái vật: nằm ngang, gấp đôi khung hiển thị. */
+const HAND = { w: 420, h: 200 };
 const cache = new Map<string, string | null>();
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -110,6 +112,60 @@ export function creaturePortraitUrl(form: FormId, look?: { scale: readonly numbe
   scene!.remove(body);
   body.scale.set(1, 1, 1);
   mesh.skeleton.dispose();
+  cache.set(id, url);
+  releaseLater();
+  return url;
+}
+
+/**
+ * Icon vũ khí của quái vật ở góc phải dưới (Đại Dịch), theo kiểu Đột Kích (ảnh người dùng gửi 2026-12-25): hai bàn vuốt của
+ * chính chủng đó nằm ngang, chồng lệch nhau, nền tối và nét phát sáng màu của chủng. Dựng từ đúng khối tay góc nhìn thứ nhất.
+ */
+export function creatureHandUrl(form: ZombieId): string | null {
+  const id = `hand:${form}`;
+  if (cache.has(id)) return cache.get(id)!;
+  if (!setup()) return null;
+  const root = new THREE.Group(), glow = new THREE.Color(ZOMBIES[form].look.glow), white = new THREE.Color(0xffffff), trash: { dispose(): void }[] = [];
+  const src = creatureGeometry(form, true), flat = src.index ? src.toNonIndexed() : src, pos = flat.getAttribute('position'), skin = flat.getAttribute('skinIndex');
+  const lower = new THREE.Object3D(), hand = new THREE.Object3D(), v = new THREE.Vector3();
+  lower.add(hand);
+  lower.rotation.set(0.35, 0, -Math.PI / 2 + 0.08, 'ZYX');
+  hand.position.y = -0.235; hand.rotation.set(-0.5, 0, 0.06); hand.scale.setScalar(1.3);
+  lower.updateMatrixWorld(true);
+  const li = BONES.indexOf('LowerArm_R'), hi = BONES.indexOf('Hand_R'), out: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    const bone = skin.getX(i);
+    if (bone !== li && bone !== hi) continue;
+    v.fromBufferAttribute(pos, i).applyMatrix4((bone === hi ? hand : lower).matrixWorld);
+    out.push(v.x, v.y, v.z);
+  }
+  const body = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3)), edges = new THREE.EdgesGeometry(body, 32);
+  trash.push(body, edges);
+  if (flat !== src) trash.push(flat);
+  const mat = <M extends THREE.Material>(m: M) => { trash.push(m); return m; };
+  // Tay sau chếch lên và mờ hơn, tay trước rõ
+  for (const [x, y, z, k] of [[0.03, 0.062, -0.4, 0.62], [0, -0.05, 0, 1]] as const) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    const rim = mat(new THREE.MeshBasicMaterial({ color: glow.clone().lerp(white, 0.45).multiplyScalar(k), side: THREE.DoubleSide }));
+    for (let i = 0; i < 8; i++) { const o = new THREE.Mesh(body, rim), t = (i * Math.PI) / 4; o.position.set(Math.cos(t) * 0.0032, Math.sin(t) * 0.0032, -0.15); g.add(o); }
+    g.add(new THREE.Mesh(body, mat(new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(0.13 * k), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))));
+    const line = mat(new THREE.LineBasicMaterial({ color: glow.clone().lerp(white, 0.15).multiplyScalar(0.8 * k) }));
+    for (const d of [0, 0.0009]) { const o = new THREE.LineSegments(edges, line); o.position.set(d, d, 0.001); g.add(o); }
+    root.add(g);
+  }
+  scene!.add(root);
+  // Máy ảnh thẳng góc, vừa khít hai tay
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root, true), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), h = Math.max(size.y, (size.x * HAND.h) / HAND.w) * 0.53, w = (h * HAND.w) / HAND.h;
+  const cam = new THREE.OrthographicCamera(-w, w, h, -h, 0.01, 5);
+  cam.position.set(c.x, c.y, 2);
+  renderer!.setSize(HAND.w, HAND.h, false);
+  renderer!.render(scene!, cam);
+  const url = renderer!.domElement.toDataURL('image/png');
+  renderer!.setSize(W, H, false);
+  scene!.remove(root);
+  for (const t of trash) t.dispose();
   cache.set(id, url);
   releaseLater();
   return url;

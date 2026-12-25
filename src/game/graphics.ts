@@ -41,7 +41,7 @@ const DAY: Mood = {
   sun: LIGHTING.sunColor, sunK: LIGHTING.sunIntensity, sky: LIGHTING.skyColor, ground: LIGHTING.groundColor, skyK: LIGHTING.skyIntensity, env: LIGHTING.environmentIntensity,
   fog: LIGHTING.fogColor, visibility: 380, top: 0x6f9ccc, mid: LIGHTING.horizonMid, low: LIGHTING.horizonLow, glow: LIGHTING.sunGlow, cloud: 0xffffff,
 };
-/** Cổ Lăng: chiều tối, sương nhẹ, vẫn đọc được dáng người (Đại Dịch mục 7). Bản đồ khác: nắng chiều chung. */
+/** Di Tích Cổ: chiều tối, sương nhẹ, vẫn đọc được dáng người (Đại Dịch mục 7). Bản đồ khác: nắng chiều chung. */
 const DUSK: Mood = {
   sun: 0xffb27c, sunK: 2.6, sky: 0xaebce4, ground: 0x6e5e58, skyK: 1.15, env: 0.3,
   fog: 0x8d7f8c, visibility: 210, top: 0x3c5486, mid: 0xb08a80, low: 0xdc9a6c, glow: 0xffb070, cloud: 0xb890a0,

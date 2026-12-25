@@ -68,6 +68,8 @@ export interface WeaponDef {
    * Đang ngắm thì bắn ngay ở tốc độ tối đa.
    */
   spinUp?: { rpmStart: number; time: number };
+  /** Quạt cò (R8, giữ chuột phải): tốc độ bắn (phát/phút) và độ tản cộng thêm (độ). */
+  fan?: { rpm: number; spread: number };
   /** Có chế độ bắn loạt 3 viên (chuột phải để bật/tắt). */
   burst?: boolean;
   /** Mẫu giật cố định: độ lệch tích lũy [ngang, dọc] (độ) theo phát bắn thứ i. */
@@ -331,10 +333,12 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   r8: {
     id: 'r8', name: 'Cối Xay', slot: 'secondary', kind: 'pistol', price: 600, buySide: 'both',
-    damage: 86, armorPen: 0.932, rangeMod: 0.94, penetration: 2, rpm: 120, automatic: false,
+    // Bấm là đạn ra ngay tại tâm (người dùng 2026-12-25: trễ 0,24 s lên cò làm đạn bay lệch khi đang rê tâm); nhịp bắn giữ như
+    // cũ: 0,5 s + 0,24 s lên cò = 81 phát/phút
+    damage: 86, armorPen: 0.932, rangeMod: 0.94, penetration: 2, rpm: 81, automatic: false, fan: { rpm: 260, spread: 1.6 },
     mag: 8, reserve: 8, reloadTime: 2.3, drawTime: 0.7, speed: 5.5,
-    spreadStand: 0.5, spreadCrouch: 0.4, spreadMove: 4.8, spreadAir: 9, spreadPerShot: 2.0,
-    pattern: makePattern(8, 2.4, 0.8, 0.9), range: 150, killReward: 300, sound: 'heavy', soundRadius: 65,
+    spreadStand: 0.4, spreadCrouch: 0.32, spreadMove: 2.4, spreadAir: 6, spreadPerShot: 0.25,
+    pattern: makePattern(8, 0.6, 0.4, 0.9), range: 150, killReward: 300, sound: 'heavy', soundRadius: 65,
   },
   p250: {
     id: 'p250', name: 'Chích Bông', slot: 'secondary', kind: 'pistol', price: 300, buySide: 'both',

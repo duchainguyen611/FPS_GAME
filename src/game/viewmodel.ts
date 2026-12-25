@@ -6,6 +6,7 @@ import { applySwatArms, applyThiefArms, armSkinOf, fpModel, showSuppressor, swat
 import { muzzleFlashTexture } from './graphics';
 import { buildFlameProngs, flameTexture } from './effects';
 import type { Character } from './character';
+import { FpPin } from './fpPin';
 import { GRENADE_COLOR, GUN_LOOK, lookParts } from './meshes';
 import { WEAPONS, type WeaponId } from './weapons';
 import { FpHands } from './fpHandRig';
@@ -110,6 +111,8 @@ interface GlbRig {
   /** Bàn tay 5 ngón (khẩu có chỗ cầm trong fpGrips.ts): IK cổ tay + tư thế ngón; trigT: còn bao lâu ngón trỏ giữ bóp cò. */
   hands: FpHands | null;
   trigT: number;
+  /** Lựu: tay trái kẹp khoen và giật chốt (fpPin.ts). */
+  pin?: FpPin | null;
 }
 /** Gỡ bom: bảng dây của bom (3 dây, mỗi dây 2 nửa để tách ra khi cắt), tay phải cầm kìm hoặc bộ gỡ bom. */
 interface DefuseRig {
@@ -405,6 +408,7 @@ export class ViewModel {
         mixer, kind: def.slot === 'knife' ? 'knife' : def.slot === 'grenade' ? 'grenade' : 'gun',
         clips, idle, walk, run, hands, trigT: 0,
         one: null, oneName: null, oneW: 0, prev: null, prevW: 0, wWalk: 0, wRun: 0, firePending: false,
+        pin: def.slot === 'grenade' ? FpPin.of(a.scene) : null,
         gun, gunL: a.scene.getObjectByName('Weapon_' + file + '_L') ?? null, leftShot: false,
         muzzle: gun.getObjectByName('Muzzle') ?? gun.getObjectByName('Tip') ?? gun, sight: gun.getObjectByName('Sight') ?? null,
         shell: 'none', slashAlt: false, extras: a.extras,
@@ -1291,6 +1295,8 @@ export class ViewModel {
 
   /** Vỏ đạn văng ra khi bắn (xem shellEject.ts). */
   private shells = new ShellEjector();
+  /** Tay súng vừa cất đi: vỏ đạn gắn vào camera, không dọn thì đứng yên giữa màn hình. */
+  clearShells() { this.shells.clear(); }
   onShot() {
     this.inspectT = -1;
     const v = this.shown ? this.guns.get(this.shown) : null;
@@ -1575,6 +1581,7 @@ export class ViewModel {
         r.shell = 'none';
         r.firePending = false;
         r.hands?.reset();
+        r.pin?.reset();
       }
     }
     const v = this.guns.get(def.id)!;
@@ -1689,8 +1696,10 @@ export class ViewModel {
     if (v.glb) showSuppressor(v.glb.gun, def.id, c.weapon.suppressorOff);
     this.flash.visible = this.flashTime > 0 && gun && (def.sound !== 'silenced' || !!c.weapon.suppressorOff);
     if (v.glb) {
+      v.glb.pin?.begin();
       this.animateGlb(v.glb, c, def, dt, time, throwing);
       if (kind === 'grenade') this.grenadeBones(v.g, c, throwing, dt, time);
+      v.glb.pin?.update(this.root, !throwing && c.pinPulled, throwing, dt);
       // Ngắm thước (súng máy): dời tay để điểm ngắm Sight của súng nằm đúng giữa màn hình
       if (this.ads > 0.001 && v.glb.sight) {
         this.root.updateMatrixWorld(true);

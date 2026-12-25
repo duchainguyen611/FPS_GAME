@@ -8,7 +8,6 @@ import type { WeaponDef, WeaponId } from './weapons';
 export const GUN_GAME = {
   matchSeconds: 600,
   killsPerLevel: 5,
-  weaponSelectSeconds: 8,   // bảng chọn mở bằng B, tự đóng sau 8 giây (người dùng 2026-12-23)
   respawnSeconds: 3,
   /** Chết mà mở bảng chọn súng (B): nghĩ tối đa 5 giây kể từ lúc chết, chọn xong mà chưa đủ 3 giây thì vẫn chờ đủ 3 (người dùng 2026-12-23). */
   pickMaxSeconds: 5,
