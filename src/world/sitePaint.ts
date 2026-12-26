@@ -90,7 +90,7 @@ export function siteLetterSpot(map: MapData, s: SiteId): { x: number; y: number;
     }
     return y0;
   };
-  const cx = (r.minX + r.maxX) / 2, cz = (r.minZ + r.maxZ) / 2;
+  const want = map.letterAt?.[s], cx = want?.x ?? (r.minX + r.maxX) / 2, cz = want?.z ?? (r.minZ + r.maxZ) / 2;
   for (const k of [1, 0.85, 0.7, 0.6, 0.5]) {
     const h = full * k;
     const y = fits(cx, cz, h);

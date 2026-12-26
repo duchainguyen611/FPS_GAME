@@ -15,6 +15,7 @@ import { hiddenPlantFor } from '../ai/tactics/hiddenPlant';
 import { solveThrow, THROW } from '../ai/utility';
 import type { BombView, BotWorld, Difficulty, SiteId, SoundEvent } from '../ai/types';
 import { Audio3D } from '../audio/audio';
+import { LobbyMusic } from '../audio/lobbyMusic';
 import { TeamVoice } from '../audio/voice';
 import { reloadOptsFor } from '../audio/gunSynth';
 import { Input } from '../core/input';
@@ -266,6 +267,9 @@ export class Game implements BotWorld {
   nav: NavGrid;
   input: Input;
   audio = new Audio3D();
+  lobbyMusic = new LobbyMusic();
+  /** Trình duyệt chỉ cho phát tiếng sau cú bấm chuột / phím đầu tiên. */
+  private gestured = false;
   /** Giọng bộ đàm tiếng Anh của đội mình. */
   voice = new TeamVoice();
   pings = new Pings();
@@ -618,7 +622,8 @@ export class Game implements BotWorld {
     (window as any).game = this;
     (window as any).RULES = RULES;
     requestAnimationFrame((t) => this.frame(t));
-    document.addEventListener('visibilitychange', () => this.watchHidden());
+    document.addEventListener('visibilitychange', () => { this.watchHidden(); this.syncLobbyMusic(); });
+    for (const e of ['pointerup', 'keydown']) window.addEventListener(e, () => { this.gestured = true; this.syncLobbyMusic(); }, { once: true });
     this.watchHidden();
   }
 
@@ -1156,6 +1161,7 @@ export class Game implements BotWorld {
     if (st.ambient === 'on' && this.running) this.audio.startAmbient();
     if (st.ambient !== 'on') this.audio.stopAmbient();
     this.audio.setVolume(st.volume);
+    this.syncLobbyMusic();
     if (!updateGraphics) return;
     const q = this.settings.quality;
     this.resScale = 1;
@@ -1328,6 +1334,12 @@ export class Game implements BotWorld {
     this.running = true;
     this.paused = false;
     this.audio.ensure();
+    this.syncLobbyMusic();
+  }
+
+  /** Nhạc sảnh: chỉ khi đang ở sảnh, cửa sổ đang hiện và cài đặt Nhạc bật. */
+  private syncLobbyMusic() {
+    this.lobbyMusic.set(this.gestured && !this.running && !document.hidden && this.settings.music !== 'off', this.settings.volume);
   }
 
   /** Phòng tập: mặc định vào không có bia, người chơi tự thêm (T bia địch, Y bia đồng đội, U xóa bia cuối). */
@@ -2440,6 +2452,7 @@ export class Game implements BotWorld {
     this.clearVucDa();
     this.lobbyHold = false;
     this.menuCamera();
+    this.syncLobbyMusic();
   }
 
   // ───────────────────────── Vòng lặp ─────────────────────────
@@ -5488,8 +5501,8 @@ ${this.gpuName()}`;
       if (pool.length) return pool[this.specIdx % pool.length];
     }
     if (this.inf && !this.player.alive && this.inf.role(this.player) === 'eliminated' && this.time - this.player.deathTime > 1.5) {
-      // Hero đã ngã chỉ xem đồng đội phe người; zombie bị kết liễu xem được cả hai phe
-      const fallen = this.inf.rules.fallen(this.inf.slot(this.player)), pool = this.chars.filter((c) => c.alive && (!fallen || c.team === 'blue'));
+      // Chỉ xem phe mình: Hero ngã xem phe người, zombie bị kết liễu xem zombie. Phe mình không còn ai đang sống thì ở lại xác mình
+      const inf = this.inf, me = inf.slot(this.player), pool = this.chars.filter((c) => c.alive && inf.rules.sameSide(me, inf.slot(c)));
       if (pool.length) return pool[this.specIdx % pool.length];
     }
     if (this.vuc && !this.player.alive) { const up = this.vuc.up(); return up.length ? up[this.specIdx % up.length] : this.player; }

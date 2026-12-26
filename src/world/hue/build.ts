@@ -168,6 +168,7 @@ export function buildHueMapData(): MapData {
     siteCenters: siteRec(sites, (k) => ({ ...SITES[k as 'A' | 'B'].center })),
     utility: siteRec(sites, () => []),
     bombsites: siteRec(sites, (k) => SITES[k as 'A' | 'B'].rect),
+    letterAt: { A: SITES.A.letter },
     plantSpots: siteRec(sites, () => []),
     buyZones: { defend: BUY.defend, attack: BUY.attack },
     callouts: CALLOUTS.map((c) => ({ ...c })),

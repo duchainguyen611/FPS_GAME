@@ -207,6 +207,8 @@ export class InfectionRules {
   isZombieSide(s: InfSlot) { return s.role === 'zombie' || s.role === 'respawning' || (s.role === 'eliminated' && !s.hero); }
   /** Hero đã ngã trong vòng này: ngồi xem đồng đội phe người, không hồi sinh, không đổi phe. */
   fallen(s: InfSlot) { return s.role === 'eliminated' && !!s.hero; }
+  /** Cùng phe: người bị loại chỉ được xem góc nhìn của phe mình (người dùng 2026-12-26). */
+  sameSide(a: InfSlot, b: InfSlot) { return this.isZombieSide(a) === this.isZombieSide(b); }
   /** Còn hỗ trợ đội cho zombie: tắt tới hết vòng ngay khi lần đầu còn 1–3 người. */
   get support() { return this.combat && !this.heroOpened && this.survivors > HERO_WINDOW.maxAlive; }
   /** Hàng hỗ trợ theo số người đã nhiễm; null khi đã tắt. */

@@ -249,6 +249,14 @@ describe('Đại Dịch — Hero', () => {
     expect(r.chooseHero(b.id, 'blade')).toBe(false);
     expect(r.all()).toHaveLength(16);
   });
+  it('người bị loại chỉ cùng phe với phe của mình: zombie bị kết liễu với zombie, Hero ngã với người', () => {
+    const r = active();
+    thin(r, 3); r.tick(DT);
+    const [h, mate] = of(r, 'human'), [z, dead] = of(r, 'zombie');
+    r.chooseHero(h.id, 'blade'); r.heroDown(h.id, z.id);
+    dead.role = 'eliminated';
+    expect([r.sameSide(dead, z), r.sameSide(dead, mate), r.sameSide(h, mate), r.sameSide(h, z)]).toEqual([true, false, true, false]);
+  });
   it('17+18: Hero hết máu bị loại, giữ phe người; bên hạ được 3 điểm đúng một lần, không thêm lượt lây', () => {
     for (const hero of HERO_LIST) for (const byBoss of [true, false]) {
       const r = active();

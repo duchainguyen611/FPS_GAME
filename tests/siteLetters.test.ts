@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { supportBelow } from '../src/world/collision';
 import { buildMapData, inRect, type MapId, type SiteId } from '../src/world/mapData';
-import { SITE_PAINT, siteLetterGeometry } from '../src/world/sitePaint';
+import { SITE_LETTER, SITE_PAINT, siteLetterGeometry } from '../src/world/sitePaint';
 
 /**
  * Người dùng 2026-12-13: chữ A, B, C nằm giữa ô viền đỏ của khu đặt bom, ở cả 4 map (Hà Nội, Sài Gòn từng có chữ vẽ
@@ -20,13 +20,18 @@ describe('chữ khu đặt bom', () => {
         let x = 0, z = 0, y = 0;
         for (let k = i * 6; k < i * 6 + 6; k++) { x += pos.getX(k) / 6; z += pos.getZ(k) / 6; y = pos.getY(k); }
         expect(inRect(r, x, z), `${id} ${s}`).toBe(true);
-        const cx = (r.minX + r.maxX) / 2, cz = (r.minZ + r.maxZ) / 2;
+        // Khu có vật che thấp ở giữa (Huế A) ghi riêng chỗ sơn chữ trước vật che
+        const cx = map.letterAt?.[s]?.x ?? (r.minX + r.maxX) / 2, cz = map.letterAt?.[s]?.z ?? (r.minZ + r.maxZ) / 2;
         const base = map.siteCenters[s].y ?? 0;
         const mid = supportBelow(map.boxes, cx, base + SITE_PAINT.reach, cz, 0.05, 4);
         // giữa ô có vật cao đứng (chòi giữa đảo hồ Hà Nội) thì không sơn được ở đó
         const covered = map.boxes.some((b) => cx > b.minX && cx < b.maxX && cz > b.minZ && cz < b.maxZ && b.maxY > mid + 2 && b.minY < mid + 0.5);
         // hồ giữa khu B Hà Nội: chữ ở dải bờ phía bắc (test riêng bên dưới)
-        if (mid >= base - 0.2 && !covered && !(id === 'ha_noi' && s === 'B')) {
+        // vật che cao đặt thêm (mapProps) đè lên ô chữ ở tâm, như đống bao gạo khu C Sài Gòn: chữ dời ra chỗ trống gần nhất
+        const half = Math.min(r.maxX - r.minX, r.maxZ - r.minZ) * SITE_LETTER.size / 2;
+        const propped = (map.props ?? []).some((p) => p.max[1] > mid + 2 && p.max[0] > cx - half && p.min[0] < cx + half && p.max[2] > cz - half && p.min[2] < cz + half);
+        if (propped) expect(Math.hypot(x - cx, z - cz), `${id} ${s} chữ vẫn gần tâm ô`).toBeLessThan(half);
+        if (mid >= base - 0.2 && !covered && !propped && !(id === 'ha_noi' && s === 'B')) {
           expect(Math.hypot(x - cx, z - cz), `${id} ${s} lệch khỏi tâm ô`).toBeLessThan(0.5);
         }
         const ground = supportBelow(map.boxes, x, base + SITE_PAINT.reach, z, 0.05, 4);

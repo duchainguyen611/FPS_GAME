@@ -151,7 +151,7 @@ export const WATER = [
  * vạc đồng, cụm chum sành, chậu sứ cây cảnh, bia đá, nghê đá, đèn đá, đò sông Hương. Hình ở relics.ts.
  * Khung riêng của mỗi món: u dọc tường, v từ tường ra lối đi, tâm đáy ở gốc.
  */
-export type RelicKind = 'vac' | 'chum' | 'chau' | 'bia' | 'nghe' | 'den' | 'do';
+export type RelicKind = 'vac' | 'chum' | 'chau' | 'bia' | 'nghe' | 'den' | 'do' | 'binhPhong' | 'cuuDinh';
 /** Kích thước: w dọc tường, d ra lối đi, h cao (m). */
 export const RELIC_DIM: Record<RelicKind, { w: number; d: number; h: number; gap: number }> = {
   vac: { w: 1.9, d: 1.9, h: 1.25, gap: 0.35 },
@@ -161,9 +161,13 @@ export const RELIC_DIM: Record<RelicKind, { w: number; d: number; h: number; gap
   nghe: { w: 0.8, d: 1.4, h: 1.45, gap: 0.2 },
   den: { w: 0.7, d: 0.7, h: 2.0, gap: 0.3 },
   do: { w: 4.6, d: 1.4, h: 1.4, gap: 0.1 },
+  binhPhong: { w: 7, d: 0.9, h: 4.5, gap: 0 },
+  cuuDinh: { w: 7.8, d: 1.5, h: 2.75, gap: 0 },
 };
 /** Một món: tâm đáy (cx, cz), pháp tuyến (nx, nz) từ tường ra lối đi. */
-export interface Relic { kind: RelicKind; cx: number; cz: number; nx: number; nz: number }
+export interface Relic { kind: RelicKind; cx: number; cz: number; nx: number; nz: number; /** Độ cao nền chỗ đặt (mặc định 0). */ y?: number }
+/** Hàng đỉnh đồng: bệ đá cao `base`, hai cánh dài `wing` rộng `wingW`, ba đỉnh bán kính `r` cách nhau `gap`. */
+export const CUU_DINH = { base: 1.3, wing: 2.4, wingW: 0.9, r: 0.82, gap: 2.2 } as const;
 type LBox = [number, number, number, number, number, number];
 /** Hộp va chạm trong khung riêng [u0, y0, v0, u1, y1, v1] (tán cây cảnh không chặn). */
 export function relicLocalBoxes(kind: RelicKind): LBox[] {
@@ -175,17 +179,23 @@ export function relicLocalBoxes(kind: RelicKind): LBox[] {
     case 'bia': return [[-hw, 0, -hd, hw, 0.4, hd], [-0.5, 0.4, -0.12, 0.5, D.h, 0.12]];
     case 'nghe': return [[-hw, 0, -hd, hw, 0.6, hd], [-0.3, 0.6, -0.55, 0.3, D.h, 0.6]];
     case 'den': return [[-hw, 0, -hd, hw, 0.25, hd], [-0.3, 0.25, -0.3, 0.3, D.h, 0.3]];
+    case 'binhPhong': return [[-hw, 0, -hd, hw, D.h, hd]];
+    case 'cuuDinh': {
+      const Q = CUU_DINH, k = Q.r * 0.65;
+      return [[-hw, 0, -hd, hw, Q.base, hd], [-hw, 0, hd, -hw + Q.wingW, Q.base, hd + Q.wing], [hw - Q.wingW, 0, hd, hw, Q.base, hd + Q.wing],
+        ...[-Q.gap, 0, Q.gap].flatMap((u): LBox[] => [[u - Q.r, Q.base, -k, u + Q.r, D.h, k], [u - k, Q.base, -Q.r, u + k, D.h, Q.r]])];
+    }
     case 'do': return [[-hw, 0, -hd * 0.95, hw, 0.75, hd * 0.95], [-0.9, 0.75, -0.65, 0.9, D.h, 0.65]];
   }
 }
 /** Góc xoay quanh trục đứng đưa +v của khung riêng về hướng (nx, nz). */
 export const relicAngle = (r: Relic) => Math.atan2(r.nx, r.nz);
 function relicSolids(rel: Relic): Solid[] {
-  const a = relicAngle(rel), c = Math.cos(a), sn = Math.sin(a);
+  const a = relicAngle(rel), c = Math.cos(a), sn = Math.sin(a), y = rel.y ?? 0;
   const W = (u: number, v: number) => [rel.cx + u * c + v * sn, rel.cz - u * sn + v * c];
   return relicLocalBoxes(rel.kind).map(([u0, y0, v0, u1, y1, v1]) => {
     const p = W(u0, v0), q = W(u1, v1);
-    return S(Math.min(p[0], q[0]), y0, Math.min(p[1], q[1]), Math.max(p[0], q[0]), y1, Math.max(p[1], q[1]), 'planter', 'stone', { external: true });
+    return S(Math.min(p[0], q[0]), y + y0, Math.min(p[1], q[1]), Math.max(p[0], q[0]), y + y1, Math.max(p[1], q[1]), 'planter', 'stone', { external: true });
   });
 }
 /** Có nằm trong vùng trống đi lại được không. */
@@ -207,6 +217,20 @@ const relic = (kind: RelicKind, x: number, z: number): Solid[] => {
   RELICS.push(rel);
   return relicSolids(rel);
 };
+/**
+ * Bình phong đá ở đầu nam cầu, giữa miệng Đường giữa (người dùng 2026-12-26): cắt trục Cổng Rồng – cầu – Bến sông để hai phe
+ * không nhảy lên là thấy đối phương đi đâu. Cao 4,5 m vì người nhảy trên mặt cầu (1,8 m) có mắt ở ~4,7 m, chỉ thấp hơn là lộ
+ * cả Đường giữa; hai bên chừa lối 2,5 m.
+ */
+export const BRIDGE_SCREEN = { x: -9, z: -4.4 };
+const placed = (rel: Relic): Solid[] => { RELICS.push(rel); return relicSolids(rel); };
+const bridgeScreen = () => placed({ kind: 'binhPhong', cx: BRIDGE_SCREEN.x, cz: BRIDGE_SCREEN.z, nx: 0, nz: 1 });
+/**
+ * Khu A: hàng đỉnh đồng trên bệ đá như sân Thế Miếu (người dùng 2026-12-26: một người đặt bom không có chỗ an toàn). Bệ và hai
+ * cánh cao 1,3 m che người quỳ khỏi phía Thủ (nam, đông, tây), mở về bắc nơi Công đi vào; đứng thì vẫn bắn nhau qua được.
+ */
+export const SITE_A_COVER = { x: 36, z: 23.6 };
+const siteACover = () => placed({ kind: 'cuuDinh', cx: SITE_A_COVER.x, cz: SITE_A_COVER.z, nx: 0, nz: -1, y: Y.terrace });
 /** Tâm ô bản vẽ (hàng r0..r1, cột c0..c1). */
 const at = (r0: number, r1: number, c0: number, c1: number): [number, number] => [(cellX(c0) + cellX(c1 + 1)) / 2, (cellZ(r0) + cellZ(r1 + 1)) / 2];
 
@@ -300,6 +324,7 @@ const props: Solid[] = [
   ...relic('vac', ...at(52, 53, 40, 42)), ...relic('chau', ...at(58, 59, 45, 46)), // Đường giữa
   ...relic('vac', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Rồng (vạc giữa mép nam, đối diện Cổng Rồng)
   ...relic('den', ...at(78, 79, 60, 61)), ...relic('chau', ...at(81, 82, 76, 77)), // Đại Nội, hành lang Thềm
+  ...bridgeScreen(), ...siteACover(),
   // Lư hương đồng giữa Đường giữa (bệ đá, hình vẽ riêng ở decor)
   ...luHuong(cellX(44) + 0.3, cellZ(44) + 0.3, cellX(47) - 0.3, cellZ(47) - 0.3),
 ];
@@ -319,18 +344,18 @@ export const SPAWNS = {
   attack: [[-20, -59], [-14, -56], [-8, -59], [-2, -56], [4, -59]],
 };
 export const BUY = { defend: { minX: -18, minZ: 41.5, maxX: 0, maxZ: 48 }, attack: { minX: -27, minZ: -63, maxX: 9, maxZ: -49.5 } };
-/** Khu đặt bom (2026-12-12 thu nhỏ: A 21 × 16,5 m vẫn ôm 3 đại bác + 2 bình phong, B 18 × 16,5 m dưới mái chợ). */
+/** Khu đặt bom (người dùng 2026-12-26: vạch rộng hơn cho Công, ôm cả các vật che): A 24 × 20 m, B 22 × 18 m. */
 export const SITES = {
-  A: { rect: { minX: cellX(67), minZ: cellZ(55), maxX: cellX(81), maxZ: cellZ(66) }, center: { x: 36, z: 25, y: Y.terrace }, name: 'Khu A · Sân Điện' },
-  B: { rect: { minX: cellX(16), minZ: cellZ(55), maxX: cellX(28), maxZ: cellZ(66) }, center: { x: -40.5, z: 26.5, y: 0 }, name: 'Khu B · Chợ Mái' },
+  A: { rect: { minX: 24, minZ: 14, maxX: 48, maxZ: 34 }, /** Chữ A ở nửa nam, sau hàng đỉnh đồng. */ letter: { x: 38.5, z: 28.5 }, center: { x: 36, z: 21.6, y: Y.terrace }, name: 'Khu A · Sân Điện' },
+  B: { rect: { minX: -54, minZ: 16, maxX: -32, maxZ: 34 }, center: { x: -40.5, z: 26.5, y: 0 }, name: 'Khu B · Chợ Mái' },
 };
 export const MID = { name: 'Sân Hồ sen', rect: { minX: cellX(30), minZ: cellZ(26), maxX: cellX(58), maxZ: cellZ(40) } };
 /**
  * Chỗ giữ giữa của Thủ (ghi tay, không để tự tính): sau hai bia đá mép nam Sân Hồ sen (che phía Hiên cao /
- * Hầm dưới) và đầu nam cầu đá (miệng Đường giữa).
+ * Hầm dưới) và lối hở phía tây bình phong đầu nam cầu (nhìn lên mặt cầu).
  */
 export const MID_HOLDS: { x: number; z: number; y: number }[] = [
-  { x: -18.5, z: -7, y: 0 }, { x: 0.5, z: -7, y: 0 }, { x: -9, z: -3, y: 0 },
+  { x: -18.5, z: -7, y: 0 }, { x: 0.5, z: -7, y: 0 }, { x: -13.6, z: -3, y: 0 },
 ];
 
 /** Tên vị trí (radar, báo vị trí, điểm qua của tuyến bot). `label`: chỗ đặt chữ trên bản đồ lớn nếu khác điểm gọi (cho khỏi chồng chữ). */

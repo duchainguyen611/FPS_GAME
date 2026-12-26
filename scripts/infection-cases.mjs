@@ -56,7 +56,7 @@ const out = await page.evaluate(() => {
     const run = (sec, f) => { for (let i = 0; i < Math.round(sec / DT); i++) { for (const c of g.chars) if (c.alive) { const d = drive.get(c.id); c.move(d?.x ?? 0, d?.z ?? 0, !!d?.jump, DT, g.boxes); } f?.(i * DT); g.tick(DT); } };
     const put = (c, x, z, yaw = 0, y = 0) => { c.pos.set(O.x + x, y, O.z + z); c.prevPos.copy(c.pos); c.vel.set(0, 0, 0); c.yaw = yaw; c.pitch = 0; };
     const role = (k) => g.chars.filter((c) => m.role(c) === k), boss = () => g.chars.find((c) => m.slot(c).boss);
-    const thin = (n) => { const z = r.all().find((s) => s.role === 'zombie' && !r.turning(s.id)).id; for (const s of r.all().filter((x) => x.role === 'human').slice(n)) { r.claw(z, s.id); r.claw(z, s.id); } for (const s of r.all()) s.turnUntil = 0; g.tick(DT); for (const s of r.all()) s.turnUntil = 0; };
+    const thin = (n) => { /* M9: con vừa phá huyết thanh chưa cào lây được ngay, nên hai con cào */ const [z, z2] = r.all().filter((s) => s.role === 'zombie' && !r.turning(s.id)).map((s) => s.id); for (const s of r.all().filter((x) => x.role === 'human').slice(n)) { r.claw(z, s.id); r.claw(z2, s.id); } for (const s of r.all()) s.turnUntil = 0; g.tick(DT); for (const s of r.all()) s.turnUntil = 0; };
     const hero = (c, id) => { m.request(c, 'hero', id); g.tick(DT); g.tick(DT); };
     return { m, r, run, put, drive, role, boss, thin, hero };
   };
@@ -135,6 +135,17 @@ const out = await page.evaluate(() => {
     const s = fresh(); s.thin(3); const h = s.role('human')[0], b = s.boss(); s.hero(h, 'blade'); s.put(b, 0, 0); s.put(h, 0, -1.5); h.health = 100; const z0 = s.r.infectedLeft, p0 = s.m.slot(b).score, i0 = s.m.slot(b).infections; s.m.attack(b, false); s.run(6);
     ok('17', !h.alive && s.m.role(h) === 'eliminated' && h.team === 'blue' && s.r.infectedLeft === z0 && s.m.slot(b).score - p0 === 3 && s.m.slot(b).infections === i0, 'Hero ngã: loại, giữ phe người, +3 một lần, sau 6 giây không hồi sinh');
     const n = JSON.parse(JSON.stringify(s.m.net(true))); ok('18', !!n.h, 'gói đồng bộ đầy đủ tạo được sau khi Hero ngã');
+  });
+  safe('19', () => {
+    // Bị loại thật bằng đòn đánh rồi bấm chuột đổi người xem đủ vòng: chỉ thấy phe mình
+    const seen = (c) => { const p = g.player; g.player = c; const ids = new Set(); for (let i = 0; i < 40; i++) { g.specIdx = i; ids.add(g.spectateTarget()); } g.specIdx = 0; g.player = p; return [...ids]; };
+    const s = fresh(); s.thin(3); const h = s.role('human')[0], b = s.boss(); s.hero(h, 'blade');
+    const z = s.role('zombie').find((c) => c !== b); s.put(h, 0, 0); s.put(z, 0, -1.5); z.health = 1; h.drawEnd = h.nextFire = z.spawnProtectedUntil = 0; s.m.attack(h, false); s.run(2);
+    const zs = seen(z), zOk = s.m.role(z) === 'eliminated' && zs.length > 1 && zs.every((c) => c.alive && c.team === 'orange');
+    s.put(b, 0, 0); s.put(h, 0, -1.5); h.health = 1; s.m.attack(b, false); s.run(2);
+    const hs = seen(h), hOk = s.m.role(h) === 'eliminated' && hs.length > 1 && hs.every((c) => c.alive && c.team === 'blue');
+    ok('19', zOk && hOk, `bị loại chỉ xem phe mình: quái vật (${s.m.role(z)}) xem ${zs.length} đồng bọn, Chiến Giáp (${s.m.role(h)}) xem ${hs.length} đồng đội`);
+    for (const c of g.chars) if (c.team === 'orange') c.alive = false; const only = seen(z); ok('19b', only.length === 1 && only[0] === z, 'không còn đồng bọn sống: ở lại xác mình, không chuyển sang phe kia');
   });
   safe('16', () => {
     localStorage.setItem('diemNong.daiDich', '4'); const s = fresh(); const v = [cfg.infectionVersion(), s.r.tier?.floor ?? 0, cfg.SUPPLY.perWave]; localStorage.removeItem('diemNong.daiDich'); fresh(); const w = [cfg.infectionVersion(), cfg.SUPPLY.perWave];

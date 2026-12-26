@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { RELIC_DIM, relicAngle, type Relic, type RelicKind } from './layout';
-import { box, paint, ridgeBar } from './temple';
+import { CUU_DINH, RELIC_DIM, relicAngle, type Relic, type RelicKind } from './layout';
+import { box, C, paint, ridgeBar } from './temple';
 import { hardSoftMeshes, soft } from './waterside';
 
 /**
@@ -149,14 +149,139 @@ function doBoat(): THREE.BufferGeometry[] {
   return out;
 }
 
-const BUILD: Record<RelicKind, () => THREE.BufferGeometry[]> = { vac, chum, chau, bia, nghe, den, do: doBoat };
+/** Số giả ngẫu nhiên cố định 0..1 theo hai số nguyên (mảnh sành luôn như nhau mỗi lần mở game). */
+const chip = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+/**
+ * Tranh khảm sành hoa sen trên mặt `s` (±1) của bình phong, mặt thân ở v = ±t: từng mảnh sành lệch cạnh, lệch màu, chừa mạch vữa.
+ * Các lớp cách nhau ≥ 1 cm để nhìn xa không nhấp nháy; lớp ngoài cùng vẫn nằm trong hộp va chạm.
+ */
+function lotusMosaic(s: number, t: number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  type P = [number, number];
+  /** Một mảnh phẳng quay ra ngoài, nổi `e` mét trên mặt thân. */
+  const flat = (pts: P[], e: number, col: number) => {
+    const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))));
+    if (s < 0) g.rotateY(Math.PI);
+    g.translate(0, 0, s * (t + e));
+    out.push(paint(g, col));
+  };
+  let n = 0;
+  const shard = (q: P[], e: number, cols: number[]) => {
+    n++;
+    const cx = q.reduce((a, p) => a + p[0], 0) / q.length, cy = q.reduce((a, p) => a + p[1], 0) / q.length;
+    const col = new THREE.Color(cols[Math.floor(chip(n, 1) * cols.length)]).multiplyScalar(0.92 + chip(n, 2) * 0.12);
+    flat(q.map(([x, y]) => [cx + (x - cx) * 0.88, cy + (y - cy) * 0.88]), e, col.getHex());
+  };
+  // Nền sành trắng ngà
+  const NX = 18, NY = 9, X0 = 2.5, Y0 = 1.05, H = 2.3;
+  const knot = (i: number, k: number): P => [-X0 + (2 * X0 * i) / NX + (i % NX ? (chip(i, k) - 0.5) * 0.13 : 0), Y0 + (H * k) / NY + (k % NY ? (chip(k, i + 40) - 0.5) * 0.12 : 0)];
+  for (let i = 0; i < NX; i++) for (let k = 0; k < NY; k++) {
+    const rim = i === 0 || k === 0 || i === NX - 1 || k === NY - 1;
+    shard([knot(i, k), knot(i + 1, k), knot(i + 1, k + 1), knot(i, k + 1)], 0.057, rim ? [0x2d4f8e, 0x35609f, 0x274577] : [0xe6e3d8, 0xdcd9cc, 0xe9e4d2, 0xd3dcdc]);
+  }
+  /** Cánh nhọn từ gốc (x, y), nghiêng `deg` độ so với phương đứng: lót sẫm rồi các mảnh từ gốc ra ngọn. */
+  const petal = (x: number, y: number, deg: number, len: number, w: number, e: number, back: number, cols: number[][]) => {
+    const a = (deg * Math.PI) / 180, R = 6, at = (u: number, side: number): P => {
+      const v = u * len, h = side * w * Math.sin(Math.PI * Math.min(1, u) ** 0.8) ** 0.85;
+      return [x + h * Math.cos(a) + v * Math.sin(a), y - h * Math.sin(a) + v * Math.cos(a)];
+    };
+    const us = Array.from({ length: 13 }, (_, i) => i / 12);
+    flat([...us.map((u) => at(u, 1.1)), ...us.slice(1, -1).reverse().map((u) => at(u, -1.1))], e, back);
+    for (let r = 0; r < R; r++) for (const d of [-1, 1]) {
+      const u0 = r / R, u1 = (r + 1) / R;
+      shard([at(u0, 0), at(u0, d), at(u1, d), at(u1, 0)].filter((p, i, l) => !i || Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) > 1e-4) as P[], e + 0.01, cols[Math.min(cols.length - 1, Math.floor((r / R) * cols.length))]);
+    }
+  };
+  const PINK = [[0xf0d3d0, 0xeac3c4], [0xe09aa6, 0xd98a99], [0xc9566f, 0xbf4a66]], GREEN = [0x3f7d56, 0x4c8c5f, 0x2f6a49, 0x5a9a68];
+  /** Lá sen: các mảnh hình quạt quanh tâm, mép lượn. */
+  const leaf = (x: number, y: number, rx: number, ry: number) => {
+    const K = 14, q = (i: number, r: number): P => { const a = (i / K) * Math.PI * 2, m = r * (1 + (r > 0.9 ? 0.05 * Math.cos(a * 5) : 0)); return [x + Math.cos(a) * rx * m, y + Math.sin(a) * ry * m]; };
+    flat(Array.from({ length: K }, (_, i) => q(i, 1.05)), 0.07, 0x1f4a35);
+    for (let i = 0; i < K; i++) { shard([q(i, 0.5), q(i, 1), q(i + 1, 1), q(i + 1, 0.5)], 0.082, GREEN); shard([q(i, 0.08), q(i, 0.5), q(i + 1, 0.5), q(i + 1, 0.08)], 0.082, GREEN); }
+  };
+  const stem = (pts: P[], w: number) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; flat([[a[0] - w, a[1]], [a[0] + w, a[1]], [b[0] + w, b[1]], [b[0] - w, b[1]]], 0.07, 0x3f7d56); } };
+  /** Bông sen nở: ba lớp cánh, đài vàng. */
+  const bloom = (x: number, y: number, k: number) => {
+    const wine = 0x8c3049;
+    for (const d of [-78, 78, -52, 52]) petal(x, y, d, 0.98 * k, 0.2 * k, 0.085, wine, PINK);
+    for (const d of [-27, 27, 0]) petal(x, y, d, 1.14 * k, 0.23 * k, 0.1, wine, PINK);
+    for (const d of [-64, 64, -38, 38]) petal(x, y - 0.04 * k, d, 0.74 * k, 0.19 * k, 0.115, wine, PINK);
+    for (const d of [-14, 14]) petal(x, y - 0.04 * k, d, 0.78 * k, 0.2 * k, 0.13, wine, PINK);
+  };
+  /** Nụ sen. */
+  const bud = (x: number, y: number, deg: number, k: number) => { for (const d of [-16, 16]) petal(x, y, deg + d, 0.5 * k, 0.12 * k, 0.085, 0x8c3049, PINK); petal(x, y, deg, 0.56 * k, 0.13 * k, 0.1, 0x8c3049, PINK); };
+  // Sóng nước hai hàng dưới chân
+  for (const [k, y] of [[0, 1.36], [1, 1.5]]) for (let i = 0; i < 20; i++) {
+    const wave = (j: number): P => [-2.2 + j * 0.22, y + 0.045 * Math.sin(j * 1.57 + k * 1.57)], a = wave(i), b = wave(i + 1);
+    shard([a, b, [b[0], b[1] + 0.07], [a[0], a[1] + 0.07]], 0.07, [0x2d4f8e, 0x3d6fae]);
+  }
+  stem([[0.05, 1.4], [-0.03, 1.65], [0, 1.95]], 0.035);
+  stem([[-1.25, 1.4], [-1.32, 1.9], [-1.22, 2.45]], 0.028);
+  stem([[1.25, 1.4], [1.36, 1.9], [1.24, 2.3]], 0.028);
+  leaf(-1.62, 1.8, 0.56, 0.26); leaf(1.62, 1.72, 0.58, 0.25);
+  bloom(0, 1.92, 1.1);
+  bud(-1.22, 2.42, -8, 1.15); bud(1.24, 2.28, 10, 1.05);
+  return out;
+}
+
+/** Bình phong đá: bệ, thân vôi vàng có khung, ô khảm sành hoa sen ở cả hai mặt, mái ngói nhỏ trên đỉnh. */
+function binhPhong(): THREE.BufferGeometry[] {
+  const K = RELIC_COLOR, D = RELIC_DIM.binhPhong, hw = D.w / 2, hd = D.d / 2, out: THREE.BufferGeometry[] = [];
+  const wall = 0xc2a468, frame = 0x8d877b, t = 0.3;
+  out.push(box(-hw, 0, -hd, hw, 0.45, hd, K.stone, K.stoneTop), box(-hw + 0.08, 0.45, -hd + 0.07, hw - 0.08, 0.62, hd - 0.07, frame, K.stoneTop));
+  out.push(box(-hw + 0.3, 0.62, -t, hw - 0.3, 3.75, t, wall));
+  for (const s of [-1, 1]) out.push(box(s * (hw - 0.38) - 0.3, 0.62, -hd + 0.07, s * (hw - 0.38) + 0.3, 3.75, hd - 0.07, K.stone, K.stoneTop));   // hai trụ đầu
+  out.push(box(-hw + 0.05, 3.75, -hd + 0.04, hw - 0.05, 3.93, hd - 0.04, frame, K.stoneTop));
+  // Mái ngói hai dốc, bờ nóc và hai đầu đao: nằm gọn trong hộp va chạm
+  for (let k = 0; k < 4; k++) { const z = hd - k * 0.1, y = 3.93 + k * 0.1; out.push(box(-hw + k * 0.04, y, -z, hw - k * 0.04, y + 0.1, z, k % 2 ? C.tileDark : C.tile, C.tile)); }
+  out.push(box(-hw + 0.2, 4.33, -0.1, hw - 0.2, 4.42, 0.1, C.tileDark));
+  for (const s of [-1, 1]) out.push(box(s * (hw - 0.35) - 0.15, 4.3, -0.12, s * (hw - 0.35) + 0.15, 4.5, 0.12, K.blue));
+  for (const s of [-1, 1]) {
+    /** Tấm nổi trên mặt `s` của thân, dày từ mặt thân ra `e` mét. */
+    const face = (x0: number, y0: number, x1: number, y1: number, e: number, col: number) => out.push(box(x0, y0, s > 0 ? t - 0.02 : -t - e, x1, y1, s > 0 ? t + e : -t + 0.02, col));
+    face(-2.7, 0.85, 2.7, 3.55, 0.03, frame);
+    face(-2.55, 1.0, 2.55, 3.4, 0.045, 0xa9a596);   // vữa giữa các mảnh sành
+    out.push(...lotusMosaic(s, t));
+  }
+  return out;
+}
+
+/** Hàng đỉnh đồng trên bệ đá (kiểu Cửu Đỉnh): bệ có gờ và ô chìm, hai cánh đá thấp; đỉnh thân bầu có đai, ba chân, hai quai đứng. */
+function cuuDinh(): THREE.BufferGeometry[] {
+  const K = RELIC_COLOR, D = RELIC_DIM.cuuDinh, Q = CUU_DINH, hw = D.w / 2, hd = D.d / 2, out: THREE.BufferGeometry[] = [];
+  /** Khối bệ: chân và mặt bệ đúng mép hộp va chạm, thân thụt 5 cm. */
+  const plinth = (x0: number, z0: number, x1: number, z1: number) => {
+    out.push(box(x0, 0, z0, x1, 0.2, z1, K.stone, K.stoneTop), box(x0 + 0.05, 0.2, z0 + 0.05, x1 - 0.05, Q.base - 0.14, z1 - 0.05, 0x8b867b), box(x0, Q.base - 0.14, z0, x1, Q.base, z1, K.stone, K.stoneTop));
+  };
+  plinth(-hw, -hd, hw, hd);
+  for (const s of [-1, 1]) plinth(s > 0 ? hw - Q.wingW : -hw, hd, s > 0 ? hw : -hw + Q.wingW, hd + Q.wing);
+  // Ô chìm viền nổi ở hai mặt dài
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const w = (s > 0 ? D.w - 2 * Q.wingW : D.w) / 4, x = -2 * w + (i + 0.5) * w, z = s * (hd - 0.035);
+    out.push(box(x - w / 2 + 0.12, 0.32, z - 0.03, x + w / 2 - 0.12, 1.04, z + 0.03, K.stone), box(x - w / 2 + 0.22, 0.42, z - 0.034, x + w / 2 - 0.22, 0.94, z + 0.034, 0x767166));
+  }
+  const r = Q.r, y = Q.base, h = D.h - Q.base;
+  for (const u of [-Q.gap, 0, Q.gap]) {
+    const g = lathe([[0, 0.3], [r * 0.5, 0.31], [r * 0.82, 0.42], [r * 0.97, 0.66], [r * 0.95, 0.88], [r * 0.84, 1.0], [r * 0.88, 1.08], [r, 1.14], [r, 1.2], [r * 0.88, 1.2], [r * 0.8, 1.08], [0, 1.08]], K.bronze, K.ash, 26);
+    g.translate(u, y, 0);
+    out.push(g);
+    for (const [v, t] of [[0.56, 0.05], [0.8, 0.07]]) { const band = new THREE.CylinderGeometry(r * 0.985, r * 0.985, t, 26, 1, true); band.translate(u, y + v, 0); out.push(paint(band, K.bronzeBand)); }
+    for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + Math.PI / 6; out.push(cyl(u + Math.cos(a) * r * 0.58, y, y + 0.46, Math.sin(a) * r * 0.58, 0.13, 0.1, K.bronze, 9)); }
+    // Quai đứng trên miệng
+    for (const s of [-1, 1]) { const x = u + s * r * 0.86; out.push(box(x - 0.05, y + 1.16, -0.2, x + 0.05, y + h, -0.12, K.bronze), box(x - 0.05, y + 1.16, 0.12, x + 0.05, y + h, 0.2, K.bronze), box(x - 0.05, y + h - 0.08, -0.2, x + 0.05, y + h, 0.2, K.bronze)); }
+  }
+  return out;
+}
+
+const BUILD: Record<RelicKind, () => THREE.BufferGeometry[]> = { vac, chum, chau, bia, nghe, den, do: doBoat, binhPhong, cuuDinh };
 
 /** Hình tất cả đồ Huế trên lối đi, gộp một khối (màu theo đỉnh). */
 export function buildHueRelics(list: Relic[]): THREE.Group | null {
   const geos: THREE.BufferGeometry[] = [];
   for (const rel of list) {
     const a = relicAngle(rel);
-    for (const g of BUILD[rel.kind]()) { g.rotateY(a); g.translate(rel.cx, 0, rel.cz); geos.push(g); }
+    for (const g of BUILD[rel.kind]()) { g.rotateY(a); g.translate(rel.cx, rel.y ?? 0, rel.cz); geos.push(g); }
   }
   if (!geos.length) return null;
   return hardSoftMeshes(geos, 'hue-relics-code', 'hue-leaf');

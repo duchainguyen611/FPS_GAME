@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildMapData, inRect, type MapId } from '../src/world/mapData';
 import { SITE_PAINT, buildSitePaint } from '../src/world/sitePaint';
 
-/** Khu đặt bom gọn (người dùng 2026-12-12: khu bom to quá thì thu nhỏ): cạnh dài, diện tích tối đa. */
-const SITE_LIMIT = { side: 21, area: 350 };
+/** Khu đặt bom: người dùng 2026-12-12 chê to quá (có khu 28 × 36 m), 2026-12-26 muốn rộng hơn cho Công. Cạnh dài, diện tích tối đa / tối thiểu. */
+const SITE_LIMIT = { side: 24, area: 480, min: 230 };
 /** Khu B Hà Nội bao quanh hồ 20 × 16 m (dải bờ quanh hồ ≥ 2 m). */
 const SITE_LIMIT_LAKE = { side: 28, area: 720 };
 const MAPS: MapId[] = ['hue', 'ha_noi', 'sai_gon', 'da_nang'];
@@ -18,6 +18,7 @@ describe('khu đặt bom', () => {
         const lim = id === 'ha_noi' && s === 'B' ? SITE_LIMIT_LAKE : SITE_LIMIT;
         expect(Math.max(w, d), `${id} ${s} ${w}×${d}`).toBeLessThanOrEqual(lim.side);
         expect(w * d, `${id} ${s} ${w}×${d}`).toBeLessThanOrEqual(lim.area);
+        expect(w * d, `${id} ${s} ${w}×${d} chật`).toBeGreaterThanOrEqual(SITE_LIMIT.min);
         expect(inRect(r, map.siteCenters[s].x, map.siteCenters[s].z), `${id} ${s} tâm`).toBe(true);
       }
     });

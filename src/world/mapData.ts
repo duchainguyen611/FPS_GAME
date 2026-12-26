@@ -133,6 +133,8 @@ export interface MapData {
   utility: SiteRec<UtilSpot[]>;
   /** Vùng được đặt bom ở mỗi khu. */
   bombsites: SiteRec<Rect>;
+  /** Chỗ sơn chữ khu khi giữa ô có vật che thấp đè lên chữ (bỏ trống: giữa ô). */
+  letterAt?: Partial<Record<SiteId, { x: number; z: number }>>;
   /** Góc đặt bom khó gỡ mà bot hay chọn. */
   plantSpots: SiteRec<P[]>;
   /** Vùng mua đồ (khu xuất phát mỗi phe). */
@@ -244,6 +246,19 @@ interface MapJson {
   colliders: ColliderJson[];
   markers: Record<string, { x: number; y: number; z: number; extras: { size?: number[]; label?: string; rect?: number[] } }>;
 }
+/**
+ * Ô đặt bom nới rộng cho phe Công (người dùng 2026-12-26), thay ô ghi trong file .glb: ôm cả vật che để đặt được ở mọi phía của chúng.
+ * Khu không có ở đây giữ ô của file (Hà Nội B quanh hồ đã 25 × 27 m). Huế: SITES trong hue/layout.ts. Đổi thì chạy lại gen:lineups.
+ */
+const SITE_RECTS: Partial<Record<GlbMapId, Partial<Record<SiteId, Rect>>>> = {
+  ha_noi: { A: { minX: -42, minZ: -24, maxX: -22, maxZ: -4 } },
+  sai_gon: { A: { minX: -74, minZ: 12, maxX: -54, maxZ: 30 }, B: { minX: 39, minZ: 13, maxX: 57, maxZ: 31 }, C: { minX: -14, minZ: 21, maxX: 6, maxZ: 38 } },
+  da_nang: { A: { minX: 37, minZ: -35, maxX: 59, maxZ: -19 }, B: { minX: -58, minZ: -34, maxX: -42, maxZ: -19 } },
+};
+/** Tâm khu (đích của bot) khi chỗ ghi trong file bị vật che thêm chiếm. */
+const SITE_CENTERS: Partial<Record<GlbMapId, Partial<Record<SiteId, P>>>> = { ha_noi: { A: { x: -32, z: -11.6, y: 0 } } };
+/** Chỗ sơn chữ khu khi giữa ô có vật che. */
+const SITE_LETTERS: Partial<Record<GlbMapId, MapData['letterAt']>> = { ha_noi: { A: { x: -30.4, z: -8.6 } } };
 const JSONS: Record<GlbMapId, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson, da_nang: daNang as MapJson };
 
 /** Đặt kích thước bản đồ đang chơi (bản đồ dựng bằng code). */
@@ -401,7 +416,7 @@ function buildGenericMap(id: GlbMapId): MapData {
   // Khu giữa: quanh điểm mốc mang tên khu giữa (không có thì giữa hai chỗ xuất phát)
   const mid = callouts.find((c) => c.name === meta.mid) ?? { x: 0, z: 0 };
   const sites = ALL_SITES.filter((s) => mk(`site_${s}`));
-  const rects = siteRec(sites, (s) => rect(`site_${s}`));
+  const rects = siteRec(sites, (s) => SITE_RECTS[id]?.[s] ?? rect(`site_${s}`));
   return {
     id,
     name: MAPS.find((m) => m.id === id)!.name,
@@ -423,7 +438,8 @@ function buildGenericMap(id: GlbMapId): MapData {
     sites,
     holds: { ...siteRec(sites, () => [] as P[]), mid: [] },
     routes: siteRec(sites, () => []),
-    siteCenters: siteRec(sites, (s) => at(`site_${s}`)),
+    siteCenters: siteRec(sites, (s) => SITE_CENTERS[id]?.[s] ?? at(`site_${s}`)),
+    letterAt: SITE_LETTERS[id],
     utility: siteRec(sites, () => []),
     bombsites: rects,
     plantSpots: siteRec(sites, () => []),

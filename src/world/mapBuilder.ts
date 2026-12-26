@@ -22,6 +22,7 @@ import { buildMarketLights } from './marketLights';
 import { buildMeshFlags, type MeshFlag } from './meshFlags';
 import { buildWallFlags, hiddenPoles, onPole, shownMapFlags, shownWallFlags } from './wallFlags';
 import type { MapProp } from './maps/mapProps';
+import { hardSoftMeshes, soft } from './hue/waterside';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
 const SIGNS = ['Tạp Hóa Bình An', 'Cơm Tấm Ba Hưng', 'Phở Gánh', 'Cà Phê Sáng', 'Sửa Xe Hai Lúa', 'Bánh Mì Cô Ba', 'Thuốc Tây Hòa Bình', 'Điện Thoại Minh Phát', 'Bún Bò Dì Năm', 'Nhà Nghỉ Hoa Mai'];
@@ -293,7 +294,7 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
     group.add(m);
   });
   // Vật cản thêm để cân bằng map (maps/mapProps.ts)
-  for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : p.look === 'kiosk' ? buildKiosk(p) : buildCrateStack(p, crate));
+  for (const p of map.props ?? []) group.add(p.look === 'container' ? buildContainer(p) : p.look === 'kiosk' ? buildKiosk(p) : p.look === 'sacks' ? buildSacks(p) : p.look === 'flowers' ? buildFlowers(p) : buildCrateStack(p, crate));
   // Hà Nội: mặt hồ có đảo + cầu đỏ; Sài Gòn, Đà Nẵng: kênh (vật liệu "water" của .glb) thành nước thật, cùng màu và cùng
   // độ phản chiếu (người dùng 2026-12-25: nước Đà Nẵng đẹp như Hà Nội)
   if (map.id !== 'hue') applyLakeWater(glb);
@@ -450,6 +451,84 @@ function buildKiosk(p: MapProp): THREE.Group {
 }
 
 /** Chồng thùng gỗ phủ kín hộp va chạm. */
+/**
+ * Đống bao gạo xếp trên pallet gỗ (MapProp look 'sacks'): chỉ dựng lớp bao nhìn thấy (bốn mặt và nóc), so le từng hàng, bên trong
+ * là khối lót sẫm. Bao phình tối đa đúng mặt hộp va chạm.
+ */
+function buildSacks(p: MapProp): THREE.Mesh {
+  const [x0, y0, z0] = p.min, [x1, y1, z1] = p.max, W = x1 - x0, H = y1 - y0, D = z1 - z0, pallet = 0.14;
+  const geos: THREE.BufferGeometry[] = [];
+  const rnd = (n: number) => { const v = Math.sin(n * 91.7 + x0 * 13.1) * 43758.5453; return v - Math.floor(v); };
+  const push = (src: THREE.BufferGeometry, x: number, y: number, z: number, c: THREE.Color) => {
+    src.computeVertexNormals();
+    const g = src.toNonIndexed(), a = new Float32Array(g.attributes.position.count * 3);
+    g.translate(x, y, z);
+    for (let k = 0; k < a.length; k += 3) { a[k] = c.r; a[k + 1] = c.g; a[k + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    geos.push(g);
+  };
+  const block = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number) => push(new THREE.BoxGeometry(w, h, d), x, y, z, new THREE.Color(hex));
+  // Pallet: ván mặt và các đà gỗ
+  block(W, 0.05, D, 0, pallet - 0.025, 0, 0x8a6a42);
+  for (let i = 0, n = Math.max(2, Math.round(W / 0.9)); i <= n; i++) block(0.1, pallet - 0.05, D, -W / 2 + 0.05 + (i * (W - 0.1)) / n, (pallet - 0.05) / 2, 0, 0x6b5030);
+  block(W - 0.24, H - pallet - 0.12, D - 0.24, 0, pallet + (H - pallet - 0.12) / 2, 0, 0x5d4d36);
+  const rows = Math.round((H - pallet) / 0.31), h = (H - pallet) / rows, COLS = [0xc9b184, 0xbfa676, 0xd2bd94, 0xc4ab7e, 0xe2ddcd];
+  let n = 0;
+  for (let r = 0; r < rows; r++) {
+    // Hàng chẵn bao nằm dọc, hàng lẻ quay ngang: mạch so le như xếp thật
+    const nx = Math.max(1, Math.round(W / (r % 2 ? 0.58 : 0.86))), nz = Math.max(1, Math.round(D / (r % 2 ? 0.86 : 0.58))), sx = W / nx, sz = D / nz;
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+      if (r < rows - 1 && i > 0 && i < nx - 1 && k > 0 && k < nz - 1) continue;
+      n++;
+      const g = new THREE.BoxGeometry(sx, h * 1.06, sz, 4, 2, 4), v = g.attributes.position;
+      for (let q = 0; q < v.count; q++) {
+        // Bo tròn cạnh: càng gần góc càng thụt vào
+        const a = Math.abs(v.getX(q)) / (sx / 2), b = Math.abs(v.getY(q)) / (h * 0.53), c = Math.abs(v.getZ(q)) / (sz / 2);
+        v.setXYZ(q, v.getX(q) * (1 - 0.06 * b * b - 0.05 * c ** 4), v.getY(q) * (1 - 0.2 * a ** 4 - 0.2 * c ** 4), v.getZ(q) * (1 - 0.06 * b * b - 0.05 * a ** 4));
+      }
+      const col = new THREE.Color(COLS[Math.floor(rnd(n) * COLS.length)]).multiplyScalar(0.9 + rnd(n + 500) * 0.14);
+      push(g, -W / 2 + (i + 0.5) * sx, pallet + (r + 0.5) * h - (r === rows - 1 ? h * 0.03 : 0), -D / 2 + (k + 0.5) * sz, col);
+    }
+  }
+  const g = mergeGeometries(geos)!;
+  g.translate((x0 + x1) / 2, y0, (z0 + z1) / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.castShadow = m.receiveShadow = true;
+  m.name = 'map-prop';
+  return m;
+}
+
+/** Sạp hoa (MapProp look 'flowers'): thùng gỗ kín đúng hộp va chạm, nan đứng, trên mặt là các xô hoa (chỉ là hình, đạn xuyên qua). */
+function buildFlowers(p: MapProp): THREE.Group {
+  const [x0, y0, z0] = p.min, [x1, y1, z1] = p.max, alongX = x1 - x0 >= z1 - z0, L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0, H = y1 - y0;
+  const geos: THREE.BufferGeometry[] = [];
+  const add = (src: THREE.BufferGeometry, x: number, y: number, z: number, hex: number, flower = false) => {
+    const g = src.index ? src.toNonIndexed() : src, c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3);
+    g.translate(x, y, z);
+    for (let k = 0; k < a.length; k += 3) { a[k] = c.r; a[k + 1] = c.g; a[k + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    geos.push(flower ? soft(g) : g);
+  };
+  const block = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number) => add(new THREE.BoxGeometry(w, h, d), x, y, z, hex);
+  block(L - 0.06, H - 0.06, W - 0.06, 0, (H - 0.06) / 2, 0, 0x5a3a20);
+  block(L, 0.06, W, 0, H - 0.03, 0, 0x8a5c32);
+  for (let i = 0, n = Math.round(L / 0.2); i < n; i++) for (const s of [-1, 1]) block(0.15, H - 0.12, 0.03, -L / 2 + (i + 0.5) * L / n, (H - 0.12) / 2 + 0.03, s * (W / 2 - 0.015), i % 2 ? 0x7a4e2a : 0x865731);
+  const PETAL = [0xe8557f, 0xf2c230, 0xf4efe4, 0xd8342e, 0xe88fb0, 0xf08a2c];
+  const nx = Math.round(L / 0.42), nz = Math.max(1, Math.round(W / 0.45));
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const x = -L / 2 + (i + 0.5) * L / nx, z = -W / 2 + (k + 0.5) * W / nz, col = PETAL[(i * 2 + k * 3) % PETAL.length];
+    add(new THREE.CylinderGeometry(0.15, 0.12, 0.22, 10), x, H + 0.11, z, (i + k) % 2 ? 0x6d7f86 : 0x3d6b8a, true);
+    add(new THREE.SphereGeometry(0.19, 7, 5), x, H + 0.29, z, 0x3f6b34, true);
+    for (let q = 0; q < 8; q++) { const a = q * 2.4 + i, d = 0.05 + 0.13 * Math.sqrt(q / 8); add(new THREE.IcosahedronGeometry(0.06, 0), x + Math.cos(a) * d, H + 0.47 - d * 0.5, z + Math.sin(a) * d, col, true); }
+  }
+  for (const g of geos) {
+    if (!alongX) g.rotateY(Math.PI / 2);
+    g.translate((x0 + x1) / 2, y0, (z0 + z1) / 2);
+  }
+  // Xô hoa ở lưới riêng cùng tên vật liệu với tán cây: máy soát va chạm biết đạn xuyên qua là đúng
+  return hardSoftMeshes(geos, 'map-prop', 'hue-leaf');
+}
+
 function buildCrateStack(p: MapProp, mat: THREE.Material): THREE.Mesh {
   const [x0, y0, z0] = p.min, [x1, y1, z1] = p.max;
   const m = new THREE.Mesh(boxGeoWorldUV(x1 - x0, y1 - y0, z1 - z0, 1.1, 1.1), mat);
