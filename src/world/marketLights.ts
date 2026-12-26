@@ -36,6 +36,11 @@ export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots
     roofY: 7, lampY: 7, spots: [], color: 0xffc890,
     fill: { min: [-39, -1, -32], max: [39, 6.6, 32], color: 0xffd2a4, strength: 0.95, soft: 2, ceil: 0.5 },
   },
+  // Khe Vọng (Vực Đá): đèn mỏ hắt xuống cả tuyến sân, quái và vạch báo đòn đọc rõ dưới vách tối
+  khe_vong: {
+    roofY: 7, lampY: 7, spots: [], color: 0xffd9ae,
+    fill: { min: [-33, -7, -157], max: [33, 7, 157], color: 0xf2e2cc, strength: 0.7, soft: 2, ceil: 0.5 },
+  },
 };
 
 /** Vùng bù sáng của bản đồ (null nếu không có). */

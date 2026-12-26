@@ -18,7 +18,7 @@ import { WEAPONS, type GrenadeId, type GunId, type WeaponDef, type WeaponId } fr
 import { InfectionBots } from './bots';
 import { launch, stepOrb, type Orb, type OrbKind } from './orbs';
 import {
-  CHASE, CLAW, clawOf, HERO_LIST, HERO_LOOK, HERO_REACH_Y, HEROES, HUMAN_SPEED, IMPULSE, INFECTION, infectionVersion, KNOCKBACK, PARASITE, pickGrenade, REGEN, SCORE, setInfectionVersion, SKILL, SUPPLY, ZOMBIES, ZOMBIE_SPAWN,
+  balanceFlags, CHASE, CLAW, clawOf, flag, HERO_LIST, HERO_LOOK, HERO_REACH_Y, HEROES, heroSpeed, setBalance, V42, HUMAN_SPEED, IMPULSE, INFECTION, infectionVersion, KNOCKBACK, PARASITE, pickGrenade, REGEN, SCORE, setInfectionVersion, SKILL, SUPPLY, ZOMBIES, ZOMBIE_SPAWN,
   type HeroHit, type HeroId, type InfVersion, type ZombieId,
 } from './config';
 import { InfectionRules, type DownCause, type InfEvent, type InfSlot, type Role, type RoundWinner } from './rules';
@@ -386,7 +386,7 @@ export class InfectionMode {
       if (!s) continue;
       c.jumpMul = c.jumpForward = 1;
       if (s.role === 'zombie') {
-        const z = ZOMBIES[s.cls], own = z.speed * INFECTION.zombieSpeed * r.mods(c.id).speed, floor = r.support ? V * (this.chasing(c) ? r.tier!.floor : CHASE.floor) : 0;
+        const z = ZOMBIES[s.cls], own = z.speed * INFECTION.zombieSpeed * r.mods(c.id).speed, floor = r.support ? V * (this.chasing(c) ? r.tier!.floor : CHASE.floor) : r.heroOpened && flag('M2') ? V * V42.M2.floor : 0;
         c.speedMul = this.turning(c) ? 0 : Math.min(CHASE.cap * V, Math.max(own, floor)) / BASE_SPEED;
         if (z.kind === 'veil') c.jumpMul = Math.sqrt(SKILL.shadeJump);
         else if (z.kind === 'jump' && r.skillActive(c.id)) {
@@ -396,7 +396,7 @@ export class InfectionMode {
           if (s.hops > 0) { c.jumpMul = Math.sqrt(SKILL.jumpHeight); c.jumpForward = SKILL.jumpForward; }
         }
         this.jumps.set(c.id, c.jumpCount);
-      } else if (s.role === 'hero') c.speedMul = HEROES[s.hero!].speedMul;
+      } else if (s.role === 'hero') c.speedMul = heroSpeed(s.hero!, r.hasted(c.id));
       else c.speedMul = this.removing.has(c.id) ? PARASITE.selfSpeed : 1;
     }
   }
@@ -443,7 +443,7 @@ export class InfectionMode {
       if (!c.alive || d.left < 0.02 || g.time > d.until || edge || stuck) {
         this.dash.delete(id);
         c.glide = false;
-        const v = edge ? 0 : BASE_SPEED * h.speedMul;
+        const v = edge ? 0 : BASE_SPEED * heroSpeed(h.id, this.rules.hasted(id));
         c.vel.x = d.x * v; c.vel.z = d.z * v;
         continue;
       }
@@ -696,7 +696,7 @@ export class InfectionMode {
     v.lastHurtFrom.copy(c.pos);
     if (r === 'hero') {
       const h = HEROES[this.slot(v).hero!], guard = this.rules.skillActive(v.id, 'Q') ? h.q.takenMul : 1;
-      const dmg = Math.round(a.dmg * guard);
+      const dmg = Math.round(this.rules.heroDamage(v.id, c.id, a.dmg) * guard);
       v.health -= dmg;
       c.damageDealt += dmg;
       this.g.ui(c, 'hit', false, v.health <= 0, false, Math.min(60, dmg / 20));
@@ -899,7 +899,7 @@ export class InfectionMode {
     vic.lastHurtFrom.copy(att.pos);
     att.damageDealt += dealt;
     vic.damageThisRound.set(att.id, (vic.damageThisRound.get(att.id) ?? 0) + dealt);
-    if (cause !== 'hero') this.rules.dealt(att.id, dealt);
+    if (cause !== 'hero') this.rules.dealt(att.id, dealt); else if (dealt > 0) this.rules.bladeHit(att.id);
     if (!raw && def.kind !== 'grenade') this.knock(att, vic, base, cause, bullet ? Math.min(mods.push, tier?.push ?? 1) : KNOCKBACK.resistAll ? mods.push : 1);
     const dead = vic.health <= 0;
     this.g.ui(att, 'hit', head, dead, false, Math.min(60, dmg / (cause === 'hero' ? 20 : 1)));
@@ -922,7 +922,7 @@ export class InfectionMode {
       const t = this.g.time;
       let w = this.knocks.get(vic.id);
       if (!w || t - w.from >= KNOCKBACK.window) this.knocks.set(vic.id, (w = { from: t, used: 0, nx, nz, until: 0 }));
-      add = Math.max(0, Math.min(add, KNOCKBACK.windowCap * HUMAN_SPEED - w.used));
+      add = Math.max(0, Math.min(add, KNOCKBACK.windowCap * HUMAN_SPEED * (flag('M1') ? resist : 1) - w.used));
       w.used += add; w.nx = nx; w.nz = nz; w.until = t + KNOCKBACK.window;
     }
     vic.vel.x += nx * add;
@@ -938,15 +938,17 @@ export class InfectionMode {
       for (const c of this.g.chars) {
         if (!c.alive || !this.isHuman(c) || Math.abs(c.pos.y - b.y) > SUPPLY.height) continue;
         const d = Math.hypot(c.pos.x - b.x, c.pos.z - b.z);
-        if (d < bd && this.needsAmmo(c)) { bd = d; best = c; }
+        if (d < bd && this.needsAmmo(c) && this.rules.canTake(c.id, b.id)) { bd = d; best = c; }
       }
       if (best && this.rules.takeSupply(best.id, b.id, true)) {
-        for (const w of [best.slots.primary, best.slots.secondary]) if (w) w.reserve = fullReserve(w.def);
+        for (const w of [best.slots.primary, best.slots.secondary]) if (w) w.reserve = flag('M13') ? Math.min(fullReserve(w.def), w.reserve + Math.ceil(fullReserve(w.def) * V42.M13.refill)) : fullReserve(w.def);
         this.g.ui(best, 'buySound', 'gear');
-        this.g.ui(best, 'msg', '<small>Đã đầy đạn dự trữ</small>', 1.4);
+        this.g.ui(best, 'msg', this.needsAmmo(best) ? '<small>Đã nhận thêm đạn dự trữ</small>' : '<small>Đã đầy đạn dự trữ</small>', 1.4);
       }
     }
   }
+  /** Hòm đạn người này còn nhặt được, để vẽ lên bản đồ nhỏ. Chỉ người thường còn sống: quái vật và Hero không dùng súng. */
+  cratesFor(c: Character) { return c.alive && this.isHuman(c) && this.rules.combat ? this.rules.supplies.filter((x) => this.rules.canTake(c.id, x.id)) : []; }
   needsAmmo(c: Character) { return [c.slots.primary, c.slots.secondary].some((w) => !!w && isGun(w.def) && w.reserve < fullReserve(w.def)); }
 
   // ───────── Mạng (mục 8: máy chủ quyết định, máy khách nhận ảnh chụp) ─────────
@@ -954,12 +956,12 @@ export class InfectionMode {
   /** Phần đầu gửi mọi lần; danh sách 16 chỗ và hộp đạn chỉ gửi khi đổi. */
   net(force = false): InfNet {
     const r = this.rules;
-    const h = [r.phase, r.round, r2(r.timeLeft), r2(r.time), r.infectedCount, r2(r.offerUntil), r.winner ?? 0, r.roundWins.human, r.roundWins.zombie, r.roundWins.draw, r.mvp ?? 0, r.heroOpened ? 1 : 0, r.wave, infectionVersion()];
+    const h = [r.phase, r.round, r2(r.timeLeft), r2(r.time), r.infectedCount, r2(r.offerUntil), r.winner ?? 0, r.roundWins.human, r.roundWins.zombie, r.roundWins.draw, r.mvp ?? 0, r.heroOpened ? 1 : 0, r.wave, infectionVersion(), balanceFlags().join(','), r2(r.cutSeconds), r.stalled ? 1 : 0];
     const out: InfNet = { h }, rows: unknown[][] = [];
     for (const x of r.all()) {
       const row = [x.id, ROLES.indexOf(x.role), x.boss ? 1 : 0, x.cls, x.nextCls, x.hero ?? 0, x.level, x.infections, x.serum ? 1 : 0, x.offer ? 1 : 0, r2(x.respawnAt), r2(x.readyE), r2(x.readyQ), r2(x.activeE), r2(x.activeQ), x.score, x.roundScore,
         x.stats.infected, x.stats.zombieKills, x.stats.permanent, x.stats.survived, x.stats.heroTimes, x.stats.ammo, r2(x.turnUntil),
-        r2(x.brokenUntil), r2(x.revealUntil), x.hops, r2(x.regenAt), r2(x.markUntil), x.markBy, x.markHits, r2(x.selfHeld), r2(x.immuneUntil), Math.round(x.damageLeft)];
+        r2(x.brokenUntil), r2(x.revealUntil), x.hops, r2(x.regenAt), r2(x.markUntil), x.markBy, x.markHits, r2(x.selfHeld), r2(x.immuneUntil), Math.round(x.damageLeft), r2(x.hasteUntil), x.solo ? 1 : 0, x.tookWave];
       const key = JSON.stringify(row);
       if (key !== this.netCache.get(x.id) || force) { this.netCache.set(x.id, key); rows.push(row); }
     }
@@ -982,6 +984,8 @@ export class InfectionMode {
     r.heroOpened = !!h[11];
     r.wave = h[12] ?? 0;
     if (h[13]) setInfectionVersion(h[13] as InfVersion);   // chơi theo bản luật của chủ phòng
+    setBalance(String(h[14] ?? '').split(','));
+    r.cutSeconds = h[15] ?? 0; r.stalled = !!h[16];
     if (n.o) this.orbs = n.o.map(([id, kind, by, x, y, z, boom, vx, vy, vz]) => ({ id, kind: kind ? 'impulse' : 'parasite', by, x, y, z, boom, vx, vy, vz, went: 0, on: null, ox: 0, oy: 0, oz: 0 }));
     if (n.m) {
       const had = new Set(this.mists.map((x) => x.id));
@@ -1000,6 +1004,7 @@ export class InfectionMode {
       [s.stats.infected, s.stats.zombieKills, s.stats.permanent, s.stats.survived, s.stats.heroTimes, s.stats.ammo] = a.slice(17, 23);
       s.turnUntil = a[23] ?? 0;
       [s.brokenUntil, s.revealUntil, s.hops, s.regenAt, s.markUntil, s.markBy, s.markHits, s.selfHeld, s.immuneUntil, s.damageLeft] = a.slice(24, 34);
+      s.hasteUntil = a[34] ?? 0; s.solo = !!a[35]; s.tookWave = a[36] ?? 0;
       const c = this.char(s.id);
       if (c) {
         c.team = r.isZombieSide(s) ? 'orange' : 'blue';

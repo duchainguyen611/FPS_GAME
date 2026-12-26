@@ -322,7 +322,7 @@ function details(k: Kit) {
     for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n; k.log('iron', P(t, g.minY), P(t, g.maxY), 0.017, 6, IR, IR); }
     for (const y of [g.minY + 0.08, (g.minY + g.maxY) / 2, g.maxY - 0.06]) if (X) bar(k, 'iron', a, y - 0.03, m - 0.028, b, y + 0.03, m + 0.028, 0x5c5e60); else bar(k, 'iron', m - 0.028, y - 0.03, a, m + 0.028, y + 0.03, b, 0x5c5e60);
   }
-  bar(k, 'iron', C.x0 - 0.02, C.doorH, C.door[0], C.x0 + C.bar + 0.02, C.doorH + 0.12, C.door[1], 0x6a6c70);   // đà sắt ngang cửa: phải ngồi mới chui qua
+  for (const x of [C.x0, C.x1 - C.bar]) bar(k, 'iron', x - 0.02, C.doorH, C.door[0], x + C.bar + 0.02, C.doorH + 0.12, C.door[1], 0x6a6c70);   // đà sắt ngang cửa: phải ngồi mới chui qua
   sign(k, 'CŨI SẮT', 'w', C.x0 - 0.03, (C.door[0] + C.door[1]) / 2, 2.34, 1.5); paper(k, (C.x0 + C.x1) / 2, C.h, (C.z0 + C.z1) / 2, 0xffa050);
   k.quad('granite', [C.x0, 0.012, C.z1], [C.x1, 0.012, C.z1], [C.x1, 0.012, C.z0], [C.x0, 0.012, C.z0], [[C.x0, C.z1], [C.x1, C.z1], [C.x1, C.z0], [C.x0, C.z0]], 0xffffff);
   // Miếu Sơn Linh, nhà bia: biển trên cửa, khung cửa, bậu ô bắn, đèn

@@ -17,6 +17,7 @@ export const MAP_BLURB: Record<MapId, string> = {
   da_nang: 'Tháp Chăm, Chợ Hàn, vòng quay',
   sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
   co_lang: 'Khu di tích bỏ hoang, chiều tối, sương nhẹ',
+  khe_vong: 'Mỏ than bỏ hoang bên vịnh, năm sân nối nhau xuống đáy',
 };
 
 /** Tên và mô tả độ khó bot (mục 3.1). */
@@ -58,17 +59,22 @@ export const FUN_MODES: FunMode[] = [
   },
   {
     id: 'infection', name: 'Đại Dịch', tagline: 'Sống sót hoặc lây nhiễm', accent: '#8fd14a', weapon: 'xm1014',
-    rules: '16 người, 9 vòng, mỗi vòng 3 phút (khoảng 30 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 người) thì bấm E chọn một trong ba Hero. Bản đồ Di Tích Cổ.',
+    rules: '16 người, 12 vòng, mỗi vòng tối đa 3 phút (tối đa khoảng 40 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 người) thì bấm E chọn một trong ba Hero. Bản đồ Di Tích Cổ.',
+  },
+  {
+    id: 'vucda', name: 'Vực Đá Thức Giấc', tagline: '5 người xuống mỏ, hạ 3 boss', accent: '#ffb224', weapon: 'ak47',
+    rules: 'Bạn và 4 đồng đội chống quái qua 5 ải ở mỏ Khe Vọng, khoảng 13 đến 17 phút. Ba boss: Thiết Giác, Liêm Triều, Hắc Long Địa Tâm. Giữ F để kéo tời, ngắt điện, cứu người gục. Cả đội gục thì mất một vé và trở lại mốc lưu.',
   },
 ];
 
 /** Luật một câu dưới ô chọn chế độ ở phòng chờ online. */
-export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf', string> = {
+export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf' | 'vd', string> = {
   bomb: '5 đấu 5, đặt hoặc gỡ bom.',
   dm: 'Ai cũng là địch, hạ nhiều nhất thì thắng.',
   gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
   tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
-  inf: '3 người đầu tiên thành quái vật, lây dần cả phòng. 9 vòng, tính điểm cá nhân.',
+  inf: '3 người đầu tiên thành quái vật, lây dần cả phòng. 12 vòng, tính điểm cá nhân.',
+  vd: '5 người cùng phe chống quái và 3 boss qua 5 ải. Thiếu người thì bot vào thay.',
 };
 
 /** Súng 5 nhân vật sảnh cầm theo phe (chỉ để nhìn). */

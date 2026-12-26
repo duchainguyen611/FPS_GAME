@@ -20,7 +20,7 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
     setPits([]);   // bản đồ không có hồ lội được (Huế) không tự đặt → khỏi dính hồ của bản đồ trước
     const map = buildMapData(id);
     const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
-    const nav = new NavGrid(map.boxes);
+    const nav = new NavGrid(navBoxes(map));
     if (map.auto) deriveTactics(map, nav);
     if (map.radarFromNav && !map.radar) map.radar = buildNavRadar(map, nav);
     prepared.set(id, p = { map, nav, bounds, pits });
@@ -33,6 +33,9 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
   return { map: p.map, nav: p.nav };
 }
 const prepared = new Map<MapId, { map: MapData; nav: NavGrid; bounds: { cell: number; grid: number; origin: number }; pits: Pit[] }>();
+
+/** Hộp để dựng lưới đi lại: thêm vùng cấm bước (khe sâu của Khe Vọng). Bản đồ không khai báo thì y như cũ. */
+const navBoxes = (map: MapData): AABB[] => (map.navBlocks?.length ? [...map.boxes, ...map.navBlocks] : map.boxes);
 
 /** Bản đồ đang dựng từng phần: `finish` dựng nốt ngay (đồng bộ), `done` xong khi dựng xong. */
 const building = new Map<MapId, { finish: () => void; done: Promise<void> }>();
@@ -58,7 +61,7 @@ export function prepareMapAsync(id: MapId, pause: () => Promise<void>, budgetMs 
   const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
   const nav = new NavGrid(map.boxes, undefined, true);   // chụp ORIGIN của bản đồ này
   restore(outer);
-  const navSteps = nav.steps(map.boxes);
+  const navSteps = nav.steps(navBoxes(map));
   const steps = (function* () {
     yield* navSteps;
     if (map.auto) yield* deriveTacticsSteps(map, nav);

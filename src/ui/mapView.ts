@@ -117,6 +117,17 @@ export const showBombCarrier = (c: Character, me: Character) => c.alive && c.has
  * Biểu tượng bom C4 (khối thuốc nổ màu đất sét, màn hình xanh, đèn đỏ) tâm tại (x, y); `r` là nửa chiều cao.
  * `led`: màu đèn (bom đã đặt thì nháy đỏ / tối). `angle`: góc xoay của bản đồ, để khối bom xoay cùng bản đồ.
  */
+/** Hòm đạn trên radar / bản đồ lớn (Đại Dịch): ô vàng viền tối có ba viên đạn, luôn đứng thẳng. `far`: ở ngoài khung, vẽ mờ ở mép. */
+export function drawCrateIcon(g: CanvasRenderingContext2D, x: number, y: number, r: number, far = false) {
+  g.save();
+  g.translate(x, y);
+  g.globalAlpha = far ? 0.55 : 1;
+  g.fillStyle = '#ffc93c'; g.strokeStyle = '#1b1405'; g.lineWidth = Math.max(1.2, r * 0.28);
+  g.beginPath(); g.rect(-r, -r * 0.8, r * 2, r * 1.6); g.fill(); g.stroke();
+  g.fillStyle = '#1b1405';
+  for (const i of [-1, 0, 1]) g.fillRect(i * r * 0.55 - r * 0.14, -r * 0.45, r * 0.28, r * 0.9);
+  g.restore();
+}
 export function drawBombIcon(g: CanvasRenderingContext2D, x: number, y: number, r: number, led = '#ff3b1f', angle = 0) {
   g.save();
   g.translate(x, y); g.rotate(angle);

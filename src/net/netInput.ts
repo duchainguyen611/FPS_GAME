@@ -17,7 +17,7 @@ export interface InputSource {
 /** Các phím điều khiển nhân vật gửi qua mạng (phím giao diện như B, M, Tab xử lý ngay trên máy người chơi). */
 export const NET_KEYS = [
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyC',
-  'KeyE', 'KeyR', 'KeyG', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5',
+  'KeyE', 'KeyR', 'KeyG', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyF',
 ] as const;
 
 /** Một gói phím của người chơi online cho một nhịp mô phỏng (1/60 giây). */

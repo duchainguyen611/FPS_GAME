@@ -26,6 +26,7 @@ export const LOBBY_VIEWS: Record<MapId, LobbyView> = {
   da_nang: { x: 0, z: 64, yaw: 0, y: 4 },         // sau khu xuất phát phe tấn công: biển phía sau lưng (mặt đường cao 4 m)
   sa_pa: { x: 0.2, z: 13.2, yaw: Math.PI },
   co_lang: { x: 0, z: -16.6, yaw: 0 },
+  khe_vong: { x: 0, z: 146, yaw: Math.PI },
 };
 
 /** Đấu giải trí: chế độ → bản đồ nền + chỗ đứng (giống ảnh mẫu: Tử chiến ở Đà Nẵng, Vua súng ở Sài Gòn). */
@@ -33,6 +34,7 @@ export const LOBBY_FUN_VIEWS: Record<string, { map: MapId; view: LobbyView }> = 
   deathmatch: { map: 'da_nang', view: { x: 6.7, z: 56.2, yaw: -1.225, y: 4 } },   // phố ven biển (mặt đường 4 m), vòng quay (x −87, z 90) phía sau
   teamdeathmatch: { map: 'sa_pa', view: { x: 0.2, z: 13.2, yaw: Math.PI } },   // sân chợ phiên, sau lưng là quán gỗ và núi tuyết
   infection: { map: 'co_lang', view: { x: 0, z: -16.6, yaw: 0 } },   // sân chầu, sau lưng là bình phong và điện
+  vucda: { map: 'khe_vong', view: LOBBY_VIEWS.khe_vong },   // sân nhà cân, sau lưng là vách mỏ
   gungame: { map: 'sai_gon', view: { x: 4.5, z: -36, yaw: Math.PI } },   // dãy chung cư; cột bê tông lệch trái, không chen giữa hai người
 };
 

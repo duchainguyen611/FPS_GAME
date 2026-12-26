@@ -1,9 +1,11 @@
 import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { mountKeybindsPanel } from './ui/keybindsPanel';
-import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, type MapId } from './world/mapData';
+import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, VUC_DA_MAPS, type MapId } from './world/mapData';
+import { TIERS, tierOf } from './game/vucDa/config';
+import { nextFrame, whenHidden } from './core/nextFrame';
 import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
 import type { Difficulty } from './ai/types';
-import { warmWeaponIcons } from './game/weaponIcons';
+import { closeShots, openShots, warmWeaponIcons } from './game/weaponIcons';
 import { warmPortraits } from './game/portraits';
 import { WEAPONS, type WeaponId } from './game/weapons';
 import type { Side, Team } from './game/character';
@@ -35,11 +37,13 @@ if (!gl2) {
 // Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
 await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; }, settings.map);
 $('loading-text').textContent = 'Đang chuẩn bị chân dung…';
+await openShots();   // bản đã cài: ảnh chụp từ lần mở trước, khỏi chụp lại
 await warmPortraits();
 $('loading-text').textContent = 'Đang dựng khu phố…';
 // Vẽ sẵn hình súng (bảng hạ gục, menu mua) để không giật khung hình ở lần hạ gục đầu tiên
 const ALL_IDS = Object.keys(WEAPONS) as WeaponId[];
 warmWeaponIcons(ALL_IDS, ALL_IDS);   // bản có màu dùng cho menu mua, thông báo hạ, bảng điểm Tab
+void closeShots();
 const game = new Game($('game'), settings);
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
@@ -51,21 +55,17 @@ const inApp = location.pathname.includes('/app/g/');
 
 /**
  * Chuẩn bị sẵn các bản đồ còn lại (tải hình, dựng, biên dịch shader) để đổi bản đồ ở menu là đổi ngay.
- * Launcher / ứng dụng: file có sẵn trên máy → làm luôn lúc màn hình chờ. Trang web: làm ngầm sau khi menu hiện
- * (khỏi bắt người chơi chờ tải thêm ~25 MB lúc mở game).
+ * Làm ngầm sau khi menu hiện, ở cả trang web lẫn launcher / ứng dụng: người chơi vào sảnh ngay khi bản đồ đang chọn xong.
  */
 const otherMaps = ALL_MAPS.map((m) => m.id).filter((id) => id !== settings.map);
-async function prebuildOtherMaps(show?: (done: number, total: number) => void) {
+async function prebuildOtherMaps() {
   await Promise.all(otherMaps.map((id) => loadMapModel(id)));
-  await game.prebuildMaps(otherMaps, show);
-}
-if (inLauncher || inApp) {
-  $('loading-text').textContent = 'Đang chuẩn bị các bản đồ…';
-  await prebuildOtherMaps((d, t) => { $('loading-text').textContent = `Đang chuẩn bị các bản đồ… ${d}/${t}`; });
+  await game.prebuildMaps(otherMaps);
 }
 // Đã dựng xong cảnh và biên dịch shader → bỏ màn hình chờ
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('hidden')));
-if (!inLauncher && !inApp) setTimeout(() => void prebuildOtherMaps(), 2000);
+// Chờ 2 giây cho sảnh hiện mượt đã; người chơi chuyển sang trang khác thì làm luôn (hẹn giờ ở thẻ ẩn có thể trễ cả phút)
+void Promise.race([new Promise((r) => setTimeout(r, 2000)), whenHidden()]).then(() => prebuildOtherMaps());
 // ───────────── Sảnh game (SANH_GAME.md) ─────────────
 const menu = $('menu'), pause = $('pause'), end = $('end');
 const settingsEl = $('settings');
@@ -131,7 +131,7 @@ function mixed(n: number): Side[] { return Array.from({ length: n }, (_, i) => (
 const FUN_RANDOM_KEY = 'diem-nong-fun-random';
 const funSide = { random: localStorage.getItem(FUN_RANDOM_KEY) === '1', roll: { side: 'defend' as Side, variant: 0 } };
 /** Chế độ bốc cả 16 mẫu, không cho chọn phe. */
-const rollsAll = () => !!funSel.mode.tiers || funSel.mode.id === 'teamdeathmatch' || funSel.mode.id === 'infection';
+const rollsAll = () => !!funSel.mode.tiers || funSel.mode.id === 'teamdeathmatch' || funSel.mode.id === 'infection' || funSel.mode.id === 'vucda';
 function rollFunSide() { funSide.roll = { side: Math.random() < 0.5 ? 'attack' : 'defend', variant: Math.floor(Math.random() * ROSTER_PER_OUTFIT) }; }
 rollFunSide();
 /** Đấu thường: hạt giống đội hình 5 người (cả người chơi lẫn đồng đội), bốc lại mỗi lần mở màn; vào trận đúng 5 mẫu đang đứng ở sảnh. */
@@ -148,7 +148,7 @@ function sceneMap(): MapId {
 /** Trong phòng chờ online: nền theo chế độ đang chọn (Đặt bom: bản đồ đang chọn). null = chưa vào phòng. */
 function roomScene(): { map: MapId; view: LobbyView } | null {
   if (!(host || client)) return null;
-  const mode = host ? host.mode : clientMode, fun = { bomb: '', dm: 'deathmatch', gg: 'gungame', tdm: 'teamdeathmatch', inf: 'infection' }[mode];
+  const mode = host ? host.mode : clientMode, fun = { bomb: '', dm: 'deathmatch', gg: 'gungame', tdm: 'teamdeathmatch', inf: 'infection', vd: 'vucda' }[mode];
   const map = host ? settings.map : clientMap;
   return LOBBY_FUN_VIEWS[fun] ?? { map, view: LOBBY_VIEWS[map] };
 }
@@ -169,13 +169,14 @@ function updateCrew() {
     // Vua súng: thêm một khủng bố; hai người chĩa súng ra hai phía khác nhau (tạo dáng, không chĩa vào nhau), cùng cầm vũ khí của cấp đang xem
     if (funSel.mode.tiers) { spec[0].turn = 0.6; spec.push(side === 'attack' ? { side: 'defend', weapon, variant: 1, turn: -0.6 } : { side: 'attack', weapon, variant: (spec[0].variant! + 2) % 5, turn: -0.6 }); }   // người còn lại luôn khác phe; đặc nhiệm đi kèm luôn mẫu rằn ri xanh (mẫu 1)
     // Tử chiến: đám đông hai phe đứng sau (ai cũng là địch); Vua súng: một người cầm vũ khí của cấp đang xem
-    const horde = funSel.mode.id === 'infection';
+    const horde = funSel.mode.id === 'infection', squad = funSel.mode.id === 'vucda';
+    if (squad) for (let i = 0; i < 4; i++) spec.push({ side: i % 2 ? 'attack' : 'defend', weapon: CREW_WEAPONS[i % 2 ? 'attack' : 'defend'][i], variant: (funSide.roll.variant + 1 + i) % ROSTER_PER_OUTFIT });   // Vực Đá: cả đội năm người
     if (horde) spec.push(...LOBBY_HORDE.map((creature) => ({ side: 'attack' as Side, variant: 0, creature })));   // Đại Dịch: một người đứng trước bầy quái vật
-    else if (!funSel.mode.tiers) for (let i = 0; i < 6; i++) { const sd: Side = i === 1 || i === 4 ? 'defend' : 'attack';   // ảnh mẫu: phần đông khủng bố, xen 2 đặc nhiệm
+    else if (!funSel.mode.tiers && !squad) for (let i = 0; i < 6; i++) { const sd: Side = i === 1 || i === 4 ? 'defend' : 'attack';   // ảnh mẫu: phần đông khủng bố, xen 2 đặc nhiệm
       // Đấu đội: đứng sau là đồng đội, cùng phe và khác mẫu với người chơi
       const mate = funSel.mode.id === 'teamdeathmatch', who = mate ? side : sd;
       spec.push({ side: who, weapon: CREW_WEAPONS[who][i % 5], variant: mate ? (funSide.roll.variant + 1 + i) % ROSTER_PER_OUTFIT : i + 2 }); }
-    layout = funSel.mode.tiers ? 'duel' : horde ? 'horde' : 'hero';
+    layout = funSel.mode.tiers ? 'duel' : horde ? 'horde' : squad ? 'line' : 'hero';
     view = LOBBY_FUN_VIEWS[funSel.mode.id]?.view ?? null;
   } else if (screen === 'online' && !(host || client)) {
     spec = (['attack', 'attack', 'defend', 'defend'] as Side[])   // ô đầu đứng bên phải màn hình → mẫu: đặc nhiệm trái, khủng bố phải
@@ -394,10 +395,10 @@ pseg($('practice-respawn-seg'), 'on', (v) => { practicePick.respawn = v === 'on'
 
 let starting = false;
 async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, fun: string = 'deathmatch') {
-  const gunGame = fun === 'gungame', teams = fun === 'teamdeathmatch', infection = fun === 'infection';
+  const gunGame = fun === 'gungame', teams = fun === 'teamdeathmatch', infection = fun === 'infection', vucda = fun === 'vucda';
   if (starting) return;
   starting = true;
-  const map = infection ? INFECTION_MAPS[0].id : teams ? TDM_MAPS[0].id : deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
+  const map = vucda ? VUC_DA_MAPS[0].id : infection ? INFECTION_MAPS[0].id : teams ? TDM_MAPS[0].id : deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
   const loading = $(practice ? 'practice-load' : deathmatch ? 'dm-load' : 'menu-load');
   const goBtns = ['play', 'dm-start', 'practice-start'].map((id) => $(id) as HTMLButtonElement);
   goBtns.forEach((b) => { b.disabled = true; });
@@ -407,7 +408,7 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
     if (!mapReady(map)) await ensureMap(map, (text) => { loading.textContent = text; });
     if (practice) {
       loading.textContent = 'Đang chuẩn bị bia tập…';
-      await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      await nextFrame();
       game.startPractice(map, 0, practice.side);
       // startPractice đặt lại băng đạn / bia tự hồi sinh → áp lựa chọn ở sảnh SAU khi trận bắt đầu (SANH_GAME.md 3.4)
       game.practiceInfiniteMagazine = practicePick.ammo;
@@ -418,14 +419,14 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
       practiceRespawn.checked = game.practiceAutoRespawn;
     } else if (deathmatch) {
       loading.textContent = 'Đang chuẩn bị hình ảnh trận…';
-      await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      await nextFrame();
       // Ngẫu nhiên: vào trận bằng phe vừa bốc (ghi vào dmSide như chọn tay)
-      if (funSide.random && !gunGame && !teams && !infection) { settings.dmSide = funSide.roll.side; save(); }
+      if (funSide.random && !gunGame && !teams && !infection && !vucda) { settings.dmSide = funSide.roll.side; save(); }
       // Vua súng, Đấu đội: không ghi đè lựa chọn phe của Tử chiến, chỉ mượn phe vừa bốc cho trận này
       const keepSide = settings.dmSide;
-      if (gunGame || teams || infection) settings.dmSide = funSide.roll.side;
+      if (gunGame || teams || infection || vucda) settings.dmSide = funSide.roll.side;
       game.playerVariant = funSide.roll.variant;
-      if (gunGame) game.startGunGame(map); else if (teams) game.startTeamDeathmatch(map); else if (infection) game.startInfection(map); else game.startDeathmatch(map);
+      if (gunGame) game.startGunGame(map); else if (teams) game.startTeamDeathmatch(map); else if (infection) game.startInfection(map); else if (vucda) game.startVucDa(tierOf(settings.difficulty), map); else game.startDeathmatch(map);
       settings.dmSide = keepSide;
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     } else {
@@ -508,6 +509,8 @@ function renderTier() {
 function selectFunMode(i: number) {
   funSel.mode = FUN_MODES[i];
   funSel.tier = funSel.mode.tiers ? 0 : -1;
+  $('fun-diff').classList.toggle('vuc', FUN_MODES[i].id === 'vucda');
+  $('vuc-diff').textContent = Object.values(TIERS).map((t) => `${t.name}: ${t.tickets} vé, quái ${Math.round(t.hp * 100)}% máu`).join('. ');
   $('fun-diff').classList.toggle('hidden', FUN_MODES[i].id === 'infection');   // Đại Dịch: bot luôn mức Khó
   funList.querySelectorAll<HTMLElement>('.fun-card[data-i]').forEach((c) => c.classList.toggle('on', Number(c.dataset.i) === i));
   $('dm-title').textContent = funSel.mode.name.toUpperCase();
@@ -564,7 +567,7 @@ $('practice-change-map').addEventListener('click', () => {
 
 /** Dòng phụ ở bảng tạm dừng / kết thúc: chế độ · bản đồ, đổi màu nhấn theo chế độ đang chơi (SANH_GAME.md mục 5). */
 function matchModeLine(): string {
-  const fun = game.inf ? FUN_MODES.find((m) => m.id === 'infection') : game.teamDm ? FUN_MODES.find((m) => m.id === 'teamdeathmatch') : game.gunGame ? FUN_MODES.find((m) => m.id === 'gungame') : game.deathmatch ? FUN_MODES.find((m) => m.id === 'deathmatch') : undefined;
+  const fun = game.vuc ? FUN_MODES.find((m) => m.id === 'vucda') : game.inf ? FUN_MODES.find((m) => m.id === 'infection') : game.teamDm ? FUN_MODES.find((m) => m.id === 'teamdeathmatch') : game.gunGame ? FUN_MODES.find((m) => m.id === 'gungame') : game.deathmatch ? FUN_MODES.find((m) => m.id === 'deathmatch') : undefined;
   const online = !!(host || client);
   const accent = fun?.accent ?? (game.practicing ? ACCENT.practice : online ? ACCENT.online : ACCENT.normal);
   document.documentElement.style.setProperty('--accent', accent);
@@ -617,7 +620,7 @@ let clientMode: OnlineMode = 'bomb';
 let clientDiff: Difficulty = 'hard';
 let clientName = '';
 let busy = false;
-const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng', tdm: 'Đấu đội', inf: 'Đại Dịch' };
+const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng', tdm: 'Đấu đội', inf: 'Đại Dịch', vd: 'Vực Đá' };
 function status(t: string) {
   const el = $('on-status');
   el.textContent = t;
@@ -656,7 +659,7 @@ function renderLobby() {
   const players = host ? host.players() : clientPlayers;
   const botCounts = host ? host.bots() : clientBots;
   const mode = host ? host.mode : clientMode, diff = host ? host.difficulty : clientDiff;
-  const ffa = mode === 'dm' || mode === 'gg' || mode === 'inf';   // Đại Dịch: chưa chia phe ở phòng chờ
+  const ffa = mode === 'dm' || mode === 'gg' || mode === 'inf' || mode === 'vd';   // Đại Dịch: chưa chia phe ở phòng chờ
   const seats = maxHumans(mode), perTeam = teamSize(mode);
   $('on-lobby').classList.toggle('big', seats > 10);
   const me = host ? host.me.name : clientName;
@@ -671,9 +674,9 @@ function renderLobby() {
   // Đại Dịch không chia độ khó
   if (mode === 'inf') for (const id of ['on-diffseg', 'on-diffname']) $(id).classList.add('hidden');
   $('on-difflabel').classList.toggle('hidden', mode === 'inf');
-  $('on-mapname').textContent = mapName(mode === 'inf' ? INFECTION_MAPS[0].id : mode === 'tdm' ? TDM_MAPS[0].id : host ? settings.map : clientMap);
+  $('on-mapname').textContent = mapName(mode === 'vd' ? VUC_DA_MAPS[0].id : mode === 'inf' ? INFECTION_MAPS[0].id : mode === 'tdm' ? TDM_MAPS[0].id : host ? settings.map : clientMap);
   $('on-moderule').textContent = ONLINE_RULE[mode];
-  if (ffa && mode !== 'inf') $('on-mapname').textContent = 'Ngẫu nhiên khi vào trận';
+  if (ffa && mode !== 'inf' && mode !== 'vd') $('on-mapname').textContent = 'Ngẫu nhiên khi vào trận';
   if (mode !== 'bomb') { $('on-mapseg').classList.add('hidden'); $('on-mapname').classList.remove('hidden'); }   // Đấu đội chỉ có Sa Pa; Tử chiến / Vua súng ngẫu nhiên
   $('on-ffa').classList.toggle('hidden', !ffa);
   document.querySelector<HTMLElement>('.on-teams')!.classList.toggle('hidden', ffa);
@@ -807,12 +810,12 @@ for (const team of ['blue', 'orange'] as Team[]) $(`on-${team}`).addEventListene
 $('on-go').addEventListener('click', () => {
   if (!host) return;
   const bots = host.bots(), players = host.players();
-  const empty = host.mode === 'dm' || host.mode === 'gg' || host.mode === 'inf' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
+  const empty = host.mode === 'dm' || host.mode === 'gg' || host.mode === 'inf' || host.mode === 'vd' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
   if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
   game.input.enterFullscreen();
   const h = host;
   // Tử chiến / Vua súng: bản đồ ngẫu nhiên như chơi đơn; trận dựng xong thì trả lựa chọn bản đồ của phòng
-  const map = h.mode === 'inf' ? INFECTION_MAPS[0].id : h.mode === 'tdm' ? TDM_MAPS[0].id : h.mode === 'bomb' ? settings.map : MAPS[Math.floor(Math.random() * MAPS.length)].id;
+  const map = h.mode === 'vd' ? VUC_DA_MAPS[0].id : h.mode === 'inf' ? INFECTION_MAPS[0].id : h.mode === 'tdm' ? TDM_MAPS[0].id : h.mode === 'bomb' ? settings.map : MAPS[Math.floor(Math.random() * MAPS.length)].id;
   const go = () => { h.map = map; h.start(); h.map = settings.map; enterMatch(); };
   if (mapReady(map)) { go(); return; }
   void ensureMap(map, status).then(() => {

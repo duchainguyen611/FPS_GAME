@@ -3,6 +3,8 @@ import { characterKeyOf, characterModel, type Outfit } from './assets';
 import { BONES, creatureGeometry, creatureMesh, creaturePose, isHeroForm, type Bone, type FormId } from './infection/creature';
 import { HERO_LOOK, ZOMBIES, type ZombieId } from './infection/config';
 import { ROSTER_PER_OUTFIT } from './roster';
+import { keepShot, savedShot } from './weaponIcons';
+import { nextTask } from '../core/nextFrame';
 
 /**
  * Ảnh đại diện trên thanh điểm: chụp phần đầu – vai của chính mô hình .glb nhân vật (cảnh sát / khủng bố,
@@ -41,6 +43,8 @@ export function portraitUrl(outfit: Outfit, variant: number): string | null {
   const id = characterKeyOf(outfit, variant);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id)!;
+  const saved = savedShot(`nguoi:${id}`);
+  if (saved) { cache.set(id, saved); return saved; }
   const m = characterModel(outfit, variant);
   if (!m) return null;
   if (!setup()) { cache.set(id, null); return null; }
@@ -63,6 +67,7 @@ export function portraitUrl(outfit: Outfit, variant: number): string | null {
   const url = renderer!.domElement.toDataURL('image/png');
   scene!.remove(body);
   cache.set(id, url);
+  keepShot(`nguoi:${id}`, url, renderer!.getContext());
   releaseLater();
   return url;
 }
@@ -181,7 +186,7 @@ function releaseLater() {
 export async function warmPortraits() {
   for (const outfit of ['police', 'thief'] as const) for (let variant = 0; variant < ROSTER_PER_OUTFIT; variant++) {
     portraitUrl(outfit, variant);
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await nextTask();
   }
 }
 

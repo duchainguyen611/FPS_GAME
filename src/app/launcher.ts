@@ -12,6 +12,8 @@ const APP = new URL('./', location.href); // …/app/
 const ROOT = new URL('../', APP); // gốc trang: manifest.json, play/, assets/
 const META = 'diem-nong-meta';
 const GAME_CACHE = 'diem-nong-game-';
+/** Số file tải cùng lúc, số lần thử mỗi file, và thời gian tối đa không nhận thêm dữ liệu (ms) trước khi coi là đứt mạng. */
+const PARALLEL = 6, TRIES = 3, STALL_MS = 60000;
 
 const $ = (id: string) => document.getElementById(id)!;
 const fmtSize = (b: number) => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`);
@@ -48,20 +50,42 @@ function validManifest(m: Manifest) {
     && m.files.some((f) => f.path === (m.entry ?? 'play/index.html'));
 }
 
-/** Những file phải tải: khác mã băm với bản đang cài, hoặc bản đang cài thiếu file đó. */
+/** Những file phải tải: khác mã băm với bản đang cài, hoặc bản đang cài thiếu file đó. Trừ file đã tải xong ở lần cài dở. */
 async function plan(m: Manifest): Promise<GameFile[]> {
-  if (!local) return m.files;
+  const name = GAME_CACHE + m.build;
+  const partial = (await caches.has(name)) ? await caches.open(name) : null;
+  if (!local) {
+    if (!partial) return m.files;
+    const left: GameFile[] = [];
+    for (const f of m.files) if (!(await partial.match(gameUrl(f.path)))) left.push(f);
+    return left;
+  }
   const old = new Map(local.manifest.files.map((f) => [f.path, f.sha256]));
   const cache = await caches.open(local.cache);
   const out: GameFile[] = [];
   for (const f of m.files) {
+    if (partial && (await partial.match(gameUrl(f.path)))) continue;
     if (old.get(f.path) !== f.sha256 || !(await cache.match(gameUrl(f.path)))) out.push(f);
   }
   return out;
 }
 
-async function download(f: GameFile, onBytes: (n: number) => void): Promise<ArrayBuffer> {
-  const res = await fetch(new URL(f.path, ROOT), { cache: 'no-store' });
+async function download(f: GameFile, onBytes: (n: number) => void, stop: AbortSignal): Promise<ArrayBuffer> {
+  const ctl = new AbortController();
+  const abort = () => ctl.abort();
+  if (stop.aborted) abort();
+  stop.addEventListener('abort', abort);
+  let stall = setTimeout(abort, STALL_MS);
+  try {
+    return await receive(f, (n) => { clearTimeout(stall); stall = setTimeout(abort, STALL_MS); onBytes(n); }, ctl.signal);
+  } finally {
+    clearTimeout(stall);
+    stop.removeEventListener('abort', abort);
+  }
+}
+
+async function receive(f: GameFile, onBytes: (n: number) => void, signal: AbortSignal): Promise<ArrayBuffer> {
+  const res = await fetch(new URL(f.path, ROOT), { cache: 'no-store', signal });
   if (!res.ok || !res.body) throw new Error(`Không tải được ${f.path} (lỗi ${res.status})`);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -87,27 +111,51 @@ const TYPES: Record<string, string> = {
 };
 const typeOf = (path: string) => TYPES[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';
 
-/** Cài bản mới vào bộ nhớ riêng; xong hết mới chuyển sang dùng, rồi xoá bản cũ. Lỗi giữa chừng: bản cũ còn nguyên. */
+/**
+ * Cài bản mới vào bộ nhớ riêng; xong hết mới chuyển sang dùng, rồi xoá bản cũ. Lỗi giữa chừng: bản cũ còn nguyên, các file
+ * đã tải (đã đúng mã băm) giữ lại → lần sau chỉ tải phần còn thiếu. Tải {@link PARALLEL} file cùng lúc.
+ */
 async function install(m: Manifest, files: GameFile[]) {
   const name = GAME_CACHE + m.build;
-  await caches.delete(name);
   const cache = await caches.open(name);
   const fresh = new Set(files.map((f) => f.path));
   const oldCache = local ? await caches.open(local.cache) : null;
   for (const f of m.files) {
-    if (fresh.has(f.path)) continue;
-    const hit = await oldCache!.match(gameUrl(f.path));
-    await cache.put(gameUrl(f.path), hit!);
+    if (fresh.has(f.path) || (await cache.match(gameUrl(f.path)))) continue;
+    const hit = await oldCache?.match(gameUrl(f.path));
+    if (!hit) throw new Error(`Thiếu file ${f.path}, hãy bấm Thử lại`);
+    await cache.put(gameUrl(f.path), hit);
   }
   const total = files.reduce((s, f) => s + f.size, 0);
   let done = 0;
   setProgress(0, total);
-  for (const f of files) {
-    const buf = await download(f, (n) => setProgress(done + n, total));
-    await cache.put(gameUrl(f.path), new Response(buf, { headers: { 'Content-Type': typeOf(f.path) } }));
-    done += f.size;
-    setProgress(done, total);
-  }
+  const partial = new Map<string, number>();   // số byte đã nhận của các file đang tải
+  const show = () => setProgress(done + [...partial.values()].reduce((s, n) => s + n, 0), total);
+  const queue = [...files], stop = new AbortController();
+  let failed: unknown = null;
+  const worker = async () => {
+    for (let f = queue.shift(); f && !failed; f = queue.shift()) {
+      const file = f;
+      for (let t = 1; ; t++) {
+        try {
+          const buf = await download(file, (n) => { partial.set(file.path, n); show(); }, stop.signal);
+          await cache.put(gameUrl(file.path), new Response(buf, { headers: { 'Content-Type': typeOf(file.path) } }));
+          partial.delete(file.path);
+          done += file.size;
+          show();
+          break;
+        } catch (e) {
+          partial.delete(file.path);
+          if (failed) return;
+          if (t >= TRIES || (e as Error)?.name === 'QuotaExceededError') { failed = e; stop.abort(); return; }
+          await new Promise((r) => setTimeout(r, 1000 * t));
+        }
+      }
+    }
+  };
+  // Chờ mọi luồng dừng hẳn rồi mới báo lỗi → bấm thử lại không bị hai lượt tải chồng nhau
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  if (failed) throw failed;
   const installed: Installed = { build: m.build, cache: name, manifest: m };
   await (await caches.open(META)).put('current', new Response(JSON.stringify(installed), { headers: { 'Content-Type': 'application/json' } }));
   for (const k of await caches.keys()) if (k.startsWith(GAME_CACHE) && k !== name) await caches.delete(k);
@@ -146,6 +194,7 @@ async function update() {
     need = [];
     render('ready');
   } catch (e) {
+    need = await plan(remote).catch(() => need);   // phần đã tải xong được giữ lại
     render('update-available', errText(e));
   } finally {
     busy = false;
@@ -169,7 +218,7 @@ async function play() {
 
 function errText(e: unknown) {
   const err = e as Error;
-  if (err?.name === 'TimeoutError') return 'Hết thời gian chờ máy chủ';
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'Hết thời gian chờ máy chủ';
   if (err instanceof TypeError) return 'Không kết nối được máy chủ cập nhật';
   if (err?.name === 'QuotaExceededError') return 'Máy không còn đủ dung lượng';
   return err?.message || String(e);

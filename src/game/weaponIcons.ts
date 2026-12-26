@@ -9,6 +9,65 @@ import type { WeaponId } from './weapons';
  */
 const W = 360, H = 144;   // to gấp rưỡi chỗ hiện lớn nhất (khung thông tin bảng mua) cho khỏi mờ
 const cache = new Map<WeaponId, string | null>();
+
+// ───────── Ảnh đã chụp giữ lại trên máy (chân dung + súng) ─────────
+// Bản đã cài qua launcher (/app/): ảnh chụp ở lần mở đầu tiên được cất vào IndexedDB, các lần sau lấy ra dùng ngay.
+// Khóa gồm mã bản dựng (đổi khi bất kỳ file nào của game đổi) và các cờ đổi mô hình → cập nhật game là tự chụp lại.
+// Trang web và bản chạy thử (dev) không dùng kho này: luôn chụp mới.
+const SHOTS_DB = 'diem-nong-anh', SHOTS_STORE = 'anh', MODEL_FLAGS = ['diem-nong-gun-v2', 'diem-nong-bomb-v2', 'diem-nong-vai-tron'];
+const shots = { key: '', saved: new Map<string, string>(), fresh: false };
+
+/** Mã bản dựng đang chơi, '' nếu không phải bản đã cài. */
+async function installedBuild(): Promise<string> {
+  try {
+    if (!location.pathname.includes('/app/g/')) return '';
+    const m = await (await (await caches.open('diem-nong-meta')).match(new URL('../../current', location.href)))?.json();   // launcher ghi ở /app/current
+    return typeof m?.build === 'string' ? m.build : '';
+  } catch { return ''; }
+}
+
+function shotsDb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(SHOTS_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(SHOTS_STORE);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction(SHOTS_STORE, mode), req = run(tx.objectStore(SHOTS_STORE));
+      tx.oncomplete = () => { db.close(); resolve(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+
+/** Gọi trước khi chụp sẵn ảnh: lấy ảnh đã cất của đúng bản này. Lỗi hoặc quá 1,5 giây thì thôi, chụp như thường. */
+export async function openShots(): Promise<void> {
+  const read = (async () => {
+    const build = await installedBuild();
+    if (!build) return;
+    const key = [build, ...MODEL_FLAGS.map((f) => localStorage.getItem(f) ?? '')].join('|');
+    const rec = await shotsDb<{ key: string; urls: [string, string][] } | undefined>('readonly', (s) => s.get('ban'));
+    shots.key = key;
+    if (rec?.key === key) shots.saved = new Map(rec.urls);
+  })().catch(() => { /* không có kho: chụp như thường */ });
+  await Promise.race([read, new Promise((r) => setTimeout(r, 1500))]);
+}
+
+/** Ảnh đã cất, undefined nếu chưa có. */
+export const savedShot = (id: string): string | undefined => shots.saved.get(id);
+
+/** Ghi nhớ ảnh vừa chụp để cất (bỏ qua nếu card vừa mất ngữ cảnh: ảnh có thể trắng). */
+export function keepShot(id: string, url: string, gl: { isContextLost(): boolean }) {
+  if (gl.isContextLost()) return;
+  shots.saved.set(id, url);
+  shots.fresh = true;
+}
+
+/** Gọi sau khi chụp sẵn xong: có ảnh mới thì cất lại cả bộ. */
+export async function closeShots(): Promise<void> {
+  const { key, fresh, saved } = shots;
+  shots.fresh = false;
+  if (key && fresh) await shotsDb('readwrite', (s) => s.put({ key, urls: [...saved] }, 'ban')).catch(() => { /* hết chỗ: lần sau chụp lại */ });
+}
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
 let camera: THREE.OrthographicCamera | null = null;
@@ -79,6 +138,8 @@ export function colorIconUrl(id: WeaponId): string | null { return snap(id, true
 function snap(id: WeaponId, colored: boolean): string | null {
   const store = colored ? colorCache : cache;
   if (store.has(id)) return store.get(id)!;
+  const shotId = `${colored ? 'mau' : 'sung'}:${id}`, saved = savedShot(shotId);
+  if (saved) { store.set(id, saved); return saved; }
   const obj = weaponModel(id);
   if (!obj) return null;                       // chưa tải xong: không lưu, lần sau thử lại
   if (!setup()) { store.set(id, null); return null; }
@@ -117,6 +178,7 @@ function snap(id: WeaponId, colored: boolean): string | null {
   const url = trimmed(renderer!.domElement);
   scene!.remove(obj);
   store.set(id, url);
+  keepShot(shotId, url, renderer!.getContext());
   clearTimeout(disposeTimer);
   disposeTimer = window.setTimeout(() => {
     material?.dispose(); backMaterial?.dispose(); envTex?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();

@@ -9,7 +9,7 @@
  * sau cùng: sát thương của nhịp cuối luôn tính trước khi xét hết giờ (đặc tả mục 3.1.6).
  */
 import {
-  CHASE, DEFAULT_CLASS, EVOLUTION, HERO_HEAL, HERO_LIST, HERO_WINDOW, HEROES, INFECTION, PARASITE, PICKABLE, REGEN, SCORE, SKILL, SUPPLY, ZOMBIES, type HeroId, type ZombieId,
+  CHASE, DEFAULT_CLASS, evolution, flag, HERO_HEAL, HERO_LIST, HERO_WINDOW, HEROES, INFECTION, PARASITE, PICKABLE, REGEN, SCORE, SKILL, SUPPLY, V42, ZOMBIES, type HeroId, type ZombieId,
 } from './config';
 
 export type InfPhase = 'prep' | 'active' | 'result' | 'over';
@@ -54,6 +54,10 @@ export interface InfSlot {
   markHits: number;
   selfHeld: number;
   immuneUntil: number;
+  /** V4.2 M2: Lưỡi Kiếm chạy nhanh nhờ vừa chém trúng tới lúc này. M8: Hero duy nhất, máu nhiều hơn. M13: đợt hòm đã nhặt (mã vòng × 100 + đợt). */
+  hasteUntil: number;
+  solo: boolean;
+  tookWave: number;
   /** Phần dư sát thương chưa đủ một điểm. */
   damageLeft: number;
   /** Số lần đã mở đầu vòng là zombie / là Boss (luân phiên). */
@@ -86,6 +90,9 @@ export type InfEvent =
   | { t: 'respawn'; id: number }
   | { t: 'offer'; ids: number[] }
   | { t: 'offerEnd' }
+  /** V4.2: M6 bật / tắt; M7 rút ngắn đồng hồ còn `left` giây; M8 `id` là Hero duy nhất. */
+  | { t: 'stall'; on: boolean }
+  | { t: 'cut'; left: number }
   | { t: 'hero'; id: number; hero: HeroId }
   | { t: 'supplies'; list: Supply[] }
   | { t: 'supplyGone'; id: number; by: number | null }
@@ -136,12 +143,12 @@ export function pickSupplyWave(points: readonly SupplyPoint[], per: number, tota
 /** Cấp tiến hoá theo số người đã tự lây (mục 5). */
 export function levelFor(infections: number): number {
   let lv = 1;
-  EVOLUTION.at.forEach((n, i) => { if (infections >= n) lv = i + 1; });
+  evolution().at.forEach((n, i) => { if (infections >= n) lv = i + 1; });
   return lv;
 }
 /** Máu tối đa của zombie theo chủng, cấp (Boss có trần riêng). */
 export function zombieMaxHp(cls: ZombieId, level: number): number {
-  const mul = cls === 'boss' ? EVOLUTION.bossHp : EVOLUTION.hp;
+  const mul = cls === 'boss' ? evolution().bossHp : evolution().hp;
   return Math.round(ZOMBIES[cls].hp * mul[Math.max(1, Math.min(mul.length, level)) - 1]);
 }
 
@@ -163,6 +170,13 @@ export class InfectionRules {
   mvp: number | null = null;
   /** Số đợt hòm đã ra trong vòng. */
   wave = 0;
+  /** M7: số giây đã cắt khỏi đồng hồ vòng. M6: đang hồi chiêu nhanh vì bế tắc. */
+  cutSeconds = 0;
+  stalled = false;
+  /** M3: sát thương zombie thường đã gây lên từng Hero trong cửa sổ trượt. M9: cặp zombie – nạn nhân đang khoá lây. M12: ai mở đầu vòng trước. */
+  private heroTaken = new Map<number, { t: number; dmg: number }[]>();
+  private locks = new Map<string, number>();
+  private lastPicked = new Set<number>();
   private lastWave = new Set<string>();
   /** Chỗ đang có đông người đứng: đợt hòm tránh ra nếu được (game đặt). */
   crowded: (p: SupplyPoint) => boolean = () => false;
@@ -177,7 +191,7 @@ export class InfectionRules {
       this.slots.set(id, {
         id, role: 'human', boss: false, cls: DEFAULT_CLASS, nextCls: DEFAULT_CLASS, hero: null, level: 1, infections: 0, serum: true, offer: false,
         respawnAt: 0, turnUntil: 0, readyE: 0, readyQ: 0, activeE: 0, activeQ: 0, healedAt: -1e9, brokenUntil: 0, revealUntil: 0, hops: 0, regenAt: 0,
-        markUntil: 0, markBy: 0, markHits: 0, selfHeld: 0, immuneUntil: 0, damageLeft: 0, startedZombie: 0, startedBoss: 0, life: 0, score: 0, roundScore: 0,
+        markUntil: 0, markBy: 0, markHits: 0, selfHeld: 0, immuneUntil: 0, hasteUntil: 0, solo: false, tookWave: 0, damageLeft: 0, startedZombie: 0, startedBoss: 0, life: 0, score: 0, roundScore: 0,
         stats: { infected: 0, zombieKills: 0, permanent: 0, survived: 0, heroTimes: 0, ammo: 0 },
       });
     }
@@ -198,9 +212,12 @@ export class InfectionRules {
   /** Hàng hỗ trợ theo số người đã nhiễm; null khi đã tắt. */
   get tier() { return this.support ? CHASE.tiers.filter((x) => this.infectedCount >= x.min).at(-1) ?? null : null; }
   /** Đợt hòm kế tiếp tới sau mấy giây (null: hết đợt). */
-  get nextSupply(): number | null { return this.combat && this.wave < SUPPLY.at.length ? SUPPLY.at[this.wave] - this.elapsed : null; }
+  get nextSupply(): number | null {
+    const left = this.combat && this.wave < SUPPLY.at.length ? SUPPLY.at[this.wave] - this.elapsed : null;
+    return left !== null && this.cutSeconds && left >= this.timeLeft ? null : left;   // đợt sau giờ kết thúc mới: không tới nữa
+  }
   /** Giây đã qua của vòng chính. */
-  get elapsed() { return this.phase === 'active' ? INFECTION.roundSeconds - this.timeLeft : 0; }
+  get elapsed() { return this.phase === 'active' ? INFECTION.roundSeconds - this.cutSeconds - this.timeLeft : 0; }
   /** Hệ số sát thương súng của người thường (mục 3); Hero không hưởng. */
   get gunBuff() { return 1 + Math.min(INFECTION.gunBuffMax, this.infectedCount * INFECTION.gunBuffPerInfection); }
   /** Thanh năng lượng: đã bao nhiêu người hoá zombie, bao nhiêu thì đầy (người còn sống được hoá Hero). */
@@ -211,7 +228,7 @@ export class InfectionRules {
   get combat() { return this.phase === 'active'; }
   maxHp(id: number): number {
     const s = this.get(id);
-    return s.role === 'hero' ? HEROES[s.hero!].hp : s.role === 'human' ? INFECTION.humanHealth : zombieMaxHp(s.cls, s.level);
+    return s.role === 'hero' ? Math.round(HEROES[s.hero!].hp * (s.solo ? V42.M8.hp : 1)) : s.role === 'human' ? INFECTION.humanHealth : zombieMaxHp(s.cls, s.level);
   }
 
   /** Lấy và xoá các sự kiện đang chờ. */
@@ -223,7 +240,10 @@ export class InfectionRules {
     this.phase = 'prep';
     this.timeLeft = INFECTION.prepSeconds;
     this.infectedCount = 0;
-    this.heroOpened = false;
+    this.heroOpened = this.stalled = false;
+    this.cutSeconds = 0;
+    this.heroTaken.clear();
+    this.locks.clear();
     this.offerUntil = 0;
     this.supplies = [];
     this.wave = 0;
@@ -241,7 +261,8 @@ export class InfectionRules {
       s.level = 1;
       s.infections = 0;
       s.serum = true;
-      s.offer = false;
+      s.offer = s.solo = false;
+      s.tookWave = 0;
       s.respawnAt = s.turnUntil = s.readyE = s.readyQ = s.activeE = s.activeQ = 0;
       s.healedAt = -1e9;
       this.clean(s);
@@ -254,13 +275,23 @@ export class InfectionRules {
 
   /** Hết chuẩn bị: bốc 3 người khác nhau, ưu tiên người ít mở đầu là zombie; trong đó người ít làm Boss nhất làm Boss. */
   private select() {
-    const order = sample([...this.slots.values()], this.slots.size, this.random).sort((a, b) => a.startedZombie - b.startedZombie);
-    const picked = order.slice(0, Math.min(INFECTION.initialZombies, this.slots.size - 1));
-    const boss = [...picked].sort((a, b) => a.startedBoss - b.startedBoss)[0];
+    const m12 = flag('M12'), order = sample([...this.slots.values()], this.slots.size, this.random).sort((a, b) => a.startedZombie - b.startedZombie);
+    const count = Math.min(INFECTION.initialZombies, this.slots.size - 1);
+    let picked = order.slice(0, count), boss = [...picked].sort((a, b) => a.startedBoss - b.startedBoss)[0];
+    if (m12) {
+      // Ai vừa mở đầu vòng trước thì đứng cuối hàng. Chọn Boss trước (ít làm Boss nhất), rồi mới tới hai con còn lại;
+      // hoà lượt thì hai con này lấy người đã làm Boss, để dành người chưa làm cho các vòng sau.
+      const late = (s: InfSlot) => Number(this.lastPicked.has(s.id));
+      boss = [...order].sort((a, b) => late(a) - late(b) || a.startedBoss - b.startedBoss || a.startedZombie - b.startedZombie)[0];
+      const rest = order.filter((s) => s !== boss).sort((a, b) => late(a) - late(b) || a.startedZombie - b.startedZombie || b.startedBoss - a.startedBoss);
+      picked = [boss, ...rest.slice(0, count - 1)];
+    }
+    this.lastPicked = new Set(picked.map((s) => s.id));
     for (const s of picked) {
       s.startedZombie++;
       s.boss = s === boss;
       if (s.boss) s.startedBoss++;
+      if (m12) this.award(s, `bù:${s.id}`, V42.M12.bonus);
       this.makeZombie(s);
       if (!s.boss) s.turnUntil = this.time + INFECTION.turnSeconds;
     }
@@ -271,13 +302,41 @@ export class InfectionRules {
 
   /** Xoá mọi trạng thái tạm gắn với một vai: dấu ký sinh, hồi tĩnh, phần dư điểm… */
   private clean(s: InfSlot) {
-    s.brokenUntil = s.revealUntil = s.hops = s.regenAt = s.markUntil = s.markBy = s.markHits = s.selfHeld = s.damageLeft = 0;
+    s.brokenUntil = s.revealUntil = s.hops = s.regenAt = s.markUntil = s.markBy = s.markHits = s.selfHeld = s.hasteUntil = s.damageLeft = 0;
+    this.heroTaken.delete(s.id);
+  }
+
+  // ───────── M4: suất từng chủng ─────────
+
+  /** Chủng mà một zombie đang giữ suất: chủng đang mang và chủng đã chọn cho lần tới; đang chờ hồi sinh / biến đổi thì chỉ chủng tới. */
+  private holds(s: InfSlot, cls: ZombieId) {
+    if (s.boss) return false;
+    if (s.role === 'zombie' && !s.turnUntil) return s.cls === cls || s.nextCls === cls;
+    return (s.role === 'zombie' || s.role === 'respawning') && s.nextCls === cls;
+  }
+  seats(cls: ZombieId, but = -1) { let n = 0; for (const s of this.slots.values()) if (s.id !== but && this.holds(s, cls)) n++; return n; }
+  seatLimit(cls: ZombieId) { return flag('M4') ? V42.M4[cls] : Infinity; }
+  /** Chủng `id` còn chọn được. */
+  freeClasses(id: number): ZombieId[] { return PICKABLE.filter((x) => this.seats(x, id) < this.seatLimit(x)); }
+  /** Vừa thành zombie: chủng muốn dùng đã hết suất thì lấy chủng còn suất ít người dùng nhất. */
+  private seat(s: InfSlot) {
+    if (s.boss || !flag('M4') || this.seats(s.nextCls, s.id) < this.seatLimit(s.nextCls)) return;
+    let free = this.freeClasses(s.id);
+    if (!free.length) {
+      // Mọi suất đang bị giữ trước cho lần hồi sinh tới: thu lại một suất giữ trước (người đang mang chủng thì không đụng)
+      const spare = this.all().find((x) => x.id !== s.id && !x.boss && x.role === 'zombie' && !x.turnUntil && x.nextCls !== x.cls);
+      if (spare) spare.nextCls = spare.cls;
+      free = this.freeClasses(s.id);
+    }
+    if (free.length) s.nextCls = free.sort((a, b) => this.seats(a, s.id) - this.seats(b, s.id))[0];
   }
 
   private makeZombie(s: InfSlot) {
     this.clean(s);
+    if (!PICKABLE.includes(s.nextCls)) s.nextCls = DEFAULT_CLASS;
+    this.seat(s);
     s.role = 'zombie';
-    s.cls = s.boss ? 'boss' : PICKABLE.includes(s.nextCls) ? s.nextCls : DEFAULT_CLASS;
+    s.cls = s.boss ? 'boss' : s.nextCls;
     s.hero = null;
     s.serum = false;
     s.offer = false;
@@ -308,12 +367,31 @@ export class InfectionRules {
     if (v.role !== 'human') return 'none';
     if (v.serum) {
       v.serum = false;
+      if (flag('M9')) this.locks.set(`${by}:${victim}`, this.time + V42.M9.lock);
+      this.brokeSerum(z, v);
       this.events.push({ t: 'serum', id: victim, by, how: 'claw' });
       return 'serum';
     }
+    if (this.time < (this.locks.get(`${by}:${victim}`) ?? 0) - 1e-6) return 'none';   // M9: chính con vừa phá huyết thanh
     this.infect(z, v, 'claw');
     return 'infected';
   }
+
+  /** M11: điểm phá huyết thanh, mỗi huyết thanh một lần. */
+  private brokeSerum(z: InfSlot | undefined, v: InfSlot) { if (flag('M11') && z && this.isZombieSide(z)) this.award(z, `ht:${v.id}`, V42.M11.serum); }
+
+  /** M3: phần sát thương (trước Thủ thế) mà đòn của zombie `by` còn được gây lên Hero `victim`. Quái Trùm không bị giới hạn, không dùng chung trần. */
+  heroDamage(victim: number, by: number, dmg: number): number {
+    if (!flag('M3') || this.slots.get(by)?.boss) return dmg;
+    const list = (this.heroTaken.get(victim) ?? []).filter((x) => this.time - x.t <= V42.M3.window + 1e-6);
+    const out = Math.max(0, Math.min(dmg, V42.M3.cap - list.reduce((a, x) => a + x.dmg, 0)));
+    if (out) list.push({ t: this.time, dmg: out });
+    this.heroTaken.set(victim, list);
+    return out;
+  }
+  /** M2: Lưỡi Kiếm vừa lấy được máu zombie: chạy nhanh hơn, trúng tiếp thì tính lại từ đầu. */
+  bladeHit(id: number) { const s = this.get(id); if (flag('M2') && s.role === 'hero' && s.hero === 'blade') s.hasteUntil = this.time + V42.M2.seconds; }
+  hasted(id: number) { return this.time < this.get(id).hasteUntil - 1e-6; }
 
   /** Hero hết máu vì zombie `by`: bị loại tới hết vòng, giữ phe người (V4: hoá zombie thường, tính như một lần lây). */
   heroDown(victim: number, by: number | null) {
@@ -324,7 +402,7 @@ export class InfectionRules {
     v.role = 'eliminated';
     v.activeE = v.activeQ = 0;
     this.healPending.delete(victim);
-    if (z && this.isZombieSide(z)) { z.stats.zombieKills++; this.award(z, `hero:${victim}:${v.life}`, SCORE.heroDown); }
+    if (z && this.isZombieSide(z)) { z.stats.zombieKills++; this.award(z, `hero:${victim}:${v.life}`, flag('M11') ? V42.M11.heroDown : SCORE.heroDown); }
     this.events.push({ t: 'heroDown', id: victim, by });
     return true;
   }
@@ -334,10 +412,11 @@ export class InfectionRules {
     this.makeZombie(v);
     v.turnUntil = this.time + INFECTION.turnSeconds;
     this.infectedCount++;
+    if (this.stalled) { this.stalled = false; this.events.push({ t: 'stall', on: false }); }
     this.events.push({ t: 'infected', id: v.id, by: z?.id ?? null, wasHero, how });
     if (!z || !this.isZombieSide(z)) return;
     z.stats.infected++;
-    this.award(z, `inf:${v.id}:${v.life}`, SCORE.infect);
+    this.award(z, `inf:${v.id}:${v.life}`, flag('M11') ? V42.M11.infect : SCORE.infect);
     if (z.role === 'eliminated') return;   // người ném đã bị loại: có điểm, không tiến hoá
     z.infections++;
     const lv = levelFor(z.infections);
@@ -354,7 +433,8 @@ export class InfectionRules {
     const killer = by === null ? null : this.slots.get(by) ?? null, isHero = killer?.role === 'hero' || (!!killer && this.fallen(killer));
     const permanent = (cause === 'hero' && isHero) || (cause === 'knife' && killer?.role === 'human');
     v.role = permanent ? 'eliminated' : 'respawning';
-    v.respawnAt = permanent ? 0 : this.time + INFECTION.respawnSeconds;
+    const M5 = V42.M5, wait = !flag('M5') ? INFECTION.respawnSeconds : this.infectedCount === 0 ? M5.none : this.infectedLeft >= M5.swarmCount ? M5.swarm : M5.normal;
+    v.respawnAt = permanent ? 0 : this.time + wait;
     v.activeE = v.activeQ = v.regenAt = v.brokenUntil = v.revealUntil = v.hops = 0;
     const key = `${victim}:${v.life}`;
     if (killer && !this.isZombieSide(killer)) {
@@ -422,6 +502,7 @@ export class InfectionRules {
     if (v.serum) {
       v.serum = false;
       v.immuneUntil = this.time + PARASITE.immune;
+      this.brokeSerum(this.slots.get(by), v);
       this.events.push({ t: 'serum', id: victim, by, how: 'parasite' });
       return 'serum';
     }
@@ -470,6 +551,7 @@ export class InfectionRules {
   chooseClass(id: number, cls: unknown): boolean {
     const s = this.slots.get(id);
     if (!s || !PICKABLE.includes(cls as ZombieId) || s.role === 'eliminated') return false;
+    if ((s.role === 'zombie' || s.role === 'respawning') && this.seats(cls as ZombieId, id) >= this.seatLimit(cls as ZombieId)) return false;   // người thường chọn trước chỉ là nguyện vọng, chưa giữ suất
     s.nextCls = cls as ZombieId;
     if (this.turning(id)) this.turned(s);   // đang biến đổi mà chọn xong: hoá zombie ngay
     return true;
@@ -503,7 +585,7 @@ export class InfectionRules {
     if (s.role === 'zombie' && key === 'E') {
       if (this.time < s.readyE) return false;
       const d = ZOMBIES[s.cls];
-      s.readyE = this.time + d.cooldown;
+      s.readyE = this.time + d.cooldown * (this.stalled ? V42.M6.mul : 1);
       s.activeE = this.time + d.duration;
       s.brokenUntil = s.revealUntil = 0;
       s.hops = d.kind === 'jump' ? SKILL.jumps : 0;
@@ -547,10 +629,14 @@ export class InfectionRules {
     return true;
   }
 
+  /** M13: mỗi người một hòm mỗi đợt (mã hòm = vòng × 1000 + đợt × 10 + thứ tự). */
+  canTake(id: number, supply: number) { return !flag('M13') || this.get(id).tookWave !== Math.floor(supply / 10); }
+
   /** Nhặt hộp đạn: người đầu tiên lấy được, chỉ người thường. `needs` = còn thiếu đạn dự trữ. */
   takeSupply(id: number, supply: number, needs: boolean): boolean {
     const s = this.slots.get(id), i = this.supplies.findIndex((x) => x.id === supply);
-    if (!s || !this.combat || s.role !== 'human' || !needs || i < 0) return false;
+    if (!s || !this.combat || s.role !== 'human' || !needs || i < 0 || !this.canTake(id, supply)) return false;
+    s.tookWave = Math.floor(supply / 10);
     this.supplies.splice(i, 1);
     s.stats.ammo++;
     this.events.push({ t: 'supplyGone', id: supply, by: id });
@@ -585,6 +671,7 @@ export class InfectionRules {
     if (zombies === 0) { this.finish('human'); return; }
     if (this.timeLeft <= 1e-9) { this.finish('human'); return; }
     this.updateOffer(humans);
+    this.updateStall();
     this.updateSupplies();
     for (const s of this.slots.values()) {
       if (s.role === 'zombie' && s.turnUntil && this.time >= s.turnUntil) this.turned(s);
@@ -602,12 +689,22 @@ export class InfectionRules {
       this.offerUntil = this.time + Math.min(HERO_WINDOW.seconds, this.timeLeft);
       const ids = this.all().filter((s) => s.role === 'human').map((s) => s.id);
       for (const id of ids) this.get(id).offer = true;
+      if (flag('M8') && ids.length === V42.M8.count) for (const id of ids) this.get(id).solo = true;
       this.events.push({ t: 'offer', ids });
+      if (flag('M7') && this.timeLeft > V42.M7.max) { this.cutSeconds = this.timeLeft - V42.M7.max; this.timeLeft = V42.M7.max; this.events.push({ t: 'cut', left: V42.M7.max }); }
     } else if (this.offerUntil > 0 && this.time >= this.offerUntil) {
       this.offerUntil = 0;
       for (const s of this.slots.values()) s.offer = false;
       this.events.push({ t: 'offerEnd' });
     }
+  }
+
+  /** M6: tới mốc mà chưa lây được ai thì zombie hồi chiêu nhanh hơn, tới lần lây đầu. */
+  private updateStall() {
+    if (!flag('M6') || this.stalled || this.infectedCount || this.elapsed < V42.M6.after - 1e-6) return;
+    this.stalled = true;
+    for (const s of this.slots.values()) if ((s.role === 'zombie' || s.role === 'respawning') && s.readyE > this.time) s.readyE = this.time + (s.readyE - this.time) * V42.M6.mul;
+    this.events.push({ t: 'stall', on: true });
   }
 
   private updateSupplies() {
@@ -642,7 +739,7 @@ export class InfectionRules {
       const zombie = this.isZombieSide(s), alive = s.role === 'human' || s.role === 'hero';
       this.clean(s);
       if (alive) { s.stats.survived++; this.award(s, `sv:${s.id}`, SCORE.survive); }
-      if (winner === 'zombie' && zombie) this.award(s, `win:${s.id}`, SCORE.zombieWin);
+      if (winner === 'zombie' && zombie) this.award(s, `win:${s.id}`, flag('M11') ? V42.M11.zombieWin : SCORE.zombieWin);
       if (winner === 'human' && !zombie) { this.award(s, `win:${s.id}`, SCORE.humanWin); if (alive) this.award(s, `live:${s.id}`, SCORE.surviveWin); }
     }
     this.mvp = this.all().sort((a, b) => b.roundScore - a.roundScore || a.id - b.id)[0]?.id ?? null;

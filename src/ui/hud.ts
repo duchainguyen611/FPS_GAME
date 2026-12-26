@@ -11,7 +11,7 @@ import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData, type SiteId } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
 import { drawPingIcon, drawWheel } from './pingWheel';
-import { bigMapView, drawBombIcon, forwardXZ, placeLabels, rotXZ, showBombCarrier, siteLetterSpot } from './mapView';
+import { bigMapView, drawBombIcon, drawCrateIcon, forwardXZ, placeLabels, rotXZ, showBombCarrier, siteLetterSpot } from './mapView';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -130,7 +130,7 @@ export class Hud {
    * người cầm bom, bom, ping, tên khu vực, con trỏ ảo (toạ độ thế giới `cursor`).
    */
   drawBigMap(me: Character, yaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number },
-    wheel: { dx: number; dy: number; side: 'attack' | 'defend' } | null = null, fakes: RadarFake[] = []) {
+    wheel: { dx: number; dy: number; side: 'attack' | 'defend' } | null = null, fakes: RadarFake[] = [], crates: readonly { x: number; z: number }[] = []) {
     const g = this.bctx, W = this.bigMap.width, v = this.bigMapView(yaw), s = v.scale;
     g.clearRect(0, 0, W, W);
     // Phủ màu nền radar cả khung: nền xoay đi không để lộ góc vuông lệch
@@ -192,6 +192,7 @@ export class Hud {
       g.beginPath(); g.arc(x, z, 8, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#ff3030'; g.lineWidth = 2; g.stroke();
     }
+    for (const q of crates) { const at = v.P(q.x, q.z); drawCrateIcon(g, at.x, at.y, 8.5); }
     if (bomb) {
       const at = v.P(bomb.x, bomb.z);
       const on = !bomb.planted || Math.floor(performance.now() / 300) % 2 === 0;
@@ -825,7 +826,7 @@ export class Hud {
   }
 
   /** Radar xoay theo hướng nhìn: hiện đồng đội và địch vừa bị phát hiện. */
-  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null, pings: { pos: { x: number; z: number }; kind: string }[] = [], fakes: RadarFake[] = []) {
+  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null, pings: { pos: { x: number; z: number }; kind: string }[] = [], fakes: RadarFake[] = [], crates: readonly { x: number; z: number }[] = []) {
     const g = this.rctx;
     const W = this.radar.width, R = W / 2;
     const scale = this.map.radarZoom ?? 1.5; // px radar / m
@@ -870,6 +871,11 @@ export class Hud {
       g.fillStyle = sideDot(f.c);
       g.beginPath(); g.arc(rx * k, rz * k, 5, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#ff3030'; g.lineWidth = 1.5; g.stroke();
+    }
+    // Hòm đạn còn nhặt được; ngoài tầm radar thì mờ ở mép, chỉ hướng
+    for (const q of crates) {
+      const at = rotXZ((q.x - me.pos.x) * scale, (q.z - me.pos.z) * scale, viewYaw), d = Math.hypot(at.x, at.y), k = d > R - 8 ? (R - 8) / d : 1;
+      drawCrateIcon(g, at.x * k, at.y * k, k < 1 ? 3.6 : 5.2, k < 1);
     }
     // Bom (rơi hoặc đã đặt)
     if (bomb) {

@@ -53,6 +53,14 @@ describe('bot nói trong Đại Dịch', () => {
     expect(few(250)).toHaveLength(2);
   });
 
+  it('đi nhặt đạn: xin bảo kê; có bot đi theo thật thì bot đó đáp; mỗi bot không báo dồn dập, người chơi không bị nói thay', () => {
+    const t = new InfectionTalk(low), say = (id: number, cover: number | null, time: number) => t.fetching(id, cover, view(time)).map((l) => [l.by, l.k === 'radio' ? l.vi : '']);
+    expect(say(1, 2, 40)).toEqual([[1, 'Tôi đi nhặt băng đạn, mọi người bảo kê tôi!'], [2, 'Tên1 đi đi, tôi bảo kê!']]);
+    expect(say(1, 2, 40 + TALK.fetchGapSeconds - 1)).toEqual([]);
+    expect(say(2, null, 100)).toHaveLength(1);
+    expect(say(0, 1, 200)).toEqual([]);
+  });
+
   it('bot hoá Hero tự xưng đúng tên; người chơi hoá Hero thì đồng đội gọi tên', () => {
     const vi = (id: number) => new InfectionTalk(low).on({ t: 'hero', id, hero: 'thunder' }, view(60)).map((l) => (l.k === 'radio' ? l.vi : ''));
     expect(vi(1)[0]).toBe(`Tôi là ${HEROES.thunder.name}, nấp sau tôi!`);

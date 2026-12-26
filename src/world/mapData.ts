@@ -3,6 +3,7 @@ import type { MeshFlag } from './meshFlags';
 import { buildHueMapData } from './hue/build';
 import { buildSaPaMapData } from './saPa/data';
 import { buildCoLangMapData } from './coLang/data';
+import { buildKheVongMapData } from './kheVong/data';
 import { setPits, underWater, type AABB, type BoxKind, type Pit } from './collision';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
@@ -18,7 +19,7 @@ import { MAP_PROPS, type MapProp } from './maps/mapProps';
  * Bắc (-Z) là phe Phòng thủ, Nam (+Z) là phe Tấn công.
  * Tọa độ "ô" (c, r): c tăng theo +X, r tăng theo +Z. Thế giới: x = ORIGIN + c*CELL.
  */
-export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa' | 'co_lang';
+export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa' | 'co_lang' | 'khe_vong';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
 /**
@@ -60,8 +61,12 @@ export const TDM_MAPS: { id: MapId; name: string; file: string | null }[] = [
 export const INFECTION_MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'co_lang', name: 'Di Tích Cổ', file: null },
 ];
+/** Bản đồ riêng của chế độ Vực Đá Thức Giấc, dựng hoàn toàn bằng code (world/kheVong/). */
+export const VUC_DA_MAPS: { id: MapId; name: string; file: string | null }[] = [
+  { id: 'khe_vong', name: 'Khe Vọng', file: null },
+];
 /** Mọi bản đồ của game, kể cả bản đồ riêng của Đấu đội và Đại Dịch. */
-export const ALL_MAPS = [...MAPS, ...TDM_MAPS, ...INFECTION_MAPS];
+export const ALL_MAPS = [...MAPS, ...TDM_MAPS, ...INFECTION_MAPS, ...VUC_DA_MAPS];
 /** Tên và file của một bản đồ bất kỳ. */
 export const mapInfo = (id: MapId) => ALL_MAPS.find((m) => m.id === id) ?? MAPS[0];
 /** Như isMapId nhưng nhận cả bản đồ riêng của Đấu đội (dùng cho gói tin online). */
@@ -157,6 +162,7 @@ export interface MapData {
   props?: MapProp[];
   /** Không có khu đặt bom: `sites` chỉ là mốc kỹ thuật cho bot (tâm đường A, B), không vẽ và không đặt bom được. */
   bombless?: boolean;
+  /** Vùng lưới đi lại phải tránh dù không có vật cản (khe sâu). */ navBlocks?: AABB[];
   /** Độ phóng radar (px / m), bỏ trống = 1,5. Map nhỏ phóng to hơn để radar nhìn gần như các map đặt bom. */
   radarZoom?: number;
   /** Điểm hồi sinh Đấu đội của từng phe, kèm hướng quay mặt ra lối đi. */
@@ -225,7 +231,7 @@ function kindOf(type: string, h: number, penetrable = false): BoxKind {
 
 
 /** Bản đồ có dữ liệu va chạm trong src/world/maps/*.json. */
-type GlbMapId = Exclude<MapId, 'hue' | 'sa_pa' | 'co_lang'>;
+type GlbMapId = Exclude<MapId, 'hue' | 'sa_pa' | 'co_lang' | 'khe_vong'>;
 
 interface MapJson {
   /** 'nav': radar dựng từ lưới đi lại (xem MapData.radarFromNav). */
@@ -302,6 +308,7 @@ export function buildMapData(id: MapId = 'hue'): MapData {
   if (id === 'hue') return buildHueMapData();
   if (id === 'sa_pa') return buildSaPaMapData();
   if (id === 'co_lang') return buildCoLangMapData();
+  if (id === 'khe_vong') return buildKheVongMapData();
   return buildGenericMap(id);
 }
 

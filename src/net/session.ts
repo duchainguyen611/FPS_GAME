@@ -30,7 +30,7 @@ export type BotCounts = Record<Team, number>;
 /** Số người mỗi đội theo chế độ: đặt bom 5, còn lại 8 (Tử chiến / Vua súng: 8 bộ đồ mỗi phe, vẫn đấu đơn). */
 export const teamSize = (mode: OnlineMode) => MAX_PLAYERS[mode] / 2;
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
-const isMode = (m: unknown): m is OnlineMode => m === 'bomb' || m === 'dm' || m === 'gg' || m === 'tdm' || m === 'inf';
+const isMode = (m: unknown): m is OnlineMode => m === 'bomb' || m === 'dm' || m === 'gg' || m === 'tdm' || m === 'inf' || m === 'vd';
 /** Số người thật tối đa của phòng theo chế độ. */
 export const maxHumans = (mode: OnlineMode) => MAX_PLAYERS[mode];
 
@@ -315,7 +315,7 @@ export class HostSession {
     for (const t of ['blue', 'orange'] as Team[]) sp[t] = [...g.spotted[t]].filter(([, at]) => g.time - at < 2).map(([id]) => id);
     const ak: Record<number, number> = {};
     for (const [key, inp] of this.inputs) { const c = this.charOf.get(key); if (c) ak[c.id] = inp.ack; }
-    this.room.broadcast({ k: 't', tm: r(g.time, 1000), f: g.chars.map(encodeFast), s: slow, m: encodeMatch(g), b: encodeBomb(g), sp, ak, gg: g.netGg(), inf: g.inf?.net(force), e: this.events });
+    this.room.broadcast({ k: 't', tm: r(g.time, 1000), f: g.chars.map(encodeFast), s: slow, m: encodeMatch(g), b: encodeBomb(g), sp, ak, gg: g.netGg(), inf: g.inf?.net(force), vd: g.vuc?.net(), e: this.events });
     this.events = [];
     if (!g.running) this.inMatch = false; // hết trận: về phòng chờ, chơi lại được
   }
@@ -490,6 +490,7 @@ export class ClientSession {
     for (const [id, o] of Object.entries(msg.s as Record<string, Slow>)) { const c = byId(+id); if (c) applySlow(g, c, o); }
     g.applyNetGg(msg.gg);
     g.inf?.applyNet(msg.inf);
+    g.vuc?.applyNet(msg.vd);
     if (this.synced) g.clientGgWatch(prevLevel, wasAlive);
     applyMatch(g, msg.m);
     const b = msg.b;
@@ -544,6 +545,7 @@ export class ClientSession {
       case 'match': g.presentMatchEvent(e.e, e.info ?? {}); break;
       case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, shotDefinition(WEAPONS[e.w as WeaponId], !!e.u), vec(e.e), { imp: e.i ?? [], blood: e.b ?? [], pen: e.p }); break;
       case 'inf': g.inf?.onEvent(e.ev); break;
+      case 'vuc': g.vuc?.onFx(e.ev); break;
       case 'infx': if (c) g.inf?.presentFx(c, e.fx); break;
       case 'melee': if (c) g.presentMelee(c, !!e.h, e.s ?? null); break;
       case 'nade': if (c) { g.grenades.throw(c, e.ty, vec(e.o), vec(e.v)); g.presentThrow(c, e.ty, !!e.l); } break;

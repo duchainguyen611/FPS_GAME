@@ -14,6 +14,7 @@ import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
 import { buildSaPaMeshes } from './saPa/build';
 import { buildCoLangMeshes } from './coLang/build';
+import { buildKheVongMeshes } from './kheVong/build';
 import { buildStallUmbrellas, buildCartHandles } from './daNangScenery';
 import { buildDnStairs } from './dnStairs';
 
@@ -476,6 +477,8 @@ function buildMapInto(map: MapData, scene: THREE.Object3D) {
   if (map.id === 'sa_pa') { buildBackdrop(scene, 'sa_pa', true); scene.add(buildSaPaMeshes()); return; }
   // Di Tích Cổ (Đại Dịch): cũng dựng bằng code (coLang/)
   if (map.id === 'co_lang') { buildBackdrop(scene, 'co_lang', true); scene.add(buildCoLangMeshes()); return; }
+  // Khe Vọng (Vực Đá Thức Giấc): cũng dựng bằng code (kheVong/)
+  if (map.id === 'khe_vong') { buildBackdrop(scene, 'khe_vong', true); scene.add(buildKheVongMeshes()); return; }
   const glb = mapModel(map.id);
   if (glb) return buildGlbMap(map, scene, glb.scene);
   // Không tải được .glb: dựng phố bằng code từ lưới và hộp va chạm như cũ

@@ -130,6 +130,10 @@ describe('map Di Tích Cổ', () => {
     expect(go(10.6, 1, CROUCH_H)).toBeGreaterThan(CAGE.x0 + 1);
     expect(go(13.6, -1, STAND_H)).toBeGreaterThan(CAGE.x0);
     expect(go(13.6, -1, CROUCH_H)).toBeLessThan(CAGE.x0 - 1);
+    // Cửa sau (V4.2 M14)
+    expect([go(15.8, 1, STAND_H), go(15.8, 1, STAND_H, true)].every((x) => x < CAGE.x1)).toBe(true);
+    expect(go(15.8, 1, CROUCH_H)).toBeGreaterThan(CAGE.x1);
+    expect(go(18.4, -1, CROUCH_H)).toBeLessThan(CAGE.x1 - 1);
   });
   it('không có ngõ cụt: mọi chỗ đứng trên mặt đất đều nối với sân chầu', () => {
     const f = nav.distanceField(0, -9.6, 0), stuck: string[] = [];

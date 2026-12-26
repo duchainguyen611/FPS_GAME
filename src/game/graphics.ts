@@ -46,7 +46,14 @@ const DUSK: Mood = {
   sun: 0xffb27c, sunK: 2.6, sky: 0xaebce4, ground: 0x6e5e58, skyK: 1.15, env: 0.3,
   fog: 0x8d7f8c, visibility: 210, top: 0x3c5486, mid: 0xb08a80, low: 0xdc9a6c, glow: 0xffb070, cloud: 0xb890a0,
 };
-export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : DAY);
+/** Khe Vọng: mỏ sâu lúc chiều mưa vừa tạnh, trời xám xanh, sương than; đèn mỏ và chỗ sáng bù giữ cho dễ đọc quái. */
+const MINE: Mood = {
+  sun: 0xffc9a0, sunK: 1.9, sky: 0xa6b8d0, ground: 0x565a60, skyK: 1.0, env: 0.28,
+  fog: 0x76828e, visibility: 170, top: 0x42546a, mid: 0x8a94a0, low: 0xc09a80, glow: 0xffb98a, cloud: 0x8c96a4,
+};
+/** Đích của cảnh kết Vực Đá: nắng sớm tràn xuống giếng mỏ. */
+export const VUC_DAWN = { sun: 0xffd6a0, sunK: 4.6, sky: 0xffe2c0, skyK: 1.9, fog: 0xe8b48c };
+export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : DAY);
 
 // ───────────────────────── Bóng đổ nhiều tầng ─────────────────────────
 

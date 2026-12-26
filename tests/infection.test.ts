@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { CHASE, HERO_HEAL, HERO_LIST, HERO_WINDOW, HEROES, INFECTION, PARASITE, PICKABLE, REGEN, SCORE, setInfectionVersion, SKILL, SUPPLY, ZOMBIES, infectionVersion } from '../src/game/infection/config';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { CHASE, HERO_HEAL, HERO_LIST, HERO_WINDOW, HEROES, INFECTION, KNOCKBACK, PARASITE, PICKABLE, REGEN, SCORE, setBalance, setInfectionVersion, SKILL, SUPPLY, ZOMBIES, infectionVersion } from '../src/game/infection/config';
 import { areOpponents, Match } from '../src/game/match';
 import { pickZombieSpawn } from '../src/game/infection/spawns';
 import { InfectionRules, levelFor, zombieMaxHp, type InfEvent } from '../src/game/infection/rules';
+
+beforeAll(() => setBalance([]));   // file này kiểm tra luật V4.1.1: tắt mọi cờ V4.2 (infectionBalance.test.ts)
 
 const DT = 1 / 60;
 const ids = Array.from({ length: 16 }, (_, i) => i + 1);
@@ -314,6 +316,10 @@ describe('Đại Dịch V4.1.1 — hỗ trợ đầu vòng, hồi tĩnh, điểm
     thin(r, 3); r.tick(DT);
     expect(r.tier).toBeNull();
   });
+  it('đạn luôn đẩy lùi: không mức nào, kỹ năng nào giảm quá nửa; bám đuổi chỉ nhanh hơn người một chút', () => {
+    for (const t of CHASE.tiers) { expect(t.push).toBe(1); expect(t.floor).toBeGreaterThan(1); expect(t.floor).toBeLessThanOrEqual(1.1); }
+    for (const z of Object.values(ZOMBIES)) expect(z.mods?.push ?? 1, z.id).toBeGreaterThanOrEqual(0.5);
+  });
   it('05: đứng yên đủ 3 giây mới hồi, trúng đúng giây 3 thì đợi tới giây 6, không vượt trần', () => {
     const r = active(), z = of(r, 'zombie').find((s) => s.boss)!, max = r.maxHp(z.id);
     let hp = max - 2500, first = 0;
@@ -491,11 +497,11 @@ describe('Đại Dịch — chỗ zombie hồi sinh', () => {
 describe('Đại Dịch — quay lại V4 theo trận (16)', () => {
   afterEach(() => setInfectionVersion('4.1.1'));
   it('bật V4 rồi tắt: số của V4 đúng, trở về không sót khoá nào', () => {
-    const before = JSON.stringify([INFECTION, ZOMBIES, HEROES, HERO_LIST, SCORE, SUPPLY, CHASE, REGEN, SKILL]);
+    const before = JSON.stringify([KNOCKBACK, INFECTION, ZOMBIES, HEROES, HERO_LIST, SCORE, SUPPLY, CHASE, REGEN, SKILL]);
     setInfectionVersion('4');
     expect([infectionVersion(), HEROES.guardian.hp, HERO_LIST.length, SUPPLY.perWave, SCORE.damagePer, REGEN.hp, ZOMBIES.healer.kind, INFECTION.heroDeath]).toEqual(['4', 2500, 2, 3, 0, 0, 'heal', 'infect']);
     setInfectionVersion('4.1.1');
-    expect(JSON.stringify([INFECTION, ZOMBIES, HEROES, HERO_LIST, SCORE, SUPPLY, CHASE, REGEN, SKILL])).toBe(before);
+    expect(JSON.stringify([KNOCKBACK, INFECTION, ZOMBIES, HEROES, HERO_LIST, SCORE, SUPPLY, CHASE, REGEN, SKILL])).toBe(before);
   });
   it('V4: Hero hết máu hoá zombie, cửa sổ Hero mở tới hết vòng', () => {
     setInfectionVersion('4');

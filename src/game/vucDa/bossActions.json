@@ -1,0 +1,120 @@
+{
+  "units": "seconds",
+  "bosses": {
+    "thiet_giac": {
+      "phaseCycles": [
+        "rush tusk",
+        "rush rails tusk",
+        "rush rails rush tusk"
+      ],
+      "abilities": {
+        "rush": {
+          "tracking": 2.0,
+          "lockedWarning": 1.8,
+          "activeMax": 2.0,
+          "damageNormal": 55.0,
+          "recovery": 2.0,
+          "cooldown": 4.0
+        },
+        "tusk": {
+          "tracking": 0.0,
+          "lockedWarning": 2.5,
+          "activeMax": 0.35,
+          "damageNormal": 30.0,
+          "recovery": 2.0,
+          "cooldown": 5.0
+        },
+        "rails": {
+          "tracking": 0.0,
+          "lockedWarning": 1.8,
+          "activeMax": 0.4,
+          "damageNormal": 34.0,
+          "recovery": 2.0,
+          "cooldown": 5.0
+        }
+      }
+    },
+    "liem_trieu": {
+      "phaseCycles": [
+        "slash discharge",
+        "slash dive discharge",
+        "slash cocoon dive discharge"
+      ],
+      "abilities": {
+        "slash": {
+          "tracking": 0.0,
+          "lockedWarning": 2.0,
+          "activeMax": 0.3,
+          "damageNormal": 32.0,
+          "recovery": 2.0,
+          "cooldown": 6.0
+        },
+        "dive": {
+          "tracking": 0.0,
+          "lockedWarning": 2.0,
+          "activeMax": 0.5,
+          "damageNormal": 40.0,
+          "recovery": 2.0,
+          "cooldown": 9.0
+        },
+        "cocoon": {
+          "tracking": 0.0,
+          "lockedWarning": 2.0,
+          "activeMax": 0.2,
+          "damageNormal": 14.0,
+          "recovery": 2.0,
+          "cooldown": 12.0
+        },
+        "discharge": {
+          "tracking": 0.0,
+          "lockedWarning": 8.0,
+          "activeMax": 0.25,
+          "damageNormal": 52.0,
+          "recovery": 2.0,
+          "cooldown": 12.0
+        }
+      }
+    },
+    "hac_long_dia_tam": {
+      "phaseCycles": [
+        "claw scales",
+        "claw breath scales",
+        "eclipse claw breath scales"
+      ],
+      "abilities": {
+        "claw": {
+          "tracking": 0.0,
+          "lockedWarning": 2.3,
+          "activeMax": 0.35,
+          "damageNormal": 44.0,
+          "recovery": 3.0,
+          "cooldown": 5.0
+        },
+        "scales": {
+          "tracking": 0.0,
+          "lockedWarning": 2.0,
+          "activeMax": 0.25,
+          "damageNormal": 28.0,
+          "recovery": 2.0,
+          "cooldown": 7.0
+        },
+        "breath": {
+          "tracking": 0.0,
+          "lockedWarning": 3.0,
+          "activeMax": 1.0,
+          "damageNormal": 48.0,
+          "recovery": 2.0,
+          "cooldown": 12.0
+        },
+        "eclipse": {
+          "tracking": 0.0,
+          "lockedWarning": 7.0,
+          "activeMax": 0.3,
+          "damageNormal": 68.0,
+          "recovery": 2.0,
+          "cooldown": 0.0
+        }
+      }
+    }
+  }
+}

@@ -22,7 +22,7 @@ export const INFECTION = {
   /** Quái Trùm (người chơi, góc nhìn thứ nhất) thấy mọi người còn sống xuyên tường, như Đột Kích (người dùng 2026-12-25). */
   bossSight: true as boolean,
   players: 16,
-  rounds: 9,             // 9 × (20 + 180 + 5) giây ≈ 30 phút một trận (người dùng 2026-12-25)
+  rounds: 12,            // 12 × (20 + 180 + 5) giây: tối đa 41 phút một trận (người dùng 2026-12-26)
   prepSeconds: 20,
   roundSeconds: 180,
   resultSeconds: 5,
@@ -75,29 +75,31 @@ export const TALK = {
   /** Nói sau sự kiện chừng này giây. */
   radioDelay: [0.5, 1.1] as readonly [number, number],
   chatDelay: [0.9, 2.2] as readonly [number, number],
+  /** Mỗi bot báo "đi nhặt đạn" cách nhau ít nhất chừng này giây; bạn bảo kê đáp sau chừng này giây. */
+  fetchGapSeconds: 25, coverDelay: 3.2,
   /** Còn từ chừng này người trở xuống thì nhắc nhau, một lần mỗi vòng. */
   few: 3,
   /** Tỉ lệ nói: có người bị nhiễm, hòm đạn tới, cảm ơn, đáp ping, đáp chat đội không rõ ý; gõ chat khi bị nhiễm, khi thua vòng. */
   lostChance: 0.4, supplyChance: 0.6, thanksChance: 0.6, pingReply: 0.6, teamReply: 0.5, infectedChat: 0.3, loseChat: 0.5,
 } as const;
 
-/** Lực đẩy của đạn lên zombie: có trần, không khoá cứng mục tiêu (V4.1.1 mục 2.1). */
+/** Lực đẩy của đạn lên zombie, có trần. Người dùng 2026-12-26: lúc nào trúng đạn cũng phải thấy bị đẩy lùi (mạnh hơn V4.1.1 mục 2.1); AK trúng liên tục thì đẩy quái lùi. */
 export const KNOCKBACK = {
-  perDamage: 0.03,       // m/s mỗi điểm sát thương
-  maxPerHit: 2,          // m/s mỗi phát
+  perDamage: 0.083,      // m/s mỗi điểm sát thương
+  maxPerHit: 5,          // m/s mỗi phát
   maxSpeed: 5,           // đẩy lùi không nhanh hơn chừng này
   slow: 0,               // phần tốc độ chạy mất khi trúng đạn: đạn không huỷ lệnh chạy
-  heroMul: 2.2,          // đòn Hero đẩy mạnh hơn
+  heroMul: 0.88,         // đòn Hero: 4,4 m/s mỗi nhát
   /** Gộp lực đẩy của đạn theo cửa sổ (giây), tổng không quá chừng này × V. */
-  window: 0.25, windowCap: 0.35,
+  window: 0.25, windowCap: 1.9,
   /** Kỹ năng bớt đẩy lùi có tác dụng cả với đòn Hero (luật V4); bản mới chỉ với đạn. */
   resistAll: false as boolean,
 };
 
 /** Hỗ trợ zombie khi còn đông người và sàn tốc độ bám đuổi (V4.1.1 mục 2.1). Tốc độ tính theo V = {@link HUMAN_SPEED}. */
 export const CHASE = {
-  /** Theo số người đã nhiễm trong vòng: phần sát thương súng, lực đẩy còn nhận, sàn tốc độ khi bám đúng một người. */
-  tiers: [{ min: 0, gun: 0.8, push: 0.45, floor: 1.18 }, { min: 1, gun: 0.9, push: 0.7, floor: 1.15 }, { min: 3, gun: 1, push: 1, floor: 1.12 }],
+  /** Theo số người đã nhiễm trong vòng: phần sát thương súng, lực đẩy còn nhận, sàn tốc độ khi bám đúng một người. Người dùng 2026-12-26: đẩy lùi đủ ở mọi mức, chỉ nhanh hơn người một chút. */
+  tiers: [{ min: 0, gun: 0.8, push: 1, floor: 1.08 }, { min: 1, gun: 0.9, push: 1, floor: 1.08 }, { min: 3, gun: 1, push: 1, floor: 1.08 }],
   floor: 1.05, cap: 1.45,
   /** Bám sau chừng này giây thấy và chạy về cùng một người, trong tầm (m), lệch hướng tối đa (độ); mất dấu quá `lose` giây thì thôi. */
   after: 1, range: 25, angle: 60, lose: 0.4,
@@ -138,11 +140,11 @@ export interface ZombieDef {
 
 /** Bảng 8 chủng. HP và ngoại hình giữ nguyên từ V4; kỹ năng theo V4.1.1 mục 3; tốc độ chạy là số thử nghiệm. */
 export const ZOMBIES: Record<ZombieId, ZombieDef> = {
-  boss: { id: 'boss', name: 'Quái Trùm', role: 'Mở đường', hp: 12000, speed: 6.35, skill: 'Khiên sét', tip: 'Chạy nhanh thêm 25%, giảm 65% sát thương súng, 25% cận chiến, 80% lực đẩy trong 3 giây', kind: 'shield', cooldown: 18, duration: 3, mods: { speed: 1.25, gun: 0.35, melee: 0.75, push: 0.2 },
+  boss: { id: 'boss', name: 'Quái Trùm', role: 'Mở đường', hp: 12000, speed: 6.35, skill: 'Khiên sét', tip: 'Chạy nhanh thêm 25%, giảm 65% sát thương súng, 25% cận chiến, 50% lực đẩy trong 3 giây', kind: 'shield', cooldown: 18, duration: 3, mods: { speed: 1.25, gun: 0.35, melee: 0.75, push: 0.5 },
     look: { scale: [1.26, 1.14, 1.24], arm: 1.12, head: 0.92, skin: 0x6a2224, dark: 0x260e10, glow: 0xff3a24 } },
   mutant: { id: 'mutant', name: 'Đột Biến', role: 'Cơ động', hp: 4500, speed: 6.4, skill: 'Cuồng tốc', tip: 'Chạy nhanh thêm 45% trong 4 giây, cào không mất tốc', kind: 'dash', cooldown: 12, duration: 4, mods: { speed: 1.45 },
     look: { scale: [1.12, 1.0, 1.1], arm: 1.12, head: 0.94, skin: 0x8c5c44, dark: 0x3a2018, glow: 0xffa040 } },
-  armored: { id: 'armored', name: 'Thiết Giáp', role: 'Chống chịu', hp: 6500, speed: 5.95, skill: 'Xung phong', tip: 'Chạy nhanh thêm 25%, giảm 45% sát thương súng, 20% cận chiến, 75% lực đẩy trong 4 giây', kind: 'rush', cooldown: 16, duration: 4, mods: { speed: 1.25, gun: 0.55, melee: 0.8, push: 0.25 },
+  armored: { id: 'armored', name: 'Thiết Giáp', role: 'Chống chịu', hp: 6500, speed: 5.95, skill: 'Xung phong', tip: 'Chạy nhanh thêm 25%, giảm 45% sát thương súng, 20% cận chiến, 50% lực đẩy trong 4 giây', kind: 'rush', cooldown: 16, duration: 4, mods: { speed: 1.25, gun: 0.55, melee: 0.8, push: 0.5 },
     look: { scale: [1.2, 1.0, 1.18], arm: 1.0, head: 0.95, skin: 0x7d7f82, dark: 0x33363a, glow: 0x9fd4ff } },
   shade: { id: 'shade', name: 'Ẩn Ảnh', role: 'Tiếp cận', hp: 3500, speed: 6.5, skill: 'Ẩn thân', tip: 'Gần như tàng hình 5 giây, bị bắn thì lộ thoáng qua, cào thì hiện hẳn. Nhảy cao hơn 15%', kind: 'veil', cooldown: 17, duration: 5,
     look: { scale: [0.86, 1.03, 0.84], arm: 1.1, head: 0.95, skin: 0x4a3a62, dark: 0x140f1f, glow: 0xb070ff } },
@@ -288,6 +290,33 @@ export const AI = {
   dangerRange: 6.5, crowdRange: 11, crowdCount: 3, escapeRepick: 1.6,
   lowReserve: 0.3, supplyRange: 26,
   heroThink: [0.8, 3.2] as [number, number], heroNeed: 0.55,
+  /**
+   * Bot khôn hơn (người dùng 2026-12-26), mỗi phần một công tắc để đo riêng: dao kết liễu zombie nháy đỏ, Hero đứng đánh
+   * khi chạy cũng không thoát, người leo nóc để thoát, zombie dồn vào một Hero, dùng kỹ năng đúng lúc và leo nhiều lối, người đi nhặt đạn sớm.
+   */
+  smart: { knife: true as boolean, hero: true as boolean, parkour: true as boolean, pack: true as boolean, supply: true as boolean },
+  /** Dao kết liễu: còn huyết thanh thì liều lao ra trong tầm `range` m, đã lao thì đuổi tới `chase` m; hết huyết thanh thì đứng thủ, chỉ chém con đã vào sát `bare` m (người dùng 2026-12-26). Số zombie khoẻ được phép ở gần con mồi khi còn / hết huyết thanh, bán kính tính (m). */
+  finisher: { range: 6.5, bare: 2.2, chase: 8, others: 2, bareOthers: 0, crowd: 3.5 },
+  /**
+   * Hero săn zombie: dưới phần máu `low` mới tính chuyện rút, và chỉ khi zombie gần nhất còn cách hơn `headStart` m (sát rồi thì chạy không kịp).
+   * Con chém một đòn là gục được "gần" hơn `kill` m, đang yếu máu thì `heal` m (hạ được thì hồi máu). Từ `guard` con ở sát thì Thủ thế;
+   * từ `pack` con quanh `ring` m thì vừa chém vừa lùi để cả đàn ở trước mặt. Lướt tới khi quanh đó không quá `dash` con.
+   */
+  heroHunt: { low: 0.2, headStart: 4, kill: 3, heal: 6, guard: 2, pack: 3, ring: 4, dash: 5 },
+  /** Leo nóc thoát thân: nóc cao hơn chỗ bật chừng này (m) thì vuốt không với tới; tầm tìm (m); phải tới chân bậc trước zombie chừng này (m); điểm an toàn (ngang chỗ cách zombie chừng đó mét, vì vuốt không với tới) và điểm thêm cho bot thích chạy nhảy; chênh cao (m) để coi là zombie đã lên cùng mặt. */
+  nest: { height: 1.8, range: 18, lead: 2, safe: 25, bonus: 9, level: 1.2 },
+  /** Đàn đánh Hero: mỗi bạn đang đuổi cùng Hero (tối đa `max`) làm Hero đó "gần" hơn `mate` m thay vì tản ra; Hero mất hết máu "gần" hơn `hurt` m. */
+  heroFocus: { mate: 2, max: 6, hurt: 10 },
+  /** Kỹ năng chạy nhanh: chỉ bật khi tính ra đuổi kịp trong lúc còn hiệu lực (nhân `sure` cho chắc), mục tiêu xa hơn `min` m và trong `max` m. */
+  chase: { sure: 0.85, min: 3.5, max: 18 },
+  /** Leo bệ: lối nào đã có bạn đang leo thì "xa" thêm chừng này mét mỗi con, để đàn lên từ nhiều phía. */
+  climbShare: 9,
+  /** Đi nhặt đạn: đạn dự trữ còn dưới phần này thì đi, tầm tìm (m), rời chỗ thủ khi zombie gần nhất cách hơn (m), phạt mỗi zombie chắn đường (m); súng rỗng hoặc đang nạp thì giữ khoảng cách xa hơn mấy lần. */
+  /** Bảo kê người đi nhặt đạn: bạn gần nhất trong `range` m, còn hơn phần đạn `ammo`, đi theo cách `keep` m; zombie quanh người đó `guard` m được ưu tiên bắn thêm `focus` m. */
+  escort: { range: 16, ammo: 0.5, keep: 5, guard: 9, focus: 8 },
+  refill: { low: 0.45, range: 34, calm: 12, block: 14, unarmed: 1.4 },
+  /** Còn chừng này giây thì cả đàn bỏ tụ, bỏ hồi máu, cùng xông. */
+  lastRush: 40,
   /** Bot người thích chỗ thủ một cửa thêm chừng này điểm (nhân cá tính giữ chỗ). */
   strongBonus: 14,
   /** Bệ cao: zombie tới gần chừng này (m) trên mặt bệ thì người nhảy xuống; số bot cùng leo; giây cho mỗi cú nhảy. */
@@ -332,7 +361,7 @@ const heroV4 = (dmg: number, hits: number[], interval: number, range: number, ar
 /** Các số của V4 khác V4.1.1. Đủ để chạy lại đúng luật cũ: điểm, Hero, kỹ năng, hòm đạn. */
 export const V4 = {
   INFECTION: { heroDeath: 'infect', heroShareLock: false, bossSight: false },
-  KNOCKBACK: { slow: 0.4, windowCap: 1e9, resistAll: true },
+  KNOCKBACK: { perDamage: 0.03, maxPerHit: 2, heroMul: 2.2, slow: 0.4, windowCap: 1e9, resistAll: true },
   CHASE: { tiers: [{ min: 0, gun: 1, push: 1, floor: 0 }], floor: 0, cap: 99 },
   REGEN: { hp: 0 },
   ZOMBIES: {
@@ -391,6 +420,45 @@ export function setInfectionVersion(v: InfVersion) {
 export function preferredInfectionVersion(): InfVersion {
   try { return (new URLSearchParams(location.search).get('daidich') ?? localStorage.getItem('diemNong.daiDich')) === '4' ? '4' : '4.1.1'; } catch { return '4.1.1'; }
 }
+
+// ───────── Cân bằng V4.2 (Diem_Nong_Dai_Dich_V4_2_Can_Bang.md): mỗi mục một cờ, tắt hết là luật V4.1.1 ─────────
+
+export const BALANCE_IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11', 'M12', 'M13'] as const;
+export type BalanceId = (typeof BALANCE_IDS)[number];
+/** Cờ bật sẵn. Đổi theo số đo, xem production/qa/dai-dich-v4-2.md. */
+export const BALANCE_DEFAULT: readonly BalanceId[] = ['M1', 'M2', 'M4', 'M9', 'M12'];
+/** Số của từng mục (mục 4, 5 của file V4.2). M1 không có số riêng: trần đẩy × phần lực đẩy còn nhận. */
+export const V42 = {
+  /** Sàn tốc độ zombie trong pha Hero; Lưỡi Kiếm lúc thường / sau khi chém trúng (× V), kéo dài (giây). */
+  M2: { floor: 1.05, blade: 1.05, bladeHit: 1.15, seconds: 3 },
+  /** Mỗi Hero mất tối đa chừng này máu vì zombie thường trong mọi khoảng `window` giây, tính trước Thủ thế. */
+  M3: { cap: 2400, window: 1 },
+  M4: { mutant: 3, armored: 3, shade: 3, healer: 2, mist: 2, ape: 3, frenzy: 3 } as Record<ZombieId, number>,
+  M5: { none: 3, normal: 5, swarm: 7, swarmCount: 10 },
+  M6: { after: 45, mul: 0.7 },
+  M7: { max: 75 },
+  M8: { count: 1, hp: 1.25 },
+  M9: { lock: 1.2 },
+  M10: { at: [0, 1, 3, 5], hp: [1, 1.2, 1.4, 1.6], bossHp: [1, 1.1, 1.2, 1.3] },
+  M11: { infect: 4, serum: 1, heroDown: 5, zombieWin: 3 },
+  M12: { bonus: 2 },
+  M13: { refill: 0.6 },
+};
+let balance: ReadonlySet<BalanceId> = new Set(BALANCE_DEFAULT);
+/** Cờ đang có hiệu lực? Luật V4 cũ thì mọi cờ đều tắt. */
+export const flag = (id: BalanceId) => version !== '4' && balance.has(id);
+/** Đặt cờ cho trận sắp dựng (máy khách nhận của chủ phòng). Mã lạ bị bỏ qua. */
+export function setBalance(ids: readonly string[]) { balance = new Set(BALANCE_IDS.filter((x) => ids.includes(x))); }
+/** Các cờ đang bật, để gửi mạng và ghi báo cáo. */
+export const balanceFlags = () => BALANCE_IDS.filter((x) => balance.has(x));
+/** Cờ người chơi muốn: `?canbang=M1,M4` hoặc localStorage 'diemNong.canBang' ('' hay 'tat' = tắt hết). Không đặt thì dùng {@link BALANCE_DEFAULT}. */
+export function preferredBalance(): readonly string[] {
+  try { return (new URLSearchParams(location.search).get('canbang') ?? localStorage.getItem('diemNong.canBang'))?.toUpperCase().split(/[\s,]+/) ?? BALANCE_DEFAULT; } catch { return BALANCE_DEFAULT; }
+}
+/** Mốc tiến hoá và hệ số máu đang dùng. */
+export const evolution = () => (flag('M10') ? V42.M10 : EVOLUTION);
+/** Tốc độ chạy của Hero (× V); `hit`: Lưỡi Kiếm vừa chém trúng. */
+export const heroSpeed = (id: HeroId, hit = false) => (id === 'blade' && flag('M2') ? (hit ? V42.M2.bladeHit : V42.M2.blade) : HEROES[id].speedMul);
 
 /** Bấm một loại lựu trong cửa hàng: thêm một quả; đã đủ số của loại đó thì bỏ hết loại đó. Quá số quả mang được thì quả khác loại chọn trước nhất bị thay. */
 export function pickGrenade(list: readonly GrenadeId[], id: GrenadeId): GrenadeId[] {

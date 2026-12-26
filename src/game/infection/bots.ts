@@ -13,7 +13,7 @@ import type { NavPoint } from '../../world/nav';
 import { AREAS, CAGE, HOP, JUMP_LINKS, landing, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
 import { RADIUS, type Character } from '../character';
 import { WEAPONS, type GrenadeId, type GunId } from '../weapons';
-import { AI, BOT, CLAW, clawOf, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, PICKABLE, REGEN, SCORE, SKILL, ZOMBIES, type HeroId } from './config';
+import { AI, BOT, CLAW, clawOf, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, REGEN, SCORE, SKILL, ZOMBIES, type HeroId } from './config';
 import { hopSpots, landed, steerJump } from './hops';
 import { reserveFrac, type InfectionMode } from './mode';
 import { stepOrb } from './orbs';
@@ -71,6 +71,10 @@ interface Mind {
   turnPickAt: number;
   /** Bắt đầu đợi đàn lúc nào (chiến thuật tụ đàn). */
   waitAt: number;
+  /** Đồng đội đang đi nhặt đạn mà mình bảo kê. */
+  cover: number | null;
+  /** Zombie nháy đỏ đang lao vào chém. */
+  prey: number | null;
   /** Zombie yếu đang lui về đứng hồi máu; lúc được xét lui lần nữa. */
   mending: boolean;
   mendAt: number;
@@ -122,6 +126,9 @@ export class InfectionBots {
   /** Chiến thuật đang dùng của hai phe và những gì đã học. */
   readonly tactics = new InfectionTactics(loadTactics());
 
+  /** Một bot người vừa bắt đầu đi nhặt đạn, kèm bot nhận bảo kê (để nói bộ đàm). */
+  onFetch: ((c: Character, cover: Character | null) => void) | null = null;
+
   constructor(private m: InfectionMode) {}
   private get g() { return this.m.g; }
   /** Bệ cao hoặc nóc nhảy tới được đang đứng (hoặc đích nằm trên đó); chỗ lưới đi bộ tới được thì không tính. */
@@ -140,7 +147,7 @@ export class InfectionBots {
         c, state: 'Prepare', nextThink: 0, known: new Map(), target: null, goal: null, path: null, pi: 0, pathAt: -9, mark: { x: 0, z: 0, t: 0 }, fails: 0,
         dodge: { x: 0, z: 0, until: 0 }, jumpAt: 0, area: null, post: null, moveAt: 0, scanYaw: 0, scanAt: 0, errY: 0, errP: 0, errAt: 0, hold: Math.random(), roam: Math.random(),
         flank: Math.random(), strafe: 1, strafeAt: 0, heroAt: 0, nadeAt: 0, hurtSum: 0, hurtAt: 0, deathsHere: 0, via: null, avoid: new Map(), jump: null, climb: null, turnPickAt: 0, waitAt: 0,
-        mending: false, mendAt: 0, lob: null, lobAt: 0, cutAt: 0, gain: { id: -1, d: 0, t: 0 }, seen: { id: -1, n: -1, at: 0 },
+        cover: null, prey: null, mending: false, mendAt: 0, lob: null, lobAt: 0, cutAt: 0, gain: { id: -1, d: 0, t: 0 }, seen: { id: -1, n: -1, at: 0 },
       };
       this.minds.set(c.id, b);
     }
@@ -163,9 +170,11 @@ export class InfectionBots {
       this.reset(b);
       b.area = b.post = null;
       b.deathsHere = 0;
-      if (!c.human) this.m.rules.chooseClass(c.id, this.tactics.pickClass(PICKABLE));
+      if (!c.human) this.pickClass(c);
     }
   }
+  /** Bot chọn chủng trong số còn suất. */
+  private pickClass(c: Character) { const free = this.m.rules.freeClasses(c.id); if (free.length) this.m.rules.chooseClass(c.id, this.tactics.pickClass(free)); }
   /** Vừa bùng dịch: đánh giá lại ngay. */
   outbreak() {
     this.tactics.start(this.m.rules.survivors);
@@ -185,7 +194,7 @@ export class InfectionBots {
   /** Đổi vai / chết / hồi sinh: huỷ việc cũ, đổi trí nhớ đúng nhịp đó. */
   changed(c: Character) {
     const b = this.mind(c);
-    if (this.m.role(c) === 'respawning') { b.deathsHere++; if (!c.human) this.m.rules.chooseClass(c.id, this.tactics.pickClass(PICKABLE)); }
+    if (this.m.role(c) === 'respawning') { b.deathsHere++; if (!c.human) this.pickClass(c); }
     if (this.m.role(c) !== 'eliminated') this.tactics.life(this.m.slot(c).nextCls);
     this.reset(b);
     this.shared.blue.delete(c.id);
@@ -198,6 +207,7 @@ export class InfectionBots {
     b.goal = b.path = b.via = b.jump = b.climb = null;
     b.fails = 0;
     b.mending = false;
+    b.prey = b.cover = null;
     b.lob = null;
     b.cutAt = b.mendAt = 0;
     b.gain.id = -1;
@@ -282,6 +292,11 @@ export class InfectionBots {
         if (t - k.t > AI.memory) b.known.delete(o.id);
       }
     }
+    // Quái Trùm có icon trên đầu mọi người còn sống như người chơi (InfectionMode.bossSees): biết chỗ, nhưng không tính là đang thấy
+    if (AI.smart.pack) for (const o of g.chars) {
+      if (o.team !== foe || !m.bossSees(c, o) || b.known.get(o.id)?.visible) continue;
+      b.known.set(o.id, { x: o.pos.x, y: o.pos.y, z: o.pos.z, t, visible: false, react: t + this.cfg.react[0] });
+    }
     for (const s of g.sounds) {
       if (s.team === c.team || t - s.time > this.cfg.think * 1.2) continue;
       const src = m.char(s.sourceId);
@@ -341,6 +356,18 @@ export class InfectionBots {
     if (m.slot(c).offer) this.considerHero(b); else b.heroAt = 0;
     const th = this.threats(b, 3), near = th[0], close = th.filter((x) => x.d < AI.crowdRange).length, plan = this.tactics.humanPlan, roam = plan.roam > 0.5;
     if (b.area && inside(b.area, c.pos)) this.tactics.held(b.area.id, this.cfg.think);
+    // Sắp hết đạn mà quanh đây đang vắng: rời chỗ thủ đi nhặt ngay, đừng đợi cạn rồi mới chạy
+    if (AI.smart.supply && (!near || near.d > AI.refill.calm) && this.resupply(b, th)) return;
+    if (b.cover !== null && (!near || near.d > AI.dangerRange) && this.escort(b)) return;
+    // Đang đứng trên nóc vuốt không với tới: ở lại bắn; có con leo lên cùng mặt thì nhảy xuống phía vắng
+    const nest = AI.smart.parkour && near && near.d < AI.crowdRange * 1.5 && c.onGround && !b.jump ? this.perchAt(c.pos) : undefined;
+    if (nest && this.isNest(nest)) {
+      const up = th.some((x) => x.d < AI.perchBail && Math.abs(x.k.y - c.pos.y) < AI.nest.level);
+      if (up || reserveFrac(c) <= 0.05) { if (b.state !== 'HumanEscape' || !b.goal || this.perchAt(b.goal) === nest) this.pickEscape(b, nest); b.state = 'HumanEscape'; return; }
+      b.state = 'HumanDefend';
+      if (!b.goal || this.perchAt(b.goal) !== nest) { b.goal = this.nestPost(nest, c.pos); b.path = null; }
+      return;
+    }
     // Đã vào chỗ thủ một cửa: tử thủ, chạy ra chỉ đâm đầu vào zombie. Giữ tới khi hết đạn dự trữ
     if (b.area?.door && inside(b.area, c.pos) && reserveFrac(c) > 0.05 && !(roam && close)) {
       // Zombie đã nhảy lên tới mặt bệ: nhảy xuống bỏ chạy, còn hơn đứng chịu trận
@@ -350,24 +377,14 @@ export class InfectionBots {
       if (b.goal !== b.post) { b.goal = b.post; b.path = null; }
       return;
     }
-    const danger = AI.dangerRange * plan.danger * (0.8 + 0.5 * b.roam) * (m.slot(c).serum ? 0.85 : 1.1);
+    const danger = AI.dangerRange * plan.danger * (0.8 + 0.5 * b.roam) * (m.slot(c).serum ? 0.85 : 1.1) * (AI.smart.supply && (c.reloadEnd || c.weapon.mag === 0) ? AI.refill.unarmed : 1);   // súng đang rỗng thì giữ khoảng cách xa hơn
     if ((near && near.d < danger) || close >= AI.crowdCount) {
       if (b.state !== 'HumanEscape' || !b.goal || t - b.moveAt > AI.escapeRepick || dist(b.goal, c.pos) < 1.5) this.pickEscape(b);
       b.state = 'HumanEscape';
       return;
     }
     if (b.state === 'HumanEscape' && near && near.d < danger * 1.7 && b.goal && dist(b.goal, c.pos) > 1.5) return;   // chạy cho hết đà
-    // Tiếp tế: chỉ khi thiếu đạn và đường tới hộp không quá xa / nguy hiểm
-    const left = reserveFrac(c);
-    if (left < AI.lowReserve || (left < 0.6 && b.state === 'HumanSupply')) {
-      let box = null, bs = AI.supplyRange * (left < 0.1 ? 2 : 1);
-      for (const s of r.supplies) {
-        const d = dist(s, c.pos), risk = th.filter((x) => dist(x.k, s) < 8).length * 10
-          + (SCORE.damagePer && [...this.minds.values()].some((o) => o !== b && o.c.alive && o.state === 'HumanSupply' && o.goal && dist(o.goal, s) < 0.3) ? AI.supplyRange / 2 : 0);   // đồng đội sắp nhặt thì nhường
-        if (d + risk < bs && (s.until - r.time) * 4.5 > d) { bs = d + risk; box = s; }
-      }
-      if (box) { b.state = 'HumanSupply'; if (!b.goal || dist(b.goal, box) > 0.3) { b.goal = box; b.path = null; } return; }
-    }
+    if (this.resupply(b, th)) return;
     if (roam && !near && t - b.moveAt > AI.roamSeconds) { b.state = 'HumanDefend'; this.chooseArea(b, true); return; }
     if (b.state !== 'HumanDefend' || !b.post) {
       b.state = 'HumanDefend';
@@ -376,8 +393,53 @@ export class InfectionBots {
     }
   }
 
+  /** Thiếu đạn: chọn hòm gần, đường tới và chỗ rơi ít zombie, còn kịp trước khi hòm mất. Trả true khi đang đi nhặt. */
+  private resupply(b: Mind, th: { id: number; k: Known; d: number }[]): boolean {
+    const { m } = this, c = b.c, r = m.rules, left = reserveFrac(c), S = AI.refill, smart = AI.smart.supply;
+    if (!(left < (smart ? S.low : AI.lowReserve) || (left < 0.6 && b.state === 'HumanSupply'))) return false;
+    let box: (typeof r.supplies)[number] | null = null, bs = smart ? S.range : AI.supplyRange;
+    if (left < 0.1) bs = AI.supplyRange * 2;
+    for (const s of r.supplies) {
+      if (!r.canTake(c.id, s.id)) continue;
+      const d = dist(s, c.pos);
+      let risk = th.filter((x) => dist(x.k, s) < 8).length * 10
+        + ((smart || SCORE.damagePer) && [...this.minds.values()].some((o) => o !== b && o.c.alive && o.state === 'HumanSupply' && o.goal && dist(o.goal, s) < 0.3) ? AI.supplyRange / 2 : 0);   // đồng đội sắp nhặt thì nhường
+      // Zombie nằm chắn ngay trên đường tới hòm
+      if (smart) for (const x of th) if (x.d < d && ((s.x - c.pos.x) * (x.k.x - c.pos.x) + (s.z - c.pos.z) * (x.k.z - c.pos.z)) > 0.7 * d * dist(x.k, c.pos)) risk += S.block;
+      if (d + risk < bs && (s.until - r.time) * 4.5 > d) { bs = d + risk; box = s; }
+    }
+    if (!box) return false;
+    if (smart && b.state !== 'HumanSupply') this.onFetch?.(c, this.askCover(b));
+    b.state = 'HumanSupply';
+    if (!b.goal || dist(b.goal, box) > 0.3) { b.goal = box; b.path = null; }
+    return true;
+  }
+
+  /** Nhờ bot gần nhất còn đạn và đang rảnh đi theo bảo kê. */
+  private askCover(b: Mind): Character | null {
+    const E = AI.escort, c = b.c;
+    let best: Mind | null = null, bd: number = E.range;
+    for (const o of this.minds.values()) {
+      if (o === b || o.c.human || !o.c.alive || this.m.role(o.c) !== 'human') continue;
+      if (o.cover === c.id) return o.c;
+      const d = dist(o.c.pos, c.pos);
+      if (d < bd && o.cover === null && o.state === 'HumanDefend' && Math.abs(o.c.pos.y - c.pos.y) < 1 && reserveFrac(o.c) > E.ammo) { best = o; bd = d; }
+    }
+    if (best) best.cover = c.id;
+    return best?.c ?? null;
+  }
+  /** Đang bảo kê: bám theo người đi nhặt tới khi họ nhặt xong. Trả false khi hết việc. */
+  private escort(b: Mind): boolean {
+    const o = b.cover === null ? null : this.m.char(b.cover), q = o && this.minds.get(o.id);
+    if (!o || !q || !o.alive || q.state !== 'HumanSupply') { b.cover = null; return false; }
+    b.state = 'HumanDefend';
+    if (dist(o.pos, b.c.pos) < AI.escort.keep) { b.goal = null; b.path = null; }
+    else if (!b.goal || dist(b.goal, o.pos) > AI.escort.keep / 2) { b.goal = { x: o.pos.x, y: o.pos.y, z: o.pos.z }; b.path = null; }
+    return true;
+  }
+
   /** Đường thoát: chỗ xa mọi zombie đã biết, hướng chạy không xuyên qua chúng, không quá đông. */
-  private pickEscape(b: Mind) {
+  private pickEscape(b: Mind, not?: Perch) {
     const c = b.c, th = this.threats(b, 3.5), t = this.g.time;
     let best: At | null = null, score = -Infinity, area: Area | null = null;
     for (const a of AREAS) for (const p of [...a.escape, ...a.posts]) {
@@ -397,9 +459,26 @@ export class InfectionBots {
       if (a.capacity <= this.crowd(a, b)) v -= 6;
       if (v > score) { score = v; best = p; area = a; }
     }
-    if (best) { b.goal = best; b.path = null; b.area = area; b.post = area!.posts.includes(best) ? best : pick(area!.posts); }
+    // Parkour: nóc nào tới chân bậc trước zombie và chưa đủ người thì leo lên đó
+    const N = AI.nest;
+    if (AI.smart.parkour && this.m.isHuman(c) && c.onGround) for (const p of [...PERCHES, ...hopSpots(this.g.nav, this.g.boxes)]) {
+      if (p === not || !this.isNest(p) || dist(p.top, c.pos) > N.range) continue;
+      const way = p.climbs.map((w) => ({ w, d: dist(w.from, c.pos) })).filter(({ w, d }) => d < N.range && Math.abs(w.from.y - c.pos.y) < 1.5 && th.every((z) => dist(z.k, w.from) > d + N.lead)).sort((x, y) => x.d - y.d)[0];
+      if (!way || b.avoid.get(p.top.x * 1000 + p.top.z)! > t) continue;
+      let mates = 0;
+      for (const o of this.minds.values()) if (o !== b && o.c.alive && o.c.team === 'blue' && o.goal && Math.abs(o.goal.y - p.y) < 0.6 && on(o.goal)(p)) mates++;
+      if (mates >= p.cap) continue;
+      const v = N.safe + N.bonus * (0.6 + 0.8 * b.roam) - way.d * 0.6 - way.w.via.length + Math.random() * 4;
+      if (v > score) { score = v; best = this.nestPost(p, way.w.via.at(-1) ?? way.w.from); area = null; b.climb = { perch: p.id, way: way.w }; }
+    }
+    if (best) { b.goal = best; b.path = null; if (area) { b.climb = null; b.area = area; b.post = area.posts.includes(best) ? best : pick(area.posts); } else b.area = b.post = null; }
     b.moveAt = t;
   }
+
+  /** Mặt nóc đủ cao so với chỗ bật để zombie ở dưới không cào tới. */
+  private isNest(p: Perch) { return p.climbs.every((w) => p.y - w.from.y >= AI.nest.height); }
+  /** Chỗ đứng trên nóc gần `from` nhất. */
+  private nestPost(p: Perch, from: { x: number; z: number }): At { return p.posts.map(([x, z]) => ({ x, y: p.y, z })).sort((a, b) => dist(a, from) - dist(b, from))[0]; }
 
   /** Thanh đầy: còn đạn và vị trí yên thì có thể giữ súng, bị áp sát thì hoá Hero (mục 13.2). */
   private considerHero(b: Mind) {
@@ -442,7 +521,7 @@ export class InfectionBots {
     const prey = combat && !b.jump ? this.knifePrey(b) : null;
     const mate = combat && !prey ? this.rescueTarget(b, tgt?.d ?? 99) : null;
     if (mate) this.rescue(b, mate, dt);
-    else if (prey) { const s = this.knife(b, prey, dt); wx = s.x; wz = s.z; }
+    else if (prey) { const s = this.knife(b, prey, dt); if (m.slot(c).serum || !AI.smart.knife) { wx = s.x; wz = s.z; } }
     else if (tgt) this.shoot(b, tgt, dt);
     else {
       this.scan(b, wx, wz, dt);
@@ -500,12 +579,33 @@ export class InfectionBots {
   /** Zombie nhấp nháy ở sát bên, quanh đó vắng: đáng rút dao kết liễu cho khỏi hồi sinh. Còn huyết thanh mới dám. */
   private knifePrey(b: Mind) {
     const { m, g } = this, c = b.c;
+    if (AI.smart.knife) return this.finisher(b);
     if (!m.slot(c).serum || c.isBlind(g.time)) return null;
     const near = this.threats(b, 1).filter((x) => x.k.visible && x.d < 7), extra = this.tactics.humanPlan.knife;
     if (near.length > AI.knifeCrowd + (extra > 1 ? 2 : 1)) return null;
     for (const x of near) {
       const o = m.char(x.id)!;
       if (g.time >= x.k.react && x.d < AI.knifeRange + extra && Math.abs(o.pos.y - c.pos.y) < 0.8 && m.finishable(o) && !o.isSpawnProtected(g.time) && g.nav.walkable(c.pos.x, c.pos.z, o.pos.x, o.pos.z, c.pos.y, o.pos.y)) return o;
+    }
+    return null;
+  }
+  /**
+   * Chọn con nháy đỏ để rút dao: súng bắn chết thì nó hồi sinh, một nhát dao là loại hẳn. Còn huyết thanh thì chủ
+   * động lao ra; hết huyết thanh thì giữ chỗ, chỉ chém con đã ở sát tay. Quá nhiều con khoẻ bám quanh con mồi thì thôi. Đã lao ra thì đuổi tới cùng, không đổi ý giữa chừng.
+   */
+  private finisher(b: Mind) {
+    const { m, g } = this, c = b.c, F = AI.finisher, old = b.prey, serum = m.slot(c).serum;
+    b.prey = null;
+    if (c.isBlind(g.time)) return null;
+    const seen = this.threats(b, 1).filter((x) => x.k.visible && g.time >= x.k.react);
+    for (const x of seen) {
+      const o = m.char(x.id)!, d = dist(o.pos, c.pos), reach = d < WEAPONS.dao.range!;
+      if (d > (!serum ? F.bare : x.id === old ? F.chase : F.range + this.tactics.humanPlan.knife) || !m.finishable(o) || o.isSpawnProtected(g.time) || Math.abs(o.pos.y - c.pos.y) > 0.8) continue;
+      const others = seen.filter((y) => y !== x && dist(y.k, o.pos) < F.crowd && !m.finishable(m.char(y.id)!)).length;
+      if (others > (serum ? F.others : F.bareOthers) + (reach ? 1 : 0)) continue;
+      if (!reach && !g.nav.walkable(c.pos.x, c.pos.z, o.pos.x, o.pos.z, c.pos.y, o.pos.y)) continue;
+      b.prey = o.id;
+      return o;
     }
     return null;
   }
@@ -521,13 +621,14 @@ export class InfectionBots {
   private shootTarget(b: Mind) {
     const t = this.g.time, focus = this.tactics.humanPlan.focus;
     let best: { id: number; k: Known; d: number } | null = null, bs = Infinity;
+    const fetchers = AI.smart.supply ? [...this.minds.values()].filter((o) => o !== b && o.c.alive && o.state === 'HumanSupply' && this.m.role(o.c) === 'human').map((o) => o.c.pos) : [];   // bắn trước con đang dí người đi nhặt đạn
     const range = b.c.weapon.def.kind === 'shotgun' ? 16 : b.c.weapon.def.kind === 'smg' ? 34 : 60;
     for (const x of this.threats(b)) {
       if (!x.k.visible || t < x.k.react || x.d > range) continue;
       const o = this.m.char(x.id)!;
       let mates = 0;
       if (focus) for (const q of this.minds.values()) if (q !== b && q.target === x.id && q.c.alive && q.c.team === 'blue') mates++;
-      const v = x.d - Math.min(3, mates) * focus + (o.isSpawnProtected(t) ? 40 : 0) + (o.health / Math.max(1, this.m.maxHp(o))) * 5 * this.tactics.humanPlan.finish - (x.id === b.target ? 3 : 0);
+      const v = x.d - Math.min(3, mates) * focus + (o.isSpawnProtected(t) ? 40 : 0) + (o.health / Math.max(1, this.m.maxHp(o))) * 5 * this.tactics.humanPlan.finish - (x.id === b.target ? 3 : 0) - (fetchers.some((p) => dist(p, x.k) < AI.escort.guard) ? AI.escort.focus : 0);
       if (v < bs) { bs = v; best = x; }
     }
     b.target = best?.id ?? null;
@@ -621,7 +722,9 @@ export class InfectionBots {
   // ───────── Zombie ─────────
 
   private thinkZombie(b: Mind) {
-    const { m, g } = this, c = b.c, t = g.time, th = this.threats(b), plan = this.tactics.zombiePlan;
+    const { m, g } = this, c = b.c, t = g.time, th = this.threats(b), base = this.tactics.zombiePlan;
+    // Sắp hết giờ là người thắng: cả đàn thôi đợi, thôi đi vòng
+    const plan = AI.smart.pack && m.rules.timeLeft < AI.lastRush ? { ...base, gather: 0, flank: 0, spread: Math.min(0, base.spread) } : base, rush = plan !== base;
     b.state = 'ZombiePursue';
     let best: (typeof th)[number] | null = null, score = Infinity;
     for (const x of th) {
@@ -630,7 +733,8 @@ export class InfectionBots {
       let hunters = 0;
       for (const o of this.minds.values()) if (o !== b && o.target === x.id && o.c.alive && o.c.team === 'orange') hunters++;
       const o = m.char(x.id)!, hero = m.isHero(o);
-      const v = x.d + (x.k.visible ? 0 : 7 + (t - x.k.t) * 2) + (plan.spread > 0 ? Math.max(0, hunters - 1) : Math.min(4, hunters)) * plan.spread + (plan.lone ? th.filter((y) => y !== x && dist(y.k, x.k) < AI.loneRadius).length * plan.lone : 0) + (hero ? 7 : m.slot(o).serum ? 0 : -plan.weak) + Math.abs(x.k.y - c.pos.y) * 1.2 - (x.id === b.target ? 4 : 0);
+      const F = AI.heroFocus, crowd = hero && AI.smart.pack ? -Math.min(F.max, hunters) * F.mate - (x.k.visible ? (1 - o.health / m.maxHp(o)) * F.hurt : 0) : (plan.spread > 0 ? Math.max(0, hunters - 1) : Math.min(4, hunters)) * plan.spread;
+      const v = x.d + (x.k.visible ? 0 : 7 + (t - x.k.t) * 2) + crowd + (plan.lone ? th.filter((y) => y !== x && dist(y.k, x.k) < AI.loneRadius).length * plan.lone : 0) + (hero ? 7 : m.slot(o).serum ? 0 : -plan.weak) + Math.abs(x.k.y - c.pos.y) * 1.2 - (x.id === b.target ? 4 : 0);
       if (v < score) { score = v; best = x; }
     }
     const before = b.target;
@@ -639,12 +743,7 @@ export class InfectionBots {
     if (!best) {
       // Không biết ai ở đâu: đi lục các khu lâu chưa ai trong đàn ghé
       if (!b.goal || dist(b.goal, c.pos) < 2.2 || t - b.moveAt > 14) {
-        for (const a of AREAS) if (a.posts.some((p) => dist(p, c.pos) < 5 && Math.abs(p.y - c.pos.y) < 1.5)) this.searched.set(a.id, t);
-        const a = [...AREAS].map((x) => ({ x, v: Math.min(40, t - (this.searched.get(x.id) ?? t - 40)) + x.y * 1.5 + this.tactics.heat(x.id) - dist(x.posts[0], c.pos) * 0.35 + Math.random() * 14 })).sort((p, q) => q.v - p.v)[0].x;
-        this.searched.set(a.id, t);
-        b.goal = pick(a.posts);
-        b.path = null;
-        b.moveAt = t;
+        this.search(b);
       }
       return;
     }
@@ -671,13 +770,24 @@ export class InfectionBots {
     }
     if (b.via && (dist(b.via, c.pos) < 3 || (best.d < 10 && best.k.visible))) b.via = null;
     // Mục tiêu là Hero: đi lẻ là nộp mạng, tụ đủ đàn rồi mới xông
-    const hero = CLAW.edge && m.isHero(m.char(best.id)!), want = hero ? Math.max(AI.heroPack, plan.gather) : plan.gather;
+    const hero = !rush && CLAW.edge && m.isHero(m.char(best.id)!), want = hero ? Math.max(AI.heroPack, plan.gather) : plan.gather;
     const rally = want > 1 && (hero || !best.k.visible) && best.d > AI.rally.min && best.d < AI.rally.max ? this.rally(b, best.k, want) : null;
     if (rally) { if (!b.goal || dist(b.goal, rally) > 1.5) { b.goal = rally; b.path = null; } return; }
     const to = b.via ?? { x: best.k.x, y: best.k.y, z: best.k.z };
     if (!b.goal || dist(b.goal, to) > (best.d > 12 ? 2 : 0.8) || Math.abs(b.goal.y - to.y) > 1) { b.goal = to; b.path = null; }
     if (!best.k.visible && dist(best.k, c.pos) < 1.8) b.known.delete(best.id);   // tới nơi không thấy ai: quên đi
     this.zombieSkill(b, best);
+  }
+
+  /** Đi lục khu lâu chưa ai trong phe ghé. */
+  private search(b: Mind) {
+    const c = b.c, t = this.g.time, blue = c.team === 'blue', key = (id: string) => (blue ? `h:${id}` : id);
+    for (const a of AREAS) if (a.posts.some((p) => dist(p, c.pos) < 5 && Math.abs(p.y - c.pos.y) < 1.5)) this.searched.set(key(a.id), t);
+    const a = [...AREAS].map((x) => ({ x, v: Math.min(40, t - (this.searched.get(key(x.id)) ?? t - 40)) + (blue ? 0 : x.y * 1.5 + this.tactics.heat(x.id)) - dist(x.posts[0], c.pos) * 0.35 + Math.random() * 14 })).sort((p, q) => q.v - p.v)[0].x;
+    this.searched.set(key(a.id), t);
+    b.goal = pick(a.posts);
+    b.path = null;
+    b.moveAt = t;
   }
 
   /** Chỗ của khu kề nằm đúng hướng mục tiêu đang chạy. */
@@ -696,12 +806,13 @@ export class InfectionBots {
     const { m, g } = this, c = b.c, t = g.time, M = AI.mend, hp = c.health / m.maxHp(c);
     if (!REGEN.hp) return false;
     const stop = () => { if (b.mending) { b.mending = false; b.mendAt = t + REGEN.wait * 3; b.goal = b.path = null; } return false; };
-    const near = th.find((x) => x.k.visible);
+    const near = th.find((x) => x.k.visible), weak = AI.smart.pack && m.finishable(c);   // nháy đỏ: một nhát dao là mất hẳn, luôn được lui
+    if (AI.smart.pack && m.rules.timeLeft < AI.lastRush) return stop();
     if (hp >= (b.mending ? M.until : M.below) || m.rules.timeLeft < M.time || (near && near.d < M.near) || (b.mending && t - b.hurtAt < 0.3 && b.goal && dist(b.goal, c.pos) < 1)) return stop();
     if (b.mending) { b.state = 'ZombiePursue'; return true; }
     if (t < b.mendAt) return false;
     const pack = [...this.minds.values()].filter((o) => o.c.alive && m.isZombie(o.c)), away = pack.filter((o) => o.mending).length;
-    if (away + 1 > Math.max(1, pack.length * M.share)) return false;
+    if (!weak && away + 1 > Math.max(1, pack.length * M.share)) return false;
     let best: At | null = null, bs = Infinity;
     for (const a of AREAS) if (!a.perch) for (const p of a.posts) {
       const d = dist(p, c.pos);
@@ -734,6 +845,10 @@ export class InfectionBots {
     if (m.rules.time < s.readyE || b.lob) return;
     const pressed = t - b.hurtAt < 0.8, vis = x.k.visible, kind = ZOMBIES[s.cls].kind, dy = x.k.y - c.pos.y;
     let go = false;
+    if (AI.smart.pack && (kind === 'dash' || kind === 'shield' || kind === 'rush')) {
+      if (this.catches(b, x) && (kind === 'dash' || t - this.guardAt > AI.shieldStagger)) this.cast(b);
+      return;
+    }
     switch (kind) {
       // Một con mở đường, con sau chờ qua đợt bắn đầu
       case 'shield': go = t - this.guardAt > AI.shieldStagger && vis && x.d < 16 && x.d > 2 && (pressed || x.d > 6); break;
@@ -753,6 +868,13 @@ export class InfectionBots {
       case 'grit': go = vis && pressed && x.d < 13; break;
     }
     if (go) this.cast(b);
+  }
+  /** Bật chạy nhanh lúc này thì có tới tầm cào trước khi hết hiệu lực không: mục tiêu đang thấy, với tới được, tính cả tốc độ họ chạy ra xa. */
+  private catches(b: Mind, x: { id: number; k: Known; d: number }) {
+    const c = b.c, C = AI.chase, def = ZOMBIES[this.m.slot(c).cls], dx = x.k.x - c.pos.x, dz = x.k.z - c.pos.z, d = Math.hypot(dx, dz) || 1;
+    if (!x.k.visible || d < C.min || d > C.max || Math.abs(x.k.y - c.pos.y) > CLAW.reachY) return false;
+    const away = ((x.k.vx ?? 0) * dx + (x.k.vz ?? 0) * dz) / d, close = def.speed * (def.mods?.speed ?? 1) - away;
+    return d - CLAW.light.range < close * def.duration * C.sure;
   }
   private cast(b: Mind) {
     const s = this.m.slot(b.c), kind = ZOMBIES[s.cls].kind;
@@ -862,7 +984,10 @@ export class InfectionBots {
     const others = g.chars.filter((o) => o !== c && o.alive && o.team === 'blue');
     const enemies = m.rules.infectedLeft;
     // Máu thấp mà còn đông zombie: giữ sức chờ hết giờ; còn ít zombie thì cố kết liễu
-    if ((hp < AI.heroLow && near >= 1 && enemies > 2) || near >= AI.heroCrowd) {
+    const H = AI.heroHunt, hunt = AI.smart.hero;
+    // Hero nhanh nhất cũng chỉ bằng zombie: đã bị áp sát mà quay lưng chạy là ăn cào miễn phí, nên đứng lại chém
+    const flee = AI.smart.hero ? hp < H.low && enemies > 2 && th.length > 0 && th[0].d > H.headStart && th[0].d < AI.crowdRange : (hp < AI.heroLow && near >= 1 && enemies > 2) || near >= AI.heroCrowd;
+    if (flee) {
       if (b.state !== 'HeroRetreat' || !b.goal || dist(b.goal, c.pos) < 1.5 || t - b.moveAt > 2.5) this.pickEscape(b);
       b.state = 'HeroRetreat';
       if (h.q.kind === 'dash' && near && b.goal) { c.yaw = yawTo(b.goal.x - c.pos.x, b.goal.z - c.pos.z); if (g.nav.walkable(c.pos.x, c.pos.z, c.pos.x - Math.sin(c.yaw) * 4, c.pos.z - Math.cos(c.yaw) * 4, c.pos.y)) this.useHero(b, 'Q'); }
@@ -872,20 +997,21 @@ export class InfectionBots {
       for (const x of th) {
         const o = m.char(x.id)!, guard = s.hero === 'guardian' && others.length ? Math.min(...others.map((a) => dist(a.pos, x.k))) * 0.4 : 0;
         const strong = x.k.visible && s.hero === 'thunder' ? (this.shielded(o) ? -8 : m.slot(o).boss ? -4 : 0) : 0;
-        const v = x.d + strong + (x.k.visible ? 0 : 6) + (o.health / (h.heavy.dmg * h.heavy.hits.length)) * 0.9 + guard + (o.isSpawnProtected(t) ? 12 : 0);
+        const v = x.d + strong + (x.k.visible ? 0 : 6) + (o.health / (h.heavy.dmg * h.heavy.hits.length)) * 0.9 + guard + (o.isSpawnProtected(t) ? 12 : 0) - (hunt && x.k.visible && o.health <= h.heavy.dmg * h.heavy.hits.length ? (hp < 0.5 ? H.heal : H.kill) : 0);
         if (v < bs) { bs = v; best = x; }
       }
       // Không đuổi quá xa
-      const leash = s.hero === 'guardian' && others.length && CLAW.edge ? AI.guardLeash : AI.heroChase;
+      const leash = !hunt && s.hero === 'guardian' && others.length && CLAW.edge ? AI.guardLeash : AI.heroChase;
       b.target = best && best.d < leash ? best.id : null;
       if (b.target !== null && best) { if (!b.goal || dist(b.goal, best.k) > 0.8) { b.goal = { x: best.k.x, y: best.k.y, z: best.k.z }; b.path = null; } }
+      else if (hunt && enemies > 0) { if (!b.goal || dist(b.goal, c.pos) < 2 || t - b.moveAt > 14) this.search(b); }
       else if (!b.goal || dist(b.goal, c.pos) < 1.5) {
         const mate = others[0];
         if (mate && dist(mate.pos, c.pos) > 8) { b.goal = { x: mate.pos.x, y: mate.pos.y, z: mate.pos.z }; b.path = null; }
         else { this.chooseArea(b, false); }
       }
     }
-    if (h.q.kind === 'guard' && near >= 1 && (hp < 0.5 || near >= 3)) this.useHero(b, 'Q');
+    if (h.q.kind === 'guard' && near >= 1 && (hp < 0.5 || near >= (hunt ? H.guard : 3))) this.useHero(b, 'Q');
   }
   /** Zombie đang bật khiên hoặc xung phong. */
   private shielded(o: Character) { const k = ZOMBIES[this.m.slot(o).cls].kind; return (k === 'shield' || k === 'rush') && this.m.rules.skillActive(o.id); }
@@ -930,6 +1056,14 @@ export class InfectionBots {
           // Đứng ở mép tầm kiếm: tiến khi xa, lùi khi quá sát (kiếm dài hơn vuốt)
           const want = (h.light.range + (CLAW.edge ? RADIUS * o.hitScale[0] : 0)) * 0.82, k = d > want ? 1 : d < want * 0.75 ? -0.9 : 0;
           wx = (dx / d) * k; wz = (dz / d) * k; jump = false;
+          if (AI.smart.hero && d < want) {
+            // Bị vây: lùi khỏi giữa đàn để tất cả ở trước mặt, một nhát quét được nhiều con
+            const ring = this.threats(b, 0.6).filter((q) => dist(q.k, c.pos) < AI.heroHunt.ring);
+            if (ring.length >= AI.heroHunt.pack) {
+              const ax = c.pos.x - ring.reduce((a, q) => a + q.k.x, 0) / ring.length, az = c.pos.z - ring.reduce((a, q) => a + q.k.z, 0) / ring.length, l = Math.hypot(ax, az) || 1;
+              if (this.clear(c, { x: c.pos.x + (ax / l) * 1.2, y: c.pos.y, z: c.pos.z + (az / l) * 1.2 })) { wx = ax / l; wz = az / l; }
+            }
+          }
           if (k < 0 && !g.nav.isFree(c.pos.x + wx * 1.2, c.pos.z + wz * 1.2, c.pos.y)) wx = wz = 0;
           b.mark = { x: c.pos.x, z: c.pos.z, t: g.time };
         }
@@ -941,7 +1075,7 @@ export class InfectionBots {
           const e = s.hero === 'guardian' ? pack >= Math.min(2, m.rules.infectedLeft) : s.hero === 'blade' ? pack >= 1 && d < h.e.range + skin - 0.3 && o.health > h.light.dmg : pack >= 1 && (shield || m.slot(o).boss || o.health > sum(h.heavy));
           if (e) this.useHero(b, 'E');
           if (d < h.light.range + skin - 0.1 || (d < h.heavy.range + skin && !CLAW.edge)) m.attack(c, o.health > sum(h.light) && d > clawOf(m.slot(o).boss, false).range + (CLAW.edge ? RADIUS : 0) - 0.4 && o.health <= sum(h.heavy));
-          else if (h.q.kind === 'dash' && b.state === 'HeroFight' && d > 5 && this.threats(b, 1).filter((k) => k.d < 9).length <= 3) this.useHero(b, 'Q');
+          else if (h.q.kind === 'dash' && b.state === 'HeroFight' && d > 5 && this.threats(b, 1).filter((k) => k.d < 9).length <= (AI.smart.hero ? AI.heroHunt.dash : 3)) this.useHero(b, 'Q');
         }
       } else this.turn(c, yawTo(dx, dz), 0, dt);
     } else this.scan(b, wx, wz, dt);
@@ -1054,7 +1188,7 @@ export class InfectionBots {
   private tryJumpLink(b: Mind) {
     const c = b.c, g = b.goal!;
     for (const l of JUMP_LINKS) {
-      if (dist(l.from, c.pos) > 7 || Math.abs(c.pos.y - l.from.y) > 0.6 || g.y < l.to.y - 0.6 || dist(g, l.to) > 14 || b.roam < 0.35) continue;
+      if (dist(l.from, c.pos) > 7 || Math.abs(c.pos.y - l.from.y) > 0.6 || g.y < l.to.y - 0.6 || dist(g, l.to) > 14 || (b.roam < 0.35 && !(AI.smart.parkour && b.state === 'HumanEscape') && !(AI.smart.pack && c.team === 'orange'))) continue;
       if ([...this.minds.values()].filter((o) => o !== b && o.jump?.via[0] === l.from).length >= AI.perchClimbers - 1) continue;
       if (!this.g.nav.walkable(c.pos.x, c.pos.z, l.from.x, l.from.z, c.pos.y, l.from.y)) continue;
       b.jump = { via: [l.from, ...l.via, l.to], i: 0, until: this.g.time + AI.jumpSeconds * (l.via.length + 2) };
@@ -1096,14 +1230,15 @@ export class InfectionBots {
       if (mid) { const l = dist(mid, c.pos); return { x: (mid.x - c.pos.x) / l, z: (mid.z - c.pos.z) / l, jump: false }; }
       b.climb = null;
     }
-    if (here) return start(want?.over === here.id ? [...want.overVia!, landing(want, want.overVia!.at(-1)!)] : [here.exits?.length ? [...here.exits].sort((p, q) => dist(p, c.pos) - dist(q, c.pos))[0] : here.exit]);
+    if (here) return start(want?.over === here.id ? [...want.overVia!, landing(want, want.overVia!.at(-1)!)] : [this.wayDown(b, here)]);
     // Chọn một trong các lối nhảy: gần hơn thì tốt, lệch ngẫu nhiên để cả đàn toả ra hai phía
-    if (b.climb?.perch !== want!.id) b.climb = { perch: want!.id, way: [...want!.climbs].map((way) => ({ way, v: dist(way.from, c.pos) + (way.land ? dist(way.land, goal) * AI.hop.landWeight : Math.random() * AI.climbSpread) })).sort((p, q) => p.v - q.v)[0].way };
+    if (b.climb?.perch !== want!.id) b.climb = { perch: want!.id, way: [...want!.climbs].map((way) => ({ way, v: dist(way.from, c.pos) + (way.land ? dist(way.land, goal) * AI.hop.landWeight : Math.random() * AI.climbSpread) + (AI.smart.pack && c.team === 'orange' ? [...this.minds.values()].filter((o) => o !== b && o.c.alive && o.climb?.way === way).length * AI.climbShare : 0) })).sort((p, q) => p.v - q.v)[0].way };
     const { from, via, land } = b.climb!.way;
     if (dist(from, c.pos) < 0.9 && Math.abs(c.pos.y - from.y) < 0.5) {
       b.mark = { x: c.pos.x, z: c.pos.z, t };
       let busy = 0;
       for (const o of this.minds.values()) if (o !== b && o.c.alive && o.jump && o.climb?.way.from === from) busy++;
+      if (busy >= AI.perchClimbers && AI.smart.pack && c.team === 'orange' && want!.climbs.length > 1) { b.climb = null; return none; }   // lối này kẹt: vòng sang lối khác
       return busy >= AI.perchClimbers ? none : start([from, ...via, land ?? landing(want!, via.at(-1)!)]);
     }
     // Còn xa: đi bộ tới chân bậc
@@ -1112,6 +1247,12 @@ export class InfectionBots {
     const f = this.walk(b);
     if (b.goal === from) b.goal = goal;
     return f;
+  }
+  /** Chỗ nhảy xuống: gần nhất; người đang bị đuổi thì phía xa zombie. */
+  private wayDown(b: Mind, p: Perch): At {
+    const c = b.c, all = p.exits?.length ? p.exits : [p.exit], th = AI.smart.parkour && this.m.role(c) === 'human' ? this.threats(b, 2) : [];
+    const v = (q: At) => dist(q, c.pos) - 1.5 * Math.min(12, ...th.map((z) => dist(z.k, q)));
+    return [...all].sort((q, r) => (th.length ? v(q) - v(r) : dist(q, c.pos) - dist(r, c.pos)))[0];
   }
   private followJump(b: Mind): { x: number; z: number; jump: boolean } {
     const c = b.c, j = b.jump!, w = j.via[j.i], t = this.g.time;

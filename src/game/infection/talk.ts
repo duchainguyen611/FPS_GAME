@@ -31,6 +31,8 @@ export const RADIO = {
   markMate: [['{n} has a parasite, shoot it off!', '{n} dính ký sinh, bắn gỡ giúp đi!']],
   thanks: [['Thanks, {n}!', 'Cảm ơn {n}!']],
   supplies: [['Ammo crates are here!', 'Hòm đạn tới rồi!'], ['Supplies are down, grab them!', 'Có hòm đạn, nhặt đi!']],
+  fetchAmmo: [["I'm going for ammo, cover me!", 'Tôi đi nhặt băng đạn, mọi người bảo kê tôi!'], ['Low on ammo, getting a crate, cover me!', 'Tôi sắp hết đạn, đi nhặt hòm đây, bảo kê tôi với!']],
+  coverMate: [["Go {n}, I've got you!", '{n} đi đi, tôi bảo kê!'], ["I'm covering you, {n}!", 'Tôi yểm trợ {n} đây!']],
   offer: [['Hero power is ready!', 'Hoá Hero được rồi!']],
   hero: [["I'm {h} now, stay behind me!", 'Tôi là {h}, nấp sau tôi!']],
   heroMate: [['We have a hero, push with {n}!', 'Có Hero rồi, đánh cùng {n}!']],
@@ -65,6 +67,8 @@ export class InfectionTalk {
   /** Câu chỉ nói một lần mỗi vòng. */
   private said = new Set<string>();
   private greeted = false;
+  /** Lần cuối mỗi bot báo đi nhặt đạn. */
+  private fetchAt = new Map<number, number>();
 
   constructor(private readonly rnd: () => number) {}
 
@@ -133,6 +137,17 @@ export class InfectionTalk {
       }
       case 'over': { const l = bots(), a = any(l); chat(a, 'end', true); chat(any(l.filter((m) => m !== a)), 'end', true); break; }
     }
+    return out;
+  }
+
+  /** Bot `id` sắp hết đạn, bắt đầu đi nhặt hòm. `cover`: bot đang thật sự đi theo bảo kê (null: không ai rảnh thì không ai hứa). */
+  fetching(id: number, cover: number | null, v: TalkView): TalkLine[] {
+    const c = v.members.find((m) => m.id === id), out: TalkLine[] = [];
+    if (!c?.bot || !c.alive || c.side !== 'human' || v.time - (this.fetchAt.get(id) ?? -1e9) < TALK.fetchGapSeconds || !this.radioFree('human', v.time)) return out;
+    this.fetchAt.set(id, v.time);
+    const say = (by: number, line: 'fetchAmmo' | 'coverMate', wait: number) => { const [en, vi] = this.pick<Pair>(RADIO[line]); out.push({ k: 'radio', by, side: 'human', delay: wait, en: en.replace('{n}', c.name), vi: vi.replace('{n}', c.name) }); };
+    say(id, 'fetchAmmo', this.between(TALK.radioDelay));
+    if (v.members.some((m) => m.id === cover && m.bot && m.alive && m.side === 'human')) say(cover!, 'coverMate', TALK.coverDelay);
     return out;
   }
 

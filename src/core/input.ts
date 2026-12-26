@@ -64,6 +64,7 @@ export class Input {
       if (!this.locked || this.typing) return;
       if (e.button === 0) { this.mouseLeft = true; this.clickPressed = true; }
       if (e.button === 2) { this.mouseRight = true; this.rightPressed = true; }
+      if (e.button === 1) { this.middlePressed = true; e.preventDefault(); }
     });
     document.addEventListener('mouseup', (e) => {
       if (e.button === 0 || !(e.buttons & 1)) this.mouseLeft = false;
@@ -123,6 +124,9 @@ export class Input {
   rawPressed(code: string) { return this.rawPress.has(code); }
   wasPressed(code: string) { return this.pressed.has(code); }
   wasClicked() { return this.clickPressed; }
+  /** Vừa bấm chuột giữa (đánh dấu ở Vực Đá). */
+  wasMiddleClicked() { return this.middlePressed; }
+  private middlePressed = false;
   wasRightClicked() { return this.rightPressed; }
 
   /** Gọi cuối mỗi tick logic. */
@@ -131,6 +135,7 @@ export class Input {
     this.rawPress.clear();
     this.clickPressed = false;
     this.rightPressed = false;
+    this.middlePressed = false;
   }
 
   consumeMouse() {

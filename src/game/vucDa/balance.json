@@ -1,0 +1,261 @@
+{
+  "mode": "vuc_da",
+  "schemaVersion": 1,
+  "slots": 5,
+  "maxBotsPublic": 4,
+  "readySeconds": 20,
+  "interStageSeconds": 20,
+  "baseHP": 120,
+  "bleedSeconds": 25,
+  "reviveSeconds": 3,
+  "reviveHP": 60,
+  "teamWipesAllowed": 2,
+  "referenceDPS": 200,
+  "tiers": {
+    "de": [
+      0.8,
+      0.75,
+      3
+    ],
+    "thuong": [
+      1,
+      1,
+      2
+    ],
+    "kho": [
+      1.2,
+      1.15,
+      1
+    ]
+  },
+  "pace": {
+    "de": { "intervalS": 3, "capAdd": [0, 2, 2, 0, 3], "cycleMul": 0.85, "bossCoolMul": 0.7 },
+    "thuong": { "intervalS": 1.5, "capAdd": [4, 9, 8, 3, 11], "cycleMul": 0.55, "bossCoolMul": 0.3 },
+    "kho": { "intervalS": 2, "capAdd": [2, 6, 4, -1, 8], "cycleMul": 0.75, "bossCoolMul": 0.4 }
+  },
+  "tierFields": [
+    "hpMultiplier",
+    "damageMultiplier",
+    "teamWipesAllowed"
+  ],
+  "enemies": {
+    "bat_nhay": {
+      "hp": 110,
+      "speedMps": 5.6,
+      "damage": 12,
+      "cycleSeconds": 1.4
+    },
+    "tho_lo": {
+      "hp": 260,
+      "speedMps": 3.1,
+      "damage": 18,
+      "cycleSeconds": 1.5
+    },
+    "phun_bun": {
+      "hp": 320,
+      "speedMps": 2.6,
+      "damage": 16,
+      "cycleSeconds": 3.5
+    },
+    "keo_cap": {
+      "hp": 440,
+      "speedMps": 3.2,
+      "damage": 12,
+      "cycleSeconds": 8
+    },
+    "mai_da": {
+      "hp": 1100,
+      "speedMps": 2.1,
+      "damage": 32,
+      "cycleSeconds": 2.4
+    },
+    "be_tru": {
+      "hp": 1650,
+      "speedMps": 2.5,
+      "damage": 38,
+      "cycleSeconds": 3.2
+    },
+    "goi_bay": {
+      "hp": 900,
+      "speedMps": 2.8,
+      "damage": 10,
+      "cycleSeconds": 2.0
+    }
+  },
+  "waves": [
+    {
+      "id": "1A",
+      "baseCount": {
+        "bat_nhay": 10,
+        "tho_lo": 6,
+        "phun_bun": 0,
+        "keo_cap": 0,
+        "mai_da": 0,
+        "be_tru": 0,
+        "goi_bay": 0
+      },
+      "aliveCap": 8
+    },
+    {
+      "id": "1B",
+      "baseCount": {
+        "bat_nhay": 8,
+        "tho_lo": 8,
+        "phun_bun": 3,
+        "keo_cap": 0,
+        "mai_da": 0,
+        "be_tru": 0,
+        "goi_bay": 0
+      },
+      "aliveCap": 9
+    },
+    {
+      "id": "1C",
+      "baseCount": {
+        "bat_nhay": 8,
+        "tho_lo": 6,
+        "phun_bun": 2,
+        "keo_cap": 0,
+        "mai_da": 2,
+        "be_tru": 0,
+        "goi_bay": 0
+      },
+      "aliveCap": 10
+    },
+    {
+      "id": "2A",
+      "baseCount": {
+        "bat_nhay": 6,
+        "tho_lo": 6,
+        "phun_bun": 3,
+        "keo_cap": 2,
+        "mai_da": 2,
+        "be_tru": 2,
+        "goi_bay": 0
+      },
+      "aliveCap": 10
+    },
+    {
+      "id": "3A",
+      "baseCount": {
+        "bat_nhay": 6,
+        "tho_lo": 7,
+        "phun_bun": 3,
+        "keo_cap": 2,
+        "mai_da": 2,
+        "be_tru": 1,
+        "goi_bay": 1
+      },
+      "aliveCap": 10
+    },
+    {
+      "id": "3B",
+      "baseCount": {
+        "bat_nhay": 8,
+        "tho_lo": 5,
+        "phun_bun": 3,
+        "keo_cap": 2,
+        "mai_da": 2,
+        "be_tru": 2,
+        "goi_bay": 1
+      },
+      "aliveCap": 11
+    },
+    {
+      "id": "4A",
+      "baseCount": {
+        "bat_nhay": 10,
+        "tho_lo": 8,
+        "phun_bun": 2,
+        "keo_cap": 0,
+        "mai_da": 1,
+        "be_tru": 1,
+        "goi_bay": 0
+      },
+      "aliveCap": 10
+    },
+    {
+      "id": "4B",
+      "baseCount": {
+        "bat_nhay": 8,
+        "tho_lo": 6,
+        "phun_bun": 3,
+        "keo_cap": 2,
+        "mai_da": 2,
+        "be_tru": 0,
+        "goi_bay": 1
+      },
+      "aliveCap": 11
+    },
+    {
+      "id": "4C",
+      "baseCount": {
+        "bat_nhay": 13,
+        "tho_lo": 6,
+        "phun_bun": 2,
+        "keo_cap": 2,
+        "mai_da": 2,
+        "be_tru": 1,
+        "goi_bay": 1
+      },
+      "aliveCap": 12
+    },
+    {
+      "id": "5A",
+      "baseCount": {
+        "bat_nhay": 6,
+        "tho_lo": 4,
+        "phun_bun": 3,
+        "keo_cap": 2,
+        "mai_da": 3,
+        "be_tru": 2,
+        "goi_bay": 2
+      },
+      "aliveCap": 10
+    }
+  ],
+  "spawn": {
+    "groupSize": 4,
+    "intervalS": 4,
+    "warningS": 1.5,
+    "minDistanceM": 6
+  },
+  "bosses": [
+    {
+      "id": "thiet_giac",
+      "stage": 2,
+      "hp": 48000,
+      "thresholdsPct": [
+        60,
+        25
+      ],
+      "exposeSeconds": 7
+    },
+    {
+      "id": "liem_trieu",
+      "stage": 3,
+      "hp": 72000,
+      "thresholdsPct": [
+        65,
+        30
+      ],
+      "exposeSeconds": 8
+    },
+    {
+      "id": "hac_long_dia_tam",
+      "stage": 5,
+      "hp": 108000,
+      "thresholdsPct": [
+        70,
+        35
+      ],
+      "exposeSeconds": 10
+    }
+  ],
+  "bossAddsAliveCap": 6,
+  "winch": {
+    "holdSeconds": 2,
+    "latchSeconds": 12,
+    "retrySeconds": 5
+  }
+}

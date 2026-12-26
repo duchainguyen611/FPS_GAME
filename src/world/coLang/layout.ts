@@ -86,7 +86,7 @@ export const POND = { x0: -33, z0: 14, x1: -17, z1: 27, floor: -0.38, water: -0.
 export const POND_BRIDGE = { x0: -26.6, x1: -23.4 };
 
 /**
- * Cũi sắt cạnh đài tế lễ (chỗ thủ, người dùng 2026-12-25): song sắt chặn người và móng vuốt, đạn bay lọt qua; một cửa phía đài.
+ * Cũi sắt cạnh đài tế lễ (chỗ thủ, người dùng 2026-12-25): song sắt chặn người và móng vuốt, đạn bay lọt qua; hai cửa đối nhau, phía đài và phía gò mộ (V4.2 M14: có lối thoát).
  * `doorH`: đáy thanh sắt chắn trên cửa, nằm giữa chiều cao ngồi 1,3 m và đứng 1,8 m nên phải ngồi mới chui vào được.
  */
 export const CAGE = { x0: 12, z0: 18.4, x1: 17.4, z1: 23.6, h: 2.7, door: [20.7, 22.3] as [number, number], doorH: 1.45, bar: 0.1 } as const;
@@ -116,12 +116,12 @@ function hut(h: (typeof HUTS)[number]): Solid[] {
 /** Song sắt: chỉ chặn đi lại và đòn cận chiến (data.ts đặt thành hộp `boundary`, mode.ts chặn móng vuốt). */
 export const GRILLES: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number; crawl?: boolean }[] = (() => {
   const C = CAGE, b = C.bar, g = (minX: number, minZ: number, maxX: number, maxZ: number, minY = 0, maxY: number = C.h) => ({ minX, minY, minZ, maxX, maxY, maxZ });
-  return [g(C.x0, C.z0, C.x1, C.z0 + b), g(C.x0, C.z1 - b, C.x1, C.z1), g(C.x1 - b, C.z0, C.x1, C.z1), g(C.x0, C.z0, C.x0 + b, C.door[0]), g(C.x0, C.door[1], C.x0 + b, C.z1), { ...g(C.x0, C.door[0], C.x0 + b, C.door[1], C.doorH), crawl: true }, g(C.x0, C.z0, C.x1, C.z1, C.h - b, C.h)];
+  return [g(C.x0, C.z0, C.x1, C.z0 + b), g(C.x0, C.z1 - b, C.x1, C.z1), g(C.x1 - b, C.z0, C.x1, C.door[0]), g(C.x1 - b, C.door[1], C.x1, C.z1), { ...g(C.x1 - b, C.door[0], C.x1, C.door[1], C.doorH), crawl: true }, g(C.x0, C.z0, C.x0 + b, C.door[0]), g(C.x0, C.door[1], C.x0 + b, C.z1), { ...g(C.x0, C.door[0], C.x0 + b, C.door[1], C.doorH), crawl: true }, g(C.x0, C.z0, C.x1, C.z1, C.h - b, C.h)];
 })();
 
 /** Có phải ngồi không: đang ở dưới thanh sắt cửa cũi, hoặc ở sát cửa và đang đi về phía cửa (`wx`: hướng muốn đi theo x). */
 export function mustCrawl(x: number, y: number, z: number, wx: number): boolean {
-  const d = CAGE.x0 + CAGE.bar / 2 - x;
+  const west = CAGE.x0 + CAGE.bar / 2 - x, east = CAGE.x1 - CAGE.bar / 2 - x, d = Math.abs(west) < Math.abs(east) ? west : east;
   if (y > 0.6 || z < CAGE.door[0] || z > CAGE.door[1] || Math.abs(d) > CRAWL.near) return false;
   return Math.abs(d) < CRAWL.under || wx * Math.sign(d) > 0.2;
 }
@@ -129,10 +129,10 @@ export function mustCrawl(x: number, y: number, z: number, wx: number): boolean 
 const CRAWL = { near: 1.4, under: 0.6 };
 
 /** Một lối nhảy lên bệ: `from` là chỗ đứng trên lưới đi lại, `via` các điểm nhảy lần lượt. */
-export interface Climb { from: At; via: At[]; /** Điểm đáp trên bệ; bỏ trống thì tính từ mốc cuối ({@link landing}). */ land?: At }
+export interface Climb { from: At; via: At[]; /** Điểm đáp trên bệ; bỏ trống thì tính từ mốc cuối ({@link landing}). */ land?: At; /** Chân thùng ở độ cao này (mặc định: `base` của bệ). */ floor?: number }
 /**
  * Bệ cao chỉ lên được bằng nhảy (người dùng 2026-12-25, ý từ Hoàng Lăng: bậc hòm, khối cao qua khe, trụ đứng lẻ, gờ tường).
- * Mỗi bệ có hai lối nhảy để zombie đánh được từ hai phía. `top` điểm đặt chân, `exit` chỗ nhảy xuống.
+ * Mỗi bệ có hai lối nhảy trở lên để zombie đánh được từ nhiều phía; V4.2 M14 (2026-12-26) thêm một lối cho các bệ gần như không ai phá được. `top` điểm đặt chân, `exit` chỗ nhảy xuống.
  * `over`: phải đứng trên bệ kia rồi mới nhảy tiếp (`overVia` tính từ bệ đó).
  */
 export interface Perch { id: string; name: string; cap: number; near: string; posts: [number, number][]; x0: number; z0: number; x1: number; z1: number; base: number; y: number; climbs: Climb[]; top: At; exit: At; /** Mọi chỗ nhảy xuống được, chọn chỗ gần nhất. */ exits?: At[]; over?: string; overVia?: At[] }
@@ -140,23 +140,24 @@ const v3 = (x: number, y: number, z: number): At => ({ x, y, z });
 const HIGH: Climb[] = [
   { from: v3(-2.9, 2.8, 23.6), via: [v3(-5.9, 3.7, 23.8)] },                                                  // từ mặt đài, qua khe
   { from: v3(-0.9, 1.2, 26.2), via: [v3(-2.7, 2.05, 26.2), v3(-4.2, 2.9, 26.2), v3(-5.9, 3.7, 25.6)] },   // hòm ở thềm nam
+  { from: v3(-8.75, 0, 19.2), via: [v3(-8.75, 0.9, 20.9), v3(-8.75, 1.85, 22.5), v3(-8.75, 2.8, 24.1)], floor: 0 },   // M14: thùng dưới sân, phía tây đài
 ];
 export const PERCHES: Perch[] = [
-  { id: 'altar_high', name: 'Đài cao', cap: 3, near: 'altar', posts: [[-7, 22.6], [-6.6, 25.6], [-7.1, 24.2]], x0: -7.9, z0: 21.6, x1: -5.2, z1: 26.9, base: 1.2, y: 3.7, climbs: HIGH, top: v3(-6.4, 3.7, 24.2), exit: v3(-9.2, 0, 24) },
+  { id: 'altar_high', name: 'Đài cao', cap: 2, near: 'altar', posts: [[-7, 22.6], [-6.6, 25.6], [-7.1, 24.2]], x0: -7.9, z0: 21.6, x1: -5.2, z1: 26.9, base: 1.2, y: 3.7, climbs: HIGH, top: v3(-6.4, 3.7, 24.2), exit: v3(-9.1, 0, 26.2) },
   { id: 'altar_peak', name: 'Đỉnh đài', cap: 2, near: 'altar', posts: [[-7, 19.6], [-6.2, 19.5]], x0: -7.6, z0: 18.9, x1: -5.5, z1: 20.6, base: 1.2, y: 4.6,
-    climbs: HIGH.map((c) => ({ from: c.from, via: [...c.via, v3(-6.5, 3.7, 22.5)] })), top: v3(-6.5, 4.6, 20), exit: v3(-9.2, 0, 19.7), over: 'altar_high', overVia: [v3(-6.5, 3.7, 22.5)] },
+    climbs: HIGH.map((c) => ({ from: c.from, floor: c.floor, via: [...c.via, ...(c.floor === 0 ? [v3(-7.1, 3.7, 24.1)] : []), v3(-6.5, 3.7, 22.5)] })), top: v3(-6.5, 4.6, 20), exit: v3(-9.2, 0, 19), over: 'altar_high', overVia: [v3(-6.5, 3.7, 22.5)] },
   { id: 'court_plinth', name: 'Bệ đá sân chầu', cap: 2, near: 'court', posts: [[11.7, -7.2], [12.8, -7.2]], x0: 11, z0: -8.4, x1: 13.4, z1: -6, base: 0, y: 2.7, top: v3(12.2, 2.7, -7.2), exit: v3(9.8, 0, -7.2),
-    climbs: [{ from: v3(12.2, 0, -12.6), via: [v3(12.15, 0.9, -10.95), v3(12.15, 1.8, -9.35)] }, { from: v3(12.4, 0, -1.6), via: [v3(12.15, 0.9, -3.45), v3(12.15, 1.8, -5.05)] }] },
-  { id: 'south_stack', name: 'Bệ đá lối phụ', cap: 3, near: 'south', posts: [[-6.9, 32.2], [-6, 31], [-5, 32.3]], x0: -7.6, z0: 30.4, x1: -4.4, z1: 33, base: 0, y: 2.7, top: v3(-6, 2.7, 31.7), exit: v3(-6, 0, 29.5),
-    climbs: [{ from: v3(-0.4, 0, 31.6), via: [v3(-1.85, 0.9, 31.65), v3(-3.45, 1.8, 31.65)] }, { from: v3(-11.6, 0, 31.6), via: [v3(-10.15, 0.9, 31.65), v3(-8.55, 1.8, 31.65)] }] },
-  { id: 'east_stack', name: 'Bệ đá sân đông', cap: 3, near: 'east_yard', posts: [[27.3, -24.5], [27.3, -23.1], [28.4, -24.6]], x0: 26.6, z0: -25.2, x1: 29.6, z1: -22.4, base: 0, y: 2.7, top: v3(28.1, 2.7, -23.8), exit: v3(25.4, 0, -23.6),
-    climbs: [{ from: v3(34.1, 0, -23.7), via: [v3(32.15, 0.9, -23.75), v3(30.55, 1.8, -23.75)] }, { from: v3(27.4, 0, -18.2), via: [v3(27.3, 0.9, -19.85), v3(27.3, 1.8, -21.45)] }] },
+    climbs: [{ from: v3(12.2, 0, -12.6), via: [v3(12.15, 0.9, -10.95), v3(12.15, 1.8, -9.35)] }, { from: v3(12.4, 0, -1.6), via: [v3(12.15, 0.9, -3.45), v3(12.15, 1.8, -5.05)] }, { from: v3(17.6, 0, -7.2), via: [v3(15.95, 0.9, -7.2), v3(14.35, 1.8, -7.2)] }] },
+  { id: 'south_stack', name: 'Bệ đá lối phụ', cap: 2, near: 'south', posts: [[-6.9, 32.2], [-6, 31], [-5, 32.3]], x0: -7.6, z0: 30.4, x1: -4.4, z1: 33, base: 0, y: 2.7, top: v3(-6, 2.7, 31.7), exit: v3(-6, 0, 29.5),
+    climbs: [{ from: v3(-0.4, 0, 31.6), via: [v3(-1.85, 0.9, 31.65), v3(-3.45, 1.8, 31.65)] }, { from: v3(-11.6, 0, 31.6), via: [v3(-10.15, 0.9, 31.65), v3(-8.55, 1.8, 31.65)] }, { from: v3(-3.45, 0, 28.4), via: [v3(-3.45, 0.9, 30.05), v3(-3.45, 1.8, 31.65)] }] },
+  { id: 'east_stack', name: 'Bệ đá sân đông', cap: 2, near: 'east_yard', posts: [[27.3, -24.5], [27.3, -23.1], [28.4, -24.6]], x0: 26.6, z0: -25.2, x1: 29.6, z1: -22.4, base: 0, y: 2.7, top: v3(28.1, 2.7, -23.8), exit: v3(25.4, 0, -23.6),
+    climbs: [{ from: v3(34.1, 0, -23.7), via: [v3(32.15, 0.9, -23.75), v3(30.55, 1.8, -23.75)] }, { from: v3(27.4, 0, -18.2), via: [v3(27.3, 0.9, -19.85), v3(27.3, 1.8, -21.45)] }, { from: v3(30.55, 0, -20.4), via: [v3(30.55, 0.9, -22.15), v3(30.55, 1.8, -23.75)] }] },
   // Đảo giữa hồ sen: bệ đá trên mặt nước (từ cầu đá) hoặc hòm từ bờ tây rồi nhảy qua khe nước
-  { id: 'lotus_isle', name: 'Đảo sen', cap: 3, near: 'pond', posts: [[-31.9, 19.8], [-31, 21.2], [-32, 21.2]], x0: -32.6, z0: 19.2, x1: -30.4, z1: 21.8, base: POND.floor, y: 2.5, top: v3(-31.5, 2.5, 20.5), exit: v3(-34.2, 0, 19.8),
+  { id: 'lotus_isle', name: 'Đảo sen', cap: 2, near: 'pond', posts: [[-31.9, 19.8], [-31, 21.2], [-32, 21.2]], x0: -32.6, z0: 19.2, x1: -30.4, z1: 21.8, base: POND.floor, y: 2.5, top: v3(-31.5, 2.5, 20.5), exit: v3(-34.2, 0, 19.8),
     climbs: [{ from: v3(-25.6, 0.06, 20.5), via: [v3(-27.9, 0.85, 20.5), v3(-29.5, 1.7, 20.5)] }, { from: v3(-37.6, 0, 22.6), via: [v3(-36, 0.9, 22.6), v3(-34.4, 1.75, 22.3)] }, { from: v3(-31.4, 0, 13), via: [v3(-31.4, 0.85, 15.4), v3(-31.4, 1.7, 17.3)] }] },
   // Gờ tường đông: dài, hẹp, hòm ở hai đầu
-  { id: 'east_ledge', name: 'Gờ tường đông', cap: 3, near: 'corridor_e', posts: [[39.2, 11.6], [39.2, 14.8], [39.2, 18]], x0: 38.4, z0: 10.6, x1: 40, z1: 19, base: 0, y: 2.7, top: v3(39.2, 2.7, 14.8), exit: v3(37.2, 0, 16.6),
-    climbs: [{ from: v3(39.3, 0, 6.6), via: [v3(39.25, 0.9, 8.05), v3(39.25, 1.8, 9.65)] }, { from: v3(39.3, 0, 23.4), via: [v3(39.25, 0.9, 21.55), v3(39.25, 1.8, 19.95)] }] },
+  { id: 'east_ledge', name: 'Gờ tường đông', cap: 2, near: 'corridor_e', posts: [[39.2, 11.6], [39.2, 14.8], [39.2, 18]], x0: 38.4, z0: 10.6, x1: 40, z1: 19, base: 0, y: 2.7, top: v3(39.2, 2.7, 14.8), exit: v3(37.2, 0, 12),
+    climbs: [{ from: v3(39.3, 0, 6.6), via: [v3(39.25, 0.9, 8.05), v3(39.25, 1.8, 9.65)] }, { from: v3(39.3, 0, 23.4), via: [v3(39.25, 0.9, 21.55), v3(39.25, 1.8, 19.95)] }, { from: v3(37.45, 0, 19.4), via: [v3(37.45, 0.9, 17.8), v3(37.45, 1.8, 16.2)] }] },
 ];
 /** Điểm đáp trên bệ khi nhảy từ `v`: mép gần nhất, lùi vào một bước chân (nhắm giữa bệ là với không tới). */
 export const landing = (p: Perch, v: At): At => {
@@ -307,6 +308,7 @@ function build(): Solid[] {
   out.push(...HUTS.flatMap(hut));
   for (const x of [CAGE.x0, CAGE.x1 - 0.2]) for (const z of [CAGE.z0, CAGE.z1 - 0.2]) out.push(S(x, z, x + 0.2, z + 0.2, 0, CAGE.h, 'stone'));
   out.push(S(CAGE.x0, CAGE.door[0] - 0.2, CAGE.x0 + 0.2, CAGE.door[0], 0, CAGE.h, 'stone'), S(CAGE.x0, CAGE.door[1], CAGE.x0 + 0.2, CAGE.door[1] + 0.2, 0, CAGE.h, 'stone'));
+  out.push(S(CAGE.x1 - 0.2, CAGE.door[0] - 0.2, CAGE.x1, CAGE.door[0], 0, CAGE.h, 'stone'), S(CAGE.x1 - 0.2, CAGE.door[1], CAGE.x1, CAGE.door[1] + 0.2, 0, CAGE.h, 'stone'));
   const bar = (x0: number, z0: number, x1: number, z1: number, y0: number) => out.push(S(x0, z0, x1, z1, y0, y0 + 1.15, 'moss'));
   bar(13.2, 1.2, 13.7, 2.0, DECK); bar(24.4, 3.1, 24.9, 4.0, DECK);          // cầu nối: hai vách so le
   bar(-10.9, 1.1, -9.4, 1.6, DECK);                                          // đầu thang lầu điện
@@ -316,9 +318,11 @@ function build(): Solid[] {
   for (const p of PERCHES) {
     out.push(S(p.x0, p.z0, p.x1, p.z1, p.base, p.y, 'stone', { shape: 'plinth' }));
     if (p.over) continue;
-    for (const v of p.climbs.flatMap((c) => c.via)) if (!onPerch(v)) {
+    const put = new Set<string>();
+    for (const c of p.climbs) for (const v of c.via) if (!onPerch(v) && !put.has(`${v.x},${v.z}`)) {   // hai lối chung một thùng thì chỉ dựng một
+      put.add(`${v.x},${v.z}`);
       const wet = v.x > POND.x0 && v.x < POND.x1 && v.z > POND.z0 && v.z < POND.z1;   // giữa hồ là bệ đá, trên bờ là hòm gỗ
-      out.push(S(v.x - STEP_HALF, v.z - STEP_HALF, v.x + STEP_HALF, v.z + STEP_HALF, Math.min(p.base, v.y), v.y, wet ? 'stone' : 'wood', { shape: wet ? 'plinth' : 'crate' }));
+      out.push(S(v.x - STEP_HALF, v.z - STEP_HALF, v.x + STEP_HALF, v.z + STEP_HALF, Math.min(c.floor ?? p.base, v.y), v.y, wet ? 'stone' : 'wood', { shape: wet ? 'plinth' : 'crate' }));
     }
   }
   for (const [x0, z0, x1, z1] of FOLDS) out.push(S(x0, z0, x1, z1, 0, 1.9, 'moss'));
@@ -421,7 +425,7 @@ export const AREAS: Area[] = [
   { id: 'tomb_top', name: 'Gò mộ', x0: 19, z0: 10, x1: 35, z1: 25, y: MOUND.top, capacity: 4, links: ['corridor_e', 'south'],
     posts: [at(21, 13, 3.4), at(33, 13.4, 3.4), at(32.6, 21, 3.4), at(21.4, 20.4, 3.4)], escape: [at(28.8, 8.8, 3.4), at(23, 26.2, 3.4), at(17.6, 17)], supply: [] },
   { id: 'cage', name: 'Cũi sắt', x0: CAGE.x0, z0: CAGE.z0, x1: CAGE.x1, z1: CAGE.z1, y: 0, capacity: 5, links: ['back_yard'], door: at(11.4, 21.5),
-    posts: [at(16.4, 19.5), at(16.4, 22.5), at(14.6, 19.4), at(14.6, 22.6), at(16.5, 21)], escape: [at(10.8, 21.5)], supply: [] },
+    posts: [at(16.4, 19.5), at(16.4, 22.5), at(14.6, 19.4), at(14.6, 22.6), at(16.5, 21)], escape: [at(10.8, 21.5), at(18.2, 21.5)], supply: [] },
   { id: 'shrine', name: 'Miếu Sơn Linh', x0: -39.7, z0: -33, x1: -32.2, z1: -28.2, y: 0, capacity: 4, links: ['north_w'], door: at(-31.6, -31.5),
     posts: [at(-38.4, -29.6), at(-38.5, -32.2), at(-34.4, -29.5), at(-36.4, -29.5)], escape: [at(-30.8, -31)], supply: [] },
   { id: 'stele_house', name: 'Nhà Bia Câm', x0: 32.2, z0: 28.2, x1: 39.7, z1: 33, y: 0, capacity: 4, links: ['south'], door: at(31.6, 31.5),

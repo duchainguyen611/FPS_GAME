@@ -143,7 +143,7 @@ export class LineupDB {
 
 const shared = new Map<MapId, LineupDB>();
 /** Kho điểm ném sinh sẵn của từng bản đồ (npm run gen:lineups -- <bản đồ>). */
-const LISTS: Record<MapId, Lineup[]> = { hue: hueLineups as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[], da_nang: daNang as Lineup[], sa_pa: [], co_lang: [] };
+const LISTS: Record<MapId, Lineup[]> = { hue: hueLineups as Lineup[], ha_noi: haNoi as Lineup[], sai_gon: saiGon as Lineup[], da_nang: daNang as Lineup[], sa_pa: [], co_lang: [], khe_vong: [] };
 /**
  * Kho điểm ném của bản đồ (nạp một lần, dùng chung cho cả hai đội). Không có điểm ném hợp thì bot tự tính
  * đường ném lúc chơi.
