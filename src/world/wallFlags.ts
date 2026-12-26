@@ -82,6 +82,36 @@ export const WALL_FLAGS: Record<string, WallFlag[]> = {
   ],
 };
 
+/**
+ * Cờ trong khu chơi của 4 map Đấu thường: tắt (người dùng 2026-12-26: xóa hết cờ trong map, trừ ngoài map). Chỗ cắm ở trên
+ * giữ nguyên, đổi thành true là cờ hiện lại. Cờ trên công trình ngoài map (landmarks.ts) không theo công tắc này.
+ */
+export const FLAGS_IN_PLAY: boolean = false;
+/** Cờ của mô hình Đà Nẵng nằm ngoài khu đi lại được (đỉnh cột x, z): vẫn để. */
+const OUTSIDE_FLAGS: Record<string, [number, number][]> = {
+  da_nang: [[-12.8, 71.9], [-1.2, 72.9], [15.2, 71.9], [50, 51.6]],
+};
+const isOutside = (mapId: string, f: { top: readonly number[] }) =>
+  (OUTSIDE_FLAGS[mapId] ?? []).some(([x, z]) => Math.hypot(f.top[0] - x, f.top[2] - z) < 0.5);
+/** Các lá cờ của mô hình map được vẽ. */
+export function shownMapFlags<T extends { top: readonly number[] }>(mapId: string, flags: T[]): T[] {
+  return FLAGS_IN_PLAY ? dropCombatFlags(mapId, flags) : flags.filter((f) => isOutside(mapId, f));
+}
+/** Cán cờ của mô hình map phải ẩn cùng lá cờ (cả cán của những lá đã bỏ từ trước). */
+export function hiddenPoles<T extends { top: readonly number[] }>(mapId: string, flags: T[]): T[] {
+  return FLAGS_IN_PLAY ? [] : flags.filter((f) => !isOutside(mapId, f));
+}
+/** Bán kính bao cán (m): cán chéo mặt tiền 4,2 cm; cán đứng (cột cao, cột trên ghe) 10,2 cm. Lan can sát bên từ 5,8 cm. */
+const POLE_R = { slanted: 0.05, upright: 0.11 }, POLE_END = 0.2;
+/** Điểm (x, y, z) có nằm trên cán của lá cờ này không. */
+export function onPole(f: { top: readonly number[]; axis: readonly number[]; pole?: number }, x: number, y: number, z: number): boolean {
+  const [ax, ay, az] = f.axis, dx = x - f.top[0], dy = y - f.top[1], dz = z - f.top[2];
+  const s = Math.max(-POLE_END, Math.min((f.pole ?? 0) + POLE_END, dx * ax + dy * ay + dz * az));
+  return Math.hypot(dx - ax * s, dy - ay * s, dz - az * s) < (Math.abs(ay) > 0.95 ? POLE_R.upright : POLE_R.slanted);
+}
+/** Các chỗ cắm cờ tường được vẽ. */
+export const shownWallFlags = (mapId: string): WallFlag[] => (FLAGS_IN_PLAY ? WALL_FLAGS[mapId] ?? [] : []);
+
 /** Hướng ra khỏi tường (ngang) của một chỗ cắm cờ. */
 export function wallOut(f: WallFlag): THREE.Vector3 {
   const a = THREE.MathUtils.degToRad(f.yaw);

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { CHASE, HERO_HEAL, HERO_LIST, HERO_WINDOW, HEROES, INFECTION, KNOCKBACK, PARASITE, PICKABLE, REGEN, SCORE, setBalance, setInfectionVersion, SKILL, SUPPLY, ZOMBIES, infectionVersion } from '../src/game/infection/config';
+import { CHASE, HERO_HEAL, HERO_LIST, HEROES, INFECTION, KNOCKBACK, PARASITE, PICKABLE, REGEN, SCORE, setBalance, setInfectionVersion, SKILL, SUPPLY, ZOMBIES, infectionVersion } from '../src/game/infection/config';
 import { areOpponents, Match } from '../src/game/match';
 import { pickZombieSpawn } from '../src/game/infection/spawns';
 import { InfectionRules, levelFor, zombieMaxHp, type InfEvent } from '../src/game/infection/rules';
@@ -202,7 +202,7 @@ describe('Đại Dịch — hạ zombie', () => {
 });
 
 describe('Đại Dịch — Hero', () => {
-  it('còn 4 người chưa mở; còn 3 mở đúng một lần trong 5 giây, hết giờ thì thôi', () => {
+  it('còn 4 người chưa mở; còn 3 mở đúng một lần, giữ tới hết vòng, biến lúc nào cũng được', () => {
     const r = active();
     thin(r, 4);
     expect(run(r, 0.1).some((e) => e.t === 'offer')).toBe(false);
@@ -210,11 +210,11 @@ describe('Đại Dịch — Hero', () => {
     const offers = run(r, 0.1).filter((e) => e.t === 'offer');
     expect(offers).toHaveLength(1);
     expect(of(r, 'human').every((s) => s.offer)).toBe(true);
-    expect(run(r, HERO_WINDOW.seconds - 0.2).some((e) => e.t === 'offerEnd')).toBe(false);
+    expect(run(r, 60).some((e) => e.t === 'offerEnd')).toBe(false);
     const [a, b] = of(r, 'human');
     expect(r.chooseHero(a.id, 'guardian')).toBe(true);
-    expect(run(r, 0.2).filter((e) => e.t === 'offerEnd')).toHaveLength(1);
-    expect(r.chooseHero(b.id, 'guardian')).toBe(false);
+    expect(run(r, r.timeLeft - 0.5).some((e) => e.t === 'offerEnd')).toBe(false);
+    expect(r.chooseHero(b.id, 'guardian')).toBe(true);   // sát giờ hết vòng vẫn biến được
     thin(r, 1);
     expect(run(r, 6).some((e) => e.t === 'offer')).toBe(false);   // không mở lại
   });
@@ -239,7 +239,7 @@ describe('Đại Dịch — Hero', () => {
     const r = active();
     expect(r.chooseHero(of(r, 'human')[0].id, 'blade')).toBe(false);
     thin(r, 3); r.tick(DT);
-    const [a, b, c] = of(r, 'human');
+    const [a, b] = of(r, 'human');
     expect(r.chooseHero(a.id, 'thần')).toBe(false);
     expect(r.chooseHero(a.id, 'guardian')).toBe(true);
     expect(r.chooseHero(a.id, 'blade')).toBe(false);
@@ -247,8 +247,6 @@ describe('Đại Dịch — Hero', () => {
     const z = of(r, 'zombie')[0];
     r.claw(z.id, b.id); r.claw(z.id, b.id);
     expect(r.chooseHero(b.id, 'blade')).toBe(false);
-    r.declineHero(c.id);
-    expect(r.chooseHero(c.id, 'blade')).toBe(false);
     expect(r.all()).toHaveLength(16);
   });
   it('17+18: Hero hết máu bị loại, giữ phe người; bên hạ được 3 điểm đúng một lần, không thêm lượt lây', () => {

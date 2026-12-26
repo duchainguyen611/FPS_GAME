@@ -51,7 +51,7 @@ export function objective(m: VucDaMode, me: Character, useKey = 'F'): string {
 
 /** Gợi ý một lần, lần đầu gặp cơ chế. */
 export const TIPS: Record<string, string> = {
-  start: 'Giữ F để thao tác máy và cứu người. Phím 4 dùng túi cứu thương. Phím G ném lựu. Chuột giữa chỉ mục tiêu cho bot.',
+  start: 'Giữ F để thao tác máy và cứu người. Phím G dùng túi cứu thương. Chuột giữa chỉ mục tiêu cho bot.',
   down: 'Bạn đã gục: bò lại gần đồng đội. Có người đứng cạnh giữ F là bạn dậy.',
   mate: 'Đồng đội gục: tới sát và giữ F trong 3 giây.',
   mai_da: 'Mai Đá chắn đạn phía trước. Vòng ra sau lưng để bắn.',

@@ -46,7 +46,7 @@ describe('bot nói trong Đại Dịch', () => {
   it('còn ít người: nhắc đúng số, một lần mỗi vòng; người vừa bị nhiễm không nói', () => {
     const t = new InfectionTalk(low), few = (time: number) => t.on(infected(1), view(time, { survivors: 3 })).filter((l) => l.k === 'radio');
     const first = few(50);
-    expect(first.map((l) => (l.k === 'radio' ? l.vi : ''))).toEqual(['Còn 3 người thôi, đứng sát nhau!', 'Còn 3 người thôi, dứt điểm đi!']);
+    expect(first.map((l) => (l.k === 'radio' ? l.vi : ''))).toEqual(['Còn 3 Chiến Binh thôi, đứng sát nhau!', 'Còn 3 Chiến Binh thôi, dứt điểm đi!']);
     expect(first.every((l) => l.by !== 1)).toBe(true);
     expect(few(80).some((l) => l.k === 'radio' && l.vi.includes('Còn 3'))).toBe(false);
     t.on({ t: 'prep', round: 2 }, view(200));
@@ -64,7 +64,7 @@ describe('bot nói trong Đại Dịch', () => {
   it('bot hoá Hero tự xưng đúng tên; người chơi hoá Hero thì đồng đội gọi tên', () => {
     const vi = (id: number) => new InfectionTalk(low).on({ t: 'hero', id, hero: 'thunder' }, view(60)).map((l) => (l.k === 'radio' ? l.vi : ''));
     expect(vi(1)[0]).toBe(`Tôi là ${HEROES.thunder.name}, nấp sau tôi!`);
-    expect(vi(0)[0]).toBe('Có Hero rồi, đánh cùng Tên0!');
+    expect(vi(0)[0]).toBe('Có Chiến Giáp rồi, đánh cùng Tên0!');
   });
 
   it('chat đội: hỏi giúp thì nói đúng chỗ đang đứng, không hứa sẽ tới', () => {

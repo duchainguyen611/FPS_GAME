@@ -34,6 +34,7 @@ import { blockedAt, inWater, lineOfSight, WADE, rayAABB, raycastWorld, supportBe
 import { bombsiteAt, INFECTION_MAPS, inRect, isAnyMapId, isMapId, MAP_SIZE, ORIGIN, TDM_MAPS, VUC_DA_MAPS, zoneAt, type MapData, type MapId } from '../world/mapData';
 import { prepareMap, prepareMapAsync } from '../world/mapAuto';
 import { nextFrame, nextTask, whenHidden } from '../core/nextFrame';
+import { skinSteps } from '../world/warmSkins';
 import { applyMetalEnv, buildMapMeshes, glbZFixSteps } from '../world/mapBuilder';
 import { setFlagWaveTime } from '../world/meshFlags';
 import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
@@ -60,7 +61,7 @@ import { addKill, eventAt, finalRanking, eventWarning, GUN_GAME, GUN_GAME_EVENTS
 import { GunGameHud } from '../ui/gunGameHud';
 import { assignVariants, ROSTER_PER_OUTFIT } from './roster';
 import { BOTS as VUC_BOTS, RULES as VUC_RULES, tierOf, type Tier } from './vucDa/config';
-import { VucDaMode } from './vucDa/mode';
+import { VucDaMode, type VucImpact } from './vucDa/mode';
 import { maskInput, VucDaStage } from './vucDa/stage';
 import { VucDaHud } from '../ui/vucDaHud';
 import { TdmHud } from '../ui/tdmHud';
@@ -72,6 +73,7 @@ import { INFECTION, HERO_LOOK, PARASITE, preferredBalance, preferredInfectionVer
 import { InfectionVisuals } from './infection/visuals';
 import { VmCreature } from './infection/vmCreature';
 import type { InfEvent } from './infection/rules';
+import { stageMap } from '../ui/stageMap';
 import { pickTeamSpawn, TDM, TDM_GROUP_CALL, tdmGrenades, tdmKillScores, tdmLevelAt } from './teamDeathmatch';
 import { KNIFE_HEAVY_TIME, PIN_TIME, PLANT_DIGITS, ViewModel } from './viewmodel';
 import { PLANT_BOMB_FORWARD, PLANT_LOOK_BELOW, plantSpot } from './fpBombHands';
@@ -706,17 +708,24 @@ export class Game implements BotWorld {
   /**
    * Chuẩn bị sẵn các bản đồ khác (đã tải .glb): tính dữ liệu va chạm / đường đi, dựng hình, biên dịch shader
    * và đưa hình lên card đồ họa — để đổi bản đồ ở menu là đổi ngay, không khựng.
-   * Mỗi bản đồ một nhịp (nhường luồng chính giữa các bản đồ). `onEach` báo sau mỗi bản đồ xong.
+   * Mỗi bản đồ một nhịp (nhường luồng chính giữa các bản đồ). `load`: tải hình của bản đồ trước khi dựng.
+   * Đang trong trận thì tạm dừng, về sảnh làm tiếp. Bản đồ người chơi vừa bấm tới (wantMap) được dựng trước.
    */
-  async prebuildMaps(ids: MapId[], onEach?: (done: number, total: number) => void) {
-    let done = 0;
-    for (const id of ids) {
-      if (!this.running && id !== this.map.id && !this.mapScenes.has(id) && mapReady(id)) {
+  async prebuildMaps(ids: MapId[], load: (id: MapId) => Promise<unknown>) {
+    const left = [...ids];
+    const rest = async () => { while (this.running) await new Promise((r) => setTimeout(r, 250)); };
+    while (left.length) {
+      const want = this.wanted?.id, at = want ? left.indexOf(want) : -1;
+      const [id] = left.splice(Math.max(0, at), 1);
+      await load(id).catch(() => { /* chưa tải được: lúc cần sẽ tải lại */ });
+      await rest();
+      if (id !== this.map.id && !this.mapScenes.has(id) && mapReady(id)) {
         // Lưới đường đi (1–4 giây CPU) dựng từng lát ≤ 8 ms giữa các khung → sảnh không đứng hình
         // Đang trong trận thì tạm dừng (không lấy 8 ms mỗi khung của trận)
-        const idle = async () => { await nextFrame(); while (this.running) await new Promise((r) => setTimeout(r, 250)); };
+        // Có người đang chờ bản đồ (vừa bấm tới): không đợi khung hình kế, làm liền lát sau
+        const idle = async () => { await (this.wanted ? nextTask() : nextFrame()); await rest(); };
         await prepareMapAsync(id, idle);
-        if (this.running || id === this.map.id || this.mapScenes.has(id)) { onEach?.(++done, ids.length); continue; }
+        if (id === this.map.id || this.mapScenes.has(id)) { this.mapDone(id); continue; }
         // Chống nhấp nháy hình .glb (~0,3–1 giây CPU) cũng chia lát ≤ 8 ms; cần bản đồ giữa chừng thì mapSceneOf làm nốt
         const it = glbZFixSteps(prepareMap(id).map);
         prepareMap(this.map.id);
@@ -729,7 +738,10 @@ export class Game implements BotWorld {
           }
           this.zPending.delete(id);
         }
-        if (this.running || id === this.map.id || this.mapScenes.has(id)) { onEach?.(++done, ids.length); continue; }
+        if (id === this.map.id || this.mapScenes.has(id)) { this.mapDone(id); continue; }
+        // Ảnh bề mặt của bản đồ dựng bằng mã: mỗi khung vẽ một tấm, không dồn vào lúc dựng hình
+        for (const step of skinSteps(id)) { step(); await idle(); }
+        if (id === this.map.id || this.mapScenes.has(id)) { this.mapDone(id); continue; }
         const s = this.mapSceneOf(prepareMap(id).map);
         // Biên dịch shader với đèn / môi trường của cảnh chính mà không gắn hình vào cảnh (menu không bị nháy)
         this.shadows.track(s.root);
@@ -754,9 +766,37 @@ export class Game implements BotWorld {
         // Trả kích thước bản đồ chung (ORIGIN / MAP_SIZE) về bản đồ đang chọn
         prepareMap(this.map.id);
       }
-      onEach?.(++done, ids.length);
+      this.mapDone(id);
       await nextTask();
     }
+    this.mapDone(null);
+    // Rảnh rồi: chụp sẵn hình quái vật / Hero của Đại Dịch (mỗi khung một dạng), khỏi dồn ~1 giây lúc bấm vào trận
+    for (const f of FORMS) {
+      await nextFrame(); await rest();
+      creaturePortraitUrl(f);
+      await nextFrame(); await rest();
+      creatureFigureUrl(f);
+      if (f in ZOMBIES) { await nextFrame(); await rest(); creatureHandUrl(f as ZombieId); }
+    }
+  }
+
+  /** Bản đồ người chơi đang chờ (sảnh vừa chuyển tới mà chưa dựng xong). */
+  private wanted: { id: MapId; done: Promise<void>; ok: () => void } | null = null;
+  /** `id` xong (null: hết hàng đợi) → báo cho nơi đang chờ. */
+  private mapDone(id: MapId | null) {
+    if (this.wanted && (id === null || this.wanted.id === id)) { this.wanted.ok(); this.wanted = null; }
+  }
+  /** Hình bản đồ đã dựng sẵn, đổi tới là đổi ngay. */
+  mapBuilt(id: MapId) { return id === this.map.id || this.mapScenes.has(id); }
+  /** Dựng bản đồ này trước các bản đồ khác; xong khi đổi tới không còn khựng. Cần prebuildMaps đang chạy. */
+  wantMap(id: MapId): Promise<void> {
+    if (this.mapBuilt(id)) return Promise.resolve();
+    if (this.wanted?.id === id) return this.wanted.done;
+    this.wanted?.ok();
+    let ok = () => {};
+    const done = new Promise<void>((r) => { ok = r; });
+    this.wanted = { id, done, ok };
+    return done;
   }
 
   /**
@@ -1384,7 +1424,9 @@ export class Game implements BotWorld {
     document.body.classList.remove('vuc');
   }
   /** VucHost: báo trúng và báo hướng bị đánh cho đúng người. */
-  vucHit(att: Character, weak: boolean, killed: boolean, dmg: number) { this.ui(att, 'hit', weak, killed, false, dmg); }
+  vucHit(att: Character, weak: boolean, killed: boolean, dmg: number, impact?: VucImpact) {
+    this.ui(att, 'hit', weak, killed, false, dmg, impact);
+  }
   vucHurt(c: Character, x: number, z: number) { this.ui(c, 'hurt', x, z, 0); }
   /** Bảng kho súng / nâng cấp trên máy này. Trả true khi bảng giữ chuột và phím số. */
   private vucPanelInput(inp: InputSource): boolean {
@@ -1575,7 +1617,7 @@ export class Game implements BotWorld {
         this.infVisuals?.morph(v, 'infect', m.slot(v).cls, this.time);
         if (v.isPlayer || this.isSpectating(v)) this.shake = Math.max(this.shake, hud.reduced ? 0 : 0.5);
       }
-      hud.feed(who(e.by), who(e.id), e.wasHero ? 'hạ Hero' : e.how === 'parasite' ? 'lây bằng bom ký sinh' : 'lây nhiễm', e.by === p.id || e.id === p.id);
+      hud.feed(who(e.by), who(e.id), e.wasHero ? 'hạ Chiến Giáp' : e.how === 'parasite' ? 'lây bằng bom ký sinh' : 'lây nhiễm', e.by === p.id || e.id === p.id);
     } else if (e.t === 'turned') {
       const c = m.char(e.id);
       if (c) { this.audio.zombieGrowl(c.isPlayer ? null : c.pos, c.id, true); this.infVisuals?.morph(c, 'form', m.slot(c).cls, this.time); }
@@ -2167,7 +2209,11 @@ export class Game implements BotWorld {
     switch (m) {
       case 'msg': this.hud.message(a[0], a[1]); break;
       case 'money': this.hud.moneyGain(a[0]); break;
-      case 'hit': this.hud.hit(a[0], a[1], a[3] ?? 25); this.audio.hit(a[0], !!a[2]); if (this.inf?.isHero(this.player)) this.infHud?.heroHit(this.inf.slot(this.player).hero!, !!a[1]); break;
+      case 'hit':
+        this.hud.hit(a[0], a[1], a[3] ?? 25); this.audio.hit(a[0], !!a[2]);
+        if (this.vuc && a[4]) this.vucHud?.hits.add(a[4], a[3], a[0], a[1]);
+        if (this.inf?.isHero(this.player)) this.infHud?.heroHit(this.inf.slot(this.player).hero!, !!a[1]);
+        break;
       case 'hurt': this.hud.hurt(a[0], a[1], performance.now() / 1000); if (!a[2]) this.audio.hurt(); break;
       case 'hurtSnd': this.audio.hurt(); break;
       case 'cash': this.audio.cash(); break;
@@ -3690,7 +3736,7 @@ ${this.gpuName()}`;
     if (def.kind === 'grenade') {
       // Rút chốt khi bấm, ném khi thả: trái = ném xa, phải = ném gần, cả hai = vừa
       // Phải rút chốt xong (PIN_TIME) mới ném: thả sớm thì lựu bay ngay khi rút xong
-      if (!p.pinPulled && (inp.mouseLeft || inp.mouseRight) && p.canFire(t) && !(this.deathmatch && this.match.phase === 'freeze')) {
+      if (!p.pinPulled && (inp.mouseLeft || inp.mouseRight) && p.canFire(t) && !(this.deathmatch && this.match.phase === 'freeze') && (!this.vuc || this.vuc.fighting)) {   // Vực Đá: chưa có quái thì giữ lựu lại
         p.pinPulled = true;
         h.pinAt = t;
         h.pinSingleAt = undefined;
@@ -5747,7 +5793,10 @@ ${this.gpuName()}`;
       const z = zoneAt(this.map, view.pos.x, view.pos.z);
       this.hud.setZone(z ? z.name : '');
       const diff = ({ easy: 'Dễ', normal: 'Thường', hard: 'Khó', nightmare: 'Ác mộng' })[this.botDifficulty] ?? '';
-      if (this.vuc) this.vucHud!.update(this.vuc, p, view, this.camera, this.input.isDown('Tab'), dt, this.vucStage!.scene);
+      if (this.vuc) {
+        this.vucHud!.reduced = this.settings.reducedFx === 'on';
+        this.vucHud!.update(this.vuc, p, view, this.camera, this.input.isDown('Tab'), dt, this.vucStage!.scene);
+      }
       const mode = this.vuc ? 'Vực Đá Thức Giấc' : this.inf ? 'Đại Dịch' : this.gunGame ? `Vua súng · Bot ${diff}` : this.teamDm ? `Đấu đội · Bot ${diff}` : this.deathmatch ? `Tử chiến tự do · Bot ${diff}` : this.match.practice ? 'Phòng tập' : this.online ? 'Trực tuyến'
         : `Đấu bot · ${diff}`;
       if (this.inf) this.infHud!.reduced = this.settings.reducedFx === 'on';
@@ -5761,7 +5810,9 @@ ${this.gpuName()}`;
       const bombRadar = b.state === 'planted' || dropSeen ? { x: b.pos.x, z: b.pos.z, planted: b.state === 'planted' } : null;
       const radarChars = this.ffa ? [p] : this.chars;
       const spotted = (c: Character) => this.time - (this.spotted[p.team].get(c.id) ?? -10) < 2;
-      this.hud.drawRadar(view, view.yaw, radarChars, spotted, bombRadar, this.pings.list, this.decoyBlips(p.team), this.inf?.cratesFor(view));
+      this.hud.stage = this.vuc ? stageMap(this.vuc.stage, view.pos) : null;
+      const crates = this.vuc ? this.vucHud!.crates(this.vuc, view) : this.inf?.cratesFor(view), foes = this.vuc ? this.vucHud!.foes(this.vuc) : [];
+      this.hud.drawRadar(view, view.yaw, radarChars, spotted, bombRadar, this.pings.list, this.decoyBlips(p.team), crates, foes);
       this.pings.update(this.camera, this.camera.position);
       // Bản đồ lớn (giữ M): mở ra thì con trỏ bắt đầu ở chỗ mình đứng
       const open = this.mapOpen;
@@ -5776,7 +5827,7 @@ ${this.gpuName()}`;
       }
       if (!open) this.wheel = null;
       const wheel = this.wheel ? { dx: this.wheel.dx, dy: this.wheel.dy, side: this.match.sideOf[p.team] } : null;
-      if (open) this.hud.drawBigMap(p, this.mapYaw, radarChars, spotted, bombRadar, this.pings.list, this.mapCursor, wheel, this.decoyBlips(p.team), this.inf?.cratesFor(view));
+      if (open) this.hud.drawBigMap(p, this.mapYaw, radarChars, spotted, bombRadar, this.pings.list, this.mapCursor, wheel, this.decoyBlips(p.team), crates, foes);
       // Thanh tiến trình đặt / gỡ bom
       const a = view.action;
       if (a) this.hud.progress(a.kind === 'plant' ? 'Đang đặt bom…' : `Đang gỡ bom…${view.kit ? ' (bộ gỡ bom)' : ''}`, (this.time - a.start) / (a.end - a.start));

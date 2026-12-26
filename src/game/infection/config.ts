@@ -148,13 +148,13 @@ export const ZOMBIES: Record<ZombieId, ZombieDef> = {
     look: { scale: [1.2, 1.0, 1.18], arm: 1.0, head: 0.95, skin: 0x7d7f82, dark: 0x33363a, glow: 0x9fd4ff } },
   shade: { id: 'shade', name: 'Ẩn Ảnh', role: 'Tiếp cận', hp: 3500, speed: 6.5, skill: 'Ẩn thân', tip: 'Gần như tàng hình 5 giây, bị bắn thì lộ thoáng qua, cào thì hiện hẳn. Nhảy cao hơn 15%', kind: 'veil', cooldown: 17, duration: 5,
     look: { scale: [0.86, 1.03, 0.84], arm: 1.1, head: 0.95, skin: 0x4a3a62, dark: 0x140f1f, glow: 0xb070ff } },
-  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Giữ E ngắm, thả để ném. Người hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu không được cứu', kind: 'parasite', cooldown: 24, duration: 0,
+  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Giữ E ngắm, thả để ném. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu không được cứu', kind: 'parasite', cooldown: 24, duration: 0,
     look: { scale: [1.04, 0.98, 1.12], arm: 1.0, head: 1.0, skin: 0x5e7a4a, dark: 0x1e2a18, glow: 0x7dff5a } },
   mist: { id: 'mist', name: 'Hắc Vụ', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Phun khói', tip: 'Phun màn khói phía trước, bán kính 3,5 m trong 5 giây, che mắt cả hai phe', kind: 'smoke', cooldown: 16, duration: 5,
     look: { scale: [1.0, 1.02, 1.0], arm: 1.04, head: 0.96, skin: 0x4b5054, dark: 0x121416, glow: 0xc8d4dc } },
   ape: { id: 'ape', name: 'Vượn Dịch', role: 'Vượt địa hình', hp: 3800, speed: 6.45, skill: 'Siêu nhảy', tip: 'Trong 5 giây, hai cú nhảy kế tiếp cao gấp 1,85 lần và xa hơn', kind: 'jump', cooldown: 14, duration: 5,
     look: { scale: [1.06, 0.93, 1.04], arm: 1.34, head: 0.98, skin: 0x6b5a44, dark: 0x231b12, glow: 0xffe08a } },
-  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Giữ E ngắm, thả để ném. Hất người quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
+  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Giữ E ngắm, thả để ném. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
     look: { scale: [1.14, 1.03, 1.12], arm: 1.05, head: 0.92, skin: 0x6e4a3e, dark: 0x1f120e, glow: 0xff5a1f } },
 };
 /** Chủng người chơi chọn được (mọi chủng trừ Boss), thứ tự phím 1–7. */
@@ -243,8 +243,8 @@ export const HERO_LIST: HeroId[] = ['guardian', 'blade', 'thunder'];
 /** Hero tự kết liễu hẳn một zombie: hồi máu, tối đa một lần mỗi `gap` giây, nhiều con cùng nhịp lấy mức lớn nhất. */
 export const HERO_HEAL = { normal: 600, boss: 1200, gap: 2 };
 
-/** Cửa sổ biến hình: còn từ 1 tới `maxAlive` người chưa nhiễm, mở một lần trong `seconds` giây. */
-export const HERO_WINDOW = { maxAlive: 3, maxHeroes: 3, seconds: 5 };
+/** Biến Chiến Giáp: mở khi còn từ 1 tới `maxAlive` người chưa nhiễm, giữ tới hết vòng, biến lúc nào cũng được (người dùng 2026-12-26; trước chỉ 5 giây). */
+export const HERO_WINDOW = { maxAlive: 3, maxHeroes: 3, seconds: 1e9 };
 
 /** Điểm cá nhân (V4.1.1 mục 6). Mục bằng 0 là luật của V4, đang tắt. */
 export const SCORE = {

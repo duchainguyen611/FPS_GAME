@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 import { blockedAt, lineOfSight, raycastWorld, STEP_HEIGHT, supportBelow, type AABB } from '../../world/collision';
-import { mapDoors } from '../../world/kheVong/data';
-import { inRoom, marks, overHole, room, setDoor, toRoom, toWorld, type Door } from '../../world/kheVong/layout';
+import { mapCaveGates, mapDoors, mapPropBoxes } from '../../world/kheVong/data';
+import { CAVE, cavesOf, inRoom, marks, overHole, room, ROOMS, setCaveGate, setDoor, setPropBox, toRoom, toWorld, type Cave, type Door, type PropBox } from '../../world/kheVong/layout';
 import type { NavGrid } from '../../world/nav';
 import { newWeapon, type Character } from '../character';
 import type { InputSource } from '../../net/netInput';
@@ -9,7 +9,7 @@ import { WEAPONS, type GrenadeId, type Slot as GunSlot, type WeaponDef, type Wea
 import { makeBoss, type Boss, type BossState, Dragon } from './boss';
 import { VucDaBots } from './bots';
 import { BODY, BALANCE, BOSS_RULES, BOTS, DODGE, isTier, LOADOUT, MOB_KINDS, MOBS, PACE, pveMul, RULES, TIERS, type BossKind, type Machine, type MobKind, type Tier, type UpKind } from './config';
-import { Mobs, rayUnit, part, type Mob, type MobState, type Unit } from './mobs';
+import { lineUp, stoop, Mobs, rayUnit, part, type Mob, type MobState, type Unit } from './mobs';
 import { canUp, defaultUp, enemyDamage, enemyHp, gunMul, maxHp, nadeDamage, noScore, noUps, planWave, points, reserveMul, reviveHp, reviveTime, seeded, wavesOf, type Score, type Ups } from './rules';
 import { along, dist, fwd, inside, type Shape, type Strike } from './strikes';
 
@@ -22,7 +22,7 @@ export interface VucHost {
   startReload(c: Character): void;
   emit(e: Record<string, unknown> & { t: string }): void;
   /** Máy này báo trúng cho người bắn (dấu X, số máu) và báo hướng bị đánh. */
-  vucHit(att: Character, weak: boolean, killed: boolean, dmg: number): void;
+  vucHit(att: Character, weak: boolean, killed: boolean, dmg: number, impact?: VucImpact): void;
   vucHurt(c: Character, x: number, z: number): void;
 }
 
@@ -45,7 +45,20 @@ export interface Slot {
 }
 /** Sự kiện chỉ để trình diễn (mọi máy). */
 export type VucFx = { k: string } & Record<string, any>;
-export interface UnitRef { kind: 'mob' | 'boss' | 'rope' | 'cocoon'; id: number; part: string; t: number }
+/** Riêng cho HUD của người bắn. Không dùng để tính hệ số sát thương. */
+export interface VucImpact { x: number; y: number; z: number; head: boolean; rank: 'mob' | 'elite' | 'boss'; /** Trúng chỗ bọc giáp của boss, ăn dưới nửa sát thương. */ dull?: boolean }
+export interface UnitRef { kind: 'mob' | 'boss' | 'rope' | 'cocoon'; id: number; part: string; t: number; impact?: VucImpact }
+
+// Hộp đầu bám theo kích thước mô hình. Chỉ thử trên tia đã trúng, không thêm vùng trúng đạn.
+const FACES: Record<MobKind, ReturnType<typeof part>[]> = {
+  bat_nhay: [part('head', -0.22, 0.29, -0.56, 0.22, 0.65, -0.14)],
+  tho_lo: [part('head', -0.22, 1.39, -0.34, 0.22, 1.84, 0.12)],
+  phun_bun: [part('head', -0.27, 0.78, -0.73, 0.27, 1.2, -0.11)],
+  keo_cap: [part('head', -0.21, 1.88, -0.37, 0.21, 2.3, 0.05)],
+  mai_da: [part('head', -0.36, 2.17, -1.07, 0.36, 2.81, -0.47)],
+  be_tru: [part('head', -0.39, 3.15, -0.66, 0.39, 3.95, 0.14)],
+  goi_bay: [part('head', -0.29, 2.16, -0.65, 0.29, 2.62, 0.06)],
+};
 
 interface Checkpoint { stage: number; boss: boolean; slots: Map<number, { ups: Ups; score: Score; gun: Slot['gun'] }> }
 
@@ -57,6 +70,16 @@ const MKINDS: Machine[] = ['breaker', 'valve', 'cabinet', 'latch', 'winch', 'pow
 const BOSS_KINDS: BossKind[] = ['thiet_giac', 'liem_trieu', 'hac_long_dia_tam'];
 /** Quãng đi bộ từ chỗ đứng qua hết các mốc (findPath không kèm điểm xuất phát). */
 const pathLen = (from: { x: number; z: number }, path: { x: number; z: number }[]) => path.reduce((n, q, i) => n + dist(q, i ? path[i - 1] : from), 0);
+/** Hang quái của từng ải (chỉ số ải − 1). */
+const LAIRS = ROOMS.map((r) => cavesOf(r.id));
+/** Hộp va chạm của quái còn trong hang: như của người nhưng không có lưới chắn miệng hang; tính một lần cho mỗi bản đồ. */
+const lairBoxesOf = new WeakMap<AABB[], AABB[]>();
+function lairBoxes(boxes: AABB[], gates: AABB[]): AABB[] {
+  let l = lairBoxesOf.get(boxes);
+  if (!l) { const cut = new Set(gates); lairBoxesOf.set(boxes, l = boxes.filter((b) => !cut.has(b))); blockedAt(l, 0, 0, 0, 0.1, 0.1); }   // hỏi thử một lần: dựng sẵn lưới tra, khỏi khựng lúc quái đầu tiên ra
+  return l;
+}
+interface Pending { kind: MobKind; x: number; z: number; at: number; summoned: boolean; old?: Mob }
 const r1 = (v: number) => Math.round(v * 10) / 10, r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
@@ -86,11 +109,21 @@ export class VucDaMode {
   defeatInfo = '';
   readonly stats = { mobStuck: 0, skipped: 0, rush: 0, pillar: 0, discharge: 0, cabinet: 0, winch: 0, winchMiss: 0, spawned: 0, base: 0, downs: {} as Record<string, number>, hits: {} as Record<string, number>, rescues: 0, retries: 0, dry: 0, falls: 0, botStuck: 0, times: [] as { s: string; t: number }[], logs: [] as string[] };
   private groups: MobKind[][] = [];
-  private pendingMobs: { kind: MobKind; x: number; z: number; at: number; summoned: boolean }[] = [];
+  private pendingMobs: Pending[] = [];
+  /** Lúc hang rảnh lại sau nhóm vừa ra: hai nhóm không chồng nhau trong một hang. */
+  private lairFree = new Map<Cave, number>();
   private nextGroup = 0;
   private strikeId = 1;
   private machineId = 1;
   private doors: Door[];
+  private gates: AABB[];
+  /** Hộp chặn của thùng đạn và máy móc cả năm sân. */
+  private props: PropBox[];
+  private propKey = -1;
+  /** Hộp va chạm cho quái còn trong hang (không có lưới chắn miệng). */
+  readonly lairBoxes: AABB[];
+  /** Lưới đi lại của người và bot: như host.nav, nhưng trong hang và sát miệng hang coi như không có chỗ đứng. */
+  readonly ground: NavGrid;
   private save!: Checkpoint;
   private rng: () => number;
   private shelter: { x: number; z: number }[] | null = null;
@@ -101,9 +134,51 @@ export class VucDaMode {
     this.rng = seeded(seed);
     this.tickets = TIERS[tier].tickets;
     this.doors = mapDoors(host.boxes);
+    this.gates = mapCaveGates(host.boxes);
+    this.props = mapPropBoxes(host.boxes);
+    this.lairBoxes = lairBoxes(host.boxes, this.gates);
+    for (const g of this.gates) setCaveGate(g, true);   // lưới đi lại đã dựng lúc lưới chắn còn hạ, nên quái vẫn có đường từ hang ra
+    const nav = host.nav, open = (x: number, z: number, y?: number) => !this.caveAt(x, z, RULES.lair.near) && nav.isFree(x, z, y);
+    this.ground = Object.assign(Object.create(nav) as NavGrid, {
+      isFree: open, findPath: ((...a) => nav.findPath(...a)) as NavGrid['findPath'],
+      walkable: ((ax, az, bx, bz, ay, by) => !this.caveAt(bx, bz, RULES.lair.near) && nav.walkable(ax, az, bx, bz, ay, by)) as NavGrid['walkable'],
+    });
     this.bots = new VucDaBots(this);
   }
 
+  /** Rời chế độ: hạ lưới chắn miệng hang, dựng lại mọi hộp máy, trả bản đồ như lúc mới dựng. */
+  dispose() { for (const g of this.gates) setCaveGate(g, false); for (const p of this.props) setPropBox(p, true); this.propKey = -1; }
+  /** Gọi sau mỗi lần đổi danh sách máy: thùng đạn luôn chặn, máy chỉ chặn khi đang có mặt trên sân (không để lại tường vô hình). Ai đứng ở chỗ hộp vừa dựng thì dời ra cạnh. */
+  private syncProps() {
+    const key = this.stage * 1e6 + (this.machines[this.machines.length - 1]?.id ?? 0) * 10 + this.machines.length;
+    if (key === this.propKey) return;   // máy khách gọi hàm này mỗi gói mạng
+    this.propKey = key;
+    for (const p of this.props) {
+      const on = p.mark === 'A' || (p.stage === this.stage && this.machines.some((o) => dist(o, p) < 0.5)), was = p.box.maxY > p.y;
+      setPropBox(p, on);
+      if (!on || was || this.client) continue;
+      for (const o of [...this.host.chars.filter((c) => c.alive).map((c) => c.pos), ...this.mobs.list]) if (o.y < p.top && o.x > p.box.minX - BODY.radius && o.x < p.box.maxX + BODY.radius && o.z > p.box.minZ - BODY.radius && o.z < p.box.maxZ + BODY.radius) this.stepAside(o);
+    }
+  }
+  /** Dời một thân ra chỗ trống gần nhất quanh đó. */
+  private stepAside(o: { x: number; y: number; z: number }) {
+    for (let r = 0.5; r <= 4; r += 0.25) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; if (this.fits(x, o.y, z)) { o.x = x; o.z = z; return; } }
+  }
+  /** Các hang quái của ải đang đánh. */
+  get caves(): readonly Cave[] { return LAIRS[this.stage - 1] ?? []; }
+  /** Hang chứa điểm này (từ mặt vách trở vào; `pad` nới ra mọi phía); null: đang ở ngoài sân. */
+  caveAt(x: number, z: number, pad = 0): Cave | null {
+    if (Math.abs(x) < room(this.stage).width / 2 - pad) return null;   // hầu hết câu hỏi dừng ở đây
+    for (const c of this.caves) if (c.side * x > 0 && Math.abs(z - c.z) < CAVE.width / 2 + pad) return c;
+    return null;
+  }
+  /** Vách đá là hộp vô hình với đạn và tầm nhìn: điểm `b` nằm trong hang thì đường từ `a` phải lọt đúng miệng hang. */
+  throughMouth(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): boolean {
+    const c = this.caveAt(b.x, b.z);
+    if (!c || (a.x - c.wall) * c.side >= 0) return true;
+    const k = (c.wall - a.x) / (b.x - a.x), z = a.z + (b.z - a.z) * k;
+    return z > c.minZ && z < c.maxZ && a.y + (b.y - a.y) * k < CAVE.height;
+  }
   get time() { return this.host.time; }
   rand = () => this.rng();
   chars() { return this.host.chars; }
@@ -112,7 +187,7 @@ export class VucDaMode {
     let s = this.slots.get(c.id);
     if (!s) this.slots.set(c.id, s = {
       id: c.id, name: c.name, state: 'up', bleed: 0, guard: 0, big: 0, pullFree: 0, slow: 0, cocoon: 0, root: 0, use: null, heal: null, kits: 1, ups: noUps(), pick: null, ready: false, score: noScore(),
-      gun: { primary: BOTS.find((b) => b.name === c.name)?.gun ?? LOADOUT.primary, secondary: LOADOUT.secondary }, ammoAt: [-1e3, -1e3], dryAt: 0, dryNext: 0, hit: null, task: '', seen: 0, safe: { x: c.pos.x, y: 0, z: c.pos.z },
+      gun: { primary: BOTS.find((b) => b.name === c.name)?.gun ?? LOADOUT.primary, secondary: LOADOUT.secondary }, ammoAt: this.freshAmmo(), dryAt: 0, dryNext: 0, hit: null, task: '', seen: 0, safe: { x: c.pos.x, y: 0, z: c.pos.z },
       tally: { winch: 0, rescue: 0, cocoon: 0, core: 0 },
     });
     return s;
@@ -126,7 +201,9 @@ export class VucDaMode {
    * Chỗ trống thật cho một thân người / quái: lưới đi lại trống và thân không chạm hộp nào cao hơn một bậc.
    * Mọi chỗ đẩy, kéo phải hỏi hàm này: lún vào tường dài dù 1 cm thì bộ va chạm gỡ ra ở đầu tường, cách hang cả trăm mét.
    */
-  fits(x: number, y: number, z: number) { return this.host.nav.isFree(x, z, y) && !blockedAt(this.host.boxes, x, y + STEP_HEIGHT, z, BODY.radius, BODY.height - STEP_HEIGHT); }
+  fits(x: number, y: number, z: number) { return this.ground.isFree(x, z, y) && !blockedAt(this.host.boxes, x, y + STEP_HEIGHT, z, BODY.radius, BODY.height - STEP_HEIGHT); }
+  /** Như `fits`, cho quái còn trong hang: lòng hang và miệng hang đều đứng được. */
+  fitsLair(x: number, y: number, z: number) { return this.host.nav.isFree(x, z, y) && !blockedAt(this.lairBoxes, x, y + STEP_HEIGHT, z, BODY.radius, BODY.height - STEP_HEIGHT); }
   /** Độ cao mặt sàn / dốc / bệ thấp tại một điểm. */
   floor(x: number, z: number) { return Math.max(0, supportBelow(this.host.boxes, x, 1.3, z, 0.25, 3)); }
   hpOf(base: number) { return enemyHp(base, this.tier); }
@@ -172,6 +249,7 @@ export class VucDaMode {
     if (stage === 3) marks(3, 'V').forEach((p, i) => this.addMachine('valve', p, i ? 'Van đông' : 'Van tây', 'off'));
     if (stage === 4) { marks(4, 'F').forEach((p, i) => this.addMachine('latch', p, `Chốt ${i + 1}`, 'off')); const p = marks(4, 'C')[0]; this.cart = { x: p.x, z: p.z, went: 0, moving: false }; }
     if (stage === 5) marks(5, 'W').forEach((p, i) => this.addMachine('power', p, i ? 'Nguồn tời phải' : 'Nguồn tời trái', 'off'));
+    this.syncProps();
     this.checkpoint(false);
   }
   private place(c: Character, p: { x: number; y: number; z: number }) {
@@ -182,7 +260,7 @@ export class VucDaMode {
   private refill(c: Character) {
     const s = this.slot(c);
     s.state = 'up'; s.bleed = 0; s.use = null; s.heal = null; s.cocoon = s.root = s.slow = s.guard = s.big = 0; s.kits = 1; s.hit = null; s.ready = false; s.dryAt = 0;
-    s.ammoAt = [-1e3, -1e3];
+    s.ammoAt = this.freshAmmo();
     const yaw = c.yaw;
     c.alive = true;
     c.prepareRound('defend', false);
@@ -207,7 +285,7 @@ export class VucDaMode {
 
   /** Dọn hết thứ của lượt đánh cũ: quái, vùng sát thương, boss, quyền thao tác. */
   private clearField() {
-    this.mobs.clear(); this.strikes = []; this.groups = []; this.pendingMobs = []; this.boss = null; this.bossGone = false; this.order = null;
+    this.mobs.clear(); this.strikes = []; this.groups = []; this.pendingMobs = []; this.lairFree.clear(); this.boss = null; this.bossGone = false; this.order = null;
     for (const s of this.slots.values()) { s.use = null; s.cocoon = s.root = 0; }
     this.bots.reset();
   }
@@ -239,6 +317,7 @@ export class VucDaMode {
     this.machines = [];
     this.checkpoint(true);
     this.boss = makeBoss(this.stage, this);
+    this.syncProps();
     this.water = this.waterWant = this.stage === 3 ? 0.35 : 1;
     this.setPhase('boss');
     this.fx({ k: 'bossIn', b: this.boss.kind });
@@ -369,28 +448,30 @@ export class VucDaMode {
   private aliveCount() { return this.mobs.list.length + this.pendingMobs.length; }
   private spawner() {
     const t = this.time;
-    for (const p of this.pendingMobs.filter((x) => t >= x.at)) { this.pendingMobs.splice(this.pendingMobs.indexOf(p), 1); this.mobs.add(p.kind, p.x, p.z, p.summoned); this.stats.spawned++; }
+    for (const p of this.pendingMobs.filter((x) => t >= x.at)) { this.pendingMobs.splice(this.pendingMobs.indexOf(p), 1); this.mobs.add(p.kind, p.x, p.z, p.summoned, p.old); if (!p.old) this.stats.spawned++; }
     if (this.phase !== 'wave' || !this.groups.length || t < this.nextGroup || this.aliveCount() + this.groups[0].length > this.cap) return;
     this.sendGroup(this.groups.shift()!, false);
     this.nextGroup = t + PACE[this.tier].intervalS;
   }
-  private sendGroup(g: MobKind[], summoned: boolean, near?: { x: number; z: number }) {
-    const door = near ?? this.pickDoor(), warn = near ? 0.6 : BALANCE.spawn.warningS;
-    g.forEach((kind, i) => {
-      const a = (i / Math.max(1, g.length)) * Math.PI * 2, r = g.length > 1 ? 1.1 : 0;
-      let x = door.x + Math.sin(a) * r, z = door.z + Math.cos(a) * r;
-      if (!this.fits(x, this.floor(x, z), z)) { x = door.x; z = door.z; }
-      this.pendingMobs.push({ kind, x, z, at: this.time + warn, summoned });
-    });
-    this.fx({ k: 'door', x: door.x, z: door.z, at: this.time, until: this.time + warn, big: g.some((k) => MOBS[k].elite) });
+  /** Báo miệng hang rồi cho cả nhóm ra đời trong lòng hang, chạy ra tới miệng đúng lúc hết giờ báo. Mọi con quái trên sân đều qua đây. */
+  private sendGroup(g: MobKind[], summoned: boolean, near?: { x: number; z: number }, old?: Mob) {
+    const t = this.time, cave = this.pickCave(near), out = Math.max(t, this.lairFree.get(cave) ?? 0) + BALANCE.spawn.warningS, line = lineUp(g);
+    for (const s of line) this.pendingMobs.push({ kind: s.kind, x: cave.wall + cave.side * s.deep, z: cave.z + s.lat, at: Math.max(t, out + s.at), summoned, old });
+    this.lairFree.set(cave, out + line[line.length - 1].at - line[0].at);
+    this.fx({ k: 'door', x: cave.mouth.x, z: cave.mouth.z, at: t, until: out, big: g.some((k) => MOBS[k].elite) });
   }
-  /** Cửa quái cách mọi người đứng ít nhất 6 m và có đường tới; hết cửa thì lấy cửa xa nhất. */
-  pickDoor(): { x: number; z: number } {
-    const up = this.up(), focus = this.cart ?? (up[0] ? { x: up[0].pos.x, z: up[0].pos.z } : toWorld(this.stage, 0, 0));
-    const all = marks(this.stage, 'E').map((p) => ({ p, near: up.length ? Math.min(...up.map((c) => dist(c.pos, p))) : 99, v: this.rand() }));
-    const ok = all.filter((o) => o.near >= BALANCE.spawn.minDistanceM && (this.stage !== 4 || dist(o.p, focus) < 48));
-    return (ok.length ? ok.sort((a, b) => a.v - b.v) : all.sort((a, b) => b.near - a.near))[0].p;
+  /**
+   * Hang để thả quái: miệng cách mọi người đứng ít nhất 6 m, chưa có nhóm khác đang ra; có `near` thì lấy hang gần đó nhất, không thì ngẫu nhiên.
+   * Người đứng sát mọi miệng hang thì lấy hang xa người nhất.
+   */
+  pickCave(near?: { x: number; z: number }): Cave {
+    const t = this.time, up = this.up(), focus = this.cart ?? (up[0] ? { x: up[0].pos.x, z: up[0].pos.z } : toWorld(this.stage, 0, 0));
+    const all = this.caves.map((c) => ({ c, near: up.length ? Math.min(...up.map((o) => dist(o.pos, c.mouth))) : 99, v: near ? dist(c.mouth, near) : this.rand() }));
+    const ok = all.filter((o) => o.near >= BALANCE.spawn.minDistanceM && (this.stage !== 4 || dist(o.c.mouth, focus) < 48)), idle = ok.filter((o) => t >= (this.lairFree.get(o.c) ?? 0));
+    return (idle.length ? idle : ok).sort((a, b) => a.v - b.v)[0]?.c ?? all.sort((a, b) => b.near - a.near)[0].c;
   }
+  /** Quái kẹt: thay bằng con cùng máu ra từ hang gần nhất. */
+  resend(o: Mob) { this.sendGroup([o.kind], o.summoned, o, o); }
   /** Quái gọi thêm: chiếm trần cùng sống, phần vượt trần bị bỏ. */
   summon(kind: MobKind, n: number, near?: { x: number; z: number }) {
     const cap = this.boss ? BOSS_RULES.adds : this.cap, k = Math.min(n, cap - this.aliveCount());
@@ -471,7 +552,7 @@ export class VucDaMode {
       if (c.pos.y < RULES.fallY) {
         this.stats.falls++;
         this.place(c, s.safe); this.hurt(c, RULES.fallDamage, 'fall', c.pos);
-      } else if (c.onGround && c.pos.y > -0.1 && !overHole(c.pos.x, c.pos.z) && this.host.nav.isFree(c.pos.x, c.pos.z, c.pos.y)) s.safe = { x: c.pos.x, y: c.pos.y, z: c.pos.z };
+      } else if (c.onGround && c.pos.y > -0.1 && !overHole(c.pos.x, c.pos.z) && this.ground.isFree(c.pos.x, c.pos.z, c.pos.y)) s.safe = { x: c.pos.x, y: c.pos.y, z: c.pos.z };
     }
     if (s.state !== 'up') return;
     if (s.heal) {
@@ -498,8 +579,12 @@ export class VucDaMode {
     this.machines.push(o);
     return o;
   }
+  /** Thùng đạn của ải đang đánh. */
   ammoSpots() { return marks(this.stage, 'A'); }
-  ammoLeft(c: Character, i: number) { return Math.max(0, this.slot(c).ammoAt[i] + RULES.ammo.cooldown - this.time); }
+  private freshAmmo() { return this.ammoSpots().map(() => -1e3); }
+  /** Phần đạn dự trữ của súng chính so với kho đầy (0–1). */
+  ammoShare(c: Character) { const m = this.maxReserve(c, 'primary'); return m ? c.slots.primary!.reserve / m : 1; }
+  ammoLeft(c: Character, i: number) { return Math.max(0, (this.slot(c).ammoAt[i] ?? -1e3) + RULES.ammo.cooldown - this.time); }
   private userOf(kind: Use['kind'], id: number, not: Character) { return this.host.chars.find((o) => o !== not && this.slots.get(o.id)?.use?.kind === kind && this.slots.get(o.id)!.use!.id === id) ?? null; }
   /** Việc giữ F đang làm được ở chỗ này: cứu người trong tâm nhìn trước, rồi tới máy, rồi trạm đạn. */
   usable(c: Character, prefer?: { kind: Use['kind']; id: number }): Use | null {
@@ -585,8 +670,7 @@ export class VucDaMode {
   /** Phím của người thật (máy chủ phòng). true: nhịp này không xử lý bắn súng nữa. */
   control(c: Character, inp: InputSource, dt: number): boolean {
     if (!this.standing(c) || this.scene) { this.slot(c).use = null; return true; }
-    if (inp.wasPressed('Digit4')) this.startHeal(c);
-    if (inp.wasPressed('KeyG')) this.throwNade(c);
+    if (inp.wasPressed('KeyG')) this.startHeal(c);   // lựu ở phím 4 như mọi chế độ (người dùng 2026-12-26: 4 và G không được cùng là lựu)
     this.use(c, inp.isDown('KeyF'), dt);
     return !this.canShoot(c);
   }
@@ -613,9 +697,25 @@ export class VucDaMode {
   /** Vùng trúng đầu tiên trên đường đạn trong `maxT`. */
   trace(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, maxT: number): UnitRef | null {
     let best: UnitRef | null = null;
-    const test = (u: Unit, kind: UnitRef['kind'], id: number) => { const h = rayUnit(u, o, d, best?.t ?? maxT); if (h) best = { kind, id, part: h.part, t: h.t }; };
+    const test = (u: Unit, kind: UnitRef['kind'], id: number, mob?: MobKind) => {
+      const h = rayUnit(u, o, d, best?.t ?? maxT);
+      if (!h) return;
+      const x = o.x + d.x * h.t, y = o.y + d.y * h.t, z = o.z + d.z * h.t;
+      if (mob && !this.throughMouth(o, { x, y, z })) return;
+      best = { kind, id, part: h.part, t: h.t };
+      if (mob) {
+        const k = stoop(mob, this.stage, u.x);
+        const parts = k === 1 ? FACES[mob] : FACES[mob].map(({ id, box }) => ({ id, box: { ...box, minY: box.minY * k, maxY: box.maxY * k } }));
+        const head = h.part === 'lamp' || ((h.part === 'body' || h.part === 'shell') && !!rayUnit({ ...u, parts }, o, d, h.t + MOBS[mob].radius));
+        best.impact = { x, y, z, head, rank: MOBS[mob].big || MOBS[mob].elite ? 'elite' : 'mob' };
+      } else if (kind === 'boss') {
+        const head = h.part === 'head' || h.part === 'eye' || (h.part === 'scale' && y - u.y >= 14.6)
+          || (this.boss?.kind === 'liem_trieu' && h.part === 'body' && y - u.y >= 4.6);
+        best.impact = { x, y, z, head, rank: 'boss' };
+      }
+    };
     for (const m of this.mobs.list) {
-      test(this.mobs.unit(m), 'mob', m.id);
+      test(this.mobs.unit(m), 'mob', m.id, m.kind);
       const c = m.pull && this.char(m.pull.id);
       if (c) { const len = dist(c.pos, m), yaw = Math.atan2(-(c.pos.x - m.x), -(c.pos.z - m.z)); test({ x: m.x, y: m.y + 1.2, z: m.z, yaw, reach: len + 1, parts: [part('rope', -0.18, -0.18, -len, 0.18, 0.18, -0.6)] }, 'rope', m.id); }
     }
@@ -634,14 +734,18 @@ export class VucDaMode {
   private damageUnit(att: Character, ref: UnitRef, base: number, d: { x: number; z: number }, zones = true) {
     const s = this.slot(att);
     let real = 0, weak = false, killed = false;
+    let impact = ref.impact;
     if (ref.kind === 'mob') {
       const m = this.mobs.get(ref.id);
       if (!m) return;
+      impact ??= { x: m.x, y: m.y + MOBS[m.kind].height * 0.65, z: m.z, head: false, rank: MOBS[m.kind].big || MOBS[m.kind].elite ? 'elite' : 'mob' };
       const k = zones || ref.part === 'shell' ? this.mobs.mul(m, ref.part, d) : 1;
       real = this.mobs.hurt(m, base * k, ref.part); weak = k > 1.2; killed = m.hp <= 0;
       if (killed) { att.kills++; att.roundKills++; }
     } else if (ref.kind === 'boss' && this.boss) {
+      impact ??= { x: this.boss.x, y: this.boss.y + 2, z: this.boss.z, head: ref.part === 'head' || ref.part === 'eye', rank: 'boss' };
       const k = zones ? this.boss.mul(ref.part) : Math.min(1, this.boss.mul(ref.part));
+      if (zones && k < 0.5) impact = { ...impact, head: false, dull: true };
       real = this.boss.hurt(base * k); weak = k > 1.2; killed = this.boss.hp <= 0;
       if (ref.part === 'core' && this.boss.weak) s.tally.core += real;
     } else if (ref.kind === 'rope') {
@@ -660,7 +764,7 @@ export class VucDaMode {
     }
     if (real <= 0) return;
     s.score.damage += real; att.damageDealt += real;
-    this.host.vucHit(att, weak, killed, real);
+    this.host.vucHit(att, weak, killed, real, impact);
   }
   /** Dao: chém thứ gần nhất trong tầm trước mặt. */
   stab(c: Character, eye: Vector3, dir: Vector3, range: number, heavy: boolean): boolean {
@@ -674,7 +778,7 @@ export class VucDaMode {
   blast(owner: Character, at: { x: number; y: number; z: number }) {
     const src = { x: at.x, y: at.y + 0.35, z: at.z }, hit = (u: Unit, ref: UnitRef, pad: number) => {
       const d = Math.max(0, Math.hypot(u.x - src.x, u.z - src.z) - pad), dmg = nadeDamage(d);
-      if (dmg <= 0 || !lineOfSight(this.host.boxes, src, { x: u.x, y: u.y + 1, z: u.z })) return;
+      if (dmg <= 0 || !lineOfSight(this.host.boxes, src, { x: u.x, y: u.y + 1, z: u.z }) || !this.throughMouth(src, { x: u.x, y: u.y + 1, z: u.z })) return;
       this.damageUnit(owner, ref, dmg, { x: u.x - src.x, z: u.z - src.z }, false);
     };
     for (const m of [...this.mobs.list]) hit(this.mobs.unit(m), { kind: 'mob', id: m.id, part: m.kind === 'mai_da' ? 'shell' : 'body', t: 0 }, MOBS[m.kind].radius);
@@ -759,7 +863,7 @@ export class VucDaMode {
     if (ref && (ref.kind === 'mob' || ref.kind === 'boss')) { const m = ref.kind === 'mob' ? this.mobs.get(ref.id)! : this.boss!; this.order = { ...base, kind: 'attack', id: ref.kind === 'mob' ? ref.id : -1, x: m.x, y: 1.5, z: m.z }; }
     else if (downed) this.order = { ...base, kind: 'revive', id: downed.id, x: downed.x, y: downed.y, z: downed.z };
     else if (mach) this.order = { ...base, kind: 'use', id: mach.id, x: mach.x, y: mach.y, z: mach.z };
-    else if (wall && this.host.nav.isFree(at.x, at.z, at.y)) this.order = { ...base, kind: 'go', id: -1, x: at.x, y: at.y, z: at.z };
+    else if (wall && this.ground.isFree(at.x, at.z, at.y)) this.order = { ...base, kind: 'go', id: -1, x: at.x, y: at.y, z: at.z };
     else return;
     this.fx({ k: 'ping', c: c.id, p: this.order.kind, x: this.order.x, y: this.order.y, z: this.order.z });
   }
@@ -809,6 +913,7 @@ export class VucDaMode {
       Object.assign(o, { x: b[1], y: b[2], z: b[3], yaw: b[4], hp: b[5], state: BSTATES[b[6]], action: b[7], at: t - b[8], until: t + b[9], phase: b[10], weak: b[11] ? { id: b[11], until: t + b[12] } : null, target: b[13] });
       o.applyExtra(b[14]);
     }
+    this.syncProps();
     for (const a of n.u) {
       const c = this.char(a[0]);
       if (!c) continue;

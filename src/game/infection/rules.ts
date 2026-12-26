@@ -575,9 +575,6 @@ export class InfectionRules {
     return true;
   }
 
-  /** Từ chối biến hình: giữ súng, không hỏi lại. */
-  declineHero(id: number) { const s = this.slots.get(id); if (s) s.offer = false; }
-
   /** Dùng kỹ năng E / Q. Trả true khi dùng được (đã tính hồi chiêu); hiệu ứng do game làm. */
   useSkill(id: number, key: 'E' | 'Q'): boolean {
     const s = this.slots.get(id);

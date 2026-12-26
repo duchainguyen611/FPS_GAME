@@ -20,8 +20,8 @@ export interface StageHost {
   /** Tắt rung và chớp theo cài đặt Giảm hiệu ứng. */
   reduced(): boolean;
 }
-const MASKED = new Set(['Digit4', 'Digit5', 'KeyG', 'KeyE', 'KeyF', 'KeyB', 'F1', 'F2']);
-/** Phím đã có nghĩa riêng trong chế độ này thì phần điều khiển chung không nhận nữa (4 túi cứu thương, G lựu, F thao tác). */
+const MASKED = new Set(['Digit5', 'KeyG', 'KeyE', 'KeyF', 'KeyB', 'F1', 'F2']);
+/** Phím đã có nghĩa riêng trong chế độ này thì phần điều khiển chung không nhận nữa (G túi cứu thương, F thao tác); phím 4 cầm lựu như mọi chế độ. */
 export const maskInput = (i: InputSource): InputSource => ({
   isDown: (c) => !MASKED.has(c) && i.isDown(c), wasPressed: (c) => !MASKED.has(c) && i.wasPressed(c), rawPressed: (c) => i.rawPressed?.(c) ?? false,
   wasClicked: () => i.wasClicked(), wasRightClicked: () => i.wasRightClicked(), get mouseLeft() { return i.mouseLeft; }, get mouseRight() { return i.mouseRight; }, get locked() { return i.locked; },
@@ -43,7 +43,7 @@ export class VucDaStage {
     });
     mode.onFx = (e) => this.event(e);
   }
-  dispose() { this.visuals.dispose(); this.mode.onFx = () => {}; }
+  dispose() { this.visuals.dispose(); this.mode.onFx = () => {}; this.mode.dispose(); }
   private shake(at: { x: number; z: number }, k: number) { if (!this.h.reduced()) this.h.shake(k * Math.max(0, 1 - Math.hypot(at.x - this.h.camera.position.x, at.z - this.h.camera.position.z) / 42)); }
   private pos(e: VucFx, up = 1) { return this.at.set(e.x ?? 0, (e.y ?? 0) + up, e.z ?? 0).clone(); }
 
@@ -56,7 +56,8 @@ export class VucDaStage {
     this.hud.event(e, m, me);
     switch (e.k) {
       case 'state': if (e.p === 'wave') a.siren(1); else if (e.p === 'gather') { a.chime(); this.h.announce(RADIO.gather); } else if (e.p === 'retry') a.stinger('lose'); else if (e.p === 'rest') a.chime(); else if (e.p === 'defeat') { a.stinger('lose'); this.h.announce(RADIO.defeat); } break;
-      case 'door': a.click(this.pos(e), 300); if (e.big) a.siren(1); break;
+      // Tiếng gầm vọng từ trong hang: nghe được quái sắp lao ra từ phía nào
+      case 'door': a.zombieGrowl(this.pos(e), Math.round(e.z ?? 0) & 7, !!e.big); if (e.big) a.siren(1); break;
       case 'mobDie': a.zombieGrowl(this.pos(e), e.id ?? 1, false); break;
       case 'howl': a.zombieGrowl(this.pos(e, 2), 3, true); break;
       case 'mud': a.splash(this.pos(e), 0.5); break;

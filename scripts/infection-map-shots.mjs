@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/infection/map', only = process.argv[2]?.split(',');
+const dir = process.env.OUT ?? 'production/qa/evidence/infection/map', only = process.argv[2]?.split(',');
 mkdirSync(dir, { recursive: true });
 /** [vị trí mắt, điểm nhìn] */
 const VIEWS = {
@@ -14,14 +14,14 @@ const VIEWS = {
   v42_dai_tay: [[-14, 2.6, 17], [-8, 2, 23.5]], v42_be_san: [[19, 2.2, -11], [12.5, 1.3, -7]], v42_be_nam: [[1.5, 2, 27.8], [-5, 1.4, 31.6]], v42_be_dong: [[34.5, 2.2, -18.6], [29, 1.4, -23.8]], v42_go_dong: [[36, 2, 22], [38.4, 1.6, 15]], v42_cui_sau: [[18.6, 1.7, 25.6], [16, 1.3, 21.2]],
   dai_te: [[0, 1.7, 31.5], [0, 3, 16]], tuong_thanh: [[-37.5, 4.4, 5], [-12, 2, -14]], hanh_lang: [[-31.5, 1.7, 8.7], [-10, 1.6, 8.7]], toan_canh: [[-44, 26, -44], [0, 0, 0]],
 };
-const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
+const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error', ...(process.env.CACHE ? { cacheDir: `node_modules/.vite-${process.env.CACHE}` } : {}) });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 page.setDefaultTimeout(120000);
 page.on('pageerror', (e) => console.log('LỖI TRANG', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
-await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'high', voice: 'off', music: 'off', ambient: 'off', volume: 0 })));
+await page.addInitScript((quality) => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality, voice: 'off', music: 'off', ambient: 'off', volume: 0 })), process.env.QUALITY ?? 'high');
 await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load' });
 await page.waitForFunction(() => !!window.__game);
 await page.click('#tab-fun'); await page.click('#infection'); await page.click('#dm-start');

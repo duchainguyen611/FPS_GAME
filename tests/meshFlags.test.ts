@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { addFlagWaveToOverride, buildMeshFlags, FLAG_WIND, flagFrame, flagGeometry, type MeshFlag } from '../src/world/meshFlags';
 import { buildLandmarks } from '../src/world/landmarks';
 import { buildMapData } from '../src/world/mapData';
-import { buildWallFlags, WALL_FLAGS, wallFlagSpecs, wallOut } from '../src/world/wallFlags';
+import { buildWallFlags, shownMapFlags, shownWallFlags, WALL_FLAGS, wallFlagSpecs, wallOut } from '../src/world/wallFlags';
 
 const map = buildMapData('da_nang');
 const flags = (map.flags ?? []) as MeshFlag[];
@@ -16,6 +16,13 @@ function distToPole(p: THREE.Vector3, f: MeshFlag) {
   const t = THREE.MathUtils.clamp(p.clone().sub(top).dot(ax), 0, f.pole ?? Infinity);
   return p.distanceTo(top.addScaledVector(ax, t));
 }
+
+describe('cờ trong khu chơi đã tắt (2026-12-26)', () => {
+  it('chỉ còn 4 lá ngoài khu chơi ở Đà Nẵng, không còn cờ tường ở ba map kia', () => {
+    expect(shownMapFlags('da_nang', flags)).toHaveLength(4);
+    for (const id of ['hue', 'ha_noi', 'sai_gon', 'da_nang']) expect(shownWallFlags(id)).toEqual([]);
+  });
+});
 
 describe('cờ Đà Nẵng', () => {
   it('has the facade flags on slanted poles and the upright pole flags', () => {

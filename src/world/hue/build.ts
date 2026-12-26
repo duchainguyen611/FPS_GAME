@@ -145,7 +145,7 @@ export function buildHueMapData(): MapData {
   const grow = (r: Rect, g: number): Rect => ({ minX: r.minX - g, minZ: r.minZ - g, maxX: r.maxX + g, maxZ: r.maxZ + g });
   return {
     id: 'hue',
-    name: 'Huế',
+    name: 'Cố Đô',
     origin,
     size,
     glbShapes: shapes.length,

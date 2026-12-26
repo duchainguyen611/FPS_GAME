@@ -60,7 +60,7 @@ export function buildSaPaMapData(): MapData {
     { minX: -X, maxX: -12, minZ: -6, maxZ: 6 }, { minX: -7, maxX: 7, minZ: -6, maxZ: 6 }, { minX: 12, maxX: X, minZ: -6, maxZ: 6 },
   ];
   return {
-    id: 'sa_pa', name: 'Sa Pa', origin, size: cell * n,
+    id: 'sa_pa', name: 'Bản Mây', origin, size: cell * n,
     glbShapes: shapes.length, auto: true, bombless: true,
     midName: 'Sân chợ',
     grid, boxes, shapes,

@@ -8,6 +8,8 @@ import { setPits, underWater, type AABB, type BoxKind, type Pit } from './collis
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
 import daNang from './maps/daNang.json';
+import FLAG_POLE_BOXES from './maps/flagPoleBoxes.json';
+import { FLAGS_IN_PLAY } from './wallFlags';
 import HOLE_PATCH from './maps/holePatch.json';
 import { MAP_PROPS, type MapProp } from './maps/mapProps';
 
@@ -27,11 +29,11 @@ export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa' | 'co_lan
  * map_hue.glb chỉ còn hình các di tích (hộp va chạm của chúng ở world/hue/monuments.json).
  */
 export const MAPS: { id: MapId; name: string; file: string | null }[] = [
-  { id: 'hue', name: 'Huế', file: 'map_hue_gate_clean.glb' },
-  { id: 'ha_noi', name: 'Hà Nội', file: tiledFile('map_ha_noi_cot_dien') },
-  { id: 'sai_gon', name: 'Sài Gòn', file: tiledFile('map_sai_gon_bien_ben_cang') },
+  { id: 'hue', name: 'Cố Đô', file: 'map_hue_gate_clean.glb' },
+  { id: 'ha_noi', name: 'Thủ Đô', file: tiledFile('map_ha_noi_cot_dien') },
+  { id: 'sai_gon', name: 'Thành Phố', file: tiledFile('map_sai_gon_bien_ben_cang') },
   // Đà Nẵng: mô hình không kèm hộp va chạm — scripts/import-mesh-map.mjs dựng va chạm từ hình, dời gốc (bản map_da_nang.glb)
-  { id: 'da_nang', name: 'Đà Nẵng', file: daNangFile() },
+  { id: 'da_nang', name: 'Phố Biển', file: daNangFile() },
 ];
 
 /**
@@ -55,7 +57,7 @@ export const isMapId = (v: unknown): v is MapId => MAPS.some((m) => m.id === v);
 
 /** Bản đồ chỉ dành cho Đấu đội (không có khu bom nên không nằm trong MAPS). Sa Pa dựng hoàn toàn bằng code (world/saPa/). */
 export const TDM_MAPS: { id: MapId; name: string; file: string | null }[] = [
-  { id: 'sa_pa', name: 'Sa Pa', file: null },
+  { id: 'sa_pa', name: 'Bản Mây', file: null },
 ];
 /** Bản đồ riêng của chế độ Đại Dịch, dựng hoàn toàn bằng code (world/coLang/). */
 export const INFECTION_MAPS: { id: MapId; name: string; file: string | null }[] = [
@@ -262,7 +264,10 @@ function readColliders(j: MapJson) {
   const shapes: AABB[] = [];
   const boxes: AABB[] = [];
   const pits: Pit[] = [];
+  // Cán cờ đã ẩn khỏi hình (wallFlags.ts FLAGS_IN_PLAY) thì hộp của cán cũng bỏ, không để vật tàng hình chặn đạn
+  const poles = new Set(FLAGS_IN_PLAY || !j.flags?.length ? [] : FLAG_POLE_BOXES.map((b) => b.join()));
   for (const c of j.colliders) {
+    if (poles.size && poles.has([...c.min, ...c.max].join())) continue;
     // Đáy hồ lội được (Hà Nội): không phải vật cản, chỉ hạ mặt đất trong ô đó xuống đáy hồ
     if (c.type === 'pond') { pits.push({ minX: c.min[0], maxX: c.max[0], minZ: c.min[2], maxZ: c.max[2], y: c.max[1] }); continue; }
     // Mặt nước kênh lội được (Đà Nẵng): max[1] = độ cao mặt nước, đáy kênh là hộp va chạm riêng

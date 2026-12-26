@@ -22,12 +22,12 @@ Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
 | Bản đồ | Đặc điểm |
 | --- | --- |
-| **Huế** | Phố cổ, chợ, hào thành; biển hiệu và biển tên "kiệt" kiểu Huế. 2 khu bom: A · Sân Điện (chính điện mái ngói), B · Chợ Mái. Phía xa là kinh thành, cầu sắt qua sông, lăng tẩm |
-| **Hà Nội** | Phố cổ, phố đường tàu, chợ. 2 khu bom: A · Chợ, B · Hồ Sen (quanh hồ có đảo và cầu đỏ, dưới nước không đặt bom được), giữa là Cây đa. Phía xa là cầu sắt, tháp cờ, nhà hát, nhà thờ |
-| **Sài Gòn** | Bản đồ lớn nhất, có **3 khu bom**: A · Bến Cảng Sông, B · Chợ, C · Bến Kênh. Phía xa là tòa tháp cao, nhà thờ, chợ, bưu điện, đặt cách nhau không chạm nhau |
-| **Đà Nẵng** | Phố ven kênh có cầu, ghe và thúng chai. 2 khu bom: A · Tháp Gạch, B · Chợ Sông, giữa là Cầu Kỳ Lân. Phía xa là núi có tượng Quan Âm, chùa trên đồi, cầu bàn tay |
+| **Cố Đô** | Phố cổ, chợ, hào thành; biển hiệu và biển tên "kiệt". 2 khu bom: A · Sân Điện (chính điện mái ngói), B · Chợ Mái. Phía xa là kinh thành, cầu sắt qua sông, lăng tẩm |
+| **Thủ Đô** | Phố cổ, phố đường tàu, chợ. 2 khu bom: A · Chợ, B · Hồ Sen (quanh hồ có đảo và cầu đỏ, dưới nước không đặt bom được), giữa là Cây đa. Phía xa là cầu sắt, tháp cờ, nhà hát, nhà thờ |
+| **Thành Phố** | Bản đồ lớn nhất, có **3 khu bom**: A · Bến Cảng Sông, B · Chợ, C · Bến Kênh. Phía xa là tòa tháp cao, nhà thờ, chợ, bưu điện, đặt cách nhau không chạm nhau |
+| **Phố Biển** | Phố ven kênh có cầu, ghe và thúng chai. 2 khu bom: A · Tháp Gạch, B · Chợ Sông, giữa là Cầu Kỳ Lân. Phía xa là núi có tượng Quan Âm, chùa trên đồi, cầu bàn tay |
 
-Cờ đỏ sao vàng cắm ở những chỗ ít giao tranh (chọn theo số lần bắn trúng, hạ địch khi bot đánh thử, `scripts/combat-heat.mjs`). Cờ và công trình phía xa không bị dính vết đạn, vết dao.
+Trong khu chơi không cắm cờ (`FLAGS_IN_PLAY` ở `src/world/wallFlags.ts`), chỉ còn cờ trên công trình ngoài map. Cờ và công trình phía xa không bị dính vết đạn, vết dao.
 
 Mô hình bản đồ nằm ở `public/assets/map/*.glb`. Dữ liệu chơi của từng bản đồ (khu bom, vùng mua, lưới đi lại, hộp va chạm) nằm ở `src/world/maps/*.json`, sinh từ mô hình bằng `scripts/import-map.mjs`.
 

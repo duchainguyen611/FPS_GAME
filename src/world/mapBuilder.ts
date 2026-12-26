@@ -19,8 +19,8 @@ import { buildStallUmbrellas, buildCartHandles } from './daNangScenery';
 import { buildDnStairs } from './dnStairs';
 
 import { buildMarketLights } from './marketLights';
-import { buildMeshFlags } from './meshFlags';
-import { buildWallFlags, WALL_FLAGS, dropCombatFlags } from './wallFlags';
+import { buildMeshFlags, type MeshFlag } from './meshFlags';
+import { buildWallFlags, hiddenPoles, onPole, shownMapFlags, shownWallFlags } from './wallFlags';
 import type { MapProp } from './maps/mapProps';
 
 const WALL_COLORS = [0xe8d3a8, 0xf1e6cc, 0xc9c3b8, 0xd9b98a, 0xbfc9b0, 0xe6c79c, 0xd6d0c4];
@@ -312,10 +312,11 @@ function buildGlbMap(map: MapData, scene: THREE.Object3D, glb: THREE.Object3D) {
   // (map từ mô hình có sẵn như Đà Nẵng: không có nhóm 'Visual', cả mô hình là phần hình)
   group.add(buildDecals(map, glb.getObjectByName('Visual') ?? (map.radarFromNav ? glb : null)));
   // Cờ đỏ sao vàng tách từ mô hình: cạnh ngắn bám dọc cột, bay theo gió
-  const flags = map.flags ? dropCombatFlags(map.id, map.flags) : [];
+  const flags = map.flags ? shownMapFlags(map.id, map.flags) : [];
   if (flags.length) group.add(buildMeshFlags(flags));
   // Hà Nội và Sài Gòn treo cờ trên cán ngắn gắn mặt tiền trong khu chơi.
-  if (WALL_FLAGS[map.id]) group.add(buildWallFlags(WALL_FLAGS[map.id]));
+  // (đang tắt: FLAGS_IN_PLAY)
+  group.add(buildWallFlags(shownWallFlags(map.id)));
   // Đà Nẵng: mô hình có sẵn cảnh nền (biển, núi Sơn Trà, các cây cầu) → chỉ thêm bầu trời
   buildBackdrop(scene, map.id, map.id === 'da_nang');
   return group;
@@ -793,7 +794,7 @@ function buildHue(scene: THREE.Object3D, map: MapData) {
   if (shops) group.add(shops);
   group.add(rowShops);
   group.add(buildDecals(map, null));
-  group.add(buildWallFlags(WALL_FLAGS.hue));
+  group.add(buildWallFlags(shownWallFlags('hue')));
   const glb = mapModel('hue');
   if (glb) {
     const mon = glb.scene;
@@ -909,6 +910,7 @@ function prepGlb(map: MapData, glb: THREE.Object3D) {
   for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
   glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
   removeGlbBoxes(glb, GLB_REMOVE[map.id] ?? []);
+  removeGlbPoles(glb, hiddenPoles(map.id, map.flags ?? []));
   tuneGlbMetal(glb);
   applySignRenames(map.id, glb);   // tên đường / địa danh thật → tên hư cấu
 }
@@ -982,7 +984,25 @@ export const GLB_REMOVE: Partial<Record<MapId, number[][]>> = {
 /** Xóa (dồn về một điểm) mọi tam giác nằm gọn trong một trong các hộp. */
 function removeGlbBoxes(glb: THREE.Object3D, boxes: number[][]) {
   if (!boxes.length) return;
-  const v = new THREE.Vector3();
+  const inside = (p: THREE.Vector3, b: number[]) => p.x >= b[0] && p.y >= b[1] && p.z >= b[2] && p.x <= b[3] && p.y <= b[4] && p.z <= b[5];
+  removeGlbTris(glb, (a, b, c) => boxes.some((bx) => inside(a, bx) && inside(b, bx) && inside(c, bx)));
+}
+
+/** Xóa cán của các lá cờ đã tắt khỏi hình .glb (file .glb giữ nguyên). Hộp va chạm của cán: flagPoleBoxes.json. */
+function removeGlbPoles(glb: THREE.Object3D, poles: MeshFlag[]) {
+  if (!poles.length) return;
+  // Chia cán theo ô 4 m (mỗi cán ghi vào cả các ô quanh nó) để không phải so mọi tam giác với mọi cán
+  const cell = 4, key = (x: number, z: number) => Math.round(x / cell) * 1000 + Math.round(z / cell), grid = new Map<number, MeshFlag[]>();
+  for (const f of poles) for (const i of [-1, 0, 1]) for (const k of [-1, 0, 1]) {
+    const id = key(f.top[0] + i * cell, f.top[2] + k * cell), l = grid.get(id);
+    if (l) l.push(f); else grid.set(id, [f]);
+  }
+  removeGlbTris(glb, (a, b, c) => !!grid.get(key(a.x, a.z))?.some((f) => onPole(f, a.x, a.y, a.z) && onPole(f, b.x, b.y, b.z) && onPole(f, c.x, c.y, c.z)));
+}
+
+/** Xóa (dồn về một điểm) mọi tam giác mà `gone` nhận; ba đỉnh theo toạ độ thế giới. */
+function removeGlbTris(glb: THREE.Object3D, gone: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => boolean) {
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
   glb.updateMatrixWorld(true);
   glb.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -990,15 +1010,12 @@ function removeGlbBoxes(glb: THREE.Object3D, boxes: number[][]) {
     const pos = m.geometry.getAttribute('position');
     if (!pos) return;
     const idx = m.geometry.index;
-    const inside = (i: number, b: number[]) => {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-      return v.x >= b[0] && v.y >= b[1] && v.z >= b[2] && v.x <= b[3] && v.y <= b[4] && v.z <= b[5];
-    };
+    const at = (v: THREE.Vector3, i: number) => v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
     const n = (idx ? idx.count : pos.count) / 3;
     let hit = false;
     for (let t = 0; t < n; t++) {
       const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-      if (!boxes.some((bx) => inside(a, bx) && inside(b, bx) && inside(c, bx))) continue;
+      if (!gone(at(va, a), at(vb, b), at(vc, c))) continue;
       if (idx) { idx.setX(t * 3 + 1, a); idx.setX(t * 3 + 2, a); }
       else { pos.setXYZ(b, pos.getX(a), pos.getY(a), pos.getZ(a)); pos.setXYZ(c, pos.getX(a), pos.getY(a), pos.getZ(a)); }
       hit = true;

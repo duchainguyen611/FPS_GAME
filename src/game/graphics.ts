@@ -43,17 +43,22 @@ const DAY: Mood = {
 };
 /** Di Tích Cổ: chiều tối, sương nhẹ, vẫn đọc được dáng người (Đại Dịch mục 7). Bản đồ khác: nắng chiều chung. */
 const DUSK: Mood = {
-  sun: 0xffb27c, sunK: 2.6, sky: 0xaebce4, ground: 0x6e5e58, skyK: 1.15, env: 0.3,
-  fog: 0x8d7f8c, visibility: 210, top: 0x3c5486, mid: 0xb08a80, low: 0xdc9a6c, glow: 0xffb070, cloud: 0xb890a0,
+  sun: 0xffc69c, sunK: 3.1, sky: 0xb2c4e6, ground: 0x6a625e, skyK: 1.5, env: 0.42,
+  fog: 0x85808f, visibility: 210, top: 0x27456f, mid: 0x9c8a96, low: 0xe29c68, glow: 0xffbe88, cloud: 0xd09a8c,
 };
-/** Khe Vọng: mỏ sâu lúc chiều mưa vừa tạnh, trời xám xanh, sương than; đèn mỏ và chỗ sáng bù giữ cho dễ đọc quái. */
+/** Khe Vọng: chiều vừa tạnh mưa, nắng ấm xiên qua hơi ẩm và bụi than, trời hửng xanh sau mây; chỗ khuất nắng hơi lạnh nhưng không đen để còn đọc được quái. */
 const MINE: Mood = {
-  sun: 0xffc9a0, sunK: 1.9, sky: 0xa6b8d0, ground: 0x565a60, skyK: 1.0, env: 0.28,
-  fog: 0x76828e, visibility: 170, top: 0x42546a, mid: 0x8a94a0, low: 0xc09a80, glow: 0xffb98a, cloud: 0x8c96a4,
+  sun: 0xffd2a0, sunK: 3.6, sky: 0xb6c8de, ground: 0x7c7266, skyK: 1.5, env: 0.38,
+  fog: 0x9ba4a8, visibility: 230, top: 0x44688f, mid: 0xb4bbbe, low: 0xa2aaae, glow: 0xffc48e, cloud: 0xeeddc8,
+};
+/** Bản Mây: sáng mùa đông trên núi, nắng xiên vàng nhạt, bóng râm xanh lạnh được tuyết hắt sáng, sương mỏng trong thung. */
+const WINTER: Mood = {
+  sun: 0xffe4c2, sunK: 3.3, sky: 0xb4caec, ground: 0x9a9ca4, skyK: 1.05, env: 0.34,
+  fog: 0xc6d0dc, visibility: 280, top: 0x4f80b8, mid: 0xc0cfde, low: 0xe2d8cc, glow: 0xffe0b4, cloud: 0xf4f7ff,
 };
 /** Đích của cảnh kết Vực Đá: nắng sớm tràn xuống giếng mỏ. */
 export const VUC_DAWN = { sun: 0xffd6a0, sunK: 4.6, sky: 0xffe2c0, skyK: 1.9, fog: 0xe8b48c };
-export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : DAY);
+export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : map === 'sa_pa' ? WINTER : DAY);
 
 // ───────────────────────── Bóng đổ nhiều tầng ─────────────────────────
 
@@ -808,7 +813,9 @@ export function toPBR(m: THREE.MeshLambertMaterial): THREE.MeshStandardMaterial 
     roughness: (m.userData.roughness as number | undefined) ?? (m.map ? 0.9 : 0.72),
     metalness: (m.userData.metalness as number | undefined) ?? 0,
     roughnessMap: (m.userData.roughnessMap as THREE.Texture | undefined) ?? null,
+    normalMap: (m.userData.normalMap as THREE.Texture | undefined) ?? null,
   });
+  if (m.userData.normalScale !== undefined) s.normalScale.setScalar(m.userData.normalScale as number);
   s.name = m.name;
   pbrCache.set(m, s);
   return s;

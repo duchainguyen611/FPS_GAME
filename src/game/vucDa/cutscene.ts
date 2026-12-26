@@ -14,13 +14,14 @@ export type SceneId = BossKind | 'ket' | 'chet_thiet_giac' | 'chet_liem_trieu';
 
 const S = (k: BossKind) => ({ stage: BOSSES[k].stage, secs: BOSSES[k].intro });
 export const SCENES: Record<SceneId, Scene> = {
-  // Đất rung → húc văng toa quặng → cận mặt → lùi thấp ngước nhìn, gầm
+  // Đất rung → húc văng toa quặng → van mở → cận mặt → lùi thấp ngước nhìn, gầm
   thiet_giac: {
-    ...S('thiet_giac'), title: 5.4, beats: [{ at: 0.2, k: 'rumble' }, { at: 1.9, k: 'crash' }, { at: 3.5, k: 'vent' }, { at: 4.4, k: 'growl' }, { at: 5.4, k: 'roar' }],
+    ...S('thiet_giac'), title: 6.0, beats: [{ at: 0.2, k: 'rumble' }, { at: 1.9, k: 'crash' }, { at: 3.5, k: 'vent' }, { at: 4.4, k: 'growl' }, { at: 5.4, k: 'roar' }],
     shots: [
-      { at: 0, from: [15, 19, 1.1], to: [19, 20, 1.5], look: [45, 32, 2.2], lookTo: [31, 32, 2.2], fov: [48, 44], shake: 0.05 },
-      { at: 3.4, from: [35.5, 27, 4.2], to: [33.6, 25.8, 3.6], look: [30.4, 30.6, 3.5], lookTo: [29, 29.4, 2.4], fov: [40, 34] },
-      { at: 5.3, from: [25.6, 21.4, 0.7], to: [25, 18.6, 1.0], look: [29, 31, 3.2], fov: [58, 52], shake: 0.09 },
+      { at: 0, from: [29, 19, 1.1], to: [23, 20, 1.4], look: [43, 32, 2.3], lookTo: [28.5, 32, 2.45], fov: [44, 42], shake: 0.04 },
+      { at: 3.4, from: [36, 27.25, 4.15], to: [34.6, 26, 3.85], look: [30.72, 30.8, 3.72], fov: [36, 29] },
+      { at: 4.35, from: [32.4, 22, 3.3], to: [30.8, 23, 2.9], look: [29, 28.95, 2.68], lookTo: [29, 28.95, 2.22], fov: [38, 38] },
+      { at: 5.3, from: [22, 21, 1.7], to: [24, 21.6, 1.35], look: [29, 31, 2.56], fov: [38, 43], shake: 0.035 },
     ],
   },
   // Mặt nước im → râu, mắt nhô → hai càng bật mở → mang sáng
@@ -81,14 +82,28 @@ const local = (f: Frame, x: number, y: number) => ({ x: f.x - Math.sin(f.yaw) * 
 export function sceneFrame(id: SceneId, at: Frame, clear: (x: number, y: number, z: number) => boolean): Frame {
   const s = SCENES[id], c = toWorld(s.stage, room(s.stage).width / 2, room(s.stage).depth / 2), home: Frame = { ...at, yaw: Math.atan2(at.x - c.x, at.z - c.z) };
   if (!s.follow) return at;
-  const sees = (f: Frame) => s.shots.every((v) => [v.from, v.to].every((p) => {
-    const q = local(f, p[0], p[1]);
-    if (!inRoom(s.stage, q.x, q.z, 0.8)) return false;
-    for (let k = 0.45; k <= 1.001; k += 0.11) if (!clear(at.x + (q.x - at.x) * k, 2 + (p[2] - 2) * k, at.z + (q.z - at.z) * k)) return false;
-    return true;
-  }));
-  for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI]) { const f = { ...at, yaw: at.yaw + turn }; if (sees(f)) return f; }
-  return home;
+  // Dò theo đúng đường máy quay chạy; ba tia (giữa và hai bên thân) từ mép thân boss ra máy, nên trụ sát mõm cũng tính là che.
+  const hidden = (f: Frame) => {
+    let n = 0;
+    for (const v of s.shots) for (const e of [0, 0.25, 0.5, 0.75, 1]) {
+      const q = local(f, mix(v.from[0], v.to[0], e), mix(v.from[1], v.to[1], e)), h = mix(v.from[2], v.to[2], e);
+      if (!inRoom(s.stage, q.x, q.z, 0.8)) return Infinity;
+      const dx = q.x - at.x, dz = q.z - at.z, l = Math.hypot(dx, dz);
+      for (const side of [-1.6, 0, 1.6]) for (let d = 2.2; d <= l; d += 0.4) {
+        const k = d / l, w = side * (1 - k);
+        if (!clear(at.x + dx * k - (dz / l) * w, 2 + (h - 2) * k, at.z + dz * k + (dx / l) * w)) { n += side ? 1 : 20; break; }   // che giữa thân nặng hơn che một bên
+      }
+    }
+    return n;
+  };
+  // Ưu tiên hướng gần mặt boss; không hướng nào thoáng hẳn thì lấy hướng bị che ít nhất.
+  let best = home, least = Infinity;
+  for (let i = 0; i < 72; i++) {
+    const f = { ...at, yaw: at.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 36) }, n = hidden(f);
+    if (n < least) { best = f; least = n; }
+    if (!n) break;
+  }
+  return best;
 }
 /** Độ tối phủ lên hình: giếng rồng tối sầm, ba lượt đèn mỏ soi lên, sáng hẳn sau khi mắt rồng mở. */
 export function sceneGloom(id: SceneId, t: number): number {

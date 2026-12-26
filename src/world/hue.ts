@@ -12,41 +12,41 @@ import { CELL, GRID, cx, cz, type MapData } from './mapData';
 
 /** Biển hiệu theo thứ tự ô trong ảnh (4 cột × 11 hàng, ô 512 × 128). null = giữ biển gốc. */
 const SIGNS: ([string, string] | null)[] = [
-  ['BÚN BÒ MỆ TƯ', 'Bún bò Huế gia truyền'],            // bát phở
-  ['BÚN BÒ HUẾ', 'Giò heo - Chả cua - Huyết'],
+  ['BÚN BÒ MỆ TƯ', 'Bún bò gia truyền'],            // bát phở
+  ['BÚN BÒ', 'Giò heo - Chả cua - Huyết'],
   ['CƠM HẾN', 'Cơm hến - Bún hến - Bánh tráng'],         // đĩa cơm
-  ['BÁNH MÌ', 'Bánh mì thịt - Chả Huế'],
+  ['BÁNH MÌ', 'Bánh mì thịt - Chả'],
   ['CÀ PHÊ MUỐI', 'Cà phê muối - Bạc xỉu'],
-  ['ĐẶC SẢN HUẾ', 'Mè xửng - Tôm chua - Mắm ruốc'],      // kệ chai lọ
+  ['ĐẶC SẢN CỐ ĐÔ', 'Mè xửng - Tôm chua - Mắm ruốc'],      // kệ chai lọ
   null,                                                  // sửa xe máy
   null,                                                  // hớt tóc
   ['THUỐC NAM - ĐÔNG Y', 'Thuốc bắc - Cao dán'],
   ['TIỆM VÀNG KIM PHÚC', 'Mua bán - Cầm đồ'],
   null,                                                  // sim thẻ cào
   null,                                                  // photocopy
-  ['CA HUẾ', 'Đờn ca trên sông'],                  // loa + micro
+  ['CA TRÊN SÔNG', 'Đờn ca - Trà - Bánh'],                  // loa + micro
   ['HOMESTAY CỐ ĐÔ', 'Gần Nội Thành - Giá rẻ'],            // giường
   ['BIA TƯƠI', 'Bia cố đô - Mồi nhậu các loại'],
   ['LẨU HẢI SẢN', 'Hải sản biển tươi sống'],         // nồi lẩu
   ['BÁNH BÈO - NẬM - LỌC', 'Đặc sản cố đô'],             // bát + đĩa
-  ['MẮM RUỐC - TÔM CHUA', 'Quà Huế đóng hộp'],           // bao + chai
+  ['MẮM RUỐC - TÔM CHUA', 'Quà cố đô đóng hộp'],           // bao + chai
   null,                                                  // điện nước
-  ['ÁO DÀI MAY ĐO', 'Áo dài tím Huế - Khăn vấn'],        // áo
+  ['ÁO DÀI MAY ĐO', 'Áo dài tím - Khăn vấn'],        // áo
   null,                                                  // vật liệu xây dựng
   null,                                                  // rửa xe
   null,                                                  // làm chìa khóa
-  null,                                                  // giày dép
+  ['GIÀY DÉP', 'Giày da - Dép quai'],                    // giày dép
   ['TRÀ CUNG ĐÌNH', 'Trà thảo mộc - Nước sâm'],          // ly trà
   ['NƯỚC MÍA', 'Nước mía - Rau má'],
   ['BÁNH ƯỚT THỊT NƯỚNG', 'Bánh ướt - Thịt nướng than'],                   // đĩa bánh cuốn
-  ['CHÈ HẺM', 'Chè Huế 36 món'],                         // ly chè
+  ['CHÈ HẺM', 'Chè 36 món'],                         // ly chè
   ['BÁNH CANH BỘT LỌC', 'Bánh canh - Bánh quẩy'],        // bát + quẩy
   null,                                                  // đồ sơn
-  ['NÓN LÁ - LỤA HUẾ', 'Nón bài thơ - Áo dài'],          // quần áo treo
+  ['NÓN LÁ - LỤA TÍM', 'Nón bài thơ - Áo dài'],          // quần áo treo
   ['ỐC - HẾN BẾN SÔNG', 'Ốc hút - Hến xúc bánh tráng'],
   ['BÚN THỊT NƯỚNG', 'Bún nướng - Nước lèo'],            // bát
   ['BÚN HẾN', 'Hến xúc - Nước lèo'],                            // bát
-  ['NEM LỤI', 'Nem lụi Huế - Bánh tráng'],               // xiên nướng
+  ['NEM LỤI', 'Nem lụi - Bánh tráng'],               // xiên nướng
   ['GỐM MEN LAM', 'Gốm cổ - Bình men lam'],           // bình gốm
   null,                                                  // đồng hồ
   null,                                                  // kính mắt
@@ -79,14 +79,14 @@ export function paintAtlas(g: CanvasRenderingContext2D) {
     text(s[0], x + 256, y + 48, s[0].length > 14 ? 50 : 60, red ? '#ffffff' : '#f5e8be', 470);
     text(s[1], x + 256, y + 102, 24, '#efe6d6', 470);
   });
-  // Băng rôn lớn bên trái: Chợ Đông Ba
+  // Băng rôn lớn bên trái: tên chợ
   g.fillStyle = 'rgb(150,30,26)'; g.fillRect(16, 1424, 992, 224);
   text('CHỢ BẾN ĐÒ', 512, 1515, 150, '#f0c850', 960);
   text('Mở cửa 5 giờ - 19 giờ hằng ngày', 512, 1610, 36, '#f2dcc0', 960);
   // Băng rôn bên phải: đặc sản
   g.fillStyle = 'rgb(160,32,28)'; g.fillRect(1024, 1408, 1024, 256);
   text('MÈ XỬNG - TÔM CHUA - MẮM RUỐC', 1536, 1470, 66, '#f5d750', 980);
-  text('ĐẶC SẢN CỐ ĐÔ HUẾ', 1536, 1595, 84, '#f5d750', 980);
+  text('ĐẶC SẢN CỐ ĐÔ', 1536, 1595, 84, '#f5d750', 980);
   // Biển tên đường
   STREETS.forEach((s, i) => {
     const x = i * 256;

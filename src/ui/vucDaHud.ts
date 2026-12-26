@@ -1,6 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { keybinds } from '../core/keybinds';
-import type { Character } from '../game/character';
+import { headTopY, type Character } from '../game/character';
 import { Boar, Dragon } from '../game/vucDa/boss';
 import { BOSSES, BOTS, DODGE, MOBS, RULES, TIERS, UPGRADES, type BossKind, type MobKind, type UpKind } from '../game/vucDa/config';
 import { sceneGloom, SCENES, type SceneId } from '../game/vucDa/cutscene';
@@ -8,8 +8,11 @@ import { objective, TIPS } from '../game/vucDa/guide';
 import type { VucDaMode, VucFx } from '../game/vucDa/mode';
 import { canUp, maxHp, mvpPoints, points } from '../game/vucDa/rules';
 import { colorIconUrl } from '../game/weaponIcons';
-import { WEAPONS, type WeaponDef, type WeaponId } from '../game/weapons';
+import { WEAPONS, type WeaponId } from '../game/weapons';
 import { marks, room } from '../world/kheVong/layout';
+import { GUN_TABS, itemsOf, WHEEL_GAP } from './gunTabs';
+import type { RadarFoe } from './hud';
+import { VucDaHits } from './vucDaHits';
 
 /**
  * Giao diện Vực Đá Thức Giấc (Diem_Nong_Vuc_Da_5P.md mục 11): mục tiêu và thanh boss, năm chân dung, dấu tời và máy,
@@ -17,11 +20,7 @@ import { marks, room } from '../world/kheVong/layout';
  */
 const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
 const num = (v: number) => Math.round(v).toLocaleString('vi-VN');
-const TABS: { name: string; has: (d: WeaponDef) => boolean }[] = [
-  { name: 'Súng trường', has: (d) => d.kind === 'rifle' }, { name: 'Tiểu liên', has: (d) => d.kind === 'smg' }, { name: 'Súng săn', has: (d) => d.kind === 'shotgun' },
-  { name: 'Súng ngắm', has: (d) => d.kind === 'sniper' }, { name: 'Súng lục', has: (d) => d.slot === 'secondary' },
-];
-const GUNS = TABS.map((t) => (Object.values(WEAPONS) as WeaponDef[]).filter((d) => (d.slot === 'primary' || d.slot === 'secondary') && t.has(d)).map((d) => d.id));
+const TABS = GUN_TABS, GUNS = itemsOf(TABS);
 /** Các ô HUD mà dấu trong thế giới phải tránh. */
 const BLOCKS = '#radar, #zone-name, #radio, #chat-log .cl:not(.old), #chat-row, #vitals, #emblem, #ammo, #weaponbox, #killfeed .kf, .vd-top, .vd-team, .vd-bag, .vd-use, .vd-note.on, .vd-tip.on, .vd-down';
 /** Chữ của các phim boss gục. */
@@ -38,13 +37,19 @@ const UP_ICON: Record<UpKind, string> = {
 const icon = (p: string) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${p}</svg>`;
 const SHIELD = icon('<path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/>'), CROSS = icon(UP_ICON.rescue), GEAR = icon('<path d="M10 2h4l.6 3 2.600 1.500L20 5.500l2 3.500-2.200 2v2L22 15l-2 3.500-2.800-1L14.600 19 14 22h-4l-.6-3-2.600-1.500-2.800 1L2 15l2.200-2v-2L2 9l2-3.500 2.800 1L9.400 5zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>');
 const NADE = icon('<path d="M10 2h5l3 3-1 1-2-1v2.500A7 7 0 1 1 9 7.500V4z"/>'), TICKET = icon('<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/>'), DOOR = icon('<path d="M5 21V3h14v18h-4V7H9v14z"/>'), AIM = icon('<path d="M11 1h2v4a7 7 0 0 1 6 6h4v2h-4a7 7 0 0 1-6 6v4h-2v-4a7 7 0 0 1-6-6H1v-2h4a7 7 0 0 1 6-6zm1 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/>');
+const AMMO = icon('<path d="M6 22V10l2-5 2 5v12zm8 0V10l2-5 2 5v12z"/>');
+/** Dấu thùng đạn: tầm hiện khi còn đạn (m) và mức đạn dự trữ coi là sắp hết; cửa thả quái còn nháy trên bản đồ bao lâu (giây). */
+const AMMO_NEAR = 14, LOW_AMMO = 0.35, DOOR_SHOW = 3;
 export type VdPanel = 'shop' | 'up';
-interface Mark { x: number; y: number; z: number; cls: string; icon: string; text: string; edge?: boolean; k?: number }
+/** Khe hở (m) giữa đỉnh mũ và chân chữ tên đồng đội: sát đầu mà không chạm (người dùng 2026-12-26). */
+const NAME_GAP = 0.06;
+interface Mark { x: number; y: number; z: number; cls: string; icon: string; text: string; edge?: boolean; k?: number; /** Chữ nằm hẳn phía trên điểm này (tên trên đầu) thay vì lấy điểm làm tâm. */ over?: boolean }
 
 export class VucDaHud {
   onAct: (a: string, v?: unknown) => void = () => {};
   panel: VdPanel | null = null;
   reduced = false;
+  readonly hits = new VucDaHits();
   private root = document.createElement('div');
   private cursor = document.getElementById('vcursor')!;
   private cache = new Map<string, string>();
@@ -58,14 +63,17 @@ export class VucDaHud {
   constructor(parent: HTMLElement) {
     this.root.id = 'vd-hud'; this.root.className = 'hidden';
     this.root.innerHTML = ['top', 'team', 'bag', 'marks', 'use', 'note', 'tip', 'down', 'board hidden', 'panel hidden', 'scene hidden'].map((c) => `<div class="vd-${c}"></div>`).join('') + '<div class="vd-flash"></div>';
+    this.root.append(this.hits.layer);
     parent.insertBefore(this.root, this.cursor.parentElement === parent ? this.cursor : null);
     this.q('.vd-panel').addEventListener('click', (e) => this.press(this.target(e.target as HTMLElement)));
+    window.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
   }
   private q(s: string) { return this.root.querySelector<HTMLElement>(s)!; }
   private html(sel: string, html: string) { if (this.cache.get(sel) === html) return; this.cache.set(sel, html); this.q(sel).innerHTML = html; }
   show(on: boolean) {
     this.close(); this.root.classList.toggle('hidden', !on);
-    this.noteLeft = this.tipLeft = 0; this.told.clear(); this.tips = []; this.seenRest = ''; this.cache.clear();
+    this.hits.clear();
+    this.noteLeft = this.tipLeft = 0; this.doors = []; this.told.clear(); this.tips = []; this.seenRest = ''; this.cache.clear();
     for (const c of ['.vd-note', '.vd-tip']) this.q(c).classList.remove('on');
     this.q('.vd-scene').classList.add('hidden'); this.q('.vd-board').classList.add('hidden');
     document.body.classList.remove('vuc-scene', 'vuc-down');
@@ -89,6 +97,14 @@ export class VucDaHud {
     this.open('shop', m, p);
   }
   back() { if (this.panel === 'shop' && this.tab >= 0) { this.tab = -1; this.draw(); } }
+  private wheelAt = 0;
+  /** Lăn chuột khi đang xem một nhóm: sang nhóm kế, như cửa hàng Đại Dịch. */
+  private wheel(e: WheelEvent) {
+    if (this.panel !== 'shop' || this.tab < 0 || !e.deltaY) return;
+    e.preventDefault();
+    if (e.timeStamp - this.wheelAt < WHEEL_GAP) return;
+    this.wheelAt = e.timeStamp; this.tab = (this.tab + (e.deltaY > 0 ? 1 : TABS.length - 1)) % TABS.length; this.draw();
+  }
   digit(n: number) {
     if (this.panel === 'up') { if (UPS[n - 1]) this.up(UPS[n - 1]); return; }
     if (this.tab < 0) { if (TABS[n - 1]) { this.tab = n - 1; this.draw(); } return; }
@@ -158,6 +174,7 @@ export class VucDaHud {
       case 'back': if (e.c === p.id) this.note('Bạn trở lại trận', '', 2, 'good'); break;
       case 'ping': if (e.c === p.id) this.note({ attack: 'Tập trung bắn', use: 'Thao tác máy này', revive: 'Cứu người này', go: 'Tập kết ở đây' }[e.p as string] ?? '', '', 1.2); break;
       case 'howl': this.tip('goi_bay'); break;
+      case 'door': this.doors.push({ x: e.x, z: e.z, until: m.time + DOOR_SHOW }); break;
     }
   }
 
@@ -169,9 +186,10 @@ export class VucDaHud {
     const me = m.slot(p), down = me.state !== 'up';
     document.body.classList.toggle('vuc-scene', !!scene); document.body.classList.toggle('vuc-down', down && !scene);
     this.sceneHtml(scene);
+    this.hits.update(camera, dt, this.reduced, !!this.panel || tab || down, scene?.id);
     this.html('.vd-top', this.topHtml(m, p));
     this.html('.vd-team', this.teamHtml(m, p));
-    this.html('.vd-bag', `<span class="${me.kits ? '' : 'none'}"><kbd>4</kbd>${CROSS}<b>${me.kits}</b></span><span class="${p.grenades.length ? '' : 'none'}"><kbd>${keybinds.label('drop')}</kbd>${NADE}<b>${p.grenades.length}</b></span><span title="Vé đội">${TICKET}<b>${m.tickets}</b> vé đội</span>`);
+    this.html('.vd-bag', `<span class="${me.kits ? '' : 'none'}"><kbd>${keybinds.label('drop')}</kbd>${CROSS}<b>${me.kits}</b></span><span class="${p.grenades.length ? '' : 'none'}"><kbd>${keybinds.label('slot4')}</kbd>${NADE}<b>${p.grenades.length}</b></span><span title="Vé đội">${TICKET}<b>${m.tickets}</b> vé đội</span>`);
     this.useHtml(m, p);
     this.html('.vd-down', !down || scene ? '' : me.state === 'down' ? this.downHtml(m, p) : `<b>Đang xem ${esc(view.name)}</b><span>Bạn trở lại khi đợt này kết thúc hoặc boss đổi pha. Bấm chuột trái để đổi người</span>`);
     this.drawMarks(scene ? [] : this.marks(m, p), camera);
@@ -208,7 +226,7 @@ export class VucDaHud {
   }
   private marks(m: VucDaMode, p: Character): Mark[] {
     const out: Mark[] = [], t = m.time, b = m.boss, far = (o: { x: number; z: number }) => `${Math.round(Math.hypot(o.x - p.pos.x, o.z - p.pos.z))} m`;
-    for (const c of m.chars()) { const s = m.slot(c); if (c === p) continue; if (s.state === 'down') out.push({ x: c.pos.x, y: c.pos.y + 1.1, z: c.pos.z, cls: 'mate', icon: CROSS, text: `${c.name} ${Math.ceil(s.bleed)}`, edge: true, k: s.bleed / RULES.bleed }); else if (s.state === 'up') out.push({ x: c.pos.x, y: c.pos.y + 2.15, z: c.pos.z, cls: 'name', icon: '', text: c.name }); }
+    for (const c of m.chars()) { const s = m.slot(c); if (c === p) continue; if (s.state === 'down') out.push({ x: c.pos.x, y: c.pos.y + 1.1, z: c.pos.z, cls: 'mate', icon: CROSS, text: `${c.name} ${Math.ceil(s.bleed)}`, edge: true, k: s.bleed / RULES.bleed }); else if (s.state === 'up') out.push({ x: c.pos.x, y: c.pos.y + headTopY(c.crouchAmt) + NAME_GAP, z: c.pos.z, cls: 'name', icon: '', text: c.name, over: true }); }
     m.machines.forEach((o) => {
       if (Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 2.5) return;   // đứng sát máy: dòng Giữ F đã chỉ rồi
       if (b instanceof Dragon && o.kind === 'winch') { const side = o.x < b.x ? 'Trái' : 'Phải'; out.push({ x: o.x, y: 2.1, z: o.z, cls: `winch ${o.state}`, icon: GEAR, edge: true, text: o.state === 'latched' ? `${side}: đã chốt ${Math.ceil(o.until - t)}` : o.state === 'cool' ? `${side}: hồi ${Math.max(0, Math.ceil(o.until - t))}` : `${side}: ${far(o)}` }); }
@@ -219,9 +237,24 @@ export class VucDaHud {
     if (m.phase === 'gather') { const z = marks(m.stage + 1, 'P')[0]; out.push({ x: 0, y: 1.8, z: z.z, cls: 'use', icon: DOOR, text: `Cửa hang ${far({ x: 0, z: z.z })}`, edge: true }); }
     if (b instanceof Boar && b.state === 'track' && b.action === 'rush') { const i = b.baitPillar(p.pos), o = b.pillars[i]; if (o) out.push({ x: o.x, y: 3.9, z: o.z, cls: 'hot', icon: SHIELD, text: 'Dụ vào trụ này', edge: true }); }
     if (b instanceof Dragon && b.state === 'warn' && b.action === 'eclipse') marks(5, 'S').forEach((o) => out.push({ x: o.x, y: 2.6, z: o.z, cls: 'safe', icon: SHIELD, text: `Nấp ${far(o)}`, edge: true }));
+    // Thùng đạn: sắp hết đạn thì chỉ thùng gần nhất dù ở xa, còn đạn thì chỉ hiện khi lại gần
+    const box = m.slot(p).state === 'up' && m.needsAmmo(p) ? this.crates(m, p).map((o) => ({ o, d: Math.hypot(o.x - p.pos.x, o.z - p.pos.z) })).sort((q, w) => q.d - w.d)[0] : null, low = m.ammoShare(p) < LOW_AMMO;
+    if (box && box.d > 2 && (low || box.d < AMMO_NEAR)) out.push({ x: box.o.x, y: box.o.y + 1.3, z: box.o.z, cls: low ? 'hot' : 'use', icon: AMMO, text: `Thùng đạn ${far(box.o)}`, edge: low });
     if (m.order) out.push({ x: m.order.x, y: m.order.y + 0.8, z: m.order.z, cls: 'order', icon: AIM, text: m.order.taken >= 0 ? `${m.char(m.order.taken)?.name ?? ''} nhận` : '', edge: true });
     return out;
   }
+  private doors: { x: number; z: number; until: number }[] = [];
+  /** Quái, boss và cửa vừa thả quái cho bản đồ nhỏ / bản đồ lớn (người dùng 2026-12-26: "để biết nó xuất hiện ở đâu"). */
+  foes(m: VucDaMode): RadarFoe[] {
+    if (m.scene) return [];
+    this.doors = this.doors.filter((d) => m.time < d.until && d.until - m.time <= DOOR_SHOW);
+    const out: RadarFoe[] = this.doors.map((d) => ({ x: d.x, z: d.z, kind: 'door' })), b = m.boss;
+    for (const o of m.mobs.list) out.push({ x: o.x, z: o.z, kind: MOBS[o.kind].elite ? 'elite' : 'mob' });
+    if (b && b.state !== 'dead' && !b.hidden) out.push({ x: b.x, z: b.z, kind: 'boss' });   // boss đang lặn thì không lộ chỗ
+    return out;
+  }
+  /** Thùng đạn người này lấy được ngay lúc này. */
+  crates(m: VucDaMode, c: Character) { return m.scene ? [] : m.ammoSpots().filter((_, i) => m.ammoLeft(c, i) <= 0); }
   private v = new Vector3();
   private taken: DOMRect[] = []; private takenAt = 0;
   /** Chỗ các ô HUD đang chiếm; đọc lại 4 lần mỗi giây để khỏi tính bố cục mỗi khung. */
@@ -243,7 +276,7 @@ export class VucDaHud {
       if (out && !o.edge) { el.style.display = 'none'; return; }
       if (out) { const k = Math.max(Math.abs(x) / 0.94, Math.abs(y) / 0.78, 1); x /= k; y /= k; x = Math.max(-0.94, Math.min(0.94, x)); }
       // Không đè lên ô HUD: tên đồng đội thì ẩn, dấu nhiệm vụ thì dời tới chỗ trống gần nhất
-      let px = ((x + 1) / 2) * W, py = ((1 - y) / 2) * H; const hw = Math.max(20, el.offsetWidth / 2) + 4, hh = Math.max(10, el.offsetHeight / 2) + 3;
+      let px = ((x + 1) / 2) * W, py = ((1 - y) / 2) * H - (o.over ? el.offsetHeight / 2 + 1 : 0); const hw = Math.max(20, el.offsetWidth / 2) + 4, hh = Math.max(10, el.offsetHeight / 2) + 3;
       const blocks = this.blocks(), free = (a: number, c: number) => a >= hw && a <= W - hw && c >= hh && c <= H - hh && !blocks.some((b) => a + hw > b.left && a - hw < b.right && c + hh > b.top && c - hh < b.bottom);
       const hit = blocks.some((b) => px + hw > b.left && px - hw < b.right && py + hh > b.top && py - hh < b.bottom);
       // Dò vòng rộng dần quanh chỗ cũ tới ô trống đầu tiên

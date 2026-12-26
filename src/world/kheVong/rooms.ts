@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { ballast, coalSpill, creteFloor, decal, pebbles, puddles, scatterPools, soilFloor, tracks, type Pool } from './ground';
+import { LINK, ROOMS } from './layout';
+import { banner, dress, galleries, greatDrum, pennants, pitProps, pumpPipes, shutGate, teaCorner, weighbridge, wellApron } from './props';
+import { gate, railway, structure } from './structures';
+import { shadowMesh } from './parts';
+import { Yard } from './yard';
+
+/** Đồ riêng của từng sân: vết xe, cột đèn, cầu ray, biển, băng rôn. Trả về danh sách vũng nước. */
+const DRESS: Record<number, (yd: Yard) => Pool[]> = {
+  1: (yd) => {
+    weighbridge(yd, 24, 18); shutGate(yd); teaCorner(yd, 11.5, 0.62);
+    tracks(yd, [[24, 0.8], [23.9, 12], [24.1, 24], [24, 35.5]], 3); tracks(yd, [[24, 1], [24.6, 6], [29, 13], [33, 17.5], [40, 19.6], [46, 20]], 5, 0.65); tracks(yd, [[24, 34.5], [22.6, 29], [18.4, 19.6], [11, 17.6], [3, 21]], 7, 0.65);
+    dress(yd, { lamps: [4.5, 14, 25, 34.6], trestles: [[1, 8.3, 7.2]], over: [[25, 10.6, 14.2]], signs: ['mu', 'da', 'noiquy', 'dien', 'lua'] });
+    banner(yd, 11, true, 'bang1', 8.6); banner(yd, 37, true, 'bang2', 8.6); for (const [a, b] of [[20, 2], [28, 46]]) pennants(yd.big(35), [yd.wx(a), 5, yd.wz(35.9)], [yd.wx(b), 4.6, yd.wz(35.9)], 0.5, a);
+    return [[22.7, 8.4, 1.2, 0.5, 1.4], [27.2, 29.6, 1.7, 0.75, 0.4], ...scatterPools(yd, 9, 11, 1.6, 46.4, 1.05)];
+  },
+  2: (yd) => {
+    tracks(yd, [[29, 0.8], [28.6, 14], [29.6, 28], [29, 45.4]], 9, 0.7); tracks(yd, [[29, 3], [25, 12], [22, 24], [24, 36], [28, 44]], 13, 0.5);
+    dress(yd, { lamps: [5, 15.5, 29, 37.5], trestles: [[-1, 32.2, 8.4], [1, 32.2, 8.4]], signs: ['da', 'lua', 'mu', 'dien', 'noiquy'] });
+    banner(yd, 12.5, true, 'bang2', 9); banner(yd, 45.5, true, 'bang1', 9);
+    return [[25.4, 17, 1.9, 0.8, 0.5], [33.6, 25.5, 1.6, 0.9, 2], ...scatterPools(yd, 12, 23, 1.6, 56.4, 1.15)];
+  },
+  3: (yd) => {
+    pumpPipes(yd); dress(yd, { lamps: [6.6, 16.8, 30, 36], signs: ['dien', 'da', 'bom', 'mu'], low: false }); banner(yd, 10.5, true, 'bang1', 8); banner(yd, 39.5, true, 'bang2', 8);
+    return [[8, 12, 1.1, 0.7, 0.4, 0.6], [6.4, 24.5, 0.8, 1.2, 0.2, 0.6], [25.6, 15.4, 1.4, 0.8, 1.1, 0.6], [23.4, 27.5, 1.0, 1.5, 0.5, 0.6], [43.4, 21, 1.2, 0.8, 2.1, 0.6], [40.2, 31.5, 0.9, 1.3, 0.3, 0.6]];
+  },
+  4: (yd) => {
+    pitProps(yd); dress(yd, { lamps: [6, 15.6, 33, 47, 58, 72, 84, 95.4], trestles: [[-1, 40.6, 8.4], [1, 53, 7.2]], over: [[29.6, 9.8, 12.4], [78, 12.2, 9.8]], signs: ['da', 'dien', 'mu', 'noiquy', 'lua'] });
+    return [...scatterPools(yd, 9, 41, 1.4, 5.0, 0.72), ...scatterPools(yd, 9, 43, 23.0, 26.6, 0.72)];
+  },
+  5: (yd) => {
+    wellApron(yd); galleries(yd); greatDrum(yd); tracks(yd, [[32, 0.8], [31.6, 8], [30, 14], [22, 22], [14, 27]], 17, 0.45);
+    dress(yd, { lamps: [5, 15, 29, 37], signs: ['da', 'lua', 'mu'] }); banner(yd, 14, false, 'bang1', 9); banner(yd, 50, false, 'bang2', 9);
+    return [[31, 9.6, 1.7, 0.8, 0.3], ...scatterPools(yd, 10, 53, 1.8, 62, 1.1)];
+  },
+};
+
+/** Đồ trong năm sân của mỏ Khe Vọng: mặt đất, khối của layout.json, khung cổng, cột đèn, ống bơm và đồ mỏ. Mỗi sân một nhóm lưới riêng. */
+export function buildRooms(): THREE.Group {
+  const group = new THREE.Group(), dark: number[] = []; group.name = 'khevong';
+  for (const r of ROOMS) {
+    const yd = new Yard(r.id, r.id === 4 ? 2 : 1); let shed = 0;
+    for (const p of r.pieces) {
+      if (p.kind !== 'floor' || p.top > 0 || p.name === 'bridge') structure(yd, p, p.name === 'shed' ? ++shed : 0);
+      else if (p.name === 'walk' || p.name === 'link') creteFloor(yd, p.x - p.w / 2, p.y - p.d / 2, p.x + p.w / 2, p.y + p.d / 2, 0, p.name === 'link' ? 0xaaa9a0 : 0xb2b3aa, 2.6, 0.4); else soilFloor(yd, p);
+    }
+    const rails = [...new Set(r.pieces.filter((p) => p.name === 'tie').map((p) => p.x))], run = r.pieces.find((p) => p.name === 'rail');
+    if (run) for (const x of rails) { ballast(yd, x, run.y - run.d / 2 - 0.8, run.y + run.d / 2 + 0.8, 1.65); railway(yd, x, run.y - run.d / 2, run.y + run.d / 2); }
+    coalSpill(yd); pebbles(yd, r.id === 4 ? 150 : r.id === 3 ? 45 : 170, r.id * 19);
+    const pools = DRESS[r.id](yd), c = r.width / 2;
+    if (r.id > 1) gate(yd, 0, 1, null);
+    if (r.id < ROOMS.length) { gate(yd, r.depth, 1, `san${r.id + 1}`); decal(yd, 'water', c - 1.6, r.depth + 3.2, 2, 2.4, 1, 0.008, 0.6); decal(yd, 'water', c + 1.4, r.depth + 6.8, 2, 2.4, 2, 0.008, 0.6); pools.push([c + 1.7, r.depth + LINK.len * 0.32, 1.1, 0.6, 0.5], [c - 2.1, r.depth + LINK.len * 0.68, 0.9, 0.7, 1.8]); }
+    const g = yd.build(), wet = puddles(yd, pools); if (wet) g.add(wet); g.userData.tally = yd.tally(); group.add(g); for (const v of yd.shadow()) dark.push(v);
+  }
+  group.add(shadowMesh(dark, 'khevong-san-bong'));   // một lưới cho cả mỏ: mỗi tầng bóng một lệnh vẽ
+  return group;
+}

@@ -29,12 +29,12 @@ export const MAP_PROPS: Partial<Record<'ha_noi' | 'sai_gon' | 'da_nang', MapProp
   da_nang: [
     {
       look: 'kiosk', kind: 'stall', min: [-17.95, 4, 16.1], max: [-12.95, 6.6, 17.3], face: [0, 1],
-      sign: 'ĐẶC SẢN ĐÀ NẴNG', goods: ['MÌ QUẢNG', 'MẮM NÊM', 'CHẢ BÒ'],
+      sign: 'ĐẶC SẢN PHỐ BIỂN', goods: ['MÌ GÀ', 'MẮM NÊM', 'CHẢ BÒ'],
       why: 'Trước cửa cuốn quán Nước Mía, dưới bạt đỏ (mặt tiền x −18): quầy dài 5 m chĩa ra phố, mặt quay nam; bạt + biển phía trên đã bỏ (import-mesh-map C.drop); che đường Công ra mid → B.',
     },
     {
       look: 'kiosk', kind: 'stall', min: [-5.97, 4, -29.7], max: [-0.97, 6.15, -28.5], face: [0, -1],
-      sign: 'ĐẶC SẢN ĐÀ NẴNG', goods: ['BÁNH KHÔ MÈ', 'RONG BIỂN', 'TRÉ'],
+      sign: 'ĐẶC SẢN PHỐ BIỂN', goods: ['BÁNH KHÔ MÈ', 'RONG BIỂN', 'TRÉ'],
       why: 'Trước cổng sắt quán Chả Bò (x −6): quầy dài 5 m chĩa ra phố, mặt quay bắc, lùi 1 m về nam; bạt + biển phía trên đã bỏ; phố từ phía Thủ xuống mid (Thủ ra mid → A).',
     },
   ],

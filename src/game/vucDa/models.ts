@@ -106,46 +106,346 @@ export function mobModel(kind: MobKind): MobModel {
 // ───────────────────────── Thiết Giác ─────────────────────────
 
 export interface BoarModel { root: THREE.Group; body: THREE.Group; head: THREE.Group; legs: THREE.Group[]; plates: THREE.Group[]; fans: THREE.Group[]; eyes: Glow; vents: Glow; ember: Glow }
-export function boarModel(): BoarModel {
-  const eyes = glow(0xffa62a), vents = glow(0xff8420), ember = glow(0xff6a1a, 0.5);
-  const s = new Sculpt().lump(HIDE, [0, 3.05, -1.0], [1.5, 1.6, 1.85], undefined, 0.07, 2).lump(HIDE, [0, 2.75, 1.5], [1.32, 1.35, 1.9], undefined, 0.07, 2).lump(HIDE, [0, 2.6, 2.9], [1.15, 1.2, 0.95], undefined, 0.08, 2).lump(HIDE, [0, 2.0, 0.4], [1.0, 0.85, 2.4]);
-  // Lông gáy dạng gai dưới bụng, đuôi thép
-  for (let i = 0; i < 16; i++) { const k = i % 2 ? 1 : -1, z = -2.2 + i * 0.34; s.shard(0x40322e, 0.36, 0.7, 0.08, [k * 1.05, 1.75, z], [Math.PI - 0.3, 0, k * -0.35]); }
-  s.tube([[0, 3.1, 3.6], [0.2, 2.9, 4.3], [-0.15, 2.2, 4.7]], 0.16, 0.05, IRON, 7);
-  // Ống dẫn quanh van vai
-  for (const k of [-1, 1]) for (let i = 0; i < 3; i++) s.tube([[k * 1.55, 3.0 - i * 0.1, -0.7 + i * 0.22], [k * 1.86, 2.4, -0.5 + i * 0.26], [k * 1.6, 1.75, 0.1 + i * 0.3]], 0.1, 0.09, i === 1 ? YELLOW : 0x33373b, 7);
-  // Phiến than trên lưng: ba nhóm (sống lưng, trái, phải) để trượt lên nhau và rơi mất một bên
-  const rows = (x0: number, x1: number, n: number) => { const p = new Sculpt(); for (let r = 0; r < 11; r++) for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * (i + 0.5 + (r % 2 ? 0.18 : -0.18))) / n, z = -2.5 + r * 0.62, big = 1.15 - Math.abs(r - 4) * 0.05, rx = 1.55 - Math.max(0, r - 5) * 0.07, ry = (r < 6 ? 1.62 : 1.45), cy = r < 6 ? 3.05 : 2.85; p.shard(hash(r, i, 1) < 0.5 ? SLATE : hash(r, i, 2) < 0.4 ? 0x6b747e : SLATE2, big * (0.85 + hash(r, i, 4) * 0.4), big * (1.1 + hash(r, i, 5) * 0.5), 0.13, [Math.sin(a) * rx, cy + Math.cos(a) * ry - 0.12, z], [0.95 + hash(r, i, 6) * 0.2, 0, -a]); } return p.mesh(matte('skin')); };
-  const plates = [joint([0, 0, 0], rows(-0.55, 0.55, 3)), joint([0, 0, 0], rows(-1.7, -0.55, 3)), joint([0, 0, 0], rows(0.55, 1.7, 3))];
-  // Van vai: vành thép có bu lông, cánh quạt, lõi cam
-  const fans = both((k) => {
-    const rim = new Sculpt().ring(IRON, 0.82, 0.13, [0, 0, 0], undefined, 24).ring(0x8a5a36, 0.68, 0.06, [0, 0, 0.06], undefined, 20); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; rim.cyl(STEEL, 0.05, 0.05, 0.12, [Math.cos(a) * 0.84, Math.sin(a) * 0.84, 0.12], [Math.PI / 2, 0, 0], 6); }
-    const bl = new Sculpt(); for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; bl.add(new THREE.BoxGeometry(0.5, 0.15, 0.025), 0x7a4a2c, [Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0.03], [0.7, 0, a]); }
-    const fan = joint([0, 0, 0], bl.mesh(matte('metal'))), core = new Sculpt().cyl(0xffffff, 0.24, 0.24, 0.1, [0, 0, 0.03], [Math.PI / 2, 0, 0], 16).cyl(0xffffff, 0.68, 0.68, 0.02, [0, 0, -0.08], [Math.PI / 2, 0, 0], 20).mesh(vents);
-    const g = joint([k * 1.62, 3.8, -1.2], rim.mesh(matte('metal')), fan, core); g.rotation.set(-0.1, k * (Math.PI / 2 + 0.18), 0); g.userData.fan = fan;
-    return g;
-  });
-  // Đầu
-  const h = new Sculpt().lump(HIDE, [0, 0, -0.55], [0.95, 0.95, 1.0], undefined, 0.08, 2).lump(HIDE, [0, -0.35, -1.25], [0.68, 0.62, 0.7], undefined, 0.07, 2);
-  h.cyl(IRON, 0.62, 0.5, 0.75, [0, -0.55, -1.75], [-Math.PI / 2, 0, 0], 16).ring(0x7d5a40, 0.6, 0.08, [0, -0.55, -1.5]).ring(0x7d5a40, 0.52, 0.09, [0, -0.55, -2.08]).cyl(BLACK, 0.42, 0.42, 0.04, [0, -0.55, -2.12], [Math.PI / 2, 0, 0], 14);
-  for (let i = -2; i <= 2; i++) h.box(YELLOW, 0.05, 0.5 - Math.abs(i) * 0.08, 0.05, [i * 0.14, -0.6, -2.15]);
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; h.cyl(STEEL, 0.045, 0.045, 0.1, [Math.cos(a) * 0.63, -0.55 + Math.sin(a) * 0.63, -1.52], [Math.PI / 2, 0, 0], 6); }
-  for (const k of [-1, 1]) {
-    h.tube([[k * 0.62, -0.62, -1.55], [k * 1.35, -0.82, -1.9], [k * 1.75, -0.2, -2.15], [k * 1.55, 0.85, -2.1]], 0.33, 0.03, (t) => (t < 0.2 ? IRON : t < 0.62 ? (Math.floor(t * 16) % 2 ? YELLOW : BLACK) : BONE), 9, 0.27);
-    h.shard(0x4a3833, 0.5, 0.9, 0.1, [k * 0.62, 0.55, -0.2], [0.4, k * 0.5, k * -0.6]).lump(0x4a3833, [k * 0.42, 0.38, -1.22], [0.36, 0.16, 0.3], [0.3, 0, k * 0.4]);
+const tau = 2 * Math.PI, X: XYZ = [1, 0, 0], Y: XYZ = [0, 1, 0];
+const vec = (p: XYZ) => new THREE.Vector3(...p);
+type Knot = [number, number, number, number, number?]; // tâm, bán trục ngang và dày
+
+/** Dùng chung cách nặn giáp và bắt sáng, mỗi boss chỉ tạo một vật liệu cho các khớp. */
+function armorCarving(name: 'hac-long' | 'thiet-giac') {
+  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.32 });
+  metal.name = 'vucda-' + name;
+  metal.userData.surface = -1;
+  // Ánh lạnh ở mép giáp, ánh hắt ấm từ dưới. Vân bám theo từng khớp.
+  metal.customProgramCacheKey = () => name;
+  metal.onBeforeCompile = (shader) => {
+    if (name === 'thiet-giac') shader.defines = { ...shader.defines, BOAR_ARMOR: 1 };
+    shader.vertexShader = 'varying vec3 vStone;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vStone = position;
+    `);
+    shader.fragmentShader = `
+      varying vec3 vStone;
+      float grain(vec3 p) {
+        p = fract(p * vec3(0.1031,0.1030,0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 viewDir = normalize(vViewPosition);
+      float grazing = 1.0 - abs(dot(normal,viewDir));
+      float fleck = grain(floor(vStone * 95.0)) - 0.5;
+      float patina = grain(floor(vStone * 32.0)) - 0.5;
+      float sky = smoothstep(-0.55, 0.86, normal.y);
+      vec3 rim = mix(vec3(0.51,0.17,0.06), vec3(0.56,0.76,1.0), sky);
+      vec3 halfLight = normalize(viewDir + vec3(-0.5,0.8,0.25));
+      float shine = pow(max(dot(halfLight,normal),0.0),32.0);
+      outgoingLight += diffuseColor.rgb * (0.21 + sky * 0.38);
+      outgoingLight += rim * (0.42 * grazing * grazing * grazing + 0.15 * shine);
+      outgoingLight *= 1.0 + fleck * 0.2 + patina * 0.16;
+      #ifdef BOAR_ARMOR
+        float grit = grain(floor(vStone * 41.0)) * 0.42 + grain(floor(vStone * 13.0)) * 0.58;
+        float chips = smoothstep(0.73, 0.96, grit + fleck * 0.18);
+        outgoingLight = mix(outgoingLight, vec3(0.12,0.074,0.051) * (0.65 + sky), chips * 0.9);
+        outgoingLight *= 0.72 + grit * 0.51;
+      #endif
+      #include <opaque_fragment>
+    `);
+  };
+  // Một lưới có chỉ mục cho mỗi khớp. Tiết diện thay đổi dọc đường cong để gạc, bờm,
+  // nanh, gân giáp có chân rộng và ngọn vuốt nhọn, không ghép các hình nón rời.
+  class Carving {
+    private pos: number[] = [];
+    private rgb: number[] = [];
+    private indices: number[] = [];
+    private color = new THREE.Color();
+    private vertex(p: THREE.Vector3, hex: number, value: number) {
+      this.pos.push(p.x, p.y, p.z);
+      const c = this.color.setHex(hex);
+      this.rgb.push(c.r * value, c.g * value, c.b * value);
+    }
+    triangle(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, hex: number) {
+      const i = this.pos.length / 3;
+      this.vertex(a, hex, 1); this.vertex(b, hex, 1); this.vertex(c, hex, 1);
+      this.indices.push(i, i + 1, i + 2);
+    }
+    sweep(hex: number | ((t: number) => number), knots: Knot[], side = X, n = 8, steps = 3, flute = 0) {
+      const path = new THREE.CatmullRomCurve3(knots.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      const last = knots.length - 1, width = vec(side), across = new THREE.Vector3();
+      const point = new THREE.Vector3(), tangent = new THREE.Vector3(), p = new THREE.Vector3();
+      for (let i = 0; i <= last * steps; i++) {
+        const t = i / (last * steps), j = Math.min(last - 1, Math.floor(i / steps)), f = i / steps - j;
+        const a = knots[j], b = knots[j + 1], w = a[3] * (1 - f) + b[3] * f;
+        const h = (a[4] ?? a[3]) * (1 - f) + (b[4] ?? b[3]) * f;
+        path.getPoint(t, point);
+        path.getTangent(t, tangent);
+        if (Math.abs(tangent.dot(width)) > 0.995) width.set(...(Math.abs(tangent.y) > 0.9 ? X : Y));
+        across.crossVectors(tangent, width).normalize();
+        width.crossVectors(across, tangent);
+        const start = this.pos.length / 3;
+        for (let k = 0; k < n; k++) {
+          const angle = tau * k / n, groove = k % 2 ? 1 - flute : 1;
+          p.copy(point).addScaledVector(width, Math.cos(angle) * w * groove).addScaledVector(across, Math.sin(angle) * h * groove);
+          this.vertex(p, typeof hex === 'number' ? hex : hex(t), (0.56 + 0.64 * Math.min(1, t * 3)) * groove ** 3);
+          if (i === 0) continue;
+          const l = start + k, r = start + (k + 1) % n;
+          this.indices.push(l - n, r - n, l, l, r - n, r);
+        }
+      }
+    }
+    // Sống nổi giữa phiến vảy, hai cạnh vát sẫm, mũi hơi vểnh.
+    scale(hex: number, origin: XYZ, axis: XYZ, out: XYZ, w: number, depth: number) {
+      const o = vec(origin), d = vec(axis), normal = vec(out).normalize(), side = d.clone().cross(normal).normalize();
+      const start = this.pos.length / 3, p = new THREE.Vector3();
+      for (const [t, span, lift, shade] of [[0, 0.63, -0.4, 0.28], [0.34, 1, 0.55, 0.72], [0.69, 0.63, 0.94, 1], [1, 0.018, 1.24, 1.5]]) {
+        for (const [x, h, c] of [[-1, -0.7, 0.34], [-0.83, -0.23, 1.08], [0, 0.48, 1.5], [0.83, -0.23, 0.83], [1, -0.7, 0.28]]) {
+          p.copy(o).addScaledVector(d, t).addScaledVector(side, span * w * x).addScaledVector(normal, depth * (lift + span * h));
+          this.vertex(p, hex, shade * c);
+        }
+      }
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+        const i = start + row * 5 + col;
+        this.indices.push(i, i + 1, i + 5, i + 5, i + 1, i + 6);
+      }
+    }
+    add(g: THREE.BufferGeometry, hex: number) {
+      const start = this.pos.length / 3, p = new THREE.Vector3(), arr = g.attributes.position;
+      for (let i = 0; i < arr.count; i++) this.vertex(p.fromBufferAttribute(arr, i), hex, 1);
+      if (g.index) for (const index of g.index.array) this.indices.push(start + index);
+      else for (let i = 0; i < arr.count; i++) this.indices.push(start + i);
+      g.dispose();
+    }
+    ring(hex: number, r: number, wire: number, at: XYZ, sides = 32) {
+      this.add(new THREE.TorusGeometry(r, wire, 5, sides).translate(...at), hex);
+    }
+    mesh(mat: THREE.Material = metal) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(this.rgb, 3));
+      geo.setIndex(this.indices);
+      geo.computeVertexNormals();
+      const obj = new THREE.Mesh(geo, mat);
+      obj.userData.noBulletHoles = true;
+      obj.castShadow = obj.receiveShadow = mat === metal;
+      return obj;
+    }
   }
-  for (let i = 0; i < 5; i++) h.shard(SLATE, 0.5, 0.85, 0.1, [(i - 2) * 0.24, 0.72 - Math.abs(i - 2) * 0.08, -0.75 + Math.abs(i - 2) * 0.1], [-2.5, 0, 0]);
-  const he = new Sculpt(); for (const k of [-1, 1]) he.lump(0xffffff, [k * 0.44, 0.16, -1.36], [0.13, 0.09, 0.09]);
-  const head = joint([0, 2.75, -2.1], h.mesh(matte('skin')), he.mesh(eyes));
-  const legs = ([[-1.05, -1.35], [1.05, -1.35], [-0.95, 2.5], [0.95, 2.5]] as const).map(([x, z], i) => {
-    const k = Math.sign(x), f = i < 2, l = new Sculpt().lump(HIDE, [k * 0.12, -0.3, 0], [0.6, 0.85, 0.7]).tube([[k * 0.15, -0.6, 0], [k * 0.12, -1.25, f ? -0.18 : 0.22], [k * 0.1, -2.1, f ? -0.12 : 0]], 0.48, 0.34, 0x4d3c37, 8);
-    for (let q = 0; q < 4; q++) l.shard(q % 2 ? 0x5a4a42 : SLATE2, 0.62, 0.55, 0.09, [k * 0.12, -1.05 - q * 0.3, f ? -0.46 : -0.3], [Math.PI - 0.25, 0, 0]);
-    l.box(0x6e5b4c, 0.34, 0.38, 0.72, [k * 0.1 - 0.19, -2.26, f ? -0.3 : -0.18]).box(0x6e5b4c, 0.34, 0.38, 0.72, [k * 0.1 + 0.19, -2.26, f ? -0.3 : -0.18]);
-    return joint([x, 2.45, z], l.mesh(matte('skin')));
+  return Carving;
+}
+
+export function boarModel(): BoarModel {
+  const eyes = glow(0xffa11f), vents = glow(0xff8213), ember = glow(0xff460d, 0.5);
+  const Carving = armorCarving('thiet-giac');
+  type Part = InstanceType<typeof Carving>;
+  const hide = 0x493934, sinew = 0x64514a, coal = 0x25252b, rock = 0x41424b;
+  const iron = 0x53535a, worn = 0x938575, rust = 0x805137, black = 0x141318, ochre = 0xe79715;
+  const shell = new Carving(), heat = new Carving();
+  const sphere = (s: Part, c: number, at: XYZ, radii: XYZ, roll = 0) =>
+    s.add(new THREE.SphereGeometry(1, 14, 10).scale(...radii).rotateZ(roll).translate(...at), c);
+  const disc = (s: Part, c: number, r: number, h: number, at: XYZ, n = 24) =>
+    s.add(new THREE.CylinderGeometry(r, r, h, n).rotateX(Math.PI / 2).translate(...at), c);
+
+  // Từng tấm than có cạnh vỡ, sống giữa và hai lớp vát. Đầu tấm chồng lên hàng sau.
+  function slab(s: Part, at: XYZ, along: XYZ, out: XYZ, w: number, thick: number, seed: number) {
+    const n = vec(out).normalize(), d = vec(along), u = d.clone().cross(n).normalize();
+    const tone = hash(seed, 17), color = tone < 0.35 ? coal : tone < 0.75 ? rock : 0x53545e;
+    const outline = [[-0.42, 0], [-0.57, 0.51], [-0.37, 0.84], [-0.13, 0.87], [0.04, 1], [0.44, 0.73], [0.51, 0.27], [0.38, 0]];
+    const p = vec(at), center = p.clone().addScaledVector(d, 0.51).addScaledVector(n, 1.35 * thick);
+    const corners = outline.map(([x, y], i) => p.clone()
+      .addScaledVector(u, w * (x + (hash(i, seed) - 0.5) * 0.16))
+      .addScaledVector(d, y + (hash(seed, i, 4) - 0.5) * 0.17)
+      .addScaledVector(n, thick * (0.4 + 0.44 * hash(seed, i, 5))));
+    const inset = corners.map((a) => a.clone().lerp(center, 0.114).addScaledVector(n, 0.21 * thick));
+    const base = corners.map((a) => a.clone().addScaledVector(n, -thick));
+    for (let i = 0; i < corners.length; i++) {
+      const j = (i + 1) % corners.length, a = corners[i], b = corners[j], bevel = hash(seed, i, 8) > 0.68 ? worn : STEEL;
+      s.triangle(center, inset[j], inset[i], color);
+      s.triangle(inset[i], inset[j], a, bevel);
+      s.triangle(a, inset[j], b, bevel);
+      s.triangle(a, b, base[i], coal);
+      s.triangle(base[i], b, base[j], coal);
+      s.triangle(p, base[i], base[j], black);
+    }
+  }
+  // Vai vồng, thắt lưng thấp và bụng gọn.
+  shell.sweep(hide, [[0, 2.65, -2.86, 0.55], [0, 2.95, -2, 1.56, 1.51], [0, 3.11, -1, 1.81, 1.71],
+    [0, 2.96, 0.4, 1.63, 1.52], [0, 2.78, 1.6, 1.46, 1.36], [0, 2.64, 2.7, 1.39, 1.25], [0, 2.59, 3.57, 0.94], [0, 2.67, 3.89, 0.02]], X, 18, 3, 0.052);
+  shell.sweep(iron, [[0, 3.07, 3.5, 0.24], [0.12, 2.87, 4, 0.18], [-0.09, 2.12, 4.25, 0.13], [-0.19, 1.75, 4.1, 0.033]]);
+  for (const k of [-1, 1]) {
+    sphere(shell, hide, [k * 1.12, 2.69, -1.19], [0.78, 1.19, 1.11], -0.2 * k);
+    for (let i = 0; i < 4; i++) {
+      const z = -0.49 + 0.48 * i;
+      shell.sweep(sinew, [[k * 1.21, 3.64, z, 0.22], [k * 1.58, 2.94, z + 0.05, 0.23],
+        [k * 1.4, 2.28, z - 0.12, 0.17], [k * 0.9, 1.68, z - 0.3, 0.06]], Y, 8, 2, 0.09);
+    }
+    for (let i = 0; i < 8; i++) {
+      const z = -1.95 + i * 0.53;
+      shell.sweep(i % 2 ? coal : hide, [[k * 0.91, 2.22, z, 0.29], [k, 1.67, z + 0.22, 0.32],
+        [k * 0.83, 1.13 + hash(i, 2) * 0.42, z + 0.57, 0.01]], X, 7, 2);
+    }
+    // Ống hồi áp chạy từ bầu van xuống sườn, vẫn còn khi bung giáp pha 2.
+    for (let i = 0; i < 3; i++) {
+      const z = i * 0.28;
+      shell.sweep(i === 2 ? rust : coal, [[k * 1.69, 3.5, -1.09 + z, 0.12], [k * 1.94, 3.11, -0.83 + z, 0.12],
+        [k * 1.97, 2.64, -0.68 + z, 0.11], [k * 1.82, 2.31, -0.08 + z, 0.106], [k * 1.42, 2.07, 0.61 + z, 0.09]], X, 8);
+      for (const y of [2.67, 2.97]) shell.add(new THREE.CylinderGeometry(0.15, 0.15, 0.102, 9).translate(k * 1.96, y, -0.73 + z), i === 0 ? ochre : worn);
+    }
+    for (let r = 0; r < 5; r++) heat.sweep(0xffffff, [[k * 1.03, 4.17, -0.65 + r * 0.61, 0.023],
+      [k * 1.5, 3.5, -0.86 + r * 0.61, 0.042], [k * 1.57, 2.98, -0.77 + r * 0.61, 0.008]], X, 5, 2);
+  }
+
+  // Ba mảng tách rời, chừa khẩu độ tròn quanh cả hai van.
+  const plates = [0, -1, 1].map((side) => {
+    const panel = new Carving();
+    for (let i = 0; i < 10; i++) {
+      const z = -2.43 + i * 0.58, fall = Math.max(0, i - 3), h = 3.12 - fall * 0.08;
+      const size = 1.67 - fall * 0.068 - Math.max(0, 2 - i) * 0.136;
+      for (let j = 0; j < 3; j++) {
+        const a = (side ? side * (0.72 + 0.39 * j) : (j - 1) * 0.41) + 0.095 * (i % 2 - 0.5);
+        const x = Math.sin(a), y = Math.cos(a);
+        if (side && z < -0.12 && (j > 0 || i < 3)) continue;
+        const outline = side ? 0.24 : 0.17;
+        slab(panel, [x * size, h + y * size - 0.05, z], [x * 0.43, outline * y - Math.abs(x) * 0.44 - fall * 0.032, 1.03 + hash(i, j) * 0.43],
+          [x, y, 0], 1.07 - fall * 0.044, 0.167, 12 * i + j + 3 * side);
+      }
+      if (!side && i < 8) slab(panel, [0, h + size + 0.036, z], [0, 0.48 - 0.036 * i, 0.94], [0, 1, -0.2], 0.66, 0.18, i + 123);
+    }
+    return joint([0, 0, 0], panel.mesh());
   });
-  // Mạch than hồng giữa các phiến
-  const cr = new Sculpt(); for (let i = 0; i < 9; i++) { const k = i % 2 ? 1 : -1, z = -2 + i * 0.62; cr.tube([[k * 1.2, 4.0, z], [k * 1.5, 3.2, z + 0.2], [k * 1.44, 2.4, z - 0.1]], 0.05, 0.02, 0xffffff, 4); }
-  const body = root(s.mesh(matte('skin')), cr.mesh(ember), ...plates, ...fans, head);
+
+  // Tuabin cánh cong. Gốc van trùng vùng 'vent' trong BOAR_PARTS.
+  const fans = both((k) => {
+    const rim = new Carving(), rotor = new Carving(), fire = new Carving();
+    disc(rim, black, 0.925, 0.33, [0, 0, -0.14], 32);
+    disc(fire, 0xffffff, 0.742, 0.038, [0, 0, 0.059], 32);
+    for (const [r, tube, z, color] of [[0.9, 0.115, 0.01, iron], [0.832, 0.098, 0.124, coal],
+      [0.734, 0.032, 0.175, worn], [0.93, 0.03, 0.118, rust]]) rim.ring(color, r, tube, [0, 0, z], 32);
+    for (let i = 0; i < 12; i++) {
+      const a = tau * i / 12, x = Math.cos(a), y = Math.sin(a);
+      disc(rim, worn, 0.061, 0.065, [0.84 * x, 0.84 * y, 0.215], 6);
+      disc(rim, coal, 0.029, 0.02, [0.84 * x, 0.84 * y, 0.25], 6);
+      const blade = new THREE.Shape();
+      blade.moveTo(0.22, -0.073);
+      blade.quadraticCurveTo(0.45, -0.03, 0.715, 0.116);
+      blade.lineTo(0.676, 0.285);
+      blade.quadraticCurveTo(0.49, 0.132, 0.22, 0.041);
+      blade.closePath();
+      const g = new THREE.ExtrudeGeometry(blade, { depth: 0.039, curveSegments: 3, bevelSegments: 1, bevelSize: 0.009, bevelThickness: 0.009 });
+      rotor.add(g.rotateZ(a).translate(0, 0, 0.13), i % 2 ? 0x765345 : 0x534138);
+    }
+    rotor.ring(rust, 0.257, 0.051, [0, 0, 0.175], 20);
+    disc(fire, 0xffffff, 0.219, 0.066, [0, 0, 0.186]);
+    // Chốt thép thụt vào bầu van, để lộ tâm nóng khi giáp mở.
+    const latch = new Carving();
+    disc(latch, coal, 0.209, 0.057, [0, 0, 0], 12);
+    disc(latch, worn, 0.142, 0.057, [0, 0, 0.035], 6);
+    disc(latch, black, 0.078, 0.026, [0, 0, 0.055], 6);
+    const cap = latch.mesh();
+    cap.position.z = 0.239;
+    const fan = joint([0, 0, 0], rotor.mesh(), cap);
+    fan.userData.cap = cap;
+    // Mặt trong buồng đốt chuyển từ vàng trắng ở tâm sang đỏ sẫm ở vành.
+    const flame = fire.mesh(vents);
+    vents.vertexColors = true;
+    const { position, color } = flame.geometry.attributes;
+    for (let j = 0; j < position.count; j++) {
+      const radius = Math.hypot(position.getX(j), position.getY(j));
+      color.setXYZ(j, 2.25 - 2.04 * radius, 2.55 * (1 - radius) ** 2, 1 - radius);
+    }
+    const housing = joint([k * 1.76, 3.81, -1.24], rim.mesh(), fan, flame);
+    housing.rotation.set(-0.17, k * (Math.PI / 2 + 0.38), 0, 'YXZ');
+    housing.userData.fan = fan;
+    return housing;
+  });
+
+  // Hộp sọ nêm, gò má gồ, mắt nằm trong hốc dưới chân mày. Mặt nạ ghép vòng thép.
+  const mask = new Carving(), iris = new Carving();
+  mask.sweep(hide, [[0, 0.17, 0.61, 0.88], [0, 0.075, -0.25, 1.21, 1.25], [0, -0.02, -0.87, 1.12, 1.07],
+    [0, -0.17, -1.38, 0.79, 0.77], [0, -0.43, -1.79, 0.62, 0.61]], X, 18, 3, 0.063);
+  sphere(mask, coal, [0, -0.81, -1], [0.78, 0.405, 0.82]);
+  for (const k of [-1, 1]) {
+    sphere(mask, sinew, [k * 0.72, -0.2, -0.79], [0.49, 0.54, 0.59], 0.27 * k);
+    sphere(mask, black, [k * 0.61, 0.265, -1.38], [0.31, 0.185, 0.128], k * 0.41);
+    sphere(iris, 0xffffff, [k * 0.636, 0.243, -1.474], [0.157, 0.088, 0.077], k * 0.34);
+    sphere(mask, black, [k * 0.638, 0.243, -1.546], [0.029, 0.065, 0.018]);
+    mask.sweep(hide, [[k * 0.12, 0.26, -1.51, 0.115], [k * 0.46, 0.388, -1.49, 0.164],
+      [k * 0.81, 0.56, -1.29, 0.22], [k * 1.19, 0.88, -0.91, 0.17], [k * 1.37, 1.19, -0.54, 0.012]], Y, 10, 3, 0.16);
+    mask.scale(rock, [k * 0.21, 0.239, -1.59], [k * 1.08, 0.49, 0.33], [0, 0.17, -1], 0.19, 0.134);
+    mask.sweep(worn, [[k * 0.29, 0.22, -1.62, 0.024], [k * 0.67, 0.369, -1.568, 0.034],
+      [k * 0.89, 0.487, -1.49, 0.023], [k * 1.24, 0.724, -1.39, 0.005]], Y);
+    mask.sweep(hide, [[k * 0.33, 0.17, -1.46, 0.055], [k * 0.65, 0.12, -1.425, 0.087], [k * 0.93, 0.234, -1.17, 0.126], [k * 1.19, 0.53, -0.89, 0.02]], Y);
+    for (let i = 0; i < 3; i++) {
+      const y = 0.08 - i * 0.136;
+      mask.sweep(i === 0 ? sinew : hide, [[k * 0.41, y, -1.44, 0.055], [k * 0.78, y - 0.07, -1.36, 0.077],
+        [k * 1.09, y, -1.08, 0.088], [k * 1.32, y + 0.09, -0.51, 0.01]], Y, 7, 3, 0.11);
+      slab(mask, [k * (0.53 + i * 0.17), 0.76 - i * 0.23, -1.27 + i * 0.26],
+        [k * 0.78, 0.52 - 0.21 * i, 0.83], [k * 0.64, 0.67, -0.41], 0.53, 0.117, 45 + i);
+    }
+    // Đế nanh có đai và bu lông. Sọc cảnh báo chạy theo đường cong của nanh.
+    for (const [x, r, h, c] of [[0.77, 0.47, 0.36, iron], [0.64, 0.49, 0.1, rust], [0.951, 0.432, 0.075, worn]]) {
+      mask.add(new THREE.CylinderGeometry(r, r, h, 20).rotateZ(Math.PI / 2).translate(k * x, -0.51, -1.51), c);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * tau / 8;
+      mask.add(new THREE.CylinderGeometry(0.041, 0.041, 0.085, 6).rotateZ(Math.PI / 2).translate(k * 0.99, -0.51 + Math.cos(a) * 0.376, -1.51 + Math.sin(a) * 0.376), rust);
+    }
+    mask.sweep((t) => t > 0.62 ? 0xb7ac97 : Math.floor(t * 11) % 2 === 0 ? black : ochre,
+      [[k * 0.87, -0.51, -1.51, 0.37], [k * 1.19, -0.46, -1.64, 0.364], [k * 1.56, -0.235, -1.77, 0.31],
+        [k * 1.76, 0.19, -1.86, 0.246], [k * 1.72, 0.735, -1.89, 0.14], [k * 1.43, 1.26, -1.81, 0.008]], Y, 14, 7, 0.047);
+    mask.sweep(worn, [[k * 0.82, -0.26, -1.81, 0.054], [k * 0.73, -0.57, -1.95, 0.063], [k * 0.51, -0.86, -2.02, 0.047]], X);
+  }
+  for (let i = 0; i < 4; i++) {
+    const y = 0.32 + i * 0.252, z = -1.61 + i * 0.28;
+    slab(mask, [0, y, z], [0, 0.495, 0.585], [0, 0.66, -0.77], 0.51 + i * 0.18, 0.135, i + 30);
+  }
+  for (const [x, y, z, w, len] of [[0, 3.67, -2.78, 0.87, 0.74], [-0.64, 3.65, -2.47, 0.91, 0.82], [0.64, 3.65, -2.47, 0.91, 0.82]]) {
+    slab(shell, [x, y, z], [x * 0.48, len, 1.02], [x * 0.42, 0.65, -0.56], w, 0.18, 68 + x);
+  }
+  // Cầu mũi bọc thép, vạch xước nổi tiếp nối sống trán.
+  for (let j = 0; j < 3; j++) {
+    const z = -1.96 + 0.16 * j, y = -0.015 + j * 0.057;
+    mask.sweep(j === 1 ? iron : coal, [[-0.57, y, z, 0.035], [-0.36, y + 0.183, z, 0.065],
+      [0, y + 0.26, z, 0.078], [0.36, y + 0.183, z, 0.065], [0.57, y, z, 0.035]], Y);
+  }
+  const muzzleY = -0.48;
+  disc(mask, iron, 0.675, 0.74, [0, muzzleY, -1.68], 28);
+  for (const [z, r, t, c] of [[-1.39, 0.7, 0.069, worn], [-1.57, 0.69, 0.039, coal], [-1.71, 0.68, 0.035, rust],
+    [-1.94, 0.675, 0.072, coal], [-2.04, 0.632, 0.069, worn], [-2.07, 0.479, 0.037, rust]]) mask.ring(c, r, t, [0, muzzleY, z]);
+  disc(mask, coal, 0.61, 0.065, [0, muzzleY, -2.035]);
+  disc(mask, black, 0.465, 0.025, [0, muzzleY, -2.075]);
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 0.124, h = 2 * Math.sqrt(0.455 ** 2 - x * x);
+    mask.add(new THREE.BoxGeometry(0.056, h, 0.086).translate(x, muzzleY, -2.128), i % 2 ? 0x98703e : 0xb38543);
+  }
+  mask.add(new THREE.BoxGeometry(0.9, 0.086, 0.095).translate(0, muzzleY - 0.11, -2.163), iron);
+  for (let i = 0; i < 12; i++) {
+    const a = tau * i / 12, x = 0.558 * Math.cos(a), y = muzzleY + 0.558 * Math.sin(a);
+    disc(mask, worn, 0.045, 0.065, [x, y, -2.096], 6);
+  }
+  const head = joint([0, 2.75, -2.1], mask.mesh(), iris.mesh(eyes));
+
+  // Chân nổi cơ, khớp gối dưới giáp vai, móng chẻ đôi.
+  const legs = [[-1.12, -1.36], [1.12, -1.36], [-1.01, 2.28], [1.01, 2.28]].map(([x, z], i) => {
+    const k = Math.sign(x), front = i < 2, shin = new Carving(), knee = front ? 0.16 : 0.42;
+    shin.sweep(hide, [[0, 0.77, 0, 0.32], [k * 0.07, 0.04, 0, 0.73, 0.78],
+      [k * 0.19, -0.64, knee, 0.58, 0.59], [k * 0.23, -1.12, knee, 0.47],
+      [k * 0.22, -1.7, -0.04, 0.42], [k * 0.19, -2.17, -0.16, 0.39]], X, 12, 3, 0.082);
+    for (let n = -1; n <= 1; n++) {
+      const b = n * 0.73, dx = k * Math.cos(b), dz = Math.sin(b);
+      shin.sweep(sinew, [[k * 0.41, 0.47, dz * 0.66, 0.23], [dx * 0.59 + k * 0.11, -0.14, dz * 0.67, 0.196],
+        [dx * 0.54 + k * 0.19, -0.56, knee + dz * 0.47, 0.123], [k * 0.47, -1.12, knee, 0.02]], X, 8, 3, 0.18);
+    }
+    for (let j = 0; j < 4; j++) for (const n of [-1, 0, 1]) {
+      const y = -0.45 - j * 0.383, a = 1.02 * n, dx = Math.sin(a), dz = -Math.cos(a), r = 0.51 - j * 0.044;
+      slab(shin, [k * 0.18 + r * dx, y, knee * (1 - j * 0.38) + r * dz], [dx * 0.135, -0.62, dz * 0.16 - 0.09],
+        [dx, 0, dz], 0.62 - j * 0.053, 0.101, 22 * i + j * 4 + n);
+    }
+    for (const n of [-1, 1]) {
+      const hoof = new THREE.CylinderGeometry(0.52, 1, 0.48, 8);
+      shin.add(hoof.scale(0.271, 1, 0.522).rotateY(-n * 0.08).translate(k * 0.18 + n * 0.241, -2.21, -0.245), 0x423733);
+    }
+    return joint([x, 2.45, z], shin.mesh());
+  });
+  const body = root(shell.mesh(), heat.mesh(ember), ...plates, ...fans, head);
   return { root: root(body, ...legs), body, head, legs, plates, fans, eyes, vents, ember };
 }
 
@@ -201,114 +501,7 @@ export function dragonModel(): DragonModel {
   const ink = 0x111421, basalt = 0x252a39, slate = 0x30374a, edge = 0x545a71;
   const bronze = 0x734124, gold = 0xb27c44, gilt = 0xffca7e, horn = 0xf2d7ab;
   const lava = glow(0xff330b), eyes = glow(0xfff4df);
-  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.32 });
-  metal.name = 'vucda-hac-long';
-  metal.userData.surface = -1;
-  // Ánh lạnh ở mép vảy ướt, ánh hắt ấm từ giếng. Vân bám theo từng khớp khi rồng cử động.
-  metal.customProgramCacheKey = () => 'hac-long';
-  metal.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'varying vec3 vStone;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      vStone = position;
-    `);
-    shader.fragmentShader = `
-      varying vec3 vStone;
-      float grain(vec3 p) {
-        p = fract(p * vec3(0.1031,0.1030,0.0973));
-        p += dot(p, p.yxz + 33.33);
-        return fract((p.x + p.y) * p.z);
-      }
-    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
-      vec3 viewDir = normalize(vViewPosition);
-      float grazing = 1.0 - abs(dot(normal,viewDir));
-      float fleck = grain(floor(vStone * 95.0)) - 0.5;
-      float patina = grain(floor(vStone * 32.0)) - 0.5;
-      float sky = smoothstep(-0.55, 0.86, normal.y);
-      vec3 rim = mix(vec3(0.51,0.17,0.06), vec3(0.56,0.76,1.0), sky);
-      vec3 halfLight = normalize(viewDir + vec3(-0.5,0.8,0.25));
-      float shine = pow(max(dot(halfLight,normal),0.0),32.0);
-      outgoingLight += diffuseColor.rgb * (0.21 + sky * 0.38);
-      outgoingLight += rim * (0.42 * grazing * grazing * grazing + 0.15 * shine);
-      outgoingLight *= 1.0 + fleck * 0.2 + patina * 0.16;
-      #include <opaque_fragment>
-    `);
-  };
-  const tau = 2 * Math.PI, X: XYZ = [1, 0, 0], Y: XYZ = [0, 1, 0];
-  const vec = (p: XYZ) => new THREE.Vector3(...p);
-  type Knot = [number, number, number, number, number?]; // tâm, bán trục ngang và dày
-  // Một lưới có chỉ mục cho mỗi khớp. Tiết diện thay đổi dọc đường cong để gạc, bờm,
-  // nanh, gân giáp có chân rộng và ngọn vuốt nhọn, không ghép các hình nón rời.
-  class Carving {
-    private pos: number[] = [];
-    private rgb: number[] = [];
-    private indices: number[] = [];
-    private color = new THREE.Color();
-    private vertex(p: THREE.Vector3, hex: number, value: number) {
-      this.pos.push(p.x, p.y, p.z);
-      const c = this.color.setHex(hex);
-      this.rgb.push(c.r * value, c.g * value, c.b * value);
-    }
-    sweep(hex: number, knots: Knot[], side = X, n = 8, steps = 3, flute = 0) {
-      const path = new THREE.CatmullRomCurve3(knots.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-      const last = knots.length - 1, width = vec(side), across = new THREE.Vector3();
-      const point = new THREE.Vector3(), tangent = new THREE.Vector3(), p = new THREE.Vector3();
-      for (let i = 0; i <= last * steps; i++) {
-        const t = i / (last * steps), j = Math.min(last - 1, Math.floor(i / steps)), f = i / steps - j;
-        const a = knots[j], b = knots[j + 1], w = a[3] * (1 - f) + b[3] * f;
-        const h = (a[4] ?? a[3]) * (1 - f) + (b[4] ?? b[3]) * f;
-        path.getPoint(t, point);
-        path.getTangent(t, tangent);
-        if (Math.abs(tangent.dot(width)) > 0.995) width.set(...(Math.abs(tangent.y) > 0.9 ? X : Y));
-        across.crossVectors(tangent, width).normalize();
-        width.crossVectors(across, tangent);
-        const start = this.pos.length / 3;
-        for (let k = 0; k < n; k++) {
-          const angle = tau * k / n, groove = k % 2 ? 1 - flute : 1;
-          p.copy(point).addScaledVector(width, Math.cos(angle) * w * groove).addScaledVector(across, Math.sin(angle) * h * groove);
-          this.vertex(p, hex, (0.56 + 0.64 * Math.min(1, t * 3)) * groove ** 3);
-          if (i === 0) continue;
-          const l = start + k, r = start + (k + 1) % n;
-          this.indices.push(l - n, r - n, l, l, r - n, r);
-        }
-      }
-    }
-    // Sống nổi giữa phiến vảy, hai cạnh vát sẫm, mũi hơi vểnh.
-    scale(hex: number, origin: XYZ, axis: XYZ, out: XYZ, w: number, depth: number) {
-      const o = vec(origin), d = vec(axis), normal = vec(out).normalize(), side = d.clone().cross(normal).normalize();
-      const start = this.pos.length / 3, p = new THREE.Vector3();
-      for (const [t, span, lift, shade] of [[0, 0.63, -0.4, 0.28], [0.34, 1, 0.55, 0.72], [0.69, 0.63, 0.94, 1], [1, 0.018, 1.24, 1.5]]) {
-        for (const [x, h, c] of [[-1, -0.7, 0.34], [-0.83, -0.23, 1.08], [0, 0.48, 1.5], [0.83, -0.23, 0.83], [1, -0.7, 0.28]]) {
-          p.copy(o).addScaledVector(d, t).addScaledVector(side, span * w * x).addScaledVector(normal, depth * (lift + span * h));
-          this.vertex(p, hex, shade * c);
-        }
-      }
-      for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
-        const i = start + row * 5 + col;
-        this.indices.push(i, i + 1, i + 5, i + 5, i + 1, i + 6);
-      }
-    }
-    add(g: THREE.BufferGeometry, hex: number) {
-      const start = this.pos.length / 3, p = new THREE.Vector3(), arr = g.attributes.position;
-      for (let i = 0; i < arr.count; i++) this.vertex(p.fromBufferAttribute(arr, i), hex, 1);
-      if (g.index) for (const index of g.index.array) this.indices.push(start + index);
-      else for (let i = 0; i < arr.count; i++) this.indices.push(start + i);
-      g.dispose();
-    }
-    ring(hex: number, r: number, wire: number, at: XYZ, sides = 32) {
-      this.add(new THREE.TorusGeometry(r, wire, 5, sides).translate(...at), hex);
-    }
-    mesh(mat: THREE.Material = metal) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(this.rgb, 3));
-      geo.setIndex(this.indices);
-      geo.computeVertexNormals();
-      const obj = new THREE.Mesh(geo, mat);
-      obj.userData.noBulletHoles = true;
-      obj.castShadow = obj.receiveShadow = mat === metal;
-      return obj;
-    }
-  }
+  const Carving = armorCarving('hac-long');
   // Tâm thân uốn chữ S. Vảy và vết rạn cùng lấy mẫu trên mặt thân để không lơ lửng.
   const hide = new Carving(), cracks = new Carving(), throat = new Carving(), underPlate = new Carving();
   const weakLight = glow(0xffac42, 2.6);

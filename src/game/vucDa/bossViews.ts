@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toWorld } from '../../world/kheVong/layout';
+import { room, toRoom, toWorld } from '../../world/kheVong/layout';
 import { Boar, Dragon, Shrimp, type Boss } from './boss';
 import { BOSSES, DRAGON } from './config';
 import { boarModel, dragonModel, SHOULDER, shrimpModel, type BoarModel, type DragonModel, type ShrimpModel } from './models';
@@ -17,43 +17,161 @@ export class BoarView implements BossView {
   /** Toa quặng bị húc văng trong phim ra mắt. */
   wagon: THREE.Object3D | null = null;
   private m: BoarModel;
-  private p = { crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, lift: 0, vent: 0.4, sink: 0 };
-  private gait = 0; private was = { x: 0, z: 0 };
+  private p = { crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, lift: 0, vent: 0.4, brace: 0 };
+  private gait = 0;
+  private speed = 0;
+  private was: { x: number; z: number; yaw: number } | null = null;
   constructor() { this.m = boarModel(); this.root = this.m.root; }
-  reset() { Object.assign(this.p, { crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, lift: 0, vent: 0.4, sink: 0 }); for (const s of this.m.plates) s.visible = true; }
+  reset() {
+    Object.assign(this.p, { crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, lift: 0, vent: 0.4, brace: 0 });
+    this.gait = this.speed = 0; this.was = null;
+    for (const s of this.m.plates) s.visible = true;
+  }
   update(o: Boss, t: number, dt: number) {
     const b = o as Boar, m = this.m, q = this.p, st = b.state, a = b.action, el = t - b.at, left = b.until - t;
-    let x = b.x, z = b.z, yaw = b.yaw, crouch = 0, pitch = 0, roll = 0, head = 0, turn = 0, lift = 0, vent = 0.45, rate = 7, stomp = 0;
+    let x = b.x, yaw = b.yaw, crouch = 0, pitch = 0, roll = 0, head = 0, turn = 0, lift = 0, vent = 0.3, rate = 8;
+    let paw = 0, brace = 0;
+    const z = b.z, dead = st === 'dead';
     if (this.wagon) this.wagon.visible = false;
     if (st === 'intro') {
-      const i = b.introT, k = span(i, 0, 3.0);
-      x += 17 * (1 - k); yaw = Math.PI / 2 + (Math.PI / 2) * span(i, 2.7, 3.6); head = i < 2 ? 0.35 : i < 4.9 ? 0.18 : -0.42 * span(i, 5.1, 5.6); lift = i > 3.3 ? 0.4 + 0.6 * Math.sin(Math.min(1, (i - 3.3) / 0.8) * 1.57) : 0; vent = i > 3.5 ? 0.6 + 2 * span(i, 3.5, 4.4) : 0.3; pitch = i > 5.1 ? -0.1 : 0;
-      const w = this.wagon;
-      if (w && i < 3.5) { w.visible = true; const f = Math.max(0, i - 1.75); w.position.set(b.x + 17 * (1 - span(Math.min(i, 1.75), 0, 3.0)) - 6.1 - f * 13, Math.max(0, f * 5.2 - f * f * 4.4), b.z - f * 1.5); w.rotation.set(f * 0.8, 0, f * 2.4); }
-    } else if (st === 'track' || st === 'warn') {
-      if (a === 'rush') { crouch = 0.42; head = 0.4; lift = 1; vent = 0.9; pitch = 0.05; stomp = 1; }
-      else if (a === 'tusk') { turn = 0.85; head = 0.25; crouch = 0.2; }
-      else { pitch = -0.2 - 0.12 * Math.min(1, el); crouch = -0.15; head = -0.2; }
-    } else if (st === 'active') {
+      const i = b.introT, scoop = span(i, 1.76, 2.06) - span(i, 2.15, 2.76);
+      const roar = span(i, 5.04, 5.48) - span(i, 5.93, 7.25);
+      const bow = span(i, 4.2, 4.97) - span(i, 5, 5.38);
+      x += 17 * (1 - span(i, 0, 3));
+      yaw = Math.PI / 2 * (1 + span(i, 2.63, 3.53));
+      head = 0.29 * (1 - span(i, 2.3, 3.6)) - 0.63 * scoop + 0.17 * bow - 0.21 * roar;
+      turn = -0.34 * (span(i, 2.4, 2.96) - span(i, 3, 3.59)) + 0.09 * bow;
+      crouch = 0.15 * (1 - span(i, 1.8, 2.1)) + 0.23 * bow - 0.08 * roar;
+      pitch = 0.07 * scoop + 0.045 * roar - 0.03 * bow;
+      lift = span(i, 3.21, 3.84) - span(i, 6.13, 7.37);
+      vent += 1.84 * (span(i, 3.46, 3.79) - span(i, 4.15, 5.55));
       rate = 16;
-      if (a === 'rush') { head = 0.42; lift = 1; vent = 1.2; } else if (a === 'tusk') { turn = -0.95; head = -0.25; } else { pitch = 0.07; crouch = 0.35; }
-    } else if (st === 'exposed') { crouch = left < 0.7 ? 0.3 : 0.95; roll = 0.07; head = 0.3; lift = 0.9; vent = 3 + Math.sin(t * 9) * 0.8; rate = 9; }
-    else if (st === 'shift') { head = -0.45; pitch = -0.1; lift = 1; vent = 1.4; }
-    else if (st === 'dead') { if (el < 0.65) { head = -0.5; pitch = -0.2; lift = 1; vent = 3; rate = 8; } else { roll = 1.4; crouch = 0.25; head = 0.3; vent = Math.max(0, 1.6 - el); rate = 5; } }
-    for (const [k, v] of [['crouch', crouch], ['pitch', pitch], ['roll', roll], ['head', head], ['turn', turn], ['lift', lift], ['vent', vent]] as const) q[k] = damp(q[k], v, k === 'vent' ? 6 : rate, dt);
-    const sp = Math.min(20, Math.hypot(x - this.was.x, z - this.was.z) / Math.max(dt, 1e-3)); this.was = { x, z };
-    this.gait += dt * (2 + sp * 0.62) * (sp > 0.4 ? 1 : 0);
-    const run = Math.min(1, sp / 9), br = Math.sin(t * 1.7) * 0.03;
-    this.root.position.set(x, b.y - (st === 'dead' ? span(el, 5.4, 9) * 5 - Math.sin(q.roll) * 1.9 : 0), z);
-    // Gục: cả con lật nghiêng, chân đổ theo thân (chân không nằm trong khối thân)
-    this.root.rotation.set(0, yaw, st === 'dead' ? q.roll : 0, 'YXZ');
-    m.body.position.y = -q.crouch + br + Math.abs(Math.sin(this.gait)) * 0.16 * run; m.body.rotation.set(q.pitch + Math.sin(this.gait * 2) * 0.05 * run, 0, st === 'dead' ? 0 : q.roll);
-    m.head.rotation.set(-q.head + br, -q.turn, 0);
-    m.legs.forEach((l, i) => { const ph = this.gait + (i === 0 || i === 3 ? 0 : Math.PI) * (1 - run * 0.6), sw = Math.sin(ph) * Math.min(0.75, sp * 0.09); l.rotation.x = sw + (i < 2 ? -q.pitch * 1.4 : 0) + (stomp && i === 0 ? Math.max(0, Math.sin(t * 6)) * 0.5 : 0); l.position.y = 2.45 + Math.max(0, Math.cos(ph)) * Math.min(0.35, sp * 0.05); if (st === 'dead') l.rotation.x += (i < 2 ? -0.55 : 0.5) * (q.roll / 1.4) + Math.sin(t * 17 + i * 2) * 0.12 * Math.max(0, 1.5 - el); l.scale.y = 1 - Math.max(0, q.crouch) * 0.34; if (l.scale.y < 1) l.position.y -= Math.max(0, q.crouch) * 0.84; });
-    // Phiến than trượt lên nhau khi lấy đà; mất một bên ở pha 2
-    m.plates.forEach((p, i) => { p.position.set(i === 1 ? -q.lift * 0.16 : i === 2 ? q.lift * 0.16 : 0, q.lift * 0.2 + Math.sin(t * 23 + i) * 0.012 * q.lift, 0); p.visible = !(i && b.phase > 0 && (i === 1) === (b.bare < 0)); });
-    for (const f of m.fans) (f.userData.fan as THREE.Object3D).rotation.z += dt * (1 + q.vent * 6);
-    setGlow(m.vents, 0.25 + q.vent); setGlow(m.ember, 0.35 + q.lift * 0.9 + q.vent * 0.15); setGlow(m.eyes, st === 'dead' ? 0.05 : st === 'track' || st === 'active' ? 3.2 : 1.8);
+      // Toa đứng yên trên ray cho đến nhịp nanh hất tung lúc 1,9 giây.
+      const w = this.wagon;
+      if (w && i < 3.4) {
+        const f = Math.max(0, i - 1.9);
+        w.visible = true;
+        w.position.set(b.x + 0.36 - f * 12.5, b.y + f * (8.25 - 5.4 * f), z - f * 3);
+        w.rotation.set(f * 0.97, -f * 0.64, f * 3.5);
+      }
+    } else if (st === 'track' || st === 'warn') {
+      if (a === 'rush') {
+        const locked = st === 'warn', wind = locked ? span(el, 0, 1.3) : 0;
+        // Cào đất hai nhịp khi vệt đã khoá. Ghì thấp vai trước khi phóng.
+        const beat = locked ? el % 0.72 : 0;
+        paw = locked && el < 1.44 ? span(beat, 0, 0.26) - span(beat, 0.31, 0.61) : 0;
+        crouch = 0.16 + 0.21 * wind; head = 0.18 + 0.17 * wind;
+        pitch = -0.04; roll = -0.036 * paw; lift = 0.48 + 0.52 * wind; vent = 0.44 + 0.26 * wind;
+        brace = wind;
+      } else if (a === 'tusk') {
+        turn = 0.76; head = 0.22; crouch = 0.19; roll = 0.05;
+      } else {
+        pitch = 0.16 * span(el, 0, 1.1); crouch = -0.13; head = -0.13;
+      }
+    } else if (st === 'active') {
+      rate = 18;
+      if (a === 'rush') {
+        head = 0.3; lift = 1; vent = 0.82; pitch = -0.04;
+        crouch = 0.06 + 0.26 * (1 - span(el, 0, 0.15));
+      } else if (a === 'tusk') {
+        turn = 0.76 - 1.6 * span(el, 0, 0.22); head = -0.13; roll = -0.06;
+      } else { pitch = -0.07; crouch = 0.31; }
+    } else if (st === 'exposed') {
+      const recoil = 1 - span(el, 0, 0.41), down = span(left, 0, 0.72);
+      crouch = 0.37 * down; roll = 0.024 * down; head = 0.39 * down - 0.61 * recoil;
+      lift = 0.94; vent = 2.75 + Math.sin(t * 8) * 0.55; rate = 15;
+      brace = 0.8 * down;
+    } else if (st === 'recover' && a === 'rush') {
+      head = -0.23 * (1 - span(el, 0, 0.38)); crouch = 0.2 * (1 - span(el, 0.09, 0.53));
+    } else if (st === 'shift') { head = -0.31; pitch = 0.07; lift = 1; vent = 0.94; }
+    else if (dead) {
+      if (el < 0.65) { head = -0.4; pitch = 0.1; lift = 1; vent = 3; }
+      else { roll = 1.4; crouch = 0.25; head = 0.3; vent = Math.max(0, 1.6 - el); rate = 5; }
+    }
+    // Chân bước theo quãng đường, có cả bước xoay tại chỗ. Lọc tốc độ để không bật tư thế khi dừng.
+    const prev = this.was, step = Math.max(dt, 0.001);
+    const spin = prev ? wrap(yaw - prev.yaw) / step : 0;
+    const speed = prev ? Math.hypot(x - prev.x, z - prev.z) / step : 0;
+    this.was = { x, z, yaw };
+    this.speed = damp(this.speed, Math.min(16, Math.max(speed, Math.abs(spin) * 1.65)), 15, dt);
+    const move = span(this.speed, 0, 1.9), run = span(this.speed, 3, 9);
+    this.gait = (this.gait + dt * (0.53 * move + 0.116 * this.speed)) % 1;
+    const phase = 2 * Math.PI * this.gait;
+    if (!dead) roll += Math.max(-0.07, Math.min(0.07, -spin * 0.038));
+    for (const [k, v] of [['crouch', crouch], ['pitch', pitch], ['roll', roll], ['head', head], ['turn', turn], ['lift', lift], ['vent', vent], ['brace', brace]] as const) {
+      q[k] = damp(q[k], v, k === 'vent' ? 9 : rate, dt);
+    }
+    this.root.position.set(x, b.y - (dead ? span(el, 5.4, 9) * 5 - Math.sin(q.roll) * 1.9 : 0), z);
+    this.root.rotation.set(0, yaw, dead ? q.roll : 0, 'YXZ');
+    const breath = Math.sin(t * 1.94) * 0.026;
+    const bob = -Math.sin(phase * 2) * (0.055 + 0.06 * run) * move;
+    const tilt = q.pitch - Math.sin(phase) * 0.055 * run;
+    const sway = dead ? 0 : q.roll + 0.032 * (move - run) * Math.cos(phase);
+    // Nghiêng quanh ngực để vai không văng khỏi tâm khi dậm ray.
+    m.body.position.set(2.75 * Math.sin(sway), -q.crouch + breath + bob, -2.75 * Math.sin(tilt));
+    m.body.rotation.set(tilt, 0, sway);
+    m.head.rotation.set(-q.head + breath * 0.66 + run * Math.sin(phase - 0.68) * 0.042, -q.turn, -sway * 0.55);
+    // Thu cổ khi chạm trụ hoặc tường. Mũi húc dừng cách tâm 3 m.
+    let stop = 0, setback = 0;
+    if (st !== 'intro' && !dead) {
+      const sin = Math.sin(yaw), cos = Math.cos(yaw);
+      for (const p of b.pillars) {
+        const dx = x - p.x, dz = z - p.z;
+        const along = dx * sin + dz * cos, across = Math.abs(dx * cos - dz * sin);
+        if (along <= 0 || across >= 3.24) continue;
+        const press = span(along, 6.35, 4.25) * span(across, 3.24, 2.6);
+        stop = Math.max(stop, press);
+        // Trụ vuông: khi húc chéo, góc trụ gần mõm hơn mặt trụ tới √2 − 1 m.
+        setback = Math.max(setback, press * (Math.abs(sin) + Math.abs(cos) - 1));
+      }
+      const nose = toRoom(2, x - sin * 4.4, z - cos * 4.4);
+      const arena = room(2);
+      stop = Math.max(stop, span(Math.min(nose.x, nose.y, arena.width - nose.x, arena.depth - nose.y), 1.25, -0.56));
+    }
+    m.body.position.z += setback;
+    m.head.position.z = -2.1 + stop * 0.88;
+    m.head.scale.z = 1 - stop * 0.24;
+
+    m.legs.forEach((leg, i) => {
+      const front = i < 2;
+      // Bước chéo chuyển thành phi nước đại, hai chân trước tiếp đất lệch nhịp.
+      const walkPhase = i === 0 || i === 3 ? 0 : 0.5;
+      const gallop = (front ? 0 : 0.51) + 0.136 * (i % 2) - (i === 3 ? 1 : 0);
+      const stride = (1 + this.gait + walkPhase * (1 - run) + gallop * run) % 1;
+      const stance = 0.58 - 0.27 * run;
+      const swing = Math.max(0, (stride - stance) / (1 - stance));
+      const reach = stride < stance ? Math.cos(Math.PI * stride / stance) : -Math.cos(Math.PI * swing);
+      const rake = i === 0 ? paw : 0;
+      const strideAngle = reach * (0.34 + run * 0.29) * move;
+      const angle = strideAngle + rake * 0.42 + (front ? 0.14 : -0.16) * q.brace;
+      const liftHoof = Math.sin(swing * Math.PI) ** 2 * (0.22 + 0.32 * run) * move + 0.29 * rake;
+      // Bù độ dài từ khớp xuống cạnh móng chạm đất khi chân nghiêng.
+      const edge = Math.sin(angle) * (angle < 0 ? -0.77 : 0.28);
+      leg.position.y = 2.45 - q.crouch * 0.8 + bob * 0.43 + (front ? 1.36 : -2.28) * tilt;
+      leg.scale.y = (leg.position.y - edge - liftHoof) / (2.45 * Math.cos(angle));
+      leg.rotation.x = angle;
+      if (dead) leg.rotation.x += (front ? -0.55 : 0.5) * (q.roll / 1.4) + Math.sin(t * 17 + i * 2) * 0.12 * Math.max(0, 1.5 - el);
+    });
+    m.plates.forEach((p, i) => {
+      p.position.set(i === 1 ? -q.lift * 0.1 : i === 2 ? q.lift * 0.1 : 0, q.lift * 0.14 + run * Math.sin(phase * 2 - i) * 0.037, 0);
+      p.visible = !(i && b.phase > 0 && (i === 1) === (b.bare < 0));
+    });
+    for (const f of m.fans) {
+      // Thân khuỵu xuống nhưng van trượt lên đúng vùng trúng đạn.
+      f.position.y = 3.81 + Math.max(0, q.crouch) * 0.89;
+      f.position.z = -1.24 - setback;
+      const fan = f.userData.fan as THREE.Object3D;
+      fan.rotation.z += dt * (1 + q.vent * 3.2 + run * 2.5);
+      const cap = fan.userData.cap as THREE.Mesh;
+      const open = st === 'intro' ? span(b.introT, 3.46, 3.82) - span(b.introT, 4.34, 4.69)
+        : b.weak?.id === 'vent' ? span(el, 0, 0.12) * span(left, 0, 0.12) : 0;
+      cap.position.z = 0.259 - 0.14 * open;
+      cap.scale.setScalar(1 - 0.94 * open);
+    }
+    const hot = st === 'intro' || b.weak?.id === 'vent' || dead;
+    setGlow(m.vents, hot ? 0.17 + q.vent : 0.16 + Math.min(q.vent, 0.8) * 0.43);
+    setGlow(m.ember, 0.33 + q.lift * 0.84 + q.vent * 0.14);
+    setGlow(m.eyes, dead ? 0.05 : st === 'track' || st === 'active' ? 3.2 : 1.8);
   }
 }
 

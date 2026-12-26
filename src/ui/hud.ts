@@ -11,6 +11,7 @@ import { GRENADES, WEAPONS, type Slot, type WeaponId } from '../game/weapons';
 import { MAP_SIZE, ORIGIN, type MapData, type SiteId } from '../world/mapData';
 import { avatarSvg } from '../game/appearance';
 import { drawPingIcon, drawWheel } from './pingWheel';
+import { radarFrame, type StageMap } from './stageMap';
 import { bigMapView, drawBombIcon, drawCrateIcon, forwardXZ, placeLabels, rotXZ, showBombCarrier, siteLetterSpot } from './mapView';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -57,6 +58,21 @@ const infTeam = () => document.body.classList.contains('inf');
 const sideDot = (c: Character) => ((infTeam() ? c.team === 'orange' : c.side === 'attack') ? '#ff7a1f' : '#3f7dff');
 const sideDead = (c: Character) => ((infTeam() ? c.team === 'orange' : c.side === 'attack') ? '#ff9a4d' : '#6c9dff');
 
+/** Quái của Vực Đá trên radar: quái thường, tinh anh, boss, cửa vừa thả quái. */
+export interface RadarFoe { x: number; z: number; kind: 'mob' | 'elite' | 'boss' | 'door' }
+/** Vẽ một dấu quái; `far`: đang bị ghim ở mép radar, chỉ hướng. */
+function drawFoe(g: CanvasRenderingContext2D, x: number, y: number, k: number, kind: RadarFoe['kind'], far: boolean) {
+  g.save(); g.translate(x, y); g.globalAlpha = far ? 0.8 : 1;
+  if (kind === 'door') {   // vòng lan ra ở cửa thả quái
+    const v = (performance.now() / 700) % 1;
+    g.strokeStyle = `rgba(255,170,40,${(1 - v * 0.8).toFixed(2)})`; g.lineWidth = 2 * k; g.beginPath(); g.arc(0, 0, (3 + v * 8) * k, 0, Math.PI * 2); g.stroke();
+  } else {
+    const r = (kind === 'boss' ? 8 : kind === 'elite' ? 5.6 : 4.4) * k * (far ? 0.9 : 1);
+    g.fillStyle = kind === 'boss' ? '#ff2b2b' : kind === 'elite' ? '#ff7a1e' : '#ff4a3a'; g.strokeStyle = kind === 'mob' ? '#3a0806' : '#fff'; g.lineWidth = (kind === 'mob' ? 1 : 1.6) * k;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+  g.restore();
+}
 /** Chấm giả trên radar (lựu mồi của địch đang bắn): vẽ theo phe của người ném, đặt ở chỗ quả lựu. */
 export interface RadarFake { c: Character; x: number; z: number }
 
@@ -118,8 +134,12 @@ export class Hud {
     if (this.bigMapHint.innerHTML !== hint) this.bigMapHint.innerHTML = hint;
   }
 
+  /** Vực Đá: bản đồ nhỏ và lớn chỉ hiện ải này, vẽ nét từ số liệu sân; null: bản đồ thường. */
+  stage: StageMap | null = null;
+
   /** Khung nhìn bản đồ lớn xoay theo `yaw` (cũng dùng để đổi độ dời chuột thành độ dời con trỏ trong thế giới). */
   bigMapView(yaw: number) {
+    if (this.stage) { const a = this.stage.full; return bigMapView([{ x: a.minX, z: a.minZ }, { x: a.maxX, z: a.maxZ }], yaw, this.bigMap.width, 2); }
     const m = this.map, pts: { x: number; z: number }[] = [...m.spawns.attack, ...m.spawns.defend, ...m.callouts];
     if (!m.bombless) for (const k of m.sites) { const r = m.bombsites[k]; pts.push({ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.maxZ }); }
     return bigMapView(pts, yaw, this.bigMap.width);
@@ -130,7 +150,7 @@ export class Hud {
    * người cầm bom, bom, ping, tên khu vực, con trỏ ảo (toạ độ thế giới `cursor`).
    */
   drawBigMap(me: Character, yaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null, pings: { pos: { x: number; z: number }; kind: string }[], cursor: { x: number; z: number },
-    wheel: { dx: number; dy: number; side: 'attack' | 'defend' } | null = null, fakes: RadarFake[] = [], crates: readonly { x: number; z: number }[] = []) {
+    wheel: { dx: number; dy: number; side: 'attack' | 'defend' } | null = null, fakes: RadarFake[] = [], crates: readonly { x: number; z: number }[] = [], foes: readonly RadarFoe[] = []) {
     const g = this.bctx, W = this.bigMap.width, v = this.bigMapView(yaw), s = v.scale;
     g.clearRect(0, 0, W, W);
     // Phủ màu nền radar cả khung: nền xoay đi không để lộ góc vuông lệch
@@ -138,7 +158,7 @@ export class Hud {
     // Nền + khung khu bom: vẽ trong hệ toạ độ đã xoay
     g.save();
     g.translate(W / 2, W / 2); g.rotate(yaw); g.scale(s, s); g.translate(-v.cx, -v.cz);
-    g.drawImage(this.bigBg, ORIGIN, ORIGIN, MAP_SIZE, MAP_SIZE);
+    if (this.stage) this.stage.draw(g); else g.drawImage(this.bigBg, ORIGIN, ORIGIN, MAP_SIZE, MAP_SIZE);
     g.strokeStyle = 'rgba(255,80,60,0.8)'; g.lineWidth = 2 / s;
     if (!this.map.bombless) for (const k of this.map.sites) { const r = this.map.bombsites[k]; g.strokeRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ); }
     g.restore();
@@ -154,9 +174,10 @@ export class Hud {
       g.fillStyle = B.site; g.fillText(a.k, a.x, a.y);
     }
     g.font = B.font;
-    const items = this.map.callouts.map((c) => { const p = c.label ?? c, at = v.P(p.x, p.z); return { x: at.x, y: at.y, w: g.measureText(c.name).width, h: B.h }; });
+    const names = this.stage ? [] : this.map.callouts;   // một ải: tên đã có ở đầu màn hình
+    const items = names.map((c) => { const p = c.label ?? c, at = v.P(p.x, p.z); return { x: at.x, y: at.y, w: g.measureText(c.name).width, h: B.h }; });
     placeLabels(items, reserved).forEach((at, i) => {
-      const name = this.map.callouts[i].name;
+      const name = names[i].name;
       g.strokeStyle = B.outline; g.lineWidth = B.outlineW; g.strokeText(name, at.x, at.y);
       g.fillStyle = B.color; g.fillText(name, at.x, at.y);
     });
@@ -193,6 +214,7 @@ export class Hud {
       g.strokeStyle = '#ff3030'; g.lineWidth = 2; g.stroke();
     }
     for (const q of crates) { const at = v.P(q.x, q.z); drawCrateIcon(g, at.x, at.y, 8.5); }
+    for (const o of foes) { const at = v.P(o.x, o.z); drawFoe(g, at.x, at.y, 1.4, o.kind, false); }
     if (bomb) {
       const at = v.P(bomb.x, bomb.z);
       const on = !bomb.planted || Math.floor(performance.now() / 300) % 2 === 0;
@@ -826,19 +848,24 @@ export class Hud {
   }
 
   /** Radar xoay theo hướng nhìn: hiện đồng đội và địch vừa bị phát hiện. */
-  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null, pings: { pos: { x: number; z: number }; kind: string }[] = [], fakes: RadarFake[] = [], crates: readonly { x: number; z: number }[] = []) {
+  drawRadar(me: Character, viewYaw: number, chars: Character[], spotted: (c: Character) => boolean, bomb: { x: number; z: number; planted: boolean } | null = null, pings: { pos: { x: number; z: number }; kind: string }[] = [], fakes: RadarFake[] = [], crates: readonly { x: number; z: number }[] = [], foes: readonly RadarFoe[] = []) {
     const g = this.rctx;
     const W = this.radar.width, R = W / 2;
-    const scale = this.map.radarZoom ?? 1.5; // px radar / m
+    // Vực Đá: khung hiện trọn ải; chế độ khác: người chơi ở tâm
+    const frame = this.stage ? radarFrame(this.stage.area, me.pos, R - 4) : null, ox = frame?.x ?? me.pos.x, oz = frame?.z ?? me.pos.z;
+    const scale = frame?.scale ?? this.map.radarZoom ?? 1.5; // px radar / m
     g.clearRect(0, 0, W, W);
     g.save();
     g.beginPath(); g.arc(R, R, R - 2, 0, Math.PI * 2); g.clip();
     g.fillStyle = 'rgba(70,70,70,0.9)'; g.fillRect(0, 0, W, W);
     g.translate(R, R);
     g.rotate(viewYaw);
-    const mx = (me.pos.x - ORIGIN) * (400 / MAP_SIZE), mz = (me.pos.z - ORIGIN) * (400 / MAP_SIZE);
+    if (this.stage) { g.scale(scale, scale); g.translate(-ox, -oz); this.stage.draw(g); }
+    else {
+    const mx = (ox - ORIGIN) * (400 / MAP_SIZE), mz = (oz - ORIGIN) * (400 / MAP_SIZE);
     g.scale(scale / (400 / MAP_SIZE), scale / (400 / MAP_SIZE));
     g.drawImage(this.radarBg, -mx, -mz);
+    }
     g.restore();
     g.save();
     g.translate(R, R);
@@ -846,7 +873,7 @@ export class Hud {
       if (c === me) continue;
       const isAlly = c.team === me.team;
       if (!isAlly && (!c.alive || !spotted(c))) continue;
-      const dx = (c.pos.x - me.pos.x) * scale, dz = (c.pos.z - me.pos.z) * scale;
+      const dx = (c.pos.x - ox) * scale, dz = (c.pos.z - oz) * scale;
       const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
       const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
       const d = Math.hypot(rx, rz);
@@ -864,7 +891,7 @@ export class Hud {
     }
     // Chấm giả của lựu mồi địch: y như chấm địch thật
     for (const f of fakes) {
-      const dx = (f.x - me.pos.x) * scale, dz = (f.z - me.pos.z) * scale;
+      const dx = (f.x - ox) * scale, dz = (f.z - oz) * scale;
       const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
       const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
       const d = Math.hypot(rx, rz), k = d > R - 8 ? (R - 8) / d : 1;
@@ -874,12 +901,17 @@ export class Hud {
     }
     // Hòm đạn còn nhặt được; ngoài tầm radar thì mờ ở mép, chỉ hướng
     for (const q of crates) {
-      const at = rotXZ((q.x - me.pos.x) * scale, (q.z - me.pos.z) * scale, viewYaw), d = Math.hypot(at.x, at.y), k = d > R - 8 ? (R - 8) / d : 1;
+      const at = rotXZ((q.x - ox) * scale, (q.z - oz) * scale, viewYaw), d = Math.hypot(at.x, at.y), k = d > R - 8 ? (R - 8) / d : 1;
       drawCrateIcon(g, at.x * k, at.y * k, k < 1 ? 3.6 : 5.2, k < 1);
+    }
+    // Quái: ngoài tầm thì ghim ở mép để biết hướng
+    for (const o of foes) {
+      const at = rotXZ((o.x - ox) * scale, (o.z - oz) * scale, viewYaw), d = Math.hypot(at.x, at.y), k = d > R - 8 ? (R - 8) / d : 1;
+      drawFoe(g, at.x * k, at.y * k, 1, o.kind, k < 1);
     }
     // Bom (rơi hoặc đã đặt)
     if (bomb) {
-      const dx = (bomb.x - me.pos.x) * scale, dz = (bomb.z - me.pos.z) * scale;
+      const dx = (bomb.x - ox) * scale, dz = (bomb.z - oz) * scale;
       const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
       let rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
       const d = Math.hypot(rx, rz);
@@ -890,7 +922,7 @@ export class Hud {
     }
     // Dấu ping của đội: hình thoi nhấp nháy
     for (const pg of pings) {
-      const dx = (pg.pos.x - me.pos.x) * scale, dz = (pg.pos.z - me.pos.z) * scale;
+      const dx = (pg.pos.x - ox) * scale, dz = (pg.pos.z - oz) * scale;
       const cs = Math.cos(viewYaw), sn = Math.sin(viewYaw);
       let rx = dx * cs - dz * sn, rz = dx * sn + dz * cs;
       const d = Math.hypot(rx, rz);
@@ -900,6 +932,7 @@ export class Hud {
       drawPingIcon(g, 0, 0, s, pg.kind);
       g.restore();
     }
+    if (frame) { const at = rotXZ((me.pos.x - ox) * scale, (me.pos.z - oz) * scale, viewYaw); g.translate(at.x, at.y); }
     // Bản thân: mũi tên; đang cầm bom thì thành khối bom C4 (xoay cùng radar)
     if (showBombCarrier(me, me)) drawBombIcon(g, 0, 0, 5, '#ff3b1f', viewYaw);
     else {

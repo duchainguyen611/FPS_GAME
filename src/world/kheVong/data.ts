@@ -1,10 +1,16 @@
 import type { AABB } from '../collision';
 import { setPits } from '../collision';
 import { setMapBounds, type MapData, type P, type Rect, type SiteRec } from '../mapData';
-import { holes, KV, makeDoors, marks, pits, rimBoxes, room, ROOMS, solidBoxes, toWorld, type Door } from './layout';
+import { holes, KV, makeCaveGates, makeDoors, makePropBoxes, marks, pits, rimBoxes, room, ROOMS, solidBoxes, toWorld, type Door, type PropBox } from './layout';
 
 const rec = <T>(f: () => T): SiteRec<T> => ({ A: f(), B: f() } as SiteRec<T>);
 const doorsOf = new WeakMap<AABB[], Door[]>();
+const gatesOf = new WeakMap<AABB[], AABB[]>();
+const propsOf = new WeakMap<AABB[], PropBox[]>();
+/** Hộp chặn của thùng đạn và máy móc; dựng sẵn khi lập lưới đi lại nên đường đi luôn vòng qua máy. */
+export const mapPropBoxes = (boxes: AABB[]): PropBox[] => propsOf.get(boxes) ?? [];
+/** Lưới chắn người ở các miệng hang quái của bản đồ này. */
+export const mapCaveGates = (boxes: AABB[]): AABB[] => gatesOf.get(boxes) ?? [];
 /** Các cửa hang nằm trong danh sách hộp của bản đồ này (chế độ Vực Đá đóng / mở). */
 export const mapDoors = (boxes: AABB[]): Door[] => doorsOf.get(boxes) ?? [];
 
@@ -12,8 +18,8 @@ export const mapDoors = (boxes: AABB[]): Door[] => doorsOf.get(boxes) ?? [];
 export function buildKheVongMapData(): MapData {
   setMapBounds(KV.cell, KV.grid, KV.origin);
   setPits(pits());
-  const shapes = solidBoxes(), doors = makeDoors(), boxes = [...shapes.map((b) => ({ ...b })), ...rimBoxes(), ...doors.map((d) => d.box)];
-  doorsOf.set(boxes, doors);
+  const shapes = solidBoxes(), doors = makeDoors(), gates = makeCaveGates(), props = makePropBoxes(), boxes = [...shapes.map((b) => ({ ...b })), ...rimBoxes(), ...doors.map((d) => d.box), ...gates, ...props.map((p) => p.box)];
+  doorsOf.set(boxes, doors); gatesOf.set(boxes, gates); propsOf.set(boxes, props);
   const area = (id: number): Rect => { const r = room(id), a = toWorld(id, 0, 0), b = toWorld(id, r.width, r.depth); return { minX: a.x, maxX: b.x, minZ: b.z, maxZ: a.z }; };
   const grid = Array.from({ length: KV.grid }, (_, j) => Array.from({ length: KV.grid }, (_, i) => {
     const x = KV.origin + (i + 0.5) * KV.cell, z = KV.origin + (j + 0.5) * KV.cell;

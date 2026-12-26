@@ -16,6 +16,7 @@ export const TIERS: Record<Tier, { name: string; hp: number; dmg: number; ticket
 /**
  * Nhịp ép của từng mức: khoảng cách giữa hai nhóm quái, số quái cùng sống cộng thêm (ải 1..5),
  * hệ số thời gian giữa hai đòn của quái thường, hệ số hồi chiêu của boss (vẫn nghỉ ít nhất 2 giây giữa hai đòn).
+ * Dễ bù máu và sát thương thấp, ba vé bằng nhịp dồn hơn Thường: để cùng nhịp với Thường thì đội bot thắng 100 %.
  * Chỉnh bằng vuc-da-sim.mjs cho tỷ lệ thắng vào khoảng mục 11; không đổi máu, sát thương, vé, tổng số quái hay thời gian báo đòn.
  */
 export interface Pace { intervalS: number; capAdd: number[]; cycleMul: number; bossCoolMul: number }
@@ -38,13 +39,20 @@ export const RULES = {
   fallDamage: 30, fallY: -1.5, bigHit: 40, bigGuard: 0.75, emptySession: 90, useRange: 2.2,
   medkit: { time: 1.5, heal: 55, range: 2 }, grenades: 2,
   nade: { damage: 360, radius: 4 },
-  ammo: { primary: 6, secondary: 4, hold: 1, share: 0.5, cooldown: 35, dryWait: 5, dryEvery: 20 },
+  /** share 1: mỗi lần lấy đầy kho. Đặc tả để 0,5 với hai thùng một ải; người dùng 2026-12-26 chốt một thùng một ải nên một lượt bằng hai lượt cũ. */
+  ammo: { primary: 6, secondary: 4, hold: 1, share: 1, cooldown: 35, dryWait: 5, dryEvery: 20 },
   score: { perDamage: 100, rescue: 30, objective: 20, stage: 100 },
   hold: { breaker: 2, power: 2, valve: 3, cabinet: 1.5, latch: 2, winch: BAL.winch.holdSeconds } as Record<Machine, number>,
   circle: { radius: 5, seconds: 20 }, cart: { speed: 2, escort: 5, block: 4, steps: [30, 60, 90] },
   slow: { mul: 0.8, seconds: 3 }, pullImmune: 4, idleMob: 25,
   /** Quái nhỏ cùng ra đòn vào một người: tối đa `max` con trong `window` giây. */
   commit: { max: 2, window: 0.6 },
+  /**
+   * Quái ra đời trong hang rồi lao ra (người dùng 2026-12-26). rush: tốc độ chạy trong hang ít nhất (m/s); gap: khe giữa hai con lúc xếp hàng (m);
+   * exit: vào sân bao xa thì mới săn người và ra đòn (m); grace: giây nghỉ trước đòn đầu; giveUp: ở trong hang quá chừng này giây thì đổi hang;
+   * near: người cách miệng hang bao xa thì điểm đứng coi như lọt vào hang (m); stoop: con cao hơn trần chừa lại chừng này (m) khi khom.
+   */
+  lair: { rush: 4, gap: 0.3, exit: 1, grace: 0.8, giveUp: 6, near: 0.6, stoop: 0.25 },
   ping: 8, reaction: 0.55, margin: 0.2, walk: 3.6,
 } as const;
 

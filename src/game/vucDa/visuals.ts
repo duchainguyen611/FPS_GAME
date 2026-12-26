@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { mapDoors } from '../../world/kheVong/data';
-import { LINK, marks, room, toWorld, type Door } from '../../world/kheVong/layout';
-import { LAKE, lakeWaterMaterial } from '../../world/lakeWater';
+import { marks, room, ROOMS, toWorld, type Door } from '../../world/kheVong/layout';
 import type { AABB } from '../../world/collision';
 import type { Character } from '../character';
 import { Boar, Dragon } from './boss';
 import { BoarView, DragonView, ShrimpView, type BossView } from './bossViews';
-import { MOB_FX, MOB_KINDS, MOBS, RULES, type BossKind, type Machine } from './config';
-import type { Mob } from './mobs';
-import type { MachineObj, VucDaMode, VucFx } from './mode';
+import { CaveFx } from './caveFx';
+import { MOB_FX, MOB_KINDS, MOBS, RULES, type BossKind, type Machine, type MobKind } from './config';
+import { stoop, type Mob } from './mobs';
+import { MineAir } from './mineAir';
+import { ammoCrates, gateTowers, gateView, machineView, poseGate, poseMachine, towLine, wagon, type GateView, type MachineView } from './mineProps';
+import { mineWater, setWater } from './mineWater';
+import type { VucDaMode, VucFx } from './mode';
 import { mobModel, type MobModel } from './models';
-import { glow, joint, matte, Sculpt, setGlow } from './sculpt';
+import { rimMob } from './mobRim';
+import { glow, matte, Sculpt, setGlow } from './sculpt';
 import type { Shape, Strike } from './strikes';
 
 /** Hiệu ứng nền của game mà phần hình mượn dùng. */
@@ -56,31 +60,6 @@ class Tele {
   }
 }
 
-function crate(): THREE.Group {
-  const s = new Sculpt().box(0x3f5a48, 1.1, 0.6, 0.7, [0, 0.3, 0]).box(0x2e4436, 1.14, 0.1, 0.74, [0, 0.62, 0]).box(0xe8b23a, 0.5, 0.2, 0.02, [0, 0.32, 0.36]);
-  for (let i = 0; i < 6; i++) s.cyl(0xc99a3a, 0.035, 0.035, 0.22, [-0.36 + i * 0.14, 0.72, 0.05], undefined, 6);
-  return new THREE.Group().add(s.mesh(matte('metal')));
-}
-interface MachineView { root: THREE.Group; part: THREE.Object3D; lamp: THREE.MeshBasicMaterial; kind: Machine }
-function machine(kind: Machine): MachineView {
-  const lamp = glow(0xffb224), s = new Sculpt(), IR = 0x5d666e, RU = 0x8f5a3c, p = new Sculpt();
-  let part: THREE.Object3D, bulb: [number, number, number] = [0, 1.75, 0];
-  if (kind === 'valve') { s.cyl(RU, 0.24, 0.2, 1.0, [0, 0.5, 0]).cyl(IR, 0.34, 0.34, 0.1, [0, 0.05, 0]); p.ring(0xc23a2a, 0.42, 0.055, [0, 0, 0], [Math.PI / 2, 0, 0]).box(0xc23a2a, 0.8, 0.05, 0.07, [0, 0, 0]).box(0xc23a2a, 0.07, 0.05, 0.8, [0, 0, 0]); part = joint([0, 1.08, 0], p.mesh(matte('metal'))); bulb = [0, 1.35, 0]; }
-  else if (kind === 'winch' || kind === 'power') { s.box(IR, 1.7, 0.16, 1.2, [0, 0.08, 0]).box(IR, 0.14, 1.2, 0.8, [-0.75, 0.7, 0]).box(IR, 0.14, 1.2, 0.8, [0.75, 0.7, 0]).box(0xe8b23a, 1.7, 0.08, 0.08, [0, 1.32, 0.4]); p.cyl(RU, 0.46, 0.46, 1.3, [0, 0, 0], [0, 0, Math.PI / 2], 14).ring(0x3a3f45, 0.52, 0.06, [-0.6, 0, 0], [0, Math.PI / 2, 0]).ring(0x3a3f45, 0.52, 0.06, [0.6, 0, 0], [0, Math.PI / 2, 0]).box(0xe8b23a, 0.07, 0.6, 0.07, [0.95, 0.25, 0]); for (let i = 0; i < 7; i++) p.ring(0x9a8a70, 0.48, 0.045, [-0.42 + i * 0.14, 0, 0], [0, Math.PI / 2, 0], 14); part = joint([0, 0.75, 0], p.mesh(matte('metal'))); bulb = [0, 1.5, 0]; }
-  else if (kind === 'latch') { s.box(IR, 0.7, 0.9, 0.6, [0, 0.45, 0]).box(0xe8b23a, 0.74, 0.12, 0.64, [0, 0.82, 0]); p.box(0xc23a2a, 0.08, 1.0, 0.08, [0, 0.5, 0]).lump(0x23262a, [0, 1.02, 0], [0.1, 0.1, 0.1]); part = joint([0, 0.8, 0], p.mesh(matte('metal'))); bulb = [0.24, 1.0, 0.2]; }
-  else { s.box(kind === 'cabinet' ? 0x4d7a82 : IR, 1.0, 1.6, 0.5, [0, 0.8, 0]).box(0x2a3036, 0.8, 1.2, 0.03, [0, 0.86, 0.26]).box(0xe8b23a, 1.04, 0.1, 0.54, [0, 0.12, 0]); for (let i = 0; i < 3; i++) s.box(0x7a8288, 0.18, 0.28, 0.05, [-0.24 + i * 0.24, 1.1, 0.29]); p.box(0xc23a2a, 0.36, 0.07, 0.07, [0, 0, 0.08]); part = joint([0, 0.72, 0.28], p.mesh(matte('metal'))); }
-  const root = new THREE.Group().add(s.mesh(matte('metal')), part, new Sculpt().lump(0xffffff, bulb, [0.13, 0.15, 0.13], undefined, 0).mesh(lamp));
-  return { root, part, lamp, kind };
-}
-function wagon(): THREE.Group {
-  const s = new Sculpt(), RU = 0x8f5a3c;
-  s.box(RU, 2.1, 1.1, 3.0, [0, 1.15, 0]).box(0x5a4034, 2.3, 0.14, 3.2, [0, 1.72, 0]).box(0x3a3f45, 1.7, 0.2, 3.2, [0, 0.52, 0]);
-  for (const x of [-0.85, 0.85]) for (const z of [-1.05, 1.05]) s.cyl(0x33383c, 0.42, 0.42, 0.16, [x, 0.42, z], [0, 0, Math.PI / 2], 14);
-  for (let i = 0; i < 16; i++) s.lump(0x1c1f23, [((i * 37) % 17) / 10 - 0.8, 1.82, ((i * 53) % 26) / 10 - 1.25], [0.28, 0.22, 0.28]);
-  for (const x of [-1.06, 1.06]) for (let i = 0; i < 5; i++) s.box(i % 2 ? 0x23262a : 0xe8b23a, 0.03, 0.22, 0.6, [x, 0.8, -1.2 + i * 0.6]);
-  return new THREE.Group().add(s.mesh(matte('metal')));
-}
-
 interface MobView { m: MobModel; kind: Mob['kind']; x: number; y: number; z: number; yaw: number; gait: number; act: number; fall: number; tall: number; spin: number; rope: THREE.Mesh | null }
 /** Bảy luồng nắng xiên từ miệng giếng xuống, sáng ở trên và tan dần khi gần đất. */
 function rayGeometry() {
@@ -96,6 +75,9 @@ function rayGeometry() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
 }
 
+/** Một con quái mới, đã gắn viền sáng cho dễ thấy trong bóng vách. */
+function newMob(k: MobKind): MobModel { const m = mobModel(k); rimMob(m.root); return m; }
+
 /** Mọi hình động của chế độ. Chỉ đọc VucDaMode nên máy chủ và máy khách vẽ như nhau. */
 export class VucDaVisuals {
   private group = new THREE.Group();
@@ -103,50 +85,56 @@ export class VucDaVisuals {
   private mobs = new Map<number, MobView>();
   private dying: MobView[] = [];
   private pool = new Map<string, MobModel[]>();
-  private machines = new Map<string, MachineView>();
+  /** Máy của cả năm ải dựng sẵn từ đầu trận, xếp theo loại rồi theo thứ tự trong ải. */
+  private machines: Record<Machine, MachineView[]> = { breaker: [], valve: [], cabinet: [], latch: [], winch: [], power: [] };
   private bosses: Partial<Record<BossKind, BossView>> = {};
   private boss: BossView | null = null;
   private bossKey = '';
   private cart = wagon();
   private prop = wagon();
-  private crates = [crate(), crate()];
-  private gates: { d: Door; mesh: THREE.Mesh; y: number }[];
+  private tow = towLine();
+  private stick = glow(0x7dff9a, 1.5);
+  /** Hòm đạn gộp theo ải. */
+  private crates = ROOMS.map((r) => ammoCrates(r.id, this.stick));
+  private gates: { d: Door; v: GateView }[];
+  private caves = new CaveFx();
+  private air = new MineAir();
   private lamps: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[];
-  private water: THREE.Mesh; private waterMat: THREE.ShaderMaterial;
+  private water = mineWater();
   private volt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), add(0x3ae8ff, 0));
   private pall = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), add(0xff2a10, 0));
   private holdRing = new THREE.Mesh(new THREE.RingGeometry(RULES.circle.radius - 0.16, RULES.circle.radius, 64).rotateX(-Math.PI / 2), add(0x4ade6a, 0.8));
   private safe: THREE.Mesh[] = [];
   private cocoons = new Map<number, THREE.Mesh>();
-  private spots: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; from: number; until: number }[] = [];
   private flame: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; until: number }[] = [];
   private warmed = false;
+  private waterZ = toWorld(3, 0, room(3).depth / 2).z;
   /** Bình minh cảnh kết (0..1): các luồng nắng rọi xuống giếng. */
   dawn = 0;
   private rays = new THREE.Mesh(rayGeometry(), new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
 
   constructor(scene: THREE.Scene, boxes: AABB[], private fx: VucFxHost) {
     const g = this.group; g.name = 'vucda';
-    this.gates = mapDoors(boxes).filter((d) => d.end === 'exit').map((d) => { const s = new Sculpt(); for (let i = 0; i <= 16; i++) s.box(0x59626b, 0.12, 3.8, 0.12, [-LINK.half + (i / 16) * LINK.half * 2, 1.9, 0]); for (const y of [0.5, 1.7, 2.9]) s.box(0x8f5a3c, LINK.half * 2, 0.16, 0.2, [0, y, 0]); for (let i = 0; i < 16; i++) s.box(i % 2 ? 0x23262a : 0xe8b23a, 0.5, 0.18, 0.22, [-3.75 + i * 0.5, 3.6, 0]); const m = s.mesh(matte('metal')); m.position.set(0, 0, d.z); g.add(m); return { d, mesh: m, y: 0 }; });
+    this.gates = mapDoors(boxes).filter((d) => d.end === 'exit').map((d) => { const { view, group } = gateView(d.z); g.add(...group); poseGate(view, 0); return { d, v: view }; });
+    g.add(gateTowers(this.gates.map((o) => o.d.z)));
     this.lamps = marks(2, 'R').map((p) => { const mat = glow(0x4ade6a, 2), mesh = new Sculpt().cyl(0xffffff, 0.3, 0.3, 0.34, [0, 3.2, 0], undefined, 10).box(0xffffff, 0.5, 0.12, 0.02, [0, 1.95, 1.01]).box(0xffffff, 0.5, 0.12, 0.02, [0, 1.95, -1.01]).box(0xffffff, 0.02, 0.12, 0.5, [1.01, 1.95, 0]).box(0xffffff, 0.02, 0.12, 0.5, [-1.01, 1.95, 0]).mesh(mat); mesh.position.set(p.x, 0, p.z); g.add(mesh); return { mesh, mat }; });
-    const r = room(3), c = toWorld(3, r.width / 2, r.depth / 2), wide = (m: THREE.Mesh, s: number) => { const q = room(s), o = toWorld(s, q.width / 2, q.depth / 2); m.scale.set(q.width - 0.7, 1, q.depth - 0.5); m.position.set(o.x, 0, o.z); m.renderOrder = 3; m.userData.noBulletHoles = true; };
-    this.waterMat = lakeWaterMaterial(0x1d4650, undefined, 0.8);
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(r.width - 0.6, r.depth - 0.4).rotateX(-Math.PI / 2), this.waterMat); this.water.position.set(c.x, 0.4, c.z); this.water.renderOrder = 1; this.water.userData.noBulletHoles = true;
-    this.water.onBeforeRender = () => { this.waterMat.uniforms.uTime.value = (performance.now() / 1000) * LAKE.speed; };
+    const wide = (m: THREE.Mesh, s: number) => { const q = room(s), o = toWorld(s, q.width / 2, q.depth / 2); m.scale.set(q.width - 0.7, 1, q.depth - 0.5); m.position.set(o.x, 0, o.z); m.renderOrder = 3; m.userData.noBulletHoles = true; };
     wide(this.volt, 3); wide(this.pall, 5); this.pall.position.y = 0.03;
     this.holdRing.userData.noBulletHoles = true; const h = marks(1, 'H')[0]; this.holdRing.position.set(h.x, 0.03, h.z);
     for (const p of marks(5, 'S')) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.4).rotateX(-Math.PI / 2), add(0x2ee6c0, 0.3)); m.position.set(p.x, 0.035, p.z + 2.8); m.userData.noBulletHoles = true; this.safe.push(m); g.add(m); }
     { const o = toWorld(5, 32, 30); this.rays.position.set(o.x, 0, o.z); this.rays.userData.noBulletHoles = true; this.rays.visible = false; }
-    g.add(this.rays, this.cart, this.prop, ...this.crates, this.water, this.volt, this.pall, this.holdRing);
+    this.tow.rope.position.set(0, 0.6, 0);
+    g.add(this.rays, this.cart.root, this.prop.root, this.tow.rope, this.tow.post, ...this.crates, this.water, this.volt, this.pall, this.holdRing, this.caves.root, this.air.root);
+    for (const [k, n] of [['breaker', marks(1, 'F').length], ['valve', marks(3, 'V').length], ['cabinet', marks(3, 'F').length], ['latch', marks(4, 'F').length], ['winch', marks(5, 'W').length], ['power', marks(5, 'W').length]] as [Machine, number][]) for (let i = 0; i < n; i++) { const v = machineView(k); v.root.position.y = -300; g.add(v.root); this.machines[k].push(v); }
     // Dựng sẵn đủ 3 boss và 7 loại quái: để hiện cho tới khung đầu cho máy biên dịch, khỏi khựng lúc boss ra
     this.bosses = { thiet_giac: new BoarView(), liem_trieu: new ShrimpView(), hac_long_dia_tam: new DragonView() };
-    (this.bosses.thiet_giac as BoarView).wagon = this.prop;
+    (this.bosses.thiet_giac as BoarView).wagon = this.prop.root;
     for (const b of Object.values(this.bosses)) { b.root.position.y = -300; g.add(b.root); }
-    for (const k of MOB_KINDS) { const m = mobModel(k); m.root.position.y = -300; g.add(m.root); this.pool.set(k, [m]); }
+    for (const k of MOB_KINDS) { const m = newMob(k); m.root.position.y = -300; g.add(m.root); this.pool.set(k, [m]); }
     for (let i = 0; i < 4; i++) this.newTele();
     scene.add(g);
   }
-  dispose() { this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !this.shared(m)) m.geometry.dispose(); }); }
+  dispose() { this.caves.dispose(); this.air.dispose(); this.water.material.dispose(); this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !this.shared(m)) m.geometry.dispose(); }); }
   private shared(m: THREE.Mesh) { for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p.userData.mob) return true; return false; }
   private newTele() { const t = new Tele(); this.tele.push(t); this.group.add(t.root); return t; }
 
@@ -156,7 +144,8 @@ export class VucDaVisuals {
     const at = (h = 0.6) => _p.set(e.x ?? 0, (e.y ?? 0) + h, e.z ?? 0), B = (hex: number, n: number, v: number, s: number, l = 0.6, g = 10) => this.fx.burst(at(), UP, hex, n, v, s, l, g);
     switch (e.k) {
       case 'mobDie': { const v = this.mobs.get(e.id); if (v) { this.mobs.delete(e.id); v.fall = t; this.dying.push(v); } B(0x2a2d31, 16, 4, 0.09); B(0xffa040, 6, 3, 0.05); break; }
-      case 'door': this.spot(e.x, e.z, e.big ? 1.6 : 1.1, e.big ? 0xff4a2a : 0xffa02a, t, t + (e.until - e.at)); break;
+      // Chỉ nhóm quái thường / tinh nhuệ có sự kiện này; trùm ra mắt bằng phim riêng, không dùng hiệu ứng hang
+      case 'door': this.caves.alarm(e.x, e.z, e.until - e.at, !!e.big); if (e.big) this.fx.shake(e as any, 0.35); break;
       case 'mud': B(0x8a7a40, 8, 3, 0.08); break;
       case 'slam': B(0x8b8578, 34, 7, 0.12, 0.8); this.fx.shake(e as any, 0.6); break;
       case 'pillar': for (let i = 0; i < 3; i++) B([0xffb040, 0x9aa0a4, 0xffe0a0][i], 30, 8, 0.1, 0.9); this.fx.shake(e as any, 1.1); break;
@@ -184,11 +173,6 @@ export class VucDaVisuals {
       }
     }
   }
-  private spot(x: number, z: number, r: number, hex: number, t: number, until: number) {
-    let s = this.spots.find((o) => o.until < t);
-    if (!s) { const mesh = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 36).rotateX(-Math.PI / 2), add(hex, 0.9)); mesh.userData.noBulletHoles = true; mesh.renderOrder = 4; this.group.add(mesh); this.spots.push(s = { mesh, from: 0, until: 0 }); }
-    s.mesh.material.color.setHex(hex).multiplyScalar(1.5); s.mesh.position.set(x, 0.05, z); s.mesh.userData.r = r; s.from = t; s.until = until;
-  }
 
   // ───────────── Mỗi khung ─────────────
 
@@ -210,8 +194,8 @@ export class VucDaVisuals {
     this.updateMachines(m, t, dt);
     // Boss
     const b = m.boss, key = b ? `${b.kind}${m.attempt}` : '';
-    if (key !== this.bossKey) { if (this.boss) this.boss.root.visible = false; this.boss = b ? this.bosses[b.kind]! : null; this.boss?.reset(); this.bossKey = key; this.prop.visible = false; }
-    if (b && this.boss) { this.boss.root.visible = true; this.boss.update(b, t, Math.min(dt, 0.1)); } else this.prop.visible = false;
+    if (key !== this.bossKey) { if (this.boss) this.boss.root.visible = false; this.boss = b ? this.bosses[b.kind]! : null; this.boss?.reset(); this.bossKey = key; this.prop.root.visible = false; }
+    if (b && this.boss) { this.boss.root.visible = true; this.boss.update(b, t, Math.min(dt, 0.1)); } else this.prop.root.visible = false;
     if (b instanceof Boar && b.state === 'active' && b.action === 'rush' && Math.random() < dt * 40) this.fx.burst(_p.set(b.x, 0.3, b.z), UP, 0x7d776c, 10, 5, 0.12, 0.7, 8);
     if (b instanceof Dragon && b.state === 'active' && b.action === 'eclipse' && Math.random() < dt * 30) this.fx.burst(_p.set(b.core().x, 7, b.core().z), _q.set(0, 0.2, 1), 0xffa040, 10, 14, 0.1, 0.6, 2);
     if (b instanceof Dragon && b.state === 'active' && b.action === 'breath' && this.boss instanceof DragonView) {
@@ -221,11 +205,14 @@ export class VucDaVisuals {
         for (let i = 0; i < 5; i++) { const f = (i + Math.random()) / 5, w = f * size * 0.07; _p.copy(from).addScaledVector(way, f); _p.x += (Math.random() - 0.5) * w; _p.y += (Math.random() - 0.5) * w; this.fx.burst(_p, _q, i % 2 ? 0xff6a1e : 0xffc050, 5, 9, 0.26 + f * 0.3, 0.4, 1); } }
     }
     // Nước, cửa, toa xe, vòng giữ, hộp đạn
-    this.water.visible = m.water > 0.02 && Math.abs(view.pos.z - this.water.position.z) < 90; this.water.position.y = 0.46 * m.water;
-    for (const g of this.gates) { const open = g.d.box.maxY < 0, want = open ? 3.9 : 0; g.y += (want - g.y) * Math.min(1, dt * 2.2); g.mesh.position.y = g.y; }
-    this.cart.visible = !!m.cart; if (m.cart) { this.cart.position.set(m.cart.x, m.cart.moving ? Math.abs(Math.sin(t * 13)) * 0.02 : 0, m.cart.z); }
+    this.water.visible = m.water > 0.02 && Math.abs(view.pos.z - this.waterZ) < 90; setWater(this.water, 0.46 * m.water, performance.now() / 1000);
+    for (const g of this.gates) {
+      const open = g.d.box.maxY < 0, want = open ? 3.9 : 0, move = Math.abs(want - g.v.y) > 0.03; poseGate(g.v, g.v.y + (want - g.v.y) * Math.min(1, dt * 2.2));
+      setGlow(g.v.lamp, move ? 1.2 + Math.sin(t * 16) : 2, open ? 0x4ade6a : 0xff3a2a);   // đỏ: khoá; nhấp nháy lúc cổng chạy; xanh: qua được
+    }
+    { const k = m.cart, c = this.cart.root; c.visible = !!k; this.tow.rope.visible = !!k; if (k) { const roll = c.position.z - k.z; c.position.set(k.x, k.moving ? Math.abs(Math.sin(t * 13)) * 0.012 : 0, k.z); if (Math.abs(roll) < 2) for (const a of this.cart.axles) a.rotation.x -= roll / 0.36; this.tow.rope.position.set(k.x, 0.6, k.z - 1.6); this.tow.rope.scale.z = Math.max(0.01, k.z - 1.6 - this.tow.end); } }
     this.holdRing.visible = m.hold >= 0 && m.hold < RULES.circle.seconds && m.stage === 1; if (this.holdRing.visible) (this.holdRing.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 5) * 0.25;
-    m.ammoSpots().forEach((p, i) => { const o = this.crates[i]; if (o) o.position.set(p.x, p.y, p.z); });
+    this.crates.forEach((o, i) => { o.visible = i + 1 === m.stage; }); { const id = m.ammoSpots().findIndex((_, i) => m.ammoLeft(view, i) > 0), wait = id >= 0; setGlow(this.stick, wait ? 0.05 : 1.6 + Math.sin(t * 2.4) * 0.45, wait ? 0x5a6a5c : 0x7dff9a); }   // đang chờ nạp lại: đèn thùng tắt
     this.lamps.forEach((l, i) => { const on = !(b instanceof Boar) || b.state === 'dead' || b.lit(i), bait = b instanceof Boar && b.state === 'track' && b.baitPillar(view.pos) === i; setGlow(l.mat, on ? (bait ? 2.4 + Math.sin(t * 14) * 1.4 : 1.7) : 0.7, on ? (bait ? 0xffd23a : 0x4ade6a) : 0xff3a2a); });
     // Kén trói
     for (const c of chars) {
@@ -233,7 +220,7 @@ export class VucDaVisuals {
       if (on && !o) { o = new Sculpt().lump(0xffffff, [0, 0.85, 0], [0.62, 0.95, 0.62], undefined, 0.16).mesh(new THREE.MeshBasicMaterial({ color: 0x4af0d0, transparent: true, opacity: 0.45, depthWrite: false, wireframe: false })); this.cocoons.set(c.id, o); this.group.add(o); }
       if (o) { o.visible = on && c !== view; if (on) { o.position.copy(c.pos); o.rotation.y = t; } }
     }
-    for (const s of this.spots) { const on = t < s.until; s.mesh.visible = on; if (on) { const k = (t * 1.6) % 1; s.mesh.scale.setScalar((s.mesh.userData.r as number) * (1.25 - k * 0.6)); s.mesh.material.opacity = 0.35 + 0.6 * k; } }
+    this.caves.update(dt); this.air.update(dt);
     this.flame = this.flame.filter((f) => { if (t < f.until) { f.mesh.material.opacity = Math.min(0.55, (f.until - t) * 1.6) * (0.8 + Math.random() * 0.4); return true; } f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); return false; });
   }
 
@@ -243,12 +230,15 @@ export class VucDaVisuals {
       live.add(o.id);
       let v = this.mobs.get(o.id);
       if (!v) {
-        const l = this.pool.get(o.kind)!, mm = l.pop() ?? mobModel(o.kind); mm.root.userData.mob = true; if (!mm.root.parent) this.group.add(mm.root); mm.root.visible = true; mm.root.rotation.set(0, 0, 0); mm.root.scale.setScalar(1);
+        const l = this.pool.get(o.kind)!, mm = l.pop() ?? newMob(o.kind); mm.root.userData.mob = true; if (!mm.root.parent) this.group.add(mm.root); mm.root.visible = true; mm.root.rotation.set(0, 0, 0); mm.root.scale.setScalar(1);
         this.mobs.set(o.id, v = { m: mm, kind: o.kind, x: o.x, y: o.y, z: o.z, yaw: o.yaw, gait: o.seed * 6, act: 0, fall: 0, tall: MOBS[o.kind].height, spin: o.seed, rope: null });
+        this.caves.arrive(o.x, o.z, !!MOBS[o.kind].big);
       }
       const far = Math.hypot(o.x - v.x, o.z - v.z) > 4, k = far ? 1 : Math.min(1, dt * 18), px = v.x, pz = v.z;
       v.x += (o.x - v.x) * k; v.y += (o.y - v.y) * k; v.z += (o.z - v.z) * k; { const d = Math.atan2(Math.sin(o.yaw - v.yaw), Math.cos(o.yaw - v.yaw)); v.yaw += d * k; }
-      this.poseMob(v, o, t, dt, far ? 0 : Math.hypot(v.x - px, v.z - pz) / Math.max(dt, 1e-3));
+      const vx = far ? 0 : (v.x - px) / Math.max(dt, 1e-3), vz = far ? 0 : (v.z - pz) / Math.max(dt, 1e-3), sp = Math.hypot(vx, vz);
+      this.poseMob(v, o, t, dt, sp); v.m.root.scale.y = stoop(o.kind, m.stage, v.x);   // con cao hơn trần hang thì khom, khớp vùng trúng đạn
+      if (sp > 0.8) this.caves.step(o.id, v.x, v.z, vx, vz, !!MOBS[o.kind].big);
       const c = o.pull && m.char(o.pull.id);
       if (c && !v.rope) { v.rope = new Sculpt().cyl(0xb9a27a, 0.05, 0.05, 1, [0, 0, 0.5], [Math.PI / 2, 0, 0], 6).mesh(matte('metal')); this.group.add(v.rope); }
       if (v.rope) { v.rope.visible = !!c; if (c) { v.rope.position.set(v.x, v.y + 1.2, v.z); _q.set(c.pos.x, c.pos.y + 1.1, c.pos.z); v.rope.lookAt(_q); v.rope.scale.z = v.rope.position.distanceTo(_q); } }
@@ -274,18 +264,15 @@ export class VucDaVisuals {
   }
 
   private updateMachines(m: VucDaMode, t: number, dt: number) {
-    const seen = new Set<string>();
-    m.machines.forEach((o: MachineObj, i) => {
-      const k = `${o.kind}${i}`; seen.add(k);
-      let v = this.machines.get(k);
-      if (!v) { this.machines.set(k, v = machine(o.kind)); this.group.add(v.root); }
+    for (const k in this.machines) for (const v of this.machines[k as Machine]) v.root.visible = false;
+    for (const o of m.machines) {
+      const v = this.machines[o.kind].find((q) => !q.root.visible); if (!v) continue;
       v.root.visible = true; v.root.position.set(o.x, o.y, o.z);
       // Mặt máy quay về phía lối tới: tủ, cầu dao áp vách quay vào giữa sân
       v.root.rotation.y = o.kind === 'cabinet' || o.kind === 'breaker' ? (o.x < 0 ? Math.PI / 2 : -Math.PI / 2) : 0;
-      const using = [...m.slots.values()].some((s) => s.use?.kind === 'machine' && s.use.id === o.id), open = m.machineOpen(o);
-      if (o.kind === 'valve' || o.kind === 'winch' || o.kind === 'power') { if (using) v.part.rotation[o.kind === 'valve' ? 'y' : 'x'] += dt * 5; } else v.part.rotation.x = o.kind === 'latch' ? (o.state === 'done' ? 0.7 : -0.6) : o.state === 'done' ? 0.6 : 0;
-      setGlow(v.lamp, open ? 1.8 + Math.sin(t * 9) * 1.1 : o.state === 'off' ? 0.4 : 1.7, STATE_HEX[o.state]);
-    });
-    for (const [k, v] of this.machines) if (!seen.has(k)) v.root.visible = false;
+      let using = false; for (const s of m.slots.values()) if (s.use?.kind === 'machine' && s.use.id === o.id) using = true;
+      poseMachine(v, o.state === 'done', using ? dt * 5 : 0, dt);
+      setGlow(v.lamp, m.machineOpen(o) ? 1.8 + Math.sin(t * 9) * 1.1 : o.state === 'off' ? 0.4 : 1.7, STATE_HEX[o.state]);
+    }
   }
 }

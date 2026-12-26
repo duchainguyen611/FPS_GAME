@@ -29,9 +29,9 @@
     ]
   },
   "pace": {
-    "de": { "intervalS": 3, "capAdd": [0, 2, 2, 0, 3], "cycleMul": 0.85, "bossCoolMul": 0.7 },
-    "thuong": { "intervalS": 1.5, "capAdd": [4, 9, 8, 3, 11], "cycleMul": 0.55, "bossCoolMul": 0.3 },
-    "kho": { "intervalS": 2, "capAdd": [2, 6, 4, -1, 8], "cycleMul": 0.75, "bossCoolMul": 0.4 }
+    "de": { "intervalS": 1.2, "capAdd": [2, 10, 11, 13, 11], "cycleMul": 0.38, "bossCoolMul": 0.28 },
+    "thuong": { "intervalS": 1.5, "capAdd": [4, 9, 8, 4, 11], "cycleMul": 0.57, "bossCoolMul": 0.3 },
+    "kho": { "intervalS": 1.8, "capAdd": [2, 6, 4, 0, 8], "cycleMul": 0.7, "bossCoolMul": 0.4 }
   },
   "tierFields": [
     "hpMultiplier",

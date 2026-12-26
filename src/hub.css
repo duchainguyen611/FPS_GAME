@@ -412,3 +412,5 @@
   .on-lobby:not(.big) .on-side .hub-label, .on-lobby:not(.big) .on-side #on-maprow .hub-label:first-child { margin: 7px 0 4px; }
   .on-lobby:not(.big) .on-code { min-height: 56px; }
 }
+/* Bối cảnh của màn vừa mở đang được dựng: sảnh vẫn bấm được, hiện dòng nhắc nhỏ */
+#menu.scene-busy::after { content: 'Đang dựng bối cảnh…'; position: absolute; top: 84px; left: 50%; transform: translateX(-50%); padding: 6px 14px; background: rgba(12, 16, 22, 0.8); color: #fff; font-size: 14px; pointer-events: none; }

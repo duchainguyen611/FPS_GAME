@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { hash } from '../../world/saPa/kit';
+import { holes, room, ROOMS, toWorld } from '../../world/kheVong/layout';
+import { LIGHTING } from '../graphics';
+import { PREMUL, pointScale } from './caveFx';
+
+/**
+ * Không khí mỏ: bụi than lơ lửng quanh máy quay, hơi nước bốc từ khe ải 4, tàn than từ giếng ải 5 (một lệnh vẽ, đường
+ * bay do card đồ họa tính theo giờ), và vài luồng nắng xiên qua đỉnh vách (một lệnh vẽ). Mức Thấp không vẽ gì.
+ */
+export const AIR = {
+  /** Số hạt bụi quanh máy quay và nửa cạnh khối bụi (m). */
+  motes: 230, box: [13, 5, 13],
+  /** Số cột hơi nước ở khe ải 4, số tàn than ở giếng ải 5. */
+  steam: 56, embers: 90,
+  /** Độ đậm của bụi, hơi nước, luồng nắng. */
+  mote: 0.5, vapour: 0.13, shaft: 0.055,
+} as const;
+
+const VS = /* glsl */ `
+attribute vec4 aSeed; attribute float aKind;   // 0 bụi, 1 hơi nước, 2 tàn than
+uniform float uTime, uScale; uniform vec3 uBox; varying float vA, vKind, vSeed; varying vec3 vCol;
+void main() {
+  vec3 p; float s; vKind = aKind; vSeed = aSeed.w;
+  if (aKind < 0.5) {
+    vec3 drift = vec3(0.16, -0.035, 0.09) * uTime * (0.5 + aSeed.w) + vec3(sin(uTime * 0.6 + aSeed.x * 40.0), sin(uTime * 0.43 + aSeed.y * 40.0), cos(uTime * 0.5 + aSeed.z * 40.0)) * 0.22;
+    vec3 b = uBox * 2.0, q = aSeed.xyz * b + drift; p = cameraPosition + mod(q - cameraPosition, b) - uBox;   // khối bụi đi theo máy quay, hạt đứng yên trong thế giới
+    vec3 e = abs(p - cameraPosition) / uBox; s = 0.013 + aSeed.w * 0.02; vA = (1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)))) * ${AIR.mote.toFixed(2)} * (0.4 + 0.6 * sin(uTime * 1.7 + aSeed.x * 90.0)); vCol = vec3(1.0, 0.86, 0.68);
+  } else if (aKind < 1.5) {
+    float k = fract(uTime * (0.05 + aSeed.w * 0.035) + aSeed.x); p = position + vec3(sin(uTime * 0.3 + aSeed.y * 20.0) * 0.8 * k + k * 1.1, k * (6.0 + aSeed.z * 4.0), cos(uTime * 0.23 + aSeed.z * 20.0) * 0.8 * k);
+    s = 1.0 + 3.2 * k; vA = smoothstep(0.0, 0.18, k) * (1.0 - k) * ${AIR.vapour.toFixed(3)} * 1.8; vCol = vec3(0.80, 0.81, 0.80);
+  } else {
+    float k = fract(uTime * (0.07 + aSeed.w * 0.07) + aSeed.x); p = position + vec3(sin(uTime * 0.9 + aSeed.y * 30.0) * 1.3 * k, k * (14.0 + aSeed.z * 8.0), cos(uTime * 0.7 + aSeed.z * 30.0) * 1.3 * k);
+    s = 0.05 + 0.05 * aSeed.w; vA = smoothstep(0.0, 0.06, k) * (1.0 - k) * (0.6 + 0.4 * sin(uTime * 9.0 + aSeed.y * 60.0)); vCol = mix(vec3(4.2, 1.5, 0.32), vec3(2.4, 0.45, 0.08), k);
+  }
+  vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(s * uScale / max(0.3, -mv.z), 1.0, 300.0);
+  vA *= aKind < 0.5 ? smoothstep(0.6, 1.8, -mv.z) : aKind < 1.5 ? smoothstep(2.0, 7.0, -mv.z) : 1.0;
+}`;
+const FS = /* glsl */ `
+varying float vA, vKind, vSeed; varying vec3 vCol;
+float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  vec2 p = gl_PointCoord - 0.5; float r = 1.0 - length(p) * 2.0; if (r <= 0.0 || vA <= 0.002) discard;
+  float a = vA * (vKind > 0.5 && vKind < 1.5 ? smoothstep(0.0, 0.9, r) * (0.3 + 0.9 * n(p * 4.0 + vSeed * 50.0)) : r);
+  gl_FragColor = vec4(vCol, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, vKind > 1.5 ? 0.0 : a * (vKind < 0.5 ? 0.35 : 1.0));
+}`;
+
+/** Luồng nắng: dải mỏng nằm dọc hướng nắng, luôn quay mặt rộng về máy quay. */
+const SHAFT_VS = /* glsl */ `
+attribute vec4 aShaft; attribute vec2 aUv; uniform vec3 uSun; varying vec2 vUv; varying float vA, vSeed;   // aShaft: nửa rộng, dài, hạt giống
+void main() {
+  vUv = aUv; vSeed = aShaft.z; vec3 c = position + uSun * aShaft.y * aUv.y, v = normalize(cameraPosition - c), side = cross(uSun, v); float l = length(side);
+  c += side / max(l, 0.05) * (aUv.x - 0.5) * 2.0 * aShaft.x; vec4 mv = viewMatrix * vec4(c, 1.0); gl_Position = projectionMatrix * mv; vA = smoothstep(0.12, 0.5, l) * smoothstep(3.0, 11.0, -mv.z);
+}`;
+const SHAFT_FS = /* glsl */ `
+uniform float uTime; uniform vec3 uCol; varying vec2 vUv; varying float vA, vSeed;
+float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float x = abs(vUv.x * 2.0 - 1.0), a = pow(max(1.0 - x, 0.0), 1.6) * smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+  a *= 0.45 + 0.75 * n(vec2(vUv.x * 5.0 + vSeed * 9.0, vSeed)) * (0.6 + 0.7 * n(vUv * vec2(4.0, 6.0) + vec2(uTime * 0.05, vSeed - uTime * 0.09)));
+  gl_FragColor = vec4(uCol, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a * vA * ${AIR.shaft.toFixed(3)}, 0.0);
+}`;
+
+/** Dựng lớp không khí; `update` mỗi khung chỉ đổi giờ. */
+export class MineAir {
+  readonly root = new THREE.Group();
+  private mats: THREE.ShaderMaterial[] = [];
+  private t = 0;
+  constructor() {
+    const P: number[] = [], S: number[] = [], K: number[] = [], add = (k: number, x: number, y: number, z: number, i: number) => { P.push(x, y, z); S.push(hash(i, 1, k), hash(i, 2, k), hash(i, 3, k), hash(i, 4, k)); K.push(k); };
+    for (let i = 0; i < AIR.motes; i++) add(0, 0, 0, 0, i);
+    const all = holes(), well = all.find((h) => h.maxX - h.minX > 10)!, rifts = all.filter((h) => h !== well);
+    for (let i = 0; i < AIR.steam; i++) { const h = rifts[i % rifts.length]; add(1, h.minX + hash(i, 5) * (h.maxX - h.minX), -5.5, h.minZ + hash(i, 6) * (h.maxZ - h.minZ), i); }
+    for (let i = 0; i < AIR.embers; i++) add(2, well.minX + 1 + hash(i, 7) * (well.maxX - well.minX - 2), -6.6, well.minZ + 1 + hash(i, 8) * (well.maxZ - well.minZ - 2), i);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 4)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1));
+    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uTime: { value: 0 }, uScale: { value: 700 }, uBox: { value: new THREE.Vector3(...AIR.box) } }, ...PREMUL }); m.name = 'vucda-air';
+    const points = new THREE.Points(g, m), scale = pointScale(m); this.keep(points, P.length / 3, (r, s, c) => scale(r, s, c)); points.renderOrder = 7;
+    // Luồng nắng: vài dải mỗi sân, chân ở phía vách khuất nắng
+    const V: number[] = [], A: number[] = [], U: number[] = [];
+    for (const r of ROOMS) for (let i = 0; i < (r.id === 4 ? 6 : 4); i++) {
+      const n = r.id === 4 ? 6 : 4, p = toWorld(r.id, r.width * (0.3 + hash(i, r.id, 1) * 0.6), room(r.id).depth * ((i + 0.3 + hash(i, r.id, 2) * 0.4) / n)), w = 1.1 + hash(i, r.id, 3) * 1.7, l = 26 + hash(i, r.id, 4) * 8;
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { V.push(p.x, 0, p.z); A.push(w, l, hash(i, r.id, 5) * 10, 0); U.push(u, v); }
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); sg.setAttribute('aShaft', new THREE.Float32BufferAttribute(A, 4)); sg.setAttribute('aUv', new THREE.Float32BufferAttribute(U, 2));
+    const sm = new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() }, uCol: { value: new THREE.Color(0xffdcae).multiplyScalar(2) } }, ...PREMUL, side: THREE.DoubleSide }); sm.name = 'vucda-shaft';
+    const shafts = new THREE.Mesh(sg, sm); this.keep(shafts, V.length / 3); shafts.renderOrder = 8;
+  }
+  /** Mức Thấp (không bóng đổ): không vẽ đỉnh nào, nhưng vật liệu vẫn được biên dịch sẵn nên đổi mức giữa trận không khựng. */
+  private keep(o: THREE.Points | THREE.Mesh, n: number, also?: (r: THREE.WebGLRenderer, s: unknown, c: THREE.Camera) => void) {
+    o.frustumCulled = false; o.userData.noBulletHoles = true; this.mats.push(o.material as THREE.ShaderMaterial); this.root.add(o);
+    o.onBeforeRender = ((r: THREE.WebGLRenderer, s: unknown, c: THREE.Camera) => { o.geometry.setDrawRange(0, r.shadowMap.enabled ? n : 0); also?.(r, s, c); }) as THREE.Object3D['onBeforeRender'];
+  }
+  dispose() { for (const m of this.mats) m.dispose(); }
+  update(dt: number) { this.t += Math.min(dt, 0.1); for (const m of this.mats) m.uniforms.uTime.value = this.t; }
+}

@@ -172,11 +172,13 @@ const AW = 2048, AH = 2048;
 const uvOf = (x: number, y: number, w: number, h: number) => [(x + 2) / AW, 1 - (y + h - 2) / AH, (x + w - 2) / AW, 1 - (y + 2) / AH];
 export const ATLAS = {
   door: [0, 1, 2].map((i) => uvOf(i * 256, 0, 256, 512)),
-  window: [0, 1, 2].map((i) => uvOf(768 + i * 256, 0, 256, 256)),
-  /** Cửa sổ sáng đèn. */
-  windowLit: [0, 1].map((i) => uvOf(768 + i * 256, 256, 256, 256)),
+  /** Kính cửa sổ (không khung, khung dựng bằng hình): trong nhà tối, trời hắt lên, góc bám sương giá. */
+  glass: [0, 1, 2].map((i) => uvOf(768 + i * 256, 0, 256, 256)),
+  /** Kính cửa sổ sáng đèn. */
+  glassLit: [0, 1].map((i) => uvOf(768 + i * 256, 256, 256, 256)),
   shelf: uvOf(1280, 256, 512, 256),
-  fire: uvOf(1792, 256, 256, 256),
+  /** Bắp ngô, chùm ớt (quấn quanh khối), nan tre đan, đầu gỗ cắt ngang. */
+  corn: uvOf(1792, 256, 128, 128), chilli: uvOf(1920, 256, 128, 128), wicker: uvOf(1792, 384, 128, 128), ring: uvOf(1920, 384, 128, 128),
   brocade: [0, 1, 2, 3].map((i) => uvOf(0, 512 + i * 128, 1024, 128)),
   sign: (i: number) => uvOf((i % 2) * 1024, 1024 + Math.floor(i / 2) * 85, 1024, 85),
   stele: uvOf(1024, 512, 1024, 512),
@@ -200,22 +202,24 @@ function drawAtlas(g: G, signs: string[]) {
     }
     g.fillStyle = '#c8a24a'; for (const sx of [x + 112, x + 144]) { g.beginPath(); g.arc(sx, 270, 8, 0, 7); g.fill(); }
   });
-  // Cửa sổ: song gỗ, cánh mở, kính sương
-  const win = (x: number, y: number, frame: string, lit: boolean, kind: number) => {
-    g.fillStyle = frame; g.fillRect(x, y, 256, 256);
-    const gr = g.createLinearGradient(0, y + 20, 0, y + 236);
-    if (lit) { gr.addColorStop(0, '#ffd98a'); gr.addColorStop(1, '#e79a42'); } else { gr.addColorStop(0, '#a9bccb'); gr.addColorStop(0.5, '#5d7080'); gr.addColorStop(1, '#333d47'); }
-    g.fillStyle = gr; g.fillRect(x + 18, y + 18, 220, 220);
-    if (!lit) { g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x + 40, y + 18); g.lineTo(x + 100, y + 18); g.lineTo(x + 40, y + 180); g.lineTo(x + 18, y + 180); g.lineTo(x + 18, y + 80); g.fill(); }
-    g.fillStyle = frame;
-    if (kind === 0) { g.fillRect(x + 122, y + 18, 12, 220); g.fillRect(x + 18, y + 122, 220, 10); }
-    else for (let k = 1; k < 7; k++) g.fillRect(x + 18 + k * 31, y + 18, 9, 220);
-    g.fillStyle = 'rgba(255,240,214,0.25)'; g.fillRect(x, y, 256, 5); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, y + 246, 256, 10);
-    g.fillStyle = 'rgba(244,248,252,0.9)';   // tuyết đọng bậu cửa
-    g.beginPath(); g.moveTo(x + 18, y + 238); for (let k = 0; k <= 11; k++) g.lineTo(x + 18 + k * 20, y + 226 - hash(k, x) * 10); g.lineTo(x + 238, y + 238); g.fill();
+  // Kính cửa sổ: trong nhà tối có rèm, trời hắt lên phía trên, sương giá bám góc
+  const pane = (x: number, y: number, lit: boolean, kind: number) => {
+    g.save(); g.beginPath(); g.rect(x, y, 256, 256); g.clip();
+    const gr = g.createLinearGradient(0, y, 0, y + 256);
+    if (lit) { gr.addColorStop(0, '#f2b45c'); gr.addColorStop(0.55, '#dc8c3c'); gr.addColorStop(1, '#9a5626'); } else { gr.addColorStop(0, '#5c6d7a'); gr.addColorStop(0.45, '#2e3840'); gr.addColorStop(1, '#1b2024'); }
+    g.fillStyle = gr; g.fillRect(x, y, 256, 256);
+    if (lit) { const b = g.createRadialGradient(x + 150, y + 96, 4, x + 150, y + 96, 120); b.addColorStop(0, 'rgba(255,246,210,0.95)'); b.addColorStop(0.18, 'rgba(255,214,130,0.6)'); b.addColorStop(1, 'rgba(255,180,80,0)'); g.fillStyle = b; g.fillRect(x, y, 256, 256); }
+    // Rèm vải hai bên, nếp gấp dọc
+    const C = lit ? [[150, 66, 40], [172, 104, 52]][kind % 2] : [[92, 84, 78], [70, 82, 88], [104, 72, 62]][kind % 3];
+    for (const s of [0, 1]) for (let i = 0; i < 12; i++) { const w = 7, q = s ? x + 256 - (i + 1) * w : x + i * w, v = 0.55 + 0.45 * Math.abs(Math.sin(i * 1.3 + kind)) * (1 - i / 22); g.fillStyle = `rgb(${C[0] * v | 0},${C[1] * v | 0},${C[2] * v | 0})`; g.beginPath(); g.moveTo(q, y); g.lineTo(q + w + 0.6, y); g.lineTo(q + (s ? 1 : -1) * i * 1.2 + w + 0.6, y + 256); g.lineTo(q + (s ? 1 : -1) * i * 1.2, y + 256); g.fill(); }
+    if (lit) { g.fillStyle = 'rgba(52,26,14,0.85)'; g.fillRect(x + 78, y + 196, 104, 60); g.fillRect(x + 92, y + 168, 12, 30); g.beginPath(); g.arc(x + 150, y + 186, 13, 0, 7); g.fill(); }
+    // Trời và núi phản chiếu mờ
+    const sky = g.createLinearGradient(x, y, x + 200, y + 230); sky.addColorStop(0, `rgba(206,222,238,${lit ? 0.16 : 0.5})`); sky.addColorStop(0.42, `rgba(190,208,226,${lit ? 0.05 : 0.2})`); sky.addColorStop(0.44, 'rgba(120,140,160,0.04)'); sky.addColorStop(1, 'rgba(120,140,160,0)'); g.fillStyle = sky; g.fillRect(x, y, 256, 256);
+    // Sương giá: tua băng mọc từ mép vào
+    for (let i = 0; i < 420; i++) { const e = Math.floor(hash(i, kind, 3) * 4), t = hash(i, kind, 4), d = hash(i, kind, 5) ** 2.4 * 74 * (0.35 + Math.abs(t - 0.5) * 1.6), px = e < 2 ? t * 256 : e === 2 ? d : 256 - d, py = e < 2 ? (e ? d * 0.6 : 256 - d * 1.3) : t * 256; g.fillStyle = `rgba(${lit ? '255,232,206' : '224,236,246'},${0.05 + 0.12 * (1 - d / 74)})`; g.beginPath(); g.ellipse(x + px, y + py, 3 + hash(i, 6) * 9, 1 + hash(i, 7) * 3, hash(i, 8) * 3, 0, 7); g.fill(); }
+    g.restore();
   };
-  win(768, 0, '#5a3c26', false, 0); win(1024, 0, '#2f5a58', false, 1); win(1280, 0, '#6d2d24', false, 0);
-  win(768, 256, '#5a3c26', true, 0); win(1024, 256, '#4a3020', true, 1);
+  pane(768, 0, false, 0); pane(1024, 0, false, 1); pane(1280, 0, false, 2); pane(768, 256, true, 0); pane(1024, 256, true, 1);
   g.fillStyle = '#ffffff'; g.fillRect(1536, 0, 512, 256);   // ô trắng cho hình phát sáng (WHITE trong kit.ts)
   // Kệ hàng quán chợ
   g.fillStyle = '#2c2018'; g.fillRect(1280, 256, 512, 256);
@@ -227,13 +231,17 @@ function drawAtlas(g: G, signs: string[]) {
       g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x + 4, 330 + r * 80 - h + 6, 4, h - 10);
     }
   }
-  // Lửa bếp
-  g.fillStyle = '#120a06'; g.fillRect(1792, 256, 256, 256);
-  for (let i = 0; i < 26; i++) {
-    const x = 1920 + (hash(i, 95) - 0.5) * 170, h = 60 + hash(i, 96) * 130, w = 16 + hash(i, 97) * 22;
-    g.fillStyle = ['rgba(255,110,24,0.6)', 'rgba(255,176,56,0.6)', 'rgba(255,232,150,0.55)'][i % 3];
-    g.beginPath(); g.moveTo(x - w, 500); g.quadraticCurveTo(x - w, 500 - h * 0.6, x, 500 - h); g.quadraticCurveTo(x + w, 500 - h * 0.6, x + w, 500); g.fill();
-  }
+  // Bắp ngô: hàng hạt; ớt khô: quả đỏ chồng nhau; nan tre đan lóng mốt; đầu gỗ có vân năm và vết nứt
+  g.fillStyle = '#7a4c14'; g.fillRect(1792, 256, 128, 128);
+  for (let r = 0; r < 14; r++) for (let c = -1; c < 11; c++) { const v = 0.78 + hash(r, (c + 11) % 11, 201) * 0.36, x = 1792 + c * 11.7 + (r % 2) * 5.8, y = 256 + r * 9.2; g.fillStyle = rgb(232, 164, 48, Math.min(1.05, v)); g.beginPath(); g.roundRect(Math.max(1792, x), y, Math.min(10.6, 1920 - x), 8.2, 3); g.fill(); g.fillStyle = 'rgba(255,244,200,0.4)'; if (x > 1792) g.fillRect(x + 2.4, y + 1.6, 3.4, 2); }
+  g.fillStyle = '#3c0f0c'; g.fillRect(1920, 256, 128, 128);
+  for (let i = 0; i < 90; i++) { const x = 1926 + hash(i, 211) * 112, y = 258 + hash(i, 212) * 96, l = 20 + hash(i, 213) * 14, a = (hash(i, 214) - 0.5) * 0.8, v = 0.55 + (i / 90) * 0.5; g.save(); g.beginPath(); g.rect(1920, 256, 128, 128); g.clip(); g.translate(x, y); g.rotate(a); g.fillStyle = rgb(196, 34, 24, v); g.beginPath(); g.moveTo(-3.6, 0); g.quadraticCurveTo(-3.4, l * 0.7, 0.6, l); g.quadraticCurveTo(4.2, l * 0.6, 3.6, 0); g.fill(); g.fillStyle = 'rgba(255,190,160,0.45)'; g.fillRect(-1.4, 3, 1.2, l * 0.45); g.fillStyle = '#6a6030'; g.fillRect(-1.2, -4, 2.4, 5); g.restore(); }
+  g.fillStyle = '#4c371c'; g.fillRect(1792, 384, 128, 128);
+  for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) { const v = 0.74 + hash(r, c, 221) * 0.36, x = 1792 + c * 8, y = 384 + r * 8; g.fillStyle = rgb(204, 166, 108, v * ((r + c) % 2 ? 1 : 0.8)); if ((r + c) % 2) g.fillRect(x - 0.5, y + 1.2, 9, 5.8); else g.fillRect(x + 1.2, y - 0.5, 5.8, 9); }
+  g.save(); g.beginPath(); g.rect(1920, 384, 128, 128); g.clip(); g.fillStyle = '#4a3626'; g.fillRect(1920, 384, 128, 128); g.translate(1984, 448);
+  for (let r = 60; r > 1; r -= 2.3) { const v = 0.86 + hash(r, 231) * 0.26; g.fillStyle = rgb(198, 172, 138, (0.94 + (v - 0.99) * 0.6) * (r > 54 ? 0.6 : 1)); g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * 6.2832, R = r * (1 + 0.035 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 5)); g.lineTo(Math.cos(a) * R, Math.sin(a) * R); } g.fill(); }
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + hash(i, 232), l = 22 + hash(i, 233) * 36; g.strokeStyle = 'rgba(58,42,30,0.5)'; g.lineWidth = 0.8 + hash(i, 234) * 1; g.beginPath(); g.moveTo(Math.cos(a) * 3, Math.sin(a) * 3); g.lineTo(Math.cos(a + 0.05) * l, Math.sin(a + 0.05) * l); g.stroke(); }
+  g.restore();
   // Thổ cẩm: hoa văn hình học
   const sets = [['#8d1f2c', '#f0c24a', '#1f3a68', '#f4efe2'], ['#1f2b4d', '#d8442f', '#e9b93f', '#5fa08a'], ['#24201f', '#c9304a', '#f0d9a0', '#3f86a8'], ['#5c1f4a', '#ef8f3c', '#f4e6c8', '#2f6b57']];
   sets.forEach((c, i) => {
@@ -247,13 +255,22 @@ function drawAtlas(g: G, signs: string[]) {
       for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x + k * 16, y + 34); g.lineTo(x + k * 16 + 8, y + 24); g.lineTo(x + k * 16 + 16, y + 34); g.fill(); g.beginPath(); g.moveTo(x + k * 16, y + 94); g.lineTo(x + k * 16 + 8, y + 104); g.lineTo(x + k * 16 + 16, y + 94); g.fill(); }
     }
   });
+  // Sợi dệt nổi, vải bạc và sờn
+  for (let y = 512; y < 1024; y += 3) { g.fillStyle = `rgba(0,0,0,${0.1 + hash(y, 241) * 0.1})`; g.fillRect(0, y, 1024, 1.1); }
+  for (let x = 0; x < 1024; x += 4) { g.fillStyle = `rgba(${hash(x, 242) < 0.5 ? '255,240,220' : '20,12,10'},${0.05 + hash(x, 243) * 0.06})`; g.fillRect(x, 512, 1.6, 512); }
+  for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${hash(i, 244) < 0.6 ? '188,176,160' : '40,28,24'},0.05)`; g.beginPath(); g.ellipse(hash(i, 245) * 1024, 512 + hash(i, 246) * 512, 12 + hash(i, 247) * 46, 8 + hash(i, 248) * 24, 0, 0, 7); g.save(); g.clip(); g.fillRect(0, 512, 1024, 512); g.restore(); }
   // Bình phong: chữ khắc nền đá sẫm
   g.fillStyle = '#5d5a55'; g.fillRect(1024, 512, 1024, 512);
   for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${hash(i, 99) < 0.5 ? '30,28,26' : '220,218,210'},0.1)`; g.beginPath(); g.arc(1024 + hash(i, 100) * 1024, 512 + hash(i, 101) * 512, 1 + hash(i, 102) * 8, 0, 7); g.fill(); }
   g.strokeStyle = '#c9a75a'; g.lineWidth = 8; g.strokeRect(1056, 544, 960, 448); g.lineWidth = 3; g.strokeRect(1072, 560, 928, 416);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ecd08a';
   g.font = '700 150px Georgia, "Times New Roman", serif'; g.fillText('CHỢ PHIÊN', 1536, 700);
-  g.font = '700 118px Georgia, "Times New Roman", serif'; g.fillText('SA PA', 1536, 860);
+  g.font = '700 118px Georgia, "Times New Roman", serif'; g.fillText('BẢN MÂY', 1536, 860);
+  // Bóng trong nét khắc, nhũ vàng tróc, rêu và vệt nước trên đá
+  g.save(); g.beginPath(); g.rect(1024, 512, 1024, 512); g.clip();
+  for (let i = 0; i < 2600; i++) { const v = hash(i, 251); g.fillStyle = v < 0.45 ? 'rgba(74,71,66,0.42)' : v < 0.8 ? 'rgba(40,38,36,0.22)' : 'rgba(214,210,200,0.16)'; g.beginPath(); g.ellipse(1024 + hash(i, 252) * 1024, 512 + hash(i, 253) * 512, 0.8 + hash(i, 254) * 3.4, 0.8 + hash(i, 255) * 2.4, hash(i, 256) * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 26; i++) { const x = 1024 + hash(i, 257) * 1024, w = 5 + hash(i, 258) * 26, l = 90 + hash(i, 259) * 330, gr = g.createLinearGradient(0, 512, 0, 512 + l); gr.addColorStop(0, 'rgba(26,28,26,0.36)'); gr.addColorStop(1, 'rgba(26,28,26,0)'); g.fillStyle = gr; g.fillRect(x, 512, w, l); }
+  g.restore();
   // Biển gỗ
   signs.forEach((text, i) => {
     const x = (i % 2) * 1024, y = 1024 + Math.floor(i / 2) * 85, [bg, fg] = [['#5b3620', '#ffe2a6'], ['#1f4b48', '#f6ecd2'], ['#7a2419', '#ffe9bf'], ['#ead9b4', '#5a2414']][i % 4];
@@ -263,6 +280,12 @@ function drawAtlas(g: G, signs: string[]) {
     g.fillStyle = fg; g.font = '700 54px "Segoe UI", system-ui, sans-serif';
     // Biển thật rộng `w` m, cao 0,55 m: bù méo theo tỉ lệ ô ảnh (xem SIGN_H trong build.ts)
     g.save(); g.translate(x + 512, y + 45); g.scale(signScale[i] ?? 1, 1); g.fillText(text, 0, 0, 970 / (signScale[i] ?? 1)); g.restore();
+    // Sơn tróc theo thớ gỗ, mép sẫm, vệt nước: chữ vẫn đọc rõ
+    g.save(); g.beginPath(); g.rect(x, y, 1024, 85); g.clip();
+    for (let k = 0; k < 90; k++) { const v = hash(i, k, 21); g.fillStyle = v < 0.5 ? 'rgba(122,98,74,0.5)' : v < 0.8 ? 'rgba(30,20,14,0.3)' : 'rgba(236,226,206,0.16)'; const l = 8 + hash(i, k, 22) ** 2 * 90; g.fillRect(x + hash(i, k, 23) * 1024, y + hash(i, k, 24) * 85, l, 0.8 + hash(i, k, 25) * 1.5); }
+    for (const q of [28, 57]) { g.fillStyle = 'rgba(14,9,6,0.55)'; g.fillRect(x, y + q, 1024, 1.6); }
+    const e = g.createLinearGradient(0, y, 0, y + 85); e.addColorStop(0, 'rgba(12,8,6,0.4)'); e.addColorStop(0.16, 'rgba(12,8,6,0)'); e.addColorStop(0.8, 'rgba(12,8,6,0)'); e.addColorStop(1, 'rgba(12,8,6,0.42)'); g.fillStyle = e; g.fillRect(x, y, 1024, 85);
+    g.restore();
   });
 }
 const signScale: number[] = [];

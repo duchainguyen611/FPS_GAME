@@ -115,6 +115,8 @@ export const ATLAS = {
   screen: uvOf(0, 1416, 1536, 512),
   /** Gỗ chạm mây, sơn son thếp vàng (cửa, khám thờ). */
   carved: uvOf(1280, 640, 512, 768),
+  /** Dải mây cuốn quanh cột sơn son (lặp liền mép ngang). */
+  band: uvOf(1536, 1416, 512, 256),
 };
 /** Mặt ấn đá hư cấu của khu di tích: ngôi sao, vòng răng lược, vòng ngọn lửa xen trăng khuyết. */
 function drum(g: G, cx: number, cy: number, R: number, ink: string) {
@@ -168,6 +170,13 @@ function drawAtlas(g: G) {
   drum(g, 768, 1650, 196, '#d9c489');
   for (const [x, y] of [[60, 1530], [120, 1660], [60, 1770], [1010, 1530], [1070, 1660], [1010, 1770]]) clouds(g, x, y, 440, 44, '#c9b27a');
   for (let r = 0; r < 2; r++) for (let x = 40; x < 1490; x += 48) { g.lineWidth = 4; g.beginPath(); g.arc(x + (r % 2) * 24, 1894, 24 + r * 10, Math.PI, 0); g.stroke(); }
+  // Dải mây quanh cột
+  g.fillStyle = '#6a1a12'; g.fillRect(1536, 1416, 512, 256);
+  for (let i = 0; i < 4; i++) { clouds(g, 1536 + i * 128 + 6, 1500, 100, 34, '#d2a046'); clouds(g, 1536 + i * 128 + 30, 1606, 80, 24, '#b88636'); }
+  for (const [y, h] of [[1420, 8], [1660, 8]]) { g.fillStyle = '#d2a046'; g.fillRect(1536, y, 512, h); }
+  // Bụi thời gian: loang sẫm, xước, thếp vàng sờn trên mọi tấm
+  for (let i = 0; i < 520; i++) { const x = hash(i, 201) * AW, y = hash(i, 202) * 1930, r = 14 + hash(i, 203) * 60; g.fillStyle = `rgba(${hash(i, 204) < 0.7 ? '20,16,12' : '120,112,92'},${0.03 + hash(i, 205) * 0.07})`; g.beginPath(); g.ellipse(x, y, r, r * (0.4 + hash(i, 206)), hash(i, 207) * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 2600; i++) { const x = hash(i, 211) * AW, y = hash(i, 212) * 1930; g.fillStyle = `rgba(${hash(i, 213) < 0.7 ? '26,18,12' : '176,164,136'},${0.12 + hash(i, 214) * 0.3})`; g.fillRect(x, y, 1 + hash(i, 215) * 3, 1 + hash(i, 216) * 9); }
 }
 export function atlas(): THREE.CanvasTexture {
   let t = cached.get('atlas');

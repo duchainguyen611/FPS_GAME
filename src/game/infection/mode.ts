@@ -45,7 +45,7 @@ export interface CreatureLook { form: FormId; scale: [number, number, number]; a
 const ZOMBIE_ANIM: [number, number] = [0.52, 0.85], HERO_TAIL = 0.35;
 export type InfFx = { k: 'swing'; heavy: boolean } | /** Vuốt cào trúng tường: [x, y, z, nx, ny, nz, loại mặt]. */ { k: 'scratch'; heavy: boolean; left: boolean; at: (number | string)[] } | { k: 'skill'; key: 'E' | 'Q' } | { k: 'parry' } | { k: 'orb'; what: 'land' | 'boom' | 'fizz'; kind: OrbKind; x: number; y: number; z: number };
 /** Việc người chơi yêu cầu (giao diện hoặc mạng); máy chủ kiểm tra lại hết. */
-export type InfAction = 'equip' | 'class' | 'hero' | 'decline';
+export type InfAction = 'equip' | 'class' | 'hero';
 
 export interface InfNet {
   h: unknown[];
@@ -488,7 +488,6 @@ export class InfectionMode {
         this.heroWants.push({ id: c.id, hero: v });
         return true;
       }
-      case 'decline': this.rules.declineHero(c.id); return true;
       default: return false;
     }
   }

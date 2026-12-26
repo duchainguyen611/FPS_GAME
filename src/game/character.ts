@@ -55,6 +55,9 @@ export function headCenterY(crouchAmt: number): number {
   return (lerp(h.stand[0], h.crouch[0], crouchAmt) + lerp(h.stand[1], h.crouch[1], crouchAmt)) / 2;
 }
 
+/** Độ cao (m, từ chân) của đỉnh đầu kể cả mũ ở mức ngồi `crouchAmt`: tên nổi trên đầu đặt ngay trên mốc này. */
+export const headTopY = (crouchAmt: number) => lerp(HIT_ZONES[0].stand[1], HIT_ZONES[0].crouch[1], crouchAmt);
+
 /** Hành động giữ phím: đặt bom / gỡ bom. */
 export interface Action { kind: 'plant' | 'defuse'; start: number; end: number }
 

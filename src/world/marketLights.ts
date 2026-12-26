@@ -34,12 +34,12 @@ export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots
   // Di Tích Cổ (Đại Dịch): cả sân, dưới mái, trong hầm được đèn lồng hắt ấm lên — trời tối mà vẫn đọc được dáng người
   co_lang: {
     roofY: 7, lampY: 7, spots: [], color: 0xffc890,
-    fill: { min: [-39, -1, -32], max: [39, 6.6, 32], color: 0xffd2a4, strength: 0.95, soft: 2, ceil: 0.5 },
+    fill: { min: [-39, -1, -32], max: [39, 6.6, 32], color: 0xf4dcc2, strength: 1.15, soft: 2, ceil: 0.6 },
   },
   // Khe Vọng (Vực Đá): đèn mỏ hắt xuống cả tuyến sân, quái và vạch báo đòn đọc rõ dưới vách tối
   khe_vong: {
     roofY: 7, lampY: 7, spots: [], color: 0xffd9ae,
-    fill: { min: [-33, -7, -157], max: [33, 7, 157], color: 0xf2e2cc, strength: 0.7, soft: 2, ceil: 0.5 },
+    fill: { min: [-40, -7, -157], max: [40, 7, 157], color: 0xe6e7e6, strength: 1.45, soft: 2, ceil: 0.6 },
   },
 };
 

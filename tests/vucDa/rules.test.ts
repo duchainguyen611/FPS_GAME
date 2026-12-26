@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BOSSES, MOB_KINDS, PACE, RULES, TIERS, type Tier } from '../../src/game/vucDa/config';
 import { maxHp, nadeDamage, noUps, planWave, points, seeded, TOTAL_MOBS, WAVES, waveSize } from '../../src/game/vucDa/rules';
-import { inRoom, marks, room, toWorld } from '../../src/world/kheVong/layout';
+import { cavesOf, inCave, inRoom, marks, room, toWorld } from '../../src/world/kheVong/layout';
 import { beatsBetween, sceneCam, sceneFrame, SCENES, type SceneId } from '../../src/game/vucDa/cutscene';
 import { FUN_MODES } from '../../src/ui/hubData';
-import { bench, idle } from './drive';
+import { inside } from '../../src/game/vucDa/strikes';
+import { bench, idle, sidesOf } from './drive';
+import { blockedAt } from '../../src/world/collision';
+import type { VucImpact } from '../../src/game/vucDa/mode';
+import { WEAPONS } from '../../src/game/weapons';
+import { GUN_TABS, itemsOf } from '../../src/ui/gunTabs';
 
 describe('Vực Đá: số liệu', () => {
   it('nằm trong Đấu giải trí', () => { expect(FUN_MODES.some((m) => m.id === 'vucda')).toBe(true); });
@@ -17,17 +22,46 @@ describe('Vực Đá: số liệu', () => {
 });
 
 describe('Vực Đá: vòng đời trận', () => {
+  it('Thiết Giác gục cạnh trụ hãm: trụ không che thân nó trong phim', () => {
+    const boxes = bench().boxes, clear = (x: number, y: number, z: number) => !blockedAt(boxes, x, y - 0.2, z, 0.25, 0.4);
+    for (const p of marks(2, 'R')) {
+      const q = boxes.find((v) => p.x > v.minX && p.x < v.maxX && p.z > v.minZ && p.z < v.maxZ && v.maxY > 1)!;
+      for (let a = 0; a < 32; a++) {
+        const yaw = (a * Math.PI) / 16, b = { x: p.x + Math.sin(yaw) * 4, z: p.z + Math.cos(yaw) * 4, yaw };
+        if (!inRoom(2, b.x, b.z, 3)) continue;
+        const f = sceneFrame('chet_thiet_giac', b, clear);
+        for (let t = 0; t < 5; t += 0.2) {
+          const c = sceneCam('chet_thiet_giac', t, f);
+          for (let k = 0.02; k < 0.98; k += 0.02) {
+            const x = c.x + (b.x - c.x) * k, y = c.y + (2.5 - c.y) * k, z = c.z + (b.z - c.z) * k;
+            expect(x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ && y < q.maxY, `góc ${a}, giây ${t.toFixed(1)}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+  it('bắn đầu bọc giáp Thiết Giác: báo trúng giáp, không báo trúng đầu', () => {
+    const b = bench(), hits: (VucImpact | undefined)[] = [];
+    b.mode['enterStage'](2, true); b.mode['startBoss']();
+    const o = b.mode.boss!; o.state = 'ready';
+    b.vucHit = ((...a: [unknown, boolean, boolean, number, VucImpact?]) => { hits.push(a[4]); }) as typeof b.vucHit;
+    const f = { x: -Math.sin(o.yaw), z: -Math.cos(o.yaw) }, d = { x: -f.x, y: 0, z: -f.z }, c = b.chars[0];
+    const ref = b.mode.trace({ x: o.x + f.x * 9, y: 2, z: o.z + f.z * 9 }, d, 20)!;
+    expect(ref.part).toBe('head');
+    b.mode.shot(c, ref, WEAPONS.ak47, 1, d);
+    expect(hits[0]).toMatchObject({ head: false, dull: true, rank: 'boss' });
+  });
   it('quái trên sân không vượt trần của đợt', () => {
     const b = bench(); let top = 0;
     b.mode['enterStage'](1, true); b.mode['startWave'](0);
     idle(b, 25, () => { top = Math.max(top, b.mode.mobs.list.length); for (const c of b.chars) b.mode.slot(c).guard = b.time + 9; return false; });
     expect(top).toBeGreaterThan(0); expect(top).toBeLessThanOrEqual(WAVES[0].cap + PACE[b.mode.tier].capAdd[0]);
   });
-  it('quái chen nhau sát tường không bị hất ra ngoài hang', () => {
+  it('quái chen nhau sát tường không bị hất ra ngoài sân và hang', () => {
     for (const seed of [7, 8, 9]) {
       const b = bench('thuong', seed); let far = 0;
       b.mode['enterStage'](1, true); b.mode['startWave'](0);
-      idle(b, 25, () => { for (const o of b.mode.mobs.list) if (!inRoom(1, o.x, o.z, -3)) far++; for (const c of b.chars) b.mode.slot(c).guard = b.time + 9; return false; });
+      idle(b, 25, () => { for (const o of b.mode.mobs.list) if (!inRoom(1, o.x, o.z) && !inCave(o.x, o.z)) far++; for (const c of b.chars) b.mode.slot(c).guard = b.time + 9; return false; });
       expect(far).toBe(0);
     }
   });
@@ -51,6 +85,58 @@ describe('Vực Đá: vòng đời trận', () => {
       const o = m.mobs.add('tho_lo', e.x, e.z); idle(b, 2.5);
       expect(Math.hypot(o.x - e.x, o.z - e.z), `ải ${stage} cửa ${e.x}, ${e.z}`).toBeGreaterThan(2); expect(m.stats.mobStuck).toBe(0);
     }
+  });
+  it('mỗi ải đúng một thùng đạn: xa hang, không ngập, đi tới được và một lần lấy là đầy kho', () => {
+    for (const stage of [1, 2, 3, 4, 5]) {
+      const b = bench(), m = b.mode, a = b.chars[0]; m['enterStage'](stage, true); m['startWave'](0); m['groups'] = [];
+      const spots = m.ammoSpots(), from = marks(stage, 'P')[2]; expect(spots.length).toBe(1);
+      spots.forEach((p, i) => {
+        const where = `ải ${stage} thùng ${i}`;
+        for (const c of cavesOf(stage)) expect(Math.hypot(p.x - c.mouth.x, p.z - c.mouth.z), where).toBeGreaterThanOrEqual(15);
+        if (stage === 3) expect(inside({ k: 'flood', stage: 3 }, p.x, p.z, p.y), where).toBe(false);
+        expect(inRoom(stage, p.x, p.z, 1), where).toBe(true); 
+        // Tâm thùng là hộp chặn: đo chỗ đứng cạnh thùng, ít nhất ba phía tới được và lấy được đạn thật
+        const open = sidesOf(m, p); expect(open.length, where).toBeGreaterThanOrEqual(3);
+        for (const s of open) {
+          const w = `${where} phía ${s.side}`;
+          m['enterStage'](stage, true); m['startWave'](0); m['groups'] = [];
+          expect(b.nav.findPath(from.x, from.z, s.x, s.z, from.y, s.y), w).toBeTruthy();
+          a.pos.set(s.x, s.y, s.z); const full = a.slots.primary!.reserve; expect(full).toBeGreaterThan(0); a.slots.primary!.reserve = 0;
+          idle(b, RULES.ammo.hold + 0.3, () => { m.slot(a).guard = b.time + 9; m.use(a, true, b.dt); return a.slots.primary!.reserve > 0; });
+          m.use(a, false, b.dt);
+          expect(a.slots.primary!.reserve, w).toBe(full); expect(m.ammoLeft(a, i), w).toBeGreaterThan(RULES.ammo.cooldown - 1);
+        }
+      });
+    }
+  });
+  it('cạn sạch đạn ở xa thùng: 5 giây sau có một băng súng phụ, rồi mỗi 20 giây một băng', () => {
+    const b = bench(), m = b.mode, a = b.chars[0]; m['enterStage'](4, true); m['startWave'](0); m['groups'] = [];
+    const p = toWorld(4, 14, 95), q = a.slots.secondary!, empty = () => { a.pos.set(p.x, 0, p.z); m.slot(a).guard = b.time + 9; a.slots.primary!.mag = a.slots.primary!.reserve = q.mag = q.reserve = 0; };
+    expect(Math.hypot(p.x - m.ammoSpots()[0].x, p.z - m.ammoSpots()[0].z)).toBeGreaterThan(40);
+    empty(); idle(b, RULES.ammo.dryWait - 0.3); expect(q.reserve).toBe(0); idle(b, 0.6); expect(q.reserve).toBe(q.def.mag);
+    empty(); idle(b, RULES.ammo.dryEvery - 1); expect(q.reserve).toBe(0); idle(b, 1.5); expect(q.reserve).toBe(q.def.mag);
+  });
+  it('bot hết đạn: đi lấy tối đa hai người một lượt, rồi cả đội đều được nạp đầy', () => {
+    for (const stage of [1, 3, 5]) {
+      const b = bench('thuong', 4), m = b.mode; m['enterStage'](stage, true); m['startWave'](0); m['groups'] = [];
+      for (const c of b.chars) c.slots.primary!.reserve = 0;
+      let most = 0; m.hold = -1;
+      b.run(75, () => { m['groups'] = []; m['nextGroup'] = 1e9; most = Math.max(most, b.chars.filter((c) => m.slot(c).task === 'Tiếp đạn').length); return b.chars.every((c) => m.ammoShare(c) > 0.9); });
+      expect(most, `ải ${stage}`).toBe(2); expect(b.chars.every((c) => m.ammoShare(c) > 0.9), `ải ${stage}`).toBe(true);
+    }
+  });
+  it('bot áp tải xe đang bị vây thì không bỏ xe đi lấy đạn khi còn đạn', () => {
+    const b = bench('thuong', 4), m = b.mode; m['enterStage'](4, true); m['startWave'](0); m['groups'] = [];
+    const c = b.chars[0], mind = m.bots['mind'](c), p = c.slots.primary!; p.reserve = 0; p.mag = 5;
+    for (let i = 0; i < 3; i++) m.mobs.add('tho_lo', c.pos.x + i, c.pos.z - 6);
+    expect(m.bots['wantAmmo'](mind)).toBe(false); p.mag = 0; expect(m.bots['wantAmmo'](mind)).toBe(true);
+    p.mag = 5; m.mobs.clear(); expect(m.bots['wantAmmo'](mind)).toBe(true);
+  });
+  it('kho súng có đủ mọi súng, và lấy được từng khẩu', () => {
+    const all = Object.values(WEAPONS).filter((d) => d.slot === 'primary' || d.slot === 'secondary').map((d) => d.id), list = itemsOf(GUN_TABS).flat();
+    expect([...list].sort()).toEqual([...all].sort()); expect(Math.max(...itemsOf(GUN_TABS).map((l) => l.length))).toBeLessThanOrEqual(10);
+    const b = bench(), a = b.chars[0];
+    for (const id of list) { expect(b.mode.request(a, 'gun', id), id).toBe(true); expect(a.slots[WEAPONS[id].slot as 'primary' | 'secondary']!.def.id).toBe(id); }
   });
   it('gục, cứu dậy, rồi bị loại nếu không ai cứu', () => {
     const b = bench(), m = b.mode, [a, c] = b.chars;

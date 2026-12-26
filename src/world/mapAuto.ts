@@ -1,3 +1,4 @@
+import { keepNav, savedNav } from './navStore';
 import { getPits, lineOfSight, setPits, underWater, type AABB, type Pit } from './collision';
 import { buildNavRadar } from './navRadar';
 import { buildMapData, CELL, GRID, inRect, ORIGIN, setMapBounds, type MapData, type MapId, type P, type Rect, type UtilSpot } from './mapData';
@@ -20,7 +21,9 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
     setPits([]);   // bản đồ không có hồ lội được (Huế) không tự đặt → khỏi dính hồ của bản đồ trước
     const map = buildMapData(id);
     const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
-    const nav = new NavGrid(navBoxes(map));
+    const old = savedNav(id), nav = new NavGrid([], undefined, true);
+    for (const _ of nav.steps(navBoxes(map), undefined, old)) { /* chạy hết */ }
+    if (!old) keepNav(id, nav.save());
     if (map.auto) deriveTactics(map, nav);
     if (map.radarFromNav && !map.radar) map.radar = buildNavRadar(map, nav);
     prepared.set(id, p = { map, nav, bounds, pits });
@@ -61,9 +64,10 @@ export function prepareMapAsync(id: MapId, pause: () => Promise<void>, budgetMs 
   const bounds = { cell: CELL, grid: GRID, origin: ORIGIN }, pits = getPits();
   const nav = new NavGrid(map.boxes, undefined, true);   // chụp ORIGIN của bản đồ này
   restore(outer);
-  const navSteps = nav.steps(navBoxes(map));
+  const kept = savedNav(id), navSteps = nav.steps(navBoxes(map), undefined, kept);
   const steps = (function* () {
     yield* navSteps;
+    if (!kept) keepNav(id, nav.save());
     if (map.auto) yield* deriveTacticsSteps(map, nav);
   })();
   let finished = false;

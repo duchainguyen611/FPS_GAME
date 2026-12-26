@@ -11,10 +11,10 @@ export const ACCENT = { normal: '#ffb224', online: '#5ab4ff', practice: '#b4e04c
 
 /** Một dòng mô tả dưới tên bản đồ (mục 3.1). */
 export const MAP_BLURB: Record<MapId, string> = {
-  hue: 'Ngọ Môn, hồ sen, sân điện',
+  hue: 'Cổng thành, hồ sen, sân điện',
   ha_noi: 'Phố nghề, tháp giữa hồ',
   sai_gon: 'Kênh, chợ, dãy chung cư',
-  da_nang: 'Tháp Chăm, Chợ Hàn, vòng quay',
+  da_nang: 'Tháp gạch, chợ sông, vòng quay',
   sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
   co_lang: 'Khu di tích bỏ hoang, chiều tối, sương nhẹ',
   khe_vong: 'Mỏ than bỏ hoang bên vịnh, năm sân nối nhau xuống đáy',
@@ -55,11 +55,11 @@ export const FUN_MODES: FunMode[] = [
   },
   {
     id: 'teamdeathmatch', name: 'Đấu đội', tagline: '8 đấu 8, đội hạ nhiều hơn thắng', accent: '#7cc4ff', weapon: 'm4a4',
-    rules: '16 người, hai đội. Hồi sinh sau 3 giây, trận 12 phút. Mỗi 2 phút cả phòng đổi nhóm súng, từ súng lục tới súng trường. Chết rồi bấm B để chọn khẩu. Nhân vật ngẫu nhiên trong 16 mẫu, đồng đội cùng phe với bạn. Bản đồ Sa Pa.',
+    rules: '16 người, hai đội. Hồi sinh sau 3 giây, trận 12 phút. Mỗi 2 phút cả phòng đổi nhóm súng, từ súng lục tới súng trường. Chết rồi bấm B để chọn khẩu. Nhân vật ngẫu nhiên trong 16 mẫu, đồng đội cùng phe với bạn. Bản đồ Bản Mây.',
   },
   {
     id: 'infection', name: 'Đại Dịch', tagline: 'Sống sót hoặc lây nhiễm', accent: '#8fd14a', weapon: 'xm1014',
-    rules: '16 người, 12 vòng, mỗi vòng tối đa 3 phút (tối đa khoảng 40 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 người) thì bấm E chọn một trong ba Hero. Bản đồ Di Tích Cổ.',
+    rules: '16 người, 12 vòng, mỗi vòng tối đa 3 phút (tối đa khoảng 40 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 Chiến Binh) thì bấm E lúc nào cũng được để biến thành một trong ba Chiến Giáp. Bản đồ Di Tích Cổ.',
   },
   {
     id: 'vucda', name: 'Vực Đá Thức Giấc', tagline: '5 người xuống mỏ, hạ 3 boss', accent: '#ffb224', weapon: 'ak47',

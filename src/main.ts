@@ -3,6 +3,7 @@ import { mountKeybindsPanel } from './ui/keybindsPanel';
 import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, VUC_DA_MAPS, type MapId } from './world/mapData';
 import { TIERS, tierOf } from './game/vucDa/config';
 import { nextFrame, whenHidden } from './core/nextFrame';
+import { openNavs } from './world/navStore';
 import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
 import type { Difficulty } from './ai/types';
 import { closeShots, openShots, warmWeaponIcons } from './game/weaponIcons';
@@ -36,8 +37,30 @@ if (!gl2) {
 }
 // Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
 await loadAssets((done, total) => { $('loading-text').textContent = `Đang tải mô hình… ${Math.round((done / total) * 100)}%`; }, settings.map);
+// Nơi game đang chạy: launcher .exe (Electron), ứng dụng Điểm Nóng (/app/g/…, game đã tải về máy)
+// hay trang web thường (/play/).
+const inLauncher = navigator.userAgent.includes('Electron/');
+const inApp = location.pathname.includes('/app/g/');
+
+/** Thứ tự dựng sẵn: nền của Đấu giải trí / online trước (bấm tab là cần tới), rồi các map còn lại. */
+const otherMaps = [...new Set<MapId>(['da_nang', 'sai_gon', 'co_lang', 'sa_pa', 'khe_vong', ...ALL_MAPS.map((m) => m.id)])].filter((id) => id !== settings.map);
+/** Hình trên tường và giọng đọc game chỉ lấy khi cần tới: tải trước vào bộ nhớ đệm trình duyệt. Lỗi thì thôi, lúc cần sẽ tải lại. */
+async function fetchExtras() {
+  const m = (await (await fetch(new URL('../manifest.json', location.href))).json()) as { files: { path: string }[] };
+  const want = m.files.filter((f) => /^assets\/(tex|audio\/announcer_v2)\//.test(f.path));
+  await Promise.all(want.map(async (f) => { await (await fetch(new URL(`../${f.path}`, location.href))).arrayBuffer(); }));
+}
+/**
+ * Trang web: tải hết dữ liệu ngay ở màn hình chờ (người dùng 2026-12-26), chạy song song với lúc chụp chân dung, dựng khu phố.
+ * Launcher / ứng dụng đã có sẵn file trên máy nên không phải chờ.
+ */
+const mapFrac = new Map<MapId, number>();
+const allData = inLauncher || inApp ? null : Promise.all([
+  ...otherMaps.map((id) => loadMapModel(id, (f) => mapFrac.set(id, f)).then(() => { mapFrac.set(id, 1); })),
+  fetchExtras().catch(() => { /* chạy dev không có manifest.json */ }),
+]);
 $('loading-text').textContent = 'Đang chuẩn bị chân dung…';
-await openShots();   // bản đã cài: ảnh chụp từ lần mở trước, khỏi chụp lại
+await Promise.all([openShots(), openNavs()]);   // bản đã cài: ảnh chụp từ lần mở trước, khỏi chụp lại
 await warmPortraits();
 $('loading-text').textContent = 'Đang dựng khu phố…';
 // Vẽ sẵn hình súng (bảng hạ gục, menu mua) để không giật khung hình ở lần hạ gục đầu tiên
@@ -48,19 +71,26 @@ const game = new Game($('game'), settings);
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
 
-// Nơi game đang chạy: launcher .exe (Electron), ứng dụng Điểm Nóng (/app/g/…, game đã tải về máy)
-// hay trang web thường (/play/).
-const inLauncher = navigator.userAgent.includes('Electron/');
-const inApp = location.pathname.includes('/app/g/');
-
 /**
  * Chuẩn bị sẵn các bản đồ còn lại (tải hình, dựng, biên dịch shader) để đổi bản đồ ở menu là đổi ngay.
  * Làm ngầm sau khi menu hiện, ở cả trang web lẫn launcher / ứng dụng: người chơi vào sảnh ngay khi bản đồ đang chọn xong.
  */
-const otherMaps = ALL_MAPS.map((m) => m.id).filter((id) => id !== settings.map);
-async function prebuildOtherMaps() {
-  await Promise.all(otherMaps.map((id) => loadMapModel(id)));
-  await game.prebuildMaps(otherMaps);
+let prebuilding: Promise<void> | null = null;
+const prebuildOtherMaps = () => (prebuilding ??= game.prebuildMaps(otherMaps, (id) => loadMapModel(id)));
+/** Chờ bản đồ dựng xong (ưu tiên trước các bản đồ khác), sảnh vẫn chạy trong lúc chờ. Hàng đợi đã hết mà chưa có thì thôi, useMap tự dựng. */
+async function buildAhead(id: MapId) {
+  if (game.mapBuilt(id)) return;
+  let over = false;
+  void prebuildOtherMaps().then(() => { over = true; });
+  await nextFrame();
+  if (!over) await Promise.race([game.wantMap(id), prebuildOtherMaps()]);
+}
+if (allData) {
+  const show = () => { $('loading-text').textContent = `Đang tải bản đồ và âm thanh… ${Math.round((otherMaps.reduce((s, id) => s + (mapFrac.get(id) ?? 0), 0) / otherMaps.length) * 100)}%`; };
+  show();
+  const timer = setInterval(show, 200);
+  await allData;
+  clearInterval(timer);
 }
 // Đã dựng xong cảnh và biên dịch shader → bỏ màn hình chờ
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('hidden')));
@@ -152,6 +182,8 @@ function roomScene(): { map: MapId; view: LobbyView } | null {
   const map = host ? settings.map : clientMap;
   return LOBBY_FUN_VIEWS[fun] ?? { map, view: LOBBY_VIEWS[map] };
 }
+/** Bản đồ đã chờ dựng trước một lần (chờ rồi mà vẫn chưa có thì dựng ngay, không chờ mãi). */
+const triedAhead = new Set<MapId>();
 function updateCrew() {
   if (game.running) return;
   let spec: LobbyPerson[] | null = null;
@@ -195,9 +227,16 @@ function updateCrew() {
     layout = 'right';
   }
   const want = sceneMap();
+  // Bối cảnh chưa dựng xong: giữ cảnh cũ, nút vẫn bấm được, xong thì đổi (trước đây dựng ngay tại đây, đứng hình nhiều giây)
+  const wait = !game.mapBuilt(want) && !triedAhead.has(want);
+  menu.classList.toggle('scene-busy', wait);
+  if (wait) {
+    void loadMapModel(want).then(() => buildAhead(want)).catch(() => { /* lỗi tải: useMap dựng bản thay thế */ })
+      .then(() => { triedAhead.add(want); if (!game.running && sceneMap() === want) updateCrew(); });
+    return;
+  }
   if (game.map.id !== want) {
     game.setLobbyCrew(null);
-    if (!mapReady(want)) { void loadMapModel(want).then(() => { if (!game.running && sceneMap() === want) updateCrew(); }); return; }
     game.useMap(want);
   }
   game.setLobbyAerial(screen === 'practice');
@@ -256,7 +295,7 @@ function showScreen(s: Screen) {
   if (s === 'online') { status(''); renderLobby(); }
   if (s === 'practice') markPracticeMap(practicePick.map);
   if (s === 'normal') rollNormalTeam();
-  if (s === 'fun') { rollFunSide(); fillImages(); void shootCards(); }
+  if (s === 'fun') { rollFunSide(); fillImages(); }
   updateCrew();
 }
 document.querySelectorAll<HTMLElement>('.hub-tab[data-screen]').forEach((t) => t.addEventListener('click', () => {
@@ -406,6 +445,7 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
   game.input.enterFullscreen();
   try {
     if (!mapReady(map)) await ensureMap(map, (text) => { loading.textContent = text; });
+    if (!game.mapBuilt(map)) { loading.textContent = `Đang dựng bản đồ ${mapName(map)}…`; await buildAhead(map); }
     if (practice) {
       loading.textContent = 'Đang chuẩn bị bia tập…';
       await nextFrame();
@@ -475,29 +515,10 @@ function fillImages() {
     if (url) img.src = url;
   });
 }
-/**
- * Ảnh nền thẻ chế độ: chụp cảnh bản đồ nền của từng chế độ (một lần, lần đầu mở Đấu giải trí),
- * nhân vật trên thẻ là ảnh chân dung bên phải. Chưa chụp được (WebGL lỗi) thì thẻ nền tối như cũ.
- */
-let cardsShot = false;
-async function shootCards() {
-  if (cardsShot) return;
-  cardsShot = true;
-  for (const [i, m] of FUN_MODES.entries()) {
-    const fv = LOBBY_FUN_VIEWS[m.id];
-    if (!fv) continue;
-    await loadMapModel(fv.map);
-    if (game.running || screen !== 'fun') { cardsShot = false; break; }
-    game.setLobbyCrew(null);
-    if (game.map.id !== fv.map) game.useMap(fv.map);
-    game.setLobbyCrew(null, 'hero', fv.view);
-    try {
-      const url = game.snapshot(480, 180);
-      funList.querySelector<HTMLElement>(`.fun-card[data-i="${i}"]`)?.style.setProperty('--shot', `url(${url})`);
-    } catch { /* không đọc được ảnh canvas */ }
-  }
-  updateCrew();
-}
+// Ảnh nền thẻ chế độ: chụp sẵn bằng scripts/fun-cards.mjs (trước đây chụp lúc mở tab, phải dựng cả 5 bản đồ → đứng hình)
+FUN_MODES.forEach((m, i) => {
+  if (LOBBY_FUN_VIEWS[m.id]) funList.querySelector<HTMLElement>(`.fun-card[data-i="${i}"]`)?.style.setProperty('--shot', `url(${new URL(`../assets/cards/${m.id}.jpg`, location.href).href})`);
+});
 function renderTier() {
   const t = Math.max(0, funSel.tier);
   tierRow.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === t));

@@ -137,7 +137,7 @@ export abstract class Boss {
   protected safeWarn(shapes: Shape[], base: number, need?: (c: Character) => number): number | null {
     let w = base;
     for (const c of this.m.up()) {
-      const e = need ? need(c) : escape(this.m.host.nav, c.pos, shapes)?.d ?? Infinity;
+      const e = need ? need(c) : escape(this.m.ground, c.pos, shapes)?.d ?? Infinity;
       if (!Number.isFinite(e)) return null;
       if (e > 0) w = Math.max(w, RULES.reaction + e / RULES.walk + RULES.margin);
     }
@@ -265,7 +265,7 @@ export class Boar extends Boss {
     if (s.src !== 'rush') return;
     const q = along({ x: this.x, z: this.z, yaw: this.yaw }, c.pos.x, c.pos.z), f = fwd(this.yaw), k = q.b >= 0 ? 1 : -1;
     const at = { x: c.pos.x - f.z * k * BOAR.push, z: c.pos.z + f.x * k * BOAR.push };
-    if (this.m.host.nav.walkable(c.pos.x, c.pos.z, at.x, at.z, c.pos.y, c.pos.y) && this.m.fits(at.x, c.pos.y, at.z)) { c.pos.x = at.x; c.pos.z = at.z; }
+    if (this.m.ground.walkable(c.pos.x, c.pos.z, at.x, at.z, c.pos.y, c.pos.y) && this.m.fits(at.x, c.pos.y, at.z)) { c.pos.x = at.x; c.pos.z = at.z; }
   }
   protected onPhase(p: number) { if (p === 1) this.m.summon('bat_nhay', BOAR.adds); }
   protected idle(dt: number) {

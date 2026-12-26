@@ -1,0 +1,81 @@
+.vd-hits {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.vd-hits[hidden], .vd-hits [hidden] { display: none; }
+.vd-amount {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: italic 900 clamp(17px, 2.7vh, 29px)/1 "Arial Black", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  color: #fff;
+  -webkit-text-stroke: .18em #16100e;
+  paint-order: stroke fill;
+  text-shadow: 0 .12em .13em #080507;
+  will-change: transform, opacity;
+}
+.vd-amount.head { color: #ff3922; -webkit-text-stroke-color: #300b07; }
+.vd-amount.weak { color: #ffbf37; }
+.vd-amount.dull { color: #a9b0b5; }
+.vd-amount.head::after, .vd-amount.weak::after {
+  content: attr(data-value);
+  position: absolute;
+  inset: 0 -.24em 0 0;
+  background: linear-gradient(#fff4ad 5%, #ffb432 44%, #ff7b08 92%);
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.vd-amount.head::after { background-image: linear-gradient(#ffbe54 0%, #ff4927 42%, #ff1d0a 77%, #cf170d); }
+.vd-medal {
+  --edge: #b7fff4;
+  --alloy: #2da592;
+  --eye: #39ffde;
+  position: absolute;
+  left: 50%;
+  top: 65%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  width: clamp(124px, 19vh, 216px);
+  filter: drop-shadow(0 3px 4px #000a);
+}
+.vd-medal.elite { --edge: #ffe6a0; --alloy: #bd691c; --eye: #ffc444; width: clamp(136px, 21vh, 234px); }
+.vd-medal.boss { --edge: #ffe493; --alloy: #e6421e; --eye: #ff4121; width: clamp(160px, 25vh, 278px); }
+.vd-medal.head { --eye: #ff3a24; }
+.vd-medal svg { display: block; width: 100%; height: auto; overflow: visible; }
+.vd-medal.mob .vd-fin, .vd-medal:not(.boss) .vd-crown { display: none; }
+.vd-medal strong {
+  margin-top: -3%;
+  padding: .15em 1.3em .19em;
+  border-block: 1px solid var(--alloy);
+  background: linear-gradient(90deg, transparent, #0b1118ed 17% 83%, transparent);
+  color: var(--edge);
+  font: 900 clamp(11px, 1.58vh, 18px)/1.16 "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .067em;
+  white-space: nowrap;
+}
+.vd-medal b {
+  position: absolute;
+  top: 45%;
+  left: 73%;
+  font: italic 900 clamp(18px, 2.75vh, 33px)/1 "Segoe UI", sans-serif;
+  color: #fff1bf;
+  -webkit-text-stroke: .2em #16100e;
+  paint-order: stroke fill;
+}
+#vd-hud:has(.vd-use:not(:empty)) .vd-medal { left: 66%; }
+@media (max-height: 640px) {
+  .vd-medal { top: 62%; width: 106px; }
+  .vd-medal.elite, .vd-medal.boss { width: 122px; }
+}
+@media (max-height: 540px) {
+  .vd-medal { left: 70%; }
+}

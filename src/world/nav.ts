@@ -23,6 +23,13 @@ const NARROW_R = 3;
 
 export interface NavPoint { x: number; z: number; y: number }
 
+/** Phần tốn công tính của lưới, cất lại được (navStore.ts). `boxes`: số hộp lúc tính, lệch thì bỏ. */
+export interface NavSave {
+  n: number; boxes: number; flat: boolean;
+  blocked: Uint8Array; wet: Uint8Array; cellStart: Int32Array; nodeY: Float32Array; nodeCell: Int32Array;
+  edgeStart: Int32Array; edgeTo: Int32Array; edgeCost: Float32Array;
+}
+
 /**
  * Lưới đường đi 1 m nhiều tầng + A* + làm mượt đường.
  * Mỗi ô có thể có nhiều "nút" ở các độ cao khác nhau (mặt đất, mặt sàn tầng trên, mặt dốc, bậc cầu thang).
@@ -81,7 +88,7 @@ export class NavGrid {
    * mỗi lần chạy tiếp.
    * @example const nav = new NavGrid(boxes, 0.45, true); for (const _ of nav.steps(boxes)) {}
    */
-  *steps(boxes: AABB[], agentRadius = 0.45): Generator<void, void, void> {
+  *steps(boxes: AABB[], agentRadius = 0.45, saved?: NavSave): Generator<void, void, void> {
     boxes = boxes.filter((b) => !b.crawl);   // lối chui: bot tự ngồi khi qua
     const self = this as { -readonly [K in 'n' | 'blocked' | 'flat']: NavGrid[K] };
     const ORIGIN = this.origin;
@@ -129,6 +136,15 @@ export class NavGrid {
         }
       }
       this.onTopCells.set(b, cells);
+    }
+
+    this.boxCount = boxes.length;
+    if (saved && saved.n === n && saved.boxes === boxes.length) {
+      const { n: _n, boxes: _b, flat, blocked, ...rest } = saved;
+      self.flat = flat; self.blocked = blocked;
+      Object.assign(this, rest);
+      this.searchArrays();
+      return;
     }
 
     // 1. Nút: các mặt đứng được trong từng ô
@@ -270,12 +286,25 @@ export class NavGrid {
     let flat = true;
     for (let u = 0; u < M; u++) if (this.nodeY[u] > STEP_HEIGHT + 0.01) { flat = false; break; }
     self.flat = flat;
+    this.searchArrays();
+  }
+
+  private boxCount = 0;
+  /** Kết quả đã tính để cất lại (dùng chung mảng, không chép). */
+  save(): NavSave {
+    const { n, flat, blocked, wet, cellStart, nodeY, nodeCell, edgeStart, edgeTo, edgeCost } = this;
+    return { n, boxes: this.boxCount, flat, blocked, wet, cellStart, nodeY, nodeCell, edgeStart, edgeTo, edgeCost };
+  }
+
+  /** Mảng nháp cho việc tìm đường. */
+  private searchArrays() {
+    const M = this.nodeY.length;
     this.g = new Float32Array(M);
     this.f = new Float32Array(M);
     this.parent = new Int32Array(M);
     this.state = new Uint8Array(M);
     this.seen = new Uint32Array(M);
-    this.heap = new Int32Array(Math.max(1, to.length + M));
+    this.heap = new Int32Array(Math.max(1, this.edgeTo.length + M));
   }
 
   /** Độ cao đứng thật tại (x, z) khi đứng từ độ cao h: thân hộp đứng trên mặt cao nhất dưới chân, tự bước lên bậc thấp. */

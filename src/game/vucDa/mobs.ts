@@ -1,4 +1,5 @@
 import { moveCharacter, rayAABB, lineOfSight, type AABB } from '../../world/collision';
+import { CAVE, room, type Cave } from '../../world/kheVong/layout';
 import type { NavPoint } from '../../world/nav';
 import type { Character } from '../character';
 import { BODY, MOB_FX as FX, MOBS, RULES, BALANCE, PACE, type MobKind } from './config';
@@ -34,6 +35,31 @@ export const MOB_PARTS: Record<MobKind, Part[]> = {
   goi_bay: [part('body', -0.62, 0, -0.45, 0.62, 2.6, 0.5), part('throat', -0.3, 1.75, -0.75, 0.3, 2.3, -0.4)],
 };
 
+/** Nửa bề ngang thân (m), tính từ các vùng trúng đạn. */
+const girth = (k: MobKind) => Math.max(...MOB_PARTS[k].map((p) => Math.max(-p.box.minX, p.box.maxX)));
+const length = (k: MobKind) => Math.max(...MOB_PARTS[k].map((p) => Math.max(-p.box.minZ, p.box.maxZ)));
+/** Tốc độ lao trong hang: con chậm cũng phải rướn cho kịp hết giờ báo. */
+export const lairSpeed = (k: MobKind) => Math.max(BALANCE.enemies[k].speedMps, RULES.lair.rush);
+/** Con cao hơn trần hang phải khom khi còn trong hang (tỷ lệ chiều cao, 1 = đứng thẳng), ra tới sân thì đứng dần lên. Hình và vùng trúng đạn dùng chung. */
+export function stoop(kind: MobKind, stage: number, x: number): number {
+  const low = (CAVE.height - RULES.lair.stoop) / MOBS[kind].height;
+  return low >= 1 ? 1 : 1 - (1 - low) * Math.min(1, Math.max(0, Math.abs(x) - (room(stage).width / 2 - 2.5)) / 1.5);
+}
+/** Chỗ và lúc ra đời của một con trong nhóm: `lat` lệch ngang, `deep` cách mặt vách, `at` giây so với lúc hết giờ báo (âm: sớm hơn). */
+export interface LairSpot { kind: MobKind; lat: number; deep: number; at: number }
+/** Xếp nhóm quái trong lòng hang: con nhanh, con gọn đi trước; mỗi hàng một hoặc hai con so le; hàng sau ra đời khi hàng trước đã chạy khỏi chỗ. Hàng đầu tới miệng đúng lúc hết giờ báo. */
+export function lineUp(g: MobKind[]): LairSpot[] {
+  const list = [...g].sort((a, b) => lairSpeed(b) - lairSpeed(a) || girth(a) - girth(b)), gap = RULES.lair.gap, out: LairSpot[] = [];
+  let at = list.length ? -CAVE.from / lairSpeed(list[0]) : 0;
+  for (let i = 0; i < list.length;) {
+    const a = list[i], b = list[i + 1], wide = b ? 2 * (girth(a) + girth(b)) + gap : Infinity, row = wide <= CAVE.width - gap ? [a, b] : [a];
+    if (row.length > 1) { out.push({ kind: a, lat: girth(a) - wide / 2, deep: CAVE.from, at }, { kind: b, lat: wide / 2 - girth(b), deep: CAVE.from + gap, at }); } else out.push({ kind: a, lat: 0, deep: CAVE.from, at });
+    i += row.length;
+    if (i < list.length) at += (Math.max(...row.map(length)) + length(list[i]) + 2 * gap) / Math.min(...row.map(lairSpeed));
+  }
+  return out;
+}
+
 export type MobState = 'walk' | 'wind' | 'act' | 'howl' | 'pull';
 export interface Mob {
   id: number; kind: MobKind; x: number; y: number; z: number; yaw: number; hp: number; max: number;
@@ -45,6 +71,8 @@ export interface Mob {
   mark: { x: number; z: number; t: number }; summoned: boolean; seed: number;
   /** Lần cuối ra đòn hoặc trúng đạn: im quá lâu là đang kẹt ở đâu đó. */
   busy: number;
+  /** Hang đang ở trong; null: đã ra sân. */
+  lair: Cave | null;
 }
 
 /** Bảy loại quái: đi đường, chọn mục tiêu, ra đòn (mục 04). Chỉ chạy ở máy chủ phòng. */
@@ -57,12 +85,16 @@ export class Mobs {
 
   clear() { this.list = []; this.commits = []; }
   get(id: number) { return this.list.find((o) => o.id === id); }
-  unit(o: Mob): Unit { return { x: o.x, y: o.y, z: o.z, yaw: o.yaw, reach: MOBS[o.kind].height + 0.6, parts: MOB_PARTS[o.kind] }; }
-  add(kind: MobKind, x: number, z: number, summoned = false, hp?: number): Mob {
-    const max = this.m.hpOf(BALANCE.enemies[kind].hp), t = this.m.time;
+  unit(o: Mob): Unit {
+    const k = stoop(o.kind, this.m.stage, o.x), parts = MOB_PARTS[o.kind];
+    return { x: o.x, y: o.y, z: o.z, yaw: o.yaw, reach: MOBS[o.kind].height + 0.6, parts: k < 1 ? parts.map((p) => ({ id: p.id, box: { ...p.box, minY: p.box.minY * k, maxY: p.box.maxY * k } })) : parts };
+  }
+  /** Thả một con. `old`: con kẹt được thay bằng con này, giữ máu và số lần đã hú. */
+  add(kind: MobKind, x: number, z: number, summoned = false, old?: Pick<Mob, 'hp' | 'howls'>): Mob {
+    const max = this.m.hpOf(BALANCE.enemies[kind].hp), t = this.m.time, lair = this.m.caveAt(x, z), run = lair ? -lair.side * lairSpeed(kind) : 0;
     const o: Mob = {
-      id: this.nextId++, kind, x, y: this.m.floor(x, z), z, yaw: 0, hp: hp ?? max, max, state: 'walk', at: t, until: 0, next: t + 0.8, born: t, vel: { x: 0, y: 0, z: 0 }, ground: true,
-      target: -1, retarget: 0, path: null, pi: 0, pathAt: 0, strike: 0, howls: 0, howlAt: t + FX.howl.first, howlDmg: 0, openUntil: 0, pull: null, mark: { x, z, t }, summoned, seed: this.m.rand(), busy: t,
+      id: this.nextId++, kind, x, y: this.m.floor(x, z), z, yaw: lair ? yawTo(-lair.side, 0) : 0, hp: old?.hp ?? max, max, state: 'walk', at: t, until: 0, next: t + RULES.lair.grace, born: t, vel: { x: run, y: 0, z: 0 }, ground: true,
+      target: -1, retarget: 0, path: null, pi: 0, pathAt: 0, strike: 0, howls: old?.howls ?? 0, howlAt: t + FX.howl.first, howlDmg: 0, openUntil: 0, pull: null, mark: { x, z, t }, summoned, seed: this.m.rand(), busy: t, lair,
     };
     this.list.push(o);
     return o;
@@ -105,9 +137,18 @@ export class Mobs {
       this.nudge(a, -nx * k * wa, -nz * k * wa); this.nudge(b, nx * k * wb, nz * k * wb);
     }
   }
-  private nudge(o: Mob, dx: number, dz: number) { if (this.m.fits(o.x + dx, o.y, o.z + dz)) { o.x += dx; o.z += dz; } }
+  private nudge(o: Mob, dx: number, dz: number) { if (o.lair ? this.m.fitsLair(o.x + dx, o.y, o.z + dz) : this.m.fits(o.x + dx, o.y, o.z + dz)) { o.x += dx; o.z += dz; } }
 
+  /** Còn trong hang: chỉ lao thẳng ra miệng, chưa săn ai, chưa ra đòn, nên không bao giờ đánh qua vách. Vào hẳn trong sân mới thành quái thường (và lưới chắn không cho lùi lại vào hang). */
+  private emerge(o: Mob, c: Cave, dt: number) {
+    const m = this.m, t = m.time, R = RULES.lair, aim = Math.max(c.minZ + BODY.radius + 0.2, Math.min(c.maxZ - BODY.radius - 0.2, o.z)), speed = lairSpeed(o.kind), k = Math.min(1, dt * 10);
+    o.vel.x += (-c.side * speed - o.vel.x) * k; o.vel.z += ((aim - o.z) * 3 - o.vel.z) * k; o.vel.y -= 20 * dt;
+    o.ground = moveCharacter(m.lairBoxes, o, o.vel, dt, BODY.radius, Math.min(BODY.height, MOBS[o.kind].height), o.ground);
+    this.face(o, yawTo(-c.side, 0), dt);
+    if ((c.wall - o.x) * c.side >= R.exit) { o.lair = null; o.next = t + R.grace; o.howlAt = t + FX.howl.first; o.busy = t; o.mark = { x: o.x, z: o.z, t }; } else if (t - o.born > R.giveUp) this.move(o);
+  }
   private step(o: Mob, dt: number) {
+    if (o.lair) { this.emerge(o, o.lair, dt); return; }
     const m = this.m, t = m.time, spec = MOBS[o.kind], bal = BALANCE.enemies[o.kind];
     const c = this.pickTarget(o);
     let want: { x: number; z: number } | null = null, speed = bal.speedMps;
@@ -146,17 +187,23 @@ export class Mobs {
     o.vel.y -= 20 * dt;
     const px = o.x, pz = o.z, py = o.y, reach = Math.hypot(o.vel.x, o.vel.z) * dt + BODY.radius * 2;
     o.ground = moveCharacter(m.host.boxes, o, o.vel, dt, BODY.radius, Math.min(BODY.height, spec.height), o.ground);
-    if (Math.hypot(o.x - px, o.z - pz) > reach) { o.x = px; o.z = pz; o.y = Math.max(0, py); this.move(o); }   // va chạm hất đi xa hơn sức đi: đưa về cửa
+    // Va chạm hất đi xa hơn sức đi (chen vào sườn dốc, mép bệ): giữ nguyên chỗ, tìm đường lại; vẫn vướng sau 1 giây thì đưa về hang
+    if (Math.hypot(o.x - px, o.z - pz) > reach) { o.x = px; o.z = pz; o.y = Math.max(0, py); o.vel.x = o.vel.y = o.vel.z = 0; o.path = null; if (t - o.mark.t > 1) { this.move(o); return; } }
     if (o.y < py - 0.6 && o.y < -0.3 || o.y < -0.5) { o.x = px; o.z = pz; o.y = Math.max(0, py); o.vel.y = 0; o.path = null; }   // không tự rơi xuống khe
-    // Mắc kẹt lâu: thay bằng cá thể khác cùng máu ở cửa khác, không cộng thưởng
+    // Mắc kẹt lâu: thay bằng cá thể khác cùng máu ra từ hang gần nhất, không cộng thưởng
     if (dist(o, o.mark) > 1 || o.state !== 'walk' || (c && dist(c.pos, o) < spec.reach + 3 && t - o.busy < 6)) o.mark = { x: o.x, z: o.z, t };
-    else if (t - o.mark.t > 7) this.move(o);
+    else if (t - o.mark.t > 7) { this.move(o); return; }
     if (t - o.busy > RULES.idleMob) this.move(o);
   }
-  /** Đưa con quái kẹt sang cửa khác, giữ nguyên máu. */
+  /** Đưa con quái kẹt về hang gần nhất để chạy ra lại, giữ nguyên máu. */
   private move(o: Mob) {
-    const m = this.m, t = m.time; o.busy = t;
-    { const g = m.pickDoor(); m.stats.mobStuck++; m.log(`quái kẹt ${o.kind} (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`); o.x = g.x; o.z = g.z; o.y = m.floor(g.x, g.z); o.path = null; o.mark = { x: o.x, z: o.z, t }; }
+    const m = this.m, i = this.list.indexOf(o);
+    if (i < 0) return;
+    m.stats.mobStuck++; m.log(`quái kẹt ${o.kind} (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`);
+    if (o.pull) this.cutRope(o);
+    this.list.splice(i, 1);
+    m.cancelStrikes((s) => s.owner === o.id && s.fire > m.time);
+    m.resend(o);
   }
   private face(o: Mob, yaw: number, dt: number) { const d = wrap(yaw - o.yaw), k = MOBS[o.kind].turn * dt; o.yaw = wrap(o.yaw + Math.max(-k, Math.min(k, d))); }
 

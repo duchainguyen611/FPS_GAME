@@ -1,8 +1,9 @@
 // Chụp map Sa Pa (Đấu đội) bằng đúng đường vẽ của game: node scripts/sa-pa-shots.mjs [tên góc ...]
+// LUA=1: chụp thêm 4 khung cách nhau 0,2 giây (giờ thật) ở mỗi góc để xem lửa động → <tên>_0.png … _3.png.
 // → production/qa/evidence/sa-pa/<tên>.png; in số lệnh vẽ, tam giác từng góc. QUALITY=low|medium|high|ultra (mặc định high).
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 const E = 1.62;
 /** [mắt, điểm nhìn, góc nhìn dọc] */
 const VIEWS = {
@@ -22,11 +23,15 @@ const VIEWS = {
   'ngo-cui': [[-30, E, 10], [-30, 1.6, -6], 70],
   'hanh-lang': [[-26, E, 20.4], [0, 1.8, 19.6], 70],
   'sat-tuong': [[-9, E, 20.6], [-11.8, 1.9, 22], 65],
+  'lo-suoi-go': [[-21.9, 1.35, 3.1], [-22.75, 0.75, 0.6], 62],
+  'lo-suoi-da': [[21.7, 1.35, -3.1], [22.75, 0.75, -0.6], 62],
+  'lua-ngang': [[-20.9, 1.1, 1.75], [-22.7, 0.62, 0.6], 50],
+  'ruong-nui': [[2, 5.2, 30], [40, 7, -46], 60],
 };
 const only = process.argv.slice(2).filter((a) => VIEWS[a]);
 const OUT = process.env.OUT ?? 'production/qa/evidence/sa-pa';
 mkdirSync(OUT, { recursive: true });
-const server = await createServer({ server: { port: 0, strictPort: false, hmr: false, watch: null }, logLevel: 'error' });
+const server = await createServer({ server: { port: 0, strictPort: false, hmr: false, watch: null }, logLevel: 'error', ...(process.env.CACHE ? { cacheDir: `node_modules/.vite-${process.env.CACHE}` } : {}) });
 await server.listen();
 let browser;
 for (const channel of [undefined, 'msedge', 'chrome']) { try { browser = await chromium.launch({ channel, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] }); break; } catch { /* thử trình duyệt khác */ } }
@@ -61,5 +66,13 @@ try {
     }, { eye, to, fov });
     await page.screenshot({ path: `${OUT}/${name}.png` });
     console.log(name, JSON.stringify(info));
+    if (!process.env.LUA) continue;
+    const { frames, at } = await page.evaluate(async () => {
+      const g = window.__game, post = Object.values(g).find((v) => v && typeof v === 'object' && v.composer && typeof v.render === 'function'), frames = [], at = [], t0 = performance.now();
+      while (frames.length < 4) { await new Promise((r) => requestAnimationFrame(r)); post.render(false, 1); const t = performance.now() - t0; if (t >= frames.length * 200) { at.push(Math.round(t)); frames.push(g.renderer.domElement.toDataURL('image/png')); } }
+      return { frames, at };
+    });
+    frames.forEach((f, i) => writeFileSync(`${OUT}/${name}_${i}.png`, Buffer.from(f.split(',')[1], 'base64')));
+    console.log(name, 'khung lửa lúc (ms)', at.join(' '));
   }
 } finally { await browser.close(); await server.close(); }
