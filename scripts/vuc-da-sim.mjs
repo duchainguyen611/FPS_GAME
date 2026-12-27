@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const [tier = 'thuong', n = '3', from = '1', out = '', what = 'tung-tang', only = ''] = process.argv.slice(2);
 const outDir = join(tmpdir(), 'vuc-da-sim'), file = `sim-${process.pid}.mjs`;
-await build({ configFile: false, logLevel: 'error', build: { ssr: 'scripts/vuc-da-sim-run.mjs', outDir, emptyOutDir: false, minify: false, target: 'node22', rollupOptions: { output: { entryFileNames: file } } }, ssr: { noExternal: true } });
+await build({ configFile: false, publicDir: false, logLevel: 'error', build: { ssr: 'scripts/vuc-da-sim-run.mjs', outDir, emptyOutDir: false, minify: false, target: 'node22', rollupOptions: { output: { entryFileNames: file } } }, ssr: { noExternal: true } });
 const jobs = Math.min(+n, Math.max(1, Math.floor(availableParallelism() / 2))), rows = [];
 await Promise.all(Array.from({ length: jobs }, (_, j) => new Promise((done, fail) => {
   const seeds = Array.from({ length: +n }, (_, i) => +from + i).filter((_, i) => i % jobs === j);

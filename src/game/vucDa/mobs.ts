@@ -2,7 +2,7 @@ import { moveCharacter, rayAABB, lineOfSight, type AABB } from '../../world/coll
 import { CAVE, CAVES, type Cave } from '../../world/kheVong/layout';
 import type { NavPoint } from '../../world/nav';
 import type { Character } from '../character';
-import { BODY, MOBS, RULES, type MobKind } from './config';
+import { BODY, MOBS, RULES, TIERS, type MobKind } from './config';
 import { ACTS, type Cast } from './mobActs';
 import type { VucDaMode } from './mode';
 import { BODIES } from './species/bodies';
@@ -114,12 +114,12 @@ export class Mobs {
     if (spec.role === 'E' && !m.boss) { floor = Math.ceil(o.max * RULES.elite.retreat); if (o.state === 'leave') return { real: 0, cut: false }; }
     const real = Math.min(o.hp - floor, dmg);
     o.hp -= real; o.busy = t;
-    if (o.state === 'wind' && p === 'cut') { o.broken += brk; if (o.broken >= spec.breakHP) { cut = true; this.interrupt(o); } }
+    if (o.state === 'wind' && p === 'cut') { o.broken += brk; if (o.broken >= spec.breakHP * TIERS[m.tier].grit) { cut = true; this.interrupt(o); } }
     if (floor && o.hp <= floor) { this.stop(o); o.state = 'leave'; o.at = t; o.until = t + RULES.elite.leave; m.fx({ k: 'leave', x: o.x, y: o.y, z: o.z, mob: o.kind }); } else if (o.hp <= 0) this.die(o);
     return { real, cut };
   }
   /** Ngắt chiêu đang báo: huỷ vùng, choáng. */
-  interrupt(o: Mob) { this.stop(o); o.state = 'stun'; o.at = this.m.time; o.until = this.m.time + RULES.stun[MOBS[o.kind].size]; o.next = o.until + MOBS[o.kind].cool; this.m.stats.cuts++; this.m.fx({ k: 'stun', x: o.x, y: o.y + MOBS[o.kind].height * 0.8, z: o.z }); }
+  interrupt(o: Mob) { this.stop(o); o.state = 'stun'; o.at = this.m.time; o.until = this.m.time + RULES.stun[MOBS[o.kind].size]; o.next = o.until + this.m.pause(MOBS[o.kind].cool); this.m.stats.cuts++; this.m.fx({ k: 'stun', x: o.x, y: o.y + MOBS[o.kind].height * 0.8, z: o.z }); }
   private stop(o: Mob) { o.run = []; this.m.cancelStrikes((s) => s.owner === o.id && s.fire > this.m.time); }
   private die(o: Mob) {
     const i = this.list.indexOf(o);
@@ -223,7 +223,7 @@ export class Mobs {
   /** Cùng lúc tối đa hai quái báo đòn vào một người, khi có boss chỉ một. */
   private mayCommit(o: Mob, c: Character) {
     const n = this.list.filter((x) => x !== o && x.target === c.id && (x.state === 'wind' || x.state === 'swing')).length;
-    if (n < (this.m.boss ? 1 : 2)) return true;
+    if (n < (this.m.boss ? 1 : 2) + TIERS[this.m.tier].crowd) return true;
     o.hitAt = this.m.time + 0.3 + o.seed * 0.3;
     return false;
   }
@@ -232,7 +232,7 @@ export class Mobs {
     o.state = 'wind'; o.at = o.busy = m.time; o.until = fire; o.yaw = k.yaw; o.broken = 0; o.run = act.run?.(k) ?? [];
     const zones = act.zones?.(k) ?? [];
     for (const q of zones) m.strike(o.kind, q.s, { fire: fire + (q.at ?? 0), active: q.active ?? 0.15, dmg: spec.dmg, owner: o.id, from, hits, mark: q.mark });
-    o.next = fire + Math.max(0, ...zones.map((q) => (q.at ?? 0) + (q.active ?? 0))) + spec.cool;
+    o.next = fire + Math.max(0, ...zones.map((q) => (q.at ?? 0) + (q.active ?? 0))) + m.pause(spec.cool);
     m.fx({ k: 'cast', id: o.id, mob: o.kind, x: o.x, y: o.y + 1, z: o.z, tx: k.tx, tz: k.tz, until: fire });
   }
   private swing(o: Mob, c: Character, yaw: number) {

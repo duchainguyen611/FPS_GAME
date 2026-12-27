@@ -86,7 +86,7 @@ export class Beast implements BossPose {
     const b = this.body, over: Part[] = [];
     if (this.weak) for (const w of b.weak) over.push(partOf('weak', w));
     for (const [id, v] of Object.entries(this.locks)) if (v === 'lit') for (const w of b.locks?.[id] ?? []) over.push(partOf(id, w));
-    return [{ x: this.x, y: this.y, z: this.z, yaw: this.yaw, reach: Math.max(b.height, 6) + 1.5, parts: b.parts.map(([id, ...q]) => partOf(id, q)), over }];
+    return [{ x: this.x, y: this.y, z: this.z, yaw: this.yaw, reach: Math.max(b.height, 6) + 1.5, parts: (this.state === 'exposed' && b.slump || b.parts).map(([id, ...q]) => partOf(id, q)), over }];
   }
   mul(part: string) { return part === 'weak' && this.weak ? BR.spot[this.phase] : BR.dull; }
   hurt(dmg: number): number {
@@ -117,7 +117,7 @@ export class Beast implements BossPose {
       case 'exposed': this.turnTo(this.face0, 4 * dt); if (t >= this.until) { this.weak = null; this.puzzle.rest(); this.rest(); } break;
     }
   }
-  private rest() { this.action = ''; this.ghosts = []; this.beats = []; this.set('recover', BR.rest); this.choose(); }
+  private rest() { this.action = ''; this.ghosts = []; this.beats = []; this.set('recover', this.m.pause(BR.rest)); this.choose(); }
   private shift() {
     const p = BOSSES[this.kind].thresholds.filter((v) => this.hp <= (this.max * v) / 100).length;
     this.due = false; this.phase = p; this.cursor = 0; this.weak = null; this.action = ''; this.clear();

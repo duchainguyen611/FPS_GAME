@@ -95,6 +95,7 @@ export class VucDaVisuals {
   private fakes: { v: MobView; until: number }[] = [];
   private marks = new Map<number, number>();
   private stage = 0; private warm = 2;
+  /** Phần của kho đang bị ép vẽ lúc tải: trả lại cắt theo tầm nhìn và ẩn hiện khi xong. */ private culled: THREE.Object3D[] = []; private hiddenAt: THREE.Object3D[] = [];
   /** Bình minh cảnh kết (0..1): các luồng nắng rọi xuống sân. */
   dawn = 0;
   private rays = quiet(new THREE.Mesh(rayGeometry(), new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
@@ -114,6 +115,9 @@ export class VucDaVisuals {
     for (const k of MOB_KINDS) { const v = this.newMob(k); this.pool.set(k, [v]); keep(v.root); }
     for (const [k, n] of deviceStock()) { const l: DeviceView[] = []; for (let i = 0; i < n; i++) { const v = deviceView(k); l.push(v); keep(v.root); } this.shelf.set(k, l); }
     for (let i = 0; i < 6; i++) this.newTele();
+    // Cất ngoài tầm nhìn thì chưa được vẽ lần nào: lưới và shader chỉ lên card ở lần vẽ đầu, làm khựng 50–70 ms ngay lúc cắt vào phim boss.
+    // Vẽ ép cả kho trong hai khung đầu, lúc màn chờ còn che, rồi trả lại như cũ.
+    for (const root of this.stash) root.traverse((o) => { if (!o.visible) this.hiddenAt.push(o); if (o.frustumCulled) this.culled.push(o); o.visible = true; o.frustumCulled = false; });
     scene.add(g);
   }
   dispose() {
@@ -183,7 +187,12 @@ export class VucDaVisuals {
   // ───────────── Mỗi khung ─────────────
 
   update(m: VucDaMode, t: number, dt: number, chars: Character[], view: Character) {
-    if (this.warm > 0 && --this.warm === 0) for (const o of this.stash) if (!this.used(o)) o.removeFromParent();
+    if (this.warm > 0 && --this.warm === 0) {
+      for (const o of this.stash) if (!this.used(o)) o.removeFromParent();
+      for (const o of this.culled) o.frustumCulled = true;
+      for (const o of this.hiddenAt) o.visible = false;
+      this.culled = this.hiddenAt = [];
+    }
     this.lastStrikes = m.strikes; this.lastBoss = m.boss?.kind ?? this.lastBoss; this.floorAt = (x, z) => m.floorAt(x, z);
     if (m.stage !== this.stage) this.enter(m);
     const wet = m.stage === 3, T = THEME[m.kind];
@@ -218,7 +227,7 @@ export class VucDaVisuals {
     const b = m.boss, key = b ? `${b.kind}${b.born.toFixed(1)}${m.floor}` : '';
     if (!!b !== !!this.boss || (b && !this.bossKey.startsWith(b.kind)) || (b && key.slice(-2) !== this.bossKey.slice(-2))) { this.boss?.root.removeFromParent(); this.boss = b ? this.bosses[b.kind] : null; if (this.boss) { this.group.add(this.boss.root); this.boss.reset(); this.boss.root.visible = true; } this.bossKey = key; if (b?.kind === 'thiet_giac' && this.boss) (this.boss as BossView & { wagon?: THREE.Object3D }).wagon = undefined; }
     if (!b || !this.boss) return;
-    const x = this.boss.root.position.x, z = this.boss.root.position.z; this.boss.update(b, t, Math.min(dt, 0.1));
+    const x = this.boss.root.position.x, z = this.boss.root.position.z; this.boss.update(b, t, Math.min(dt, 0.1), this.floorAt);
     const T = THEME[b.kind], v = Math.hypot(b.x - x, b.z - z) / Math.max(dt, 1e-3);
     if (v > 6 && v < 60 && Math.random() < dt * 40) this.fx.burst(_p.set(b.x, b.y + 0.3, b.z), UP, T.bits, 10, 5, 0.12, 0.7, 8);
     // Luồng phun từ miệng: rải dọc đường xuống vùng đánh, càng xa càng loe

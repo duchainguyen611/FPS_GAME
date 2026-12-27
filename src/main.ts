@@ -570,7 +570,7 @@ function selectFunMode(i: number) {
   const climbing = funSel.mode.id === 'vucda';
   showSaved('vd-saves', climbing);
   dmStart.textContent = climbing ? 'LEO MỚI' : 'VÀO TRẬN';
-  $('vuc-diff').textContent = Object.values(TIERS).map((t) => `${t.name} · ${Math.round(t.hp * 100)}% máu`).join('   ');
+  $('vuc-diff').textContent = Object.values(TIERS).map((t) => `${t.name}: ${t.note}`).join('. ');
   $('fun-diff').classList.toggle('hidden', FUN_MODES[i].id === 'infection');   // Đại Dịch: bot luôn mức Khó
   funList.querySelectorAll<HTMLElement>('.fun-card[data-i]').forEach((c) => c.classList.toggle('on', Number(c.dataset.i) === i));
   $('dm-title').textContent = funSel.mode.name.toUpperCase();

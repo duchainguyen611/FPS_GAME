@@ -10,8 +10,12 @@ import { BOSS_IDS, type BossKind, type Role } from './zodiac';
  */
 export type { BossKind } from './zodiac';
 export type Tier = 'de' | 'thuong' | 'kho';
-/** Hệ số máu và sát thương của địch theo độ khó. Không có vé thử lại: cả đội gục là hết lượt. */
-export const TIERS: Record<Tier, { name: string; hp: number; dmg: number }> = { de: { name: 'Dễ', hp: 0.8, dmg: 0.75 }, thuong: { name: 'Thường', hp: 1, dmg: 1 }, kho: { name: 'Khó', hp: 1.2, dmg: 1.15 } };
+/** Hệ số của địch theo độ khó: hp máu chung; mob nhân thêm cho máu lính thường (không tính Hộ vệ); dmg sát thương; pace giây nghỉ giữa hai đòn (nhỏ = dồn dập hơn), không rút thời gian báo đòn; grit sát thương cần để ngắt chiêu quái; crowd số quái được đánh thêm vào một người cùng lúc. Không có vé thử lại: cả đội gục là hết lượt. */
+export const TIERS: Record<Tier, { name: string; /** Lời ở sảnh. */ note: string; hp: number; mob: number; dmg: number; pace: number; grit: number; crowd: number }> = {
+  de: { name: 'Dễ', note: 'quái yếu, đánh thưa', hp: 0.8, mob: 1.5, dmg: 1.2, pace: 0.5, grit: 2, crowd: 0 },
+  thuong: { name: 'Thường', note: 'quái đông, đánh dồn, phải che cho nhau', hp: 1, mob: 2, dmg: 2.2, pace: 0.22, grit: 6, crowd: 3 },
+  kho: { name: 'Khó', note: 'quái lì, đòn đau, dễ thua', hp: 1.2, mob: 1.65, dmg: 2.5, pace: 0.2, grit: 6, crowd: 3 },
+};
 export const isTier = (v: unknown): v is Tier => v === 'de' || v === 'thuong' || v === 'kho';
 /** Độ khó bot của sảnh → bậc của chế độ. */
 export const tierOf = (d: string): Tier => (d === 'easy' ? 'de' : d === 'normal' ? 'thuong' : 'kho');
@@ -24,8 +28,8 @@ export const RULES = {
   ready: 20, waveGap: 8, station: 20, slain: 5, hint: 5, gift: 25, march: 75, outro: 9, /** Tầng 2 trở đi vào sân là đánh sau chừng này giây. */ arrive: 8, /** Nạp lại lượt đã lưu: đóng băng cho cả đội nhìn. */ thaw: 3,
   fallDamage: 30, fallY: -1.5, emptySession: 90, useRange: 2.2,
   medkit: { time: 1.5, heal: 55, range: 2 }, grenades: 2, nade: { damage: 360, radius: 4 },
-  /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). Thùng của Hộ vệ rơi ra: một phần kho. */
-  ammo: { primary: 6, secondary: 4, hold: 1, cooldown: 60, dryWait: 5, dryEvery: 20, drop: { share: 0.25, secs: 20 } },
+  /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). Thùng của Hộ vệ rơi ra cũng đầy như vậy. */
+  ammo: { primary: 6, secondary: 4, hold: 1, cooldown: 60, dryWait: 5, dryEvery: 20, drop: { secs: 20 } },
   score: { perDamage: 100, rescue: 30, objective: 20, stage: 100 },
   slow: { mul: 0.85, seconds: 2 }, /** Lực hãm chân trên băng của Mùi so với sàn thường. */ ice: 0.6, idleMob: 25,
   /** Đòn boss: trần theo máu tối đa mỗi lượt chiêu, giây miễn sát thương và miễn khống chế sau khi trúng. Đòn quái: trần mỗi đòn, trần tổng mỗi giây. */

@@ -13,7 +13,10 @@ export type Skill = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'X' | 'Y';
 export type Box6 = [number, number, number, number, number, number];
 
 /** Vùng trúng đạn của một pha. `parts`: thân; `weak`: điểm yếu của pha (đè lên thân, chỉ tính khi giáp mở); `locks`: chốt gắn trên thân, bắn vỡ để mở giáp. */
-export interface BodyPhase { height: number; parts: [string, ...Box6][]; weak: Box6[]; locks?: Record<string, Box6[]> }
+export interface BodyPhase { height: number; parts: [string, ...Box6][];
+  /** Thân lúc lộ điểm yếu, khi tư thế gục khác hẳn lúc đứng (không có: vẫn dùng `parts`). Phải đủ các vùng như `parts`. */
+  slump?: [string, ...Box6][];
+  weak: Box6[]; locks?: Record<string, Box6[]> }
 /** `solid`: nửa bề rộng thân chặn người (m, 0: không chặn). */
 export interface BossBody { solid: number; phases: [BodyPhase, BodyPhase, BodyPhase] }
 
@@ -43,7 +46,13 @@ export interface BossPose {
 /** Độ dài phim ra mắt chung (giây): 0–3 xuất hiện, 3–5 nhìn quanh và cận mặt, 5–6,6 gầm, 7,5 vào thế sẵn sàng. */
 export const INTRO = 7.5;
 /** Hình một boss. `update` chỉ đọc tư thế; `reset` khi dựng lại trận. `mouth`: chỗ phun lửa / nọc trong thế giới (nếu có). */
-export interface BossView { root: THREE.Object3D; update(b: BossPose, t: number, dt: number): void; reset(): void; mouth?(out: THREE.Vector3): THREE.Vector3 }
+export interface BossView {
+  root: THREE.Object3D;
+  /** Cao độ bề mặt dùng khi bộ phận rơi xa gốc thân, ví dụ mão của Xà Hậu. */
+  update(b: BossPose, t: number, dt: number, floorAt?: (x: number, z: number) => number): void;
+  reset(): void;
+  mouth?(out: THREE.Vector3): THREE.Vector3;
+}
 
 /** Vùng trúng đạn của một loài quái. `cut`: bộ phận ngắt chiêu (bắn đủ breakHP khi đang báo đòn thì hỏng chiêu). `fly`: độ cao bay của gốc thân (m). */
 export interface MobBody { height: number; radius: number; fly?: number; parts: [string, ...Box6][]; cut: Box6 }

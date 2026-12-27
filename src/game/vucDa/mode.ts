@@ -235,7 +235,9 @@ export class VucDaMode {
   get enemies() { return this.client ? this.netEnemies : this.mobs.list.length + this.pendingMobs.length + this.groups.reduce((n, g) => n + g.length, 0) + (this.phase === 'wave' && this.wave === RULES.elite.wave - 1 && (this.guardian.state === 'none' || this.guardian.state === 'due') ? 1 : 0); }
   /** Sân kế sẽ dùng (để dựng hình trước khi đội tới). */
   get nextStage(): number | null { if (this.march) return this.march.to; if (this.phase === 'hint' || this.phase === 'gift') return YARDS[this.run.order[this.floor]]?.waves ?? null; const y = YARDS[this.kind]; return this.stage === y.waves && y.boss !== y.waves ? y.boss : null; }
-  mobHp(kind: MobKind) { return isElite(kind) ? half(RULES.elite.hp * bossHpAt(this.floor, TIERS[this.tier].hp)) : half(MOBS[kind].hp * mobHpAt(this.floor) * TIERS[this.tier].hp); }
+  mobHp(kind: MobKind) { return isElite(kind) ? half(RULES.elite.hp * bossHpAt(this.floor, TIERS[this.tier].hp)) : half(MOBS[kind].hp * mobHpAt(this.floor) * TIERS[this.tier].hp * TIERS[this.tier].mob); }
+  /** Giây nghỉ giữa hai đòn của địch theo độ khó. */
+  pause(secs: number) { return secs * TIERS[this.tier].pace; }
   /** Sát thương của một con quái ở tầng này, trước độ khó. */
   mobDmg(o: Mob) { return MOBS[o.kind].dmg * damageAt(this.floor); }
   log(s: string) { if (this.stats.logs.length < 200) this.stats.logs.push(`[${this.time.toFixed(1)} s] tầng ${this.floor} ${this.kind} ${s}`); }
@@ -511,13 +513,13 @@ export class VucDaMode {
       if (this.phase !== 'wave') return;
       const g = this.guardian;
       if (this.wave === RULES.elite.wave - 1 && g.state === 'none' && this.waveKills >= RULES.elite.kills) g.state = 'due';
-      if (g.state === 'due' && this.aliveCount() < this.cap) { this.sendGroup([squad(this.kind, 'E')], false); this.nextGroup = t + S.every; return; }
+      if (g.state === 'due' && this.aliveCount() < this.cap) { this.sendGroup([squad(this.kind, 'E')], false); this.nextGroup = t + this.pause(S.every); return; }
     }
     const g = this.groups[0];
     if (!g || this.aliveCount() + g.length > this.cap) return;
     this.groups.shift();
     this.sendGroup(g, false);
-    this.nextGroup = t + S.every;
+    this.nextGroup = t + this.pause(S.every);
   }
   /** Báo miệng hang rồi cho nhóm ra đời trong lòng hang, mỗi con một hang nếu đủ chỗ, chạy ra tới miệng đúng lúc hết giờ báo. Mọi con quái trên sân đều qua đây. */
   private sendGroup(g: MobKind[], summoned: boolean, near?: { x: number; z: number }, old?: Pending['old']) {
@@ -562,7 +564,7 @@ export class VucDaMode {
     const k = this.crate;
     if (!k) return;
     if (this.time >= k.until) { this.crate = null; return; }
-    for (const c of this.up()) if (!k.taken.includes(c.id) && dist(c.pos, k) < 1.5) { k.taken.push(c.id); this.giveAmmo(c, RULES.ammo.drop.share); this.gifts.event('pickup', c); this.fx({ k: 'ammo', c: c.id }); }
+    for (const c of this.up()) if (!k.taken.includes(c.id) && dist(c.pos, k) < 1.5) { k.taken.push(c.id); this.fillAmmo(c); this.gifts.event('pickup', c); this.fx({ k: 'ammo', c: c.id }); }
   }
   /** Khi chỉ còn một người đứng, Hộ vệ chờ tới lúc còn nhiều nhất một con khác. */
   mobsMayAct(o: Mob) { return !(isElite(o.kind) && this.up().length < 2 && this.mobs.list.length > 2); }

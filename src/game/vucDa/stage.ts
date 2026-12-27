@@ -6,7 +6,7 @@ import { blockedAt, type AABB } from '../../world/collision';
 import type { Character } from '../character';
 import type { Effects } from '../effects';
 import { MOBS, RULES } from './config';
-import { beatsBetween, SCENES, sceneCam, sceneFrame, type Frame, type SceneId } from './cutscene';
+import { beatsBetween, SCENES, sceneBoxes, sceneCam, sceneFrame, type Frame, type SceneId } from './cutscene';
 import type { VucDaMode, VucFx } from './mode';
 import { VucDaVisuals } from './visuals';
 
@@ -96,9 +96,12 @@ export class VucDaStage {
       case 'rumble': a.explosion(null, false); shake(0.7); break;
       case 'crash': a.explosion(null, true); a.clash(null); shake(1.4); puff(3, 1.4, 0, 0x1c1f23, 50, 11, 0.2, 1.4, 12); puff(3, 1.8, 0, 0xffb050, 26, 9, 0.07, 0.8); puff(3, 1, 0, 0x8b8578, 40, 7, 0.24, 1.6, 3); break;
       case 'vent': a.whoosh(); a.splash(null, 0.3); for (const s of [-1.8, 1.8]) { puff(s, 3.8, 0, 0xd8d4c8, 26, 5, 0.16, 1.1, -1); puff(s, 3.8, 0, 0xff8a3a, 12, 6, 0.06, 0.7); } break;
-      case 'roar': a.monsterRoar(); shake(1.6); puff(0, 0.3, id === 'hac_long_dia_tam' ? 12 : 3, 0x8b8578, 40, 9, 0.18, 1.2, 4); break;
+      case 'roar': a.monsterRoar(); shake(1.6);
+        // Rắn gầm sát máy quay: bụi đá xám che mất ngực, nên chỉ hất nước thấp ở hai bên sườn
+        if (id === 'ti_snake') { const c = Math.cos(b?.yaw ?? 0), s = Math.sin(b?.yaw ?? 0); for (const d of [-2.6, 2.6]) puff(d * c + s, 0.5, c - d * s, 0xbfeef0, 14, 4, 0.07, 0.8, 12); break; }
+        puff(0, 0.3, id === 'hac_long_dia_tam' ? 12 : 3, 0x8b8578, 40, 9, 0.18, 1.2, 4); break;
       case 'ripple': a.splash(null, 0.25); break;
-      case 'splash': a.splash(null, 1); a.explosion(null, false); shake(1); for (let i = 0; i < 4; i++) puff(Math.sin(i * 1.57) * 2, 0.6, Math.cos(i * 1.57) * 2, 0xbfeef0, 40, 11, 0.13, 1.4, 11); break;
+      case 'splash': a.splash(null, 1); a.explosion(null, false); shake(1); for (let i = 0; i < 4; i++) if (id === 'ti_snake') puff(Math.sin(i * 1.57) * 2.6, 0.3, Math.cos(i * 1.57) * 2.6, 0xbfeef0, 40, 5.5, 0.045, 0.8, 12); else puff(Math.sin(i * 1.57) * 2, 0.6, Math.cos(i * 1.57) * 2, 0xbfeef0, 40, 11, 0.13, 1.4, 11); break;
       case 'claws': a.clash(null); a.whoosh(); puff(-2.6, 3.6, 3, 0xfff0b0, 16, 6, 0.05, 0.5); puff(2.6, 3.6, 3, 0xfff0b0, 16, 6, 0.05, 0.5); break;
       case 'dark': a.beep(58, 1.6, 0.25); break;
       case 'lamps': a.click(null, 500); setTimeout(() => a.click(null, 620), 350); setTimeout(() => a.click(null, 760), 700); break;
@@ -122,7 +125,10 @@ export class VucDaStage {
     const want = slain ? RULES.slain - m.left : final ? RULES.outro - m.left : b?.introT ?? 0;
     if (final) { const k = Math.min(1, Math.max(0, (want - 2.6) / 2.4)); this.h.dawn(k); this.visuals.dawn = k; }
     if (!id) { if (this.film) { this.hud.cut(); this.film = null; } return; }
-    if (this.film?.id !== id) this.film = { id, t: want - 0.001, at: b && SCENES[id].follow ? sceneFrame(id, { x: b.x, z: b.z, yaw: b.yaw }, (x, y, z) => !blockedAt(this.h.boxes, x, y - 0.2, z, 0.25, 0.4)) : undefined };
+    if (this.film?.id !== id) {
+      const near = b && SCENES[id].follow ? sceneBoxes(id, b, this.h.boxes) : null;
+      this.film = { id, t: want - 0.001, at: b && near ? sceneFrame(id, { x: b.x, y: b.y, z: b.z, yaw: b.yaw }, (x, y, z) => !blockedAt(near, x, y - 0.2, z, 0.25, 0.4)) : undefined };
+    }
     const f = this.film, was = f.t;
     // Theo giờ của trận nhưng chạy mượt theo khung hình
     f.t += dt; if (Math.abs(f.t - want) > 0.12) f.t = want; else f.t += (want - f.t) * 0.1;
