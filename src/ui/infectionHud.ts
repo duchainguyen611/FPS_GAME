@@ -264,8 +264,8 @@ export class InfectionHud {
     switch (e.t) {
       case 'prep': this.note(`VÒNG ${e.round} / ${m.rules.rounds}`, `Chuẩn bị ${INFECTION.prepSeconds} giây. Bấm B để chọn vũ khí`, 5); break;
       case 'selected':
-        if (e.zombies.includes(p.id) && e.boss !== p.id) { this.close(); this.open('class', m, p); }
-        else if (e.boss === p.id) this.note('BẠN LÀ QUÁI TRÙM', `Cào hai lần để lây Chiến Binh còn huyết thanh. ${esc(keybinds.label('use'))}: ${ZOMBIES.boss.skill}`, 5, 'bad');
+        if (e.zombies.includes(p.id) && e.boss !== p.id) { this.morph(MORPH.infect, false); this.close(); this.open('class', m, p); }
+        else if (e.boss === p.id) { this.morph(ZOMBIES.boss.look.glow, false); this.note('BẠN LÀ QUÁI TRÙM', `Cào hai lần để lây Chiến Binh còn huyết thanh. ${esc(keybinds.label('use'))}: ${ZOMBIES.boss.skill}`, 5, 'bad'); }
         else this.note('DỊCH BÙNG PHÁT', `${name(e.boss)} là Quái Trùm. Quái vật nhấp nháy đỏ: dùng dao kết liễu để nó không hồi sinh`, 5, 'bad');
         break;
       case 'serum':
@@ -288,6 +288,7 @@ export class InfectionHud {
         else this.note(`${name(e.id)} ĐÃ NGÃ`, 'Chiến Giáp bị loại tới hết vòng', 2.6, 'warn');
         break;
       case 'turned': if (e.id === p.id) { this.close(); this.morph(ZOMBIES[s.cls].look.glow, false); this.note(`BẠN LÀ ${ZOMBIES[s.cls].name.toUpperCase()}`, `${esc(keybinds.label('use'))}: ${ZOMBIES[s.cls].skill}. Cào hai lần để lây Chiến Binh còn huyết thanh`, 3.5, 'bad'); } break;
+      case 'respawn': if (e.id === p.id) this.morph(ZOMBIES[s.cls].look.glow, false); break;   // sống lại, có thể là chủng mới
       case 'evolved': if (e.id === p.id) this.note(`TIẾN HOÁ CẤP ${e.level}`, `Máu tối đa ${zombieMaxHp(s.cls, e.level)}`, 2.6, 'good'); break;
       case 'down':
         if (e.id !== p.id) { if (e.by === p.id && e.permanent) this.note('KẾT LIỄU', `${name(e.id)} không hồi sinh trong vòng này`, 2, 'good'); break; }
