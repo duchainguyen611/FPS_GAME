@@ -721,11 +721,17 @@ body.inf .vital.ap { display: none; }   /* Đại Dịch: không hiện giáp, m
 /* Biến hình nhìn bằng mắt mình */
 /* Tia sáng phóng từ mép vào, viền màu của hình mới; giữa màn hình luôn trống để vẫn nhìn được */
 .inf-morph { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; } .inf-morph > div { position: absolute; inset: 0; color: var(--m); }
-.inf-morph i { position: absolute; inset: 0; opacity: 0; animation: inf-morph 1s ease-out; }
-.inf-morph .zombie i { background: radial-gradient(ellipse at center, transparent 50%, color-mix(in srgb, var(--m) 17%, transparent) 74%, color-mix(in srgb, color-mix(in srgb, var(--m) 55%, #050805) 72%, transparent) 104%); }
-.inf-morph .hero i { background: radial-gradient(ellipse at center, transparent 50%, color-mix(in srgb, var(--m) 17%, transparent) 74%, color-mix(in srgb, var(--m) 62%, transparent) 106%); }
+.inf-morph i { position: absolute; inset: 0; opacity: 0; animation: inf-morph 1.5s ease-out; }
+.inf-morph .zombie i { background: radial-gradient(ellipse at center, transparent 24%, color-mix(in srgb, color-mix(in srgb, var(--m) 40%, #050805) 58%, transparent) 60%, color-mix(in srgb, color-mix(in srgb, var(--m) 26%, #050805) 94%, transparent) 98%); }
+.inf-morph .hero i { background: radial-gradient(ellipse at center, transparent 24%, color-mix(in srgb, var(--m) 42%, transparent) 62%, color-mix(in srgb, color-mix(in srgb, var(--m) 82%, #fff) 88%, transparent) 100%); }
 .inf-morph svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; will-change: transform; animation: inf-rays 0.62s cubic-bezier(0.15, 0.6, 0.3, 1); } .inf-morph svg + svg { animation-duration: 0.8s; animation-delay: 0.14s; }
 .inf-morph .zombie svg { animation-direction: reverse; animation-timing-function: ease-in; }
+/* Ruy băng xoáy (quái vật từ trên xuống, Hero từ dưới lên), pha lê (quái vật bung ra, Hero bay vào), một lần loé */
+.inf-morph svg.band { animation: inf-band 1.15s ease-out both; } .inf-morph .hero svg.band { animation-name: inf-band-up; }
+.inf-morph .band path { stroke-dasharray: 0.75 2; stroke-dashoffset: 0.8; animation: inf-ribbon 0.95s cubic-bezier(0.3, 0.1, 0.4, 1) var(--d) both; }
+.inf-morph b { position: absolute; left: 50%; top: 50%; width: 15px; height: 46px; margin: -23px -7px; opacity: 0; background: linear-gradient(100deg, #fff 0 38%, var(--m) 42%, color-mix(in srgb, var(--m) 60%, #000)); clip-path: polygon(50% 0, 100% 45%, 50% 100%, 0 45%); animation: inf-gem 0.85s cubic-bezier(0.15, 0.6, 0.4, 1) calc(0.38s + var(--d)) both; }
+.inf-morph .hero b { animation: inf-gem-in 0.6s cubic-bezier(0.5, 0, 0.8, 0.6) var(--d) both; }
+.inf-morph u { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--m) 35%, #fff), var(--m) 75%); animation: inf-burst 0.5s ease-out 0.36s both; }
 .inf-morph .calm i { animation-name: inf-morph-calm; }
 /* Dùng kỹ năng quái vật: chớp lúc bật, còn tác dụng thì mép màn hình vẫn sáng nhẹ */
 .inf-cast { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; } .inf-cast > div { position: absolute; inset: 0; color: var(--m); }
@@ -740,7 +746,13 @@ body.inf .vital.ap { display: none; }   /* Đại Dịch: không hiện giáp, m
 .inf-cast .calm i { animation: none; } .inf-cast .calm.hold i { opacity: 0.3; }
 @keyframes inf-cast { 0% { opacity: 0; } 16% { opacity: 1; } 100% { opacity: 0; } } @keyframes inf-cast-in { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0.55; } } @keyframes inf-cast-beat { from { opacity: 0.5; } to { opacity: 0.78; } }
 @keyframes inf-rush { 0% { opacity: 0; transform: scale(0.92); } 40% { opacity: 0.42; } 100% { opacity: 0; transform: scale(1.5); } } @keyframes inf-cells { 0% { opacity: 0; transform: scale(1.35); } 50% { opacity: 1; } 100% { opacity: 0.6; transform: none; } }
-@keyframes inf-morph { 0% { opacity: 0; } 22% { opacity: 0.85; } 50% { opacity: 0.6; } 100% { opacity: 0; } }
+@keyframes inf-morph { 0% { opacity: 0; } 18% { opacity: 1; } 55% { opacity: 0.8; } 100% { opacity: 0; } }
+@keyframes inf-band { 0% { opacity: 0; transform: translateY(-34%); } 18% { opacity: 1; } 65% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(30%); } }
+@keyframes inf-band-up { 0% { opacity: 0; transform: translateY(34%); } 18% { opacity: 1; } 65% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-30%); } }
+@keyframes inf-ribbon { to { stroke-dashoffset: -1.02; } }
+@keyframes inf-gem { 0% { opacity: 0; transform: rotate(var(--r)) scale(0.2); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(calc(var(--r) + 140deg)) scale(var(--s)); } }
+@keyframes inf-gem-in { 0% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(calc(var(--r) + 120deg)) scale(var(--s)); } 25% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--x) * 0.16), calc(var(--y) * 0.16)) rotate(var(--r)) scale(0.4); } }
+@keyframes inf-burst { 0% { opacity: 0; } 22% { opacity: 0.6; } 100% { opacity: 0; } }
 @keyframes inf-rays { 0% { opacity: 0; transform: scale(1.7); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1); } }
 @keyframes inf-morph-calm { 0%, 100% { opacity: 0; } 25% { opacity: 0.4; } }
 /* Nằm gọn giữa dòng thông báo và cụm thông tin dưới, không đè lên chữ */
@@ -827,7 +839,7 @@ body.gg #spectate { bottom: 156px; } body.inf #spectate { bottom: 202px; } body.
 .inf-board table { width: 100%; border-collapse: collapse; } .inf-board th { color: #aaa; font-weight: 600; } .inf-board th, .inf-board td { padding: 3.5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
 .inf-board th:nth-child(2), .inf-board td:nth-child(2), .inf-board th:nth-child(3), .inf-board td:nth-child(3), .inf-board .sep td { text-align: left; }
 .inf-board .sep td { padding-top: 9px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.12); } .inf-board .human td { color: var(--person); } .inf-board .zombie td { color: var(--plague); } .inf-board .me td { color: #ffd34d; font-weight: 700; } .inf-board .dead td:nth-child(2) { opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { .inf-rage i, .inf-rage .bar, .inf-lv .just, .inf-morph svg, .inf-cast svg, .inf-cast i { animation: none !important; } .inf-note { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .inf-rage i, .inf-rage .bar, .inf-lv .just, .inf-morph :is(svg, path, b, u), .inf-cast svg, .inf-cast i { animation: none !important; } .inf-morph :is(svg, b, u) { opacity: 0 !important; } .inf-note { transition: none; } }
 @media (max-width: 1000px) { .inf-guns { grid-template-columns: repeat(var(--n), minmax(0, 180px)); } .inf-cards { grid-template-columns: repeat(2, 1fr); } }
 
 /* ── Vực Đá Thức Giấc (src/ui/vucDaHud.ts) ── */

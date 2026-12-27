@@ -120,3 +120,10 @@ export const CELLS = `<svg viewBox="-160 -90 320 180" preserveAspectRatio="xMidY
 }).join('')}</svg>`;
 /** Hai lớp tia phóng khác nhịp; `currentColor` là màu của hình mới. */
 export const RAYS = [spikes(46, 1, 50), spikes(30, 11, 58)].map((d) => `<svg viewBox="-70 -70 140 140" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">${d}</svg>`).join('');
+
+/** Dải ruy băng quấn ngang tầm mắt: quầng rộng, thân dải và gờ sáng. */
+const BAND = [[150, -250, 360], [450, 40, 640], [760, 330, 930]].map(([a, b, c], i) => `<g style="--d:${(i * 0.09).toFixed(2)}s">${[[96, 'currentColor', 0.2], [44, 'currentColor', 0.6], [9, '#fff', 0.95]].map(([w, k, o]) => `<path pathLength="1" d="M-120 ${a}C360 ${c + 190} 1180 ${c + 150} 1720 ${b + 60}" stroke="${k}" stroke-width="${w}" stroke-opacity="${o}"/>`).join('')}</g>`).join('');
+/** Mảnh pha lê toả quanh tâm màn hình; góc và cỡ cố định theo thứ tự để lần nào cũng như nhau. */
+const GEMS = Array.from({ length: 26 }, (_, i) => { const a = i * 2.39996, r = 0.62 + 0.38 * ((i * 7) % 11) / 10; return `<b style="--x:${(Math.cos(a) * r * 58).toFixed(1)}vw;--y:${(Math.sin(a) * r * 58).toFixed(1)}vh;--r:${Math.round(a * 57.3) % 360 + 90}deg;--s:${(0.7 + ((i * 5) % 8) / 5).toFixed(2)};--d:${(((i * 3) % 7) * 0.025).toFixed(3)}s"></b>`; }).join('');
+/** Biến hình nhìn bằng mắt mình, cùng ngôn ngữ với hiệu ứng nhìn từ ngoài (morph.ts): khói hoặc hào quang, ruy băng xoáy, pha lê, một lần loé. */
+export const MORPH_VIEW = `<svg class="band" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linecap="round" aria-hidden="true">${BAND}</svg><div class="gems">${GEMS}</div><u></u>`;

@@ -15,7 +15,7 @@ import { WEAPONS, type GrenadeId, type WeaponId } from '../game/weapons';
 import { GUN_TABS, itemsOf, WHEEL_GAP, type ShopTab } from './gunTabs';
 import { creatureFigureUrl, creatureHandUrl, creaturePortraitUrl } from '../game/portraits';
 import { colorIconUrl } from '../game/weaponIcons';
-import { ARMOR, BOSS, CELLS, CLAW, heroCut, RAYS, SCRATCH } from './infectionArt';
+import { ARMOR, BOSS, CELLS, CLAW, heroCut, MORPH_VIEW, RAYS, SCRATCH } from './infectionArt';
 import { InfectionBadges, type Strike } from './infectionBadges';
 
 export { CLAW, heroIcon } from './infectionArt';
@@ -317,7 +317,7 @@ export class InfectionHud {
   /** Chính mình biến hình: màn hình loé màu của hình mới, gân toả từ mép vào. */
   private morph(color: number, hero: boolean) {
     const el = this.veil;
-    el.innerHTML = `<div class="${hero ? 'hero' : 'zombie'}${this.reduced ? ' calm' : ''}" style="--m:#${color.toString(16).padStart(6, '0')}"><i></i>${this.reduced ? '' : RAYS}</div>`;   // dựng lại để chạy từ đầu
+    el.innerHTML = `<div class="${hero ? 'hero' : 'zombie'}${this.reduced ? ' calm' : ''}" style="--m:#${color.toString(16).padStart(6, '0')}"><i></i>${this.reduced ? '' : RAYS + MORPH_VIEW}</div>`;   // dựng lại để chạy từ đầu
   }
   /** Kỹ năng nhìn bằng mắt mình: mép màn hình có hình riêng của từng kỹ năng, giữa màn hình luôn trống. Kỹ năng có thời gian tác dụng thì hiện tới lúc hết. */
   cast(id: number, kind: SkillKind, color: number) {
