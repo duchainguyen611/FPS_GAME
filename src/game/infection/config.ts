@@ -90,8 +90,8 @@ export const KNOCKBACK = {
   maxSpeed: 5,           // đẩy lùi không nhanh hơn chừng này
   slow: 0,               // phần tốc độ chạy mất khi trúng đạn: đạn không huỷ lệnh chạy
   heroMul: 0.88,         // đòn Hero: 4,4 m/s mỗi nhát
-  /** Gộp lực đẩy của đạn theo cửa sổ (giây), tổng không quá chừng này × V. */
-  window: 0.25, windowCap: 1.9,
+  /** Gộp lực đẩy của đạn theo cửa sổ (giây), tổng không quá chừng này × V. Thấp hơn 2,5 thì loạt đầu của 13 khẩu dùng hết trần, càng đông người bắn quái càng tiến được. */
+  window: 0.25, windowCap: 2.5,
   /** Kỹ năng bớt đẩy lùi có tác dụng cả với đòn Hero (luật V4); bản mới chỉ với đạn. */
   resistAll: false as boolean,
 };

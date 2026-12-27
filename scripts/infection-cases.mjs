@@ -85,7 +85,7 @@ const out = await page.evaluate(() => {
     const s = fresh(), z = s.boss(); s.put(z, -3.5, 0); const x0 = z.pos.x; s.drive.set(z.id, { x: 1, z: 0 });
     const hs = s.role('human'); hs.forEach((h, i) => s.put(h, 3.8, -3 + i * 0.5)); z.health = 1e6;
     s.run(2, (t) => { if (Math.round(t * 60) % 6 === 0) for (const h of hs) g.applyDamage(h, z, W.ak47, 30, 1, 'chest', 10); });
-    ok('03c', z.pos.x - x0 > 3, `13 khẩu bắn dồn 2 giây, Quái Trùm vẫn tiến ${(z.pos.x - x0).toFixed(1)} m`);
+    ok('03c', z.pos.x - x0 < 0, `13 khẩu bắn dồn 2 giây phải đẩy lùi Quái Trùm: đi ${(z.pos.x - x0).toFixed(1)} m (âm là lùi)`);
   });
   safe('04', () => {
     const s = fresh(), z = s.boss(), h = s.role('human')[0]; s.put(z, 0, 0); s.put(h, 0, -1.2); s.m.attack(z, true); s.run(1);
