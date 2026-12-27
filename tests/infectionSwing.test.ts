@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { Character, newWeapon } from '../src/game/character';
+import type { Game } from '../src/game/game';
+import { HEROES, type HeroId } from '../src/game/infection/config';
+import { BEAT, bladeAt, BONES, FORMS, isHeroForm, type SwingPose } from '../src/game/infection/creature';
+import { BLADE } from '../src/game/infection/grip';
+import { InfectionMode, type InfFx } from '../src/game/infection/mode';
+import { VmCreature } from '../src/game/infection/vmCreature';
+
+const wall = [0, 1.6, -1.5, 0, 0, 1, 'wall'];
+function scene(hero: HeroId, surface: typeof wall | null = wall) {
+  const p = new Character('Hero', 'blue', true, 1), z = new Character('Quái', 'orange', false, 2);
+  for (const c of [p, z]) Object.assign(c, { alive: true, health: 12000, slots: { knife: newWeapon('dao') }, current: 'knife' });
+  z.pos.z = -10;
+  const fx: InfFx[] = [], sent: unknown[] = [];
+  const g = { time: 10, chars: [p, z], player: p, boxes: [], humanOf: () => null, ui() {}, emit(e: unknown) { sent.push(e); }, wallMark: vi.fn(() => surface) };
+  const m = new InfectionMode(g as unknown as Game, false);
+  m.rules.phase = 'active'; m.rules.time = g.time;
+  Object.assign(m.slot(p), { role: 'hero', hero });
+  Object.assign(m.slot(z), { role: 'zombie', cls: 'mutant' });
+  m.onFx = (_, e) => fx.push(e);
+  const land = (elapsed: number) => { g.time = m.rules.time = 10 + elapsed; m['landSwings'](); };
+  return { p, z, m, g, fx, sent, land };
+}
+
+describe('Đại Dịch – đường vung', () => {
+  it('góc thứ nhất: cả 8 chủng và 3 Hero giáng tiếp qua điểm trúng rồi mới thu tay', () => {
+    const { p, m } = scene('guardian'), vm = new VmCreature(new THREE.Group());
+    const hand = (vm.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh).skeleton.bones[BONES.indexOf('Hand_R')];
+    for (const form of FORMS) for (const heavy of [false, true]) {
+      const y = (fraction: number) => {
+        const swing: SwingPose = { k: fraction * 0.42, hit: 0.42, heavy, arm: 'R' };
+        vm.update({ ...m.look(p)!, form, swing }, p, 0, 0, 0, 0);
+        const tip = isHeroForm(form) ? new THREE.Vector3(...BLADE[form].tip) : new THREE.Vector3(0, -0.18, 0);
+        return hand.localToWorld(tip).y;
+      };
+      const up = y(BEAT.from), hit = y(1), low = y(BEAT.to);
+      expect(up, form).toBeGreaterThan(hit);
+      expect(low, form).toBeLessThan(hit - 0.08);
+      expect(low, form).toBeLessThan(-0.32);
+      expect(y(1 / 0.42), form).toBeCloseTo(y(0));
+    }
+  });
+
+  it('góc thứ ba: mũi kiếm và rìu bổ xuống dưới ngực sau khi trúng', () => {
+    for (const form of ['guardian', 'blade', 'thunder'] as const) {
+      const tip = (k: number) => bladeAt(form, { k, hit: 0.5, heavy: form !== 'blade', arm: 'R' }, 'R')[1].y;
+      expect(tip(0.5 * BEAT.to), form).toBeLessThan(Math.min(-0.35, tip(0.5) - 0.2));
+    }
+  });
+});
+
+describe('Đại Dịch – vết chém trên tường', () => {
+  it('đúng lúc trúng, đúng tầm, gửi cùng điểm và pháp tuyến cho máy khách', () => {
+    const { p, m, g, fx, sent, land } = scene('guardian'), a = HEROES.guardian.heavy;
+    expect(m.attack(p, true)).toBe(true);
+    land(a.hits[0] - 0.001);
+    expect(g.wallMark).not.toHaveBeenCalled();
+    land(a.hits[0]);
+    expect(g.wallMark).toHaveBeenCalledWith(p, a.range);
+    expect(fx.at(-1)).toMatchObject({ k: 'scratch', at: wall, hero: 'guardian', heavy: true });
+    expect(sent.at(-1)).toEqual({ t: 'infx', c: p.id, fx: fx.at(-1) });
+  });
+
+  it('liên trảm đổi tay đúng thứ tự dù một khung xử lý cả bốn nhát', () => {
+    const { p, m, fx, land } = scene('blade');
+    expect(m.skill(p, 'E')).toBe(true);
+    land(HEROES.blade.e.hits.at(-1)!);
+    expect(fx.filter(e => e.k === 'scratch').map(e => e.left)).toEqual([false, true, false, true]);
+  });
+
+  it('không để vết khi ngoài tầm, gặp nước hay đã chém trúng quái', () => {
+    for (const surface of [null, [...wall.slice(0, 6), 'water'], wall]) {
+      const { p, z, m, g, fx, land } = scene('guardian', surface);
+      if (surface === wall) z.pos.z = -1;
+      m.attack(p, false);
+      land(HEROES.guardian.light.hits[0]);
+      expect(fx.some(e => e.k === 'scratch')).toBe(false);
+      if (surface === wall) {
+        expect(g.wallMark).not.toHaveBeenCalled();
+        expect(z.health).toBeLessThan(12000);
+      }
+    }
+  });
+});

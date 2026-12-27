@@ -71,7 +71,7 @@ import { InfectionMode, type InfFx } from './infection/mode';
 import { InfectionTalk, talkRandom, type TalkLine, type TalkSide, type TalkView } from './infection/talk';
 import { creatureMaterial, creatureMesh, FORMS } from './infection/creature';
 import { handBomb } from './infection/handBomb';
-import { slashHex } from './infection/slashFx';
+import { slashHex, strokesOf } from './infection/slashFx';
 import { clawOf, HEROES, INFECTION, HERO_LOOK, PARASITE, preferredBalance, preferredInfectionVersion, setBalance, setInfectionVersion, ZOMBIES, type ZombieId } from './infection/config';
 import { InfectionVisuals } from './infection/visuals';
 import { VmCreature } from './infection/vmCreature';
@@ -1675,7 +1675,15 @@ export class Game implements BotWorld {
     if (fx.k === 'hold') { if (c === this.player) this.audio.pinPull(); return; }
     if (fx.k === 'scratch') {
       const at = new THREE.Vector3(...fx.at.slice(0, 3) as [number, number, number]), kind = fx.at[6] as string;
-      this.effects.claw(at, _n.set(...fx.at.slice(3, 6) as [number, number, number]), kind, fx.heavy, fx.left);
+      _n.set(...fx.at.slice(3, 6) as [number, number, number]);
+      if (fx.hero) {
+        const strokes = strokesOf(fx.hero, fx.skill ? 'e' : fx.heavy ? 'heavy' : 'light', fx.left);
+        this.effects.sword(at, _n, kind, fx.heavy, strokes.map((s) => s.roll));
+        if (!this.infHud?.reduced) {
+          this.effects.meleeSparks(at, _n, slashHex(fx.hero), fx.heavy);
+          vis.impact(_v.copy(at).addScaledVector(_n, 0.025), fx.hero, fx.heavy, this.time);
+        }
+      } else this.effects.claw(at, _n, kind, fx.heavy, fx.left);
       if (at.distanceTo(this.camera.position) < 25) this.audio.knifeWall(c.isPlayer ? null : at, kind === 'car' || kind === 'truck' || kind === 'moto');
       return;
     }
@@ -1693,7 +1701,7 @@ export class Game implements BotWorld {
       _n.set(by.pos.x - c.pos.x, 0, by.pos.z - c.pos.z).normalize();
       _v.set(c.pos.x + _n.x * 0.34, c.pos.y + c.height() * 0.66, c.pos.z + _n.z * 0.34);
       vis.impact(_v, form, fx.heavy, this.time);
-      this.effects.burst(_v, _n, slashHex(form), fx.heavy ? 18 : 11, 4.6, 0.04);
+      this.effects.meleeSparks(_v, _n, slashHex(form), fx.heavy);
       return;
     }
     const s = m.slot(c), self = c === this.player || this.isSpectating(c), pos = self ? null : c.pos.clone().setY(c.pos.y + 1.2), calm = this.infHud!.reduced, k = m.look(c);
@@ -5604,8 +5612,14 @@ ${this.gpuName()}`;
     // Biểu tượng hạ gục: của mình, hoặc của người đang được xem khi mình đã chết
     if (att && areOpponents(att, vic, this.ffa) && (att.isPlayer || this.isSpectating(att))) {
       // Đại Dịch: người chơi có huy hiệu riêng (infectionBadges.ts) thay biểu tượng đếm mạng
-      if (this.inf && att.isPlayer) this.infHud?.badge({ by: this.inf.isHero(att) ? 'hero' : 'human', target: 'zombie', means: def.kind === 'grenade' ? 'grenade' : def.kind === 'knife' ? 'knife' : 'gun', head, lethal: true }, vic.id);
-      else this.hud.killBanner(att.roundKills, head);
+      if (this.inf && att.isPlayer) {
+        // Quái hạ Hero cũng gửi kill bằng dao. Huy hiệu cào của đòn đó do heroDown xử lý.
+        if (att.team === 'blue') {
+          const means = def.kind === 'grenade' ? 'grenade' : def.kind === 'knife' ? 'knife' : 'gun';
+          const hero = means === 'knife' && this.inf.slot(att).hero;
+          this.infHud?.badge({ by: hero ? 'hero' : 'human', target: 'zombie', means, head, lethal: true }, vic.id);
+        }
+      } else this.hud.killBanner(att.roundKills, head);
       this.audio.killSound(att.roundKills, head);
       // Tử chiến: xướng chuỗi hạ gục (killstreak.ts) cho người chơi trên máy này
       if (this.deathmatch && !this.inf && att.isPlayer) {   // Đại Dịch có thông báo riêng

@@ -265,6 +265,7 @@ class Sparks {
   private pos: Float32Array; private col: Float32Array;
   private p = new Float32Array(this.N * 3); private v = new Float32Array(this.N * 3);
   private life = new Float32Array(this.N); private max = new Float32Array(this.N);
+  private tint: (THREE.Color | undefined)[] = [];
   private idx = 0;
   constructor(scene: THREE.Scene) {
     const g = new THREE.BufferGeometry();
@@ -275,7 +276,7 @@ class Sparks {
     this.lines.frustumCulled = false;
     scene.add(this.lines);
   }
-  emit(at: THREE.Vector3, n: THREE.Vector3, count: number, speed: number) {
+  emit(at: THREE.Vector3, n: THREE.Vector3, count: number, speed: number, tint?: THREE.Color) {
     for (let k = 0; k < count; k++) {
       const i = this.idx++ % this.N, j = i * 3;
       this.p[j] = at.x; this.p[j + 1] = at.y; this.p[j + 2] = at.z;
@@ -284,7 +285,8 @@ class Sparks {
       this.v[j] = (n.x * 0.8 + (Math.random() - 0.5) * 1.3) * sp;
       this.v[j + 1] = (n.y * 0.8 + (Math.random() - 0.2) * 1.1) * sp;
       this.v[j + 2] = (n.z * 0.8 + (Math.random() - 0.5) * 1.3) * sp;
-      this.life[i] = this.max[i] = 0.18 + Math.random() * 0.3;
+      this.tint[i] = tint;
+      this.life[i] = this.max[i] = tint ? 0.12 + Math.random() * 0.12 : 0.18 + Math.random() * 0.3;
     }
   }
   update(dt: number) {
@@ -304,6 +306,14 @@ class Sparks {
       this.pos[o] = this.p[j]; this.pos[o + 1] = this.p[j + 1]; this.pos[o + 2] = this.p[j + 2];
       this.pos[o + 3] = this.p[j] - this.v[j] * tail; this.pos[o + 4] = this.p[j + 1] - this.v[j + 1] * tail; this.pos[o + 5] = this.p[j + 2] - this.v[j + 2] * tail;
       const f = Math.max(0, this.life[i] / this.max[i]);
+      // Tia cận chiến có đầu trắng, đuôi theo màu vũ khí / vuốt.
+      const tint = this.tint[i];
+      if (tint) {
+        const hot = 2 * f * f * f;
+        this.col[o] = 5 * f * tint.r + hot; this.col[o + 1] = 5 * f * tint.g + hot; this.col[o + 2] = 5 * f * tint.b + hot;
+        this.col[o + 3] = f * tint.r; this.col[o + 4] = f * tint.g; this.col[o + 5] = f * tint.b;
+        continue;
+      }
       // Trắng vàng → cam đỏ khi nguội
       const r = 6 * f + 1.2, gg = 4.2 * f * f + 0.35, b = 2.2 * f * f * f;
       this.col[o] = r * f; this.col[o + 1] = gg * f; this.col[o + 2] = b * f;
@@ -612,11 +622,27 @@ export class Effects {
   }
 
   /** Dao chém vào tường: vết khía (nhẹ = vệt dài chéo, đâm = vết ngắn sâu) + vụn vật liệu. */
-  slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) { this.scar(p, n, kind, heavy ? Math.PI / 2 : -0.35, heavy ? 0.6 : 0.4, heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, this.slashMaterial); }
-  /** Quái vật cào vào tường: bốn rãnh chéo theo tay vung (`left`: tay trái), đòn mạnh to hơn. */
-  claw(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, left: boolean) { this.scar(p, n, kind, left ? 0.75 : -0.75, 0.3, heavy ? 0.72 : 0.54, heavy ? 0.45 : 0.34, this.clawMaterial); }
-  private scar(p: THREE.Vector3, n: THREE.Vector3, kind: string, angle: number, jitter: number, w: number, h: number, material: THREE.MeshBasicMaterial) {
+  slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) {
     if (this.noMark(p)) return;
+    this.scar(p, n, heavy ? Math.PI / 2 : -0.35, heavy ? 0.6 : 0.4, heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, this.slashMaterial);
+    this.impact(p, n, kind, false, true);
+  }
+  /** Quái vật cào vào tường: bốn rãnh chéo theo tay vung (`left`: tay trái), đòn mạnh to hơn. */
+  claw(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, left: boolean) {
+    if (this.noMark(p)) return;
+    this.scar(p, n, (left ? -1 : 1) * (heavy ? 1.3 : 1.04), 0.2, heavy ? 0.82 : 0.62, heavy ? 0.45 : 0.34, this.clawMaterial);
+    this.impact(p, n, kind, false, true);
+  }
+  /** Chiến Giáp: mỗi lưỡi khía một rãnh. Chỉ bung bụi một lần, chừa chỗ cho chớp và tia sáng ở tâm. */
+  sword(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, angles: number[]) {
+    if (this.noMark(p)) return;
+    for (const angle of angles) this.scar(p, n, angle, 0.08, heavy ? 1.05 : 0.78, heavy ? 0.24 : 0.16, this.slashMaterial);
+    if (this.fancy) this.impactFancy(p, n, HOLE_OF[kind] ?? 'plaster');
+  }
+  meleeSparks(p: THREE.Vector3, n: THREE.Vector3, color: number, heavy: boolean) {
+    this.sparks.emit(p, n, heavy ? 16 : 10, heavy ? 4.6 : 3.6, new THREE.Color(color));
+  }
+  private scar(p: THREE.Vector3, n: THREE.Vector3, angle: number, jitter: number, w: number, h: number, material: THREE.MeshBasicMaterial) {
     const d = this.dummy;
     d.position.copy(p);
     d.lookAt(this.v.copy(d.position).add(n));
@@ -636,7 +662,6 @@ export class Effects {
         this.slashRoot.add(mesh);
       }
     }
-    this.impact(p, n, kind, false, true);
   }
 
   burst(p: THREE.Vector3, n: THREE.Vector3, color: number, count: number, speed: number, size: number, life = 0.45, gravity = 12) {

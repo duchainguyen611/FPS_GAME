@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HERO_LOOK, ZOMBIES, type HeroId, type ZombieId } from './config';
+import { HEROES, HERO_LOOK, ZOMBIES, type HeroId, type ZombieId } from './config';
 import type { FormId } from './creature';
 
 /**
@@ -12,12 +12,12 @@ import type { FormId } from './creature';
 export interface SlashShape { strips: number; width: number; gap: number; half: number; radius: number; tilt: number; /** Độ nhọn hai đầu nét. */ point: number; /** Tâm cung lệch khỏi mắt (m): nét nhìn từ trong ra mới cong. */ bow: number }
 /** Vệt vuốt và vệt lưỡi cho từng góc nhìn. */
 export const SLASH = {
-  claw: { tp: { strips: 4, width: 0.085, gap: 0.1, half: 64, radius: 0.78, tilt: 55, point: 1.25, bow: 0 }, fp: { strips: 4, width: 0.056, gap: 0.062, half: 35, radius: 0.72, tilt: 78, point: 1.4, bow: 0.46 } },
+  claw: { tp: { strips: 4, width: 0.093, gap: 0.108, half: 76, radius: 0.95, tilt: 62, point: 1.14, bow: 0 }, fp: { strips: 4, width: 0.052, gap: 0.065, half: 49, radius: 0.76, tilt: 78, point: 1.28, bow: 0.46 } },
   blade: { tp: { strips: 1, width: 0.62, gap: 0, half: 80, radius: 1.5, tilt: 24, point: 0.75, bow: 0 }, fp: { strips: 1, width: 0.26, gap: 0, half: 54, radius: 0.86, tilt: 70, point: 0.9, bow: 0.4 } },
-  /** Phần cuối vệt còn sáng, thời gian quét và tan (giây). */
-  tail: 0.95, sweep: 0.085, fade: 0.2,
+  /** Phần cuối vệt còn sáng và thời gian tan (giây). Thời gian quét theo nhịp tay. */
+  tail: 1.08, fade: 0.2,
   /** Độ sáng ở cảnh chính và ở cảnh tay góc nhìn thứ nhất. */
-  gain: { tp: 1.15, fp: 0.62 },
+  gain: { tp: 1.25, fp: 0.78 },
 } as const;
 
 const geos = new Map<string, THREE.BufferGeometry>();
@@ -59,7 +59,9 @@ void main() {
   float body = mix(smoothstep(0.0, 0.5, edge), 0.16 + 0.84 * edge * edge, blade) * smoothstep(0.0, 0.05, vUv.y) * smoothstep(0.0, 0.03, 1.0 - vUv.y);
   // Sợi chạy dọc cú vung; tan từ đuôi lên và từ trong ra
   float fiber = noise(vec2(vUv.x * 5.0 + seed, vUv.y * mix(4.0, 15.0, blade) + vStrip * 9.0 + seed)) * 0.65 + noise(vec2(vUv.x * 17.0 - seed, vUv.y * mix(7.0, 34.0, blade) + vStrip * 5.0)) * 0.35;
-  float a = body * smoothstep(0.0, 0.02, d) * (1.0 - smoothstep(tail * 0.3, tail, d));
+  // Sợi sáng chạy dọc sống lưỡi khi quét.
+  float thread = blade * (1.0 - smoothstep(0.0, 0.017, abs(vUv.y - 0.24 - 0.028 * fiber)));
+  float a = (body + 0.45 * thread) * smoothstep(0.0, 0.02, d) * (1.0 - smoothstep(tail * 0.3, tail, d));
   a *= mix(1.0, 0.55 + 0.75 * fiber, blade) * smoothstep(fade * 1.35 - 0.32, fade * 1.35, fiber * 0.75 + 0.3 * edge + 0.2 * lead + 0.05);
   vec3 c = mix(hex, core, clamp(hot * (0.7 - 0.5 * fade) + lead * 0.3, 0.0, 1.0)) * (1.0 + 0.8 * lead + 0.5 * hot);
   gl_FragColor = vec4(c * a * gain, a * 0.6);
@@ -121,14 +123,15 @@ export interface Stroke { blade: boolean; roll: number; flip: boolean; size: num
 /** Vệt của nhát đang vung: cào phải chéo từ trên phải xuống trái, cào trái ngược lại, hai tay thì hai chùm vệt xé từ hai bên khép xuống; Chiến Giáp bổ gần dọc, Trấn môn quét ngang. */
 export function strokesOf(form: FormId, kind: 'light' | 'heavy' | 'e', left: boolean): Stroke[] {
   const hero = form in HERO_LOOK, s = left ? -1 : 1, one = (deg: number, side = s, size = 1, dx = 0): Stroke => ({ blade: hero, roll: (deg * Math.PI * side) / 180, flip: side > 0, size, side: dx * side });
-  if (!hero) return kind === 'heavy' ? [one(66, 1, 1.08, 0.3), one(66, -1, 1.08, 0.3)] : [one(form === 'ape' ? 34 : 46)];
+  if (!hero) return kind === 'heavy' ? [one(76, 1, 1.08, 0.31), one(76, -1, 1.08, 0.31)] : [one(form === 'ape' ? 54 : 60)];
   if (form === 'guardian') return kind === 'e' ? [one(6, 1, 1.25)] : [one(kind === 'heavy' ? 84 : 58, 1, kind === 'heavy' ? 1.18 : 1.05)];
-  if (form === 'thunder') return kind === 'light' ? [one(60)] : [one(78, 1, 1.05, 0.2), one(78, -1, 1.05, 0.2)];
-  return [one(kind === 'light' ? 52 : 40, s, 0.92)];
+  if (paired(form as HeroId, kind)) return [one(74, 1, 1.05, 0.2), one(74, -1, 1.05, 0.2)];
+  return [one(form === 'thunder' ? 65 : 56, s, 0.92)];
 }
 
 /** Tay cầm lưỡi nào để lại vệt trong nhát này (Chiến Giáp). */
-export const bladeArms = (form: HeroId, kind: 'light' | 'heavy' | 'e', left: boolean): ('L' | 'R')[] => (form === 'guardian' ? ['R'] : form === 'thunder' && kind !== 'light' ? ['R', 'L'] : [left ? 'L' : 'R']);
+const paired = (form: HeroId, kind: 'light' | 'heavy' | 'e') => form !== 'guardian' && kind !== 'light' && HEROES[form][kind].hits.length === 1;
+export const bladeArms = (form: HeroId, kind: 'light' | 'heavy' | 'e', left: boolean): ('L' | 'R')[] => (form === 'guardian' ? ['R'] : paired(form, kind) ? ['R', 'L'] : [left ? 'L' : 'R']);
 const ribbons = new Map<string, THREE.BufferGeometry>();
 /** Dải vệt đi đúng đường lưỡi: `at(t)` trả gốc và mũi lưỡi ở phần `t` (0 → 1) của cú giáng. */
 export function ribbonGeometry(key: string, at: (t: number) => [THREE.Vector3, THREE.Vector3]): THREE.BufferGeometry {

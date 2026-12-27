@@ -37,8 +37,7 @@ export function reserveFrac(c: Character): number {
 }
 
 /** Một nhát sẽ trúng ở `at`. Các nhát của cùng một đòn chung `id` và danh sách người đã xét lây. */
-interface Swing { at: number; kind: 'light' | 'heavy' | 'skill'; id: number; checked: Set<number> }
-/** Hiệu ứng nhìn / nghe của một đòn, kỹ năng (gửi cho mọi máy). */
+interface Swing { at: number; kind: 'light' | 'heavy' | 'skill'; id: number; index: number; checked: Set<number> }
 /** Mọi thứ phần vẽ cần để dựng một zombie / Hero ở khung này (creature.ts, vmCreature.ts). */
 export interface CreatureLook { form: FormId; scale: [number, number, number]; arm: number; head: number; finish: Finish; swing: SwingPose | null; cast: number; guard: boolean; bomb?: BombLook | null }
 /** Quả bom của Dược Thi / Cuồng Thi trên tay phải. Còn vẽ trên tay khi `thrown` = 0; > 0 là quả đã rời tay, tay còn vươn theo đà. */
@@ -54,7 +53,11 @@ export function nextSwing(last: { at: number; heavy: boolean; n: number; toss?: 
   const n = (last?.n ?? 0) + 1;
   return n % 2 === 0 && (fresh || !last || last.heavy || last.toss || now - last.at > SWING_COMBO) ? n + 1 : n;
 }
-export type InfFx = { k: 'swing'; heavy: boolean } | /** Vuốt cào trúng tường: [x, y, z, nx, ny, nz, loại mặt]. */ { k: 'scratch'; heavy: boolean; left: boolean; at: (number | string)[] } | { k: 'skill'; key: 'E' | 'Q' } | /** Vừa rút bom ra tay (chỉ máy của người cầm, không gửi mạng). */ { k: 'hold' } | { k: 'parry' } | /** Nhát cào / chém vừa trúng người này; `by`: người đánh. */ { k: 'hit'; by: number; heavy: boolean } | { k: 'orb'; what: 'land' | 'boom' | 'fizz'; kind: OrbKind; x: number; y: number; z: number };
+/** Hiệu ứng nhìn / nghe của một đòn, kỹ năng (gửi cho mọi máy). */
+export type InfFx = { k: 'swing'; heavy: boolean }
+  /** Chạm tường: [x, y, z, nx, ny, nz, loại mặt]. Không có hero là vết vuốt. */
+  | { k: 'scratch'; heavy: boolean; left: boolean; hero?: HeroId; skill?: boolean; at: (number | string)[] }
+  | { k: 'skill'; key: 'E' | 'Q' } | /** Vừa rút bom ra tay (chỉ máy của người cầm, không gửi mạng). */ { k: 'hold' } | { k: 'parry' } | /** Nhát cào / chém vừa trúng người này; `by`: người đánh. */ { k: 'hit'; by: number; heavy: boolean } | { k: 'orb'; what: 'land' | 'boom' | 'fizz'; kind: OrbKind; x: number; y: number; z: number };
 /** Việc người chơi yêu cầu (giao diện hoặc mạng); máy chủ kiểm tra lại hết. */
 export type InfAction = 'equip' | 'class' | 'hero';
 
@@ -646,7 +649,7 @@ export class InfectionMode {
   /** Xếp các nhát của một đòn; mã đòn do máy chủ cấp. */
   private strike(c: Character, hits: number[], kind: Swing['kind']) {
     const id = this.nextId++, checked = new Set<number>();
-    for (const h of hits) this.push(c, { at: this.g.time + h, kind, id, checked });
+    hits.forEach((h, index) => this.push(c, { at: this.g.time + h, kind, id, index, checked }));
   }
   /** Đang giơ rìu gạt đòn. */
   parrying(c: Character) { const s = this.slot(c); return s.role === 'hero' && HEROES[s.hero!].q.kind === 'parry' && this.rules.skillActive(c.id, 'Q'); }
@@ -674,7 +677,7 @@ export class InfectionMode {
     if (hero) {
       const h = HEROES[s.hero!], e = cast?.key === 'E' && ce < el ? h.e : null, a: HeroHit = e ?? h[last?.heavy ? 'heavy' : 'light'];
       swing = swingPose(e ? ce : el, a.hits, Math.min(a.interval, a.hits.at(-1)! + HERO_TAIL), form !== 'guardian' && a.hits.length === 1 && a !== h.light, e || a.hits.length > 1 ? 1 : last?.n ?? 0);
-      if (swing && form === 'guardian') swing.heavy = a === h.heavy;
+      if (swing && form === 'guardian') { swing.heavy = a === h.heavy; swing.arm = 'R'; }
       if (swing && e) swing.skill = true;
     } else if (last) { const a = clawOf(s.boss, last.heavy); swing = swingPose(el, a.hits, a.hits.length > 1 ? a.interval : ZOMBIE_ANIM[last.heavy ? 1 : 0], last.heavy, last.n); }
     if (swing && last?.toss) swing.arm = 'R';   // bom luôn ở tay phải
@@ -771,7 +774,16 @@ export class InfectionMode {
     const id = this.slot(c).hero;
     if (!id) return;   // luật V4: vừa hoá zombie ngay trong nhịp này
     const h = HEROES[id], a = sw.kind === 'skill' ? h.e : h[sw.kind];
-    for (const v of this.inReach(c, a.range, a.arc, HERO_REACH_Y, 'orange').filter((o) => !o.isSpawnProtected(this.g.time)).slice(0, a.max)) {
+    const targets = this.inReach(c, a.range, a.arc, HERO_REACH_Y, 'orange').filter((o) => !o.isSpawnProtected(this.g.time)).slice(0, a.max);
+    if (!targets.length) {
+      const at = this.g.wallMark(c, a.range);
+      if (!at || at[6] === 'water') return;
+      // Liên trảm có thể xử lý nhiều nhát trong một khung. Lấy tay theo thứ tự nhát, không theo hình đang vẽ.
+      const left = a.hits.length > 1 ? sw.index % 2 === 1 : (this.lastSwing.get(c.id)?.n ?? 1) % 2 === 0;
+      this.fx(c, { k: 'scratch', hero: id, heavy: sw.kind !== 'light', skill: sw.kind === 'skill', left, at });
+      return;
+    }
+    for (const v of targets) {
       if (sw.kind === 'skill' && h.e.breaks) this.rules.breakGuard(v.id);
       this.fx(v, { k: 'hit', by: c.id, heavy: sw.kind !== 'light' });
       this.hurtZombie(c, v, a.dmg, 'hero', WEAPONS.dao, false);
@@ -1083,12 +1095,15 @@ function barred(a: { x: number; y: number; z: number }, b: { x: number; y: numbe
   const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, len = Math.hypot(x, y, z);
   return len > 1e-6 && GRILLES.some((g) => rayAABB(a, { x: x / len, y: y / len, z: z / len }, { ...g, kind: 'wall' }, len) >= 0);
 }
+/** Giữa hai nhát, dành 55% thời gian cho cú vung hết đà và thu tay, phần sau để lấy đà nhát kế. */
+export const swingStart = (hits: readonly number[], i: number) => i ? hits[i - 1] + (hits[i] - hits[i - 1]) * 0.55 : 0;
 /** Khung hoạt ảnh của một đòn đã vung `el` giây; đòn nhiều nhát là nhiều lần vung nối nhau, đổi tay từng nhát. `n` lẻ: bắt đầu tay phải. */
 function swingPose(el: number, hits: number[], dur: number, heavy: boolean, n: number): SwingPose | null {
   if (el < 0 || el >= dur) return null;
   if (hits.length === 1) return { k: el / dur, hit: hits[0] / dur, heavy, arm: n % 2 ? 'R' : 'L' };
-  let i = 0, from = 0;
-  while (i < hits.length - 1 && el >= hits[i] + (hits[i + 1] - hits[i]) * 0.45) { from = hits[i] + (hits[i + 1] - hits[i]) * 0.45; i++; }
-  const to = i < hits.length - 1 ? hits[i] + (hits[i + 1] - hits[i]) * 0.45 : dur, at = hits[i];
-  return { k: el < at ? (0.5 * (el - from)) / (at - from) : 0.5 + (0.5 * (el - at)) / (to - at), hit: 0.5, heavy, arm: (n + i) % 2 ? 'R' : 'L' };
+  let i = 0;
+  while (i < hits.length - 1 && el >= swingStart(hits, i + 1)) i++;
+  const from = swingStart(hits, i), to = i < hits.length - 1 ? swingStart(hits, i + 1) : dur, at = hits[i];
+  // Giữ thời gian tuyến tính cả sau khi trúng để phần vung tiếp khớp vệt nhìn từ ngoài.
+  return { k: (el - from) / (to - from), hit: (at - from) / (to - from), heavy, arm: (n + i) % 2 ? 'R' : 'L' };
 }

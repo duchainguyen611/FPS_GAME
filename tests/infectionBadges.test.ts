@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BADGE, BadgeChain, captionOf, classify, placeBadge, type Strike } from '../src/ui/infectionBadges';
+import { BADGE, badgeArt, BadgeChain, captionOf, classify, placeBadge, type Strike } from '../src/ui/infectionBadges';
 
 const strike = (o: Partial<Strike>): Strike => ({ by: 'human', target: 'zombie', means: 'gun', lethal: true, ...o });
 
@@ -12,6 +12,8 @@ describe('Huy hiệu hạ gục Đại Dịch', () => {
   });
 
   it('Chiến Giáp hạ quái luôn là huy hiệu chém', () => {
+    expect(badgeArt('blade', strike({ by: 'hero', means: 'knife' }))).toBe('chien_giap_chem_ha.png');
+    expect(badgeArt('blade', strike({ means: 'knife' }))).toBe('blade.webp');
     expect(classify(strike({ by: 'hero', means: 'knife' }))).toBe('blade');
     expect(classify(strike({ by: 'hero', means: 'knife', head: true }))).toBe('blade');
   });

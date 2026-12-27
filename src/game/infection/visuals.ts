@@ -3,10 +3,10 @@ import type { Character } from '../character';
 import type { AABB } from '../../world/collision';
 import { HERO_LOOK, IMPULSE, MORPH, PARASITE, SUPPLY, THROW, ZOMBIES, type HeroId, type ZombieId } from './config';
 import { HAND_BOMB_RADIUS, handBomb, pulseBomb } from './handBomb';
-import type { InfectionMode } from './mode';
+import { swingStart, type InfectionMode } from './mode';
 import { Morphs, type MorphKind } from './morph';
 import type { FormId } from './creature';
-import { BEAT, bladeAt } from './creature';
+import { BEAT, bladeAt, clawTravel } from './creature';
 import { bladeArms, drawRibbon, drawSlash, ribbonGeometry, impactMesh, paintImpact, SLASH, slashMesh, strokesOf, type SlashMesh, type Stroke } from './slashFx';
 import { stepOrb, type Orb, type OrbKind } from './orbs';
 import { supplyCrate } from './supplyCrate';
@@ -51,7 +51,7 @@ export class InfectionVisuals {
       line.visible = false; line.frustumCulled = false; line.userData.noBulletHoles = true;
       this.sparks.push({ line, at: -9 }); this.group.add(line);
     }
-    for (let i = 0; i < CUT_POOL; i++) { const mesh = slashMesh(), pivot = new THREE.Group(); pivot.add(mesh); this.group.add(pivot); this.cuts.push({ pivot, mesh, at: -9, who: null, form: 'blade', stroke: strokesOf('blade', 'light', false)[0], big: 1, dur: SLASH.sweep, ribbon: null }); }
+    for (let i = 0; i < CUT_POOL; i++) { const mesh = slashMesh(), pivot = new THREE.Group(); pivot.add(mesh); this.group.add(pivot); this.cuts.push({ pivot, mesh, at: -9, who: null, form: 'blade', stroke: strokesOf('blade', 'light', false)[0], big: 1, dur: 0, ribbon: null }); }
     this.group.add(...this.hits.map((h) => h.mesh));
     scene.add(this.group);
   }
@@ -91,21 +91,24 @@ export class InfectionVisuals {
 
   /** Vệt cào / chém nhìn từ ngoài: mỗi nhát của đòn một vệt (`hits`: giây từ lúc vung tới lúc trúng), nhát sau đổi tay. */
   slash(c: Character, form: FormId, kind: 'light' | 'heavy' | 'e', hits: readonly number[], time: number, left: boolean) {
-    if (form in HERO_LOOK) {   // Chiến Giáp: dải vệt theo đúng đường lưỡi của tay đang vung
-      hits.forEach((h, i) => {
-        const from = i ? hits[i - 1] + (h - hits[i - 1]) * 0.45 : 0;
-        for (const arm of bladeArms(form as HeroId, kind, left !== (i % 2 === 1))) {
-          const a = this.cuts.reduce((x, y) => (x.at < y.at ? x : y)), heavy = kind === 'heavy' || (form === 'thunder' && kind === 'e');
-          a.who = c; a.form = form; a.at = time + from + (h - from) * BEAT.from; a.dur = (h - from) * (BEAT.to - BEAT.from);
-          a.ribbon = ribbonGeometry(`tp:${form}:${kind}:${arm}`, (t) => bladeAt(form as HeroId, { k: 0.5 * (BEAT.from + (BEAT.to - BEAT.from) * t), hit: 0.5, heavy: heavy && form !== 'blade', arm, skill: kind === 'e' }, arm));
-        }
-      });
-      return;
-    }
     hits.forEach((h, i) => {
-      for (const stroke of strokesOf(form, kind, left !== (i % 2 === 1))) {
+      const from = swingStart(hits, i);
+      const next = () => {
         const a = this.cuts.reduce((x, y) => (x.at < y.at ? x : y));
-        a.who = c; a.form = form; a.ribbon = null; a.dur = SLASH.sweep; a.stroke = stroke; a.big = form in ZOMBIES ? ZOMBIES[form as ZombieId].look.scale[1] : 1; a.at = time + h - SLASH.sweep * 0.8;
+        a.who = c; a.form = form;
+        a.at = time + from + (h - from) * BEAT.from;
+        a.dur = (h - from) * (BEAT.to - BEAT.from);
+        return a;
+      };
+      const useLeft = left !== (i % 2 === 1);
+      if (form in HERO_LOOK) {
+        const heavy = hits.length === 1 && (kind === 'heavy' || (form === 'thunder' && kind === 'e'));
+        for (const arm of bladeArms(form as HeroId, kind, useLeft)) {
+          next().ribbon = ribbonGeometry(`tp:${form}:${kind}:${arm}:${heavy}`, (t) => bladeAt(form as HeroId, { k: 0.5 * (BEAT.from + (BEAT.to - BEAT.from) * t), hit: 0.5, heavy, arm, skill: kind === 'e' }, arm));
+        }
+      } else for (const stroke of strokesOf(form, kind, useLeft)) {
+        const a = next();
+        a.ribbon = null; a.stroke = stroke; a.big = ZOMBIES[form as ZombieId].look.scale[1];
       }
     });
   }
@@ -142,7 +145,7 @@ export class InfectionVisuals {
         return;
       }
       a.pivot.rotation.set(0, 0, 0, 'YXZ');
-      drawSlash(a.mesh, a.stroke, a.form, 'tp', Math.min(1, el / SLASH.sweep) ** 1.3, Math.max(0, (el - SLASH.sweep) / SLASH.fade), i * 1.7);
+      drawSlash(a.mesh, a.stroke, a.form, 'tp', clawTravel(el / a.dur), Math.max(0, (el - a.dur) / SLASH.fade), i * 1.7);
       a.pivot.position.set(c.pos.x, c.pos.y + c.height() * 0.68 * a.big, c.pos.z); a.pivot.rotation.y = c.yaw; a.pivot.scale.setScalar(a.big);
     });
   }

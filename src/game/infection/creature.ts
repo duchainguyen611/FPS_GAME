@@ -193,17 +193,29 @@ const STANCE: Record<ZombieId, { hunch: number; reach: number; elbow: number; wi
 };
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const out3 = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
-/** Nhịp một nhát (phần của `hit`): giơ xong ở `from`, giáng tới đích ở `to`; quá đà `over` rồi khựng lại, sau `hold` mới thu tay. */
-export const BEAT = { from: 0.58, to: 1.05, over: 0.12, settle: 0.09, hold: 0.2 } as const;
-/** Nền → giơ nhanh → giáng tăng tốc, tới đích đúng lúc trúng → hơi quá đà, khựng → thu về nền. Dùng chung cho người thứ ba và góc nhìn thứ nhất. */
-export function beat(sw: SwingPose, base: number, up: number, down: number) {
+/** Trúng khi lưỡi / vuốt còn đang lao xuống. Hết đà mới ghìm và thu tay. */
+export const BEAT = { from: 0.52, to: 1.22, over: 0.05 } as const;
+export const sweepAt = (sw: SwingPose) => (sw.k / sw.hit - BEAT.from) / (BEAT.to - BEAT.from);
+/** Vuốt ngắn hơn lưỡi kiếm, giữ cao thêm một nhịp để móng qua tâm lúc trúng. */
+export const clawTravel = (t: number) => smooth(Math.max(0, t) ** 1.7);
+export function beat(sw: SwingPose, base: number, up: number, down: number, claw = false) {
   const { k, hit } = sw, a = hit * BEAT.from, z = hit * BEAT.to;
   if (k < a) return base + (up - base) * out3(k / a);
-  const x = k < z ? ((k - a) / (z - a)) ** 1.8 * (1 + BEAT.over) : 1 + BEAT.over * (1 - smooth((k - z) / BEAT.settle)), d = up + (down - up) * x;
-  return d + (base - d) * smooth((k - hit - BEAT.hold) / Math.max(0.08, 0.9 - hit - BEAT.hold));
+  // Chia phần thời gian còn lại theo từng nhát, kể cả liên hoàn nhanh và đòn kép của Trùm.
+  const rest = (k - z) / (1 - z);
+  const travel = k < z ? (claw ? clawTravel : smooth)(sweepAt(sw)) * (1 + BEAT.over) : 1 + BEAT.over * (1 - smooth(rest / 0.2));
+  const low = up + (down - up) * travel;
+  return low + (base - low) * smooth((rest - 0.24) / 0.72);
 }
-/** Lực giáng 0 → 1 → 0 quanh lúc trúng (chồm người, rung tay). */
-export const strikeForce = (sw: SwingPose) => { const a = sw.hit * BEAT.from, z = sw.hit * BEAT.to; return sw.k < a ? 0 : sw.k < z ? ((sw.k - a) / (z - a)) ** 1.8 : 1 - smooth((sw.k - z) / 0.32); };
+/** Ném bom vẫn duỗi tay ngay khi bom rời tay, không bổ xuống như đòn cào. */
+export function throwBeat(sw: SwingPose, base: number, up: number, down: number) {
+  const { k, hit } = sw, a = hit * 0.58, z = hit * 1.05;
+  if (k < a) return base + (up - base) * out3(k / a);
+  const x = k < z ? ((k - a) / (z - a)) ** 1.8 * 1.12 : 1 + 0.12 * (1 - smooth((k - z) / 0.09)), d = up + (down - up) * x;
+  return d + (base - d) * smooth((k - hit - 0.2) / Math.max(0.08, 0.7 - hit));
+}
+/** Chồm theo cú giáng rồi trở về, không làm lệch hướng ngắm. */
+export const strikeForce = (sw: SwingPose, claw = false) => beat(sw, 0, 0, 1, claw);
 /** Độ dang mỗi chân thêm vào hoạt ảnh (rad): quái và Chiến Giáp đứng choãi, không chụm chân như người cầm súng. */
 export const LEG_SPREAD: Record<FormId, number> = { boss: 0.17, mutant: 0.13, armored: 0.12, shade: 0.06, healer: 0.12, mist: 0.04, ape: 0.17, frenzy: 0.13, guardian: 0.09, blade: 0.07, thunder: 0.13 };
 /** Thế đại kiếm lúc này: nền (thủ thế / vừa biến hình thì giơ cao) → vung lên → bổ xuống. */
@@ -238,11 +250,17 @@ export function creaturePose(p: PoseIn): Pose {
     if (lift && G) cx -= 0.22 * lift;
     else if (lift) { const q = lift; for (const [A, m] of [[R, -1], [L, 1]] as const) { A.u[0] -= 2 * q; A.u[2] += m * 0.4 * q; A.l[0] += 0.55 * q; } cx -= 0.22 * q; }
     if (sw) {
-      const b = (a: number, u: number, d: number) => beat(sw, a, u, d), arm = (A: typeof R, s: number, k: number) => { A.u = [b(A.u[0], sw.heavy ? -2.75 : -2.0, -0.65), b(0, s * 0.3 * k, s * -0.35 * k), b(A.u[2], s * -0.75, s * 0.35)]; A.l = [b(A.l[0], -1.2, -0.12), 0, 0]; A.h = [b(A.h[0], -0.45, 0.85), 0, b(A.h[2], 0, 0)]; };
+      const b = (a: number, u: number, d: number) => beat(sw, a, u, d);
+      const arm = (A: typeof R, s: number) => {
+        // Song rìu bổ hai bên thân. Nhát đơn kéo chéo qua người theo vai.
+        A.u = [b(A.u[0], sw.heavy ? -2.72 : -2.32, -0.46), b(A.u[1], -s * 0.15, s * (sw.heavy ? 0.06 : 0.38)), b(A.u[2], -s * 0.52, s * (sw.heavy ? -0.16 : 0.42))];
+        A.l = [b(A.l[0], -1.03, -0.22), 0, 0];
+        A.h = [b(A.h[0], -0.34, 0.96), 0, b(A.h[2], 0, 0)];
+      };
       if (G) twist += b(0, sw.heavy ? -0.25 : -0.5, sw.heavy ? 0.2 : 0.5);
-      else if (sw.heavy) { arm(R, 1, 1); arm(L, -1, 1); }
-      else if (sw.arm === 'R') { arm(R, 1, 1); twist += b(0, -0.45, 0.5); } else { arm(L, -1, 1); twist += b(0, 0.45, -0.5); }
-      cx += b(0, -0.2, 0.4);
+      else if (sw.heavy) { arm(R, 1); arm(L, -1); }
+      else if (sw.arm === 'R') { arm(R, 1); twist += b(0, -0.45, 0.5); } else { arm(L, -1); twist += b(0, 0.45, -0.5); }
+      cx += b(0, -0.22, sw.heavy ? 0.52 : 0.43);
     }
     if (G) ({ R, L } = gripSword(swordPose('tp', sw, p.guard, lift, w * 0.025 * p.run + br * 0.006), 'tp'));
     o.Spine = [cx * 0.5, twist * 0.5, 0]; o.Chest = [cx * 0.5 - p.pitch * 0.5, twist * 0.6, 0]; o.Neck = [0, 0, 0]; o.Head = [-cx * 0.7 - p.pitch * 0.35, -twist * 0.8, 0];
@@ -260,7 +278,12 @@ export function creaturePose(p: PoseIn): Pose {
     twist += q * to.twist;
   }
   if (sw) {
-    const b = (a: number, u: number, d: number) => beat(sw, a, u, d), slash = (A: typeof R, s: number) => { A.u = [b(A.u[0], sw.heavy ? -2.75 : -2.15, -0.72), b(0, 0, s * -0.6), b(A.u[2], s * 1.0, s * -0.4)]; A.l = [b(A.l[0], -1.45, -0.22), 0, 0]; A.h = [b(A.h[0], -0.6, 0.35), s * 0.45, 0]; };
+    const b = (a: number, u: number, d: number) => p.bomb ? throwBeat(sw, a, u, d) : beat(sw, a, u, d, true);
+    const slash = (A: typeof R, s: number) => {
+      A.u = [b(A.u[0], sw.heavy ? -2.74 : -2.35, -0.54), b(0, s * 0.14, -s * (sw.heavy ? 0.08 : 0.53)), b(A.u[2], s * 0.74, s * (sw.heavy ? 0.15 : -0.43))];
+      A.l = [b(A.l[0], -1.1, -0.2), 0, 0];
+      A.h = [b(A.h[0], -0.62, 0.48), s * 0.45, 0];
+    };
     if (p.bomb) {   // ném bom: vung từ trên cao ra trước
       const { aim: U, toss: D } = TOSS, v = (a: P3, u: P3, d: P3): P3 => [b(a[0], u[0], d[0]), b(a[1], u[1], d[1]), b(a[2], u[2], d[2])];
       R.u = v(R.u, U.u, D.u); R.l = v(R.l, U.l, D.l); R.h = v(R.h, U.h, D.h); twist += b(0, U.twist, D.twist);

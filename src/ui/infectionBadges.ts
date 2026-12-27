@@ -1,11 +1,12 @@
 /**
  * Huy hiệu hạ gục của chế độ Đại Dịch: sọ nanh + hai viên đạn (Bắn hạ), sọ vàng + tâm ngắm (Headshot),
- * sọ bị chém + song kiếm (Chém hạ), mũ lính bị cào (Vết cào). Ảnh dựng bằng tools/badge-gen.
+ * sọ bị chém + song kiếm (Chém hạ), mũ lính bị cào (Vết cào). Chiến Giáp dùng PNG gốc từ DaiDich/UI/HuyHieu.
  * Chỉ hiện cho sự kiện luật đã xác nhận của người chơi trên máy này; không đụng tới luật hay sát thương.
  */
 import './infectionBadges.css';
 
 export type BadgeId = 'kill' | 'headshot' | 'blade' | 'claw';
+const ART = { kill: 'kill.webp', headshot: 'headshot.webp', blade: 'blade.webp', claw: 'claw.webp', hero: 'chien_giap_chem_ha.png' } as const;
 type Side = 'human' | 'zombie' | 'hero';
 /** Một đòn đã xác nhận. `absorbed`: huyết thanh đỡ, không ai bị hạ. */
 export interface Strike { by: Side; target: Side; means: 'gun' | 'grenade' | 'knife' | 'claw' | 'parasite'; lethal: boolean; head?: boolean; absorbed?: boolean }
@@ -20,6 +21,7 @@ export function classify(e: Strike): BadgeId | null {
 }
 
 const CAPTION: Record<BadgeId, string> = { kill: 'Bắn hạ', headshot: 'Headshot', blade: 'Chém hạ', claw: 'Vết cào' };
+export const badgeArt = (id: BadgeId, e: Strike) => id === 'blade' && e.by === 'hero' ? ART.hero : ART[id];
 export const captionOf = (id: BadgeId, e: Strike) => id !== 'claw' ? CAPTION[id] : e.target === 'hero' ? 'Hạ Chiến Giáp' : e.means === 'parasite' ? 'Lây nhiễm' : CAPTION.claw;
 
 export const BADGE = {
@@ -62,7 +64,7 @@ export function placeBadge(w: number, h: number, bw: number, bh: number, below: 
 export class InfectionBadges {
   readonly el = document.createElement('div');
   private chain = new BadgeChain();
-  private art = new Map<BadgeId, HTMLImageElement>();
+  private art = new Map<string, HTMLImageElement>();
   private anims: Animation[] = [];
 
   constructor() {
@@ -72,16 +74,16 @@ export class InfectionBadges {
     this.el.innerHTML = '<div class="art"></div><p><strong></strong><b></b></p>';
   }
 
-  /** Vào trận: nạp và giải nén sẵn 4 ảnh để lần hạ đầu không khựng. */
+  /** Vào trận: nạp và giải nén sẵn ảnh để lần hạ đầu không khựng. */
   ready() {
     this.clear();
     if (this.art.size) return;
-    for (const id of ['kill', 'headshot', 'blade', 'claw'] as const) {
+    for (const file of Object.values(ART)) {
       const img = new Image();
       img.alt = '';
-      img.src = new URL(`../assets/ui/infection/${id}.webp`, location.href).href;
+      img.src = new URL(`../assets/ui/infection/${file}`, location.href).href;
       void img.decode?.().catch(() => {});
-      this.art.set(id, img);
+      this.art.set(file, img);
     }
   }
 
@@ -95,7 +97,7 @@ export class InfectionBadges {
 
   /** Người chơi trên máy này vừa gây `e` lên `victim` lúc `now` (giây). */
   strike(e: Strike, victim: number, now: number, reduced: boolean) {
-    const id = classify(e), img = id && this.art.get(id);
+    const id = classify(e), img = id && this.art.get(badgeArt(id, e));
     if (!img) return;
     const n = this.chain.add(victim, now);
     if (!n) return;
