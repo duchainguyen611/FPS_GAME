@@ -1,19 +1,24 @@
 import type { AABB, Pit } from '../collision';
 import raw from './layout.json';
+import yards from './yards.json';
 
 /**
- * Khe Vọng (chế độ Vực Đá Thức Giấc): đọc Map/layout.json của gói đặc tả (Diem_Nong_Vuc_Da_5P.md mục 12).
+ * Map của chế độ Vượt ải: năm sân gốc (layout.json, Diem_Nong_Vuc_Da_5P.md mục 12) và tám sân thêm ở bản 2.3
+ * (yards.json, sinh bằng tools/vuot-ai/make-yards.mjs). Mười ba sân xếp vào ba khe mỏ song song ({@link GORGES}),
+ * mỗi khe là một dãy sân nối nhau dọc −Z quanh trục x = `cx`; mỗi lúc chỉ hiện hình của khe đang đánh.
+ * Cả đội đi bộ một mạch theo {@link ROUTE}: qua cổng và hành lang trong khe, qua hầm nối ({@link crosses}) sang khe sau.
  * Hình (build.ts), va chạm (data.ts) và luật (game/vucDa) đều lấy số từ đây nên không lệch nhau.
- * Toạ độ sân: x sang phải, y đi sâu vào mỏ. Thế giới: x − rộng/2, z = SHIFT − lệch − y (đi về −Z).
+ * Toạ độ sân: x sang phải, y đi sâu vào mỏ. Thế giới: x − rộng/2 + cx, z = SHIFT − lệch − y (đi về −Z).
  */
 export type PieceKind = 'floor' | 'solid' | 'ramp' | 'paint' | 'void';
 export interface Piece { name: string; x: number; y: number; w: number; d: number; top: number; color: number; thick: number; kind: PieceKind; slope: number }
 export interface Marker { id: string; x: number; y: number; h: number }
-export interface Room { id: number; name: string; width: number; depth: number; offset: number; pieces: Piece[]; marks: Marker[] }
+/** `cx`: trục x của khe mỏ chứa sân; `boss`: con giáp của tám sân mới (năm sân gốc: xem game/vucDa). */
+export interface Room { id: number; name: string; boss?: string; cx: number; width: number; depth: number; offset: number; pieces: Piece[]; marks: Marker[] }
 export interface Spot { x: number; y: number; z: number }
 
 type Row = [string, number, number, number, number, number, number, number, string, number];
-interface RawRoom { id: number; name: string; width: number; depth: number; offset: number; mesh: Row[]; markers: [string, number, number, number][] }
+interface RawRoom { id: number; name: string; boss?: string; cx?: number; width: number; depth: number; offset: number; mesh: Row[]; markers: [string, number, number, number][] }
 
 /** Cả tuyến sâu 314 m: dời để nằm giữa gốc toạ độ. */
 export const SHIFT = 157;
@@ -24,8 +29,12 @@ export const KV = { cell: 4, grid: 82, origin: -164, pitY: -7, wallH: 20 } as co
  * Mỗi ải đúng một thùng đạn ở chỗ an toàn (người dùng 2026-12-26: "thùng đạn chỉ có 1 cái thôi và để chỗ nào an toàn cho cả 5 ải"),
  * thay hai điểm `A` ở góc sân của gói đặc tả. [x, y, cao] theo toạ độ sân, cách mọi miệng hang trên 20 m:
  * 1, 2: sát tường cạnh cửa vào; 3: đầu bệ khô giữa sân, nước dâng không tới; 4: lòng đường giữa hai cụm hang; 5: sau bệ đá trú.
+ * 6–13: sát tường cạnh chỗ vào sân.
  */
-const AMMO: Record<number, [number, number, number]> = { 1: [17.5, 2, 0], 2: [22.5, 2, 0], 3: [22.5, 10, 0.6], 4: [10.6, 42.5, 0], 5: [23, 11, 0] };
+const AMMO: Record<number, [number, number, number]> = {
+  1: [17.5, 2, 0], 2: [22.5, 2, 0], 3: [22.5, 10, 0.6], 4: [10.6, 42.5, 0], 5: [23, 11, 0],
+  6: [20.4, 1.6, 0], 7: [22.2, 1.6, 0], 8: [20.4, 1.6, 0], 9: [22.2, 1.6, 0], 10: [26.2, 1.6, 0], 11: [20.4, 1.6, 0], 12: [22.2, 1.6, 0], 13: [13.6, 1.6, 0],
+};
 /**
  * Hang quái (người dùng 2026-12-26: "có cái hang để quái chui ra chứ không tự xuất hiện"): mỗi cửa quái `E` ứng với một
  * hang khoét vào vách bên gần nhất, đáy bằng sàn sân. Miệng hang nằm trên mặt vách (x = mép sân), lòng hang ăn ra ngoài.
@@ -40,18 +49,43 @@ const cutEdges = (r: RawRoom, list: Piece[]): Piece[] => list.flatMap((p) => {
   for (const c of [...cuts, Infinity]) { const end = Math.min(r.depth, c - CAVE.width / 2); if (end - y > 0.05) out.push({ ...p, y: (y + end) / 2, d: end - y }); y = c + CAVE.width / 2; }
   return out;
 });
-export const ROOMS: Room[] = (raw.rooms as unknown as RawRoom[]).map((r) => ({
-  id: r.id, name: r.name, width: r.width, depth: r.depth, offset: r.offset,
-  pieces: cutEdges(r, r.mesh.map(([name, x, y, w, d, top, color, thick, kind, slope]) => ({ name, x, y, w, d, top, color, thick, kind: kind as PieceKind, slope }))),
+/** Chỗ mới của hai sân so với file gốc: Sân Mặt Trời nối ngay sau Đường ray treo (cùng một tầng), Giếng Thiên Đồng về cuối tuyến. */
+const MOVED: Record<number, { cx: number; offset: number }> = { 13: { cx: 0, offset: 266 }, 5: { cx: 110, offset: 224 } };
+/** Hầm nối giữa hai khe: đoạn hành lang trước cửa vào (y < 0) hoặc sau cửa ra của các sân này. */
+const HEAD = [6, 10], TAIL = [13, 9];
+const joint = (r: RawRoom): Piece[] => [HEAD.includes(r.id) ? -5 : 0, TAIL.includes(r.id) ? r.depth + 5 : 0].filter((y) => y).map((y) => ({ name: 'link', x: r.width / 2, y, w: 8, d: 10, top: 0, color: 1, thick: 0.45, kind: 'floor', slope: 0 }));
+export const ROOMS: Room[] = [...(raw.rooms as unknown as RawRoom[]), ...(yards.rooms as unknown as RawRoom[])].map((r) => ({
+  id: r.id, name: r.id === 1 ? 'Trạm cân' : r.name, boss: r.boss, cx: MOVED[r.id]?.cx ?? r.cx ?? 0, width: r.width, depth: r.depth, offset: MOVED[r.id]?.offset ?? r.offset,
+  pieces: [...cutEdges(r, r.mesh.map(([name, x, y, w, d, top, color, thick, kind, slope]) => ({ name, x, y, w, d, top, color, thick, kind: kind as PieceKind, slope }))), ...joint(r)],
   marks: [...r.markers.filter(([id]) => id !== 'A').map(([id, x, y, h]) => ({ id, x, y, h })), { id: 'A', x: AMMO[r.id][0], y: AMMO[r.id][1], h: AMMO[r.id][2] }],
 }));
 export const room = (stage: number): Room => ROOMS[stage - 1];
 export const LINK = { half: 4, len: 10 } as const;
+/** Một khe mỏ: dãy sân nối nhau dọc −Z. `minX`, `maxX`: dải lưới dành cho khe này. */
+export interface Gorge { id: number; cx: number; rooms: Room[]; minX: number; maxX: number }
+const gorge = (id: number, minX: number, maxX: number, ...ids: number[]): Gorge => ({ id, cx: room(ids[0]).cx, rooms: ids.map(room), minX, maxX });
+export const GORGES: Gorge[] = [gorge(0, -55, 55, 1, 2, 3, 4, 13), gorge(1, KV.origin, -55, 6, 7, 8, 9), gorge(2, 55, -KV.origin, 10, 11, 12, 5)];
+export const gorgeOf = (stage: number): Gorge => GORGES.find((g) => g.rooms.some((r) => r.id === stage))!;
+/** Sân kế tiếp trong cùng khe (có hành lang nối), null nếu là sân cuối khe. */
+export const nextRoom = (stage: number): Room | null => { const g = gorgeOf(stage).rooms; return g[g.findIndex((r) => r.id === stage) + 1] ?? null; };
+
+/** Tuyến vượt ải: thứ tự đi qua 13 sân. */
+export const ROUTE: number[] = GORGES.flatMap((g) => g.rooms.map((r) => r.id));
+/** Sân kế tiếp trên tuyến (kể cả ở khe sau); null ở sân cuối. */
+export const followOf = (stage: number): number | null => ROUTE[ROUTE.indexOf(stage) + 1] ?? null;
+/** Số ải hiện cho người chơi, 1…12: Đường ray treo và Sân Mặt Trời là hai nửa của Ải 4. */
+export const floorOf = (stage: number) => { const i = ROUTE.indexOf(stage); return i < ROUTE.indexOf(13) ? i + 1 : i; };
+/** Cửa ra / cửa vào của sân mở vào hầm nối sang khe khác. */
+export const crosses = (stage: number, end: 'entry' | 'exit') => (end === 'entry' ? HEAD : TAIL).includes(stage);
+/** Đứng hẳn trong hầm nối sau cửa ra của sân (cách cửa `pad` mét). */
+export const inJoint = (stage: number, x: number, z: number, pad: number) => { const p = toRoom(stage, x, z), r = room(stage); return p.y > r.depth + pad && p.y < r.depth + LINK.len && Math.abs(p.x - r.width / 2) < LINK.half; };
+/** Hai hầm nối giống hệt nhau: lệch từ hầm sau sân `from` tới hầm trước sân `to`. */
+export const jointShift = (from: number, to: number) => { const a = toWorld(from, room(from).width / 2, room(from).depth), b = toWorld(to, room(to).width / 2, -LINK.len); return { x: b.x - a.x, z: b.z - a.z }; };
 
 /** Đổi điểm (x, y) của một sân sang thế giới. */
-export const toWorld = (stage: number, x: number, y: number, h = 0): Spot => { const r = room(stage); return { x: x - r.width / 2, y: h, z: SHIFT - r.offset - y }; };
+export const toWorld = (stage: number, x: number, y: number, h = 0): Spot => { const r = room(stage); return { x: x - r.width / 2 + r.cx, y: h, z: SHIFT - r.offset - y }; };
 /** Đổi điểm thế giới về toạ độ sân. */
-export const toRoom = (stage: number, x: number, z: number) => { const r = room(stage); return { x: x + r.width / 2, y: SHIFT - r.offset - z }; };
+export const toRoom = (stage: number, x: number, z: number) => { const r = room(stage); return { x: x + r.width / 2 - r.cx, y: SHIFT - r.offset - z }; };
 /** Các điểm đánh dấu `id` của sân, theo thứ tự trong file. */
 export const marks = (stage: number, id: string): Spot[] => room(stage).marks.filter((m) => m.id === id).map((m) => toWorld(stage, m.x, m.y, m.h));
 export const inRoom = (stage: number, x: number, z: number, pad = 0) => { const p = toRoom(stage, x, z), r = room(stage); return p.x > pad && p.y > pad && p.x < r.width - pad && p.y < r.depth - pad; };
@@ -59,7 +93,7 @@ export const inRoom = (stage: number, x: number, z: number, pad = 0) => { const 
 /** Một hang quái trong thế giới. `side`: −1 vách trái (−X), 1 vách phải; `wall`: x của mặt vách; `mouth`: cửa quái E ngoài sân; `back`: chỗ quái ra đời. */
 export interface Cave { stage: number; side: -1 | 1; wall: number; z: number; mouth: Spot; back: Spot; minX: number; maxX: number; minZ: number; maxZ: number }
 export const CAVES: Cave[] = ROOMS.flatMap((r) => marks(r.id, 'E').map((mouth) => {
-  const side = mouth.x < 0 ? -1 : 1, wall = side * r.width / 2, end = wall + side * CAVE.depth;
+  const side = mouth.x < r.cx ? -1 : 1, wall = r.cx + side * r.width / 2, end = wall + side * CAVE.depth;
   return { stage: r.id, side, wall, z: mouth.z, mouth, back: { x: wall + side * CAVE.from, y: 0, z: mouth.z }, minX: Math.min(wall, end), maxX: Math.max(wall, end), minZ: mouth.z - CAVE.width / 2, maxZ: mouth.z + CAVE.width / 2 } as Cave;
 }));
 export const cavesOf = (stage: number): Cave[] => CAVES.filter((c) => c.stage === stage);
@@ -100,29 +134,35 @@ export function solidBoxes(): AABB[] {
   return out;
 }
 
-/** Vách đá vô hình ngoài rìa: chặn người, che phần lưới không dùng. */
+/** Vách đá vô hình ngoài rìa: chặn người, che phần lưới không dùng. Mỗi khe mỏ tự lấp kín dải x của mình. */
 export function rimBoxes(): AABB[] {
   const out: AABB[] = [], o = KV.origin, e = o + KV.cell * KV.grid;
-  const add = (minX: number, maxX: number, minZ: number, maxZ: number) => out.push({ minX, maxX, minZ, maxZ, minY: KV.pitY - 1, maxY: KV.wallH, kind: 'boundary' });
-  for (const r of ROOMS) {
-    const a = rect(r.id, 0, 0, r.width, r.depth);
-    for (const side of [-1, 1] as const) {
-      const wide = (z0: number, z1: number, wall: number) => { if (z1 - z0 > 1e-6) { if (side < 0) add(o, wall, z0, z1); else add(wall, e, z0, z1); } }, wall = side < 0 ? a.minX : a.maxX;
-      let z = a.minZ;
-      for (const c of cavesOf(r.id).filter((q) => q.side === side).sort((p, q) => p.minZ - q.minZ)) {
-        wide(z, c.minZ, wall); wide(c.minZ, c.maxZ, wall + side * CAVE.depth);   // vách hai bên, đáy hang
-        out.push({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, minY: CAVE.height, maxY: KV.wallH, kind: 'boundary' });   // trần hang
-        z = c.maxZ;
+  const add = (minX: number, maxX: number, minZ: number, maxZ: number) => { if (maxZ - minZ > 1e-6 && maxX - minX > 1e-6) out.push({ minX, maxX, minZ, maxZ, minY: KV.pitY - 1, maxY: KV.wallH, kind: 'boundary' }); };
+  for (const g of GORGES) {
+    let top = e;   // mép +Z của phần chưa lấp
+    for (const r of g.rooms) {
+      const a = rect(r.id, 0, 0, r.width, r.depth);
+      if (r === g.rooms[0]) { const pre = crosses(r.id, 'entry') ? LINK.len : 0; add(g.minX, g.maxX, a.maxZ + pre, top); add(g.minX, g.cx - LINK.half, a.maxZ, a.maxZ + pre); add(g.cx + LINK.half, g.maxX, a.maxZ, a.maxZ + pre); }
+      for (const side of [-1, 1] as const) {
+        const wide = (z0: number, z1: number, wall: number) => (side < 0 ? add(g.minX, wall, z0, z1) : add(wall, g.maxX, z0, z1)), wall = side < 0 ? a.minX : a.maxX;
+        let z = a.minZ;
+        for (const c of cavesOf(r.id).filter((q) => q.side === side).sort((p, q) => p.minZ - q.minZ)) {
+          wide(z, c.minZ, wall); wide(c.minZ, c.maxZ, wall + side * CAVE.depth);   // vách hai bên, đáy hang
+          out.push({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, minY: CAVE.height, maxY: KV.wallH, kind: 'boundary' });   // trần hang
+          z = c.maxZ;
+        }
+        wide(z, a.maxZ, wall);
       }
-      wide(z, a.maxZ, wall);
+      top = a.minZ;
+      if (!nextRoom(r.id) && !crosses(r.id, 'exit')) continue;
+      add(g.minX, g.cx - LINK.half, top - LINK.len, top); add(g.cx + LINK.half, g.maxX, top - LINK.len, top); top -= LINK.len;
     }
-    if (r.id === ROOMS.length) { add(o, e, o, a.minZ); continue; }
-    const link = { minZ: a.minZ - LINK.len, maxZ: a.minZ };
-    add(o, -LINK.half, link.minZ, link.maxZ); add(LINK.half, e, link.minZ, link.maxZ);
+    add(g.minX, g.maxX, o, top);
   }
-  add(o, e, SHIFT, e);
-  // Nóc tường hai đầu sân: nhảy từ bệ cao lên đứng đó thì quái cận chiến không với tới, nên chặn hẳn phía trên
-  for (const r of ROOMS) for (const p of r.pieces) if (p.name === 'wall') out.push({ ...pieceRect(r.id, p), minY: p.top, maxY: KV.wallH, kind: 'boundary' });
+  // Nóc tường hai đầu sân, ụ đá góc sân: nhảy từ bệ cao lên đứng đó thì quái cận chiến không với tới, nên chặn hẳn phía trên
+  for (const r of ROOMS) for (const p of r.pieces) if (p.name === 'wall' || p.name === 'rock') out.push({ ...pieceRect(r.id, p), minY: p.top, maxY: KV.wallH, kind: 'boundary' });
+  // Bể nước: chặn chân ngang lan can (relics.ts, pool), đạn và tầm nhìn đi qua
+  for (const r of ROOMS) for (const p of r.pieces) if (p.name === 'pool') out.push({ ...pieceRect(r.id, p), minY: p.top, maxY: 1.5, kind: 'boundary', noShot: true });
   return out;
 }
 
@@ -130,10 +170,10 @@ export function rimBoxes(): AABB[] {
 export interface Door { stage: number; end: 'entry' | 'exit'; box: AABB; z: number }
 export function makeDoors(): Door[] {
   const out: Door[] = [];
-  for (const r of ROOMS) for (const end of ['entry', 'exit'] as const) {
-    if ((r.id === 1 && end === 'entry') || (r.id === ROOMS.length && end === 'exit')) continue;   // hai đầu ngoài cùng khoá hẳn
+  for (const g of GORGES) for (const r of g.rooms) for (const end of ['entry', 'exit'] as const) {
+    if (r.id === (end === 'entry' ? ROUTE[0] : ROUTE.at(-1))) continue;   // hai đầu tuyến khoá hẳn
     const z = toWorld(r.id, 0, end === 'exit' ? r.depth : 0).z;
-    out.push({ stage: r.id, end, z, box: { minX: -LINK.half - 0.3, maxX: LINK.half + 0.3, minZ: z - 0.25, maxZ: z + 0.25, minY: -60, maxY: -59, kind: 'boundary' } });
+    out.push({ stage: r.id, end, z, box: { minX: r.cx - LINK.half - 0.3, maxX: r.cx + LINK.half + 0.3, minZ: z - 0.25, maxZ: z + 0.25, minY: -60, maxY: -59, kind: 'boundary' } });
   }
   return out;
 }
@@ -147,7 +187,7 @@ const SOLID_PROPS: Record<number, [string, number, number, number][]> = {
 /** Hộp chặn của một máy hoặc thùng đạn. `mark` 'A' là thùng đạn, luôn có mặt; máy thì chế độ hạ hộp xuống khi máy không có trên sân. */
 export interface PropBox { stage: number; mark: string; x: number; z: number; y: number; top: number; box: AABB }
 export function makePropBoxes(): PropBox[] {
-  return ROOMS.flatMap((r) => SOLID_PROPS[r.id].flatMap(([mark, w, d, h]) => marks(r.id, mark).map((p) => ({
+  return ROOMS.flatMap((r) => (SOLID_PROPS[r.id] ?? [['A', 1.5, 1.3, 1]]).flatMap(([mark, w, d, h]) => marks(r.id, mark).map((p) => ({
     stage: r.id, mark, x: p.x, z: p.z, y: p.y, top: p.y + h, box: { minX: p.x - w / 2, maxX: p.x + w / 2, minZ: p.z - d / 2, maxZ: p.z + d / 2, minY: p.y, maxY: p.y + h, kind: 'crate' as const },
   }))));
 }

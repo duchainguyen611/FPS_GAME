@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ROOMS } from './layout';
+import { floorOf, GORGES } from './layout';
 import { field, rng, smooth } from './textures';
 
-/** Hai ảnh gộp của mỏ Khe Vọng, vẽ bằng canvas lúc dựng map: vết trên mặt (trong suốt) và biển chữ. UV trả về: [u trái, v dưới, u phải, v trên]. */
+/** Các ảnh gộp của mỏ, vẽ bằng canvas lúc dựng map: vết trên mặt (trong suốt), biển chữ, biển tên tám sân thêm. UV trả về: [u trái, v dưới, u phải, v trên]. */
 type G = CanvasRenderingContext2D;
 const A = 1024, C = 256;
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -61,23 +61,45 @@ export function markTexture(): THREE.CanvasTexture {
 const F = '"Be Vietnam Pro", "Segoe UI", sans-serif';
 /** Ô biển chữ: tên → [x, y, rộng, cao] trong ảnh gộp. */
 const BOARD: Record<string, [number, number, number, number]> = {
-  ...Object.fromEntries(ROOMS.map((r, i) => [`san${r.id}`, [0, i * 88, 1024, 88]])),
+  ...Object.fromEntries(GORGES[0].rooms.map((r, i) => [`san${r.id}`, [0, i * 88, 1024, 88]])),
   bang1: [0, 440, 1024, 88], bang2: [0, 528, 1024, 88],
   mu: [0, 616, 256, 224], da: [256, 616, 256, 224], dien: [512, 616, 256, 224], noiquy: [768, 616, 256, 224],
   can1: [0, 840, 200, 60], can2: [200, 840, 200, 60], can3: [0, 900, 200, 60], can4: [200, 900, 200, 60],
   lua: [400, 840, 184, 184], bom: [584, 840, 260, 92], tai: [584, 932, 260, 92], so: [0, 960, 400, 64], kinh: [844, 840, 180, 110], dan: [844, 950, 180, 74],
 };
-export const boardUV = (id: string) => uv(...(BOARD[id] as [number, number, number, number]));
+/** Ảnh gộp thứ hai: biển tên sân của hai khe sau (bảng đầu đã kín, giữ nguyên để UV năm sân gốc không lệch). */
+const BOARD2: Record<string, [number, number, number, number]> = {
+  ...Object.fromEntries(GORGES.slice(1).flatMap((g) => g.rooms).map((r, i) => [`san${r.id}`, [0, i * 88, 1024, 88]])),
+};
+/** Biển này nằm ở ảnh gộp thứ hai ({@link signTexture}). */
+export const onSigns = (id: string) => id in BOARD2;
+export const boardUV = (id: string) => uv(...(BOARD[id] ?? BOARD2[id]));
 /** Tỉ lệ rộng / cao của một biển. */
-export const boardAspect = (id: string) => BOARD[id][2] / BOARD[id][3];
-let boards: THREE.CanvasTexture | null = null;
+export const boardAspect = (id: string) => { const b = BOARD[id] ?? BOARD2[id]; return b[2] / b[3]; };
+let boards: THREE.CanvasTexture | null = null, signs: THREE.CanvasTexture | null = null;
+type Box4 = [number, number, number, number];
+const plateOn = (g: G, [x, y, W, H]: Box4, bg: string, rim: string, w: number) => { g.fillStyle = bg; g.fillRect(x, y, W, H); if (w) { g.strokeStyle = rim; g.lineWidth = w; g.strokeRect(x + w + 2, y + w + 2, W - w * 2 - 4, H - w * 2 - 4); } return { x: x + W / 2, y: y + H / 2, W, H, x0: x, y0: y }; };
+const textOn = (g: G, s: string, x: number, y: number, px: number, color: string, max: number, weight = 700) => { g.fillStyle = color; g.font = `${weight} ${px}px ${F}`; g.fillText(s, x, y + px * 0.05, max); };
+/** Bạc màu, bẩn, gỉ loang từ mép. */
+function weather(g: G) {
+  const im = g.getImageData(0, 0, A, A), d = im.data, n = 512, a = field(n, 6, 6, 641, 5), s = field(n, 60, 5, 643, 3);
+  for (let y = 0; y < A; y++) for (let x = 0; x < A; x++) { const q = (y * A + x) * 4, i = (y >> 1) * n + (x >> 1), v = a[i], k = 0.72 + v * 0.28 + (s[i] - 0.5) * 0.36, o = smooth(0.64, 0.74, v) * 0.7; d[q] = d[q] * k * (1 - o) + 104 * o; d[q + 1] = d[q + 1] * k * (1 - o) + 62 * o; d[q + 2] = d[q + 2] * k * (1 - o) + 38 * o; }
+  g.putImageData(im, 0, 0);
+}
+/** Biển tên các sân của hai khe sau. */
+export function signTexture(): THREE.CanvasTexture {
+  if (signs) return signs;
+  const c = canvas(A, A), g = c.getContext('2d', { willReadFrequently: true })!; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const r of GORGES.slice(1).flatMap((q) => q.rooms)) { const p = plateOn(g, BOARD2[`san${r.id}`], '#1c2b33', '#d8a63a', 5); textOn(g, `ẢI ${floorOf(r.id)} · ${r.name.toUpperCase()}`, p.x, p.y, 52, '#f0e3c2', p.W - 60); }
+  weather(g);
+  return signs = finish(c);
+}
 /** Ảnh gộp các biển (chữ Việt đủ dấu, sơn bạc, mép gỉ). */
 export function boardTexture(): THREE.CanvasTexture {
   if (boards) return boards;
   const c = canvas(A, A), g = c.getContext('2d', { willReadFrequently: true })!; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const plate = (id: string, bg: string, rim: string, w = 6) => { const [x, y, W, H] = BOARD[id]; g.fillStyle = bg; g.fillRect(x, y, W, H); if (w) { g.strokeStyle = rim; g.lineWidth = w; g.strokeRect(x + w + 2, y + w + 2, W - w * 2 - 4, H - w * 2 - 4); } return { x: x + W / 2, y: y + H / 2, W, H, x0: x, y0: y }; };
-  const text = (s: string, x: number, y: number, px: number, color: string, max: number, weight = 700) => { g.fillStyle = color; g.font = `${weight} ${px}px ${F}`; g.fillText(s, x, y + px * 0.05, max); };
-  ROOMS.forEach((r) => { const p = plate(`san${r.id}`, '#1c2b33', '#d8a63a', 5); text(`SÂN ${r.id} · ${r.name.toUpperCase()}`, p.x, p.y, 52, '#f0e3c2', p.W - 60); });
+  const plate = (id: string, bg: string, rim: string, w = 6) => plateOn(g, BOARD[id], bg, rim, w), text = (s: string, x: number, y: number, px: number, color: string, max: number, weight = 700) => textOn(g, s, x, y, px, color, max, weight);
+  GORGES[0].rooms.forEach((r) => { const p = plate(`san${r.id}`, '#1c2b33', '#d8a63a', 5); text(`ẢI ${floorOf(r.id)} · ${r.name.toUpperCase()}`, p.x, p.y, 52, '#f0e3c2', p.W - 60); });
   for (const [id, s] of [['bang1', 'AN TOÀN ĐỂ SẢN XUẤT — SẢN XUẤT PHẢI AN TOÀN'], ['bang2', 'AN TOÀN LÀ BẠN — TAI NẠN LÀ THÙ']] as const) { const p = plate(id, '#a3231c', '#e0b64a', 4); text(s, p.x, p.y, 46, '#f7dc8c', p.W - 50, 800); }
   { const p = plate('mu', '#e9e4d2', '#1f5c86', 8); g.fillStyle = '#1f5c86'; g.beginPath(); g.arc(p.x, p.y0 + 78, 50, 0, 7); g.fill(); g.fillStyle = '#e9e4d2'; g.beginPath(); g.arc(p.x, p.y0 + 84, 30, Math.PI, 0); g.fill(); g.fillRect(p.x - 40, p.y0 + 82, 80, 9); g.fillRect(p.x - 6, p.y0 + 48, 12, 16); text('ĐỘI MŨ TRƯỚC', p.x, p.y0 + 154, 30, '#1b3850', 226, 800); text('KHI VÀO MỎ', p.x, p.y0 + 188, 30, '#1b3850', 226, 800); }
   for (const [id, a, b] of [['da', 'COI CHỪNG', 'ĐÁ RƠI'], ['dien', 'ĐIỆN CAO THẾ', 'NGUY HIỂM CHẾT NGƯỜI']] as const) {
@@ -94,9 +116,6 @@ export function boardTexture(): THREE.CanvasTexture {
   { const p = plate('dan', '#2f5a3e', '#e0b64a', 4); text('TIẾP ĐẠN', p.x, p.y, 29, '#f7dc8c', p.W - 26, 800); }
   // Kính bẩn hắt đèn: chỗ sáng chỗ tối, vệt lau tay, mạng nhện góc
   { const [x, y, W, H] = BOARD.kinh, gr = g.createRadialGradient(x + W * 0.55, y + H * 0.62, 8, x + W / 2, y + H / 2, W * 0.75); gr.addColorStop(0, '#ffdf9c'); gr.addColorStop(0.45, '#d9974a'); gr.addColorStop(1, '#5c3c20'); g.fillStyle = gr; g.fillRect(x, y, W, H); }
-  // Bạc màu, bẩn, gỉ loang từ mép
-  const im = g.getImageData(0, 0, A, A), d = im.data, n = 512, a = field(n, 6, 6, 641, 5), s = field(n, 60, 5, 643, 3);
-  for (let y = 0; y < A; y++) for (let x = 0; x < A; x++) { const q = (y * A + x) * 4, i = (y >> 1) * n + (x >> 1), v = a[i], k = 0.72 + v * 0.28 + (s[i] - 0.5) * 0.36, o = smooth(0.64, 0.74, v) * 0.7; d[q] = d[q] * k * (1 - o) + 104 * o; d[q + 1] = d[q + 1] * k * (1 - o) + 62 * o; d[q + 2] = d[q + 2] * k * (1 - o) + 38 * o; }
-  g.putImageData(im, 0, 0);
+  weather(g);
   return boards = finish(c);
 }

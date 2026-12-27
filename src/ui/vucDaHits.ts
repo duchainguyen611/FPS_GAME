@@ -113,7 +113,7 @@ export class VucDaHits {
     this.chain = Math.max(0, this.chain - dt);
     if (!this.marks.length && this.remaining <= 0) return;
     const still = reduced || this.motion.matches;
-    const finale = scene === 'ket' || scene === 'chet_thiet_giac' || scene === 'chet_liem_trieu';
+    const finale = scene?.startsWith('ket_') || scene?.startsWith('chet_');
     this.layer.classList.toggle('still', still);
     this.layer.hidden = blocked || (!!scene && !(finale && this.rank === 'boss'));
     if (this.remaining > 0) {

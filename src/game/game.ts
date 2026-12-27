@@ -62,7 +62,9 @@ import { addKill, eventAt, finalRanking, eventWarning, GUN_GAME, GUN_GAME_EVENTS
 import { GunGameHud } from '../ui/gunGameHud';
 import { assignVariants, ROSTER_PER_OUTFIT } from './roster';
 import { BOTS as VUC_BOTS, RULES as VUC_RULES, tierOf, type Tier } from './vucDa/config';
-import { VucDaMode, type VucImpact } from './vucDa/mode';
+import { VucDaMode, type VucImpact, type Snapshot } from './vucDa/mode';
+import { recordRun } from './vucDa/save';
+import { kheVongView, kheVongAir } from '../world/kheVong/build';
 import { maskInput, VucDaStage } from './vucDa/stage';
 import { VucDaHud } from '../ui/vucDaHud';
 import { TdmHud } from '../ui/tdmHud';
@@ -325,11 +327,15 @@ export class Game implements BotWorld {
   private teamDmNext = false;
   /** Chế độ Đại Dịch (infection/mode.ts); null = chế độ khác. */
   inf: InfectionMode | null = null;
-  /** Vực Đá Thức Giấc: bộ điều khiển trận PvE 5 người (vucDa/mode.ts) và phần trình diễn (vucDa/stage.ts). */
+  /** Vượt ải: bộ điều khiển trận PvE 5 người (vucDa/mode.ts) và phần trình diễn (vucDa/stage.ts). */
   vuc: VucDaMode | null = null;
   vucStage: VucDaStage | null = null;
   vucHud: VucDaHud | null = null;
   private vucNext: Tier | null = null;
+  vucResume: Snapshot | null = null;
+  private shownYard = 0;
+  private buildingYard: Generator<void> | null = null;
+  private preparingYard: number | null = null;
   private infVisuals: InfectionVisuals | null = null;
   private vmCreature: VmCreature | null = null;
   /** Vỏ đạn trên màn hình là của ai; -1: tay súng đang cất, đã dọn vỏ. */
@@ -673,8 +679,8 @@ export class Game implements BotWorld {
   }
 
   /** Ánh sáng, sương theo bản đồ (Di Tích Cổ: chiều tối). Chỉ đổi số của đèn đang có. */
-  private applyMood() {
-    const m = moodOf(this.map.id), fog = this.scene.fog as THREE.Fog;
+  private applyMood(m = moodOf(this.map.id)) {
+    const fog = this.scene.fog as THREE.Fog;
     this.sun.color.setHex(m.sun);
     this.sun.intensity = m.sunK;
     this.hemi.color.setHex(m.sky);
@@ -1488,7 +1494,7 @@ export class Game implements BotWorld {
     this.startDeathmatch(map);
   }
 
-  /** Vực Đá Thức Giấc: 5 người chống quái và 3 boss ở Khe Vọng (Diem_Nong_Vuc_Da_5P.md). */
+  /** Vượt ải, tổ đội 5 người cùng leo 12 tầng. */
   startVucDa(tier: Tier, map: MapId = VUC_DA_MAPS[0].id) {
     this.vucNext = tier;
     this.startDeathmatch(map);
@@ -1500,22 +1506,55 @@ export class Game implements BotWorld {
     document.body.classList.toggle('vuc', on);
     if (!on) return;
     this.vucHud ??= new VucDaHud(document.getElementById('hud') ?? document.body);
-    this.vuc = new VucDaMode(this, tier, this.lookSeed ?? 1, this.mode === 'client');
+    const client = this.mode === 'client';
+    const seed = client ? 1 : this.vucResume?.run.seed ?? Math.floor(Math.random() * 0x100000000);
+    this.vuc = new VucDaMode(this, tier, seed, client);
+    if (!client) this.vuc.onSave = recordRun;
     this.vucStage = new VucDaStage(this.vuc, this.vucHud, { scene: this.scene, camera: this.camera, boxes: this.boxes, audio: this.audio, effects: this.effects, shake: (k) => { this.shake = Math.max(this.shake, k); }, announce: (x) => this.announce(x), dawn: (k) => this.vucDawn(k), reduced: () => this.settings.reducedFx === 'on' }, () => this.player);
     this.vucHud.show(true);
     this.vucHud.onAct = (a, v) => { if (this.netCmd) this.netCmd({ k: 'vuc', a, v }); else this.vuc?.request(this.player, a, v); };
     this.shadows.track(this.scene, true);
   }
-  /** Cảnh kết Vực Đá: trời sáng dần từ chiều mưa sang bình minh. */
+  private showYard(stage: number) {
+    kheVongView().show(stage);
+    const gorge = this.mapRoot.getObjectByName('khe-vong')?.children.find((g) => g.visible);
+    if (gorge && !gorge.userData.yardReady) {
+      if (this.detailRemoved) removeSurfaceDetail(gorge); else detailStatic(gorge);
+      gorge.userData.yardReady = true;
+    }
+    this.shownYard = stage;
+    const { mood, fill } = kheVongAir(stage);
+    this.applyMood(mood);
+    setLocalFill(fill);
+    const sky = this.skyMat?.uniforms;
+    if (sky) {
+      sky.top.value.setHex(mood.top); sky.mid.value.setHex(mood.mid); sky.low.value.setHex(mood.low);
+      sky.sunCol.value.setHex(mood.glow); sky.cloudCol.value.setHex(mood.cloud);
+    }
+    this.effects.setSurfaces(this.mapRoot);
+    this.shadows.track(this.scene, true);
+  }
+  private updateYard(m: VucDaMode) {
+    if (m.stage !== this.shownYard) this.showYard(m.stage);
+    const next = m.nextStage;
+    if (next !== this.preparingYard) {
+      this.preparingYard = next;
+      this.buildingYard = next ? kheVongView().prepare(next) : null;
+    }
+    if (this.buildingYard?.next().done) this.buildingYard = null;
+  }
+  /** Bình minh sau khi hạ boss thứ mười hai. */
   private vucDawn(k: number) {
-    const m = moodOf(this.map.id), d = VUC_DAWN;
+    const m = kheVongAir(this.shownYard || 1).mood, d = VUC_DAWN;
     this.sun.color.setHex(m.sun).lerp(new THREE.Color(d.sun), k); this.sun.intensity = m.sunK + (d.sunK - m.sunK) * k;
     this.hemi.color.setHex(m.sky).lerp(new THREE.Color(d.sky), k); this.hemi.intensity = m.skyK + (d.skyK - m.skyK) * k;
     (this.scene.fog as THREE.Fog).color.setHex(m.fog).lerp(new THREE.Color(d.fog), k);
     this.shadows.retint();
   }
   private clearVucDa() {
-    if (this.vucStage) this.applyMood();
+    if (this.vucStage && this.map.id === 'khe_vong') this.showYard(1);
+    this.shownYard = 0;
+    this.buildingYard = this.preparingYard = null;
     this.vucHud?.show(false);
     this.vucStage?.dispose();
     this.vuc = this.vucStage = null;
@@ -1530,8 +1569,11 @@ export class Game implements BotWorld {
   private vucPanelInput(inp: InputSource): boolean {
     const m = this.vuc, hud = this.vucHud, p = this.player;
     if (!m || !hud) return false;
+    if (m.frozen) return true;
+    if (inp.wasPressed('F2')) hud.onAct('pause');
     if (inp.wasPressed('KeyB')) hud.toggle(m, p);
     hud.sync(m, p);
+    if (!hud.panel && (m.phase === 'prep' || m.phase === 'station') && inp.wasPressed('KeyR')) { hud.onAct('ready'); return true; }
     if (!hud.panel) return false;
     if (inp.wasPressed('KeyE')) hud.swap(); else if (inp.wasPressed('KeyR')) hud.ready();
     this.panelKeys(inp, hud);
@@ -2236,7 +2278,13 @@ export class Game implements BotWorld {
     const reset = this.resetEconomy;
     this.resetEconomy = null;
 
-    if (this.vuc) { this.phase = 'live'; this.portraitSide = null; this.vuc.begin(); return; }
+    if (this.vuc) {
+      this.phase = 'live'; this.portraitSide = null;
+      if (this.vucResume) { this.vuc.resume(this.vucResume); this.vucResume = null; }
+      else this.vuc.begin();
+      this.updateYard(this.vuc);
+      return;
+    }
     if (this.inf) {
       this.phase = 'live';
       this.portraitSide = null;
@@ -3946,7 +3994,7 @@ ${this.gpuName()}`;
   moveHuman(p: Character, inp: InputSource, canMove: boolean, dt: number) {
     let f = 0, s = 0;
     const vuc = this.vuc, crawl = !!vuc && vuc.slot(p).state !== 'up';
-    if (vuc?.scene) canMove = false;
+    if (vuc?.scene || vuc?.frozen) canMove = false;
     if (canMove) {
       if (inp.isDown('KeyW')) f += 1;
       if (inp.isDown('KeyS')) f -= 1;
@@ -5247,7 +5295,7 @@ ${this.gpuName()}`;
       c.spin = gap < 0.3 ? Math.min(1, c.spin + gap / def.spinUp.time) : 0;
     }
     c.lastShotTime = t;
-    c.nextFire = t + 60 / (fanning && def.fan ? def.fan.rpm : currentRpm(def, c.spin, c.scope > 0));
+    c.nextFire = t + 60 / (fanning && def.fan ? def.fan.rpm : currentRpm(def, c.spin, c.scope > 0)) / (this.vuc?.fireRate(c) ?? 1);
     // Súng bắn tỉa: bắn xong bỏ ống, kéo khóa nòng rồi ngắm lại
     if (def.scope && c.scope > 0 && !def.scope.keep) { c.rescopeLevel = c.scope; c.rescopeAt = c.nextFire; c.scope = 0; }
     c.eye(_eye);
@@ -5835,6 +5883,7 @@ ${this.gpuName()}`;
     if (this.running && this.chars.length) {
       const view = this.spectateTarget();
       const p = this.player;
+      if (this.vuc) this.updateYard(this.vuc);
       this.vucStage?.frame(dt, view);
       const film = !!this.vucStage?.scene;
       // Camera
@@ -5969,7 +6018,7 @@ ${this.gpuName()}`;
         this.vucHud!.reduced = this.settings.reducedFx === 'on';
         this.vucHud!.update(this.vuc, p, view, this.camera, this.input.isDown('Tab'), dt, this.vucStage!.scene);
       }
-      const mode = this.vuc ? 'Vực Đá Thức Giấc' : this.inf ? 'Đại Dịch' : this.gunGame ? `Vua súng · Bot ${diff}` : this.teamDm ? `Đấu đội · Bot ${diff}` : this.deathmatch ? `Tử chiến tự do · Bot ${diff}` : this.match.practice ? 'Phòng tập' : this.online ? 'Trực tuyến'
+      const mode = this.vuc ? 'Vượt ải' : this.inf ? 'Đại Dịch' : this.gunGame ? `Vua súng · Bot ${diff}` : this.teamDm ? `Đấu đội · Bot ${diff}` : this.deathmatch ? `Tử chiến tự do · Bot ${diff}` : this.match.practice ? 'Phòng tập' : this.online ? 'Trực tuyến'
         : `Đấu bot · ${diff}`;
       if (this.inf) this.infHud!.reduced = this.settings.reducedFx === 'on';
       if (this.inf) this.infectionCountdown(this.inf);

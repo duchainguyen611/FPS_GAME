@@ -1,0 +1,551 @@
+{
+ "version": "2.3",
+ "baseHP": 120,
+ "perSeal": {
+  "maxHP": 5,
+  "weaponPct": 4,
+  "reservePct": 3
+ },
+ "hintS": 5,
+ "choiceS": 25,
+ "defaultChoice": 1,
+ "durationFloors": 1,
+ "counters": {
+  "ty_rat": {
+   "id": "counter_ty_rat",
+   "name": "Kính địa chấn",
+   "tag": "dig",
+   "earlyS": 1
+  },
+  "suu": {
+   "id": "counter_suu",
+   "name": "Đế neo",
+   "tag": "push",
+   "distanceMul": 0.4
+  },
+  "dan": {
+   "id": "counter_dan",
+   "name": "Lót giáp",
+   "tag": "pounce",
+   "damageMul": 0.75
+  },
+  "mao": {
+   "id": "counter_mao",
+   "name": "Thấu kính",
+   "tag": "revealTrue",
+   "outlineS": 2
+  },
+  "hac_long_dia_tam": {
+   "id": "counter_hac_long_dia_tam",
+   "name": "Găng tời",
+   "tag": "winch",
+   "holdS": 1.3
+  },
+  "ti_snake": {
+   "id": "counter_ti_snake",
+   "name": "Màng lọc",
+   "tag": "poison",
+   "damageMul": 0.6
+  },
+  "ngo": {
+   "id": "counter_ngo",
+   "name": "Ủng cách nhiệt",
+   "tag": "fire",
+   "damageMul": 0.6
+  },
+  "mui": {
+   "id": "counter_mui",
+   "name": "Đinh giày",
+   "tag": "ice",
+   "slideMul": 0
+  },
+  "than": {
+   "id": "counter_than",
+   "name": "Găng chống kéo",
+   "tag": "pull",
+   "forceMul": 0.4
+  },
+  "dau": {
+   "id": "counter_dau",
+   "name": "Tấm chắn",
+   "tag": "feather",
+   "damageMul": 0.75
+  },
+  "tuat": {
+   "id": "counter_tuat",
+   "name": "Giáp nối đất",
+   "tag": "shock",
+   "damageMul": 0.65
+  },
+  "thiet_giac": {
+   "id": "counter_thiet_giac",
+   "name": "Giảm chấn",
+   "tag": "charge",
+   "damageMul": 0.7
+  }
+ },
+ "finalBadge": "Chủ Mỏ Vượt Ải",
+ "weapons": [
+  {
+   "id": "sealbreaker",
+   "name": "Súng Phá Ấn",
+   "effect": "Súng chính đang cầm được khắc vòng đồng. Đạn vào điểm yếu Boss đang mở gây thêm 15%.",
+   "trigger": "openSpot",
+   "params": {
+    "mult": 1.15
+   },
+   "bot": "Duy thích hợp khi đội mở giáp đều."
+  },
+  {
+   "id": "echo_shot",
+   "name": "Lục Song Thanh",
+   "effect": "Phát súng ngắn trúng đầu lính thường tạo tiếng vọng gây 45% sát thương phát gốc lên một lính khác trong 5 m có tầm nhìn.",
+   "trigger": "sidearmHead",
+   "params": {
+    "mult": 0.45,
+    "radius": 5,
+    "cd": 2
+   },
+   "bot": "Ưu tiên nhóm quái ở cửa hẹp."
+  },
+  {
+   "id": "iron_fan",
+   "name": "Tản Đạn Thiết Phiến",
+   "effect": "Khi bắn súng chính trong 6 m, phát trúng đầu tiên sau mỗi lần nạp đủ tạo quạt mảnh 70° dài 5 m, gây 50 sát thương lên tối đa ba lính khác.",
+   "trigger": "closeAfterReload",
+   "params": {
+    "range": 6,
+    "arc": 70,
+    "length": 5,
+    "damage": 50,
+    "maxTargets": 3,
+    "cd": 6
+   },
+   "bot": "Sơn dùng khi bị vây sát người."
+  },
+  {
+   "id": "thunder_pin",
+   "name": "Đinh Lôi",
+   "effect": "Ba lần bóp cò liên tiếp trúng cùng một quái vừa trong 2 giây phát xung điện gây thêm 85 sát thương và ngắt chiêu thường của nó.",
+   "trigger": "threeHits",
+   "params": {
+    "hits": 3,
+    "window": 2,
+    "damage": 85,
+    "cd": 7
+   },
+   "bot": "Chọn quái vừa đang khóa lối."
+  },
+  {
+   "id": "fog_scope",
+   "name": "Ống Ngắm Sương Mai",
+   "effect": "Giữ ngắm 0,7 giây để ổn định. Phát kế tiếp ở cự ly từ 14 m gây thêm 20% lên thân địch, không cộng vào điểm yếu Boss.",
+   "trigger": "steadyAim",
+   "params": {
+    "aim": 0.7,
+    "rangeMin": 14,
+    "mult": 1.2,
+    "cd": 3
+   },
+   "bot": "Ưu tiên sân rộng và hành lang ray."
+  },
+  {
+   "id": "burst_coil",
+   "name": "Nòng Liên Hỏa",
+   "effect": "Sau khi tự tay hạ một lính, tăng nhịp bắn súng chính 18% trong 4 giây. Hết hiệu lực khi thay súng.",
+   "trigger": "kill",
+   "params": {
+    "rateMul": 1.18,
+    "duration": 4,
+    "cd": 12
+   },
+   "bot": "Tận dụng đợt quái nhỏ trước khi tập trung Boss."
+  },
+  {
+   "id": "return_mag",
+   "name": "Băng Đạn Hồi Lưu",
+   "effect": "Mỗi viên thứ sáu bắn trúng địch bằng súng chính chuyển tối đa hai viên từ kho vào băng đang dùng, không tạo đạn mới.",
+   "trigger": "primaryHits",
+   "params": {
+    "hits": 6,
+    "transfer": 2
+   },
+   "bot": "Ưu tiên lính nhiều máu khi còn đủ dự trữ."
+  },
+  {
+   "id": "line_bore",
+   "name": "Đạn Xuyên Hàng",
+   "effect": "Viên đầu tiên chạm một lính thường xuyên sang một lính thẳng hàng phía sau trong 6 m, còn 60% sát thương. Dừng ở vật che.",
+   "trigger": "firstMobImpact",
+   "params": {
+    "distance": 6,
+    "mult": 0.6,
+    "maxExtra": 1,
+    "cd": 0.35
+   },
+   "bot": "Đợi hai lính xếp hàng, không bắn xuyên tường."
+  },
+  {
+   "id": "guard_round",
+   "name": "Đạn Phá Mạch",
+   "effect": "Súng chính gây thêm 35% lên bộ phận ngắt chiêu của quái và Hộ vệ. Sát thương thân vẫn như cũ.",
+   "trigger": "mobBreak",
+   "params": {
+    "mult": 1.35
+   },
+   "bot": "Duy chọn khi đội thường hụt ngắt."
+  },
+  {
+   "id": "hot_swap",
+   "name": "Lục Bật Khóa",
+   "effect": "Đổi từ súng chính hết băng sang súng ngắn sẽ lên đạn từ kho ngay, tối đa 6 viên. Ba phát đầu tăng 25% sát thương trong 4 giây.",
+   "trigger": "emptySwap",
+   "params": {
+    "transfer": 6,
+    "shots": 3,
+    "duration": 4,
+    "mult": 1.25,
+    "cd": 12
+   },
+   "bot": "Đổi súng khi có địch áp sát, tránh nạp giữa sân."
+  },
+  {
+   "id": "bloom",
+   "name": "Lựu Sen Lửa",
+   "effect": "Quả lựu đầu mỗi hiệp hoặc Phase tách thành bốn cánh cách tâm 3 m. Mỗi lính thường chỉ nhận thêm một lần 70 sát thương trong bán kính 1,8 m quanh cánh.",
+   "trigger": "grenade",
+   "params": {
+    "petals": 4,
+    "offset": 3,
+    "radius": 1.8,
+    "damage": 70,
+    "perSection": 1
+   },
+   "bot": "Ném vào cụm lính, vẫn tiêu hao lựu thật."
+  },
+  {
+   "id": "hunter",
+   "name": "Nỏ Săn Đêm",
+   "effect": "Kích hoạt để bắn một tên theo tâm ngắm, gây 180 sát thương vào lính hoặc 100 vào Boss và hiện dấu cho đội trong 4 giây. Không đánh dấu gương hoặc phân thân.",
+   "trigger": "manualBolt",
+   "params": {
+    "mob": 180,
+    "boss": 100,
+    "markS": 4,
+    "cd": 18
+   },
+   "bot": "Bắn Hộ vệ lúc nó vừa vào tầm."
+  }
+ ],
+ "support": [
+  {
+   "id": "rapid_aid",
+   "name": "Túi Cứu Viện",
+   "effect": "Cứu đồng đội trong 2 giây, người được dựng có 80 HP. Áp dụng cho mọi lần cứu của chủ sở hữu.",
+   "trigger": "revive",
+   "params": {
+    "seconds": 2,
+    "hp": 80
+   },
+   "bot": "Bình ưu tiên nếu chưa có người cứu nhanh."
+  },
+  {
+   "id": "pearl_shield",
+   "name": "Giáp Ngọc Trai",
+   "effect": "Khi vào mỗi hiệp hoặc Phase, nhận lá chắn 22 HP. Mỗi lần làm mới chỉ đưa lá chắn về 22, không cộng chồng.",
+   "trigger": "sectionStart",
+   "params": {
+    "shield": 22
+   },
+   "bot": "Sơn ưu tiên khi cần dẫn Boss."
+  },
+  {
+   "id": "spring_boots",
+   "name": "Giày Bật Gió",
+   "effect": "Kích hoạt lướt tối đa 3 m theo hướng đang chạy. Không bất tử, không qua hố, tường hoặc xuyên Boss.",
+   "trigger": "manualDodge",
+   "params": {
+    "distance": 3,
+    "cd": 17
+   },
+   "bot": "Chỉ lướt khi đích và cả đoạn đường an toàn."
+  },
+  {
+   "id": "med_beacon",
+   "name": "Đèn Trạm Xá",
+   "effect": "Kích hoạt đặt đèn tại chân trong 5 giây. Hồi 3 HP mỗi giây cho đồng đội đang đứng trong 4 m, tối đa 15 HP mỗi người.",
+   "trigger": "manualHeal",
+   "params": {
+    "duration": 5,
+    "radius": 4,
+    "rate": 3,
+    "cd": 38
+   },
+   "bot": "Đặt khi ít nhất hai người thiếu 15 HP."
+  },
+  {
+   "id": "belt",
+   "name": "Đai Tiếp Đạn",
+   "effect": "Khi nhặt đạn thành công, đồng đội trong 6 m nhận 12% kho đạn gốc. Không kích hoạt dây chuyền từ đạn tặng.",
+   "trigger": "pickup",
+   "params": {
+    "radius": 6,
+    "fraction": 0.12,
+    "cd": 30
+   },
+   "bot": "Đợi người gần hết đạn tới hòm nếu an toàn."
+  },
+  {
+   "id": "ward",
+   "name": "Bùa Bình An",
+   "effect": "Lần đầu mỗi hiệp hoặc Phase khi HP sắp tụt dưới 35% tối đa, giảm đúng 18 sát thương của đòn đó. Không chặn kết thúc lượt hoặc hồi sinh.",
+   "trigger": "lowHit",
+   "params": {
+    "threshold": 0.35,
+    "absorb": 18,
+    "perSection": 1
+   },
+   "bot": "Ưu tiên khi hay bị gục ở cuối Phase."
+  },
+  {
+   "id": "fog_bomb",
+   "name": "Lựu Khói Lam",
+   "effect": "Kích hoạt thả màn lam bán kính 4 m trong 4 giây. Lính thường không chọn mới mục tiêu bên trong từ ngoài. Đòn đã khóa, Boss và Hộ vệ vẫn hoạt động.",
+   "trigger": "manualSmoke",
+   "params": {
+    "radius": 4,
+    "duration": 4,
+    "cd": 32
+   },
+   "bot": "Dùng để che người đang cứu, giữ dấu sàn rõ."
+  },
+  {
+   "id": "drum",
+   "name": "Trống Hành Quân",
+   "effect": "Sau khi chủ hoàn thành thao tác nhiệm vụ bằng F, đồng đội đang đứng trong 8 m chạy nhanh hơn 12% trong 5 giây.",
+   "trigger": "machineDone",
+   "params": {
+    "radius": 8,
+    "speedMul": 1.12,
+    "duration": 5,
+    "cd": 20
+   },
+   "bot": "Khải nhận máy rồi gọi đội rút."
+  },
+  {
+   "id": "tether",
+   "name": "Dây Đồng Đội",
+   "effect": "Khi đang đứng cách người khác 2–5 m, chủ nhận ít hơn 12% sát thương từ quái thường. Không nhân theo số đồng đội.",
+   "trigger": "nearAlly",
+   "params": {
+    "near": 2,
+    "far": 5,
+    "damageMul": 0.88
+   },
+   "bot": "Giữ cặp khi an toàn, tản ngay khi có điện."
+  },
+  {
+   "id": "field_kit",
+   "name": "Hộp Băng Dã Chiến",
+   "effect": "Kích hoạt để hồi 25 HP cho đồng đội đang đứng bị thương nhiều nhất có tầm nhìn trong 7 m, không tính bản thân. Không trừ lượt nếu không có mục tiêu.",
+   "trigger": "manualMedic",
+   "params": {
+    "range": 7,
+    "heal": 25,
+    "cd": 32
+   },
+   "bot": "Hồi người dẫn Boss trước khi bước vào cơ chế."
+  },
+  {
+   "id": "cleanser",
+   "name": "Chuông Thanh Tẩy",
+   "effect": "Kích hoạt xóa chậm, mờ và dấu truy đuổi của quái thường trong 5 m. Miễn ba hiệu ứng ấy 3 giây. Không xóa dấu khóa Boss.",
+   "trigger": "manualClean",
+   "params": {
+    "radius": 5,
+    "immunity": 3,
+    "cd": 25
+   },
+   "bot": "Dùng khi người giải máy đang bị debuff."
+  },
+  {
+   "id": "loader",
+   "name": "Găng Nạp Nhanh",
+   "effect": "Nạp lại khi băng còn từ 1 đến 20% dung lượng sẽ nhanh hơn 30%. Hủy nạp không tiêu hao hiệu lực.",
+   "trigger": "tacticalReload",
+   "params": {
+    "threshold": 0.2,
+    "durationMul": 0.7
+   },
+   "bot": "Nạp sớm khi đang sau vật chắn."
+  }
+ ],
+ "relics": {
+  "ty_rat": {
+   "id": "rat_coin",
+   "name": "Tý · Đồng Tiền Âm Phủ",
+   "effect": "Sau khi tự hạ năm quái thường, cho chủ thêm 15% đạn dự trữ gốc và báo trước cửa có quái 1 giây. Dấu báo cửa chỉ áp dụng nhóm kế.",
+   "trigger": "mobKills",
+   "params": {
+    "kills": 5,
+    "reserve": 0.15,
+    "preview": 1,
+    "cd": 18
+   },
+   "bot": "Giữ một cánh và chủ động báo cửa."
+  },
+  "suu": {
+   "id": "bull_horn",
+   "name": "Sửu · Sừng Chống Trời",
+   "effect": "Kích hoạt thế trụ 3 giây, giảm 25% sát thương nhận và giảm 20% tốc độ di chuyển của bản thân.",
+   "trigger": "manualBrace",
+   "params": {
+    "damageMul": 0.75,
+    "speedMul": 0.8,
+    "duration": 3,
+    "cd": 28
+   },
+   "bot": "Dùng sau khi vào vị trí trú, không đứng chịu đại chiêu."
+  },
+  "dan": {
+   "id": "tiger_fang",
+   "name": "Dần · Nanh Lâm Vương",
+   "effect": "Hạ lính thường trong 5 m cho chủ hồi 12 HP và tăng tốc 10% trong 3 giây.",
+   "trigger": "closeKill",
+   "params": {
+    "distance": 5,
+    "heal": 12,
+    "speedMul": 1.1,
+    "duration": 3,
+    "cd": 10
+   },
+   "bot": "Sơn dọn quái áp sát rồi rút."
+  },
+  "mao": {
+   "id": "cat_bell",
+   "name": "Mão · Chuông Ảo Ảnh",
+   "effect": "Kích hoạt đặt bóng của mình trong 4 giây, dụ tối đa ba lính thường chưa khóa đòn trong 7 m. Không tác động Boss hoặc tinh anh.",
+   "trigger": "manualDecoy",
+   "params": {
+    "radius": 7,
+    "maxTargets": 3,
+    "duration": 4,
+    "cd": 26
+   },
+   "bot": "Đặt xa người cứu và máy giải đố."
+  },
+  "hac_long_dia_tam": {
+   "id": "dragon_scale",
+   "name": "Thìn · Vảy Nhật Thực",
+   "effect": "Sau khi trực tiếp hoàn thành bước cuối phá giáp, chủ nhận 30 giáp tạm trong 8 giây. Tự mất khi hết hạn.",
+   "trigger": "unlockOwner",
+   "params": {
+    "shield": 30,
+    "duration": 8,
+    "cd": 16
+   },
+   "bot": "Khải nhận thao tác cuối khi không tranh máy với người thật."
+  },
+  "ti_snake": {
+   "id": "snake_shed",
+   "name": "Tỵ · Da Rắn Tái Sinh",
+   "effect": "Sau 7 giây không bị trừ máu, phục hồi 4 HP mỗi giây trong 5 giây. Trúng đạn ngắt hồi ngay.",
+   "trigger": "rest",
+   "params": {
+    "noHit": 7,
+    "duration": 5,
+    "rate": 4,
+    "cd": 25
+   },
+   "bot": "Rút về vật chắn thay vì bỏ vị trí nhiệm vụ."
+  },
+  "ngo": {
+   "id": "horse_hoof",
+   "name": "Ngọ · Móng Lưu Hỏa",
+   "effect": "Sau 10 m chạy liên tục trong 4 giây, để một vệt lửa 5 m tồn tại 3 giây. Mỗi lính thường chạm chỉ nhận 45 sát thương một lần.",
+   "trigger": "runTrail",
+   "params": {
+    "distance": 10,
+    "window": 4,
+    "length": 5,
+    "duration": 3,
+    "damage": 45,
+    "cd": 18
+   },
+   "bot": "Dẫn đàn lính dọc lối trống, không chạy vào tia."
+  },
+  "mui": {
+   "id": "goat_ice",
+   "name": "Mùi · Ấn Hàn Sơn",
+   "effect": "Kích hoạt làm chậm 35% tối đa bốn lính thường gần nhất trong 6 m, kéo dài 4 giây. Không làm trễ đòn đã khóa.",
+   "trigger": "manualFrost",
+   "params": {
+    "slow": 0.35,
+    "maxTargets": 4,
+    "radius": 6,
+    "duration": 4,
+    "cd": 24
+   },
+   "bot": "Dùng khi bị ép ở miệng dốc."
+  },
+  "than": {
+   "id": "monkey_hook",
+   "name": "Thân · Móc Thu Hồi",
+   "effect": "Tương tác hòm đạn từ xa tới 9 m nếu có đường nhìn, rút hồi hòm cá nhân còn 25 giây. Không kéo người hoặc máy.",
+   "trigger": "ammoReach",
+   "params": {
+    "range": 9,
+    "crateCD": 25
+   },
+   "bot": "Lấy đạn từ chỗ nấp, không dùng xuyên vật cản."
+  },
+  "dau": {
+   "id": "sun_crest",
+   "name": "Dậu · Mào Bình Minh",
+   "effect": "Mỗi lần tự cứu thành công một đồng đội, cả hai nhận lá chắn 20 HP trong 6 giây và hiện đường về vật che gần nhất.",
+   "trigger": "reviveDone",
+   "params": {
+    "shield": 20,
+    "duration": 6,
+    "cd": 20
+   },
+   "bot": "Bình đưa người vừa cứu rời tâm giao tranh."
+  },
+  "tuat": {
+   "id": "hound_coil",
+   "name": "Tuất · Lôi Tâm",
+   "effect": "Sau khi ngắt thành công quái hoặc tinh anh, phóng điện gây 65 sát thương lên tối đa hai lính thường khác trong 6 m.",
+   "trigger": "interrupt",
+   "params": {
+    "damage": 65,
+    "maxTargets": 2,
+    "radius": 6,
+    "cd": 9
+   },
+   "bot": "Duy ngắt khi có lính đi kèm, không trì hoãn cứu."
+  },
+  "thiet_giac": {
+   "id": "boar_arm",
+   "name": "Hợi · Giáp Nanh Đen",
+   "effect": "Sau khi chịu đủ 35 sát thương thực kể từ lần sẵn sàng, tỏa xung đẩy tối đa năm lính thường trong 4 m lùi 2 m và cho chủ 15 giáp trong 5 giây.",
+   "trigger": "hurtSum",
+   "params": {
+    "damageTaken": 35,
+    "maxTargets": 5,
+    "radius": 4,
+    "push": 2,
+    "shield": 15,
+    "duration": 5,
+    "cd": 22
+   },
+   "bot": "Tận dụng khoảng trống để nạp, không cố tình ăn đòn."
+  }
+ },
+ "selection": [
+  "nextCounter",
+  "weaponDeck",
+  "supportDeck",
+  "defeatedRelic"
+ ],
+ "uniquePerRun": true
+}

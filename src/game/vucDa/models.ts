@@ -1,107 +1,15 @@
 import * as THREE from 'three';
 import { hash } from '../../world/saPa/kit';
-import type { MobKind } from './config';
-import { drumArc, drumFace, glow, joint, matte, Sculpt, type XYZ } from './sculpt';
+import { drumArc, drumFace, glow, joint, type XYZ } from './sculpt';
 
 /**
- * Hình 7 loại quái và 3 boss của Vực Đá Thức Giấc, nặn bằng code theo tranh trong gói đặc tả (Art/01–03).
- * Mặt nhìn về −Z, gốc ở mặt đất; kích thước khớp vùng trúng đạn (mobs.ts MOB_PARTS, boss.ts *_PARTS).
+ * Mẫu gốc của Thiết Giác và Hắc Long (chế độ Vượt ải), nặn bằng code theo tranh trong gói đặc tả.
+ * Mặt nhìn về −Z, gốc ở mặt đất. Boss và quái khác lấy kiểu chạm giáp armorCarving ở đây.
  */
-const HIDE = 0x5b463f, SLATE = 0x59626d, SLATE2 = 0x434b55, IRON = 0x6a5648, STEEL = 0x707a82, BONE = 0xd8cdb2, YELLOW = 0xe6ab2c, BLACK = 0x24262a, BRONZE = 0x9a7a42, MUD = 0x6a5540;
+const STEEL = 0x707a82;
 type Glow = THREE.MeshBasicMaterial;
 const root = (...k: THREE.Object3D[]) => { const g = new THREE.Group(); g.add(...k); return g; };
 const both = <T>(f: (s: 1 | -1) => T): [T, T] => [f(-1), f(1)];
-
-// ───────────────────────── Quái ─────────────────────────
-
-export interface MobModel { root: THREE.Group; body: THREE.Group; legs: THREE.Object3D[]; arms: THREE.Object3D[]; glow: Glow; extra?: THREE.Object3D }
-
-function legPair(hex: number, x: number, y: number, z: number, r: number, foot = hex): THREE.Group[] {
-  return both((s) => joint([s * x, y, z], new Sculpt().tube([[0, 0, 0], [s * 0.06, -y * 0.5, -0.08], [0, -y + 0.06, 0]], r, r * 0.62, hex, 6).box(foot, r * 2.1, 0.12, r * 3, [0, -y + 0.06, -r * 0.6]).mesh(matte('skin'))));
-}
-/** Sâu: thân thấp, càng sau gập, một mắt vàng (Bật Nhảy, mã N). */
-function batNhay(): MobModel {
-  const g = glow(0xffc23a), s = new Sculpt().lump(MUD, [0, 0.4, 0.05], [0.3, 0.26, 0.42]).lump(SLATE2, [0, 0.42, -0.34], [0.22, 0.19, 0.2]);
-  for (let i = 0; i < 5; i++) s.shard(SLATE, 0.34 - i * 0.03, 0.24, 0.05, [0, 0.55 - i * 0.03, -0.18 + i * 0.15], [1.0, 0, 0]);
-  for (const k of [-1, 1]) s.tube([[k * 0.1, 0.36, -0.5], [k * 0.16, 0.26, -0.64], [k * 0.05, 0.2, -0.72]], 0.045, 0.01, BONE, 5);
-  const eye = new Sculpt().add(new THREE.IcosahedronGeometry(0.075, 1), 0xffffff, [-0.08, 0.5, -0.48]).add(new THREE.IcosahedronGeometry(0.075, 1), 0xffffff, [0.08, 0.5, -0.48]).mesh(g);
-  const hind = both((k) => joint([k * 0.26, 0.4, 0.2], new Sculpt().tube([[0, 0, 0], [k * 0.2, 0.3, 0.12], [k * 0.24, -0.05, 0.36]], 0.09, 0.055, HIDE, 6).tube([[k * 0.24, -0.05, 0.36], [k * 0.22, -0.3, 0.1], [k * 0.22, -0.38, -0.12]], 0.055, 0.02, SLATE2, 5).mesh(matte('skin'))));
-  const fore = both((k) => joint([k * 0.2, 0.34, -0.22], new Sculpt().tube([[0, 0, 0], [k * 0.16, 0.04, -0.08], [k * 0.18, -0.33, -0.14]], 0.05, 0.018, HIDE, 5).mesh(matte('skin'))));
-  const body = root(s.mesh(matte('skin')), eye);
-  return { root: root(body, ...hind, ...fore), body, legs: [...hind, ...fore], arms: [], glow: g };
-}
-/** Thợ Lò (T): dáng người còng bằng than đá, mũ mỏ và đèn, tay cầm xẻng. */
-function thoLo(): MobModel {
-  const g = glow(0xffe08a), s = new Sculpt().lump(SLATE2, [0, 1.12, 0.02], [0.32, 0.36, 0.24]).lump(HIDE, [0, 0.82, 0.02], [0.24, 0.2, 0.19]).lump(SLATE, [0, 1.56, -0.1], [0.16, 0.18, 0.17]);
-  for (let i = 0; i < 4; i++) s.shard(SLATE, 0.3, 0.26, 0.05, [0, 1.34 - i * 0.13, 0.2], [0.35, 0, 0]);
-  s.add(new THREE.SphereGeometry(0.2, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9a02a, [0, 1.62, -0.08]).cyl(0xb98420, 0.25, 0.24, 0.03, [0, 1.62, -0.11]).cyl(IRON, 0.07, 0.07, 0.06, [0, 1.72, -0.27], [Math.PI / 2, 0, 0]);
-  const eye = new Sculpt().cyl(0xffffff, 0.06, 0.06, 0.03, [0, 1.72, -0.31], [Math.PI / 2, 0, 0]).box(0xffffff, 0.05, 0.02, 0.02, [-0.06, 1.54, -0.26]).box(0xffffff, 0.05, 0.02, 0.02, [0.06, 1.54, -0.26]).mesh(g);
-  const arms = both((k) => { const a = new Sculpt().tube([[0, 0, 0], [k * 0.12, -0.28, -0.06], [k * 0.04, -0.5, -0.3]], 0.1, 0.06, HIDE, 6).lump(SLATE2, [k * 0.04, -0.52, -0.33], [0.08, 0.08, 0.09]); if (k > 0) a.cyl(0x7a5a3a, 0.024, 0.024, 1.25, [0, -0.5, -0.5], [1.15, 0, 0], 6).add(new THREE.BoxGeometry(0.26, 0.36, 0.03), STEEL, [0, -0.24, -1.16], [1.15, 0, 0]); return joint([k * 0.34, 1.36, 0], a.mesh(matte('skin'))); });
-  const body = root(s.mesh(matte('skin')), eye, ...arms), legs = legPair(HIDE, 0.15, 0.78, 0.02, 0.1, BLACK);
-  return { root: root(body, ...legs), body, legs, arms, glow: g };
-}
-/** Phun Bùn (P): bụng phệ, bướu bùn sáng trên lưng, miệng ống. */
-function phunBun(): MobModel {
-  const g = glow(0x9ad04a), s = new Sculpt().lump(MUD, [0, 0.72, 0], [0.48, 0.46, 0.46]).lump(HIDE, [0, 0.95, -0.3], [0.27, 0.24, 0.26]).cyl(IRON, 0.13, 0.17, 0.3, [0, 0.95, -0.58], [Math.PI / 2, 0, 0], 9, true).ring(IRON, 0.17, 0.03, [0, 0.95, -0.72]);
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; s.shard(SLATE, 0.26, 0.3, 0.05, [Math.sin(a) * 0.4, 0.78, 0.1 + Math.cos(a) * 0.36], [0.5, a, 0]); }
-  const hump = new Sculpt().lump(0xffffff, [0, 1.24, 0.42], [0.3, 0.32, 0.27]).lump(0xffffff, [-0.24, 1.08, 0.38], [0.16, 0.17, 0.15]).lump(0xffffff, [0.24, 1.08, 0.4], [0.15, 0.18, 0.14]).add(new THREE.IcosahedronGeometry(0.045, 0), 0xffffff, [-0.12, 1.12, -0.46]).add(new THREE.IcosahedronGeometry(0.045, 0), 0xffffff, [0.12, 1.12, -0.46]).mesh(g);
-  const body = root(s.mesh(matte('wet')), hump), legs = [...legPair(MUD, 0.3, 0.5, -0.16, 0.12), ...legPair(MUD, 0.32, 0.5, 0.26, 0.12)];
-  return { root: root(body, ...legs), body, legs, arms: [], glow: g };
-}
-/** Kéo Cáp (K): cao gầy, trống tời ở ngực, tay phải là móc. */
-function keoCap(): MobModel {
-  const g = glow(0xff7a3a), s = new Sculpt().tube([[0, 0.95, 0.05], [0, 1.4, 0.12], [0, 1.95, -0.08]], 0.2, 0.17, HIDE, 7, 0.27).lump(SLATE2, [0, 2.1, -0.16], [0.17, 0.2, 0.2]).cyl(STEEL, 0.22, 0.22, 0.34, [0, 1.5, -0.24], [0, 0, Math.PI / 2], 14).ring(IRON, 0.26, 0.04, [-0.19, 1.5, -0.24], [0, Math.PI / 2, 0]).ring(IRON, 0.26, 0.04, [0.19, 1.5, -0.24], [0, Math.PI / 2, 0]);
-  for (let i = 0; i < 4; i++) s.shard(SLATE, 0.32, 0.34, 0.05, [0, 1.92 - i * 0.2, 0.22], [0.4, 0, 0]);
-  const eye = new Sculpt().box(0xffffff, 0.2, 0.035, 0.03, [0, 2.12, -0.35]).cyl(0xffffff, 0.06, 0.06, 0.4, [0, 1.5, -0.24], [0, 0, Math.PI / 2], 8).mesh(g);
-  const arms = both((k) => { const a = new Sculpt().tube([[0, 0, 0], [k * 0.16, -0.45, 0], [k * 0.08, -0.85, -0.28]], 0.09, 0.05, HIDE, 6); if (k > 0) a.tube([[0.08, -0.85, -0.28], [0.08, -1.0, -0.42], [0.08, -1.14, -0.3], [0.08, -1.05, -0.16]], 0.045, 0.015, STEEL, 6); else a.lump(SLATE2, [-0.08, -0.88, -0.3], [0.09, 0.1, 0.1]); return joint([k * 0.28, 1.88, 0], a.mesh(matte('skin'))); });
-  const body = root(s.mesh(matte('skin')), eye, ...arms), legs = legPair(HIDE, 0.16, 0.98, 0.04, 0.1);
-  return { root: root(body, ...legs), body, legs, arms, glow: g };
-}
-/** Mai Đá (M): mai rùa đá lớn, trước bọc phiến dày, lưng hở mạch cam. */
-function maiDa(): MobModel {
-  const g = glow(0xff8a2a), s = new Sculpt().lump(SLATE2, [0, 1.7, 0.1], [0.95, 1.25, 0.85], undefined, 0.1).lump(HIDE, [0, 2.45, -0.75], [0.34, 0.3, 0.32]);
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.5; s.shard(r % 2 ? SLATE : 0x6d7681, 0.62, 0.78, 0.12, [Math.sin(a) * 0.92, 0.55 + r * 0.6, -0.1 - Math.cos(a) * 0.78], [-0.24, -a, 0]); }
-  for (const k of [-1, 1]) s.shard(SLATE, 0.8, 1.2, 0.14, [k * 0.7, 2.5, 0], [0, 0, k * -0.5]);
-  const eye = new Sculpt().box(0xffffff, 0.12, 0.05, 0.03, [-0.13, 2.5, -1.06]).box(0xffffff, 0.12, 0.05, 0.03, [0.13, 2.5, -1.06]).tube([[0, 2.7, 0.82], [0.12, 2.1, 1.0], [-0.1, 1.5, 1.0], [0.05, 0.9, 0.85]], 0.07, 0.03, 0xffffff, 5).tube([[0, 2.1, 0.98], [0.45, 1.9, 0.82]], 0.05, 0.02, 0xffffff, 5).tube([[0, 1.6, 1.0], [-0.45, 1.35, 0.82]], 0.05, 0.02, 0xffffff, 5).mesh(g);
-  const arms = both((k) => joint([k * 0.95, 2.1, -0.2], new Sculpt().tube([[0, 0, 0], [k * 0.24, -0.7, -0.1], [k * 0.1, -1.35, -0.4]], 0.24, 0.2, HIDE, 7).lump(SLATE, [k * 0.1, -1.5, -0.45], [0.28, 0.28, 0.3]).mesh(matte('skin'))));
-  const body = root(s.mesh(matte('skin')), eye, ...arms), legs = legPair(HIDE, 0.45, 0.75, 0.05, 0.26, SLATE2);
-  return { root: root(body, ...legs), body, legs, arms, glow: g };
-}
-/** Bẻ Trụ (B, tinh anh): khổng lồ 4 m, hai nắm đấm là khúc trụ hãm bê tông sọc vàng đen, khuỷu lộ. */
-function beTru(): MobModel {
-  const g = glow(0xff5a2a), s = new Sculpt().lump(HIDE, [0, 2.55, 0.05], [0.85, 0.85, 0.62]).lump(HIDE, [0, 1.75, 0.05], [0.58, 0.5, 0.45]).lump(SLATE2, [0, 3.5, -0.25], [0.34, 0.36, 0.36]);
-  for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.36; s.shard(SLATE, 0.62, 0.8, 0.1, [Math.sin(a) * 0.78, 2.85 + Math.cos(a) * 0.35, 0.3], [0.5, 0, -a]); }
-  for (const k of [-1, 1]) s.tube([[k * 0.22, 3.62, -0.4], [k * 0.52, 3.85, -0.5], [k * 0.55, 4.1, -0.3]], 0.1, 0.02, BONE, 6);
-  const eye = new Sculpt().box(0xffffff, 0.14, 0.05, 0.03, [-0.14, 3.55, -0.6]).box(0xffffff, 0.14, 0.05, 0.03, [0.14, 3.55, -0.6]).tube([[-0.3, 2.6, -0.58], [0, 2.4, -0.64], [0.28, 2.75, -0.58]], 0.045, 0.02, 0xffffff, 5).mesh(g);
-  const arms = both((k) => {
-    const a = new Sculpt().tube([[0, 0, 0], [k * 0.34, -0.5, 0], [k * 0.32, -1.0, -0.08]], 0.32, 0.22, HIDE, 7).tube([[k * 0.32, -1.0, -0.08], [k * 0.22, -1.5, -0.35]], 0.24, 0.3, IRON, 7);
-    for (let i = 0; i < 4; i++) a.cyl(i % 2 ? BLACK : YELLOW, 0.4, 0.4, 0.22, [k * 0.2, -1.62 - i * 0.2, -0.45 - i * 0.06], [0.3, 0, 0], 8);
-    return joint([k * 0.92, 3.05, 0], a.mesh(matte('skin')), new Sculpt().lump(0xffffff, [k * 0.36, -0.98, -0.02], [0.2, 0.2, 0.2]).mesh(g));
-  });
-  const body = root(s.mesh(matte('skin')), eye, ...arms), legs = legPair(HIDE, 0.42, 1.5, 0.05, 0.3, SLATE2);
-  return { root: root(body, ...legs), body, legs, arms, glow: g };
-}
-/** Gọi Bầy (G, tinh anh): cổ phồng sáng, loa đồng hai bên đầu. */
-function goiBay(): MobModel {
-  const g = glow(0xe85aff), s = new Sculpt().lump(HIDE, [0, 1.35, 0.08], [0.5, 0.55, 0.42]).lump(SLATE2, [0, 2.32, -0.3], [0.27, 0.24, 0.34]);
-  for (const k of [-1, 1]) s.cyl(BRONZE, 0.08, 0.3, 0.6, [k * 0.42, 2.5, -0.1], [0.3, 0, k * -1.0], 10, true).tube([[k * 0.1, 2.12, -0.55], [k * 0.12, 1.98, -0.75], [k * 0.04, 1.9, -0.7]], 0.05, 0.012, BONE, 5);
-  for (let i = 0; i < 7; i++) s.shard(SLATE, 0.42, 0.5, 0.07, [0, 2.15 - i * 0.2, 0.28 + Math.sin(i * 0.5) * 0.18], [0.65, 0, (i % 2 ? 1 : -1) * 0.16]);
-  const throat = new Sculpt().lump(0xffffff, [0, 2.0, -0.5], [0.26, 0.25, 0.2], undefined, 0.06).box(0xffffff, 0.1, 0.04, 0.03, [-0.12, 2.42, -0.62]).box(0xffffff, 0.1, 0.04, 0.03, [0.12, 2.42, -0.62]).mesh(g), pouch = joint([0, 0, 0], throat);
-  const arms = both((k) => joint([k * 0.5, 1.7, -0.05], new Sculpt().tube([[0, 0, 0], [k * 0.26, -0.3, 0.05], [k * 0.12, -0.72, -0.34]], 0.13, 0.06, HIDE, 6).lump(SLATE2, [k * 0.12, -0.75, -0.38], [0.1, 0.1, 0.12]).mesh(matte('skin'))));
-  const body = root(s.mesh(matte('skin')), pouch, ...arms), legs = legPair(HIDE, 0.25, 0.95, 0.08, 0.16);
-  return { root: root(body, ...legs), body, legs, arms, glow: g, extra: pouch };
-}
-const MAKE: Record<MobKind, () => MobModel> = { bat_nhay: batNhay, tho_lo: thoLo, phun_bun: phunBun, keo_cap: keoCap, mai_da: maiDa, be_tru: beTru, goi_bay: goiBay };
-/** Khuôn mỗi loại nặn một lần; con sau dùng chung lưới, chỉ có vật liệu sáng riêng. */
-const protos = new Map<MobKind, MobModel>();
-export function mobModel(kind: MobKind): MobModel {
-  let p = protos.get(kind);
-  if (!p) protos.set(kind, p = MAKE[kind]());
-  const map = new Map<THREE.Object3D, THREE.Object3D>(), g = p.glow.clone(); g.userData = { ...p.glow.userData };
-  const copy = (o: THREE.Object3D): THREE.Object3D => { const c = o.clone(false); if ((c as THREE.Mesh).isMesh && (c as THREE.Mesh).material === p!.glow) (c as THREE.Mesh).material = g; map.set(o, c); for (const k of o.children) c.add(copy(k)); return c; };
-  const r = copy(p.root) as THREE.Group, at = (o: THREE.Object3D) => map.get(o)!;
-  return { root: r, body: at(p.body) as THREE.Group, legs: p.legs.map(at), arms: p.arms.map(at), glow: g, extra: p.extra && at(p.extra) };
-}
 
 // ───────────────────────── Thiết Giác ─────────────────────────
 
@@ -110,8 +18,11 @@ const tau = 2 * Math.PI, X: XYZ = [1, 0, 0], Y: XYZ = [0, 1, 0];
 const vec = (p: XYZ) => new THREE.Vector3(...p);
 type Knot = [number, number, number, number, number?]; // tâm, bán trục ngang và dày
 
-/** Dùng chung cách nặn giáp và bắt sáng, mỗi boss chỉ tạo một vật liệu cho các khớp. */
-function armorCarving(name: 'hac-long' | 'thiet-giac') {
+/**
+ * Dùng chung cách nặn giáp và bắt sáng, mỗi boss chỉ tạo một vật liệu cho các khớp (`name` là khoá vật liệu, mỗi boss một tên).
+ * Đây là chuẩn phong cách của lợn và rồng mà mọi boss khác theo (người dùng 2026-12-27).
+ */
+export function armorCarving(name: string) {
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.32 });
   metal.name = 'vucda-' + name;
   metal.userData.surface = -1;
@@ -447,45 +358,6 @@ export function boarModel(): BoarModel {
   });
   const body = root(shell.mesh(), heat.mesh(ember), ...plates, ...fans, head);
   return { root: root(body, ...legs), body, head, legs, plates, fans, eyes, vents, ember };
-}
-
-// ───────────────────────── Liêm Triều ─────────────────────────
-
-export interface ShrimpModel { root: THREE.Group; body: THREE.Group; torso: THREE.Group; arms: THREE.Group[]; sickles: THREE.Group[]; legs: THREE.Group[]; gills: THREE.Group[]; tail: THREE.Group; feelers: THREE.Group[]; gillGlow: Glow; eyes: Glow }
-export function shrimpModel(): ShrimpModel {
-  const TEAL = 0x2f7f80, PURP = 0x5a3a78, IVORY = 0xe6dcc4, BELLY = 0x7a4a3c, gillGlow = glow(0x2ee6d6), eyes = glow(0xb04aff);
-  const irid = (i: number) => [TEAL, 0x2b6a74, PURP, 0x3a8a78][Math.floor(hash(i, 5) * 4)];
-  const s = new Sculpt();
-  for (let i = 0; i < 9; i++) { const t = i / 8, w = 1.32 - t * 0.55, z = 0.1 + i * 0.86, y = 1.75 - t * 0.55 + Math.sin(t * 3) * 0.12; s.lump(irid(i), [0, y, z], [w, 0.95 - t * 0.3, 0.66], undefined, 0.05, 2); s.add(new THREE.TorusGeometry(w * 0.97, 0.09, 6, 16, Math.PI), irid(i + 20), [0, y + 0.06, z + 0.42], [0.18, 0, 0], [1, 0.95 - t * 0.2, 1]); for (const k of [-1, 1]) s.shard(PURP, 0.42, 0.5, 0.08, [k * w * 0.92, y - 0.35, z + 0.1], [Math.PI, 0, k * 0.5]); }
-  const tail = joint([0, 1.1, 7.5], (() => { const t = new Sculpt(); for (let i = -3; i <= 3; i++) t.shard(i % 2 ? TEAL : 0x8a4a8a, 0.8, 1.9 - Math.abs(i) * 0.14, 0.07, [i * 0.16, 0, 0], [1.35, i * 0.3, 0]); return t.mesh(matte('wet')); })());
-  // Thân trên dựng đứng, bụng nâu đỏ
-  const t = new Sculpt().tube([[0, -0.3, 0.4], [0, 0.9, -0.4], [0, 2.2, -1.1], [0, 3.1, -1.7]], 1.15, 0.55, TEAL, 10, 0.95);
-  for (let i = 0; i < 6; i++) { const y = 0.1 + i * 0.52, z = -0.95 - i * 0.24; t.shard(i % 2 ? BELLY : 0x8f5a48, 1.05 - i * 0.07, 0.8, 0.12, [0, y + 0.55, z - 0.06], [Math.PI + 0.35, 0, 0]); for (const k of [-1, 1]) { t.shard(irid(i + 40), 0.95, 1.05, 0.12, [k * (0.98 - i * 0.05), y + 0.1, z + 0.75], [0.4, k * 0.9, k * -0.5]); t.tube([[k * 0.8, y + 0.4, z + 1.2], [k * 1.05, y + 0.8, z + 1.5]], 0.09, 0.015, IVORY, 5); } }
-  // Đầu
-  t.lump(TEAL, [0, 3.45, -1.75], [0.72, 0.66, 0.78], undefined, 0.08, 2).shard(PURP, 1.2, 1.1, 0.16, [0, 3.5, -1.2], [0.7, 0, 0]);
-  for (const k of [-1, 1]) { t.tube([[k * 0.35, 3.75, -2.1], [k * 0.66, 4.0, -2.35]], 0.12, 0.1, PURP, 6); for (let i = 0; i < 3; i++) t.tube([[k * (0.2 + i * 0.16), 3.1, -2.3], [k * (0.26 + i * 0.16), 2.75, -2.55 + i * 0.1], [k * 0.12, 2.5 - i * 0.1, -2.45]], 0.09, 0.015, i ? IVORY : BELLY, 5); }
-  const e = new Sculpt(); for (const k of [-1, 1]) e.lump(0xffffff, [k * 0.8, 4.12, -2.45], [0.26, 0.26, 0.26], undefined, 0.02, 2);
-  const feelers = both((k) => joint([k * 0.3, 4.0, -2.1], new Sculpt().tube([[0, 0, 0], [k * 1.2, 1.5, 0.1], [k * 3.2, 2.0, 1.2], [k * 5.4, 0.9, 2.6]], 0.1, 0.02, (q) => (Math.floor(q * 22) % 2 ? 0xb8402e : IVORY), 6).mesh(matte('skin'))));
-  // Mang: ba lá mỗi bên, viền sẫm, gân sáng
-  const gills = both((k) => {
-    const g = new Sculpt(), rim = new Sculpt();
-    for (let i = 0; i < 3; i++) { const y = 0.55 - i * 0.6, p: XYZ[] = [[0, y, 0], [k * 0.75, y + 0.42, 0.45], [k * 1.35, y + 0.26, 1.35]]; g.tube(p, 0.12, 0.02, 0xffffff, 8, 0.36, 0.12); rim.tube(p.map(([a, b, c]) => [a, b + 0.27, c + 0.02] as XYZ), 0.05, 0.02, 0x3a5a5a, 5, 0.07); }
-    return joint([k * 1.05, 1.95, -0.9], g.mesh(gillGlow), rim.mesh(matte('wet')));
-  });
-  const arms: THREE.Group[] = [], sickles: THREE.Group[] = [];
-  for (const k of [-1, 1]) {
-    const S = new Sculpt().lump(TEAL, [0, 0, 0], [0.34, 0.4, 0.34]);
-    S.tube([[0, 0, 0], [k * 0.12, -0.3, -0.9], [k * 0.1, -1.6, -1.65], [0, -3.4, -1.75]], 0.34, 0.03, (q) => (q < 0.3 ? TEAL : q < 0.42 ? 0x7a5a8a : IVORY), 8, 0.3, 0.5);
-    for (let i = 0; i < 7; i++) { const q = 0.18 + i * 0.1; S.tube([[k * 0.1, -0.5 - q * 2.6, -1.0 - Math.min(0.55, q * 1.1)], [k * 0.06, -0.62 - q * 2.6, -0.62 - Math.min(0.5, q)]], 0.09, 0.012, 0xb8a07c, 5); }
-    const sick = joint([k * 1.35, 1.15, -1.5], S.mesh(matte('wet')));
-    const arm = joint([k * 0.95, 1.8, -1.1], new Sculpt().lump(PURP, [0, 0, 0], [0.42, 0.42, 0.42]).tube([[0, 0, 0], [k * 0.7, 0.5, -0.7], [k * 1.35, 1.15, -1.5]], 0.36, 0.3, TEAL, 8, 0.42).shard(irid(k + 9), 0.6, 1.3, 0.1, [k * 0.5, 0.5, -0.5], [-1.0, k * -0.8, 0]).mesh(matte('wet')), sick);
-    arms.push(arm); sickles.push(sick);
-  }
-  const torso = joint([0, 1.7, 0], t.mesh(matte('wet')), e.mesh(eyes), ...feelers, ...gills, ...arms);
-  const legs: THREE.Group[] = [];
-  for (let i = 0; i < 3; i++) for (const k of [-1, 1]) { const f = (i - 1) * 0.8, l = new Sculpt().tube([[0, 0, 0], [k * 1.1, 0.75, f * 0.5], [k * 1.75, -0.2, f], [k * 2.0, -1.75, f * 1.25]], 0.3, 0.04, (q) => (q > 0.8 ? 0x5a3a30 : irid(i + 60)), 7, 0.22); for (let q = 0; q < 4; q++) l.tube([[k * (1.35 + q * 0.16), 0.45 - q * 0.42, f * 0.7], [k * (1.62 + q * 0.16), 0.52 - q * 0.42, f * 0.7]], 0.06, 0.01, 0xb8a07c, 4); legs.push(joint([k * 0.95, 1.75, 0.3 + i * 1.0], l.mesh(matte('wet')))); }
-  const body = root(s.mesh(matte('wet')), torso, tail);
-  return { root: root(body, ...legs), body, torso, arms, sickles, legs, gills, tail, feelers, gillGlow, eyes };
 }
 
 // ───────────────────────── Hắc Long Địa Tâm ─────────────────────────

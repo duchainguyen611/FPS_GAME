@@ -83,7 +83,7 @@ const DRAW: Record<Cell, (b: Brush) => void> = {
     painted(b, '#4c5a3e', 14, 6); const g = b.a; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#ead9a4'; g.font = `800 96px ${FONT}`; g.fillText('ĐẠN', Q / 2, 72, 226); g.fillStyle = 'rgba(76,90,62,0.9)'; for (const x of [70, 128, 186]) g.fillRect(x, 24, 3.5, 100);   // khe khuôn phun
     g.strokeStyle = '#ead9a4'; g.lineWidth = 6; g.strokeRect(9, 9, Q - 18, 118);
-    g.fillStyle = '#ead9a4'; g.font = `700 30px ${FONT}`; g.fillText('HÒM TIẾP ĐẠN', Q / 2, 166, 220); g.font = `600 22px ${FONT}`; g.fillText('MỎ KHE VỌNG · 1985', Q / 2, 202, 220); chips(b, 10, 5);
+    g.fillStyle = '#ead9a4'; g.font = `700 30px ${FONT}`; g.fillText('HÒM TIẾP ĐẠN', Q / 2, 166, 220); g.font = `600 22px ${FONT}`; g.fillText('MỎ VƯỢT ẢI · 1985', Q / 2, 202, 220); chips(b, 10, 5);
   },
   // Mặt tủ điện: hai đồng hồ, hàng nút, khe thoáng
   panel: (b) => {

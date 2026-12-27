@@ -1,5 +1,6 @@
 import type { Kit, V3 } from '../saPa/kit';
-import { CAVE, CAVES, type Cave } from './layout';
+import { CAVE } from './layout';
+import type { LocalCave } from './local';
 import { IRON, RUST, STEEL, WOOD } from './parts';
 import { TONE, type RockMesh } from './rockMesh';
 import { mix, n2, rnd, sm, type Seg } from './terrain';
@@ -23,8 +24,8 @@ function archPoint(a0: number, a1: number, b: number): (t: number) => [number, n
 }
 
 /** Khoét một hang: `rim` là các đỉnh mép lỗ trên vách (từ chân bên này, vòng lên, sang chân bên kia), nối liền vào lòng hang. */
-export function carveCave(m: RockMesh, k: Kit, c: Cave, rim: number[], g: Seg, frame: number, bucket: number) {
-  const id = CAVES.indexOf(c), n = rim.length, K = 4, F = 5, bend = rnd(id, 1) < 0.5 ? -1 : 1, style = frameOf(id), light = lightOf(id);
+export function carveCave(m: RockMesh, k: Kit, c: LocalCave, rim: number[], g: Seg, frame: number, bucket: number) {
+  const id = c.index, n = rim.length, K = 4, F = 5, bend = rnd(id, 1) < 0.5 ? -1 : 1, style = frameOf(id), light = lightOf(id);
   // Toạ độ trong hang: u dọc vách, y cao, d sâu vào đá
   const W = (u: number, y: number, d: number): V3 => [c.wall + g.nx * d + g.dx * u, y, c.z + g.nz * d + g.dz * u];
   const local = (i: number) => { const p = m.at(i); return [(p[2] - c.z) * g.dz + (p[0] - c.wall) * g.dx, p[1], (p[0] - c.wall) * g.nx + (p[2] - c.z) * g.nz] as const; };

@@ -14,7 +14,7 @@ export const mapCaveGates = (boxes: AABB[]): AABB[] => gatesOf.get(boxes) ?? [];
 /** Các cửa hang nằm trong danh sách hộp của bản đồ này (chế độ Vực Đá đóng / mở). */
 export const mapDoors = (boxes: AABB[]): Door[] => doorsOf.get(boxes) ?? [];
 
-/** Dữ liệu bản đồ Khe Vọng: năm sân nối nhau, không có khu đặt bom, `sites` chỉ là mốc kỹ thuật. */
+/** Dữ liệu bản đồ Vượt ải: mười ba sân trong ba khe mỏ, không có khu đặt bom, `sites` chỉ là mốc kỹ thuật. */
 export function buildKheVongMapData(): MapData {
   setMapBounds(KV.cell, KV.grid, KV.origin);
   setPits(pits());
@@ -29,9 +29,9 @@ export function buildKheVongMapData(): MapData {
   const start = marks(1, 'P').map(p), all: Rect = { minX: KV.origin, minZ: KV.origin, maxX: -KV.origin, maxZ: -KV.origin };
   const ZONES = ['A', 'B', 'mid', 'D', 'T'] as const;
   return {
-    id: 'khe_vong', name: 'Khe Vọng', origin: KV.origin, size: KV.cell * KV.grid, glbShapes: shapes.length, auto: false, bombless: true, radarZoom: 5, midName: 'Nhà bơm số 6', radarFromNav: true,
+    id: 'khe_vong', name: 'Vượt ải', origin: KV.origin, size: KV.cell * KV.grid, glbShapes: shapes.length, auto: false, bombless: true, radarZoom: 5, midName: 'Nhà bơm số 6', radarFromNav: true,
     grid, boxes, shapes, navBlocks: holes().map((h) => ({ ...h, minY: KV.pitY, maxY: 2, kind: 'boundary' as const })),
-    zones: ROOMS.map((r) => ({ id: ZONES[r.id - 1], name: r.name, ...area(r.id) })),
+    zones: ROOMS.map((r) => ({ id: ZONES[r.id - 1] ?? 'mid', name: r.name, ...area(r.id) })),
     spawns: { attack: start, defend: start }, sites: ['A', 'B'],
     holds: { ...rec(() => [] as P[]), mid: [] }, routes: rec(() => []), siteCenters: rec(() => p(toWorld(1, 24, 18))),
     utility: rec(() => []), bombsites: rec(() => area(1)), plantSpots: rec(() => []), buyZones: { attack: all, defend: all },

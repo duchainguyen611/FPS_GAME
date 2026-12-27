@@ -1,5 +1,5 @@
 /**
- * Đo khung hình Vực Đá trong trình duyệt thật ở 1920×1080, không khoá tốc độ khung (đội được bảo vệ để cảnh không bị ngắt).
+ * Đo khung hình Vượt ải trong trình duyệt thật ở 1920×1080, không khoá tốc độ khung (đội được bảo vệ để cảnh không bị ngắt).
  *   URL=http://localhost:5317/ node scripts/vuc-da-fps.mjs [mức đồ họa] [ải,ải]
  * Chỉ tin số khung trung bình: bỏ khoá khung làm hàng đợi GPU đầy nên "chậm nhất" bị thổi lên. Muốn đo khựng thì dùng vuc-da-hitch.mjs.
  */
@@ -16,8 +16,8 @@ console.log('GPU', await p.evaluate(() => { const g = document.createElement('ca
 await p.evaluate(() => { const g = window.__game; g.paused = false; setInterval(() => { for (const c of g.chars) if (g.vuc) g.vuc.slot(c).guard = g.time + 9; }, 50); });
 const measure = (secs) => p.evaluate((secs) => new Promise((done) => { const f = []; let l = performance.now(), end = l + secs * 1000; const go = (n) => { f.push(n - l); l = n; if (n < end) requestAnimationFrame(go); else { f.shift(); f.sort((a, c) => a - c); const s = f.reduce((a, c) => a + c, 0); done(`${(1000 * f.length / s).toFixed(0)} khung/giây, p99 ${f[Math.floor(f.length * 0.99)].toFixed(1)} ms, chậm nhất ${f.at(-1).toFixed(1)} ms, draw ${window.__game.renderer?.info.render.calls}`); } }; requestAnimationFrame(go); }), secs);
 for (const s of stages) {
-  await p.evaluate((s) => { const m = window.__game.vuc; m.enterStage(s, true); m.startWave(0); }, s); await p.waitForTimeout(2500);
+  await p.evaluate(async (s) => { const { BOSS_IDS } = await import('/src/game/vucDa/zodiac.ts'); const m = window.__game.vuc; m.jump(s, BOSS_IDS[s - 1]); m.startWave(0); }, s); await p.waitForTimeout(2500);
   console.log(`ải ${s} đợt 1:`, await measure(5));
-  if (s === 2 || s === 5 || s === 3) { await p.evaluate(() => window.__game.vuc.startBoss()); console.log(`phim boss ${s}:`, await measure(6)); await p.evaluate(() => window.__game.vuc.boss.skipIntro()); await p.waitForTimeout(600); console.log(`boss ${s}:`, await measure(6)); }
+  { await p.evaluate(() => { const m = window.__game.vuc; m.startStation(); m.startBoss(); }); console.log(`phim boss ${s}:`, await measure(6)); await p.evaluate(() => window.__game.vuc.boss.skipIntro()); await p.waitForTimeout(600); console.log(`boss ${s}:`, await measure(6)); }
 }
-console.log('lỗi trang', errs); await b.close();
+console.log('lỗi trang', errs); await b.close(); if (errs) process.exitCode = 1;

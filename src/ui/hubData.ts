@@ -17,7 +17,7 @@ export const MAP_BLURB: Record<MapId, string> = {
   da_nang: 'Tháp gạch, chợ sông, vòng quay',
   sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
   co_lang: 'Khu di tích bỏ hoang, chiều tối, sương nhẹ',
-  khe_vong: 'Mỏ than bỏ hoang bên vịnh, năm sân nối nhau xuống đáy',
+  khe_vong: 'Mười hai ải nối liền, mười hai boss',
 };
 
 /** Tên và mô tả độ khó bot (mục 3.1). */
@@ -62,8 +62,8 @@ export const FUN_MODES: FunMode[] = [
     rules: '16 người, 12 vòng, mỗi vòng tối đa 3 phút (tối đa khoảng 40 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 Chiến Binh) thì bấm E lúc nào cũng được để biến thành một trong ba Chiến Giáp. Bản đồ Di Tích Cổ.',
   },
   {
-    id: 'vucda', name: 'Vực Đá Thức Giấc', tagline: '5 người xuống mỏ, hạ 3 boss', accent: '#ffb224', weapon: 'ak47',
-    rules: 'Bạn và 4 đồng đội chống quái qua 5 ải ở mỏ Khe Vọng, khoảng 13 đến 17 phút. Ba boss: Thiết Giác, Liêm Triều, Hắc Long Địa Tâm. Giữ F để kéo tời, ngắt điện, cứu người gục. Cả đội gục thì mất một vé và trở lại mốc lưu.',
+    id: 'vucda', name: 'Vượt ải', tagline: '5 người, 12 ải, 12 boss', accent: '#ffb224', weapon: 'ak47',
+    rules: 'Cùng 4 đồng đội phá 12 ấn. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Chọn một bảo vật cho ải kế. F2 đề nghị lưu và rời. Cả đội gục là hết lượt.',
   },
 ];
 
@@ -74,7 +74,7 @@ export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf' | 'vd', st
   gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
   tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
   inf: '3 người đầu tiên thành quái vật, lây dần cả phòng. 12 vòng, tính điểm cá nhân.',
-  vd: '5 người cùng phe chống quái và 3 boss qua 5 ải. Thiếu người thì bot vào thay.',
+  vd: '5 người cùng vượt 12 ải. Bot thay chỗ trống. F2 bỏ phiếu lưu lượt trên máy chủ phòng.',
 };
 
 /** Súng 5 nhân vật sảnh cầm theo phe (chỉ để nhìn). */

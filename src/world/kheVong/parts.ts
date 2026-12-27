@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { surface, TILE, type Skin } from '../coLang/textures';
 import type { Kit, Layer } from '../saPa/kit';
-import { boardTexture, markTexture } from './atlas';
+import { boardTexture, markTexture, signTexture } from './atlas';
+import { drain, type Work } from './slice';
 import { mineSkin, type Mine } from './textures';
 
 /** Màu, lớp vật liệu và mảnh dựng dùng chung cho hình mỏ Khe Vọng (cliffs.ts, rooms.ts). */
@@ -9,8 +10,8 @@ export const COAL = 0xb4b6ba, ROCK = 0xa9b2bc, STEEL = 0x55616c, RUST = 0x9a6244
 export const O4 = [[0, 0], [0, 0], [0, 0], [0, 0]];
 
 const own = (name: string) => name as unknown as Layer;
-/** Lớp riêng của đồ trong sân: đất, đá dăm rải (mềm mép), vết trên mặt (mềm mép), bê tông, tôn, thép gỉ, thép sơn, gỗ, biển chữ. Than, cao su (`LUMP`) nhám như sơn nên chung lớp với thép sơn cho bớt lệnh vẽ. */
-export const SOIL = own('soil'), GRIT = own('grit'), MARK = own('mark'), CRETE = own('crete'), TIN = own('tin'), IRON = own('rust'), PAINT = own('paint'), WOOD = own('wood'), LUMP = PAINT, BOARD = own('board'), GLASS = own('glass');
+/** Lớp riêng của đồ trong sân: đất, đá dăm rải (mềm mép), vết trên mặt (mềm mép), bê tông, tôn, thép gỉ, thép sơn, gỗ, biển chữ (`SIGN`: biển tên tám sân thêm). Than, cao su (`LUMP`) nhám như sơn nên chung lớp với thép sơn cho bớt lệnh vẽ. */
+export const SOIL = own('soil'), GRIT = own('grit'), MARK = own('mark'), CRETE = own('crete'), TIN = own('tin'), IRON = own('rust'), PAINT = own('paint'), WOOD = own('wood'), LUMP = PAINT, BOARD = own('board'), SIGN = own('sign'), GLASS = own('glass');
 /** Lớp trong suốt có độ đậm từng đỉnh (Forge). */
 export const SOFT: ReadonlySet<Layer> = new Set([GRIT, MARK]);
 
@@ -38,7 +39,7 @@ export function material(l: Layer): THREE.Material {
   const keep = <T extends THREE.Material>(m: T, name: string) => { m.name = name; mats.set(l, m); return m; };
   if (l === 'glow') return keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7) }), 'light');
   if (l === GLASS) return keep(new THREE.MeshBasicMaterial({ vertexColors: true, map: boardTexture() }), 'glass');
-  if (l === BOARD) { const map = boardTexture(); return keep(new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }), 'khevong-sign'); }
+  if (l === BOARD || l === SIGN) { const map = l === SIGN ? signTexture() : boardTexture(); return keep(new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }), l === SIGN ? 'khevong-sign-2' : 'khevong-sign'); }
   if (l === MARK) { const m = keep(new THREE.MeshLambertMaterial({ map: markTexture(), vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'khevong-decal'); m.userData.roughness = 0.75; return m; }
   const o = LOOK[l], skin = o?.skin ? mineSkin(o.skin) : null, map = skin?.map ?? (l in TILE ? surface(l as Skin) : null), m = keep(new THREE.MeshLambertMaterial({ map, vertexColors: true }), `khevong-${l}`);
   if (map) { m.emissive.setHex(0xffffff); m.emissiveMap = map; m.emissiveIntensity = 0.03; }
@@ -57,14 +58,16 @@ let veil: THREE.MeshBasicMaterial | null = null;
 /** Lớp không đổ bóng: mặt đất, vết, đá rải, đèn, kính, biển mỏng. */
 const FLAT = new Set<Layer>(['dirt', 'glow', SOIL, GRIT, MARK, GLASS]);
 /** Xuất mỗi lớp của bộ gom thành một lưới; `cast`: các lớp có đổ bóng không. */
-export function kitMeshes(k: Kit, name: string, cast = true): THREE.Group {
+export const kitMeshes = (k: Kit, name: string, cast = true) => drain(kitWork(k, name, cast));
+/** Như {@link kitMeshes} (mặc định không đổ bóng) nhưng nghỉ được sau mỗi lớp. */
+export function* kitWork(k: Kit, name: string, cast = false): Work<THREE.Group> {
   const group = new THREE.Group(); group.name = name;
   for (const l of k.layers) {
     const mesh = new THREE.Mesh(k.geometry(l)!, material(l)), lit = l !== 'glow' && l !== GLASS;
     mesh.name = `${name}-${l}`; mesh.receiveShadow = lit; mesh.castShadow = cast && !FLAT.has(l);
     if (!lit || SOFT.has(l)) mesh.userData.noBulletHoles = true;
     if (SOFT.has(l)) mesh.renderOrder = l === GRIT ? -3 : -2;   // lớp mềm chồng đúng thứ tự: đá rải, vết, rồi vũng nước
-    group.add(mesh);
+    group.add(mesh); yield 'xuất lớp';
   }
   return group;
 }

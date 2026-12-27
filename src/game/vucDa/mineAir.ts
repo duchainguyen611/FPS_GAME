@@ -1,13 +1,25 @@
 import * as THREE from 'three';
 import { hash } from '../../world/saPa/kit';
-import { holes, room, ROOMS, toWorld } from '../../world/kheVong/layout';
+import { gorgeOf, holes, pieceRect, room, toWorld } from '../../world/kheVong/layout';
 import { LIGHTING } from '../graphics';
 import { PREMUL, pointScale } from './caveFx';
 
 /**
  * Không khí mỏ: bụi than lơ lửng quanh máy quay, hơi nước bốc từ khe ải 4, tàn than từ giếng ải 5 (một lệnh vẽ, đường
  * bay do card đồ họa tính theo giờ), và vài luồng nắng xiên qua đỉnh vách (một lệnh vẽ). Mức Thấp không vẽ gì.
+ * Chỉ dựng hạt của khe / sân đang đánh: gọi {@link MineAir.enter} khi đổi sân. Tám sân thêm có thứ rơi riêng ({@link FALL}).
  */
+/** Thứ bay trong không khí từng sân thêm: số hạt quanh máy quay, vận tốc gió (m/s), màu, cỡ (m), `flat`: phiến mỏng lật qua lật lại (lá, cánh hoa); `fire`: tàn lửa bốc từ khối tên này, bao nhiêu hạt. */
+export const FALL: Record<number, { n: number; wind: [number, number, number]; color: number; size: number; flat?: boolean; fire?: [string, number]; shafts?: number }> = {
+  6: { n: 130, wind: [0.3, -0.28, 0.12], color: 0xa3b8a6, size: 0.035 },              // tro lạnh
+  7: { n: 90, wind: [0.7, -0.12, 0.25], color: 0x4a4440, size: 0.04, fire: ['block', 60] },   // than bay, tàn lò
+  8: { n: 80, wind: [0.75, -0.7, 0.3], color: 0xa85a3c, size: 0.1, flat: true },       // lá trúc
+  9: { n: 80, wind: [0.4, -0.38, 0.22], color: 0xb99fdc, size: 0.07, flat: true },     // cánh hoa tím
+  10: { n: 60, wind: [0.5, 0.25, 0.2], color: 0x5a4a3e, size: 0.035, fire: ['obelisk', 80] },  // khói sém, tàn lửa
+  11: { n: 330, wind: [1.7, -1.7, 0.7], color: 0xe6eef4, size: 0.034 },                 // tuyết xiên
+  12: { n: 150, wind: [2.6, -0.12, 1.0], color: 0x9a948c, size: 0.045 },                // bụi giông khô
+  13: { n: 60, wind: [0.2, -0.05, 0.1], color: 0xe8c88a, size: 0.026, shafts: 7 },     // bụi vàng trong nắng
+};
 export const AIR = {
   /** Số hạt bụi quanh máy quay và nửa cạnh khối bụi (m). */
   motes: 230, box: [13, 5, 13],
@@ -18,8 +30,8 @@ export const AIR = {
 } as const;
 
 const VS = /* glsl */ `
-attribute vec4 aSeed; attribute float aKind;   // 0 bụi, 1 hơi nước, 2 tàn than
-uniform float uTime, uScale; uniform vec3 uBox; varying float vA, vKind, vSeed; varying vec3 vCol;
+attribute vec4 aSeed; attribute float aKind;   // 0 bụi, 1 hơi nước, 2 tàn than, 3 thứ rơi riêng của sân
+uniform float uTime, uScale; uniform vec3 uBox, uWind, uFall; uniform vec2 uGrain; varying float vA, vKind, vSeed; varying vec3 vCol;
 void main() {
   vec3 p; float s; vKind = aKind; vSeed = aSeed.w;
   if (aKind < 0.5) {
@@ -29,24 +41,29 @@ void main() {
   } else if (aKind < 1.5) {
     float k = fract(uTime * (0.05 + aSeed.w * 0.035) + aSeed.x); p = position + vec3(sin(uTime * 0.3 + aSeed.y * 20.0) * 0.8 * k + k * 1.1, k * (6.0 + aSeed.z * 4.0), cos(uTime * 0.23 + aSeed.z * 20.0) * 0.8 * k);
     s = 1.0 + 3.2 * k; vA = smoothstep(0.0, 0.18, k) * (1.0 - k) * ${AIR.vapour.toFixed(3)} * 1.8; vCol = vec3(0.80, 0.81, 0.80);
+  } else if (aKind > 2.5) {
+    vec3 b = uBox * 2.0, q = aSeed.xyz * b + uWind * uTime * (0.7 + 0.6 * aSeed.w) + vec3(sin(uTime * 0.9 + aSeed.x * 40.0), 0.0, cos(uTime * 0.7 + aSeed.z * 40.0)) * 0.3; p = cameraPosition + mod(q - cameraPosition, b) - uBox;
+    vec3 e = abs(p - cameraPosition) / uBox; s = uGrain.x * (0.6 + 0.9 * aSeed.w); vA = (1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)))) * 0.85 * smoothstep(0.0, 0.3, p.y); vCol = uFall * (0.7 + 0.6 * aSeed.y);
   } else {
     float k = fract(uTime * (0.07 + aSeed.w * 0.07) + aSeed.x); p = position + vec3(sin(uTime * 0.9 + aSeed.y * 30.0) * 1.3 * k, k * (14.0 + aSeed.z * 8.0), cos(uTime * 0.7 + aSeed.z * 30.0) * 1.3 * k);
     s = 0.05 + 0.05 * aSeed.w; vA = smoothstep(0.0, 0.06, k) * (1.0 - k) * (0.6 + 0.4 * sin(uTime * 9.0 + aSeed.y * 60.0)); vCol = mix(vec3(4.2, 1.5, 0.32), vec3(2.4, 0.45, 0.08), k);
   }
   vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(s * uScale / max(0.3, -mv.z), 1.0, 300.0);
-  vA *= aKind < 0.5 ? smoothstep(0.6, 1.8, -mv.z) : aKind < 1.5 ? smoothstep(2.0, 7.0, -mv.z) : 1.0;
+  vA *= aKind < 0.5 || aKind > 2.5 ? smoothstep(0.6, 1.8, -mv.z) : aKind < 1.5 ? smoothstep(2.0, 7.0, -mv.z) : 1.0;
 }`;
 const FS = /* glsl */ `
+uniform float uTime; uniform vec2 uGrain;
 varying float vA, vKind, vSeed; varying vec3 vCol;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  vec2 p = gl_PointCoord - 0.5; float r = 1.0 - length(p) * 2.0; if (r <= 0.0 || vA <= 0.002) discard;
-  float a = vA * (vKind > 0.5 && vKind < 1.5 ? smoothstep(0.0, 0.9, r) * (0.3 + 0.9 * n(p * 4.0 + vSeed * 50.0)) : r);
+  vec2 p = gl_PointCoord - 0.5; if (vKind > 2.5 && uGrain.y > 0.5) { float w = vSeed * 40.0 + uTime * (1.2 + vSeed * 2.0), c = cos(w), s = sin(w); p = mat2(c, -s, s, c) * p; p.y /= 0.18 + 0.34 * abs(sin(uTime * (1.7 + vSeed) + vSeed * 90.0)); }
+  float r = 1.0 - length(p) * 2.0; if (r <= 0.0 || vA <= 0.002) discard;
+  float a = vA * (vKind > 0.5 && vKind < 1.5 ? smoothstep(0.0, 0.9, r) * (0.3 + 0.9 * n(p * 4.0 + vSeed * 50.0)) : vKind > 2.5 ? smoothstep(0.0, uGrain.y > 0.5 ? 0.12 : 0.6, r) : r);
   gl_FragColor = vec4(vCol, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * a, vKind > 1.5 ? 0.0 : a * (vKind < 0.5 ? 0.35 : 1.0));
+  gl_FragColor = vec4(gl_FragColor.rgb * a, vKind > 1.5 && vKind < 2.5 ? 0.0 : a * (vKind < 0.5 ? 0.35 : 1.0));
 }`;
 
 /** Luồng nắng: dải mỏng nằm dọc hướng nắng, luôn quay mặt rộng về máy quay. */
@@ -74,30 +91,44 @@ export class MineAir {
   readonly root = new THREE.Group();
   private mats: THREE.ShaderMaterial[] = [];
   private t = 0;
+  private points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>; private shafts: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private at = '';
   constructor() {
+    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uTime: { value: 0 }, uScale: { value: 700 }, uBox: { value: new THREE.Vector3(...AIR.box) }, uWind: { value: new THREE.Vector3() }, uFall: { value: new THREE.Color() }, uGrain: { value: new THREE.Vector2() } }, ...PREMUL }); m.name = 'vucda-air';
+    const points = this.points = new THREE.Points(new THREE.BufferGeometry(), m), scale = pointScale(m); this.keep(points, (r, s, c) => scale(r, s, c)); points.renderOrder = 7;
+    const sm = new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() }, uCol: { value: new THREE.Color(0xffdcae).multiplyScalar(2) } }, ...PREMUL, side: THREE.DoubleSide }); sm.name = 'vucda-shaft';
+    const shafts = this.shafts = new THREE.Mesh(new THREE.BufferGeometry(), sm); this.keep(shafts); shafts.renderOrder = 8;
+    this.enter(1);
+  }
+  /** Chuyển sang không khí của sân `stage`: chỉ thay vài trăm đỉnh, không tạo vật liệu. Năm sân đầu dùng chung một bộ. */
+  enter(stage: number) {
+    const gorge = gorgeOf(stage), fall = FALL[stage], key = fall || stage === 5 ? String(stage) : 'goc'; if (key === this.at) return; this.at = key;
     const P: number[] = [], S: number[] = [], K: number[] = [], add = (k: number, x: number, y: number, z: number, i: number) => { P.push(x, y, z); S.push(hash(i, 1, k), hash(i, 2, k), hash(i, 3, k), hash(i, 4, k)); K.push(k); };
     for (let i = 0; i < AIR.motes; i++) add(0, 0, 0, 0, i);
+    if (fall) {
+      for (let i = 0; i < fall.n; i++) add(3, 0, 0, 0, i);
+      const from = fall.fire ? room(stage).pieces.filter((p) => p.name === fall.fire![0]).map((p) => ({ ...pieceRect(stage, p), y: p.top + 0.5 })) : []; for (let i = 0; i < (from.length ? fall.fire![1] : 0); i++) { const q = from[i % from.length], u = 0.35 + hash(i, 7) * 0.3, v = 0.35 + hash(i, 8) * 0.3; add(2, q.minX + (q.maxX - q.minX) * u, q.y, q.minZ + (q.maxZ - q.minZ) * v, i); }
+      const u = this.points.material.uniforms; u.uWind.value.set(...fall.wind); u.uFall.value.setHex(fall.color); u.uGrain.value.set(fall.size, fall.flat ? 1 : 0);
+    } else {
     const all = holes(), well = all.find((h) => h.maxX - h.minX > 10)!, rifts = all.filter((h) => h !== well);
     for (let i = 0; i < AIR.steam; i++) { const h = rifts[i % rifts.length]; add(1, h.minX + hash(i, 5) * (h.maxX - h.minX), -5.5, h.minZ + hash(i, 6) * (h.maxZ - h.minZ), i); }
     for (let i = 0; i < AIR.embers; i++) add(2, well.minX + 1 + hash(i, 7) * (well.maxX - well.minX - 2), -6.6, well.minZ + 1 + hash(i, 8) * (well.maxZ - well.minZ - 2), i);
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 4)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1));
-    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uTime: { value: 0 }, uScale: { value: 700 }, uBox: { value: new THREE.Vector3(...AIR.box) } }, ...PREMUL }); m.name = 'vucda-air';
-    const points = new THREE.Points(g, m), scale = pointScale(m); this.keep(points, P.length / 3, (r, s, c) => scale(r, s, c)); points.renderOrder = 7;
+    this.points.geometry.dispose(); this.points.geometry = g;
     // Luồng nắng: vài dải mỗi sân, chân ở phía vách khuất nắng
     const V: number[] = [], A: number[] = [], U: number[] = [];
-    for (const r of ROOMS) for (let i = 0; i < (r.id === 4 ? 6 : 4); i++) {
-      const n = r.id === 4 ? 6 : 4, p = toWorld(r.id, r.width * (0.3 + hash(i, r.id, 1) * 0.6), room(r.id).depth * ((i + 0.3 + hash(i, r.id, 2) * 0.4) / n)), w = 1.1 + hash(i, r.id, 3) * 1.7, l = 26 + hash(i, r.id, 4) * 8;
+    for (const r of fall ? [room(stage)] : gorge.rooms.filter((q) => !FALL[q.id])) for (let i = 0; i < (fall?.shafts ?? (r.id === 4 ? 6 : 4)); i++) {
+      const n = fall?.shafts ?? (r.id === 4 ? 6 : 4), p = toWorld(r.id, r.width * (0.3 + hash(i, r.id, 1) * 0.6), room(r.id).depth * ((i + 0.3 + hash(i, r.id, 2) * 0.4) / n)), w = 1.1 + hash(i, r.id, 3) * 1.7, l = 26 + hash(i, r.id, 4) * 8;
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { V.push(p.x, 0, p.z); A.push(w, l, hash(i, r.id, 5) * 10, 0); U.push(u, v); }
     }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); sg.setAttribute('aShaft', new THREE.Float32BufferAttribute(A, 4)); sg.setAttribute('aUv', new THREE.Float32BufferAttribute(U, 2));
-    const sm = new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() }, uCol: { value: new THREE.Color(0xffdcae).multiplyScalar(2) } }, ...PREMUL, side: THREE.DoubleSide }); sm.name = 'vucda-shaft';
-    const shafts = new THREE.Mesh(sg, sm); this.keep(shafts, V.length / 3); shafts.renderOrder = 8;
+    this.shafts.geometry.dispose(); this.shafts.geometry = sg;
   }
   /** Mức Thấp (không bóng đổ): không vẽ đỉnh nào, nhưng vật liệu vẫn được biên dịch sẵn nên đổi mức giữa trận không khựng. */
-  private keep(o: THREE.Points | THREE.Mesh, n: number, also?: (r: THREE.WebGLRenderer, s: unknown, c: THREE.Camera) => void) {
+  private keep(o: THREE.Points | THREE.Mesh, also?: (r: THREE.WebGLRenderer, s: unknown, c: THREE.Camera) => void) {
     o.frustumCulled = false; o.userData.noBulletHoles = true; this.mats.push(o.material as THREE.ShaderMaterial); this.root.add(o);
-    o.onBeforeRender = ((r: THREE.WebGLRenderer, s: unknown, c: THREE.Camera) => { o.geometry.setDrawRange(0, r.shadowMap.enabled ? n : 0); also?.(r, s, c); }) as THREE.Object3D['onBeforeRender'];
+    o.onBeforeRender = ((r: THREE.WebGLRenderer, s: unknown, c: THREE.Camera) => { o.geometry.setDrawRange(0, r.shadowMap.enabled ? o.geometry.attributes.position.count : 0); also?.(r, s, c); }) as THREE.Object3D['onBeforeRender'];
   }
-  dispose() { for (const m of this.mats) m.dispose(); }
+  dispose() { this.points.geometry.dispose(); this.shafts.geometry.dispose(); for (const m of this.mats) m.dispose(); }
   update(dt: number) { this.t += Math.min(dt, 0.1); for (const m of this.mats) m.uniforms.uTime.value = this.t; }
 }

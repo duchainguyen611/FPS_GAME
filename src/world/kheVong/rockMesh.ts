@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { CONTOUR, mix, n1, n2, n3, rnd, sm } from './terrain';
+import { drain, type Work } from './slice';
+import { castAt, CONTOUR, mix, n1, n2, n3, rnd, sm } from './terrain';
 
 /** Chất của một mặt: đá thường, vỉa than, hoặc đất đá vụn. */
 export const TONE = { rock: 0, coal: 1, dirt: 2 } as const;
+/** Hình đã xuất: đá, lưới thô, mặt hắt sáng của từng nhóm. */
+export interface Rocks { rock: (THREE.BufferGeometry | null)[]; coarse: (THREE.BufferGeometry | null)[]; glow: (THREE.BufferGeometry | null)[] }
 /** Ánh sáng hắt lên một dải tam giác (đèn mỏ, than hồng): trả về màu cộng thêm tại điểm và pháp tuyến. */
 type Light = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => readonly [number, number, number];
 
@@ -44,29 +47,35 @@ export class RockMesh {
   lit(light: Light, build: () => void) { const from = this.count; build(); if (this.count > from) this.lights.push({ from, to: this.count, light }); }
 
   /** Xuất mỗi nhóm một hình; `coarse` là lưới thô của nhóm; `glow` là các mặt được hắt sáng (vẽ cộng chồng lên). */
-  finish(crease = 0.8): { rock: (THREE.BufferGeometry | null)[]; coarse: (THREE.BufferGeometry | null)[]; glow: (THREE.BufferGeometry | null)[] } {
+  finish(crease = 0.8): Rocks { return drain(this.finishing(crease)); }
+  /** Như {@link finish} nhưng chia lát. */
+  *finishing(crease = 0.8): Work<Rocks> {
     const p = Float32Array.from(this.p), a = this.a, t = Uint32Array.from(this.t), f = this.f, V = p.length / 3, T = t.length / 3;
     const fn = new Float32Array(T * 3), vn = new Float32Array(V * 3), first = new Uint32Array(V + 1), mid = new Float32Array(V * 3), deg = new Float32Array(V);
+    yield 'đá: mở';
     for (let i = 0; i < T; i++) {
+      if (i % 20000 === 19999) yield 'đá: pháp tuyến';
       const A = t[i * 3] * 3, B = t[i * 3 + 1] * 3, C = t[i * 3 + 2] * 3, ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; fn[i * 3] = nx; fn[i * 3 + 1] = ny; fn[i * 3 + 2] = nz;
       const mx = (p[A] + p[B] + p[C]) / 3, my = (p[A + 1] + p[B + 1] + p[C + 1]) / 3, mz = (p[A + 2] + p[B + 2] + p[C + 2]) / 3;
       for (const q of [A, B, C]) { vn[q] += nx; vn[q + 1] += ny; vn[q + 2] += nz; mid[q] += mx; mid[q + 1] += my; mid[q + 2] += mz; deg[q / 3]++; first[q / 3 + 1]++; }
     }
-    for (let i = 0; i < V; i++) first[i + 1] += first[i];
+    yield 'đá: pháp tuyến'; for (let i = 0; i < V; i++) first[i + 1] += first[i];
     const adj = new Uint32Array(T * 3), fill = first.slice(); for (let i = 0; i < T * 3; i++) adj[fill[t[i]]++] = (i / 3) | 0;
     for (let i = 0; i < T; i++) { const l = Math.hypot(fn[i * 3], fn[i * 3 + 1], fn[i * 3 + 2]) || 1; fn[i * 3] /= l; fn[i * 3 + 1] /= l; fn[i * 3 + 2] /= l; }
-    // Màu từng đỉnh
+    yield 'đá: kề'; // Màu từng đỉnh
     const col = new Float32Array(V * 3), out: [number, number, number] = [0, 0, 0];
     for (let i = 0; i < V; i++) {
+      if (i % 2000 === 1999) yield 'đá: màu';
       const q = i * 3, l = Math.hypot(vn[q], vn[q + 1], vn[q + 2]) || 1, nx = vn[q] / l, ny = vn[q + 1] / l, nz = vn[q + 2] / l, d = deg[i] || 1;
       const cav = (mid[q] / d - p[q]) * nx + (mid[q + 1] / d - p[q + 1]) * ny + (mid[q + 2] / d - p[q + 2]) * nz;
       shade(p[q], p[q + 1], p[q + 2], ny, cav, a[q], a[q + 1], a[q + 2], out); col[q] = out[0]; col[q + 1] = out[1]; col[q + 2] = out[2];
     }
     // Tách đỉnh theo nhóm
     const n = this.names.length, size = new Uint32Array(n); for (let i = 0; i < T; i++) size[f[i * 3]]++;
-    const P = Array.from(size, (s) => new Float32Array(s * 9)), N = Array.from(size, (s) => new Float32Array(s * 9)), U = Array.from(size, (s) => new Float32Array(s * 6)), C = Array.from(size, (s) => new Float32Array(s * 9)), pos = new Uint32Array(n), where = new Uint32Array(T);
+    const P = Array.from(size, (s) => new Float32Array(s * 9)), N = Array.from(size, (s) => new Float32Array(s * 9)), U = Array.from(size, (s) => new Float32Array(s * 6)), C = Array.from(size, (s) => new Float32Array(s * 9)), pos = new Uint32Array(n), where = new Uint32Array(T); yield 'đá: nhóm';
     for (let i = 0; i < T; i++) {
+      if (i % 4000 === 3999) yield 'đá: tách đỉnh';
       const b = f[i * 3], tone = f[i * 3 + 1], frame = f[i * 3 + 2], o = pos[b]++, nx = fn[i * 3], ny = fn[i * 3 + 1], nz = fn[i * 3 + 2]; where[i] = o;
       const g = frame >= 0 ? CONTOUR[frame] : null, flat = Math.abs(ny) > 0.72, xz = Math.abs(nx) > Math.abs(nz), shift = b * 2.37, edge = g ? Math.abs(nx * g.dx + nz * g.dz) > Math.abs(nx * g.nx + nz * g.nz) * 1.1 : false;
       for (let c = 0; c < 3; c++) {
@@ -83,8 +92,10 @@ export class RockMesh {
       if (!P.length) return null; const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
     };
-    const coarse = this.sheets(p, vn, col), L = Array.from({ length: Math.max(...this.glowOf) + 1 }, () => ({ p: [] as number[], n: [] as number[], u: [] as number[], c: [] as number[] }));
+    yield 'đá: tách đỉnh'; const coarse = yield* this.sheets(p, vn, col), L = Array.from({ length: Math.max(...this.glowOf) + 1 }, () => ({ p: [] as number[], n: [] as number[], u: [] as number[], c: [] as number[] }));
+    yield 'đá: lưới thô';
     for (const { from, to, light } of this.lights) for (let i = from; i < to; i++) {
+      if (i % 1500 === 1499) yield 'đá: hắt sáng';
       const b = f[i * 3], w = where[i] * 9, u = where[i] * 6, q = L[this.glowOf[b]], cs: number[] = []; let top = 0;
       for (let c = 0; c < 9; c += 3) { const e = light(P[b][w + c], P[b][w + c + 1], P[b][w + c + 2], N[b][w + c], N[b][w + c + 1], N[b][w + c + 2]); cs.push(...e); top = Math.max(top, e[0], e[1], e[2]); }
       if (top < 0.014) continue;
@@ -93,10 +104,11 @@ export class RockMesh {
     return { rock: this.names.map((_, b) => geo(P[b], N[b], U[b], C[b])), coarse, glow: L.map((q) => geo(new Float32Array(q.p), new Float32Array(q.n), new Float32Array(q.u), new Float32Array(q.c))) };
   }
   /** Lưới thô: pháp tuyến pha giữa mặt phẳng lớn và mặt đá mịn nên nhìn xa vẫn ra đá gồ ghề. */
-  private sheets(p: Float32Array, vn: Float32Array, col: Float32Array) {
+  private *sheets(p: Float32Array, vn: Float32Array, col: Float32Array): Work<(THREE.BufferGeometry | null)[]> {
     const T = this.s.length / 5, size = this.names.map(() => 0); for (let i = 0; i < T; i++) size[this.s[i * 5 + 3]]++;
     const buf = size.map((n) => ({ p: new Float32Array(n * 9), n: new Float32Array(n * 9), u: new Float32Array(n * 6), c: new Float32Array(n * 9), at: 0 }));
     for (let i = 0; i < T; i++) {
+      if (i % 5000 === 4999) yield 'đá: lưới thô';
       const o = i * 5, v = [this.s[o], this.s[o + 1], this.s[o + 2]], g = this.s[o + 4] >= 0 ? CONTOUR[this.s[o + 4]] : null, q = buf[this.s[o + 3]], [A, B, C] = v.map((k) => k * 3);
       const ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       const flat = Math.abs(ny) > 0.72, xz = Math.abs(nx) > Math.abs(nz);
@@ -120,4 +132,7 @@ function shade(x: number, y: number, z: number, ny: number, cav: number, soil: n
     let c = mix(mix(MUD[i], SILT[i], a), SAND[i], b); c = mix(c, RUSTY[i], rust); c = mix(c, EARTH[i], earth); c = mix(c, DUST[i], dust * (1 - grass)); c = mix(c, MOSS[i], moss * (1 - grass)); c = mix(c, mix(GRASS[i], DRY[i], dry), grass * (0.55 + 0.45 * up));
     out[i] = c * k * (1 + wet * (i - 1) * 0.05);
   }
+  const t = castAt(z); if (!t) return;   // sắc riêng của tám sân thêm
+  const lay = t.k * sm(0.25, 0.75, ny + (n2(x / 1.7, z / 1.7, 28) - 0.5) * 0.5) * sm(0.4, 1.6, y), lum = 0.62 + big * 0.5;
+  for (let i = 0; i < 3; i++) out[i] = mix(out[i] * t.rock[i], t.top[i] * lum * dark, lay);
 }

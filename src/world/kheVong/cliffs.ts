@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { Kit, type Layer } from '../saPa/kit';
 import { carveCave } from './caves';
-import { CAVES, holes, KV, overHole, ROOMS, toWorld } from './layout';
+import { GORGES, holes, KV, nextRoom, overHole, toWorld, type Gorge } from './layout';
+import { localCaves, type LocalCave } from './local';
 import { BRONZE, IRON, kitMeshes, WOOD } from './parts';
 import { RockMesh, TONE } from './rockMesh';
 import { cliffMaterials } from './rockTextures';
 import { karst, leafMesh, Leaves, SUN, terrain } from './scenery';
+import type { Work } from './slice';
 import { CONTOUR, CONTOUR_LEN, height, mix, n1, n2, n3, near, nearest, rnd, sm, type Seg } from './terrain';
 
 /**
@@ -20,14 +22,15 @@ const START = RISES.map((_, q) => 2 + RISES.slice(0, q).reduce((t, r) => t + r +
 /** Các hàng của lưới thô (đổ bóng, nhìn từ xa); nửa bề rộng lỗ khoét miệng hang. */
 const COARSE = [0, 3, HOLE_ROW, START[1] - 1, START[1] + 3, START[2] - 1, START[2] + 2, START[3] - 1, START[3] + 2, START[4] - 1, TOP_ROW - 1, TOP_ROW, TOP_ROW + 2, ROWS - 1], HOLE = 3.4;
 /** Độ cao các bậc tầng của từng sân (m, trên mặt sân), bề rộng lớn nhất của mặt bậc. Sân 5: bậc 8,5 m và 13,7 m đỡ hai hành lang gỗ của props.ts. */
-const BENCH = [[3.3, 6.4, 9, 11.2], [3.2, 6.2, 9.3, 11.8], [3.4, 6.8, 10, 12.7], [3.3, 6.3, 10, 13.4], [3.6, 8.5, 13.7, 20]], TREAD = [0.9, 1.9, 1.5, 1.7, 0.9];
+const BENCH = [[3.3, 6.4, 9, 11.2], [3.2, 6.2, 9.3, 11.8], [3.4, 6.8, 10, 12.7], [3.3, 6.3, 10, 13.4], [3.6, 8.5, 13.7, 20],
+  [3.4, 6.5, 9.4, 11.6], [3.3, 6.6, 9.8, 12.4], [3.5, 6.9, 10.2, 13], [3.3, 6.3, 9.4, 11.9], [3.2, 6.3, 9.1, 11.4], [3.5, 7, 10.3, 13.1], [3.4, 6.7, 10.4, 13.6], [3.5, 7.1, 10.8, 14.2]], TREAD = [0.9, 1.9, 1.5, 1.7, 0.9];
 /** Bệ đá sau sàn dỡ than của rooms.ts (`trestles`): [ải, bên, y, nửa chiều dài]; đá lùi vào sau mặt sàn cao 5,1 m để không đâm qua toa. */
 const LEDGES = [[1, 1, 8.3, 3.6], [2, -1, 32.2, 4.2], [2, 1, 32.2, 4.2], [4, -1, 40.6, 4.2], [4, 1, 53, 3.6]] as const, LEDGE_H = 4.95;
-const LEDGE_AT = LEDGES.map(([s, side, y, half]) => ({ side, z: toWorld(s, 0, y).z, half }));
+const ledgesOf = (g: Gorge) => LEDGES.filter(([s]) => g.rooms.some((r) => r.id === s)).map(([s, side, y, half]) => ({ side, z: toWorld(s, 0, y).z, half }));
 
-/** Nhóm lưới của vách: mỗi sân một nhóm, riêng sân 4 dài 100 m chia đôi. */
-const CHUNKS = ROOMS.flatMap((r) => (r.id === 4 ? ['-dau', '-cuoi'] : ['']).map((part) => ({ room: r.id, name: `khevong-da-${r.id}${part}` })));
-const MID4 = toWorld(4, 0, ROOMS[3].depth / 2).z, chunkOf = (room: number, z: number) => room - 1 + (room > 4 || (room === 4 && z < MID4) ? 1 : 0);
+/** Nhóm lưới của vách một khe: mỗi sân một nhóm, sân dài (sân 4: 100 m) chia đôi. */
+interface Chunk { room: number; name: string; /** Nhóm nhận các đoạn viền có z từ đây trở lên; dưới nữa thuộc nhóm sau. */ until: number }
+const chunksOf = (g: Gorge): Chunk[] => g.rooms.flatMap((r) => (r.depth > 80 ? [{ room: r.id, name: `khevong-da-${r.id}-dau`, until: toWorld(r.id, 0, r.depth / 2).z }, { room: r.id, name: `khevong-da-${r.id}-cuoi`, until: -1e9 }] : [{ room: r.id, name: `khevong-da-${r.id}`, until: -1e9 }]));
 
 /**
  * Cột ở `x, z` lùi vào đá theo pháp tuyến (nx, nz) của đoạn viền. Quanh góc sân cột loe thêm theo (cx, cz), quanh góc cổng dồn theo (px, pz);
@@ -42,24 +45,27 @@ const noseOf = (y: number, corner: number) => Math.min(4.3, Math.max(0, y - 6.5)
 const room = (at: (d: number) => readonly [number, number]) => { let lim = 1; while (lim < 20) { const [x, z] = at(lim); if (nearest(x, z).d <= lim * 0.93 - 0.2) break; lim += 0.5; } return lim; };
 
 /** Các cột dọc đường viền; hai mép mỗi miệng hang và mọi góc đều rơi đúng vào cột chẵn. */
-function columns(): Col[] {
-  const out: Col[] = [], N = CONTOUR.length;
+function* columns(gorge: Gorge, chunks: Chunk[]): Work<Col[]> {
+  const out: Col[] = [], N = CONTOUR.length, LEDGE_AT = ledgesOf(gorge), CAVES = localCaves(gorge.id), chunkOf = (room: number, z: number) => chunks.findIndex((c) => c.room === room && z >= c.until);
   const cornerLim = CONTOUR.map((g, i) => { const p = CONTOUR[(i + N - 1) % N]; return room((d) => [g.ax + (g.nx + p.nx) * d, g.az + (g.nz + p.nz) * d]) - 1.2; });
-  CONTOUR.forEach((g, frame) => {
+  yield 'vách: góc'; let done = 0; const top0 = toWorld(gorge.rooms[0].id, 0, 0).z;   // hầm trước sân đầu: bậc đá theo sân đó
+  for (const [frame, g] of CONTOUR.entries()) {
     const nf = (frame + 1) % N, prev = CONTOUR[(frame + N - 1) % N], next = CONTOUR[nf], span = g.kind === 'link' ? g.len / 2 : Math.min(12, g.len * 0.6);
     const hangs = g.kind === 'side' ? CAVES.filter((c) => c.stage === g.room && c.side === g.side).map((c) => (c.z - g.az) * g.dz).sort((p, q) => p - q) : [], cuts = [0, ...hangs.flatMap((a) => [a - HOLE, a + HOLE]), g.len];
     for (let q = 0; q + 1 < cuts.length; q++) {
       const lo = cuts[q], wide = cuts[q + 1] - lo, n = Math.max(2, 2 * Math.round(wide / CELL / 2));
       for (let i = 0; i < n; i++) {
+        if (++done % 16 === 0) yield 'vách: cột';
         const a = lo + (wide * i) / n, b = g.len - a, near0 = a < b, turn = near0 ? g.c0 : g.c1, e = near0 ? prev : next, fan = turn > 0 ? sm(0, 1, 1 - Math.min(a, b) / 3) : 0, x = g.ax + g.dx * a, z = g.az + g.dz * a;
         const d0 = g.c0 < 0 ? a : 99, d1 = g.c1 < 0 ? b : 99, gate = Math.min(d0, d1), w = Math.max(0, 1 - gate / span), ge = d0 < d1 ? prev : next, px = ge.nx * w, pz = ge.nz * w;
         const lim = room((d) => [x + (g.nx + e.nx * fan) * d + px * Math.min(d, 4.3), z + (g.nz + e.nz * fan) * d + pz * Math.min(d, 4.3)]), cave = hangs.reduce((p, v) => (Math.abs(v - a) < Math.abs(p) ? v - a : p), 99);
         let ledge = 0; if (g.kind === 'side') for (const l of LEDGE_AT) if (l.side === g.side) ledge = Math.max(ledge, 1 - sm(l.half, l.half + 2.2, Math.abs(z - l.z)));
         const cc = near0 ? frame : nf;
-        out.push({ x, z, nx: g.nx, nz: g.nz, cx: e.nx * fan, cz: e.nz * fan, px, pz, fan, cc, gc: d0 < d1 ? frame : nf, cl: cornerLim[cc], span, on: a === 0 ? g.c0 : 0, even: i % 2 === 0, rough: i % 4 === 0, g, frame, bucket: chunkOf(g.room, z), s: g.s + a, lim, k: Math.min(1, (lim - 1.3) / 5.6), gate, corner: Math.min(a, b), cave, slide: 0, gully: 0, ledge, blend: g.kind === 'link' ? (g.dz < 0 ? a : b) / g.len : 0 });
+        out.push({ x, z, nx: g.nx, nz: g.nz, cx: e.nx * fan, cz: e.nz * fan, px, pz, fan, cc, gc: d0 < d1 ? frame : nf, cl: cornerLim[cc], span, on: a === 0 ? g.c0 : 0, even: i % 2 === 0, rough: i % 4 === 0, g, frame, bucket: chunkOf(g.room, z), s: g.s + a, lim, k: Math.min(1, (lim - 1.3) / 5.6), gate, corner: Math.min(a, b), cave, slide: 0, gully: 0, ledge, blend: g.kind === 'link' && Math.max(g.az, g.az + g.dz * g.len) <= top0 ? (g.dz < 0 ? a : b) / g.len : 0 });
       }
     }
-  });
+  }
+  yield 'vách: cột';
   // Khe rãnh nước chảy, và mỗi vách bên một hai chỗ sạt lở (tránh hang, cổng, bệ toa than)
   for (const c of out) if (c.g.kind !== 'link') { const q = Math.floor(c.s / 12), at = (q + 0.2 + rnd(q, 71) * 0.6) * 12; if (rnd(q, 72) < 0.75) c.gully = Math.exp(-(((c.s - at) / 0.95) ** 2)) * sm(3.8, 5.5, Math.abs(c.cave)) * sm(3, 6, c.gate) * (1 - c.ledge); }
   CONTOUR.forEach((g, i) => {
@@ -72,12 +78,13 @@ function columns(): Col[] {
 }
 
 /** Dựng lưới vách. Trả về bán kính đỉnh vách theo vị trí dọc viền (địa hình phía sau bắt đầu từ đó) và chỗ trồng cây, đặt đá. */
-function wall(m: RockMesh, cols: Col[], leaves: Leaves) {
+function* wall(gorge: Gorge, m: RockMesh, cols: Col[], leaves: Leaves): Work<{ rims: { c: LocalCave; path: number[]; col: Col }[]; rimAt: (s: number) => number }> {
+  const CAVES = localCaves(gorge.id), hole = (x: number, z: number) => overHole(x + gorge.cx, z);   // khe, giếng dưới sàn
   const C = cols.length, id = new Int32Array(C * ROWS).fill(-1), rim = new Float32Array(C), coal = new Uint8Array(C * ROWS);
-  cols.forEach((c, i) => {
+  const rise = (c: Col, i: number) => {
     const { x, z, k, slide, ledge } = c, pos = (D: number, fan: number, nose: number) => [x + c.nx * D + c.cx * fan + c.px * nose, z + c.nz * D + c.cz * fan + c.pz * nose] as const, big = c.g.room === 5 && c.g.kind !== 'link', nx = n2(x / 8, z / 8, 44), und = (n2(x / 17, z / 17, 31) * 2 - 1) * 1.25 + (n2(x / 6, z / 6, 32) * 2 - 1) * 0.4;
     const cw = 1 - sm(3.7, 8.5, Math.abs(c.cave)), at = (d: number) => { const [X, Z] = pos(d, d, Math.min(d, 4.3)); return height(X, Z, d) - c.gully * 1.1; };
-    const base = BENCH[c.g.room - 1], after = BENCH[Math.min(4, c.g.room)], b: number[] = [], w: number[] = [];
+    const base = BENCH[c.g.room - 1], after = BENCH[(nextRoom(c.g.room)?.id ?? c.g.room) - 1], b: number[] = [], w: number[] = [];
     let crest = at(4.4 * k);
     for (let q = 0; q < 4; q++) {
       const calm = big && c.g.kind === 'side' && (q === 1 || q === 2) ? 0.12 : 1;
@@ -108,7 +115,7 @@ function wall(m: RockMesh, cols: Col[], leaves: Leaves) {
       return fit(D * mix(1, k, r) + more, y);
     };
     // Chân vách: chìm dưới mặt sàn và thò vào dưới mép sàn; chỗ giáp miệng khe thì dựng thẳng để không che miệng khe
-    const pit = overHole(x - c.nx * 0.3, z - c.nz * 0.3) || overHole(x - c.nx * 0.3 + c.g.dx * 0.6, z - c.nz * 0.3 + c.g.dz * 0.6) || overHole(x - c.nx * 0.3 - c.g.dx * 0.6, z - c.nz * 0.3 - c.g.dz * 0.6);
+    const pit = hole(x - c.nx * 0.3, z - c.nz * 0.3) || hole(x - c.nx * 0.3 + c.g.dx * 0.6, z - c.nz * 0.3 + c.g.dz * 0.6) || hole(x - c.nx * 0.3 - c.g.dx * 0.6, z - c.nz * 0.3 - c.g.dz * 0.6);
     let last = 0, y0 = 0.03;
     push(0, pit ? 0.01 : -0.35, -0.55, 0.35, 0.4, 0); push(1, Math.min(0.45, face(0.03, 0)), 0.03, 0.3, 0.45, 0);
     for (let q = 0; q < BENCH_N; q++) {
@@ -130,7 +137,8 @@ function wall(m: RockMesh, cols: Col[], leaves: Leaves) {
       const d = last + len * f, [X, Z] = spot(d), lump = (n2(X / 1.9, Z / 1.9, 58) - 0.35) * 0.9;
       id[i * ROWS + TOP_ROW + 1 + q] = m.vert(X, height(X, Z, d) + off * (1 - f) ** 1.5 + (q === CAP.length - 1 ? -3.6 : q === CAP.length - 2 ? 0.05 : 0.18 + lump), Z, 0.82 + f * 0.2, c.gully * 0.4);
     });
-  });
+  };
+  for (let i = 0; i < C; i++) { rise(cols[i], i); if (i % 8 === 7) yield 'vách: nặn'; }
   const step = (i: number, ok: (c: Col) => boolean) => { let n = (i + 1) % C; while (!ok(cols[n])) n = (n + 1) % C; return n; };
   for (let i = 0; i < C; i++) if (!cols[i].even) rim[i] = (rim[i - 1] + rim[(i + 1) % C]) / 2;
   // Lỗ miệng hang
@@ -139,7 +147,9 @@ function wall(m: RockMesh, cols: Col[], leaves: Leaves) {
     for (let i = i0; i < i1; i++) skip[i] = 1; return { i0, i1, c };
   });
   const V = (i: number, j: number) => id[i * ROWS + j];
+  yield 'vách: nặn';
   for (let i = 0; i < C; i++) {
+    if (i % 40 === 39) yield 'vách: ghép mặt';
     const n = (i + 1) % C, c = cols[i], tone = (j: number) => (coal[i * ROWS + j] ? TONE.coal : TONE.rock);
     const band = (j: number, e: number, prev: number) => {   // vỉa than vát nhọn ở hai đầu
       const a = V(i, j), b = V(i, j + 1), p = V(e, j + 1), q = V(e, j), t = tone(j); if (!t) { m.quad(a, b, p, q, c.bucket, 0, c.frame); return; }
@@ -158,7 +168,8 @@ function wall(m: RockMesh, cols: Col[], leaves: Leaves) {
     return { c, path, col: cols[i0] };
   });
   // Cây bụi, cỏ trên đỉnh và mặt bậc; đá tảng trên bậc và chỗ sạt
-  cols.forEach((c, i) => {
+  yield 'vách: ghép mặt';
+  const plant = (c: Col, i: number) => {
     if (c.even) for (let q = 0; q < 5; q++) {
       const [x, y, z] = m.at(V(i, TOP_ROW + q)), h = rnd(i, q, 81);
       if (h < 0.17) leaves.bush(x, y - 0.1, z, 0.45 + rnd(i, q, 82) ** 2 * 1.2, i * 7 + q); else if (h < 0.5) leaves.grass(x, y - 0.05, z, 0.5 + rnd(i, q, 83) * 0.5, i * 7 + q);
@@ -170,15 +181,17 @@ function wall(m: RockMesh, cols: Col[], leaves: Leaves) {
       if (w > 0.75 && c.ledge < 0.2) { if (h < 0.18) m.boulder(x, y + 0.06, z, 0.16 + rnd(i, q, 86) ** 2 * 0.5, i * 11 + q, c.bucket, { soil: 0.1 }); else if (h < 0.28) leaves.bush(x, y - 0.05, z, 0.3 + rnd(i, q, 87) * 0.45, i * 13 + q, lit); else if (h < 0.5) leaves.grass(x, y - 0.02, z, 0.35 + rnd(i, q, 88) * 0.35, i * 13 + q, lit); }
     }
     if (c.slide > 0.25) for (let q = 0; q < 4; q++) { const j = 6 + Math.floor(rnd(i, q, 89) * 16); if (j >= HALF && !c.even) continue; const [x, y, z] = m.at(V(i, j)); if (y > 2.7) m.boulder(x, y + 0.05, z, 0.2 + rnd(i, q, 90) ** 3 * 0.95, i * 17 + q, c.bucket, { soil: 0.3 }); }
-  });
+  };
+  for (let i = 0; i < C; i++) { plant(cols[i], i); if (i % 24 === 23) yield 'vách: cây, đá tảng'; }
   return { rims, rimAt: (s: number) => { let i = 0, b = C; while (i + 1 < b) { const q = (i + b) >> 1; if (cols[q].s <= s) i = q; else b = q; } return Math.max(rim[i], rim[(i + 1) % C]); } };
 }
 
 /** Lòng khe ải 4 và giếng ải 5: vách đá lởm chởm tối dần xuống, đáy than cháy âm ỉ hắt đỏ lên vách, xà chống bắc ngang. */
-function shafts(m: RockMesh, kitOf: (big: boolean) => Kit, bucketOf: (big: boolean) => number, hot: { p: number[]; u: number[]; c: number[] }) {
+function shafts(m: RockMesh, big: boolean, cx: number, k: Kit, bucket: number, hot: { p: number[]; u: number[]; c: number[] }) {
   const DEPTH = [0, -0.3, -0.95, -1.9, -3.1, -4.9, -7.05];
   holes().forEach((h, hi) => {
-    const big = h.maxX - h.minX > 10, k = kitOf(big), bucket = bucketOf(big), { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } = h, q: { x: number; z: number; nx: number; nz: number }[] = [];
+    if (h.maxX - h.minX > 10 !== big) return;
+    const x0 = h.minX - cx, x1 = h.maxX - cx, { minZ: z0, maxZ: z1 } = h, q: { x: number; z: number; nx: number; nz: number }[] = [];
     for (const [ax, az, bx, bz, nx, nz, px, pz] of [[x0, z0, x1, z0, 0, -1, -1, 0], [x1, z0, x1, z1, 1, 0, 0, -1], [x1, z1, x0, z1, 0, 1, 1, 0], [x0, z1, x0, z0, -1, 0, 0, 1]]) { const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(len / (big ? 1.1 : 1.15))); for (let i = 0; i < n; i++) q.push({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n, nx: nx + (i ? 0 : px), nz: nz + (i ? 0 : pz) }); }
     const R = DEPTH.length, id = q.flatMap((c, i) => DEPTH.map((y, r) => {
       const e = sm(0.3, 2.2, -y), out = e * (0.1 + 0.75 * n3(c.x * 0.55, y * 0.6, c.z * 0.55, 91) + rnd(Math.floor(i / 2), Math.floor(r / 2), 92) * 0.35), yy = y + (r > 1 && r < R - 1 ? (rnd(i, r, 93) - 0.5) * 0.3 : 0);
@@ -216,7 +229,7 @@ class Swap extends THREE.LOD {
   }
   private near: number;
   override update(camera: THREE.Camera) {
-    const e = camera.matrixWorld.elements, c = this.at.center, on = Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z) < this.near;
+    const e = camera.matrixWorld.elements, o = this.matrixWorld.elements, c = this.at.center, on = Math.hypot(e[12] - c.x - o[12], e[13] - c.y, e[14] - c.z) < this.near;   // o[12]: chỗ dời của cả khe
     this.fine.traverse((o) => { o.layers.mask = on ? 1 : 0; }); if (this.far) this.far.visible = !on;
   }
 }
@@ -225,32 +238,34 @@ const SHADOW_LAYER = 1;
 /** Quá mép nhóm bao xa (m) thì đổi sang lưới thô / thôi vẽ cây, khung hang. */
 const REACH = { rock: 30, leaf: 36, frame: 8, pit: 60 } as const;
 
-/** Vách đá quanh năm sân, hành lang nối, hang quái, lòng khe, núi đồi và dãy đá vôi phía xa. */
-export function buildCliffs(): THREE.Group {
+/** Vách đá quanh các sân của khe `id`, hành lang nối, hang quái, lòng khe (khe 0), núi đồi và dãy đá vôi phía xa; quanh trục x = 0. */
+export function* buildCliffs(id: number): Work<THREE.Group> {
+  const gorge = GORGES[id], ROOMS = gorge.rooms, at = (stage: number) => ROOMS.findIndex((r) => r.id === stage), S = ROOMS.length, CHUNKS = chunksOf(gorge);
   const root = new THREE.Group(); root.name = 'khevong-da';
   const names = [...CHUNKS.map((c) => c.name), 'khevong-da-khe', 'khevong-da-gieng'], W = CHUNKS.length, lamps = new Kit();
-  const m = new RockMesh(names, [...CHUNKS.map((c) => c.room - 1), 5, 6]), kits = ROOMS.map(() => new Frames(lamps)), mat = cliffMaterials(), leaves = new Leaves(ROOMS.length), hot = { p: [] as number[], u: [] as number[], c: [] as number[] };
-  const cols = columns(), { rims, rimAt } = wall(m, cols, leaves);
-  for (const { c, path, col } of rims) carveCave(m, kits[c.stage - 1], c, path, col.g, col.frame, col.bucket);
-  shafts(m, (big) => kits[big ? 4 : 3], (big) => (big ? W + 1 : W), hot);
+  const m = new RockMesh(names, [...CHUNKS.map((c) => at(c.room)), S, S + 1]), kits = ROOMS.map(() => new Frames(lamps)), mat = cliffMaterials(), leaves = new Leaves(S), hot = { p: [] as number[], u: [] as number[], c: [] as number[] };
+  const cols = yield* columns(gorge, CHUNKS), { rims, rimAt } = yield* wall(gorge, m, cols, leaves);
+  for (const { c, path, col } of rims) { carveCave(m, kits[at(c.stage)], c, path, col.g, col.frame, col.bucket); yield 'hang'; }
+  for (const big of [false, true]) { const i = at(big ? 5 : 4); if (i >= 0) shafts(m, big, gorge.cx, kits[i], big ? W + 1 : W, hot); }
   const mesh = (g: THREE.BufferGeometry, material: THREE.Material, name: string, o: { receive?: boolean; hit?: boolean } = {}) => { const q = new THREE.Mesh(g, material); q.name = name; q.receiveShadow = !!o.receive; if (!o.hit) q.userData.noBulletHoles = true; return q; };
   const ball = (g: THREE.BufferGeometry) => { g.computeBoundingSphere(); return g.boundingSphere!; };
-  const { rock, coarse, glow } = m.finish(), shade: Float32Array[] = [];
-  rock.forEach((g, i) => {
-    if (!g) return; const fine = mesh(g, mat.rock, names[i], { receive: true, hit: true }), far = coarse[i]; if (!far) { root.add(new Swap(fine, null, ball(g), REACH.pit)); return; }
+  const { rock, coarse, glow } = yield* m.finishing(), shade: Float32Array[] = [];
+  for (const [i, g] of rock.entries()) {
+    yield 'vách: lưới'; if (!g) continue; const fine = mesh(g, mat.rock, names[i], { receive: true, hit: true }), far = coarse[i]; if (!far) { root.add(new Swap(fine, null, ball(g), REACH.pit)); continue; }
     root.add(new Swap(fine, mesh(far, mat.rock, `${names[i]}-xa`, { receive: true }), ball(g), REACH.rock));
     shade.push(far.getAttribute('position').array as Float32Array);
-  });
+  }
+  yield 'vách: lưới';
   // Bóng của vách: gộp mọi lưới thô thành một lưới (mỗi tầng bóng một lệnh vẽ), lượt vẽ chính không thấy
   { const all = new Float32Array(shade.reduce((t, a) => t + a.length, 0)), g = new THREE.BufferGeometry(); let at = 0; for (const a of shade) { all.set(a, at); at += a.length; } g.setAttribute('position', new THREE.BufferAttribute(all, 3)); const q = mesh(g, mat.shade, 'khevong-da-bong'); q.castShadow = true; q.layers.set(SHADOW_LAYER); root.add(q); }
-  glow.forEach((g, i) => { if (g) { const q = mesh(g, mat.glow, i < 5 ? `khevong-da-${i + 1}-sang` : `${names[W + i - 5]}-sang`); root.add(new Swap(q, null, ball(g), i < 5 ? REACH.frame : REACH.pit)); } });
-  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(hot.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(hot.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(hot.c, 3)); root.add(mesh(g, mat.ember, 'khevong-da-than-hong')); }
+  glow.forEach((g, i) => { if (g) { const q = mesh(g, mat.glow, i < S ? `khevong-da-${ROOMS[i].id}-sang` : `${names[W + i - S]}-sang`); root.add(new Swap(q, null, ball(g), i < S ? REACH.frame : REACH.pit)); } });
+  if (hot.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(hot.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(hot.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(hot.c, 3)); root.add(mesh(g, mat.ember, 'khevong-da-than-hong')); }
   // Đất đồi sau vách: `rimOf` là khoảng cách từ đỉnh vách ra; phần trùm của vách phủ lên mép đất
   const rimOf = (x: number, z: number) => { nearest(x, z); return near.d - rimAt(near.s % CONTOUR_LEN); };
-  root.add(mesh(terrain(rimOf, leaves), mat.ground, 'khevong-nui'));
-  root.add(mesh(karst(), mat.far, 'khevong-nui-xa'));
-  leafMesh(leaves).forEach((g, i) => { if (g) root.add(new Swap(mesh(g, mat.leaf, `khevong-cay-${i}`), null, ball(g), REACH.leaf)); });
-  kits.forEach((k, i) => { const q = kitMeshes(k, `khevong-da-do-${i + 1}`, false); root.add(new Swap(q, null, new THREE.Box3().setFromObject(q).getBoundingSphere(new THREE.Sphere()), REACH.frame)); });
+  yield 'vách: bóng'; root.add(mesh(yield* terrain(rimOf, leaves), mat.ground, 'khevong-nui'));
+  yield 'đồi'; root.add(mesh(yield* karst(), mat.far, 'khevong-nui-xa'));
+  for (const [i, q] of leaves.sets.entries()) { yield 'cây'; const g = leafMesh(q); if (g) root.add(new Swap(mesh(g, mat.leaf, `khevong-cay-${ROOMS[i].id - 1}`), null, ball(g), REACH.leaf)); }
+  for (const [i, k] of kits.entries()) { yield 'khung hang'; const q = kitMeshes(k, `khevong-da-do-${ROOMS[i].id}`, false); root.add(new Swap(q, null, new THREE.Box3().setFromObject(q).getBoundingSphere(new THREE.Sphere()), REACH.frame)); }
   root.add(kitMeshes(lamps, 'khevong-da-den', false));
   return root;
 }

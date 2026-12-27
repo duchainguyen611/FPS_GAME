@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_MAPS, isAnyMapId, isMapId } from '../src/world/mapData';
 import { blockedAt, floorAt, lineOfSight } from '../src/world/collision';
+import { RULES } from '../src/game/vucDa/config';
 import { mapDoors } from '../src/world/kheVong/data';
 import { KV, marks, ROOMS, setDoor, toRoom, toWorld } from '../src/world/kheVong/layout';
 import { prepareMap } from '../src/world/mapAuto';
@@ -25,15 +26,14 @@ describe('Khe Vọng', () => {
         const to = toWorld(r.id, m.x, m.y, m.h), p = nav.findPath(from.x, from.z, to.x, to.z, from.y, to.y);
         expect(p?.length, `ải ${r.id} ${m.id} (${m.x}, ${m.y})`).toBeTruthy();
         const e = p!.at(-1)!;
-        expect(Math.hypot(e.x - to.x, e.z - to.z), `ải ${r.id} ${m.id} (${m.x}, ${m.y})`).toBeLessThan(1.6);
+        expect(Math.hypot(e.x - to.x, e.z - to.z), `ải ${r.id} ${m.id} (${m.x}, ${m.y})`).toBeLessThan(m.id === 'A' ? RULES.useRange : 1.6);
       }
     }
   });
-  it('năm sân thông nhau khi cửa mở, đóng cửa thì chặn người', () => {
-    const a = marks(1, 'P')[2], b = marks(5, 'P')[2];
-    expect(nav.findPath(a.x, a.z, b.x, b.z, 0, 0)?.length).toBeTruthy();
+  it('các sân trong một khe thông nhau khi cửa mở, đóng cửa thì chặn người', () => {
+    for (const [from, to] of [[1, 13], [6, 9], [10, 5]] as const) { const a = marks(from, 'P')[2], b = marks(to, 'P')[2]; expect(nav.findPath(a.x, a.z, b.x, b.z, 0, 0)?.length).toBeTruthy(); }
     const d = mapDoors(map.boxes);
-    expect(d).toHaveLength(8);
+    expect(d).toHaveLength(24);   // cửa ra và cửa vào của mọi sân, trừ hai đầu tuyến
     expect(blockedAt(map.boxes, 0, 0.01, d[0].z, 0.4, 1.8)).toBe(false);
     setDoor(d[0], true);
     expect(blockedAt(map.boxes, 0, 0.01, d[0].z, 0.4, 1.8)).toBe(true);

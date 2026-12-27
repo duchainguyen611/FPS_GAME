@@ -1,9 +1,14 @@
 import * as THREE from 'three';
+import { Crag } from './crag';
 import { ballast, coalSpill, creteFloor, decal, pebbles, puddles, scatterPools, soilFloor, tracks, type Pool } from './ground';
-import { LINK, ROOMS } from './layout';
+import { crosses, followOf, GORGES, LINK, ROUTE } from './layout';
 import { banner, dress, galleries, greatDrum, pennants, pitProps, pumpPipes, shutGate, teaCorner, weighbridge, wellApron } from './props';
+import { relic } from './relics';
 import { gate, railway, structure } from './structures';
 import { shadowMesh } from './parts';
+import type { Work } from './slice';
+import { ownGate, ownWall } from './style';
+import { TRIM } from './trim';
 import { Yard } from './yard';
 
 /** Đồ riêng của từng sân: vết xe, cột đèn, cầu ray, biển, băng rôn. Trả về danh sách vũng nước. */
@@ -36,23 +41,26 @@ const DRESS: Record<number, (yd: Yard) => Pool[]> = {
   },
 };
 
-/** Đồ trong năm sân của mỏ Khe Vọng: mặt đất, khối của layout.json, khung cổng, cột đèn, ống bơm và đồ mỏ. Mỗi sân một nhóm lưới riêng. */
-export function buildRooms(): THREE.Group {
-  const group = new THREE.Group(), dark: number[] = []; group.name = 'khevong';
-  for (const r of ROOMS) {
-    const yd = new Yard(r.id, r.id === 4 ? 2 : 1); let shed = 0;
+/** Đồ trong các sân của khe `id`: mặt đất, khối của layout.json / yards.json, khung cổng, cột đèn, ống bơm và đồ mỏ. Mỗi sân một nhóm lưới riêng. */
+export function* buildRooms(id: number): Work<THREE.Group> {
+  const group = new THREE.Group(), dark: number[] = [], rooms = GORGES[id].rooms; group.name = 'khevong';
+  for (const r of rooms) {
+    const yd = new Yard(r.id, r.id === 4 ? 2 : 1), next = followOf(r.id), rocks = r.pieces.filter((p) => p.name === 'rock'), crag = rocks.length ? new Crag(yd) : null; let shed = 0;
+    if (crag) yield* crag.raise(rocks, (y) => yd.base(y));
     for (const p of r.pieces) {
-      if (p.kind !== 'floor' || p.top > 0 || p.name === 'bridge') structure(yd, p, p.name === 'shed' ? ++shed : 0);
-      else if (p.name === 'walk' || p.name === 'link') creteFloor(yd, p.x - p.w / 2, p.y - p.d / 2, p.x + p.w / 2, p.y + p.d / 2, 0, p.name === 'link' ? 0xaaa9a0 : 0xb2b3aa, 2.6, 0.4); else soilFloor(yd, p);
+      yield `khối ${p.name}`; if (p.name === 'rock' || relic(yd, p)) continue;
+      if (r.id > 5 && p.kind === 'solid') ownWall(yd, p); else if (p.kind !== 'floor' || p.top > 0 || p.name === 'bridge') structure(yd, p, p.name === 'shed' ? ++shed : 0);
+      else if (p.name === 'walk' || p.name === 'link') creteFloor(yd, p.x - p.w / 2, p.y - p.d / 2, p.x + p.w / 2, p.y + p.d / 2, 0, p.name === 'link' ? 0xaaa9a0 : 0xb2b3aa, 2.6, 0.4); else yield* soilFloor(yd, p);
     }
     const rails = [...new Set(r.pieces.filter((p) => p.name === 'tie').map((p) => p.x))], run = r.pieces.find((p) => p.name === 'rail');
     if (run) for (const x of rails) { ballast(yd, x, run.y - run.d / 2 - 0.8, run.y + run.d / 2 + 0.8, 1.65); railway(yd, x, run.y - run.d / 2, run.y + run.d / 2); }
-    coalSpill(yd); pebbles(yd, r.id === 4 ? 150 : r.id === 3 ? 45 : 170, r.id * 19);
-    const pools = DRESS[r.id](yd), c = r.width / 2;
-    if (r.id > 1) gate(yd, 0, 1, null);
-    if (r.id < ROOMS.length) { gate(yd, r.depth, 1, `san${r.id + 1}`); decal(yd, 'water', c - 1.6, r.depth + 3.2, 2, 2.4, 1, 0.008, 0.6); decal(yd, 'water', c + 1.4, r.depth + 6.8, 2, 2.4, 2, 0.008, 0.6); pools.push([c + 1.7, r.depth + LINK.len * 0.32, 1.1, 0.6, 0.5], [c - 2.1, r.depth + LINK.len * 0.68, 0.9, 0.7, 1.8]); }
-    const g = yd.build(), wet = puddles(yd, pools); if (wet) g.add(wet); g.userData.tally = yd.tally(); group.add(g); for (const v of yd.shadow()) dark.push(v);
+    yield 'ray'; coalSpill(yd); yield 'than vương'; pebbles(yd, r.id === 4 ? 150 : r.id === 3 ? 45 : 170, r.id * 19); yield 'sỏi';
+    const pools = DRESS[r.id] ? DRESS[r.id](yd) : yield* TRIM[r.id](yd), c = r.width / 2;
+    if (r.id !== ROUTE[0]) (r.id > 5 ? ownGate(yd, 0, null) : gate(yd, 0, 1, null));
+    if (next) { if (r.id > 5) ownGate(yd, r.depth, `san${next}`); else gate(yd, r.depth, 1, `san${next}`); }
+    if (next && !crosses(r.id, 'exit')) { decal(yd, 'water', c - 1.6, r.depth + 3.2, 2, 2.4, 1, 0.008, 0.6); decal(yd, 'water', c + 1.4, r.depth + 6.8, 2, 2.4, 2, 0.008, 0.6); pools.push([c + 1.7, r.depth + LINK.len * 0.32, 1.1, 0.6, 0.5], [c - 2.1, r.depth + LINK.len * 0.68, 0.9, 0.7, 1.8]); }
+    yield 'cổng'; const g = yield* yd.build(), wet = puddles(yd, pools); if (wet) g.add(wet); yield 'vũng nước'; const da = crag ? yield* crag.build() : null; if (da) g.add(da); g.userData.tally = yd.tally(); group.add(g); for (const v of yd.shadow()) dark.push(v); yield 'bóng';
   }
-  group.add(shadowMesh(dark, 'khevong-san-bong'));   // một lưới cho cả mỏ: mỗi tầng bóng một lệnh vẽ
+  group.add(shadowMesh(dark, 'khevong-san-bong'));   // một lưới cho cả khe: mỗi tầng bóng một lệnh vẽ
   return group;
 }

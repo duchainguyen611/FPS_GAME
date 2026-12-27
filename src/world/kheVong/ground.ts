@@ -5,6 +5,7 @@ import { tone } from './forge';
 import type { Piece } from './layout';
 import { CRETE, GRIT, LUMP, MARK, SOIL } from './parts';
 import { clamp, rng, smooth } from './textures';
+import type { Work } from './slice';
 import type { Yard } from './yard';
 
 /** Mặt đất năm sân: đất đá than ẩm (màu đỉnh theo mảng: lối mòn, vệt than, chân tường sẫm), đá dăm rải, vết bánh xe, vũng nước. Mặt đi lại phẳng đúng y 0 như va chạm. */
@@ -20,6 +21,14 @@ const WEAR: Record<number, Wear> = {
   3: { dry: 0x7d8784, damp: 0x4b5654, paths: [], coal: [[25, 4, 4, 0.4]] },
   4: { dry: 0x989086, damp: 0x625d57, paths: [[10.2, 0, 10.2, 100, 0.8], [17.8, 0, 17.8, 100, 0.8]], coal: [[14, 12, 4, 0.8], [14, 42, 4, 0.8], [14, 71, 4, 0.8], [14, 94, 3.4, 0.7]] },
   5: { dry: 0xa39a90, damp: 0x67615b, paths: [[32, 0, 32, 22, 3.2], [32, 14, 10, 34, 1.9], [32, 14, 54, 34, 1.9]], coal: [[6, 14, 4, 0.6], [58, 14, 4, 0.6], [32, 23, 5, 0.45]] },
+  6: { dry: 0x959388, damp: 0x5b5f58, paths: [[26, 0, 26, 44, 3.2]], coal: [] },
+  7: { dry: 0xa1978b, damp: 0x655f59, paths: [[28, 0, 28, 48, 3.2]], coal: [] },
+  8: { dry: 0x9c8a80, damp: 0x5f5250, paths: [[26, 0, 26, 52, 3.2]], coal: [] },
+  9: { dry: 0x918f92, damp: 0x5c5c63, paths: [[28, 0, 28, 44, 3.2]], coal: [] },
+  10: { dry: 0xa89880, damp: 0x6b5e50, paths: [[32, 0, 32, 48, 3.2]], coal: [] },
+  11: { dry: 0x98a0a6, damp: 0x606a72, paths: [[26, 0, 26, 48, 3.2]], coal: [] },
+  12: { dry: 0x8f8f94, damp: 0x57585f, paths: [[28, 0, 28, 48, 3.2]], coal: [] },
+  13: { dry: 0xada08a, damp: 0x6e6353, paths: [[20, 0, 20, 38, 3.2]], coal: [] },
 };
 const coalAt = (id: number, x: number, y: number) => { let k = 0; for (const [a, b, r, s] of WEAR[id].coal) { const d = Math.hypot(x - a, (y - b) * 0.72) + (noise(x * 0.7, y * 0.7, 31) - 0.5) * r * 0.9; k = Math.max(k, smooth(r, r * 0.25, d) * s); } return k; };
 
@@ -35,15 +44,20 @@ function soilColor(yd: Yard, x: number, y: number): C4 {
 }
 /** Chia một ô chữ nhật (toạ độ sân) thành lưới `step` m rồi gọi `cell`. */
 function grid(x0: number, y0: number, x1: number, y1: number, step: number, cell: (x: number, y: number, a: number, b: number, i: number, j: number) => void) {
+  for (let j = 0, m = Math.max(1, Math.round((y1 - y0) / step)); j < m; j++) row(x0, y0, x1, y1, step, j, cell);
+}
+/** Một hàng ô (thứ `j`) của {@link grid}. */
+function row(x0: number, y0: number, x1: number, y1: number, step: number, j: number, cell: (x: number, y: number, a: number, b: number, i: number, j: number) => void) {
   const n = Math.max(1, Math.round((x1 - x0) / step)), m = Math.max(1, Math.round((y1 - y0) / step));
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) cell(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * j) / m, x0 + ((x1 - x0) * (i + 1)) / n, y0 + ((y1 - y0) * (j + 1)) / m, i, j);
+  for (let i = 0; i < n; i++) cell(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * j) / m, x0 + ((x1 - x0) * (i + 1)) / n, y0 + ((y1 - y0) * (j + 1)) / m, i, j);
 }
 const span = (p: Piece) => [p.x - p.w / 2, p.y - p.d / 2, p.x + p.w / 2, p.y + p.d / 2] as const;
 
 /** Nền đất của một mảng sàn. */
-export function soilFloor(yd: Yard, p: Piece) {
+export function* soilFloor(yd: Yard, p: Piece): Work {
   const memo = new Map<string, C4>(), col = (x: number, y: number) => { const k = `${x.toFixed(2)},${y.toFixed(2)}`; let c = memo.get(k); if (!c) memo.set(k, c = soilColor(yd, x, y)); return c; };
-  grid(...span(p), 1.6, (x, y, a, b, i, j) => yd.base(y).cell(SOIL, yd.wx(x), yd.wz(b), yd.wx(a), yd.wz(y), 0, [col(x, b), col(a, b), col(a, y), col(x, y)], (i + j) % 2 === 0));
+  const [x0, y0, x1, y1] = span(p), m = Math.max(1, Math.round((y1 - y0) / 1.6));   // từng hàng một: cùng thứ tự ô như lưới liền
+  for (let r = 0; r < m; r++) { if (r % 2) yield 'nền đất'; row(x0, y0, x1, y1, 1.6, r, (x, y, a, b, i, j) => yd.base(y).cell(SOIL, yd.wx(x), yd.wz(b), yd.wx(a), yd.wz(y), 0, [col(x, b), col(a, b), col(a, y), col(x, y)], (i + j) % 2 === 0)); }
 }
 /** Mặt bê tông: màu loang theo mảng, mạch tấm, nứt, sứt; `y0` cao độ, `hex` màu gốc, `joint` cỡ tấm (m). */
 export function creteFloor(yd: Yard, x0: number, y0: number, x1: number, y1: number, top: number, hex: number, joint = 2.6, wet = 0) {

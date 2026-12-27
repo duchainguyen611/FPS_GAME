@@ -4,27 +4,30 @@ import { decal, onFloor } from './ground';
 import { CRETE, IRON, LAMP, LUMP, PAINT, SOIL, TIN, WOOD, YELLOW } from './parts';
 import { board, HALF, OXIDE, ringOf } from './structures';
 import { rng } from './textures';
+import { drain, type Work } from './slice';
 import { LAMP_CLEAR, type Yard } from './yard';
 
 /**
  * Đồ trang trí của mỏ, không có hộp va chạm nên chỉ đặt ở chỗ không ai đi vào: trên / sau tường lửng, treo phẳng mặt tường, trên cao quá 4,5 m,
  * trong lòng khe, hoặc món thấp dưới 0,25 m sát chân tường. Chừa trống trước 22 miệng hang (Yard.clear) và quanh thùng đạn (Yard.free).
  */
-type Side = -1 | 1;
+export type Side = -1 | 1;
+/** Món đồ riêng của một sân, xen kẽ với đồ mỏ chung dọc hai vách: nửa bề rộng và cách dựng. */
+export interface Own { half: number; draw: (yd: Yard, side: Side, y: number, seed: number) => void }
 /** Dựng trong khung của vách bên: gốc ở tim tường lửng, +z quay vào sân (mặt trong tường ở z 0,15), x chạy dọc tường. */
-function wallAt(yd: Yard, side: Side, y: number, draw: (f: Forge, s: Forge) => void) {
+export function wallAt(yd: Yard, side: Side, y: number, draw: (f: Forge, s: Forge) => void) {
   const f = yd.big(y), s = yd.small(y), x = yd.wx(side < 0 ? 0.15 : yd.W - 0.15), z = yd.wz(y), a = side < 0 ? HALF : -HALF;
   f.at(x, 0, z, a, () => s.at(x, 0, z, a, () => draw(f, s)));
 }
 /** Dây võng giữa hai điểm. */
-function wire(f: Forge, a: V3, b: V3, sag: number, r = 0.014, hex = 0x26282a) { const n = 4; f.pipe(PAINT, Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; }), r, 3, hex); }
+export function wire(f: Forge, a: V3, b: V3, sag: number, r = 0.014, hex = 0x26282a) { const n = 4; f.pipe(PAINT, Array.from({ length: n + 1 }, (_, i): V3 => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; }), r, 3, hex); }
 
 /** Sổ ghi chỗ đã dùng dọc một vách để đồ không chồng nhau và không lấn miệng hang. */
-class Row {
+export class Row {
   private used: [number, number][] = [];
   constructor(private yd: Yard, readonly side: Side) {}
   /** Xin chỗ tâm `y`, nửa rộng `h`; `pad`: cách tâm hang. */
-  take(y: number, h: number, pad?: number) { if (y - h < 0.4 || y + h > this.yd.D - 0.4 || !this.yd.clear(this.side, y, (pad ?? 2.8) + h) || this.used.some(([a, b]) => y + h > a && y - h < b)) return false; this.used.push([y - h, y + h]); return true; }
+  take(y: number, h: number, pad?: number) { if (this.yd.id > 5 && this.yd.buried(this.side, y, h)) return false; if (y - h < 0.4 || y + h > this.yd.D - 0.4 || !this.yd.clear(this.side, y, (pad ?? 2.8) + h) || this.used.some(([a, b]) => y + h > a && y - h < b)) return false; this.used.push([y - h, y + h]); return true; }
   /** Tìm chỗ trống gần `y` nhất trong tầm `reach`. */
   near(y: number, h: number, reach: number, pad?: number) { for (let d = 0; d <= reach; d += 0.4) for (const m of [1, -1]) if (this.take(y + d * m, h, pad)) return y + d * m; return null; }
 }
@@ -54,7 +57,7 @@ const signPost = (yd: Yard, side: Side, y: number, id: string, w = 1.25) => wall
 /** Thùng phuy; `lie`: nằm ngang. */
 function barrel(f: Forge, x: number, y: number, z: number, hex: number, lie = false, yaw = 0) { f.at(x, y, z, yaw, () => { f.lathe(PAINT, 0, 0, 0, [[0.28, 0], [0.28, 0.28], [0.3, 0.3], [0.28, 0.33], [0.28, 0.57], [0.3, 0.59], [0.285, 0.88], [0, 0.86]], 8, hex); }, lie ? HALF : 0); }
 /** Đống than: gò thấp méo mó cộng vài cục to. */
-function heap(f: Forge, x: number, y: number, z: number, rx: number, h: number, rz: number, seed: number, lumps = 10, hex = 0x222327) {
+export function heap(f: Forge, x: number, y: number, z: number, rx: number, h: number, rz: number, seed: number, lumps = 10, hex = 0x222327) {
   const N = 11, R: [number, number][] = [[1, 0], [0.74, 0.45], [0.42, 0.82], [0.12, 1]], P = (i: number, j: number): V3 => { const a = ((i % N) / N) * 6.283, k = R[j][0] * (0.82 + hash(i % N, j, seed) * 0.36); return [x + Math.sin(a) * rx * k, y + h * R[j][1] * (j ? 0.85 + hash(i % N, j, seed + 1) * 0.3 : 1), z + Math.cos(a) * rz * k]; };
   for (let i = 0; i < N; i++) { for (let j = 0; j < 3; j++) { const s = 0.75 + hash(i, j, seed + 2) * 0.5; f.quad(LUMP, P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), [[0, 0], [1, 0], [1, 1], [0, 1]], hex, [s, s, s, s]); } f.tri(LUMP, P(i, 3), P(i + 1, 3), [x, y + h * 1.02, z], [0, 0], [1, 0], [0, 1], hex); }
   for (let i = 0; i < lumps; i++) { const a = hash(i, 3, seed) * 6.28, k = 0.2 + hash(i, 4, seed) * 0.95, q = (0.05 + hash(i, 5, seed) * 0.09) * Math.min(1.4, 0.5 + h); f.lump(LUMP, x + Math.sin(a) * rx * k, y + h * Math.max(0, 1 - k * 1.02) + q * 0.3, z + Math.cos(a) * rz * k, q, q * 0.8, q, seed + i * 7, i % 3 ? 0x1d1e22 : 0x303238); }
@@ -95,13 +98,15 @@ function weed(f: Forge, x: number, y: number, z: number, h: number, seed: number
     if (i < 2 && hash(seed, 11) < 0.34) { for (let k = 0; k < 5; k++) { const u = (k / 5) * 6.28, v = u + 0.8, r = 0.03; f.tri('plain', [t[0], t[1] + 0.01, t[2]], [t[0] + Math.sin(u) * r, t[1] + 0.02, t[2] + Math.cos(u) * r], [t[0] + Math.sin(v) * r, t[1] + 0.02, t[2] + Math.cos(v) * r], O, O, O, 0xf2efe2, [1, 1, 1], n); } f.pebble('plain', t[0], t[1] + 0.012, t[2], 0.012, Math.floor(seed) + 3, 0xe3b23a); }
   }
 }
+/** Màu đất đắp sau tường của các sân thêm. */
+const BANK: Record<number, number> = { 6: 0x70776a, 8: 0x8a6656, 9: 0x827c8e, 10: 0x806a58, 11: 0xdbe5ec, 12: 0x71747e, 13: 0xa3927a };
 /** Đất đá đắp sau tường lửng, thoai thoải vùi vào vách: che khe hở giữa tường và chân núi. */
 function backfill(yd: Yard, side: Side) {
   const O = [-0.13, -0.55, -1.2, -2.3], U = [1.24, 1.32, 1.75, 2.9], n = Math.round(yd.D / 1.7), xo = (o: number) => yd.wx(side < 0 ? 0.15 + o : yd.W - 0.15 - o);
   const P = (i: number, y: number): V3 => [xo(O[i]), U[i] + (i ? (noise(y * 0.55, i * 2.1, yd.id * 3 + side) - 0.5) * (0.25 + i * 0.35) : 0), yd.wz(y)];
   for (let j = 0; j < n; j++) {
     const a = (j * yd.D) / n, b = ((j + 1) * yd.D) / n; if (!yd.clear(side, (a + b) / 2, 2.7)) continue;
-    for (let i = 0; i < 3; i++) { const k = 0.7 + hash(i, j, yd.id) * 0.4, v = [P(i, a), P(i, b), P(i + 1, b), P(i + 1, a)], hex = noise(a * 0.4, i, yd.id + side) > 0.62 ? 0x3c3c40 : yd.id === 3 ? 0x7c847e : 0x8d8274, q = side < 0 ? v : [v[1], v[0], v[3], v[2]]; yd.base(a).quad(SOIL, q[0], q[1], q[2], q[3], q.map((p) => [p[0] + p[1], p[2]]), hex, [k, k, k * 1.1, k * 1.1]); }
+    for (let i = 0; i < 3; i++) { const k = 0.7 + hash(i, j, yd.id) * 0.4, v = [P(i, a), P(i, b), P(i + 1, b), P(i + 1, a)], hex = noise(a * 0.4, i, yd.id + side) > 0.62 ? 0x3c3c40 : yd.id === 3 ? 0x7c847e : BANK[yd.id] ?? 0x8d8274, q = side < 0 ? v : [v[1], v[0], v[3], v[2]]; yd.base(a).quad(SOIL, q[0], q[1], q[2], q[3], q.map((p) => [p[0] + p[1], p[2]]), hex, [k, k, k * 1.1, k * 1.1]); }
   }
 }
 
@@ -182,7 +187,7 @@ export function weighbridge(yd: Yard, x: number, y: number) {
   for (const m of [-1, 1]) for (let i = 0; i < 12; i++) if (hash(i, m, 5) > 0.2) f.sheet(PAINT, [X - W - 0.1 + ((i + 0.5) * (W * 2 + 0.2)) / 12, 0.018, Z + m * (L + 0.17)], [(W + 0.1) / 12, 0, 0], [0, 0, -0.11], [0, 0, 1, 1], i % 2 ? 0x2a2c2f : YELLOW, 0.8);
   for (let i = 0; i < 3; i++) decal(yd, i ? 'smear' : 'oil', x + (i - 1) * 1.1, y + (i - 1) * 2.7, 1.8, 1.6, i, 0.028, 0.75);
 }
-/** Cổng mỏ đóng kín ở đầu sân 1 (ngoài mép sân): hai cánh thép, biển tên. */
+/** Cổng mỏ đóng kín ở đầu sân mở màn của khe (ngoài mép sân): hai cánh thép, biển tên. */
 export function shutGate(yd: Yard) {
   const f = yd.base(0), s = yd.small(0), Z = yd.wz(0) + 0.08;
   f.at(0, 0, Z, Math.PI, () => s.at(0, 0, Z, Math.PI, () => {   // +z quay vào sân
@@ -193,25 +198,43 @@ export function shutGate(yd: Yard) {
     }
     f.shade(() => { for (const m of [-1, 1]) f.box(CRETE, m * 4.25 - 0.22, 0, -0.4, m * 4.25 + 0.22, 4.9, 0.15, 0); f.box(TIN, -4, 0, -0.2, 4, 3.6, -0.14, 0); f.box(IRON, -4.5, 5, -0.3, 4.5, 6.1, -0.15, 0); });
     s.box(PAINT, -0.07, 1.16, 0, 0.07, 1.34, 0.06, 0xa88a3a);
-    f.strut(IRON, [-4.5, 5.0, -0.2], [4.5, 5.0, -0.2], 0.3, 0.24, 0x9a755f, true); f.strut(IRON, [-4.5, 6.1, -0.2], [4.5, 6.1, -0.2], 0.16, 0.16, 0x9a755f, true); for (let i = 0; i < 9; i++) f.strut(IRON, [-4.4 + i * 1.1, 5.05, -0.2], [-4.4 + i * 1.1, 6.1, -0.2], 0.07, 0.07, 0x86644f); board(f, 'san1', 0, 5.55, -0.06, 8.2);
+    f.strut(IRON, [-4.5, 5.0, -0.2], [4.5, 5.0, -0.2], 0.3, 0.24, 0x9a755f, true); f.strut(IRON, [-4.5, 6.1, -0.2], [4.5, 6.1, -0.2], 0.16, 0.16, 0x9a755f, true); for (let i = 0; i < 9; i++) f.strut(IRON, [-4.4 + i * 1.1, 5.05, -0.2], [-4.4 + i * 1.1, 6.1, -0.2], 0.07, 0.07, 0x86644f); board(f, `san${yd.id}`, 0, 5.55, -0.06, 8.2);
   }));
 }
 /** Băng rôn đỏ trên cọc sau tường đầu sân; `far`: tường cuối sân. */
 export function banner(yd: Yard, x: number, far: boolean, id: string, w: number) { const y = far ? yd.D : 0, f = yd.big(y); f.at(yd.wx(x), 0, yd.wz(y), far ? 0 : Math.PI, () => { for (const m of [-1, 0, 1]) f.strut(WOOD, [m * (w / 2 - 0.05), 1.9, -0.05], [m * (w / 2 - 0.05), 3.75, -0.05], 0.07, 0.07, 0x7c6b58, true); board(f, id, 0, 3.25, 0, w); }); }
 
 /** Rải đồ trang trí dọc hai vách bên của một sân. `trestles`: [bên, y, dài]; `over`: [y, cao trái, cao phải]. */
-export function dress(yd: Yard, o: { lamps: number[]; trestles?: [Side, number, number][]; over?: [number, number, number][]; signs: string[]; low?: boolean }) {
+export const dress = (...a: Parameters<typeof dressing>): Row[] => drain(dressing(...a));
+/** Như {@link dress} nhưng chia lát. */
+export function* dressing(yd: Yard, o: { lamps: number[]; trestles?: [Side, number, number][]; over?: [number, number, number][]; signs: string[]; low?: boolean; own?: Own[] }): Work<Row[]> {
   const rows = ([-1, 1] as Side[]).map((s) => new Row(yd, s)), R = rng(yd.id * 77 + 5); let sign = 0;
   for (const [y, l, r] of o.over ?? []) if (rows.every((q) => q.take(y, 2.1))) overpass(yd, y, l, r);
   for (const [s, y, l] of o.trestles ?? []) if (rows[s < 0 ? 0 : 1].take(y, l / 2 + 0.3)) trestle(yd, s, y, l, yd.id * 3 + s);
   for (const row of rows) {
-    const sd = row.side; lampRow(yd, row, o.lamps); backfill(yd, sd);
+    const sd = row.side; lampRow(yd, row, o.lamps); yield 'cột đèn'; backfill(yd, sd); yield 'đá lèn';
     for (let y = 2.2 + (sd > 0 ? 1.1 : 0), k = sd > 0 ? 3 : 0; y < yd.D - 1.5; y += 1.3) {
+      if (o.own && k % 3 !== 2) { const m = o.own[(k - Math.floor(k / 3)) % o.own.length], c = y + m.half; if (row.take(c, m.half)) { m.draw(yd, sd, c, Math.floor(c * 10) + yd.id * 31); k++; yield 'đồ dọc tường'; continue; } }
       const t = k % 7, half = [0.8, 1.9, 1.15, 0.7, 1.9, 0.6, 1.0][t], c = y + half, q = Math.floor(c * 10) + yd.id * 31; if (R() < 0.34 || !row.take(c, half)) continue; k++;
-      if (t === 0) signPost(yd, sd, c, o.signs[sign++ % o.signs.length]); else if (t === 1) stack(yd, sd, c, q); else if (t === 2) tools(yd, sd, c, q); else if (t === 3) reel(yd, sd, c, q); else if (t === 4) coalBank(yd, sd, c, q); else if (t === 5) cabinet(yd, sd, c); else for (let i = 0; i < 3; i++) wallAt(yd, sd, c, (f) => f.lump(CRETE, -0.6 + i * 0.6, 1.4 + hash(i, q) * 0.2, -0.6, 0.45, 0.4, 0.4, q + i, 0x7e7c78));
+      if (t === 0) signPost(yd, sd, c, o.signs[sign++ % o.signs.length]); else if (t === 1) stack(yd, sd, c, q); else if (t === 2) tools(yd, sd, c, q); else if (t === 3) reel(yd, sd, c, q); else if (t === 4) coalBank(yd, sd, c, q); else if (t === 5) cabinet(yd, sd, c); else for (let i = 0; i < 3; i++) wallAt(yd, sd, c, (f) => f.lump(CRETE, -0.6 + i * 0.6, 1.4 + hash(i, q) * 0.2, -0.6, 0.45, 0.4, 0.4, q + i, 0x7e7c78)); yield 'đồ dọc tường';
     }
-    if (o.low !== false) for (let y = 3 + R() * 2, k = Math.floor(R() * 6); y < yd.D - 2; y += 3.4 + R() * 3) { const x = sd < 0 ? 0.9 : yd.W - 0.9; if (yd.clear(sd, y, 4.4) && yd.free(x, y, 2.3) && onFloor(yd, x, y)) lowItem(yd, sd, y, k++ % 6, Math.floor(y * 9)); }
-    for (let i = 0; i < yd.D * 0.85; i++) { const y = R() * yd.D, up = R() < 0.5, x = up ? 0.02 - R() * 0.7 : 0.34 + R() ** 2 * 0.5, h = (up ? 0.2 : 0.12) + R() * 0.2; if (yd.clear(sd, y, 2.9) && (up || yd.id !== 3)) weed(yd.small(y), yd.wx(sd < 0 ? x : yd.W - x), up ? 1.26 + Math.max(0, -x) * 0.2 : 0, yd.wz(y), h, i + yd.id * 100 + sd * 7); }
+    if (o.low !== false) for (let y = 3 + R() * 2, k = Math.floor(R() * 6); y < yd.D - 2; y += 3.4 + R() * 3) { const x = sd < 0 ? 0.9 : yd.W - 0.9; if (yd.clear(sd, y, 4.4) && yd.free(x, y, 2.3) && onFloor(yd, x, y) && (yd.id < 6 || yd.toSolid(x, y) > 2.4)) lowItem(yd, sd, y, k++ % 6, Math.floor(y * 9)); } yield 'đồ thấp';
+    for (let i = 0; i < yd.D * 0.85; i++) { const y = R() * yd.D, up = R() < 0.5, x = up ? 0.02 - R() * 0.7 : 0.34 + R() ** 2 * 0.5, h = (up ? 0.2 : 0.12) + R() * 0.2; if (yd.clear(sd, y, 2.9) && (up || yd.id !== 3) && (yd.id < 6 || yd.id !== 11 && !yd.buried(sd, y, 0.1))) weed(yd.small(y), yd.wx(sd < 0 ? x : yd.W - x), up ? 1.26 + Math.max(0, -x) * 0.2 : 0, yd.wz(y), h, i + yd.id * 100 + sd * 7); } yield 'cỏ';
+  }
+  return rows;
+}
+/** Bộ đồ riêng của một sân thêm. `grand`: vật mốc sau tường ở độ sâu y; `low`: món dưới đầu gối sát chân tường (khung wallAt); `grass`: mức cỏ dại. */
+export interface Outfit { lamps: number[]; lamp: (f: Forge, s: Forge, q: number) => void; own: Own[]; low: (f: Forge, s: Forge, q: number) => void; grand?: { at: number; half: number; draw: (f: Forge, q: number) => void }; grass?: number; /** Dây nối các cột đèn: màu, cao. */ cable?: [number, number] }
+/** Rải bộ đồ riêng dọc hai vách của một sân thêm: không dùng món nào của năm sân gốc, chỉ chung lớp đất đắp và cỏ. */
+export function* outfit(yd: Yard, o: Outfit): Work {
+  const R = rng(yd.id * 77 + 5), grass = o.grass ?? 0.85;
+  for (const sd of [-1, 1] as Side[]) {
+    const row = new Row(yd, sd), g = o.grand; if (g && row.take(g.at, g.half)) wallAt(yd, sd, g.at, (f) => g.draw(f, 3 + sd)); let last: V3 | null = null;
+    for (const w of o.lamps) { const y = row.near(w, 0.55, 5, LAMP_CLEAR); if (y === null) continue; wallAt(yd, sd, y, (f, s) => o.lamp(f, s, Math.round(y * 3) + yd.id)); if (o.cable) { const e: V3 = [yd.wx(sd < 0 ? 0.15 : yd.W - 0.15), o.cable[1], yd.wz(y)]; if (last) wire(yd.big(y), last, e, 0.45, 0.022, o.cable[0]); last = e; } }
+    yield 'cột đèn'; backfill(yd, sd); yield 'đá lèn';
+    for (let y = 1.0 + (sd > 0 ? 0.6 : 0), k = sd > 0 ? Math.ceil(o.own.length / 2) : 0; y < yd.D - 1.5;) { const m = o.own[k % o.own.length], c = y + m.half; if (!row.take(c, m.half + 0.1)) { y += 0.5; continue; } m.draw(yd, sd, c, Math.floor(c * 10) + yd.id * 31); k++; y = c + m.half + 0.35 + R() * 1.1; yield 'đồ dọc tường'; }
+    for (let y = 2.4 + R() * 2; y < yd.D - 2; y += 3.2 + R() * 2.6) { const x = sd < 0 ? 0.75 : yd.W - 0.75; if (yd.clear(sd, y, 3.6) && yd.free(x, y, 2) && onFloor(yd, x, y) && yd.toSolid(x, y) > 1.5) wallAt(yd, sd, y, (f, s) => o.low(f, s, Math.floor(y * 9))); } yield 'đồ thấp';
+    for (let i = 0; i < yd.D * grass; i++) { const y = R() * yd.D, up = R() < 0.6, x = up ? 0.02 - R() * 0.7 : 0.34 + R() ** 2 * 0.4, h = (up ? 0.2 : 0.12) + R() * 0.2; if (yd.clear(sd, y, 2.9) && !yd.buried(sd, y, 0.1)) weed(yd.small(y), yd.wx(sd < 0 ? x : yd.W - x), up ? 1.26 + Math.max(0, -x) * 0.2 : 0, yd.wz(y), h, i + yd.id * 100 + sd * 7); } yield 'cỏ';
   }
 }
 

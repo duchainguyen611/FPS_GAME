@@ -840,10 +840,10 @@ body.vuc #radio { left: 224px; top: calc(var(--vd-radar) + 42px); width: 250px; 
 body.vuc #chat { width: min(440px, calc(50vw - 282px)); }
 body.vuc #chat-log { max-height: clamp(20px, calc(100vh - 112px - var(--vd-team-end)), 190px); }
 body.vuc #chat.open #chat-log { max-height: clamp(20px, calc(100vh - 168px - var(--vd-team-end)), 190px); }
-body.vuc #center-msg { top: 38%; }
+body.vuc #center-msg { top: 38%; box-sizing: border-box; padding: 0 486px; }
 @media (max-height: 700px) { body.vuc { --vd-radar: 130px; } body.vuc .vd-note b { font-size: 22px; } body.vuc .vd-note span { font-size: 14px; } }
 /* Bảng nâng cấp, kho súng, bảng điểm mở: cất các ô xung quanh */
-body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) :is(#radar, #zone-name, #radio, #chat:not(.open), #weaponbox, #killfeed, #viewers, #center-msg, .vd-note, .vd-marks, .vd-tip, .vd-team) { visibility: hidden; }
+body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) :is(#radar, #zone-name, #radio, #chat:not(.open), #weaponbox, #killfeed, #viewers, #center-msg, .vd-note, .vd-marks, .vd-tip, .vd-team, .vd-bag) { visibility: hidden; }
 .vd-team > div { display: flex; align-items: center; gap: 7px; padding: 2px 7px 2px 3px; background: rgba(12,14,14,0.62); }
 .vd-team em { display: grid; place-items: center; width: 26px; height: 26px; flex: none; font: 700 14px/1 system-ui, sans-serif; background: #37514b; color: #fff; text-shadow: none; } .vd-team .me em { background: #86601a; }
 .vd-team span { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 7px; align-items: baseline; } .vd-team span u { grid-column: 1 / -1; } .vd-team b { font-size: 14px; } .vd-team small { font-size: 12px; color: #c9cfcc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vd-team u { height: 4px; margin-top: 3px; background: rgba(255,255,255,0.18); } .vd-team u i { display: block; height: 100%; background: #7fd39a; } .vd-team strong { font-size: 16px; }
@@ -871,11 +871,16 @@ body.vuc-scene #hud > *:not(#vd-hud) { visibility: hidden !important; } body.vuc
 @keyframes vd-bar { from { height: 0; } } @keyframes vd-name { from { opacity: 0; transform: translateX(-60px); } } @keyframes vd-cut { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .vd-scene *, .vd-flash i { animation-duration: 0.01s !important; } .vd-note, .vd-tip { transition: none; } }
 @media (max-width: 1000px) { .vd-panel .ups { grid-template-columns: repeat(2, 200px); } .vd-panel .guns { grid-template-columns: repeat(3, minmax(0, 176px)); }  }
+.vd-saves { display: flex; gap: 7px; margin-top: 10px; }
+.vd-saves select, .vd-saves button { font: inherit; font-size: 13px; border: 1px solid #71654d; background: #222622; color: #fff; padding: 9px 8px; }
+.vd-saves select { flex: 1; min-width: 0; }
+.vd-saves button { cursor: pointer; color: var(--amber); font-weight: 700; }
+.vd-danger { font-size: 14px; color: #ffe1a7; margin: 0 0 16px; }
 #vuc-diff { display: none; } #fun-diff.vuc #vuc-diff { display: block; margin: 8px 0 0; font-size: 13px; line-height: 1.45; } #fun-diff.vuc .diff-desc, #fun-diff.vuc [data-v="nightmare"] { display: none; }
 /* Cửa sổ nhỏ (dưới 1100×700): tin hạ gục lùi xuống dưới dải trên, chat đang gõ thấp lại để không chạm radio */
 @media (max-width: 1100px) { body:not(.vuc):not(.fps-on) #killfeed { top: 142px; } body.gg #chat { width: min(440px, calc(50vw - 150px)); } }
 @media (max-height: 700px) { body:not(.vuc) #chat.open #chat-log { max-height: clamp(24px, calc(100vh - 560px), 190px); } }
-@media (max-width: 1100px) { body:not(.vuc) #radar { width: 194px; height: 194px; } body.vuc #radio { width: 150px; } body.vuc #center-msg { font-size: 17px; } #topbar { transform: translateX(-50%) scale(0.8); transform-origin: top; } }
+@media (max-width: 1100px) { body:not(.vuc) #radar { width: 194px; height: 194px; } body.vuc #radio { width: 150px; } body.vuc #center-msg { font-size: 17px; padding: 0 384px; } #topbar { transform: translateX(-50%) scale(0.8); transform-origin: top; } }
 @media (max-width: 1300px) { body.tdm:not(.fps-on) #killfeed { top: 78px; } }
 @media (max-height: 700px) { #killfeed .kf:nth-last-child(n+4) { display: none; } body.inf #killfeed .kf:nth-last-child(n+3) { display: none; } body:not(.vuc) #chat:not(.open) #chat-log { max-height: 50px; } }
 @media (max-height: 700px) { body.vuc #radio { top: 192px; } body.vuc #radio .rd:nth-last-child(n+4) { display: none; } }

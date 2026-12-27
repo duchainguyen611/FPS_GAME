@@ -1,0 +1,1109 @@
+{
+ "version": "2.3",
+ "slots": 5,
+ "thresholds": [
+  70,
+  35
+ ],
+ "exposure": [
+  6,
+  5,
+  4.5
+ ],
+ "levels": [
+  {
+   "floor": 1,
+   "waves": 3,
+   "hpNormal": 46000,
+   "damageMultiplier": 1,
+   "startHP": 120
+  },
+  {
+   "floor": 2,
+   "waves": 3,
+   "hpNormal": 50554,
+   "damageMultiplier": 1.028,
+   "startHP": 125
+  },
+  {
+   "floor": 3,
+   "waves": 3,
+   "hpNormal": 55476,
+   "damageMultiplier": 1.056,
+   "startHP": 130
+  },
+  {
+   "floor": 4,
+   "waves": 3,
+   "hpNormal": 60766,
+   "damageMultiplier": 1.084,
+   "startHP": 135
+  },
+  {
+   "floor": 5,
+   "waves": 4,
+   "hpNormal": 66424,
+   "damageMultiplier": 1.112,
+   "startHP": 140
+  },
+  {
+   "floor": 6,
+   "waves": 4,
+   "hpNormal": 72450,
+   "damageMultiplier": 1.14,
+   "startHP": 145
+  },
+  {
+   "floor": 7,
+   "waves": 4,
+   "hpNormal": 78844,
+   "damageMultiplier": 1.168,
+   "startHP": 150
+  },
+  {
+   "floor": 8,
+   "waves": 4,
+   "hpNormal": 85606,
+   "damageMultiplier": 1.196,
+   "startHP": 155
+  },
+  {
+   "floor": 9,
+   "waves": 5,
+   "hpNormal": 92736,
+   "damageMultiplier": 1.224,
+   "startHP": 160
+  },
+  {
+   "floor": 10,
+   "waves": 5,
+   "hpNormal": 100234,
+   "damageMultiplier": 1.252,
+   "startHP": 165
+  },
+  {
+   "floor": 11,
+   "waves": 5,
+   "hpNormal": 108100,
+   "damageMultiplier": 1.28,
+   "startHP": 170
+  },
+  {
+   "floor": 12,
+   "waves": 5,
+   "hpNormal": 116334,
+   "damageMultiplier": 1.308,
+   "startHP": 175
+  }
+ ],
+ "bosses": [
+  {
+   "id": "ty_rat",
+   "name": "Tý · Phán Quan Âm Phủ",
+   "guardian": {
+    "name": "Chuột chũi Cắt Cầu",
+    "skill": "Kẹp dây đèn gần nhất. Nếu cắt xong, giảm sáng nền 25% trong 5 giây, giữ nguyên dấu sàn và HUD. Bắn mấu kéo đang lóe, giữ đèn cho người dẫn đường",
+    "speciesId": "ty_rat_e"
+   },
+   "hint": "Tiếng gặm dưới sàn",
+   "gift": "Kính địa chấn giúp thấy đường đào sớm hơn 1 giây",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Địa xuyên",
+     "shape": "dải",
+     "warningSeconds": 2,
+     "damage": 32,
+     "cue": "Răng rít, đất nứt theo đường thẳng rồi đầu khoan trồi lên. Bước ngang.",
+     "unlock": "Dẫn vệt đào xuyên hai nắp cống thẳng hàng trong cùng lượt.",
+     "weakSpot": "chốt hàm dưới",
+     "art": "Art/ty_rat_P1.jpg",
+     "transform": "Bò bốn chân, mũi khoan chạm đất.",
+     "secondary": {
+      "key": "D",
+      "name": "Răng khoan",
+      "warningSeconds": 2.2,
+      "damage": 24,
+      "cue": "Hai răng tóe tia xanh, khoan hai rãnh dài 12 m rộng 2 m từ mõm.",
+      "counter": "Bước sang ngoài rãnh hoặc đứng giữa hai răng. Hàm kẹt dưới đất 3 giây."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Bầy giả",
+     "shape": "vòng",
+     "warningSeconds": 2.4,
+     "damage": 36,
+     "cue": "Ba mô đất nổi, lần lượt nổ. Mô thật rung hai lần. Ra ngoài cả ba vòng.",
+     "unlock": "Bắn vỡ mô thật trước vụ nổ cuối rồi gạt công tắc cạnh hố.",
+     "weakSpot": "túi sáng sau tai",
+     "art": "Art/ty_rat_P2.jpg",
+     "transform": "Đứng lên, vai nhô hai tấm bia. Tiếng móng gõ đánh dấu ụ thật.",
+     "secondary": {
+      "key": "E",
+      "name": "Bia gọi hồn",
+      "warningSeconds": 2.6,
+      "damage": 30,
+      "cue": "Hai bia sau lưng soi bóng xuống hai vòng bán kính 2,5 m. Bia đổ tại dấu đã khóa.",
+      "counter": "Rời bóng bia. Bia vỡ ngay, bụi chỉ là hiệu ứng."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Cuộn cáp",
+     "shape": "quạt",
+     "warningSeconds": 2.5,
+     "damage": 44,
+     "cue": "Đuôi xoắn, quét trái rồi phải. Lùi khỏi tầm.",
+     "unlock": "Bắn hai khóa đuôi theo thứ tự đèn nháy khi nó thu đuôi.",
+     "weakSpot": "ổ trục gốc đuôi",
+     "art": "Art/ty_rat_P3.jpg",
+     "transform": "Quật đuôi thả lư hương nặng như quả chùy. Hồn xanh lao qua lưới cáp thành hai cung sáng.",
+     "secondary": {
+      "key": "F",
+      "name": "Vạn hồn quy lư",
+      "warningSeconds": 3.2,
+      "damage": 38,
+      "cue": "Lư hương lắc ba tiếng. Một vành linh hồn rộng 2 m khép từ bán kính 10 về 3 m trong 4 giây.",
+      "counter": "Qua cửa trống rộng 5 m có hai đèn trắng đánh dấu. Lư mắc xích, cả đội có 4 giây hồi sức."
+     }
+    }
+   ],
+   "death": "Răng gãy, các linh hồn thoát khỏi lư về phía cửa mỏ.",
+   "mapId": "kv23_ty_rat",
+   "mapPath": "Maps/ty_rat/layout.json",
+   "mapName": "Âm Phủ Thành",
+   "familyId": "ty_rat"
+  },
+  {
+   "id": "suu",
+   "name": "Sửu · Ngưu Thần Cõng Núi",
+   "guardian": {
+    "name": "Nghé Từ Lực",
+    "skill": "Hai sừng hút bụi sắt, dựng vách 4 × 2 m trong 5 giây chặn đạn thường. Đạn giải cơ chế luôn xuyên. Bắn đế nam châm hoặc đi vòng, không bắn thân vách",
+    "speciesId": "suu_e"
+   },
+   "hint": "Hai vệt sừng cày đất",
+   "gift": "Đế neo giảm 60% quãng bị đẩy",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Cày ray",
+     "shape": "dải",
+     "warningSeconds": 2.2,
+     "damage": 38,
+     "cue": "Mũi phun khói, cặp sừng rạch hai dải song song. Né vào khe giữa.",
+     "unlock": "Dụ sừng trái và phải mắc hai cọc đôi trong một lần chạy.",
+     "weakSpot": "khớp sừng trái",
+     "art": "Art/suu_P1.jpg",
+     "transform": "Cúi đầu cày hai đường ray.",
+     "secondary": {
+      "key": "D",
+      "name": "Múc đất",
+      "warningSeconds": 2.1,
+      "damage": 26,
+      "cue": "Sừng cắm xuống rồi hất đá theo hình quạt 80° dài 5 m.",
+      "counter": "Lùi khỏi vòng móng, tránh đứng chính diện. Đầu trâu phải nhấc chậm."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Chấn móng",
+     "shape": "sóng",
+     "warningSeconds": 2.5,
+     "damage": 40,
+     "cue": "Hai chân trước đập hai nhịp, sóng lan từ móng. Qua khe đứt.",
+     "unlock": "Bật hai tấm áp lực khác nhau sau hai nhịp, mỗi tấm sáng 6 giây.",
+     "weakSpot": "gân chân trước",
+     "art": "Art/suu_P2.jpg",
+     "transform": "Chống tay đứng dậy, kéo khối đá khỏi đền thành búa.",
+     "secondary": {
+      "key": "E",
+      "name": "Đe thiên thạch",
+      "warningSeconds": 2.6,
+      "damage": 32,
+      "cue": "Búa kéo bóng đen bán kính 3 m tới người xa nhất rồi đóng dấu sàn. Tảng đá rơi đúng dấu.",
+      "counter": "Bước khỏi vòng khi dấu đứng yên, tránh rủ đồng đội chạy theo."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Lò đỏ",
+     "shape": "trú",
+     "warningSeconds": 6,
+     "damage": 54,
+     "cue": "Ngực hít than rồi thổi hơi nóng toàn sân. Nấp sau toa.",
+     "unlock": "Mở hai van xả sau toa rồi bắn cầu chì giữa trán khi nó cúi.",
+     "weakSpot": "buồng lò dưới ức",
+     "art": "Art/suu_P3.jpg",
+     "transform": "Đập búa xuống, mái đền tách đôi để lộ lò mặt trời. Làn nhiệt lan từ ngực ra hai đầu sân.",
+     "secondary": {
+      "key": "F",
+      "name": "Thành đổ",
+      "warningSeconds": 3.4,
+      "damage": 42,
+      "cue": "Tháp trên lưng nghiêng, thả hai mảng tường xuống hai dải 4 × 14 m cách nhau 6 m.",
+      "counter": "Chạy vào hành lang ở giữa hoặc tách ra mép. Tường vỡ sau va chạm, không chắn van."
+     }
+    }
+   ],
+   "death": "Đền hóa thành đá nguội, búa cắm vào ray.",
+   "mapId": "kv23_suu",
+   "mapPath": "Maps/suu/layout.json",
+   "mapName": "Thiên Sơn Thần Điện",
+   "familyId": "suu"
+  },
+  {
+   "id": "dan",
+   "name": "Dần · Hổ Vương Tu La",
+   "guardian": {
+    "name": "Hổ Vằn Tro",
+    "skill": "Gầm và in móng dưới người cách đồng đội gần nhất trên 7 m, vồ theo dải 2 m. Hủy nếu nạn nhân về trong 4 m của đồng đội hoặc chỉ còn một người. Ghép đôi, bắn nanh sáng để cắt cú vồ",
+    "speciesId": "dan_e"
+   },
+   "hint": "Ba đường vuốt cháy",
+   "gift": "Lót giáp giảm 25% sát thương cú vồ",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Vồ rạn thép",
+     "shape": "vòng",
+     "warningSeconds": 2,
+     "damage": 36,
+     "cue": "Vai ép thấp, vồ liên tiếp hai vị trí đã khóa. Rời dấu chân.",
+     "unlock": "Dụ cú thứ hai đáp lên lưới hãm đang cấp điện rồi bắn khóa lưới.",
+     "weakSpot": "đệm chân phải",
+     "art": "Art/dan_P1.jpg",
+     "transform": "Chạy thấp, chỉ dùng đôi tay trước.",
+     "secondary": {
+      "key": "D",
+      "name": "Rình mồi",
+      "warningSeconds": 2.1,
+      "damage": 25,
+      "cue": "Hổ ghì vai rồi bò ngang, khóa một dải 3 × 12 m trước khi lao xé đất.",
+      "counter": "Lách vuông góc khi ria mép dựng lên, không cần chạy đua với hổ."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Trảo chữ X",
+     "shape": "chéo",
+     "warningSeconds": 2.5,
+     "damage": 42,
+     "cue": "Sọc lưng cháy sáng, hai nhát chéo cắt sàn. Né ra ô bên.",
+     "unlock": "Dẫn giao điểm vào thanh giằng vàng và bắn chốt lộ ra.",
+     "weakSpot": "bả vai trái",
+     "art": "Art/dan_P2.jpg",
+     "transform": "Cặp tay sau xé lớp giáp vai và chém chữ X.",
+     "secondary": {
+      "key": "E",
+      "name": "Song nha",
+      "warningSeconds": 2.6,
+      "damage": 32,
+      "cue": "Hai cánh tay mới ép vuốt từ hai bên theo hai quạt 70° dài 6 m.",
+      "counter": "Đứng ở khe phía trước có dấu móng trắng hoặc lùi xa. Boss dừng đủ lâu để nạp đạn."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Hổ ảnh",
+     "shape": "dải",
+     "warningSeconds": 2.4,
+     "damage": 48,
+     "cue": "Ba bóng lao lần lượt. Chỉ thân thật có bụi dưới chân. Lách ngang.",
+     "unlock": "Soi đúng đường thật bằng đèn ray rồi bắn vòng cổ lúc nó quay đầu.",
+     "weakSpot": "vệt trắng trên gáy",
+     "art": "Art/dan_P3.jpg",
+     "transform": "Bốn vuốt khép trước mặt rồi bung ngang. Hai bóng hổ lửa chạy cạnh thân thật, để lại ba vệt cháy trên ray.",
+     "secondary": {
+      "key": "F",
+      "name": "Phán quyết Tu La",
+      "warningSeconds": 3.2,
+      "damage": 42,
+      "cue": "Bốn tay dựng vuốt. Hai dải 3 m cắt chéo tại tâm, rồi một vòng bán kính 3 m nổ tại giao điểm sau báo riêng 2,2 giây.",
+      "counter": "Tách sang ô trống giữa các nét chéo và giữ khoảng cách với tâm. Không cộng hai lần trúng."
+     }
+    }
+   ],
+   "death": "Bốn vuốt cắm xuống, bóng hổ tan thành bụi đỏ.",
+   "mapId": "kv23_dan",
+   "mapPath": "Maps/dan/layout.json",
+   "mapName": "Huyết Lâm",
+   "familyId": "dan"
+  },
+  {
+   "id": "mao",
+   "name": "Mão · Nguyệt Miêu Thực Ảnh",
+   "guardian": {
+    "name": "Miêu Kính",
+    "skill": "Dựng gương viền tím gọi một bóng mô phỏng động tác của nó 6 giây. Bóng không va chạm, không gây sát thương và không tham gia câu đố. Bắn lõi bạc của gương tím, bỏ qua bóng không có chân",
+    "speciesId": "mao_e"
+   },
+   "hint": "Tiếng chuông đôi và dấu chân mèo",
+   "gift": "Thấu kính giữ viền thân thật 2 giây sau khi bắn trúng",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Cào trăng",
+     "shape": "quạt",
+     "warningSeconds": 2,
+     "damage": 30,
+     "cue": "Tai cụp, vuốt cắt cung trước rồi nhảy lùi. Né sang hông.",
+     "unlock": "Bật đèn kho khi nó nhảy lùi rồi bắn bóng chuông in trên tường.",
+     "weakSpot": "chuông dưới cằm",
+     "art": "Art/mao_P1.jpg",
+     "transform": "Một đuôi cuộn kín, vung đuôi còn lại như kiếm.",
+     "secondary": {
+      "key": "D",
+      "name": "Chuông câm",
+      "warningSeconds": 2.4,
+      "damage": 22,
+      "cue": "Chuông cổ đung đưa, gợn âm lan từ chân mèo. Vành 3–7 m nổ theo tiếng cuối.",
+      "counter": "Tiến vào dưới 3 m hoặc ra ngoài 7 m. Không tắt âm thanh cảnh báo."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Miêu ảnh",
+     "shape": "vòng",
+     "warningSeconds": 2.2,
+     "damage": 38,
+     "cue": "Ba bản sao đáp xuống ba vòng. Bản thật có bóng dưới đất.",
+     "unlock": "Bắn lần lượt hai gương không có bóng trước khi nó đáp lần sau.",
+     "weakSpot": "đá tím giữa trán",
+     "art": "Art/mao_P2.jpg",
+     "transform": "Đuôi tách đôi, gương mọc từ vùng bóng đen.",
+     "secondary": {
+      "key": "E",
+      "name": "Gương phản nguyệt",
+      "warningSeconds": 2.7,
+      "damage": 28,
+      "cue": "Hai gương nghiêng, phản hai tia rộng 2 m dài 15 m theo vệt bụi bạc.",
+      "counter": "Đổi làn hoặc bắn vỡ một gương phụ 100 HP. Gương giải đố không bị ảnh hưởng."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Song vĩ",
+     "shape": "chéo",
+     "warningSeconds": 2.6,
+     "damage": 46,
+     "cue": "Hai đuôi vẽ chữ X rồi giật về tâm. Rời đường sáng.",
+     "unlock": "Dụ hai đuôi móc hai cột đèn, bật cầu dao trung tâm lúc dây căng.",
+     "weakSpot": "nút thắt giữa hai đuôi",
+     "art": "Art/mao_P3.jpg",
+     "transform": "Hai lưỡi trăng kéo xuyên sân, bóng trăng đen khuyết dần theo hai đường cắt.",
+     "secondary": {
+      "key": "F",
+      "name": "Khuyết thực",
+      "warningSeconds": 3.4,
+      "damage": 38,
+      "cue": "Bóng mặt trăng phủ ba phần tư vòng 10 m dưới chân mèo. Một góc tư vẫn có đốm sao.",
+      "counter": "Chạy về hướng sao hoặc ra ngoài vòng. Nếu không thể đến kịp, mở rộng cung sao trước khi khóa."
+     }
+    }
+   ],
+   "death": "Trăng tròn lại, bóng mèo thu vào chuông.",
+   "mapId": "kv23_mao",
+   "mapPath": "Maps/mao/layout.json",
+   "mapName": "Nguyệt Ảnh Cung",
+   "familyId": "mao"
+  },
+  {
+   "id": "hac_long_dia_tam",
+   "name": "Thìn · Hắc Long Thiên Đồng",
+   "guardian": {
+    "name": "Long Vệ",
+    "skill": "Nâng kích, che một chốt tời 5 giây bằng khiên pha lê. Trước P3 che một cung sườn mình. Không hủy chốt đã khóa. Bắn ngọc đầu kích trước khi dựng, sau đó bắn viên ngọc trên khiên",
+    "speciesId": "hac_long_dia_tam_e"
+   },
+   "hint": "Vảy đen có vân mặt trời",
+   "gift": "Găng tời rút thời gian giữ F từ 2 xuống 1,3 giây",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Long trảo",
+     "shape": "vòng",
+     "warningSeconds": 2.5,
+     "damage": 40,
+     "cue": "Móng giơ cao, đập hai lần theo dấu in trên sàn. Né khỏi vòng.",
+     "unlock": "Dụ hai tay đập hai phiến khắc khác nhau trong cùng chuỗi.",
+     "weakSpot": "khớp vuốt phải",
+     "art": "Art/hac_long_dia_tam_P1.jpg",
+     "transform": "Hai tay chống vành giếng, sừng tối.",
+     "secondary": {
+      "key": "D",
+      "name": "Mưa vảy đồng",
+      "warningSeconds": 2.4,
+      "damage": 26,
+      "cue": "Rồng giật bờm. Tối đa ba vảy tách khỏi sừng, mỗi vảy đánh dấu một vòng 2,5 m dưới chân người khác nhau.",
+      "counter": "Tách khỏi bóng tròn. Các vòng cách nhau ít nhất 5 m và không đặt lên người gục."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Hỏa tức",
+     "shape": "dải",
+     "warningSeconds": 3,
+     "damage": 46,
+     "cue": "Râu dạt ngược, ba làn lửa lần lượt quét sàn. Di chuyển theo làn đã tắt.",
+     "unlock": "Dẫn lửa nung hai gương đồng rồi xoay một gương về miệng.",
+     "weakSpot": "hầu châu dưới hàm",
+     "art": "Art/hac_long_dia_tam_P2.jpg",
+     "transform": "Râu bay ngược trước hơi thở. Hào quang đồng sau gáy nứt thành mười hai mảnh.",
+     "secondary": {
+      "key": "E",
+      "name": "Râu quét giếng",
+      "warningSeconds": 2.8,
+      "damage": 34,
+      "cue": "Rồng nghiêng đầu, râu thép quét nửa vành ngoài rộng 4 m theo mũi tên trong 2 giây.",
+      "counter": "Vào vạch an toàn phía trong. Không đẩy người xuống giếng, không đánh vào gương."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Nhật thực",
+     "shape": "trú",
+     "warningSeconds": 8,
+     "damage": 58,
+     "cue": "Đĩa đồng che sáng, phát xung toàn sân. Nấp sau bệ nếu không kịp ngắt.",
+     "unlock": "Chốt hai tời trong 12 giây rồi phá hai móc đang căng trước khi hết cảnh báo để ngắt xung.",
+     "weakSpot": "lõi mặt trời ngực",
+     "art": "Art/hac_long_dia_tam_P3.jpg",
+     "transform": "Thân rồng kéo cả hai tháp tời nghiêng vào giếng. Mười hai mảnh xoay thành nhật thực, ánh sáng chỉ còn lọt qua kẽ ngực.",
+     "secondary": {
+      "key": "F",
+      "name": "Thiên luân đoạn giới",
+      "warningSeconds": 3.5,
+      "damage": 44,
+      "cue": "Mười hai mảnh đồng ghép thành ba chùm tia song song rộng 2 m cách tâm nhau 7 m, quét một lần theo vạch tĩnh.",
+      "counter": "Đứng vào hai hành lang trống. Khi đòn kết thúc, hai tời đồng thời sáng báo chuẩn bị lượt Nhật thực sau khoảng nghỉ."
+     }
+    }
+   ],
+   "death": "Rồng ôm lõi chìm vào giếng, vành thiên đồng còn quay trên mặt nước.",
+   "mapId": "kv23_hac_long_dia_tam",
+   "mapPath": "Maps/hac_long_dia_tam/layout.json",
+   "mapName": "Giếng Thiên Đồng",
+   "familyId": "hac_long_dia_tam"
+  },
+  {
+   "id": "ti_snake",
+   "name": "Tỵ · Xà Hậu Tam Ảnh",
+   "guardian": {
+    "name": "Xà Y",
+    "skill": "Bình sôi, phủ màng giảm 30% sát thương cho lính thường trong 8 m lúc tung chiêu, tồn tại 5 giây. Không cộng dồn hoặc bảo vệ Boss. Bắn bầu thuốc, sau đó ưu tiên con đang chặn dốc",
+    "speciesId": "ti_snake_e"
+   },
+   "hint": "Vệt da lột xanh",
+   "gift": "Màng lọc giảm 40% sát thương độc",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Nọc xiên",
+     "shape": "dải",
+     "warningSeconds": 2,
+     "damage": 34,
+     "cue": "Bành cổ, phun hai tia nọc để lại vệt độc 3 giây. Đi theo sàn khô.",
+     "unlock": "Dẫn tia vào hai bình rỗng rồi bắn bình đầy thứ hai.",
+     "weakSpot": "ống nọc trái",
+     "art": "Art/ti_snake_P1.jpg",
+     "transform": "Dựng thân, bành cổ hẹp như mũi giáo.",
+     "secondary": {
+      "key": "D",
+      "name": "Răng ngọc",
+      "warningSeconds": 2.2,
+      "damage": 24,
+      "cue": "Hai nanh nhỏ giọt vào hai vũng bán kính 2 m giữ 3 giây trên sàn thấp.",
+      "counter": "Đổi dốc, không chặn cả hai đường. Cùng vũng chỉ tính sát thương độc một lần."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Siết đảo",
+     "shape": "sóng",
+     "warningSeconds": 2.6,
+     "damage": 42,
+     "cue": "Thân cuộn thành vòng thu hẹp có khe đứt. Luồn qua khe.",
+     "unlock": "Thoát qua khe và mở van đúng ký hiệu trên vảy đang nháy.",
+     "weakSpot": "đốt bụng thứ ba",
+     "art": "Art/ti_snake_P2.jpg",
+     "transform": "Vỏ cũ rách dọc hai sườn, quấn thành vòng siết.",
+     "secondary": {
+      "key": "E",
+      "name": "Vòng da chết",
+      "warningSeconds": 2.5,
+      "damage": 30,
+      "cue": "Một vỏ rắn cuốn dải rộng 3 m qua một cầu nối trong 2 giây.",
+      "counter": "Chọn cầu còn lại hoặc chờ nó trượt qua. Không áp dụng trói."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Lột xác",
+     "shape": "vòng",
+     "warningSeconds": 2.5,
+     "damage": 48,
+     "cue": "Ba vỏ cũ phồng lên rồi vỡ độc. Tránh vùng bọt.",
+     "unlock": "Bắn vỏ còn nhịp tim rồi xả nước ở van đối diện.",
+     "weakSpot": "mắt dọc giữa mang",
+     "art": "Art/ti_snake_P3.jpg",
+     "transform": "Hai lớp da nâng lên cùng đầu thật như ba đầu rắn. Ba cái miệng đồng thời nhả kén độc.",
+     "secondary": {
+      "key": "F",
+      "name": "Tam xà phán độc",
+      "warningSeconds": 3.3,
+      "damage": 40,
+      "cue": "Ba đầu phun theo ba dải rộng 2,5 m kéo dài 14 m, lần lượt từ trái qua phải. Báo riêng từng tia.",
+      "counter": "Vào dải vừa tắt. Mỗi tia hết tác dụng sau 0,6 giây, không còn vũng trên dốc."
+     }
+    }
+   ],
+   "death": "Vương miện rơi. Hai xác lột tan trong nước.",
+   "mapId": "kv23_ti_snake",
+   "mapPath": "Maps/ti_snake/layout.json",
+   "mapName": "Vạn Độc Thủy Cung",
+   "familyId": "ti_snake"
+  },
+  {
+   "id": "ngo",
+   "name": "Ngọ · Thiên Mã Phần Thiên",
+   "guardian": {
+    "name": "Kỵ Ảnh",
+    "skill": "Móng cào đá, phi trên đường phụ dài 14 m để lại lửa rộng 2 m trong 3 giây, chừa lối cắt qua tâm. Bắn móng trước sáng, rút qua đường cắt không cháy",
+    "speciesId": "ngo_e"
+   },
+   "hint": "Vệt móng nóng trên ray",
+   "gift": "Ủng cách nhiệt giảm 40% sát thương lửa",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Phi tuyến",
+     "shape": "dải",
+     "warningSeconds": 2,
+     "damage": 36,
+     "cue": "Móng tóe lửa, chạy dọc ray rồi trở lại trên làn bên. Đổi làn theo còi.",
+     "unlock": "Đổi ghi ray trước lượt về để dẫn vào bãi cát.",
+     "weakSpot": "móng sau phải",
+     "art": "Art/ngo_P1.jpg",
+     "transform": "Chạy bốn chân, móng gõ nhịp còi.",
+     "secondary": {
+      "key": "D",
+      "name": "Vó sao băng",
+      "warningSeconds": 2.2,
+      "damage": 25,
+      "cue": "Hí một tiếng, cặp vó nện hai dấu tròn bán kính 2 m hai bên ray.",
+      "counter": "Giữ lối giữa. Móng ngựa cắm xuống tà vẹt trong nhịp nghỉ."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Đá hậu",
+     "shape": "quạt",
+     "warningSeconds": 2.3,
+     "damage": 40,
+     "cue": "Hai chân sau nhấc lên rồi đá ngược. Né về vai.",
+     "unlock": "Dụ cú đá phá tấm chắn máy phanh rồi kéo phanh.",
+     "weakSpot": "đai hông",
+     "art": "Art/ngo_P2.jpg",
+     "transform": "Hai đĩa bánh xe bung khỏi hông, cắt sáng đường phản đòn.",
+     "secondary": {
+      "key": "E",
+      "name": "Xa luân",
+      "warningSeconds": 2.6,
+      "damage": 31,
+      "cue": "Một bánh xe tách khỏi vai và lăn hết một làn ray rộng 3 m trong 2 giây.",
+      "counter": "Bước sang ray đối diện. Bánh xe trở lại dưới dạng ánh sáng vô hại."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Bão vó",
+     "shape": "sóng",
+     "warningSeconds": 2.6,
+     "damage": 46,
+     "cue": "Dậm ba nhịp, khe an toàn đổi hướng mỗi nhịp.",
+     "unlock": "Gõ đúng hai chuông bên đường theo nhịp đèn sau đợt sóng.",
+     "weakSpot": "tim lửa dưới bờm",
+     "art": "Art/ngo_P3.jpg",
+     "transform": "Ngựa dựng đứng, mỗi nhịp vó phóng ra một vòng lửa. Hai bánh xe chỉ hướng khe bằng nan hoa gãy.",
+     "secondary": {
+      "key": "F",
+      "name": "Song nhật truy phong",
+      "warningSeconds": 3.2,
+      "damage": 41,
+      "cue": "Hai bánh lửa lăn ngược chiều trên hai làn 3 m cách nhau 8 m. Đoạn giữa giữ nguyên 5 m.",
+      "counter": "Đứng giữa hoặc ra ngoài. Lửa không kéo dài qua lượt Bão vó."
+     }
+    }
+   ],
+   "death": "Bánh xe đổ lăn dọc ray rồi vụn thành than.",
+   "mapId": "kv23_ngo",
+   "mapPath": "Maps/ngo/layout.json",
+   "mapName": "Hỏa Diệm Trường",
+   "familyId": "ngo"
+  },
+  {
+   "id": "mui",
+   "name": "Mùi · Băng Sơn Hộ Pháp",
+   "guardian": {
+    "name": "Dê Đá",
+    "skill": "Dậm chân mọc vách băng ngang một lạch trong 5 giây. Chỉ chọn lạch có đường vòng thông. Bắn sừng lam khi niệm hoặc phá lõi băng sau đó, đi lạch khác nếu đang cứu",
+    "speciesId": "mui_e"
+   },
+   "hint": "Băng vụn hình xoắn",
+   "gift": "Đinh giày loại bỏ trượt trên băng",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Phá băng",
+     "shape": "chéo",
+     "warningSeconds": 2.4,
+     "damage": 35,
+     "cue": "Sừng hạ xuống, hai rãnh băng nứt chéo. Né ra ô trống.",
+     "unlock": "Dụ giao điểm phá băng trên van nóng và mở van.",
+     "weakSpot": "chân sừng phải",
+     "art": "Art/mui_P1.jpg",
+     "transform": "Cúi húc, sừng rạch sàn.",
+     "secondary": {
+      "key": "D",
+      "name": "Sừng băng",
+      "warningSeconds": 2.2,
+      "damage": 25,
+      "cue": "Sừng chỉ một đường 3 × 12 m, tinh thể mọc từ gần tới xa.",
+      "counter": "Lách ngang, tránh rìa băng trơn. Băng tự rã trong 2 giây."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Mưa thạch",
+     "shape": "vòng",
+     "warningSeconds": 2.3,
+     "damage": 40,
+     "cue": "Ba bóng tinh thể in xuống sàn trước khi rơi. Tránh vòng.",
+     "unlock": "Phá hai tinh thể theo thứ tự thấp rồi cao sau khi rơi.",
+     "weakSpot": "tinh thể ở vai",
+     "art": "Art/mui_P2.jpg",
+     "transform": "Nhổ rìu khỏi vai, giơ lên gọi mưa tinh thạch.",
+     "secondary": {
+      "key": "E",
+      "name": "Rìu bổ thác",
+      "warningSeconds": 2.7,
+      "damage": 32,
+      "cue": "Giơ rìu hai tay và chẻ dọc một đảo khô theo dải rộng 3 m.",
+      "counter": "Bước sang mép còn lại hoặc xuống dốc. Không tạo vùng bất lợi trên đảo khác."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Đỉnh tuyết",
+     "shape": "trú",
+     "warningSeconds": 6,
+     "damage": 52,
+     "cue": "Râu phủ sương, gió băng tràn sân. Nấp sau khối đá cố định.",
+     "unlock": "Bật hai quạt nhiệt rồi bắn lớp sương đông trước mặt.",
+     "weakSpot": "ấn lam dưới râu",
+     "art": "Art/mui_P3.jpg",
+     "transform": "Cắm rìu xuống. Cả thành băng sau lưng vỡ ra thành một bức tường tuyết quét qua sàn.",
+     "secondary": {
+      "key": "F",
+      "name": "Băng thành sụp đổ",
+      "warningSeconds": 3.5,
+      "damage": 42,
+      "cue": "Ba tháp sau lưng gãy, ba bóng tròn bán kính 3 m dần đóng băng, rơi cùng lúc.",
+      "counter": "Chạy sang đảo không có bóng hoặc nấp ở chân khối đá. Phải giữ một đảo an toàn."
+     }
+    }
+   ],
+   "death": "Rìu nứt từ cán, sừng tan thành nước.",
+   "mapId": "kv23_mui",
+   "mapPath": "Maps/mui/layout.json",
+   "mapName": "Băng Sơn Cấm Địa",
+   "familyId": "mui"
+  },
+  {
+   "id": "than",
+   "name": "Thân · Lục Tý Hầu Vương",
+   "guardian": {
+    "name": "Khỉ Móc",
+    "skill": "Móc vào một nguồn băng tải đang bật, làm nó nghỉ 4 giây rồi tự phục hồi. Không trừ tiến độ đã nhận hoặc ngắt cân đang giải. Bắn đầu móc đang căng, chuyển sang băng còn lại",
+    "speciesId": "than_e"
+   },
+   "hint": "Xích vắt ngang mái kho",
+   "gift": "Găng chống kéo giảm 60% lực kéo",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Đu xích",
+     "shape": "dải",
+     "warningSeconds": 2.1,
+     "damage": 34,
+     "cue": "Bám mái rồi đu thấp, quét ngang sân. Lùi khỏi vệt.",
+     "unlock": "Bắn móc mái khi xích căng rồi dụ điểm rơi vào băng tải.",
+     "weakSpot": "ổ vai treo",
+     "art": "Art/than_P1.jpg",
+     "transform": "Hai tay đu mái, bốn tay co sau lưng.",
+     "secondary": {
+      "key": "D",
+      "name": "Móc ngược",
+      "warningSeconds": 2.1,
+      "damage": 24,
+      "cue": "Thả xích kéo dọc dải 2,5 × 10 m, giật người trúng tối đa 2 m.",
+      "counter": "Lách ngang hoặc bắn đứt xích phụ 90 HP. Hủy kéo nếu đường kết thúc không an toàn."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Ném quặng",
+     "shape": "vòng",
+     "warningSeconds": 2.4,
+     "damage": 40,
+     "cue": "Giơ ba tảng đá, ném lần lượt theo vòng bụi.",
+     "unlock": "Dụ hai tảng đập trúng cùng một thùng nứt.",
+     "weakSpot": "lòng bàn tay trái",
+     "art": "Art/than_P2.jpg",
+     "transform": "Mở cặp tay thứ hai, nhổ đá và ném.",
+     "secondary": {
+      "key": "E",
+      "name": "Cột chống trời",
+      "warningSeconds": 2.7,
+      "damage": 32,
+      "cue": "Bốn tay ném hai cột xuống hai làn song song rộng 2,5 m trước nhà kho.",
+      "counter": "Đứng giữa hai làn. Không để cột án lối vào bàn cân."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Trống ngực",
+     "shape": "sóng",
+     "warningSeconds": 2.4,
+     "damage": 46,
+     "cue": "Đấm ngực phát sóng ngắt quãng, khe an toàn xoay.",
+     "unlock": "Kích hoạt cân khi cả hai tay chạm đất rồi bắn chốt đối trọng.",
+     "weakSpot": "bánh răng giữa ngực",
+     "art": "Art/than_P3.jpg",
+     "transform": "Hai tay sau quay cột như nan quạt, hai tay giữa dội trống vào ngực, hai tay trước nện lên cân. Sóng mở khe theo hướng đầu cột.",
+     "secondary": {
+      "key": "F",
+      "name": "Lục thủ phá sơn",
+      "warningSeconds": 3.3,
+      "damage": 42,
+      "cue": "Ba cặp tay đập ba nhịp theo trái, phải và giữa. Mỗi nhịp là vòng 3 m riêng có báo riêng.",
+      "counter": "Đi theo vùng vừa nện hoặc đứng ngoài cả ba. Hai tay cuối chống đất chỉ là hoạt ảnh, chưa kích hoạt cân."
+     }
+    }
+   ],
+   "death": "Sáu tay buông xích từ ngoài vào trong, cột chống mái dừng rung.",
+   "mapId": "kv23_than",
+   "mapPath": "Maps/than/layout.json",
+   "mapName": "Thiên Trụ Sơn",
+   "familyId": "than"
+  },
+  {
+   "id": "dau",
+   "name": "Dậu · Kim Kê Phá Nhật",
+   "guardian": {
+    "name": "Gà Canh",
+    "skill": "Gáy một lần mỗi trận, gọi tối đa hai Gà Than từ hai cửa hợp lệ trong giới hạn sống. Không lặp ngay cả khi bị ngắt. Bắn mào khi họng nở, nếu lỡ thì giao một bot chặn gà con",
+    "speciesId": "dau_e"
+   },
+   "hint": "Lông đồng cắm trên tà vẹt",
+   "gift": "Tấm chắn giảm 25% sát thương lông bay",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Vũ đao",
+     "shape": "quạt",
+     "warningSeconds": 2.3,
+     "damage": 34,
+     "cue": "Cánh xòe, phóng lông thành quạt có khe. Đi qua khe.",
+     "unlock": "Bắn hai lông ghim trên cột từ ngoài vào trong.",
+     "weakSpot": "mặt trời đồng giữa ngực",
+     "art": "Art/dau_P1.jpg",
+     "transform": "Thiết Kê săn mồi. Thân nằm ngang, chân bám ray, cánh thép ép sát sườn. Đạp đất trước khi bắn lông.",
+     "secondary": {
+      "key": "D",
+      "name": "Mưa lông thép",
+      "warningSeconds": 2.2,
+      "damage": 24,
+      "cue": "Mào rung rồi bắn ba dải lông rộng 1,5 m tỏa ra từ ngực trên quãng 12 m.",
+      "counter": "Lùi qua khe rộng hoặc ra phía sau cánh. Không tạo lông giả lẫn chốt cần bắn."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Bổ đao trấn địa",
+     "shape": "vòng",
+     "warningSeconds": 2.1,
+     "damage": 40,
+     "cue": "Giơ đao lên đầu, theo dấu người bị nhắm 2 giây rồi khóa vòng 3 m. Né ra ngoài khi lưỡi đao lóe trắng.",
+     "unlock": "Dẫn tâm đòn vào một trong hai tấm gỗ vàng, né sau khi khóa rồi giữ F ở chốt cạnh tấm gỗ lúc đao mắc trong 6 giây.",
+     "weakSpot": "mặt trời đồng giữa ngực",
+     "art": "Art/dau_P2.jpg",
+     "transform": "Chiến Tướng Thanh Đồng. Tại 70% HP, Boss đứng thẳng trên hai chân, giáp vai tách thành hai cánh tay cầm trường đao lưỡi ngọc. Hai cánh cũ gấp sau lưng. Di chuyển bằng bước nặng và xoay hông.",
+     "secondary": {
+      "key": "E",
+      "name": "Hoành đao",
+      "warningSeconds": 2.6,
+      "damage": 31,
+      "cue": "Khép vai rồi xoay hông chém ngang cung 120° trong bán kính 6 m về phía đã đánh dấu.",
+      "counter": "Rút khỏi vòng hoặc lách qua lưng. Nếu không có đường né thì hoãn đòn."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Nhật thực thiêu thiên",
+     "shape": "trú",
+     "warningSeconds": 6,
+     "damage": 54,
+     "cue": "Ba cặp cánh che mặt trời, lõi trước ngực tích nhiệt rồi phát một xung. Vào vùng có biểu tượng khiên sau toa nếu không thể ngắt đòn.",
+     "unlock": "Trong lúc chuẩn bị, kích hai loa theo thứ tự tiếng gáy rồi bắn vỡ vòng đồng trước ngực để ngắt xung.",
+     "weakSpot": "mặt trời nhỏ trong lồng ngực",
+     "art": "Art/dau_P3.jpg",
+     "transform": "Thần Điểu Nhật Thực. Tại 35% HP, trường đao gãy đôi, giáp chiến tướng rơi xuống ray. Từ luồng lửa xuất hiện một thần điểu trắng vàng với ba cặp cánh. Boss lơ lửng trên sân, đuôi kéo thành vệt sao chổi.",
+     "secondary": {
+      "key": "F",
+      "name": "Lục dực phần thiên",
+      "warningSeconds": 3.3,
+      "damage": 40,
+      "cue": "Ba cặp cánh đánh ba nhịp. Sân có ba làn trái, giữa và phải. Mỗi nhịp thiêu một làn trong 0,7 giây, báo riêng 3,3 giây. Mỗi làn chỉ bị đánh một lần.",
+      "counter": "Theo dõi cặp cánh đang sáng và mũi tên trên ray. Sau nhịp đầu có thể chạy vào làn vừa tắt. Cả ba nhịp chỉ tính sát thương một lần."
+     }
+    }
+   ],
+   "death": "Toàn thân hóa thành đàn chim lửa. Một chiếc lông đồng đỏ rơi xuống giữa hai thanh ray.",
+   "rotationOverride": [
+    [
+     "A",
+     "D"
+    ],
+    [
+     "B",
+     "E",
+     "A",
+     "D"
+    ],
+    [
+     "C",
+     "F",
+     "A",
+     "D"
+    ]
+   ],
+   "mapId": "kv23_dau",
+   "mapPath": "Maps/dau/layout.json",
+   "mapName": "Nhật Thần Điện",
+   "familyId": "dau"
+  },
+  {
+   "id": "tuat",
+   "name": "Tuất · Tam Thủ Lôi Khuyển",
+   "guardian": {
+    "name": "Khuyển Trạm",
+    "skill": "Cuộn cảm hú, nối hai cọc liền kề bằng tia điện rộng 1 m trong 4 giây, không nối cặp đang giải đố. Bắn sứ ở một đầu dây hoặc chạy vòng ngoài hình thoi",
+    "speciesId": "tuat_e"
+   },
+   "hint": "Vết chân tóe hồ quang",
+   "gift": "Giáp nối đất giảm 35% sát thương điện",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Táp sét",
+     "shape": "dải",
+     "warningSeconds": 2,
+     "damage": 36,
+     "cue": "Tai giật, lao thẳng theo vệt điện. Lách sang bên.",
+     "unlock": "Dẫn cú táp vào cọc nối đất rồi ngắt cầu dao.",
+     "weakSpot": "hàm pin",
+     "art": "Art/tuat_P1.jpg",
+     "transform": "Đầu giữa cắn, hai đầu bên còn bị khóa dưới giáp.",
+     "secondary": {
+      "key": "D",
+      "name": "Đuôi sấm",
+      "warningSeconds": 2.2,
+      "damage": 25,
+      "cue": "Xích đuôi lóe điện, quét cung sau 110° dài 5 m.",
+      "counter": "Tránh đuôi, đi về vai. Không tích điện ngoài vùng quét."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Lôi võng",
+     "shape": "chéo",
+     "warningSeconds": 2.4,
+     "damage": 42,
+     "cue": "Hai cặp trụ phóng hồ quang chéo. Né ngoài giao tuyến.",
+     "unlock": "Bắn hai sứ cách điện nháy cùng nhịp.",
+     "weakSpot": "cuộn dây lưng",
+     "art": "Art/tuat_P2.jpg",
+     "transform": "Hai khóa nứt, đầu trái và phải mở mắt tạo lưới.",
+     "secondary": {
+      "key": "E",
+      "name": "Nanh song cực",
+      "warningSeconds": 2.7,
+      "damage": 33,
+      "cue": "Hai đầu bên khóa hai vòng 2,5 m khác nhau. Điện nhảy qua đường nối rộng 2 m khi vòng tắt, báo riêng 2 giây.",
+      "counter": "Bước ra ngoài hai vòng rồi né đường nối. Nếu chỉ còn một người, vòng thứ hai nhắm cọc trống."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Trăng điện",
+     "shape": "sóng",
+     "warningSeconds": 2.6,
+     "damage": 46,
+     "cue": "Ngửa đầu hú, ba vòng điện có khe mở từ tâm.",
+     "unlock": "Kích hai cọc ngược cực trước khi tiếng hú dứt.",
+     "weakSpot": "tụ điện dưới cổ",
+     "art": "Art/tuat_P3.jpg",
+     "transform": "Ba đầu lần lượt ngửa lên. Mỗi tiếng tru sinh một sóng điện. Dây xích chỉ cực đang sáng.",
+     "secondary": {
+      "key": "F",
+      "name": "Tam môn địa phủ",
+      "warningSeconds": 3.3,
+      "damage": 42,
+      "cue": "Ba miệng dựng ba cổng điện. Hai cổng có xích kéo căng phóng điện vào dải 4 × 14 m, cổng có xích đứt an toàn.",
+      "counter": "Nhìn hình xích, đi về cổng đứt. Cấm đổi cổng an toàn sau khi chốt."
+     }
+    }
+   ],
+   "death": "Sét rút khỏi ba hàm, vòng cổ gãy làm ba đoạn.",
+   "mapId": "kv23_tuat",
+   "mapPath": "Maps/tuat/layout.json",
+   "mapName": "Lôi Đình Địa Ngục",
+   "familyId": "tuat"
+  },
+  {
+   "id": "thiet_giac",
+   "name": "Hợi · Thiết Trư Hỏa Giác",
+   "guardian": {
+    "name": "Nanh Đen",
+    "skill": "Tì vai dựng khiên trước một trụ dự phòng trong 5 giây, không chắn trụ đã sáng. Nếu cần trụ đó cho cú húc thì khiên tự gập. Bắn bản lề vai đỏ để hạ khiên, đánh dấu trụ khác cho người dẫn",
+    "speciesId": "thiet_giac_e"
+   },
+   "hint": "Rãnh nanh và tiếng van xả",
+   "gift": "Giảm chấn giảm 30% sát thương húc",
+   "phases": [
+    {
+     "phase": 1,
+     "attack": "Lật toa",
+     "shape": "dải",
+     "warningSeconds": 2,
+     "damage": 38,
+     "cue": "Cào móng 2 giây rồi khóa hướng lao. Né khi vạch đứng yên.",
+     "unlock": "Dụ húc vào trụ đang sáng rồi phá khóa thép trên nanh.",
+     "weakSpot": "gốc nanh trái",
+     "art": "Art/thiet_giac_P1.jpg",
+     "transform": "Vây nằm ép như giáp than cũ.",
+     "secondary": {
+      "key": "D",
+      "name": "Nanh nghiền",
+      "warningSeconds": 2.2,
+      "damage": 25,
+      "cue": "Nanh cày hai dải song song 2 × 10 m hướng trước mặt, cách tâm nhau 6 m.",
+      "counter": "Đứng giữa hai dải hoặc né hẳn sang bên. Đòn này không tiêu thụ trụ."
+     }
+    },
+    {
+     "phase": 2,
+     "attack": "Dậm ray",
+     "shape": "dải",
+     "warningSeconds": 2.4,
+     "damage": 42,
+     "cue": "Nhấc chân và dậm hai ray xen kẽ. Đứng trong khe.",
+     "unlock": "Gạt ghi để hai xung dội về cùng bánh đà rồi bắn nút đỏ.",
+     "weakSpot": "van vai phải",
+     "art": "Art/thiet_giac_P2.jpg",
+     "transform": "Sau mỗi nhịp dậm, một vây bật lên như kiếm nung đỏ.",
+     "secondary": {
+      "key": "E",
+      "name": "Xả áp sườn",
+      "warningSeconds": 2.8,
+      "damage": 32,
+      "cue": "Hai van xả hơi lần lượt ra hai hông thành quạt 90° dài 6 m, mỗi bên báo riêng.",
+      "counter": "Đứng trước hoặc sau, tránh hông có cánh quạt đang quay. Không phóng hơi khi van là điểm yếu."
+     }
+    },
+    {
+     "phase": 3,
+     "attack": "Lò quá áp",
+     "shape": "quạt",
+     "warningSeconds": 2.5,
+     "damage": 48,
+     "cue": "Van rít, phun hơi trước mặt rồi xoay quét phía sau. Chạy sang hông.",
+     "unlock": "Dụ hai cú lao phụ vào hai trụ khác nhau trong 20 giây rồi mở van giữa sân.",
+     "weakSpot": "khe tản nhiệt dọc sống lưng",
+     "art": "Art/thiet_giac_P3.jpg",
+     "transform": "Toàn dãy vây dựng đứng. Hai van rít trái và phải rồi phun thành vòng cung. Hạ nanh chuẩn bị hai cú húc nối tiếp.",
+     "secondary": {
+      "key": "F",
+      "name": "Vạn kiếm nham thạch",
+      "warningSeconds": 3.5,
+      "damage": 44,
+      "cue": "Vây lưng bật lên như kiếm. Ba lưỡi đá cắm vào ba dải 3 × 12 m song song, mỗi dải cách tâm nhau 8 m.",
+      "counter": "Vào một trong hai khe rộng 5 m. Kiếm chìm hết trước khi Boss có thể húc, không làm hỏng trụ."
+     }
+    }
+   ],
+   "death": "Van quay chậm rồi tắt. Các lưỡi đá rơi như một hàng domino.",
+   "mapId": "kv23_thiet_giac",
+   "mapPath": "Maps/thiet_giac/layout.json",
+   "mapName": "Hỏa Ngục Khoáng Sơn",
+   "familyId": "thiet_giac"
+  }
+ ],
+ "runRules": {
+  "retryTickets": 0,
+  "wipe": "FAILED",
+  "restartFloor": 1,
+  "resumeFrom": "SUSPENDED",
+  "consumeOnResume": true,
+  "preserveOnPause": true,
+  "resetOnNew": [
+   "order",
+   "runId",
+   "seed",
+   "seals",
+   "gift",
+   "stats",
+   "floor",
+   "phase",
+   "inventory"
+  ],
+  "bossKillWinsTie": true
+ },
+ "phaseDamageMultiplier": [
+  1,
+  1.08,
+  1.16
+ ],
+ "rotation": [
+  [
+   "A",
+   "D"
+  ],
+  [
+   "B",
+   "D",
+   "E",
+   "A"
+  ],
+  [
+   "C",
+   "E",
+   "F",
+   "B",
+   "D",
+   "A"
+  ]
+ ],
+ "safety": {
+  "bossDamageCapFraction": 0.55,
+  "afterHitInvulnerabilityS": 1,
+  "afterHitCCImmunityS": 2,
+  "minRecoveryS": 2.5,
+  "minSoloDoubleSwitchS": 18
+ },
+ "enemies": "enemies.json",
+ "rewards": "rewards.json"
+}

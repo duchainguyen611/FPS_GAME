@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAVE, cavesOf, LINK, pieceRect, room, toWorld } from '../../world/kheVong/layout';
+import { kheVongAir } from '../../world/kheVong/air';
 import { LIGHTING, moodOf } from '../graphics';
 
 /**
@@ -91,6 +92,21 @@ export function mineWater(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMateri
   });
   mat.name = 'vucda-water';
   const w = new THREE.Mesh(surface(), mat); w.renderOrder = 1; w.userData.noBulletHoles = true; return w;
+}
+/** Màu nước tĩnh của các bể: sân 9 nước hồ tím sẫm, sân 11 mặt băng xanh; `edge`: bề rộng bờ bể trong relics.ts. */
+const STILL: Record<number, { deep: number; silt: number; foam: number; edge: number }> = { 9: { deep: 0x1d2038, silt: 0x343560, foam: 0x6f6a94, edge: 0.42 }, 11: { deep: 0x55798a, silt: 0x84a6b4, foam: 0x9fb8c2, edge: 0.22 } };
+/**
+ * Mặt nước tĩnh trong các bể thấp (khối `pool` của yards.json) của sân `stage`; null nếu sân không có bể. Cùng chương trình tô với nước ải 3
+ * nên không biên dịch thêm; tự chạy gợn, không cần gọi gì mỗi khung.
+ */
+export function stillWater(stage: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null {
+  const c = STILL[stage], r = room(stage), pools = r.pieces.filter((p) => p.name === 'pool'); if (!c || !pools.length) return null;
+  const P: number[] = [], K: number[] = []; for (const p of pools) { const q = pieceRect(stage, p), y = p.top - 0.07, x0 = q.minX + c.edge, x1 = q.maxX - c.edge, z0 = q.minZ + c.edge, z1 = q.maxZ - c.edge; for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z1], [x1, z0], [x0, z0]]) { P.push(x, y, z); K.push(1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1));
+  const w = mineWater(), u = w.material.uniforms, m = kheVongAir(stage).mood, a = toWorld(stage, 0, 0), b = toWorld(stage, r.width, r.depth); w.geometry.dispose(); w.geometry = g; w.name = `vucda-be-${stage}`;
+  u.uLevel.value = 0.6; u.uBox.value.set(a.x - PAD, b.z, b.x + PAD, a.z); for (const v of u.uIsl.value as THREE.Vector4[]) v.set(0, -9e3, 0, -9e3); for (const v of u.uCav.value as THREE.Vector3[]) v.set(0, 0, 0); u.uGate.value = 0;
+  for (const [k, hex] of [['uSunCol', m.sun], ['uTop', m.top], ['uMid', m.mid], ['uCloud', m.cloud], ['uDeep', c.deep], ['uSilt', c.silt], ['uFoam', c.foam]] as const) u[k].value.setHex(hex);
+  w.onBeforeRender = () => { u.uTime.value = performance.now() / 1000; }; return w;
 }
 /** Mực nước `y` (m) so với sàn và giờ chạy của gợn. */
 export function setWater(w: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>, y: number, t: number) { w.scale.y = Math.max(0.001, y); w.material.uniforms.uLevel.value = y; w.material.uniforms.uTime.value = t; }

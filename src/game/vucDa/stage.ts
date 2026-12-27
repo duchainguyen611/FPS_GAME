@@ -6,7 +6,7 @@ import { blockedAt, type AABB } from '../../world/collision';
 import type { Character } from '../character';
 import type { Effects } from '../effects';
 import { MOBS, RULES } from './config';
-import { beatsBetween, sceneCam, sceneFrame, type Frame, type SceneId } from './cutscene';
+import { beatsBetween, SCENES, sceneCam, sceneFrame, type Frame, type SceneId } from './cutscene';
 import type { VucDaMode, VucFx } from './mode';
 import { VucDaVisuals } from './visuals';
 
@@ -26,9 +26,9 @@ export const maskInput = (i: InputSource): InputSource => ({
   isDown: (c) => !MASKED.has(c) && i.isDown(c), wasPressed: (c) => !MASKED.has(c) && i.wasPressed(c), rawPressed: (c) => i.rawPressed?.(c) ?? false,
   wasClicked: () => i.wasClicked(), wasRightClicked: () => i.wasRightClicked(), get mouseLeft() { return i.mouseLeft; }, get mouseRight() { return i.mouseRight; }, get locked() { return i.locked; },
 });
-const RADIO: Record<string, string> = { down: 'Man down!', revive: 'Back in the fight!', expose: 'Weak point exposed!', victory: 'Victory!', defeat: 'Mission failed.', gather: 'Area clear, move up!' };
+const RADIO: Record<string, string> = { down: 'Man down!', revive: 'Back in the fight!', expose: 'Weak point exposed!', victory: 'Victory!', defeat: 'Mission failed.', station: 'Area clear, move up!' };
 
-/** Trình diễn của Vực Đá Thức Giấc trên một máy: hình, tiếng, phim ra mắt boss, HUD. Không đụng luật. */
+/** Trình diễn của Vượt ải trên một máy: hình, tiếng, phim ra mắt boss, HUD. Không đụng luật. */
 export class VucDaStage {
   readonly visuals: VucDaVisuals;
   private at = new THREE.Vector3();
@@ -55,7 +55,7 @@ export class VucDaStage {
     this.visuals.event(e, m.time);
     this.hud.event(e, m, me);
     switch (e.k) {
-      case 'state': if (e.p === 'wave') a.siren(1); else if (e.p === 'gather') { a.chime(); this.h.announce(RADIO.gather); } else if (e.p === 'retry') a.stinger('lose'); else if (e.p === 'rest') a.chime(); else if (e.p === 'defeat') { a.stinger('lose'); this.h.announce(RADIO.defeat); } break;
+      case 'state': if (e.p === 'wave') a.siren(1); else if (e.p === 'station') { a.chime(); this.h.announce(RADIO.station); } else if (e.p === 'hint') { a.chime(); a.zombieGrowl(null, m.floor, true); } else if (e.p === 'lift') a.clash(null); else if (e.p === 'defeat') { a.stinger('lose'); this.h.announce(RADIO.defeat); } break;
       // Tiếng gầm vọng từ trong hang: nghe được quái sắp lao ra từ phía nào
       case 'door': a.zombieGrowl(this.pos(e), Math.round(e.z ?? 0) & 7, !!e.big); if (e.big) a.siren(1); break;
       case 'mobDie': a.zombieGrowl(this.pos(e), e.id ?? 1, false); break;
@@ -117,10 +117,12 @@ export class VucDaStage {
 
   /** Cập nhật phim; gọi trước khi đặt máy quay mỗi khung. */
   private playFilm(dt: number) {
-    const m = this.mode, b = m.boss, slain = m.phase === 'slain' && b, id: SceneId | null = slain ? (b.kind === 'thiet_giac' ? 'chet_thiet_giac' : 'chet_liem_trieu') : m.scene && b ? b.kind : m.phase === 'victory' ? 'ket' : null, want = slain ? RULES.slain - m.left : m.scene && b ? b.introT : RULES.outro - m.left;
-    if (id === 'ket') { const k = Math.min(1, Math.max(0, (want - 2.6) / 2.4)); this.h.dawn(k); this.visuals.dawn = k; }
+    const m = this.mode, b = m.boss, slain = m.phase === 'slain', final = m.phase === 'victory';
+    const id: SceneId | null = !b ? null : slain ? `chet_${b.kind}` : final ? `ket_${b.kind}` : b.state === 'intro' ? b.kind : null;
+    const want = slain ? RULES.slain - m.left : final ? RULES.outro - m.left : b?.introT ?? 0;
+    if (final) { const k = Math.min(1, Math.max(0, (want - 2.6) / 2.4)); this.h.dawn(k); this.visuals.dawn = k; }
     if (!id) { if (this.film) { this.hud.cut(); this.film = null; } return; }
-    if (this.film?.id !== id) this.film = { id, t: want - 0.001, at: slain ? sceneFrame(id, { x: b.x, z: b.z, yaw: b.yaw }, (x, y, z) => !blockedAt(this.h.boxes, x, y - 0.2, z, 0.25, 0.4)) : undefined };
+    if (this.film?.id !== id) this.film = { id, t: want - 0.001, at: b && SCENES[id].follow ? sceneFrame(id, { x: b.x, z: b.z, yaw: b.yaw }, (x, y, z) => !blockedAt(this.h.boxes, x, y - 0.2, z, 0.25, 0.4)) : undefined };
     const f = this.film, was = f.t;
     // Theo giờ của trận nhưng chạy mượt theo khung hình
     f.t += dt; if (Math.abs(f.t - want) > 0.12) f.t = want; else f.t += (want - f.t) * 0.1;
@@ -140,9 +142,9 @@ export class VucDaStage {
   frame(dt: number, view: Character) {
     const m = this.mode, t = m.time;
     this.playFilm(dt);
-    this.visuals.update(m, t, dt, m.chars(), view);
+    this.visuals.update(m, t, dt, m.host.chars, view);
     // Quái lấy đà thì gầm: nghe được đòn sắp tới từ phía nào
-    for (const o of m.mobs.list) { if (o.state === 'wind' && this.winds.get(o.id) !== 'wind') this.h.audio.zombieGrowl(new THREE.Vector3(o.x, o.y + 1, o.z), o.id, !!MOBS[o.kind].big); this.winds.set(o.id, o.state); }
+    for (const o of m.mobs.list) { if (o.state === 'wind' && this.winds.get(o.id) !== 'wind') this.h.audio.zombieGrowl(new THREE.Vector3(o.x, o.y + 1, o.z), o.id, MOBS[o.kind].size !== 'small'); this.winds.set(o.id, o.state); }
     if (this.winds.size > 80) this.winds.clear();
     if (t > this.growlAt && m.mobs.list.length) { this.growlAt = t + 2.2; const o = m.mobs.list[Math.floor(Math.random() * m.mobs.list.length)]; this.h.audio.zombieGrowl(new THREE.Vector3(o.x, o.y + 1, o.z), o.id, false); }
   }

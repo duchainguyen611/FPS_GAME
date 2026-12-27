@@ -1,9 +1,10 @@
 import { hash, noise, type V3 } from '../saPa/kit';
-import { boardAspect, boardUV, markUV, type Mark } from './atlas';
+import { boardAspect, boardUV, markUV, onSigns, type Mark } from './atlas';
 import type { Forge } from './forge';
 import { creteFloor, decal } from './ground';
-import { LINK, pieceRect, type Piece } from './layout';
-import { BOARD, CRETE, GLASS, hazard, IRON, LAMP, LUMP, MARK, PAINT, TIN, WOOD, YELLOW } from './parts';
+import { LINK, type Piece } from './layout';
+import { localRect } from './local';
+import { BOARD, CRETE, GLASS, hazard, IRON, LAMP, LUMP, MARK, PAINT, SIGN, TIN, WOOD, YELLOW } from './parts';
 import type { Yard } from './yard';
 
 /** Từng khối của layout.json dựng thành đồ thật, vừa khít hộp va chạm (lệch không quá khoảng 8 cm ở tầm người). */
@@ -11,7 +12,7 @@ const HALF = Math.PI / 2, TEAL = 0x7fa6a6, OXIDE = 0x97705c, PATINA = 0x7b7350;
 /** Vết dán trên mặt đứng của khung `at` đang dựng (mặt trước +z): tâm (x, y), rộng `w`, cao `h`. */
 const stain = (f: Forge, m: Mark, x: number, y: number, z: number, w: number, h: number, k: number) => f.sheet(MARK, [x, y, z], [w / 2, 0, 0], [0, h / 2, 0], markUV(m), 0xffffff, k);
 /** Biển chữ mặt trước +z, có viền thép và lưng. */
-export function board(f: Forge, id: string, x: number, y: number, z: number, w: number, back = true) { const h = w / boardAspect(id); f.sheet(BOARD, [x, y, z + 0.022], [w / 2, 0, 0], [0, h / 2, 0], boardUV(id), 0xffffff); if (back) f.box(PAINT, x - w / 2 - 0.02, y - h / 2 - 0.02, z - 0.02, x + w / 2 + 0.02, y + h / 2 + 0.02, z + 0.018, 0x6a6f70); }
+export function board(f: Forge, id: string, x: number, y: number, z: number, w: number, back = true) { const h = w / boardAspect(id); f.sheet(onSigns(id) ? SIGN : BOARD, [x, y, z + 0.022], [w / 2, 0, 0], [0, h / 2, 0], boardUV(id), 0xffffff); if (back) f.box(PAINT, x - w / 2 - 0.02, y - h / 2 - 0.02, z - 0.02, x + w / 2 + 0.02, y + h / 2 + 0.02, z + 0.018, 0x6a6f70); }
 /** Khối đổ bóng hình hộp (Forge.shade). */
 const gloom = (f: Forge, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => f.shade(() => f.box(CRETE, x0, y0, z0, x1, y1, z1, 0, { skip: 'b' }));
 const NUL = [[0, 0], [0, 0], [0, 0], [0, 0]];
@@ -66,7 +67,7 @@ function window_(f: Forge, fine: Forge, x: number, y: number, seed: number, lit 
 }
 /** Nhà cân: chân bê tông, vách tôn sóng, khung thép, cửa sổ, cửa ra vào quay vào giữa sân, mái tôn dốc có máng. `side`: hướng cửa (1 = +x). */
 function shed(yd: Yard, p: Piece, no: number) {
-  const r = pieceRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), X = p.w / 2, Z = p.d / 2, H = p.top, side = p.x < yd.W / 2 ? 1 : -1, hue = [TEAL, 0x8dab9f, 0x7ba0ac, 0x93a898][no - 1];
+  const r = localRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), X = p.w / 2, Z = p.d / 2, H = p.top, side = p.x < yd.W / 2 ? 1 : -1, hue = [TEAL, 0x8dab9f, 0x7ba0ac, 0x93a898][no - 1];
   f.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, side > 0 ? HALF : -HALF, () => {   // khung nhà: mặt trước +z là phía cửa, rộng 2Z theo x, sâu 2X
     s.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, side > 0 ? HALF : -HALF, () => {
       f.block(CRETE, -Z - 0.03, 0, -X - 0.03, Z + 0.03, 0.36, X + 0.03, 0.04, 0xa8a89e, { ao: 0.5, rough: 0.02, seed: no });
@@ -108,7 +109,7 @@ function roofJunk(f: Forge, s: Forge, no: number, H: number, top: number, E: num
 
 /** Băng tải: khung thép hình, con lăn, mặt băng cao su trũng, than cục, tang cuốn hai đầu. */
 function belt(yd: Yard, p: Piece) {
-  const r = pieceRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), Z = p.d / 2, X = p.w / 2, H = p.top;
+  const r = localRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), Z = p.d / 2, X = p.w / 2, H = p.top;
   f.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => s.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => {
     for (const m of [-1, 1]) {
       const x = m * (X - 0.07); f.box(PAINT, x - 0.07, H - 0.36, -Z, x + 0.07, H - 0.06, Z, 0xb8892e, { ao: 0.75 }); f.box(IRON, x - 0.09, H - 0.08, -Z, x + 0.09, H - 0.04, Z, 0x8b7a68, { skip: 'b' });
@@ -129,7 +130,7 @@ function hazardStrip(f: Forge, x: number, y: number, Z: number, m: number) { con
 
 /** Trụ hãm: lõi bê tông sứt, thép góc, đai có bu lông, băng vàng đen mòn. Chừa mặt đèn trạng thái ở y 1,95 và chóp y 3,03 (VucDaVisuals). */
 function brake(yd: Yard, p: Piece) {
-  const r = pieceRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), H = p.top, sd = p.x * 3 + p.y;
+  const r = localRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), H = p.top, sd = p.x * 3 + p.y;
   f.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => s.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => {
     f.block(CRETE, -0.95, 0, -0.95, 0.95, H - 0.06, 0.95, 0.07, 0xaeb0a9, { ao: 0.5, rough: 0.03, seed: sd }); f.block(CRETE, -1.07, 0, -1.07, 1.07, 0.28, 1.07, 0.06, 0x9b9d96, { ao: 0.5, rough: 0.03, seed: sd + 1 });
     gloom(f, -0.88, 0, -0.88, 0.88, H - 0.08, 0.88); f.block(IRON, -0.72, H - 0.08, -0.72, 0.72, H + 0.02, 0.72, 0.04, 0xa08a78);
@@ -146,7 +147,7 @@ function brake(yd: Yard, p: Piece) {
 
 /** Bệ đá trú: bia đá xanh chạm mặt trống đồng, đai đồng, khiên sáng ở cả hai mặt cho dễ nhận chỗ trú. */
 function shelter(yd: Yard, p: Piece) {
-  const r = pieceRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), X = p.w / 2, Z = p.d / 2, H = p.top, sd = p.x + p.y * 3, ST = 0xa4aca4;
+  const r = localRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), X = p.w / 2, Z = p.d / 2, H = p.top, sd = p.x + p.y * 3, ST = 0xa4aca4;
   f.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => s.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => {
     f.block(CRETE, -X - 0.05, 0, -Z - 0.05, X + 0.05, 0.3, Z + 0.05, 0.07, 0x8f968f, { ao: 0.5, rough: 0.04, seed: sd }); f.block(CRETE, -X, 0.24, -Z, X, 0.52, Z, 0.09, 0x9ba29a, { rough: 0.03, seed: sd + 1 });
     f.block(CRETE, -X + 0.07, 0.4, -Z + 0.07, X - 0.07, H - 0.3, Z - 0.07, 0.16, ST, { ao: 0.72, rough: 0.05, seed: sd + 2 });
@@ -219,7 +220,7 @@ function island(yd: Yard, p: Piece) {
 }
 /** Dốc lên bệ: khía chống trượt ngang, hai má bê tông. */
 function ramp(yd: Yard, p: Piece) {
-  const r = pieceRect(yd.id, p), up = p.slope > 0, hi = up ? r.maxX : r.minX, lo = up ? r.minX : r.maxX, H = p.top, n = Math.round(p.d / 1.6);
+  const r = localRect(yd.id, p), up = p.slope > 0, hi = up ? r.maxX : r.minX, lo = up ? r.minX : r.maxX, H = p.top, n = Math.round(p.d / 1.6);
   for (let j = 0; j < n; j++) {
     const z1 = r.maxZ - ((r.maxZ - r.minZ) * j) / n, z0 = r.maxZ - ((r.maxZ - r.minZ) * (j + 1)) / n, f = yd.base(p.y), M = 3;
     for (let i = 0; i < M; i++) { const a = r.minX + ((r.maxX - r.minX) * i) / M, b = r.minX + ((r.maxX - r.minX) * (i + 1)) / M, Y = (x: number) => (H * (x - lo)) / (hi - lo), k = (x: number, z: number) => (0.62 + 0.4 * (Y(x) / H)) * (0.8 + noise(x * 0.8, z * 0.8, 71) * 0.36); f.quad(CRETE, [a, Y(a), z1], [b, Y(b), z1], [b, Y(b), z0], [a, Y(a), z0], [[a, z1], [b, z1], [b, z0], [a, z0]], 0xb9bcb2, [k(a, z1), k(b, z1), k(b, z0), k(a, z0)]); }
@@ -241,7 +242,7 @@ export function structure(yd: Yard, p: Piece, no: number) {
   if (p.name === 'shelter') return shelter(yd, p);
   if (p.name === 'guard') return guard(yd, p);
   // Tường lửng dọc sân, tường hai đầu, tường hành lang: mặt trong là mặt nhìn từ sân
-  const r = pieceRect(yd.id, p), long = p.d > p.w, seed = Math.round(p.x * 7 + p.y * 3 + yd.id * 100), H = p.top;
+  const r = localRect(yd.id, p), long = p.d > p.w, seed = Math.round(p.x * 7 + p.y * 3 + yd.id * 100), H = p.top;
   if (long) {
     const link = p.y > yd.D, left = link ? p.x < yd.W / 2 : p.x < yd.W / 2, step = 25, n = Math.max(1, Math.ceil(p.d / step));   // khúc dài cắt theo khúc sân
     for (let i = 0; i < n; i++) { const a = p.y - p.d / 2 + (p.d * i) / n, b = a + p.d / n, f = yd.base((a + b) / 2), s = yd.small((a + b) / 2), y = left ? a : b; f.at(left ? r.maxX : r.minX, 0, yd.wz(y), left ? HALF : -HALF, () => s.at(left ? r.maxX : r.minX, 0, yd.wz(y), left ? HALF : -HALF, () => panelWall(f, s, b - a, H, p.w, seed + i * 17))); }

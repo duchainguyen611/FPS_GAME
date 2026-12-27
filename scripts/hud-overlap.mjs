@@ -4,7 +4,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/hud-overlap'; mkdirSync(dir, { recursive: true });
+const dir = process.env.OUT ?? 'production/qa/evidence/hud-overlap'; mkdirSync(dir, { recursive: true });
 const want = (process.argv[2] ?? 'vuc,bom').split(','), SIZES = [[1024, 600], [1280, 720], [1366, 768], [1920, 1080]];
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 let total = 0;
@@ -45,11 +45,11 @@ for (const mode of want) {
   await look('thuong'); await look('chat'); await fill(false);
   if (mode === 'vuc') {
     const go = (f) => p.evaluate(f);
-    await go(() => { const m = window.__game.vuc; m.enterStage(5, true); m.startBoss(); m.boss.skipIntro(); }); await p.waitForTimeout(500);
-    await go(() => { const g = window.__game, m = g.vuc, w = m.machines[0]; setInterval(() => { if (window.__stay) g.player.pos.set(w.x, 0, w.z - 0.9); }, 16); window.__stay = true; window.__vh = g.vucHud; g.vucHud.note('Hai người cần kéo gần cùng lúc', 'Giữ F ở hai tời', 60); g.vucHud.tips = ['Kéo hai tời gần cùng lúc để mở giáp ngực. Bắn đúng mặt trời đồng giữa ngực.']; g.vucHud.tipLeft = 0; });
+    await go(() => { const m = window.__game.vuc; m.jump(5, 'hac_long_dia_tam', 'boss'); m.boss.skipIntro(); }); await p.waitForTimeout(500);
+    await go(() => { const g = window.__game, m = g.vuc, w = m.devices[0]; setInterval(() => { if (window.__stay) g.player.pos.set(w.x, 0, w.z - 0.9); }, 16); window.__stay = true; window.__vh = g.vucHud; g.vucHud.note('Hai người cần kéo gần cùng lúc', 'Giữ F ở hai tời', 60); g.vucHud.tips = ['Kéo hai tời gần cùng lúc để mở giáp ngực. Bắn đúng mặt trời đồng giữa ngực.']; g.vucHud.tipLeft = 0; });
     await look('boss_dung_toi'); await look('boss_chat');
     await go(() => { const g = window.__game, m = g.vuc, p = g.player; window.__stay = false; m.slot(p).state = 'down'; m.slot(p).bleed = 99; }); await look('guc');
-    await go(() => { const g = window.__game, m = g.vuc; m.enterStage(3, true); m.phase = 'rest'; m.until = m.time + 999; g.vucHud.open('up', m, g.player); }); await look('nang_cap');
+    await go(() => { const g = window.__game, m = g.vuc; m.jump(3, 'mao', 'boss'); m.reward(); m.phase = 'gift'; m.until = m.time + 999; g.vucHud.open('up', m, g.player); }); await look('nang_cap');
     await go(() => { const g = window.__game; g.vucHud.close(); g.vucHud.open('shop', g.vuc, g.player); }); await look('kho');
     await go(() => window.__game.vucHud.close()); await p.keyboard.down('Tab'); await look('bang_diem'); await p.keyboard.up('Tab');
   }

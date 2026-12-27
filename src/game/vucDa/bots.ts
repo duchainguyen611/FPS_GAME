@@ -1,22 +1,22 @@
 import { lineOfSight, supportBelow } from '../../world/collision';
-import { inRoom, marks, room, toRoom, toWorld } from '../../world/kheVong/layout';
+import { inRoom, room, toWorld } from '../../world/kheVong/layout';
 import type { NavPoint } from '../../world/nav';
 import type { Character } from '../character';
-import { Boar, Dragon, Shrimp } from './boss';
-import { BOTS, MOBS, RULES, type BotRole } from './config';
-import type { Mob } from './mobs';
-import type { MachineObj, UnitRef, Use, VucDaMode } from './mode';
-import { maxHp } from './rules';
+import { BOTS, MOBS, type BotRole } from './config';
+import { LOOKS, type Device } from './devices';
+import type { Mob, Part, Unit } from './mobs';
+import type { UnitRef, Use, VucDaMode } from './mode';
+import { isLock } from './puzzles';
+import { GIFTS } from './relics';
+import { isElite } from './rules';
 import { dist, escape, fwd, inside, wrap, yawTo, type Strike } from './strikes';
 
-/** Cách bot nghĩ và ngắm (mục 09): số chỉnh được gom ở đây, không đổi theo độ khó. */
+/** Cách bot nghĩ và ngắm (KheVong_23.md mục 6, AI đồng đội): số chỉnh được gom ở đây, không đổi theo độ khó. */
 export const BOT = {
-  think: [0.12, 0.2], react: [0.4, 0.75], turn: 5.5, aim: 2 * (Math.PI / 180), /** Phần đòn bot không kịp để ý (như người thật mải bắn). */ blind: 0.18, /** Bắn theo loạt: giây bắn, giây nghỉ. */ burst: [0.9, 0.45], settle: 0.35, fire: 0.05, lease: 1, stuck: 1.5, tries: 3,
-  medkit: 0.45, spread: [4, 7], keep: { wave: 9, boss: 13 }, kite: 4.5, finishPad: 0.3, hunt: 4, vent: 0.5, /** Khoảng trống chừa quanh miệng hang quái khi chọn chỗ đứng (m). */ mouth: 4, /** Tới gần chừng này thì dừng lại giữ F: người gục; máy và thùng đạn có hộp chặn nên đứng xa hơn, vẫn trong RULES.useRange. */ reach: { revive: 1.4, prop: 2.1 },
-  /**
-   * Mỗi ải một thùng đạn: tối đa `team` bot đi lấy một lượt. low: còn dưới phần kho này thì đi; calm: lúc sân sạch quái thì đi sớm hơn, trong `far` m;
-   * áp tải xe mà có từ `swarm` con trong `near` m quanh mình thì ở lại đánh tới khi súng chính cạn hẳn.
-   */
+  think: [0.12, 0.2], react: [0.4, 0.75], turn: 5.5, aim: 2.8 * (Math.PI / 180), /** Phần đòn bot không kịp để ý (như người thật mải bắn). */ blind: 0.42, /** Phần lượt bot chọn nhầm van / gương. */ wrong: 0.12, /** Bắn theo loạt: giây bắn, giây nghỉ. */ burst: [0.7, 0.5], settle: 0.35, fire: 0.05, lease: 1, stuck: 1.5, tries: 3,
+  medkit: 0.5, spread: [4, 7], keep: { wave: 9, boss: 12 }, kite: 4.5, finishPad: 0.3, hunt: 4, /** Khoảng trống chừa quanh miệng hang quái khi chọn chỗ đứng (m). */ mouth: 4, /** Tới gần chừng này thì dừng lại giữ F: người gục; máy và thùng đạn có hộp chặn nên đứng xa hơn, vẫn trong RULES.useRange. */ reach: { revive: 1.4, prop: 2.1 },
+  /** Đi nấp trước đòn cả sân bao lâu (giây dư). */ hide: 1.1,
+  /** Mỗi sân một thùng đạn: tối đa `team` bot đi lấy một lượt. low: còn dưới phần kho này thì đi; calm: lúc sân sạch quái thì đi sớm hơn, trong `far` m; áp tải xe mà có từ `swarm` con trong `near` m quanh mình thì ở lại đánh tới khi súng chính cạn hẳn. */
   ammo: { team: 2, low: 0.25, calm: 0.6, far: 30, swarm: 3, near: 14 },
 } as const;
 
@@ -29,6 +29,7 @@ interface Mind {
 }
 /** Quyền tạm cho một việc: một người cứu một nạn nhân, một người một máy. */
 interface Lease { by: number; until: number }
+const TECH: BotRole[] = ['tech', 'front', 'gunner', 'medic'];
 
 /** Đồng đội bot: điều phối viên giao việc theo quyền tạm, mỗi bot tự né, đi và bắn bằng cùng đường với người thật. */
 export class VucDaBots {
@@ -49,6 +50,7 @@ export class VucDaBots {
 
   update(dt: number) {
     const m = this.m, t = m.time;
+    if (m.frozen) return;
     for (const [k, l] of this.leases) if (t > l.until) this.leases.delete(k);
     for (const c of m.host.chars) {
       if (c.human || !c.alive) continue;
@@ -60,134 +62,182 @@ export class VucDaBots {
     }
   }
 
+  // ───────────────────────── Chọn bảo vật ─────────────────────────
+
+  /** Ô bảo vật bot lấy (Phan_Thuong.md): Bình hồi máu / cứu người, Duy hỏa lực, Khải khắc chế, Sơn giáp hoặc cơ động; hoà thì ô 1. */
+  pickGift(c: Character): number {
+    const m = this.m, role = this.mind(c).role, taken = m.host.chars.filter((o) => o !== c && m.slot(o).pick >= 0).map((o) => m.offer[m.slot(o).pick]), healers = new Set(['rapid_aid', 'med_beacon', 'field_kit', 'sun_crest', 'snake_shed']), tank = new Set(['pearl_shield', 'ward', 'bull_horn', 'boar_arm', 'spring_boots', 'tether', 'tiger_fang', 'dragon_scale', 'iron_fan']);
+    const v = m.offer.map((id, i) => {
+      const g = GIFTS[id]; let n = i === 0 ? 1 : 0;
+      if (role === 'medic' && healers.has(id) && taken.filter((x) => healers.has(x)).length < 2) n += 5;
+      if (role === 'gunner' && g.group === 'weapon') n += 4;
+      if (role === 'tech' && i === 0) n += 4;
+      if (role === 'front' && tank.has(id)) n += 4;
+      return n - taken.filter((x) => x === id).length * 0.5;
+    });
+    return v.indexOf(Math.max(...v));
+  }
+  /** Bấm E khi đáng dùng. */
+  private useGift(b: Mind) {
+    const m = this.m, c = b.c, s = m.slot(c), id = s.gift;
+    if (!id || !GIFTS[id].manual || m.time < s.g.cd || b.use) return;
+    const p = GIFTS[id].p, hurt = m.up().filter((o) => o.health < m.maxHp - 15), foes = (r: number) => m.mobs.list.filter((o) => o.lair < 0 && !isElite(o.kind) && dist(o, c.pos) < r).length, eye = this.eye(c);
+    const ok = id === 'bull_horn' ? !!m.boss && this.known(b).some((k) => k.fire - m.time < 0.8 && inside(k.shape, c.pos.x, c.pos.z, c.pos.y, 0.3))
+      : id === 'cat_bell' ? foes(p.radius) >= 2 && !m.devices.some((d) => m.openDevice(d) && dist(d, c.pos) < 5)
+      : id === 'goat_ice' ? foes(p.radius) >= 2
+      : id === 'spring_boots' ? !!b.dodge && dist(b.dodge, c.pos) > 2.5 && c.hSpeed() > 2
+      : id === 'med_beacon' ? hurt.filter((o) => dist(o.pos, c.pos) < p.radius).length >= 2
+      : id === 'field_kit' ? hurt.some((o) => o !== c && o.health < m.maxHp - p.heal && dist(o.pos, c.pos) < p.range)
+      : id === 'fog_bomb' ? this.downed().some((o) => dist(o.pos, c.pos) < 4) && foes(16) > 0
+      : id === 'cleanser' ? m.up().some((o) => m.time < m.slot(o).slow && dist(o.pos, c.pos) < p.radius)
+      : id === 'hunter' ? !!b.target && b.target.kind !== 'device' && !!this.aim(b.target, c) && lineOfSight(m.host.boxes, eye, this.aim(b.target, c)!) && this.offAim(c, this.aim(b.target, c)!) < 0.05 : false;
+    if (ok) m.gifts.use(c);
+  }
+
   // ───────────────────────── Nghĩ ─────────────────────────
 
-  /** Vùng đánh bot đã kịp nhận ra (mỗi bot chậm 0,3–0,55 giây từ lúc có dấu báo). */
+  /** Vùng đánh bot đã kịp nhận ra (mỗi bot chậm 0,35–0,6 giây từ lúc có dấu báo). */
   private known(b: Mind): Strike[] { const t = this.m.time; return this.m.strikes.filter((s) => !s.mark && t >= s.start + b.react && t < s.until + 0.05 && !this.missed(b, s)); }
   /** Bot có lỡ mắt với đòn này không: cố định theo đòn và người, nên không nhấp nháy giữa các lần nghĩ. Đòn lớn cả sân thì luôn thấy. */
-  private missed(b: Mind, s: Strike) { if (s.shape.k === 'flood' || s.shape.k === 'all') return false; const v = Math.sin(s.id * 127.1 + b.c.id * 311.7 + this.m.seed * 0.37) * 43758.5453; return v - Math.floor(v) < BOT.blind; }
+  private missed(b: Mind, s: Strike) { return s.shape.k !== 'all' && this.dice(b, s.id * 127.1) < BOT.blind; }
+  /** Số 0…1 cố định theo người và một mã. */
+  private dice(b: Mind, key: number) { const v = Math.sin(key + b.c.id * 311.7 + this.m.seed * 0.37) * 43758.5453; return v - Math.floor(v); }
   private claim(key: string, c: Character): boolean { const l = this.leases.get(key), t = this.m.time; if (l && l.by !== c.id) return false; this.leases.set(key, { by: c.id, until: t + BOT.lease }); return true; }
   private free(key: string, c: Character) { const l = this.leases.get(key); return !l || l.by === c.id; }
   /** Người thật đang cứu / vận hành thì bot không giành. */
   private taken(kind: Use['kind'], id: number, c: Character) { return this.m.host.chars.some((o) => o !== c && this.m.slots.get(o.id)?.use?.kind === kind && this.m.slots.get(o.id)!.use!.id === id); }
 
   private think(b: Mind) {
-    const m = this.m, c = b.c, t = m.time, s = m.slot(c);
+    const m = this.m, c = b.c, s = m.slot(c);
     b.goal = null; b.use = null; b.task = '';
     b.dodge = this.dodge(b);
-    if (!m.fighting) { this.offDuty(b); b.target = null; return; }
+    if (m.march) { b.target = null; b.dodge = null; b.goal = m.marchSpot(b.follow); b.task = 'Sang ải kế'; return; }
+    if (!m.fighting) { b.task = 'Chuẩn bị'; b.target = null; return; }
     this.pickTarget(b);
-    if (m.time < s.root) { b.task = 'Bị trói'; return; }
-    if (this.special(b)) return;
+    this.useGift(b);
+    if (this.hide(b)) return;
     const job = this.job(b);
     if (job) { b.goal = job.at; b.use = job.use; b.task = job.task; return; }
     if (this.wantAmmo(b)) return;
-    if (c.health < maxHp(s.ups) * BOT.medkit && s.kits > 0 && !b.dodge && this.nearest(c) > 4) { m.startHeal(c); b.task = 'Dùng túi cứu thương'; }
+    if (c.health < m.maxHp * BOT.medkit && s.kits > 0 && !b.dodge && this.nearest(c) > 4) { m.startHeal(c); b.task = 'Dùng túi cứu thương'; }
     this.station(b);
     b.goal = this.offMouth(c, b.goal);
-    void t;
   }
 
   /** Tránh đòn: chỗ an toàn gần nhất theo những vùng đã nhận ra. */
   private dodge(b: Mind): P3 | null {
-    const m = this.m, c = b.c, t = m.time, seen = this.known(b).filter((s) => s.shape.k !== 'flood' && s.shape.k !== 'all');
+    const m = this.m, c = b.c, t = m.time, seen = this.known(b).filter((s) => s.shape.k !== 'all');
     const hot = seen.filter((s) => { if (s.hits.has(c.id) || !inside(s.shape, c.pos.x, c.pos.z, c.pos.y, 0.45)) return false; return !s.from || s.owner >= 0 || !this.covered(s, c.pos); });
     if (!hot.length) return null;
     // Đang giữ F mà xong kịp rồi vẫn thoát được với 0,3 giây dư thì làm nốt
-    const e = escape(m.ground, c.pos, seen.map((s) => s.shape)) ?? escape(m.ground, c.pos, hot.map((s) => s.shape));
     const u = m.slot(c).use, fire = Math.min(...hot.map((s) => s.fire));
+    let e = escape(m.ground, c.pos, seen.map((s) => s.shape)) ?? escape(m.ground, c.pos, hot.map((s) => s.shape));
+    // Đòn quét từng làn: làn bên cạnh tắt trước khi làn mình cháy thì đứng sát mép chờ rồi bước sang
+    const early = seen.filter((s) => s.until + 0.55 < fire && !hot.includes(s));
+    if (early.length) {
+      const f = escape(m.ground, c.pos, seen.filter((s) => !early.includes(s)).map((s) => s.shape));
+      if (f && (!e || f.d < e.d - 0.5)) { const burn = early.filter((s) => inside(s.shape, f.x, f.z, c.pos.y, 0.2)), k = burn.length ? Math.max(0, f.d - 1.9) / (f.d || 1) : 1; e = { x: c.pos.x + (f.x - c.pos.x) * k, z: c.pos.z + (f.z - c.pos.z) * k, d: f.d * k }; }
+    }
+    // Người đang dụ đòn đứng yên tới khi nhịp cần thiết khoá vùng, miễn là sau đó vẫn chạy kịp
+    const stay = m.boss?.baiting && m.boss.target === c.id ? m.boss.stayUntil : 0;
+    if (e && t < stay && (fire - stay) * 4.4 > e.d) return null;
     if (u && e && t + (u.need - u.held) + e.d / 4.6 + BOT.finishPad < fire) return null;
     if (!e) { const f = fwd(c.yaw); return { x: c.pos.x - f.x * 3, y: c.pos.y, z: c.pos.z - f.z * 3 }; }
     return { x: e.x, y: c.pos.y, z: e.z };
   }
   private covered(s: Strike, p: P3) { return !!s.from && [0.5, 1.2].every((h) => !lineOfSight(this.m.host.boxes, s.from!, { x: p.x, y: p.y + h, z: p.z })); }
 
-  /** Triều điện (tủ hoặc đảo khô) và Nhật thực (tời hoặc bệ đá). true: đã có việc. */
-  private special(b: Mind): boolean {
-    const m = this.m, c = b.c, t = m.time, k = this.known(b), flood = k.find((s) => s.shape.k === 'flood'), dark = k.find((s) => s.shape.k === 'all');
-    if (flood) {
-      const o = m.machines.find((x) => x.kind === 'cabinet' && x.state === 'ready');
-      if (o && !this.taken('machine', o.id, c)) {
-        // Người tới kịp và gần nhất nhận tủ; không ai kịp thì lên đảo
-        const eta = (x: Character) => dist(x.pos, o) * 1.15 / 5 + RULES.hold.cabinet + 0.4;
-        const best = this.team().filter((x) => t + eta(x) < flood.fire).sort((p, q) => eta(p) - eta(q))[0];
-        if (best === c && this.claim(`machine${o.id}`, c)) { b.goal = o; b.use = { kind: 'machine', id: o.id }; b.task = 'Ngắt tủ điện'; b.dodge = null; return true; }
-      }
-      if (c.pos.y < 0.55) {
-        const u = m.slot(c).use, g = m.dryGoal(c);
-        if (u?.kind === 'revive' && g && t + u.need - u.held + g.d / 4.6 + BOT.finishPad < flood.fire) return false;
-        if (g && t + g.d / 4.6 + 1.6 > flood.fire - 1.5) { b.goal = g; b.task = 'Lên đảo khô'; b.dodge = null; return true; }
-        // Còn sớm: vẫn cứu người nếu kịp quay lên
-        const d = this.downed().find((o) => g && t + dist(o.pos, c.pos) / 4.6 + 3 + 14 / 4.6 < flood.fire && this.free(`revive${o.id}`, c));
-        if (!d && g) { b.goal = g; b.task = 'Lên đảo khô'; return true; }
-      } else if (!this.downed().some((o) => o.pos.y > 0.5)) { b.task = 'Giữ đảo khô'; b.goal = { x: c.pos.x, y: c.pos.y, z: c.pos.z }; b.dodge = null; return true; }
-    }
-    if (dark) {
-      const o = this.winchJob(b, dark.fire);
-      if (o) { b.goal = o; b.use = { kind: 'machine', id: o.id }; b.task = 'Kéo tời ngắt Nhật thực'; return true; }
-      const g = m.shelterPath(c);
-      if (g) { b.goal = { x: g.x, y: 0, z: g.z }; b.task = 'Nấp sau bệ đá'; b.dodge = null; return true; }
-    }
-    return false;
+  /** Đòn cả sân: tới lúc phải chạy thì bỏ mọi việc đi nấp sau vật chắn. true: đang đi nấp. */
+  private hide(b: Mind): boolean {
+    const m = this.m, c = b.c, all = this.known(b).find((s) => s.shape.k === 'all');
+    if (!all) return false;
+    const g = m.shelterPath(c);
+    if (!g) return false;
+    const u = m.slot(c).use;
+    if (m.time + g.d / 4.4 + BOT.hide + (u ? u.need - u.held : 0) < all.fire && (u || this.puzzleWork())) return false;   // còn kịp làm nốt máy rồi mới chạy
+    b.goal = { x: g.x, y: 0, z: g.z }; b.task = 'Nấp sau vật chắn'; b.dodge = null;
+    return true;
   }
-  private team() { return this.m.up().filter((c) => !c.human && this.m.time >= this.m.slot(c).root); }
+  private puzzleWork() { const st = this.m.boss?.puzzle.current; return !!st && (st.t === 'use' || st.t === 'shoot'); }
+  private team() { return this.m.up().filter((c) => !c.human); }
   private downed() { return this.m.host.chars.filter((c) => c.alive && this.m.slot(c).state === 'down'); }
   private nearest(c: Character) { return Math.min(99, ...this.m.mobs.list.map((o) => dist(o, c.pos))); }
-  private winchJob(b: Mind, by: number): MachineObj | null {
-    const c = b.c, t = this.m.time, dragon = this.m.boss instanceof Dragon ? this.m.boss : null;
-    if (!dragon) return null;
-    const open = dragon.winches.filter((w) => w.state === 'ready'), latched = dragon.winches.some((w) => w.state === 'latched');
-    if (!open.length || (!latched && open.length < 2) || (!latched && this.team().length < 2 && by < 1e8)) return null;
-    for (const w of open) {
-      if (this.taken('machine', w.id, c) || t + dist(w, c.pos) / 5 + RULES.hold.winch + 0.4 > by) continue;
-      if (this.best(w, `machine${w.id}`, ['tech', 'front', 'gunner', 'medic']) === c && this.claim(`machine${w.id}`, c)) return w;
-    }
-    return null;
-  }
   /** Bot hợp việc nhất: gần hơn, đúng vai được cộng điểm, bỏ người đang giữ việc khác hoặc đang cứu. */
   private best(at: { x: number; z: number }, key: string, roles: BotRole[]): Character | null {
     const l = this.leases.get(key), hold = l && this.m.char(l.by);
     if (hold && this.m.standing(hold)) return hold;
-    const others = [...this.leases].filter(([k]) => k !== key), busy = new Set(others.map(([, v]) => v.by)), tied = new Set(others.filter(([k]) => k !== 'cart' && k !== 'hold' && !k.startsWith('ammo')).map(([, v]) => v.by));
-    const v = (c: Character) => dist(c.pos, at) + Math.max(0, roles.indexOf(this.mind(c).role)) * 3 + (c.health < 35 ? 6 : 0);
+    const others = [...this.leases].filter(([k]) => k !== key), busy = new Set(others.map(([, v]) => v.by)), tied = new Set(others.filter(([k]) => k !== 'hold' && !k.startsWith('ammo')).map(([, v]) => v.by));
+    const v = (c: Character) => dist(c.pos, at) + Math.max(0, roles.indexOf(this.mind(c).role)) * 3 + (c.health < 35 ? 6 : 0) + (this.m.boss?.target === c.id && this.m.boss.attacking ? 8 : 0);
     const able = this.team().filter((c) => (this.mind(c).avoid.get(key) ?? 0) < this.m.time).sort((a, b) => v(a) - v(b));
-    // Hết người rảnh: người đang đi cùng xe / giữ vòng / đi lấy đạn bỏ đó ra làm, không thì bot sống sót cuối cùng đứng chờ mãi
+    // Hết người rảnh: người đang giữ vòng / đi lấy đạn bỏ đó ra làm, không thì bot sống sót cuối cùng đứng chờ mãi
     return able.find((c) => !busy.has(c.id)) ?? able.find((c) => !tied.has(c.id)) ?? null;
   }
 
   private job(b: Mind): { at: P3; use: Mind['use']; task: string } | null {
     const m = this.m, c = b.c, t = m.time, o = m.order;
     // Cứu người: sắp hết giờ trước; hai người gục thì cử hai người
-    const down = this.downed().sort((p, q) => m.slot(p).bleed - m.slot(q).bleed);
-    for (const d of down) {
+    for (const d of this.downed().sort((p, q) => m.slot(p).bleed - m.slot(q).bleed)) {
       const key = `revive${d.id}`;
       if (this.taken('revive', d.id, c) && !m.slot(c).use) continue;
-      const wait = this.m.boss instanceof Boar && m.strikes.some((s) => s.owner === -1 && !s.mark && inside(s.shape, d.pos.x, d.pos.z, d.pos.y, 0.6));
+      const wait = m.strikes.some((s) => s.owner === -1 && !s.mark && s.shape.k !== 'all' && inside(s.shape, d.pos.x, d.pos.z, d.pos.y, 0.6));
       if (wait && m.slot(d).bleed > 6) continue;
       if (this.best(d.pos, key, o?.kind === 'revive' && o.id === d.id ? [] : ['medic', 'front', 'tech', 'gunner']) === c && this.claim(key, c)) return { at: { x: d.pos.x, y: d.pos.y, z: d.pos.z }, use: { kind: 'revive', id: d.id }, task: `Tới cứu ${d.name} (${Math.round(dist(d.pos, c.pos))} m)` };
     }
-    // Máy móc
-    const w = this.winchJob(b, Infinity);
-    if (w) return { at: w, use: { kind: 'machine', id: w.id }, task: w.label };
-    for (const x of m.machines) {
-      if (x.kind === 'winch' || x.kind === 'cabinet' || !m.machineOpen(x) || this.taken('machine', x.id, c)) continue;
-      if (this.nearest(c) < 3 && !m.slot(c).use) continue;
-      if (this.best(x, `machine${x.id}`, ['tech', 'front', 'gunner', 'medic']) === c && this.claim(`machine${x.id}`, c)) return { at: x, use: { kind: 'machine', id: x.id }, task: x.label };
+    const z = this.puzzleJob(b);
+    if (z) return z;
+    // Máy của hiệp
+    for (const x of m.devices) {
+      if (x.tag[0] !== 'W' || !m.openDevice(x) || this.taken('machine', x.id, c) || (this.nearest(c) < 3 && !m.slot(c).use)) continue;
+      if (this.best(x, `machine${x.id}`, TECH) === c && this.claim(`machine${x.id}`, c)) return { at: x, use: { kind: 'machine', id: x.id }, task: x.label };
     }
     // Lệnh chuột giữa của người chơi
     if (o?.kind === 'go' && t < o.until) return { at: { x: o.x + Math.sin(b.follow * 1.7) * 2, y: o.y, z: o.z + Math.cos(b.follow * 1.7) * 2 }, use: null, task: 'Tập kết' };
     // Giữ vòng, đi cùng xe: luôn có một bot
-    if (m.hold >= 0 && m.hold < RULES.circle.seconds && this.best(m.holdSpot, 'hold', ['front', 'medic', 'tech', 'gunner']) === c && this.claim('hold', c)) return { at: m.holdSpot, use: null, task: 'Giữ vòng' };
-    if (m.cart && m.phase === 'wave') { const k = m.cart; if (this.best(k, 'cart', ['front', 'tech', 'medic', 'gunner']) === c && this.claim('cart', c)) return { at: { x: k.x + 2.4 * b.side, y: 0, z: k.z + 1.5 }, use: null, task: 'Đi cùng xe' }; }
+    const k = m.task;
+    if (k && m.phase === 'wave' && k.got < k.need && (k.kind === 'circle' || k.kind === 'guard' || k.kind === 'cart') && this.best(k, 'hold', ['front', 'tech', 'medic', 'gunner']) === c && this.claim('hold', c)) {
+      if (k.foe) return null;   // quái đang trong vòng: đánh đã
+      return { at: k.kind === 'cart' || m.cart ? { x: k.x + 2.4 * b.side, y: 0, z: k.z + 1.5 } : k, use: null, task: k.name };
+    }
+    return null;
+  }
+  /** Bước giải giáp đang chờ: dụ đòn, giữ F, đứng tấm áp lực. Bắn chốt nằm ở phần chọn mục tiêu. */
+  private puzzleJob(b: Mind): { at: P3; use: Mind['use']; task: string } | null {
+    const m = this.m, c = b.c, boss = m.boss, pz = boss?.puzzle, st = pz?.current;
+    if (!boss || !pz || !st || m.time < pz.s.armedAt + b.react) return null;
+    if (st.t === 'bait') {
+      if (!boss.baiting) return null;
+      if (pz.def.pair) {   // hai người hai bên: ai gần bên nào thì ra bên đó
+        for (const i of [0, 1]) {
+          const g = pz.lure(i), d = m.devices.find((x) => x.tag === st.ids[i]);
+          if (!g || !d || d.state !== 'ready' || m.up().some((o) => o.human && dist(o.pos, g) < 3)) continue;
+          if (this.best(g, `bait${i}`, ['front', 'tech', 'gunner', 'medic']) === c && this.claim(`bait${i}`, c)) return { at: { ...g, y: m.floorAt(g.x, g.z) }, use: null, task: st.text };
+        }
+        return null;
+      }
+      // Cần hai trụ khác nhau: một bot nữa đón sẵn ở trụ thứ hai
+      if (st.need === 2 && !pz.s.got.length && boss.target !== c.id) { const g = pz.lure(1); if (g && this.best(g, 'bait1', ['tech', 'gunner', 'medic', 'front']) === c && this.claim('bait1', c)) return { at: { ...g, y: m.floorAt(g.x, g.z) }, use: null, task: st.text }; }
+      if (boss.target !== c.id) { const l = this.leases.get('bait1'), g = l?.by === c.id ? pz.lure(0) : null; if (!g) return null; this.claim('bait1', c); return { at: { ...g, y: m.floorAt(g.x, g.z) }, use: null, task: st.text }; }
+      const g = pz.lure(boss.state === 'warn' || boss.state === 'active' ? Math.min(boss.beat + 1, 3) : 0);
+      return g ? { at: { ...g, y: m.floorAt(g.x, g.z) }, use: null, task: st.text } : null;
+    }
+    if (st.t === 'use') {
+      const wrong = st.pick && this.dice(b, Math.floor(pz.s.armedAt) * 7.3) < BOT.wrong;
+      const open = m.devices.filter((d) => st.ids.includes(d.tag) && m.openDevice(d) && (!st.pick || (d.tell === 1) !== wrong));
+      for (const d of open.sort((p, q) => dist(p, c.pos) - dist(q, c.pos))) {
+        if (this.taken('machine', d.id, c)) continue;
+        if (this.best(d, `machine${d.id}`, TECH) === c && this.claim(`machine${d.id}`, c)) return { at: d, use: { kind: 'machine', id: d.id }, task: d.label };
+      }
+    }
+    if (st.t === 'stand') for (const d of m.devices.filter((x) => st.ids.includes(x.tag) && (x.state === 'ready' || (x.state === 'held' && x.user === c.id)))) if (this.best(d, `plate${d.id}`, ['front', 'tech', 'gunner', 'medic']) === c && this.claim(`plate${d.id}`, c)) return { at: d, use: null, task: d.label };
     return null;
   }
   private wantAmmo(b: Mind): boolean {
     const m = this.m, c = b.c, p = c.slots.primary, A = BOT.ammo;
     if (!p) return false;
-    const left = p.reserve + p.mag, share = left / (p.def.mag * RULES.ammo.primary), calm = !m.boss && !m.mobs.list.length;
+    const left = p.reserve + p.mag, share = m.ammoShare(c), calm = !m.boss && !m.mobs.list.length;
+    if (m.crate && !m.crate.taken.includes(c.id) && share < 0.8 && dist(m.crate, c.pos) < 12 && !b.dodge) { b.goal = m.crate; b.task = 'Nhặt đạn'; return true; }
     if (share > (calm ? A.calm : A.low)) return false;
     if (left > 0 && m.cart && m.mobs.list.filter((o) => dist(o, c.pos) < A.near).length >= A.swarm) return false;
-    if (m.boss instanceof Shrimp && m.strikes.some((s) => s.shape.k === 'flood')) return false;
     if (m.boss?.weak && p.mag > 0) return false;
     const spots = m.ammoSpots().map((at, i) => ({ at, i, d: dist(at, c.pos) })).filter((x) => m.ammoLeft(c, x.i) <= 1.5).sort((a, q) => a.d - q.d);
     if (!spots.length || (share > A.low && spots[0].d > A.far)) return false;
@@ -202,40 +252,32 @@ export class VucDaBots {
     const m = this.m, g = goal ?? { x: c.pos.x, y: c.pos.y, z: c.pos.z }, cave = m.caves.find((v) => dist(v.mouth, g) < BOT.mouth);
     if (!cave) return goal;
     const e = cave.mouth, R = BOT.mouth + 0.3, dz = Math.sqrt(R * R - Math.min(R, Math.abs(g.x - e.x)) ** 2), dx = Math.sqrt(R * R - Math.min(R, Math.abs(g.z - e.z)) ** 2);
-    return [{ x: e.x - cave.side * dx, z: g.z }, { x: g.x, z: e.z + dz }, { x: g.x, z: e.z - dz }].map((p) => ({ ...p, y: m.floor(p.x, p.z) }))
+    return [{ x: e.x - cave.side * dx, z: g.z }, { x: g.x, z: e.z + dz }, { x: g.x, z: e.z - dz }].map((p) => ({ ...p, y: m.floorAt(p.x, p.z) }))
       .filter((p) => inRoom(m.stage, p.x, p.z, 1) && m.ground.isFree(p.x, p.z, p.y)).sort((a, b) => dist(a, g) - dist(b, g))[0] ?? goal;
   }
   /** Chỗ đứng bắn khi không có việc: quanh đội / quanh boss, tản ra, có đường bắn, không chen trước mặt nhau. */
   private station(b: Mind) {
     const m = this.m, c = b.c, boss = m.boss;
     b.task ||= boss ? (boss.weak ? 'Bắn điểm yếu' : 'Bắn Boss') : 'Giữ đội hình';
-    if (boss instanceof Boar) {
-      // Bị nhắm: dẫn boss sao cho trụ hãm nằm trên đường lao
-      if (boss.state === 'track' && boss.target === c.id && m.time > boss.at + b.react) {
-        const i = boss.baitPillar(c.pos);
-        if (i >= 0) { const p = boss.pillars[i], dx = p.x - boss.x, dz = p.z - boss.z, l = Math.hypot(dx, dz) || 1; b.goal = { x: p.x + (dx / l) * 4, y: 0, z: p.z + (dz / l) * 4 }; b.task = `Dụ vào trụ ${i + 1}`; return; }
-      }
-    }
-    const want = boss ? (boss instanceof Dragon ? 0 : BOT.keep.boss) : BOT.keep.wave;
-    if (boss instanceof Dragon) {
-      const spots = [[17, 19], [27, 19], [37, 19], [47, 19], [32, 14]], q = spots[b.follow % spots.length], p = toWorld(5, q[0], q[1]);
+    if (boss?.kind === 'hac_long_dia_tam') {   // rồng đứng yên trong giếng: mỗi người một chỗ có vật chắn gần đó
+      const q = ([[17, 19], [27, 19], [37, 19], [47, 19], [32, 14]] as const)[b.follow % 5], p = toWorld(m.stage, q[0], q[1]);
       if (dist(p, c.pos) > 2.5) b.goal = p;
       return;
     }
-    if (boss instanceof Shrimp) { const q = toRoom(3, boss.x, boss.z), y = q.y > 22 ? 24 : 20, x = [8, 25, 42, 23, 27][b.follow % 5] + (b.follow > 2 ? 0 : 1.5), p = toWorld(3, x, y, 0.6); if (dist(p, c.pos) > 2) b.goal = p; return; }
     const near = m.mobs.list.map((o) => ({ o, d: dist(o, c.pos) })).sort((p, q) => p.d - q.d)[0];
     if (!boss && near && near.d < BOT.kite) { const g = this.back(b, near.o, 5); if (g) { b.goal = g; return; } }
-    const lead = m.up().find((x) => x.human), centre = boss ? { x: boss.x, z: boss.z } : m.cart ? { x: m.cart.x, z: m.cart.z + 2 } : m.hold >= 0 && m.hold < RULES.circle.seconds ? m.holdSpot : lead ? { x: lead.pos.x, z: lead.pos.z } : toWorld(m.stage, room(m.stage).width / 2, room(m.stage).depth * 0.42);
     if (boss) {
-      const d = dist(centre, c.pos), a = Math.atan2(c.pos.x - centre.x, c.pos.z - centre.z), crowd = m.up().find((o) => o !== c && dist(o.pos, c.pos) < 3);
-      if (d < want - 4 || d > want + 7 || crowd) {
-        for (const k of [0, 0.35 * b.side, -0.35 * b.side, 0.8 * b.side, -0.8 * b.side, 1.4]) { const x = centre.x + Math.sin(a + k + (crowd ? 0.4 * b.side : 0)) * want, z = centre.z + Math.cos(a + k + (crowd ? 0.4 * b.side : 0)) * want; if (m.ground.isFree(x, z, 0)) { b.goal = { x, y: 0, z }; return; } }
+      const want = BOT.keep.boss, d = dist(boss, c.pos), a = Math.atan2(c.pos.x - boss.x, c.pos.z - boss.z), crowd = m.up().find((o) => o !== c && dist(o.pos, c.pos) < 3), blocked = !b.target && m.time - b.seenAt > 1.2;
+      if (d < want - 4 || d > want + 7 || crowd || blocked) {
+        const turn = blocked ? 0.7 * b.side : crowd ? 0.4 * b.side : 0;
+        for (const k of [0, 0.35 * b.side, -0.35 * b.side, 0.8 * b.side, -0.8 * b.side, 1.4, -1.4, 2.2]) { const x = boss.x + Math.sin(a + k + turn) * want, z = boss.z + Math.cos(a + k + turn) * want; if (inRoom(m.stage, x, z, 1.2) && m.ground.isFree(x, z, m.floorAt(x, z))) { b.goal = { x, y: m.floorAt(x, z), z }; return; } }
       }
       return;
     }
-    const r = BOT.spread[0] + (b.follow % 2) * (BOT.spread[1] - BOT.spread[0]), a = (b.follow / 5) * Math.PI * 2 + 0.6, gx = centre.x + Math.sin(a) * (m.cart ? 2.6 : r), gz = centre.z + Math.cos(a) * r, g = { x: gx, y: this.m.floor(gx, gz), z: gz };
+    const lead = m.up().find((x) => x.human), k = m.task, r0 = room(m.stage), centre = m.cart ? { x: m.cart.x, z: m.cart.z + 2 } : k && k.got < k.need && k.kind !== 'clear' ? k : lead ? { x: lead.pos.x, z: lead.pos.z } : toWorld(m.stage, r0.width / 2, r0.depth * 0.42);
+    const r = BOT.spread[0] + (b.follow % 2) * (BOT.spread[1] - BOT.spread[0]), a = (b.follow / 5) * Math.PI * 2 + 0.6, gx = centre.x + Math.sin(a) * (m.cart ? 2.6 : r), gz = centre.z + Math.cos(a) * r, g = { x: gx, y: m.floorAt(gx, gz), z: gz };
     if (dist(g, c.pos) > 3 && m.ground.isFree(g.x, g.z, g.y) && !(near && m.time - b.seenAt > BOT.hunt)) b.goal = g;
-    else if (!b.target && near) { const o = near.o.lair?.mouth ?? near.o; b.goal = { x: o.x, y: near.o.y, z: o.z }; }   // không thấy ai: ra tìm con gần nhất; con còn trong hang thì chờ ngoài miệng
+    else if (!b.target && near) { const o = near.o.lair >= 0 ? m.caveAt(near.o.x, near.o.z, 0.5)?.mouth ?? near.o : near.o; b.goal = { x: o.x, y: near.o.y, z: o.z }; }   // không thấy ai: ra tìm con gần nhất; con còn trong hang thì chờ ngoài miệng
   }
   private back(b: Mind, o: { x: number; z: number }, len: number): P3 | null {
     const c = b.c, a0 = Math.atan2(c.pos.x - o.x, c.pos.z - o.z), nav = this.m.ground;
@@ -243,65 +285,60 @@ export class VucDaBots {
     b.side = -b.side;
     return null;
   }
-  /** Ngoài lúc đánh: đi về cửa ra khi qua ải, đứng yên khi chuẩn bị, vẫn cứu người. */
-  private offDuty(b: Mind) {
-    const m = this.m, c = b.c;
-    if (m.phase === 'gather') { const p = marks(m.stage + 1, 'P')[m.host.chars.indexOf(c) % 5]; b.goal = p; b.task = 'Sang sân mới'; return; }
-    b.task = 'Chuẩn bị';
-  }
 
   // ───────────────────────── Chọn mục tiêu bắn ─────────────────────────
 
   private eye(c: Character): P3 { return { x: c.pos.x, y: c.pos.y + c.eyeHeight(), z: c.pos.z }; }
   private sees(c: Character, p: P3) { const e = this.eye(c); return this.m.throughMouth(e, p) && lineOfSight(this.m.host.boxes, e, p); }
+  private offAim(c: Character, p: P3) { const e = this.eye(c), dx = p.x - e.x, dz = p.z - e.z; return Math.hypot(wrap(yawTo(dx, dz) - c.yaw), Math.atan2(p.y - e.y, Math.hypot(dx, dz)) - c.pitch); }
   private pickTarget(b: Mind) {
-    const m = this.m, c = b.c, cand: { ref: UnitRef; v: number }[] = [], add = (kind: UnitRef['kind'], id: number, partId: string, v: number) => { const ref: UnitRef = { kind, id, part: partId, t: 0 }, p = this.aim(ref, c); if (p && (this.sees(c, p) || (kind === 'mob' && partId === 'body' && this.sees(c, this.high(ref, p))))) cand.push({ ref, v }); };
-    // Kén, dây cáp nguy hiểm nhất
-    for (const o of m.host.chars) if (o.alive && m.slot(o).cocoon > 0) add('cocoon', o.id, 'cocoon', 100 + (b.role === 'gunner' ? 10 : 0) - (o === c ? -20 : dist(o.pos, c.pos) * 0.3));
+    const m = this.m, c = b.c, t = m.time, boss = m.boss, cand: { ref: UnitRef; v: number }[] = [], add = (kind: UnitRef['kind'], id: number, partId: string, v: number) => { const ref: UnitRef = { kind, id, part: partId, t: 0 }, p = this.aim(ref, c); if (p && (this.sees(c, p) || (kind === 'mob' && partId === 'body' && this.sees(c, this.high(ref, p))))) cand.push({ ref, v }); };
     for (const o of m.mobs.list) {
-      const d = dist(o, c.pos), spec = MOBS[o.kind];
-      if (o.pull) add('rope', o.id, 'rope', 90 - d * 0.3);
-      let v = 40 - d * 1.4 + (o.target === c.id ? 5 : 0) + (d < 5 ? 10 : 0) + (1 - o.hp / o.max) * 6 + (spec.elite ? 6 : 0);
-      if (o.state === 'howl') v += 35 + (b.role === 'gunner' ? 10 : 0);
+      const d = dist(o, c.pos), elite = isElite(o.kind), cast = o.state === 'wind' && t > o.at + b.react * 0.6 && MOBS[o.kind].breakHP > 0;
+      let v = 40 - d * 1.4 + (o.target === c.id ? 5 : 0) + (d < 5 ? 10 : 0) + (1 - o.hp / o.max) * 6 + (elite ? 4 : 0) + (cast ? (elite ? 45 : 18) + (b.role === 'gunner' ? 10 : 0) : 0);
+      if (o.state === 'leave') v -= 60;
       if (m.order?.kind === 'attack' && m.order.id === o.id) v += 40;
       if (o.target !== c.id && this.downed().some((x) => dist(x.pos, o) < 5)) v += 8;
-      if (o.kind === 'mai_da') { const f = fwd(o.yaw), dx = c.pos.x - o.x, dz = c.pos.z - o.z; if ((dx * f.x + dz * f.z) / (Math.hypot(dx, dz) || 1) > 0.5) v -= 12; }
-      add('mob', o.id, o.state === 'howl' ? 'throat' : 'body', v);
+      add('mob', o.id, cast ? 'cut' : 'body', v);
     }
-    const boss = m.boss;
-    if (boss?.vulnerable && boss.units().length) for (const p of this.bossParts(b)) add('boss', 0, p, (boss.weak && p === boss.weak.id ? 75 : 27) + boss.mul(p) * 6 + (m.order?.kind === 'attack' && m.order.id === -1 ? 30 : 0));
+    if (boss?.vulnerable) {
+      const pz = boss.puzzle, st = pz.current, seen = !!st && t > pz.s.armedAt + b.react * 1.5;
+      if (st?.t === 'shoot' && seen) {
+        const wrong = !!st.real && this.dice(b, Math.floor(pz.s.armedAt) * 3.1) < BOT.wrong;
+        for (const id of st.ids) {
+          if (isLock(id)) { if (boss.locks[id] === 'lit') add('boss', 0, id, 88); continue; }
+          const d = m.devices.find((x) => x.tag === id);
+          if (d?.state === 'ready' && (!st.real || (d.tell === 1) !== wrong)) add('device', d.id, 'device', 90);
+        }
+      }
+      const hail = m.order?.kind === 'attack' && m.order.id === -1 ? 30 : 0;
+      if (boss.weak) add('boss', 0, 'weak', 80 + hail);
+      for (const p of new Set(boss.body.parts.map(([id]) => id))) add('boss', 0, p, 27 + hail - (p === 'head' ? 1 : 0));
+    }
     cand.sort((p, q) => q.v - p.v);
     const top = cand[0]?.ref ?? null, cur = b.target;
-    if (top && (!cur || cur.kind !== top.kind || cur.id !== top.id || cur.part !== top.part)) b.targetAt = m.time + (cur && top.kind === 'boss' && cur.kind === 'boss' ? 0.15 : b.react);
+    if (top && (!cur || cur.kind !== top.kind || cur.id !== top.id || cur.part !== top.part)) b.targetAt = t + (cur && top.kind === cur.kind && top.id === cur.id ? 0.15 : b.react);
     b.target = top;
-    if (top || !this.m.mobs.list.length) b.seenAt = m.time;
+    if (top || !m.mobs.list.length) b.seenAt = t;
   }
   /** Thân bị lan can che thì ngắm phần nhô lên. */
-  private high(ref: UnitRef, p: P3): P3 { const o = this.m.mobs.get(ref.id); return o ? { x: p.x, y: o.y + this.m.mobs.unit(o).parts[0].box.maxY - 0.08, z: p.z } : p; }
-  private bossParts(b: Mind): string[] {
-    const o = this.m.boss;
-    if (o instanceof Boar) return o.weak ? ['vent', 'rear', 'sideL', 'sideR'] : ['rear', 'sideL', 'sideR', 'head'];
-    if (o instanceof Shrimp) return o.weak ? ['gill', 'eye', 'body'] : ['eye', 'body'];
-    if (o instanceof Dragon) return o.weak ? ['core'] : o.frac < 0.1 ? ['neck', 'wrist', 'joint'] : o.mul('wrist') > 1 ? ['wrist', 'joint'] : ['joint', 'wrist'];
-    void b;
-    return [];
-  }
+  private high(ref: UnitRef, p: P3): P3 { const o = this.m.mobs.get(ref.id); if (!o) return p; const u = this.m.mobs.unit(o); return { x: p.x, y: u.y + u.parts[0].box.maxY - 0.08, z: p.z }; }
   /** Điểm ngắm của một vùng trúng trong thế giới (vùng gần / thấy được nhất). */
   private aim(ref: UnitRef, c: Character): P3 | null {
     const m = this.m;
-    if (ref.kind === 'cocoon') { const o = m.char(ref.id); return o && m.slot(o).cocoon > 0 ? { x: o.pos.x, y: o.pos.y + 0.8, z: o.pos.z } : null; }
-    const o: Mob | undefined = ref.kind === 'boss' ? undefined : m.mobs.get(ref.id);
-    if (ref.kind === 'rope') { const v = o?.pull && m.char(o.pull.id); return o && v ? { x: (o.x + v.pos.x) / 2, y: o.y + 1.2, z: (o.z + v.pos.z) / 2 } : null; }
-    const units = ref.kind === 'boss' ? m.boss?.units() ?? [] : o ? [m.mobs.unit(o)] : [];
+    if (ref.kind === 'device') { const d = m.devices.find((x) => x.id === ref.id), l = d && LOOKS[d.look]; return d && l && d.state === 'ready' ? { x: d.x, y: d.y + (l.y0 + l.y1) / 2, z: d.z } : null; }
+    const o: Mob | undefined = ref.kind === 'boss' ? undefined : m.mobs.get(ref.id), units: Unit[] = ref.kind === 'boss' ? m.boss?.units() ?? [] : o ? [m.mobs.unit(o)] : [];
     let best: P3 | null = null, bd = Infinity;
-    for (const u of units) for (const p of u.parts) {
+    for (const u of units) for (const p of [...u.parts, ...(u.over ?? [])] as Part[]) {
       if (p.id !== ref.part && !(ref.kind === 'mob' && ref.part === 'body' && p === u.parts[0])) continue;
-      const lx = (p.box.minX + p.box.maxX) / 2, lz = (p.box.minZ + p.box.maxZ) / 2, y = u.y + (ref.kind === 'mob' && ref.part === 'body' ? Math.min(1.1, p.box.maxY * 0.6) : (p.box.minY + p.box.maxY) / 2), cs = Math.cos(u.yaw), sn = Math.sin(u.yaw);
+      const lx = (p.box.minX + p.box.maxX) / 2, lz = (p.box.minZ + p.box.maxZ) / 2, y = u.y + (p.box.minY + p.box.maxY) / 2, cs = Math.cos(u.yaw), sn = Math.sin(u.yaw);
       const w = { x: u.x + lx * cs + lz * sn, y, z: u.z - lx * sn + lz * cs }, d = dist(w, c.pos);
       if (d < bd) { bd = d; best = w; }
     }
     return best;
   }
+  /** Bề ngang của thứ đang ngắm (m): ngắm vào vật nhỏ thì phải chuẩn hơn mới bóp cò. */
+  private width(ref: UnitRef): number { if (ref.kind === 'device') { const d: Device | undefined = this.m.devices.find((x) => x.id === ref.id); return d ? LOOKS[d.look].r * 0.7 : 0.4; } return ref.kind === 'boss' ? (ref.part === 'weak' || isLock(ref.part) ? 0.3 : 0.9) : ref.part === 'cut' ? 0.2 : 0.3; }
 
   // ───────────────────────── Làm ─────────────────────────
 
@@ -309,7 +346,7 @@ export class VucDaBots {
     const m = this.m, c = b.c, t = m.time, s = m.slot(c);
     let step: { x: number; z: number } | null = null, walkTo = b.dodge ?? b.goal;
     // Tới chỗ làm việc: đứng lại giữ F
-    const u = b.use, near = u && b.goal && !b.dodge && dist(b.goal, c.pos) < (u.kind === 'revive' ? BOT.reach.revive : BOT.reach.prop) && Math.abs(b.goal.y - c.pos.y) < 0.9;
+    const u = b.use, near = u && b.goal && !b.dodge && dist(b.goal, c.pos) < (u.kind === 'revive' ? BOT.reach.revive : u.kind === 'ammo' ? Math.max(BOT.reach.prop, m.gifts.ammoRange(s) - 0.5) : BOT.reach.prop) && Math.abs(b.goal.y - c.pos.y) < 0.9;
     const can = near && u ? m.usable(c, u) : null, using = !!can && can.kind === u!.kind && can.id === u!.id;
     m.use(c, using, dt, u ?? undefined);
     if (using) walkTo = null;
@@ -317,13 +354,13 @@ export class VucDaBots {
     if (!s.use) this.shoot(b, dt, step);
     else if (u?.kind === 'revive') { const o = m.char(u.id); if (o) this.turn(c, yawTo(o.pos.x - c.pos.x, o.pos.z - c.pos.z), -0.5, dt); }
     // Đang bắn mà đứng tại chỗ: né ngang nhẹ, không bước hụt
-    if (!step && b.target && !s.use && !s.heal && m.fighting && !(m.boss instanceof Shrimp)) {
+    if (!step && b.target && !s.use && !s.heal && m.fighting && !b.goal) {
       if (t > b.strafeAt) { b.strafeAt = t + 0.6 + m.rand() * 0.9; b.side = -b.side; }
       const x = Math.cos(c.yaw) * b.side * 0.35, z = -Math.sin(c.yaw) * b.side * 0.35;
       if (m.ground.isFree(c.pos.x + x * 3, c.pos.z + z * 3, c.pos.y) && !this.known(b).some((k) => inside(k.shape, c.pos.x + x * 3, c.pos.z + z * 3, c.pos.y, 0.5))) step = { x, z };
     }
     // Không bước vào vùng đánh sắp nổ khi đang đứng ngoài
-    if (step && !b.dodge) { const ax = c.pos.x + step.x * 0.9, az = c.pos.z + step.z * 0.9; if (this.known(b).some((k) => k.shape.k !== 'flood' && k.shape.k !== 'all' && k.fire - t < 1.4 && inside(k.shape, ax, az, c.pos.y, 0.35) && !inside(k.shape, c.pos.x, c.pos.z, c.pos.y, 0.35))) { step = null; b.mark.t = t; } }
+    if (step && !b.dodge) { const ax = c.pos.x + step.x * 0.9, az = c.pos.z + step.z * 0.9; if (this.known(b).some((k) => k.shape.k !== 'all' && k.fire - t < 1.4 && inside(k.shape, ax, az, c.pos.y, 0.35) && !inside(k.shape, c.pos.x, c.pos.z, c.pos.y, 0.35))) { step = null; b.mark.t = t; } }
     c.walking = false; c.wantCrouch = false;
     if (step) step = this.rim(c, step, b.side);
     c.move(step?.x ?? 0, step?.z ?? 0, false, dt, m.host.boxes);
@@ -375,12 +412,12 @@ export class VucDaBots {
     return Math.hypot(wrap(yaw - c.yaw), pitch - c.pitch);
   }
   private shoot(b: Mind, dt: number, step: { x: number; z: number } | null) {
-    const m = this.m, c = b.c, t = m.time, p = c.slots.primary, q = c.slots.secondary, mid = b.target && t >= b.targetAt ? this.aim(b.target, c) : null, at = mid && b.target!.kind === 'mob' && b.target!.part === 'body' && !this.sees(c, mid) ? this.high(b.target!, mid) : mid;
+    const m = this.m, c = b.c, t = m.time, ht = m.host.time, p = c.slots.primary, q = c.slots.secondary, mid = b.target && t >= b.targetAt ? this.aim(b.target, c) : null, at = mid && b.target!.kind === 'mob' && b.target!.part === 'body' && !this.sees(c, mid) ? this.high(b.target!, mid) : mid;
     // Đạn: đổi súng phụ khi băng chính cạn lúc quái ở sát, nạp khi rảnh
-    if (p && c.current !== 'primary' && p.mag + p.reserve > 0 && (!at || (c.weapon.mag === 0 || this.nearest(c) > 7)) && !c.isReloading(t)) m.host.switchWeapon(c, 'primary');
+    if (p && c.current !== 'primary' && p.mag + p.reserve > 0 && (!at || (c.weapon.mag === 0 || this.nearest(c) > 7)) && !c.isReloading(ht)) m.host.switchWeapon(c, 'primary');
     else if (p && q && c.current === 'primary' && p.mag === 0 && q.mag > 0 && (p.reserve === 0 || (this.nearest(c) < 4 && b.target?.kind === 'mob'))) m.host.switchWeapon(c, 'secondary');
-    const w = c.weapon;
-    if (w.def.kind !== 'knife' && w.reserve > 0 && !c.isReloading(t) && (w.mag === 0 || (!at && w.mag < w.def.mag * 0.55) || (m.boss && !m.boss.weak && w.mag < w.def.mag * 0.2))) m.host.startReload(c);
+    const w = c.weapon, pz = m.boss?.puzzle;
+    if (w.def.kind !== 'knife' && w.reserve > 0 && !c.isReloading(ht) && (w.mag === 0 || (!at && w.mag < w.def.mag * 0.55) || (m.boss && !m.boss.weak && !pz?.active && w.mag < w.def.mag * 0.3))) m.host.startReload(c);
     if (!at) { if (step) this.turn(c, yawTo(step.x, step.z), 0, dt); return; }
     // Lựu đạn vào cụm quái
     if (m.fighting && c.grenades.length && t > b.nadeAt && b.target?.kind === 'mob') {
@@ -391,6 +428,6 @@ export class VucDaBots {
     if (t > b.noise.t) { const e = BOT.aim * (1 + c.hSpeed() * 0.12); b.noise = { x: (m.rand() + m.rand() - 1) * e, y: (m.rand() + m.rand() - 1) * e * 0.7, t: t + BOT.settle }; }
     const e = this.eye(c), dx = at.x - e.x, dz = at.z - e.z, d = Math.hypot(dx, dz) || 0.1, kick = Math.min(5, c.recoil) * 0.004;
     const off = this.turn(c, yawTo(dx, dz) + b.noise.x, Math.atan2(at.y - e.y, d) + b.noise.y - kick, dt);
-    if (off < Math.max(BOT.fire, Math.atan2(b.target!.kind === 'boss' ? 0.9 : 0.3, d)) && m.canShoot(c) && (t + b.follow * 0.31) % (BOT.burst[0] + BOT.burst[1]) < BOT.burst[0]) { c.semiReady = true; m.host.tryFire(c, true); }
+    if (off < Math.max(BOT.fire, Math.atan2(this.width(b.target!), d)) && m.canShoot(c) && (t + b.follow * 0.31) % (BOT.burst[0] + BOT.burst[1]) < BOT.burst[0]) { c.semiReady = true; m.host.tryFire(c, true); }
   }
 }

@@ -40,7 +40,7 @@ export class Bench implements VucHost {
     if (!c.canFire(this.time) || !this.mode.canShoot(c)) return;
     this.mode.attackEnds(c);
     const w = c.weapon, def = w.def, eye = c.eye(new Vector3());
-    w.mag--; c.recoil += 1; c.lastShotTime = this.time; c.nextFire = this.time + 60 / def.rpm;
+    w.mag--; c.recoil += 1; c.lastShotTime = this.time; c.nextFire = this.time + 60 / def.rpm / this.mode.fireRate(c);
     for (let k = 0; k < (def.pellets ?? 1); k++) {
       const a = this.rnd() * Math.PI * 2, r = (c.inaccuracy() + (def.pelletSpread ?? 0)) * Math.sqrt(this.rnd()) * (Math.PI / 180), y = c.yaw + Math.cos(a) * r, p = c.pitch + Math.sin(a) * r + Math.min(5, c.recoil) * 0.004;
       const dir = new Vector3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)), tr = traceBullet(this.boxes, eye, dir, def.range, def.penetration), ref = this.mode.trace(eye, dir, tr.stopT);

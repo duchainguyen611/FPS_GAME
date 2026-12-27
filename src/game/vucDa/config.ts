@@ -1,127 +1,107 @@
 import type { WeaponDef, WeaponId } from '../weapons';
-import BAL from './balance.json';
-import ACT from './bossActions.json';
+import ENEMIES from './data/enemies.json';
+import ZOD from './data/zodiac.json';
+import { BODIES } from './species/bodies';
+import { BOSS_IDS, type BossKind, type Role } from './zodiac';
 
 /**
- * Số liệu chế độ Vực Đá Thức Giấc (Diem_Nong_Vuc_Da_5P.md). HP quái, đợt, boss đọc từ balance.json và bossActions.json
- * của gói đặc tả; phần dưới là các số đặc tả ghi bằng chữ (mục 02–13) gom về một chỗ để chỉnh.
+ * Số liệu chế độ Vượt ải 2.3 (KheVong_23.md, So_Quai.md): boss, quái, quà đọc từ data/*.json;
+ * phần dưới là các số đặc tả ghi bằng chữ gom về một chỗ để chỉnh.
  */
-export const BALANCE = BAL;
+export type { BossKind } from './zodiac';
 export type Tier = 'de' | 'thuong' | 'kho';
-export const TIERS: Record<Tier, { name: string; hp: number; dmg: number; tickets: number }> = {
-  de: { name: 'Dễ', hp: BAL.tiers.de[0], dmg: BAL.tiers.de[1], tickets: BAL.tiers.de[2] },
-  thuong: { name: 'Thường', hp: BAL.tiers.thuong[0], dmg: BAL.tiers.thuong[1], tickets: BAL.tiers.thuong[2] },
-  kho: { name: 'Khó', hp: BAL.tiers.kho[0], dmg: BAL.tiers.kho[1], tickets: BAL.tiers.kho[2] },
-};
-/**
- * Nhịp ép của từng mức: khoảng cách giữa hai nhóm quái, số quái cùng sống cộng thêm (ải 1..5),
- * hệ số thời gian giữa hai đòn của quái thường, hệ số hồi chiêu của boss (vẫn nghỉ ít nhất 2 giây giữa hai đòn).
- * Dễ bù máu và sát thương thấp, ba vé bằng nhịp dồn hơn Thường: để cùng nhịp với Thường thì đội bot thắng 100 %.
- * Chỉnh bằng vuc-da-sim.mjs cho tỷ lệ thắng vào khoảng mục 11; không đổi máu, sát thương, vé, tổng số quái hay thời gian báo đòn.
- */
-export interface Pace { intervalS: number; capAdd: number[]; cycleMul: number; bossCoolMul: number }
-export const PACE: Record<Tier, Pace> = BAL.pace;
+/** Hệ số máu và sát thương của địch theo độ khó. Không có vé thử lại: cả đội gục là hết lượt. */
+export const TIERS: Record<Tier, { name: string; hp: number; dmg: number }> = { de: { name: 'Dễ', hp: 0.8, dmg: 0.75 }, thuong: { name: 'Thường', hp: 1, dmg: 1 }, kho: { name: 'Khó', hp: 1.2, dmg: 1.15 } };
 export const isTier = (v: unknown): v is Tier => v === 'de' || v === 'thuong' || v === 'kho';
-
 /** Độ khó bot của sảnh → bậc của chế độ. */
 export const tierOf = (d: string): Tier => (d === 'easy' ? 'de' : d === 'normal' ? 'thuong' : 'kho');
-
-export type MobKind = keyof typeof BAL.enemies;
-export const MOB_KINDS = Object.keys(BAL.enemies) as MobKind[];
-export type BossKind = 'thiet_giac' | 'liem_trieu' | 'hac_long_dia_tam';
-export type Machine = 'breaker' | 'valve' | 'cabinet' | 'latch' | 'winch' | 'power';
 /** Khối thân dùng để va chạm và hỏi chỗ trống, chung cho người và quái (m). */
 export const BODY = { radius: 0.4, height: 1.7 };
 
 export const RULES = {
-  slots: BAL.slots, hp: BAL.baseHP, bleed: BAL.bleedSeconds, revive: BAL.reviveSeconds, reviveHp: BAL.reviveHP, reviveRange: 2, reviveGuard: 2,
-  crawl: 0.22, ready: BAL.readySeconds, rest: BAL.interStageSeconds, gather: 10, waveGap: 5, retry: 5, outro: 6, /** Phim boss giữa trận gục xuống (người dùng 2026-12-26). */ slain: 5,
-  fallDamage: 30, fallY: -1.5, bigHit: 40, bigGuard: 0.75, emptySession: 90, useRange: 2.2,
-  medkit: { time: 1.5, heal: 55, range: 2 }, grenades: 2,
-  nade: { damage: 360, radius: 4 },
-  /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). */
-  ammo: { primary: 6, secondary: 4, hold: 1, cooldown: 60, dryWait: 5, dryEvery: 20 },
+  slots: 5, bleed: 25, revive: 3, reviveHp: 60, reviveRange: 2, reviveGuard: 2, crawl: 0.22,
+  /** Nhịp của một tầng (giây): chuẩn bị, nghỉ giữa hiệp, trạm trước boss, boss gục, điềm báo, chọn quà, hạn đi sang sân kế, đoạn kết. */
+  ready: 20, waveGap: 8, station: 20, slain: 5, hint: 5, gift: 25, march: 75, outro: 9, /** Tầng 2 trở đi vào sân là đánh sau chừng này giây. */ arrive: 8, /** Nạp lại lượt đã lưu: đóng băng cho cả đội nhìn. */ thaw: 3,
+  fallDamage: 30, fallY: -1.5, emptySession: 90, useRange: 2.2,
+  medkit: { time: 1.5, heal: 55, range: 2 }, grenades: 2, nade: { damage: 360, radius: 4 },
+  /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). Thùng của Hộ vệ rơi ra: một phần kho. */
+  ammo: { primary: 6, secondary: 4, hold: 1, cooldown: 60, dryWait: 5, dryEvery: 20, drop: { share: 0.25, secs: 20 } },
   score: { perDamage: 100, rescue: 30, objective: 20, stage: 100 },
-  hold: { breaker: 2, power: 2, valve: 3, cabinet: 1.5, latch: 2, winch: BAL.winch.holdSeconds } as Record<Machine, number>,
-  circle: { radius: 5, seconds: 20 }, cart: { speed: 2, escort: 5, block: 4, steps: [30, 60, 90] },
-  slow: { mul: 0.8, seconds: 3 }, pullImmune: 4, idleMob: 25,
-  /** Quái nhỏ cùng ra đòn vào một người: tối đa `max` con trong `window` giây. */
-  commit: { max: 2, window: 0.6 },
+  slow: { mul: 0.85, seconds: 2 }, /** Lực hãm chân trên băng của Mùi so với sàn thường. */ ice: 0.6, idleMob: 25,
+  /** Đòn boss: trần theo máu tối đa mỗi lượt chiêu, giây miễn sát thương và miễn khống chế sau khi trúng. Đòn quái: trần mỗi đòn, trần tổng mỗi giây. */
+  guard: { bossCap: 0.55, after: 1, cc: 2, mobCap: 0.25, mobPerSecond: 0.3 },
   /**
    * Quái ra đời trong hang rồi lao ra (người dùng 2026-12-26). rush: tốc độ chạy trong hang ít nhất (m/s); gap: khe giữa hai con lúc xếp hàng (m);
    * exit: vào sân bao xa thì mới săn người và ra đòn (m); grace: giây nghỉ trước đòn đầu; giveUp: ở trong hang quá chừng này giây thì đổi hang;
-   * near: người cách miệng hang bao xa thì điểm đứng coi như lọt vào hang (m); stoop: con cao hơn trần chừa lại chừng này (m) khi khom.
+   * near: người cách miệng hang bao xa thì điểm đứng coi như lọt vào hang (m).
    */
-  lair: { rush: 4, gap: 0.3, exit: 1, grace: 0.8, giveUp: 6, near: 0.6, stoop: 0.25 },
-  ping: 8, reaction: 0.55, margin: 0.2, walk: 3.6,
+  lair: { rush: 4, gap: 0.3, exit: 1, grace: 0.8, giveUp: 6, near: 0.6 },
+  /** Sinh quái (So_Quai.md): báo cửa, cách người, cỡ nhóm, khoảng cách nhóm, đợt trong trận boss, còn một người đứng. */
+  spawn: { warn: 1.5, away: 6, group: 3, every: 3.5, phaseDelay: 5, soloCap: 3, railCap: 8, bossCap: 6 },
+  /** Hộ vệ: ra ở hiệp mấy, sau bao nhiêu mạng; máu theo boss; chạm phần máu này thì rút. */
+  elite: { wave: 3, kills: 8, hp: 0.05, retreat: 0.6, leave: 1 },
+  /** Đánh thường khi áp sát: [sát thương, chu kỳ, báo]. */
+  melee: { small: [7, 2.2, 0.8], mid: [12, 2.5, 1], elite: [16, 2, 0.8], reach: 1.6 } as Record<'small' | 'mid' | 'elite', readonly [number, number, number]> & { reach: number },
+  /** Choáng khi bị ngắt chiêu; nghỉ ít nhất sau một đòn. */ stun: { small: 1, mid: 1.8, elite: 3 }, mobRest: 0.7,
+  ping: 8, reaction: 0.75, margin: 0.2, walk: 3.6,
 } as const;
 
-export type UpKind = 'fire' | 'life' | 'supply' | 'rescue';
-export const UPGRADES: Record<UpKind, { name: string; text: string; step: number; step2?: number }> = {
-  life: { name: 'Sinh tồn', text: '+20 máu tối đa', step: 20 },
-  fire: { name: 'Hỏa lực', text: '+10% sát thương súng', step: 0.1 },
-  supply: { name: 'Hậu cần', text: '+25% đạn dự trữ', step: 0.25 },
-  rescue: { name: 'Cứu hộ', text: 'Cứu nhanh hơn 0,5 giây, đồng đội dậy thêm 10 máu', step: 0.5, step2: 10 },
+/** Nhiệm vụ của hiệp (KheVong_23.md, Maps.md): giữ F ở W1, W2; đứng giữ W3; bảo vệ W3; dọn sân rồi mở chốt W3. Dậu: đẩy toa. */
+export const TASKS = { hold: 1.5, circle: { radius: 3, seconds: 20 }, guard: { radius: 4, seconds: 15 }, cart: { speed: 2, escort: 4, steps: [30, 60, 90] } } as const;
+
+/** Ba mốc nhiệm vụ của sân đánh hiệp (toạ độ sân) và tên việc của ba hiệp đầu. Dậu đánh hiệp trên đường ray treo nên không có mốc. */
+export const SPOTS: Record<BossKind, { at: [[number, number], [number, number], [number, number]]; jobs: [string, string, string] }> = {
+  ty_rat: { at: [[14, 22], [38, 22], [26, 22]], jobs: ['Hạ cổng đá phía tây', 'Đánh thức bia hồn', 'Giữ đàn tế giữa sân'] },
+  suu: { at: [[16, 24], [40, 24], [28, 24]], jobs: ['Bật lò tây', 'Nạp lò đông', 'Cố thủ trước đền'] },
+  dan: { at: [[14, 26], [38, 26], [26, 26]], jobs: ['Nối lưới điện', 'Thắp đèn săn', 'Giữ điện thờ hổ'] },
+  mao: { at: [[23, 31], [33, 31], [28, 22]], jobs: ['Đánh thức chuông', 'Rọi gương', 'Giữ cầu trăng'] },
+  hac_long_dia_tam: { at: [[14, 24], [50, 24], [32, 18]], jobs: ['Cấp điện tời trái', 'Cấp điện tời phải', 'Hiệu chuẩn gương'] },
+  ti_snake: { at: [[8, 19], [42, 19], [25, 22]], jobs: ['Mở van trái', 'Rút nước bên phải', 'Giữ đảo giữa'] },
+  ngo: { at: [[20, 24], [44, 24], [32, 24]], jobs: ['Đổi ghi ray', 'Mở phanh', 'Giữ tâm đường đua'] },
+  mui: { at: [[14, 24], [38, 24], [26, 24]], jobs: ['Rã băng phía tây', 'Khởi động sưởi', 'Giữ khu quạt'] },
+  than: { at: [[12, 18], [36, 18], [24, 18]], jobs: ['Bật cầu dao trái', 'Bật cầu dao phải', 'Giữ vòng cân'] },
+  dau: { at: [[0, 0], [0, 0], [0, 0]], jobs: ['Đẩy toa tới mốc 30 m', 'Đẩy toa tới mốc 60 m', 'Đẩy toa tới mốc 90 m'] },
+  tuat: { at: [[16, 24], [40, 24], [28, 24]], jobs: ['Nối đất', 'Đổi cực', 'Giữ giao điểm'] },
+  thiet_giac: { at: [[17, 23], [41, 23], [29, 23]], jobs: ['Dọn ray phía tây', 'Bật nguồn nam', 'Thử phanh giữa sân'] },
 };
-/** Thứ tự lấy khi không chọn (mục 03). */
-export const UP_ORDER: UpKind[] = ['life', 'fire', 'supply', 'rescue'];
-export const UP_MAX = 2;
 
-/** Dáng, đòn và vùng trúng đạn của bảy loại quái (mục 04). */
-export interface MobSpec {
-  name: string; code: string; height: number; radius: number; elite?: boolean; big?: boolean;
-  wind: number; reach: number; turn: number;
-}
-export const MOBS: Record<MobKind, MobSpec> = {
-  bat_nhay: { name: 'Bật Nhảy', code: 'N', height: 0.75, radius: 0.38, wind: 0.55, reach: 4, turn: 9 },
-  tho_lo: { name: 'Thợ Lò', code: 'T', height: 1.8, radius: 0.42, wind: 0.7, reach: 1.8, turn: 6 },
-  phun_bun: { name: 'Phun Bùn', code: 'P', height: 1.5, radius: 0.5, wind: 1, reach: 18, turn: 5 },
-  keo_cap: { name: 'Kéo Cáp', code: 'K', height: 2.2, radius: 0.5, wind: 1.2, reach: 12, turn: 5 },
-  mai_da: { name: 'Mai Đá', code: 'M', height: 3.2, radius: 0.9, big: true, wind: 1.2, reach: 3, turn: 1.1 },
-  be_tru: { name: 'Bẻ Trụ', code: 'B', height: 4, radius: 0.95, big: true, elite: true, wind: 1.5, reach: 4, turn: 2.2 },
-  goi_bay: { name: 'Gọi Bầy', code: 'G', height: 2.6, radius: 0.6, elite: true, wind: 0.6, reach: 2, turn: 4 },
-};
-export const MOB_FX = {
-  leapTime: 0.35, leapWidth: 1.2, lamp: 1.5, hump: 1.5, mudRadius: 2, pullSpeed: 6, pullMax: 4, ropeHp: 60, cableWidth: 1.4,
-  shell: { front: 0.35, side: 1, back: 1.6 }, elbow: { mul: 1.8, seconds: 2 },
-  howl: { first: 6, time: 2, every: 14, max: 2, count: 3, interrupt: 180 }, fan: 2.1, gap: 0.6,
+export type MobKind = string;
+type Size = 'small' | 'mid' | 'elite';
+export interface MobSpec { id: MobKind; boss: BossKind; role: Role; size: Size; name: string; skill: string; look: string; hp: number; speed: number; warn: number; cool: number; dmg: number; range: number; breakHP: number; fly: number; height: number; radius: number; turn: number; tip: string }
+interface RawMob { speciesId: string; role: string; name: string; look: string; skill: string; baseHP: number | null; speedMps: number; warningS: number; cooldownS: number; damage: number; rangeM: number; counter: string; breakHP: number; flight: boolean }
+/** 60 loài quái theo mã `<boss>_<vai>`. */
+export const MOBS: Record<MobKind, MobSpec> = Object.fromEntries(BOSS_IDS.flatMap((boss) => (ENEMIES.families as Record<string, RawMob[]>)[boss].map((m) => {
+  const b = BODIES[m.speciesId], size: Size = m.role === 'E' ? 'elite' : m.role[0] === 'V' ? 'mid' : 'small';
+  return [m.speciesId, { id: m.speciesId, boss, role: m.role as Role, size, name: m.name, skill: m.skill, look: m.look, hp: m.baseHP ?? 0, speed: m.speedMps, warn: m.warningS, cool: m.cooldownS, dmg: m.damage, range: m.rangeM, breakHP: m.breakHP, fly: b.fly ?? 0, height: b.height, radius: b.radius, turn: size === 'small' ? 8 : size === 'mid' ? 4.5 : 4, tip: m.counter }];
+})));
+export const MOB_KINDS = Object.keys(MOBS);
+export const squad = (boss: BossKind, role: Role): MobKind => `${boss}_${role.toLowerCase()}`;
+
+/** Lời của 12 boss. `sign`: con giáp; `name`: tên riêng. */
+export interface BossSpec { sign: string; name: string; hint: string; death: string; yard: string; thresholds: readonly number[]; expose: readonly number[]; phases: { attack: string; warn: number; dmg: number; cue: string; unlock: string; spot: string; second: { key: string; name: string; warn: number; dmg: number; cue: string; tip: string } }[] }
+export const BOSSES: Record<BossKind, BossSpec> = Object.fromEntries(ZOD.bosses.map((b) => {
+  const [sign, name] = b.name.split(' · ');
+  return [b.id, { sign, name, hint: b.hint, death: b.death, yard: b.mapName, thresholds: ZOD.thresholds, expose: ZOD.exposure, phases: b.phases.map((p) => ({ attack: p.attack, warn: p.warningSeconds, dmg: p.damage, cue: p.cue, unlock: p.unlock, spot: p.weakSpot, second: { key: p.secondary.key, name: p.secondary.name, warn: p.secondary.warningSeconds, dmg: p.secondary.damage, cue: p.secondary.cue, tip: p.secondary.counter } })) } satisfies BossSpec];
+})) as unknown as Record<BossKind, BossSpec>;
+/** Luật chung của trận boss (KheVong_23.md mục 6). */
+export const BOSS_RULES = {
+  ready: 3, shift: 2, rest: 2.5, wait: 0.5, /** Đạo cụ sẵn trước báo chiêu. */ prep: 5, /** Giây làm nốt bước sau. */ solve: 10, /** Hụt bấy nhiêu lần liền thì vẽ tuyến dẫn và thêm giây. */ misses: 2, help: 3,
+  /** Sát thương vào điểm yếu lúc lộ, và chỗ khác trong lúc đó. */ spot: [2, 2.25, 2.5], dull: 0.55, phaseDmg: ZOD.phaseDamageMultiplier, lockHp: 150,
+  use: 1.5, winch: { hold: 2, latch: 12, solo: 18 }, soloWarn: { hac_long_dia_tam: 14, dau: 12 } as Partial<Record<BossKind, number>>, walk: 4.2, rush: 14, turn: 2.2, armour: 0.85,
+  /** Không chọn được chiêu nào trong chừng này giây thì đánh phụ. */ stall: 5, spare: { X: { warn: 1.8, dmg: 18 }, Y: { warn: 2, dmg: 18 } },
 } as const;
 
-export const BOSSES: Record<BossKind, { name: string; title: string; stage: number; hp: number; thresholds: number[]; expose: number; height: number;
-  /** Phim ra mắt (giây) và bản rút gọn khi đánh lại: đặc tả ghi 4 giây; kéo dài theo yêu cầu có phim cắt cảnh. */ intro: number; again: number }> = {
-  thiet_giac: { name: 'Thiết Giác', title: 'Kẻ bẻ đường ray', stage: 2, hp: BAL.bosses[0].hp, thresholds: BAL.bosses[0].thresholdsPct, expose: BAL.bosses[0].exposeSeconds, height: 5, intro: 7.6, again: 2.3 },
-  liem_trieu: { name: 'Liêm Triều', title: 'Lưỡi liềm dưới nước', stage: 3, hp: BAL.bosses[1].hp, thresholds: BAL.bosses[1].thresholdsPct, expose: BAL.bosses[1].exposeSeconds, height: 6, intro: 7.4, again: 3.2 },
-  hac_long_dia_tam: { name: 'Hắc Long Địa Tâm', title: 'Vua dưới tầng than', stage: 5, hp: BAL.bosses[2].hp, thresholds: BAL.bosses[2].thresholdsPct, expose: BAL.bosses[2].exposeSeconds, height: 25, intro: 9.8, again: 2.8 },
-};
-export interface AbilitySpec { tracking: number; lockedWarning: number; activeMax: number; damageNormal: number; recovery: number; cooldown: number }
-export const abilities = (k: BossKind) => ACT.bosses[k].abilities as Record<string, AbilitySpec>;
-export const cycles = (k: BossKind) => ACT.bosses[k].phaseCycles.map((s) => s.split(' '));
-export const BOSS_RULES = { ready: 5, wait: 0.5, shift: 2, rest: 2, adds: BAL.bossAddsAliveCap } as const;
-
-export const BOAR = {
-  walk: 3, turn: (75 * Math.PI) / 180, rushSpeed: 16, rushWidth: 5, push: 2, tuskArc: 100, tuskRange: 5, railX: [14, 44], railWidth: 3, pillarCooldown: 16, half: 1.6, nose: 3,
-  vent: 2, head: 0.35, side: 0.75, bare: 1, rear: 1, adds: 4,
-} as const;
-export const SHRIMP = {
-  walk: 4, slashLen: 16, slashWidth: 4, slashAngle: 0.32, diveRadius: 2.5, diveMax: 2.5, cocoonRadius: 2.5, cocoonHp: 120, cocoonTime: 3, missExpose: 3, dry: 0.5, dryPad: 0.6,
-  gill: 1.9, claw: 0.4, body: 0.8, eye: 1.1, adds: [2, 2], reach: 17,
-} as const;
-export const DRAGON = {
-  clawRadius: 4, clawHold: 3, scaleRadius: 2.5, scaleGap: 5, scaleMax: 3, laneWidth: 16, lanes: [11, 32, 53], laneFire: 1, eclipseAt: 1,
-  latch: BAL.winch.latchSeconds, latchSolo: 18, retry: BAL.winch.retrySeconds, recharge: 15, core: 2.2, scale: 0.3, joint: 0.8, wrist: 1.4, neck: 1.2, neckAt: 0.1,
-  adds: { first: [4, 2], again: 3, wait: 35 }, coreY: 7, shelterReach: 16,
-} as const;
-
+const REF_DPS = 200;
 /** Bộ súng mặc định và danh mục kho vũ khí (chỉ súng có trong game). */
 export const LOADOUT = { primary: 'ak47' as WeaponId, secondary: 'usp_s' as WeaponId };
 /** Sát thương bền (đạn/giây đã tính nạp) nhắm tới theo loại súng: súng trường tham chiếu 200 (mục 04). Chỉ dùng trong chế độ này. */
-const TARGET_DPS: Partial<Record<WeaponDef['kind'], number>> = { rifle: BAL.referenceDPS, smg: 190, shotgun: 200, sniper: 190, pistol: 110, knife: 110 };
+const TARGET_DPS: Partial<Record<WeaponDef['kind'], number>> = { rifle: REF_DPS, smg: 190, shotgun: 200, sniper: 190, pistol: 110, knife: 110 };
 const memo = new Map<string, number>();
 /** Hệ số PvE của một khẩu: kéo sát thương bền về mức nhắm tới, không sửa sát thương của game. */
 export function pveMul(def: WeaponDef): number {
   let m = memo.get(def.id);
   if (m === undefined) {
-    const target = TARGET_DPS[def.kind] ?? BAL.referenceDPS, shot = def.damage * (def.pellets ?? 1), gun = def.mag > 0 && def.reloadTime > 0;
+    const target = TARGET_DPS[def.kind] ?? REF_DPS, shot = def.damage * (def.pellets ?? 1), gun = def.mag > 0 && def.reloadTime > 0;
     const reload = def.shellReload ? def.reloadTime * def.mag : def.reloadTime;
     const dps = gun ? (shot * def.mag) / ((def.mag * 60) / def.rpm + reload) : (shot * def.rpm) / 60;
     memo.set(def.id, m = Math.min(4, Math.max(0.6, target / Math.max(1, dps))));
@@ -129,23 +109,25 @@ export function pveMul(def: WeaponDef): number {
   return m;
 }
 
-/** Bốn bot: tên, vai và nâng cấp ưu tiên (mục 09). Người thứ năm chỉ có ở chế độ kiểm thử 5 bot. */
+/** Bốn bot: tên, vai, súng (mục 6, AI đồng đội). Người thứ năm chỉ có ở chế độ kiểm thử 5 bot. */
 export type BotRole = 'front' | 'medic' | 'tech' | 'gunner';
-export const BOTS: { name: string; role: BotRole; label: string; ups: UpKind[]; gun: WeaponId }[] = [
-  { name: 'Sơn', role: 'front', label: 'Tiền tuyến', ups: ['life', 'fire', 'life', 'fire'], gun: 'm4a4' as WeaponId },
-  { name: 'Bình', role: 'medic', label: 'Cứu hộ', ups: ['rescue', 'life', 'rescue', 'life'], gun: 'ak47' as WeaponId },
-  { name: 'Khải', role: 'tech', label: 'Kỹ thuật', ups: ['life', 'supply', 'life', 'supply'], gun: 'ak47' as WeaponId },
-  { name: 'Duy', role: 'gunner', label: 'Hỏa lực', ups: ['fire', 'supply', 'fire', 'supply'], gun: 'ak47' as WeaponId },
-  { name: 'Hải', role: 'gunner', label: 'Hỏa lực', ups: ['fire', 'life', 'fire', 'life'], gun: 'ak47' as WeaponId },
+export const BOTS: { name: string; role: BotRole; label: string; gun: WeaponId }[] = [
+  { name: 'Sơn', role: 'front', label: 'Tiền tuyến', gun: 'm4a4' as WeaponId },
+  { name: 'Bình', role: 'medic', label: 'Cứu hộ', gun: 'ak47' as WeaponId },
+  { name: 'Khải', role: 'tech', label: 'Kỹ thuật', gun: 'ak47' as WeaponId },
+  { name: 'Duy', role: 'gunner', label: 'Hỏa lực', gun: 'ak47' as WeaponId },
+  { name: 'Hải', role: 'gunner', label: 'Hỏa lực', gun: 'ak47' as WeaponId },
 ];
 
-/** Cách né hiện ở màn thua, theo nguồn đòn. */
-export const DODGE: Record<string, string> = {
-  bat_nhay: 'Lách ngang khi nó co chân lại.', tho_lo: 'Lùi khỏi tầm tay khi nó giơ xẻng.', phun_bun: 'Rời vòng tròn trước khi bùn rơi.', keo_cap: 'Bước ngang hoặc nấp sau tường, bắn đứt dây.',
-  mai_da: 'Đi vòng ra sau lưng, nó xoay chậm.', be_tru: 'Chạy ra ngoài vòng tròn 4 m.', goi_bay: 'Bắn vào họng lúc nó hú.',
-  rush: 'Khi vệt sọc ngừng xoay, lách sang bên; để trụ hãm nằm trên đường lao.', tusk: 'Lùi ra khỏi hình quạt.', rails: 'Đứng giữa hai dải ray.',
-  slash: 'Bước ngang khỏi dải chéo, càng kia chém sau.', dive: 'Rời vòng tròn cuối vệt bọt.', cocoon: 'Rời vòng, nhờ đồng đội bắn vỡ kén.', discharge: 'Ngắt tủ điện đang sáng hoặc chạy lên đảo khô.',
-  claw: 'Đi sang bên khỏi vòng móng.', scales: 'Rời vòng tròn trước khi vảy rơi.', breath: 'Sang dải chưa báo hoặc nấp sau bệ đá.', eclipse: 'Nấp sau bệ đá có hình khiên, hoặc kéo đủ hai tời.',
-  fall: 'Tránh khe hở cạnh ray và miệng giếng.',
-};
+/** Tên đòn và cách né hiện khi trúng đòn / ở màn thua. Nguồn đòn: mã quái, hoặc `<boss>:<chiêu>`. */
+export function dodge(src: string): { name: string; tip: string } | null {
+  if (src === 'fall') return { name: 'Rơi khỏi sàn', tip: 'Tránh khe hở cạnh ray và miệng giếng.' };
+  if (MOBS[src]) return { name: MOBS[src].skill, tip: MOBS[src].tip };
+  const [id, a] = src.split(':'), b = BOSSES[id as BossKind];
+  if (!b) return null;
+  if (a === 'X') return { name: 'Đòn quật gần', tip: 'Lùi khỏi hình quạt trước mặt.' };
+  if (a === 'Y') return { name: 'Ném quặng', tip: 'Rời vòng tròn trước khi đá rơi.' };
+  const p = b.phases.find((x, i) => a === 'ABC'[i] || a === x.second.key)!;
+  return p.second.key === a ? { name: p.second.name, tip: p.second.tip } : { name: p.attack, tip: p.cue };
+}
 export const roundHalfUp = (v: number) => Math.floor(v + 0.5);

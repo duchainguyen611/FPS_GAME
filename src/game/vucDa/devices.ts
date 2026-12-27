@@ -1,0 +1,41 @@
+import type * as THREE from 'three';
+
+/**
+ * Đạo cụ trên sân của Vượt ải 2.3: máy của các hiệp và đồ giải giáp của 36 pha boss (KheVong_23.md mục 6, 7).
+ * Hợp đồng chung giữa luật (puzzles.ts, mode.ts) và hình (deviceModels.ts): luật chỉ đổi trạng thái, hình chỉ đọc.
+ */
+export type DeviceLook =
+  | 'breaker' | 'post' | 'cover' | 'mound' | 'lever' | 'plate' | 'valve' | 'grid' | 'padlock' | 'brace' | 'lamp' | 'bellshadow' | 'mirror' | 'lamppost'
+  | 'slab' | 'bronze' | 'winch' | 'vase' | 'shell' | 'railswitch' | 'sand' | 'brake' | 'bell' | 'hotvalve' | 'crystal' | 'crystalHigh' | 'heater' | 'hook' | 'belt' | 'crackbox'
+  | 'scale' | 'weight' | 'feather' | 'plank' | 'latch' | 'horn' | 'rod' | 'insulator' | 'pole' | 'pillar' | 'button' | 'beacon' | 'cart';
+/** use: giữ F; shoot: bắn vỡ; stand: đứng lên; bait: dụ boss đánh trúng; none: chỉ để nhìn. */
+export type DeviceAct = 'use' | 'shoot' | 'stand' | 'bait' | 'none';
+/**
+ * off: có mặt nhưng chưa tới lượt (tối); ready: đang cần (viền sáng nhấp nháy); held: đã chốt tạm, tới `until` thì nhả (tời, tấm áp lực);
+ * done: xong (sáng xanh, đã mở / đã mắc); broken: đã vỡ hoặc chọn sai.
+ */
+export type DeviceState = 'off' | 'ready' | 'held' | 'done' | 'broken';
+export const DEVICE_STATES: readonly DeviceState[] = ['off', 'ready', 'held', 'done', 'broken'];
+export const DEVICE_ACTS: readonly DeviceAct[] = ['use', 'shoot', 'stand', 'bait', 'none'];
+export interface Device {
+  id: number; /** Mốc trên sân: 'W1', '2A'… */ tag: string; look: DeviceLook; act: DeviceAct; label: string;
+  x: number; y: number; z: number; state: DeviceState;
+  /** Máu còn lại của đồ bắn vỡ, 0…1. */ hp: number; until: number; user: number;
+  /** 1: đây là cái ĐÚNG và dấu hiệu đang hiện ra (mô đất rung, gương không bóng, vỏ có nhịp tim, van đúng ký hiệu); 0: không có dấu hiệu. */ tell: 0 | 1;
+}
+/**
+ * Khối của từng đạo cụ (m). r, y0, y1: vùng trúng đạn (trụ đứng) và chỗ đứng gần; `solid`: nửa bề rộng chặn người (0: đi qua được); `wall`: treo trên cao / trên tường.
+ * Hình trong deviceModels.ts phải khớp các số này.
+ */
+export interface LookSpec { r: number; y0: number; y1: number; solid: number }
+const L = (r: number, y0: number, y1: number, solid = 0): LookSpec => ({ r, y0, y1, solid });
+export const LOOKS: Record<DeviceLook, LookSpec> = {
+  breaker: L(0.55, 0, 1.7, 0.6), post: L(0.45, 0, 2.6, 0.45), cover: L(1.1, 0, 0.1), mound: L(1.1, 0, 0.9), lever: L(0.45, 0, 1.4, 0.45), plate: L(1.2, 0, 0.12), valve: L(0.6, 0, 1.5, 0.6),
+  grid: L(1.6, 0, 0.12), padlock: L(0.55, 0.3, 1.5, 0.4), brace: L(0.7, 0, 1.8, 0.4), lamp: L(0.55, 0, 2, 0.5), bellshadow: L(0.8, 1.2, 2.8), mirror: L(0.75, 0, 2.3, 0.6), lamppost: L(0.4, 0, 4.2, 0.35),
+  slab: L(1.7, 0, 0.14), bronze: L(0.8, 0, 2.2, 0.65), winch: L(0.85, 0, 1.4, 0.8), vase: L(0.65, 0, 1.5, 0.6), shell: L(0.9, 0, 1.6, 0.7), railswitch: L(0.5, 0, 1.5, 0.45), sand: L(2.2, 0, 0.3),
+  brake: L(0.6, 0, 1.6, 0.6), bell: L(0.6, 0, 2.2, 0.5), hotvalve: L(0.65, 0, 1.3, 0.55), crystal: L(0.7, 0, 1.3, 0.6), crystalHigh: L(0.7, 0, 2.6, 0.6), heater: L(0.7, 0, 1.6, 0.65), hook: L(0.6, 4.2, 5.6),
+  belt: L(1.6, 0, 0.5), crackbox: L(0.9, 0, 1.6, 0.9), scale: L(0.7, 0, 1.4, 0.6), weight: L(0.65, 1.6, 3.2, 0.5), feather: L(0.5, 0.6, 2.4, 0.35), plank: L(1.5, 0, 0.14), latch: L(0.5, 0, 1.3, 0.5),
+  horn: L(0.6, 0, 2.2, 0.5), rod: L(0.4, 0, 3.4, 0.4), insulator: L(0.55, 0.8, 2.6, 0.45), pole: L(0.5, 0, 2.2, 0.45), pillar: L(1, 0, 3, 0), button: L(0.5, 0.5, 1.6, 0.45), beacon: L(0.4, 0, 0.1), cart: L(1.3, 0, 1.8, 0),
+};
+/** Hình một đạo cụ: `update` đặt mọi thứ từ trạng thái, không cộng dồn. Gốc ở mặt sàn, mặt chính nhìn về +Z (phía đội vào sân). */
+export interface DeviceView { root: THREE.Object3D; update(d: Device, t: number, dt: number): void }

@@ -1,5 +1,5 @@
 /**
- * Soát bản đồ Khe Vọng (chế độ Vực Đá Thức Giấc): 5 sân, 4 hành lang nối, 22 hang quái.
+ * Soát bản đồ Vượt ải 2.3, 13 sân trong 3 khe mỏ.
  *   node scripts/vuc-da-map-check.mjs [--phan=a|b|ab] [--nhanh] [--san=1,3] [--json=<file>] [--het]
  * Phần A (không cần trình duyệt): chỗ kẹt, lối thoát ra ngoài, điểm đánh dấu, lưới đi lại, quái to có lọt không.
  * Phần B (hình thật lấy từ trang game, tính tia ngay trong tiến trình này): tường vô hình, hình không va chạm, vách hở,
@@ -38,7 +38,9 @@ const t0 = performance.now(), sec = () => ((performance.now() - t0) / 1000).toFi
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-soat', optimizeDeps: { noDiscovery: true } });
 const load = (p) => server.ssrLoadModule(p);
 const L = await load('/src/world/kheVong/layout.ts'), D = await load('/src/world/kheVong/data.ts'), col = await load('/src/world/collision.ts');
-const { prepareMap } = await load('/src/world/mapAuto.ts'), { MOBS, BODY } = await load('/src/game/vucDa/config.ts'), BAL = (await load('/src/game/vucDa/balance.json')).default;
+const { prepareMap } = await load('/src/world/mapAuto.ts'), { MOBS, BODY } = await load('/src/game/vucDa/config.ts');
+const { YARDS } = await load('/src/game/vucDa/run.ts');
+const kindsAt = (stage) => Object.keys(MOBS).filter((id) => Object.values(YARDS[MOBS[id].boss]).includes(stage));
 const { map, nav: navGame } = prepareMap('khe_vong'), boxes = map.boxes, doors = D.mapDoors(boxes), gates = D.mapCaveGates(boxes);
 const { ROOMS, CAVES, CAVE, LINK } = L, STEP = col.STEP_HEIGHT, R = BODY.radius, H = 1.8, stages = ROOMS.map((r) => r.id).filter((s) => !ONLY || ONLY.includes(s));
 /** --hop=ải,x,y,rộng,sâu,đáy,đỉnh;…: thử thêm hộp chặn (chưa sửa layout) rồi đo lại kẹt, lưới đi lại, đường tới chỗ bấm. */
@@ -52,7 +54,8 @@ const setGates = (up) => gates.forEach((g) => L.setCaveGate(g, up)), setDoors = 
 /** Vùng được phép: sân và hành lang (thế giới). */
 const RECTS = ROOMS.flatMap((r) => {
   const a = L.toWorld(r.id, 0, 0), b = L.toWorld(r.id, r.width, r.depth), out = [{ s: r.id, k: 'room', x0: a.x, x1: b.x, z0: b.z, z1: a.z }];
-  if (r.id < ROOMS.length) out.push({ s: r.id, k: 'link', x0: -LINK.half, x1: LINK.half, z0: b.z - LINK.len, z1: b.z });
+  if (L.nextRoom(r.id) || L.crosses(r.id, 'exit')) out.push({ s: r.id, k: 'link', x0: r.cx - LINK.half, x1: r.cx + LINK.half, z0: b.z - LINK.len, z1: b.z });
+  if (L.crosses(r.id, 'entry')) out.push({ s: r.id, k: 'link', x0: r.cx - LINK.half, x1: r.cx + LINK.half, z0: a.z, z1: a.z + LINK.len });
   return out;
 });
 const outside = (x, z) => { let d = Infinity; for (const r of RECTS) d = Math.min(d, Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1))); return d; };
@@ -116,10 +119,10 @@ function partA() {
   let total = 0;
   for (const s of stages) {
     setGates(true); setDoors(true);
-    for (const d of doors) if ((d.stage === s && d.end === 'exit') || (d.stage === s + 1 && d.end === 'entry')) L.setDoor(d, false);
+    for (const d of doors) if ((d.stage === s && d.end === 'exit') || (d.stage === L.nextRoom(s)?.id && d.end === 'entry')) L.setDoor(d, false);
     const st = new Map(), q = [], add = (p) => { const k = key(p); if (!st.has(k)) { st.set(k, { p, out: new Set() }); q.push(k); } return k; };
     for (const p of L.marks(s, 'P')) { const e = act({ x: p.x, y: p.y + 0.02, z: p.z }, [0, 0], false); if (e) add(e); else report('xuất phát rơi', 3, 'layout', p.x, p.z, p.y, 'điểm xuất phát không có sàn'); }
-    const starts = [...st.keys()], next = s < ROOMS.length ? L.toWorld(s + 1, 0, 3).z : -Infinity;
+    const starts = [...st.keys()], next = L.nextRoom(s) ? L.toWorld(L.nextRoom(s).id, 0, 3).z : -Infinity;
     for (let i = 0; i < q.length; i++) {
       const v = st.get(q[i]), p = v.p;
       if (p.z < next) continue;   // đã sang sân sau: để lượt của sân đó xét
@@ -129,7 +132,7 @@ function partA() {
       for (const d of DIRS) { const e = act(p, d, false); if (e) v.out.add(add(e)); if (jumps) { const j = act(p, d, true); if (j) v.out.add(add(j)); } }
     }
     // Chỗ nào không quay lại được cổng ra (sân cuối: chỗ xuất phát)
-    const goal = s < ROOMS.length ? L.marks(s, 'OUT')[0] : L.marks(s, 'P')[2], back = new Map();
+    const goal = L.nextRoom(s) ? (L.marks(s, 'OUT')[0] ?? L.marks(s, 'P')[2]) : L.marks(s, 'P')[2], back = new Map();
     for (const [k, v] of st) for (const o of v.out) { let l = back.get(o); if (!l) back.set(o, l = []); l.push(k); }
     const ok = new Set([...st].filter(([, v]) => Math.hypot(v.p.x - goal.x, v.p.z - goal.z) < 1.2).map(([k]) => k)), w = [...ok];
     if (!ok.size) report('không tới được cổng ra', 3, 'layout', goal.x, goal.z, 0, `từ chỗ xuất phát không đi tới cổng ra của sân ${s}`);
@@ -143,7 +146,7 @@ function partA() {
     if (starts.some((k) => !ok.has(k))) report('không tới được cổng ra', 3, 'layout', goal.x, goal.z, 0, 'có chỗ xuất phát không ra được');
     // Hai cửa đóng (lúc đang đánh) thì đứng trong sân có nhảy vượt được không: tường đầu sân cao 2 m, cửa cao tới trần
     setDoors(true);
-    for (const d of doors.filter((o) => o.stage === s)) for (let x = -LINK.half - 0.2; x <= LINK.half + 0.2; x += 0.2) if (!col.blockedAt(boxes, x, 0.02, d.z, 0.05, H)) report('cửa đóng còn khe', 3, 'layout', x, d.z, 0, 'cửa đã đóng mà vẫn lách qua được');
+    for (const d of doors.filter((o) => o.stage === s)) for (let x = L.room(s).cx - LINK.half - 0.2; x <= L.room(s).cx + LINK.half + 0.2; x += 0.2) if (!col.blockedAt(boxes, x, 0.02, d.z, 0.05, H)) report('cửa đóng còn khe', 3, 'layout', x, d.z, 0, 'cửa đã đóng mà vẫn lách qua được');
   }
   // Túi: đứng vừa người mà đi bộ / nhảy không tới (người bị đẩy vào là kẹt)
   setGates(true); setDoors(false);
@@ -214,7 +217,7 @@ function navCheck() {
     else if (col.blockedAt(boxes, p.x, y + STEP + 0.02, p.z, R - 0.02, BODY.height - STEP)) report('lưới đi lại', 3, 'layout', p.x, p.z, y, 'ô đi lại nằm trong khối');
   }
   for (const s of stages) {
-    const kinds = [...new Set(BAL.waves.filter((w) => w.id.startsWith(String(s))).flatMap((w) => Object.keys(w.baseCount).filter((k) => w.baseCount[k] > 0)))], P = L.marks(s, 'P')[2];
+    const kinds = [...new Set(kindsAt(s))], P = L.marks(s, 'P')[2];
     const wide = kinds.reduce((a, b) => (MOBS[a].radius > MOBS[b].radius ? a : b)), tall = kinds.reduce((a, b) => (MOBS[a].height > MOBS[b].height ? a : b));
     // Loang theo thân quái to nhất từ giữa sân, hang mở
     const r = MOBS[wide].radius, seen = new Set(), key = (x, z) => ck(x, z), q = [[P.x, P.z]], free = (x, z) => (outside(x, z) < 0.01 || caveAt(x, z)) && stageAt(x, z) === s && !L.overHole(x, z) && !col.blockedAt(boxes, x, Math.max(0, col.supportBelow(boxes, x, 0.7, z, 0.1, 0.75, 0)) + STEP + 0.05, z, r, 1.2);
@@ -223,7 +226,7 @@ function navCheck() {
     for (const c of L.cavesOf(s)) {
       const bx = Math.round(c.back.x * 2) / 2, bz = Math.round(c.back.z * 2) / 2, side = c.side < 0 ? 'trái' : 'phải', y = L.toRoom(s, c.wall, c.z).y;
       if (!nav.isFree(c.back.x, c.back.z, 0) || col.blockedAt(boxes, c.back.x, 0.02, c.back.z, R, BODY.height)) report('hang', 3, 'layout', c.back.x, c.back.z, 0, `hang ${side} y=${y.toFixed(1)}: chỗ quái ra đời bị vướng`, { san: s });
-      for (const id of ['P', ...(s < 5 ? ['OUT'] : ['W'])]) for (const to of L.marks(s, id)) { const path = nav.findPath(c.back.x, c.back.z, to.x, to.z, 0, to.y), e = path?.at(-1); if (!e || Math.hypot(e.x - to.x, e.z - to.z) > 1.6) report('hang', 3, 'layout', c.wall, c.z, 0, `hang ${side} y=${y.toFixed(1)}: không có đường tới ${id}`, { san: s, key: id }); }
+      for (const id of ['P', ...(L.nextRoom(s) ? ['OUT'] : ['W'])]) for (const to of L.marks(s, id)) { const path = nav.findPath(c.back.x, c.back.z, to.x, to.z, 0, to.y), e = path?.at(-1); if (!e || Math.hypot(e.x - to.x, e.z - to.z) > 1.6) report('hang', 3, 'layout', c.wall, c.z, 0, `hang ${side} y=${y.toFixed(1)}: không có đường tới ${id}`, { san: s, key: id }); }
       if (!seen.has(key(bx, bz))) report('hang', 2, 'layout', c.wall, c.z, 0, `hang ${side} y=${y.toFixed(1)}: ${MOBS[wide].name} (thân rộng ${(r * 2).toFixed(1)} m) không lọt ra sân`, { san: s, key: 'wide' });
       if (MOBS[tall].height > CAVE.height) report('hang', 2, 'layout', c.wall, c.z, CAVE.height, `trần hang ${CAVE.height} m thấp hơn ${MOBS[tall].name} cao ${MOBS[tall].height} m: đầu xuyên trần`, { san: s, key: 'tall' }, 1000);
     }
@@ -259,7 +262,13 @@ function pull(group) {
 async function fromNode() {
   const g = new Proxy({}, { get: (_, k) => (k === 'createImageData' ? (w, h) => ({ width: w, height: h, data: { length: w * h * 4 } }) : k === 'getImageData' ? (_x, _y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : /Gradient|Pattern/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => g }) };
-  return pull((await load('/src/world/kheVong/build.ts')).buildKheVongMeshes());
+  const { buildKheVongMeshes, kheVongView } = await load('/src/world/kheVong/build.ts'), root = buildKheVongMeshes();
+  for (const s of stages) kheVongView().show(s);
+  // Trong game mỗi lúc chỉ hiện một khe: bật khe khác thì núi xa của nó nằm lọt vào sân này và báo giả. Mỗi lần soi các sân của một khe.
+  const used = new Set(stages.map((s) => L.gorgeOf(s).id));
+  if (used.size > 1) console.log('LƯU Ý: đang soi nhiều khe cùng lúc, núi xa của khe này sẽ báo giả ở khe kia; hãy chạy --san theo từng khe (1,2,3,4,13 · 6,7,8,9 · 10,11,12,5).');
+  root.children.forEach((o, i) => { o.visible = used.has(i); });
+  return pull(root);
 }
 async function fromPage() {
   const { chromium } = await import('playwright');
@@ -270,11 +279,14 @@ async function fromPage() {
     await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'low', voice: 'off', music: 'off', ambient: 'off', volume: 0, difficulty: 'normal' })));
     await page.goto(web.resolvedUrls.local[0] + 'play/'); await page.waitForFunction(() => !!window.__game); await page.click('#tab-fun'); await page.click('#vucda'); await page.click('#dm-start');
     await page.waitForFunction(() => window.__game.running && window.__game.vuc && window.__game.scene.getObjectByName('khe-vong'));
-    const list = await page.evaluate((src) => {
+    const list = await page.evaluate(async ([src, used]) => {
       window.__game.paused = true;
+      const { kheVongView } = await import('/src/world/kheVong/build.ts');
+      for (const s of [1, 6, 10]) kheVongView().show(s);
+      window.__game.scene.getObjectByName('khe-vong').children.forEach((o, i) => { o.visible = used.includes(i); });
       const meshes = (0, eval)(`(${src})`)(window.__game.scene.getObjectByName('khe-vong')), b64 = (a) => { const u = new Uint8Array(new Float32Array(a).buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
       return meshes.map((m) => ({ ...m, P: b64(m.P), K: b64(m.K) }));
-    }, pull.toString());
+    }, [pull.toString(), [...new Set(stages.map((s) => L.gorgeOf(s).id))]]);
     const f32 = (s) => { const b = Buffer.from(s, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
     return list.map((m) => ({ ...m, P: f32(m.P), K: f32(m.K) }));
   } finally { await browser.close(); await web.close(); }
@@ -374,7 +386,7 @@ function holesCheck() {
       const sky = t >= 900, h = o.h < 0 ? 0 : o.h;
       const low = h < C.low || o.kind === 'cave';
       // Báo nhầm hay gặp: tia lọt đúng mép hai tấm (dời 1,5 cm là bị chặn), hoặc nhìn qua cạnh khung cổng ra núi (tự nhiên)
-      const thin = low && [-0.015, 0.015].some((k) => { const u = ray(x + dz * k, ey + 0.01, z - dx * k, dx, dy, dz, 900); return u < 900 && outside(x + dx * u, z + dz * u) <= C.rim; }), gate = low && !sky && Math.abs(Math.abs(ex) - LINK.half) < 1.3 && doors.some((q) => Math.abs(ez - q.z) < 2.5);
+      const thin = low && [-0.015, 0.015].some((k) => { const u = ray(x + dz * k, ey + 0.01, z - dx * k, dx, dy, dz, 900); return u < 900 && outside(x + dx * u, z + dz * u) <= C.rim; }), gate = low && !sky && Math.abs(Math.abs(ex - L.room(stageAt(ex, ez)).cx) - LINK.half) < 1.3 && doors.some((q) => Math.abs(ez - q.z) < 2.5);
       report(!low ? 'đỉnh vách thấp' : sky ? 'vách hở' : 'hở thấy ngoài rìa', !low ? (sky ? 1 : 0) : gate ? 0 : thin ? 1 : sky ? 3 : 2, 'cliffs', ex, ez, h, (thin ? 'khe mảnh dưới 3 cm: ' : gate ? 'cạnh khung cổng: ' : '') + (sky ? `thấy trời qua ${o.kind === 'link' ? 'vách hành lang' : o.kind === 'cave' ? 'lòng hang' : 'vách sân'} ở cao ${h.toFixed(1)} m` : `thấy ${meshOf(hit.i)} cách mép sân ${far.toFixed(0)} m`), from, 4, Math.max(0, need - h));
     }
     for (let a = turn * 3; a < 360; a += C.azStep * 3) for (const deg of C.down) {
@@ -455,7 +467,7 @@ function cavesCheck() {
     if (leaf > 8) report('đồ chắn miệng hang', 1, 'cliffs', c.wall, c.z, 1, `${tag}: ${leaf} tam giác lá / kính trước miệng, cao 0,5–2,6 m`, { san: s, key: `la${yr}` });
     // Lòng hang: tia ngang từ ngoài miệng đi vào phải đi sâu; trần, sàn đo từ tim hang
     let open = 0, all = 0, block = null; for (const y of [0.4, 1.2, 2, 2.8]) for (const w of [-1.4, -0.7, 0, 0.7, 1.4]) { all++; const t = ray(c.wall - c.side * 0.35, y, c.z + w, c.side, 0, 0, 60); if (t > 0.35 + 3.5) open++; else block ??= meshOf(hit.i); }
-    const mx = c.wall + c.side * 2.5, up = Math.min(...[-1, 0, 1].map((w) => ray(mx, 0.5, c.z + w, 0, 1, 0, 40) + 0.5)), dn = 0.5 - ray(mx, 0.5, c.z, 0, -1, 0, 20), wide = ray(mx, 1.2, c.z, 0, 0, 1, 20) + ray(mx, 1.2, c.z, 0, 0, -1, 20), kinds = BAL.waves.filter((w) => w.id.startsWith(String(s))).flatMap((w) => Object.keys(w.baseCount).filter((k) => w.baseCount[k] > 0)), tall = Math.max(...kinds.map((k) => MOBS[k].height));
+    const mx = c.wall + c.side * 2.5, up = Math.min(...[-1, 0, 1].map((w) => ray(mx, 0.5, c.z + w, 0, 1, 0, 40) + 0.5)), dn = 0.5 - ray(mx, 0.5, c.z, 0, -1, 0, 20), wide = ray(mx, 1.2, c.z, 0, 0, 1, 20) + ray(mx, 1.2, c.z, 0, 0, -1, 20), kinds = kindsAt(s), tall = Math.max(...kinds.map((k) => MOBS[k].height));
     sum.push({ san: s, hang: tag, thong: `${open}/${all}`, tran: f1(up), san_hinh: f1(dn), rong: f1(wide) });
     if (open < all * 0.5) { report('hang bị bịt', 3, 'cliffs', c.wall, c.z, 1.2, `${tag}: chỉ ${open}/${all} tia vào được lòng hang (chắn: ${block}); chưa có hình hang hoặc đá che miệng`, { san: s, key: tag }); continue; }
     if (up < tall) report('trần hang thấp', 2, 'cliffs', mx, c.z, up, `${tag}: trần hình cao ${up.toFixed(1)} m, quái cao nhất của ải ${tall} m`, { san: s, key: tag });

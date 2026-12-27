@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedAt, floorAt, insideSolid, moveCharacter, STEP_HEIGHT, supportBelow } from '../src/world/collision';
 import { mapCaveGates, mapDoors } from '../src/world/kheVong/data';
-import { CAVE, CAVES, cavesOf, inCave, LINK, marks, overHole, room, ROOMS, setCaveGate, setDoor, toWorld } from '../src/world/kheVong/layout';
+import { CAVE, CAVES, cavesOf, inCave, nextRoom, LINK, marks, overHole, room, ROOMS, setCaveGate, setDoor, toWorld } from '../src/world/kheVong/layout';
 import { prepareMap } from '../src/world/mapAuto';
 import { JUMP_V, RADIUS, STAND_H } from '../src/game/character';
 import { BODY, MOBS } from '../src/game/vucDa/config';
@@ -27,10 +27,10 @@ describe('Khe Vọng: va chạm và lối đi', () => {
 
   it('mọi chỗ đứng được trong sân đều đi tới cổng ra', () => {
     for (const r of ROOMS) {
-      const goal = marks(r.id, r.id < ROOMS.length ? 'OUT' : 'P')[0], key = (i: number, j: number) => i * 1000 + j, free = new Set<number>();
+      const goal = marks(r.id, 'OUT')[0] ?? marks(r.id, 'P')[2], key = (i: number, j: number) => i * 1000 + j, free = new Set<number>();
       const at = (i: number, j: number) => toWorld(r.id, i * GRID, j * GRID), nx = r.width / GRID, ny = r.depth / GRID;
       for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const p = at(i, j); if (stand(p.x, p.z) !== null) free.add(key(i, j)); }
-      const start = key(Math.round((goal.x + r.width / 2) / GRID), Math.round((toWorld(r.id, 0, 0).z - goal.z) / GRID)), todo = [start], seen = new Set(todo);
+      const start = key(Math.round((goal.x - r.cx + r.width / 2) / GRID), Math.round((toWorld(r.id, 0, 0).z - goal.z) / GRID)), todo = [start], seen = new Set(todo);
       expect(free.has(start), `cổng ra sân ${r.id}`).toBe(true);
       while (todo.length) { const k = todo.pop()!; for (const d of [1, -1, 1000, -1000]) if (free.has(k + d) && !seen.has(k + d)) { seen.add(k + d); todo.push(k + d); } }
       const lost = [...free].filter((k) => !seen.has(k)).map((k) => name(r.id, Math.floor(k / 1000) * GRID, (k % 1000) * GRID));
@@ -42,8 +42,8 @@ describe('Khe Vọng: va chạm và lối đi', () => {
     world({ gates: false, doors: false });
     const open: string[] = [], shut = (x: number, z: number) => [0.5, 2.5, 6].every((h) => boxes.some((b) => insideSolid(b, x, h, z, 0.02)));
     for (const r of ROOMS) {
-      for (const side of [-1, 1]) for (let y = 0; y <= r.depth; y += 0.25) { const p = toWorld(r.id, 0, y), x = side * (r.width / 2 + 0.6); if (!inCave(x, p.z, 0.05) && !shut(x, p.z)) open.push(name(r.id, x + r.width / 2, y)); }
-      if (r.id < ROOMS.length) for (const side of [-1, 1]) for (let y = 0; y <= LINK.len; y += 0.25) { const p = toWorld(r.id, 0, r.depth + y); if (!shut(side * (LINK.half + 0.6), p.z)) open.push(`hành lang ${r.id} (${side}, ${y})`); }
+      for (const side of [-1, 1]) for (let y = 0; y <= r.depth; y += 0.25) { const p = toWorld(r.id, 0, y), x = r.cx + side * (r.width / 2 + 0.6); if (!inCave(x, p.z, 0.05) && !shut(x, p.z)) open.push(name(r.id, x + r.width / 2, y)); }
+      if (nextRoom(r.id)) for (const side of [-1, 1]) for (let y = 0; y <= LINK.len; y += 0.25) { const p = toWorld(r.id, 0, r.depth + y); if (!shut(r.cx + side * (LINK.half + 0.6), p.z)) open.push(`hành lang ${r.id} (${side}, ${y})`); }
     }
     world({ gates: true, doors: false });
     expect(open).toEqual([]);
@@ -55,7 +55,7 @@ describe('Khe Vọng: va chạm và lối đi', () => {
         const y0 = Math.max(0, supportBelow(boxes, c.wall - c.side * 1.5, 0.7, c.z + dz, RADIUS, 0.75, 0)), p = { x: c.wall - c.side * 1.5, y: y0, z: c.z + dz }, v = { x: 0, y: jump ? JUMP_V : 0, z: 0 };
         let ground = !jump;
         for (let t = 0; t < 90; t++) { v.x = c.side * 5; v.y -= 20 / 60; ground = moveCharacter(boxes, p, v, 1 / 60, RADIUS, STAND_H, ground); }
-        expect(Math.abs(p.x), `hang sân ${c.stage} z ${c.z}`).toBeLessThan(Math.abs(c.wall));
+        expect(Math.abs(p.x - room(c.stage).cx), `hang sân ${c.stage} z ${c.z}`).toBeLessThan(Math.abs(c.wall - room(c.stage).cx));
       }
     }
     world({ gates: false, doors: false });
@@ -95,7 +95,7 @@ describe('Khe Vọng: va chạm và lối đi', () => {
   it('cửa hai đầu sân đóng thì kín cả bề ngang', () => {
     world({ gates: true, doors: true });
     const open: string[] = [];
-    for (const d of doors) for (let x = -LINK.half; x <= LINK.half; x += 0.1) for (const h of [0.02, 2, 6]) if (!blockedAt(boxes, x, h, d.z, 0.05, 1)) open.push(`cửa ${d.end} sân ${room(d.stage).id} x ${x.toFixed(1)} cao ${h}`);
+    for (const d of doors) for (let x = -LINK.half; x <= LINK.half; x += 0.1) for (const h of [0.02, 2, 6]) if (!blockedAt(boxes, room(d.stage).cx + x, h, d.z, 0.05, 1)) open.push(`cửa ${d.end} sân ${room(d.stage).id} x ${x.toFixed(1)} cao ${h}`);
     world({ gates: true, doors: false });
     expect(open).toEqual([]);
   });

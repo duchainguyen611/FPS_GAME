@@ -1,4 +1,4 @@
-import { CAVE, CAVES, holes, inRoom, KV, LINK, pieceRect, room, ROOMS, toWorld } from '../world/kheVong/layout';
+import { CAVE, CAVES, crosses, holes, inRoom, nextRoom, KV, LINK, pieceRect, room, ROOMS, toWorld } from '../world/kheVong/layout';
 
 /** Vùng thế giới hình chữ nhật (m). */
 export interface Area { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -16,7 +16,7 @@ const HOLES = holes();
 function draw(g: CanvasRenderingContext2D) {
   g.fillStyle = INK.rock; g.fillRect(KV.origin * 2, KV.origin * 2, -KV.origin * 4, -KV.origin * 4);
   g.fillStyle = INK.floor;
-  for (const r of ROOMS) { const a = area(r.id); fill(g, a); if (r.id < ROOMS.length) g.fillRect(-LINK.half, a.minZ - LINK.len, LINK.half * 2, LINK.len); }
+  for (const r of ROOMS) { const a = area(r.id); fill(g, a); if (nextRoom(r.id) || crosses(r.id, 'exit')) g.fillRect(r.cx - LINK.half, a.minZ - LINK.len, LINK.half * 2, LINK.len); if (crosses(r.id, 'entry')) g.fillRect(r.cx - LINK.half, a.maxZ, LINK.half * 2, LINK.len); }
   g.fillStyle = INK.cave; for (const c of CAVES) fill(g, c);
   g.fillStyle = INK.hole; for (const h of HOLES) fill(g, h);
   g.fillStyle = INK.raised; for (const r of ROOMS) for (const p of r.pieces) if (p.kind === 'ramp' || (p.kind === 'floor' && p.top > 0)) fill(g, pieceRect(r.id, p));
@@ -25,7 +25,7 @@ function draw(g: CanvasRenderingContext2D) {
 const MAPS: StageMap[] = ROOMS.map((r) => { const a = area(r.id); return { area: a, full: { ...a, minX: a.minX - CAVE.depth, maxX: a.maxX + CAVE.depth }, draw }; });
 
 /** Bản đồ của ải người này đang đứng (lúc chuyển ải: đã qua cửa thì là ải mới). */
-export const stageMap = (stage: number, at: { x: number; z: number }): StageMap => MAPS[(stage < ROOMS.length && inRoom(stage + 1, at.x, at.z) ? stage + 1 : stage) - 1];
+export const stageMap = (stage: number, at: { x: number; z: number }): StageMap => { const next = nextRoom(stage)?.id; return MAPS[(next && inRoom(next, at.x, at.z) ? next : stage) - 1]; };
 
 /**
  * Khung của bản đồ nhỏ xoay theo người chơi, bán kính `px` điểm ảnh: trọn sân nếu vừa {@link RADAR_REACH}, không thì

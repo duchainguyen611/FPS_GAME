@@ -1,6 +1,7 @@
 import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { mountKeybindsPanel } from './ui/keybindsPanel';
 import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, VUC_DA_MAPS, type MapId } from './world/mapData';
+import { claimRun, savedRuns } from './game/vucDa/save';
 import { TIERS, tierOf } from './game/vucDa/config';
 import { nextFrame, whenHidden } from './core/nextFrame';
 import { clickKind, UiClick } from './audio/uiClick';
@@ -286,6 +287,7 @@ addEventListener('resize', () => requestAnimationFrame(updateBlur));
 const ACCENTS: Record<Screen, string> = { normal: ACCENT.normal, fun: FUN_MODES[0].accent, online: ACCENT.online, practice: ACCENT.practice, settings: ACCENT.settings };
 /** Mở một màn của sảnh (thanh đầu giữ nguyên). */
 function showScreen(s: Screen) {
+  if (s === 'fun') showSaved('vd-saves', funSel.mode.id === 'vucda');
   screen = s;
   menu.dataset.screen = s;
   menu.classList.remove('hidden');
@@ -441,13 +443,13 @@ document.addEventListener('click', (e) => {
 }, true);
 
 let starting = false;
-async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, fun: string = 'deathmatch') {
+async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, fun: string = 'deathmatch', resume = false) {
   const gunGame = fun === 'gungame', teams = fun === 'teamdeathmatch', infection = fun === 'infection', vucda = fun === 'vucda';
   if (starting) return;
   starting = true;
   const map = vucda ? VUC_DA_MAPS[0].id : infection ? INFECTION_MAPS[0].id : teams ? TDM_MAPS[0].id : deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice?.map ?? settings.map;
   const loading = $(practice ? 'practice-load' : deathmatch ? 'dm-load' : 'menu-load');
-  const goBtns = ['play', 'dm-start', 'practice-start'].map((id) => $(id) as HTMLButtonElement);
+  const goBtns = ['play', 'dm-start', 'vd-continue', 'practice-start'].map((id) => $(id) as HTMLButtonElement);
   goBtns.forEach((b) => { b.disabled = true; });
   leaveOnline();
   game.input.enterFullscreen();
@@ -468,6 +470,7 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
     } else if (deathmatch) {
       loading.textContent = 'Đang chuẩn bị hình ảnh trận…';
       await nextFrame();
+      if (vucda && resume && !await takeSaved('vd-saves')) return;
       // Ngẫu nhiên: vào trận bằng phe vừa bốc (ghi vào dmSide như chọn tay)
       if (funSide.random && !gunGame && !teams && !infection && !vucda) { settings.dmSide = funSide.roll.side; save(); }
       // Vua súng, Đấu đội: không ghi đè lựa chọn phe của Tử chiến, chỉ mượn phe vừa bốc cho trận này
@@ -535,11 +538,39 @@ function renderTier() {
   const names = l.weapons.map((w) => WEAPONS[w].name);
   $('gg-tier-list').textContent = names.length > 3 ? `${names.slice(0, 3).join(', ')} và ${names.length - 3} khẩu khác` : names.join(', ');
 }
+/** Bản lưu thuộc trình duyệt của chủ phòng. Chỉ lấy quyền chơi tiếp sau khi đã nạp bản đồ. */
+function showSaved(id: string, on: boolean) {
+  const box = $(id), select = box.querySelector('select')!;
+  const list = on ? savedRuns() : [];
+  box.classList.toggle('hidden', !list.length);
+  const prev = select.value;
+  select.replaceChildren(...list.map(({ run, snap, at }) => {
+    const opt = new Option(`Ải ${snap.floor} · ${TIERS[snap.tier].name} · ${new Date(at).toLocaleString('vi-VN')}`, run.id);
+    opt.dataset.rev = String(run.revision);
+    return opt;
+  }));
+  if (list.some((v) => v.run.id === prev)) select.value = prev;
+}
+async function takeSaved(id: string) {
+  const opt = $(id).querySelector('select')!.selectedOptions[0];
+  const snap = opt && await claimRun(opt.value, Number(opt.dataset.rev));
+  if (!snap) {
+    showSaved(id, true);
+    window.alert('Không thể tiếp tục. Lượt đã được mở ở phiên khác hoặc trình duyệt không ghi được dữ liệu.');
+    return false;
+  }
+  game.vucResume = snap;
+  return true;
+}
+$('vd-continue').addEventListener('click', () => void startLocal(undefined, true, 'vucda', true));
 function selectFunMode(i: number) {
   funSel.mode = FUN_MODES[i];
   funSel.tier = funSel.mode.tiers ? 0 : -1;
   $('fun-diff').classList.toggle('vuc', FUN_MODES[i].id === 'vucda');
-  $('vuc-diff').textContent = Object.values(TIERS).map((t) => `${t.name}: ${t.tickets} vé, quái ${Math.round(t.hp * 100)}% máu`).join('. ');
+  const climbing = funSel.mode.id === 'vucda';
+  showSaved('vd-saves', climbing);
+  dmStart.textContent = climbing ? 'LEO MỚI' : 'VÀO TRẬN';
+  $('vuc-diff').textContent = Object.values(TIERS).map((t) => `${t.name} · ${Math.round(t.hp * 100)}% máu`).join('   ');
   $('fun-diff').classList.toggle('hidden', FUN_MODES[i].id === 'infection');   // Đại Dịch: bot luôn mức Khó
   funList.querySelectorAll<HTMLElement>('.fun-card[data-i]').forEach((c) => c.classList.toggle('on', Number(c.dataset.i) === i));
   $('dm-title').textContent = funSel.mode.name.toUpperCase();
@@ -654,7 +685,7 @@ let clientMode: OnlineMode = 'bomb';
 let clientDiff: Difficulty = 'hard';
 let clientName = '';
 let busy = false;
-const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng', tdm: 'Đấu đội', inf: 'Đại Dịch', vd: 'Vực Đá' };
+const MODE_NAME: Record<OnlineMode, string> = { bomb: 'Đặt bom', dm: 'Tử chiến', gg: 'Vua súng', tdm: 'Đấu đội', inf: 'Đại Dịch', vd: 'Vượt ải' };
 function status(t: string) {
   const el = $('on-status');
   el.textContent = t;
@@ -747,6 +778,7 @@ function renderLobby() {
     joinBtn.classList.toggle('on', myTeam === team);
   }
   $('on-go').classList.toggle('hidden', !host);
+  showSaved('on-vd-saves', !!host && mode === 'vd');
   $('on-wait').classList.toggle('hidden', !!host);
   if (host) $('on-code-v').textContent = host.code;
   else if (client) $('on-code-v').textContent = codeEl.value.trim().toUpperCase();
@@ -841,7 +873,9 @@ for (const team of ['blue', 'orange'] as Team[]) $(`on-${team}`).addEventListene
   if (b.dataset.kick) host.kickBot(b.dataset.kick as Team);
   else if (b.dataset.add) host.addBot(b.dataset.add as Team);
 });
-$('on-go').addEventListener('click', () => {
+$('on-go').addEventListener('click', () => startRoom(false));
+$('on-vd-continue').addEventListener('click', () => startRoom(true));
+function startRoom(resume: boolean) {
   if (!host) return;
   const bots = host.bots(), players = host.players();
   const empty = host.mode === 'dm' || host.mode === 'gg' || host.mode === 'inf' || host.mode === 'vd' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
@@ -850,13 +884,15 @@ $('on-go').addEventListener('click', () => {
   const h = host;
   // Tử chiến / Vua súng: bản đồ ngẫu nhiên như chơi đơn; trận dựng xong thì trả lựa chọn bản đồ của phòng
   const map = h.mode === 'vd' ? VUC_DA_MAPS[0].id : h.mode === 'inf' ? INFECTION_MAPS[0].id : h.mode === 'tdm' ? TDM_MAPS[0].id : h.mode === 'bomb' ? settings.map : MAPS[Math.floor(Math.random() * MAPS.length)].id;
-  const go = () => { h.map = map; h.start(); h.map = settings.map; enterMatch(); };
+  const go = async () => {
+    if (resume && (h.mode !== 'vd' || !await takeSaved('on-vd-saves'))) return;
+    h.map = map; h.start(); h.map = settings.map; enterMatch(); };
   if (mapReady(map)) { go(); return; }
   void ensureMap(map, status).then(() => {
     if (host !== h) return;
-    go();
+    void go();
   });
-});
+}
 
 // F3: bật/tắt bộ đếm FPS · F11: phóng to / thu nhỏ (toàn màn hình)
 window.addEventListener('keydown', (e) => {

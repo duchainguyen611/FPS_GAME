@@ -1,8 +1,11 @@
 import { inRoom, room, toWorld } from '../../world/kheVong/layout';
-import { BOSSES, RULES, type BossKind } from './config';
+import { RULES } from './config';
+import { YARDS } from './run';
+import { BOSS_BODY } from './bosses/bodies';
+import { BOSS_IDS, INTRO, type BossKind } from './zodiac';
 
 /**
- * Phim cắt cảnh của Vực Đá Thức Giấc (người dùng 2026-12-26: "boss ra có cutscene"; nhịp cảnh theo mục 06–08).
+ * Phim Vượt ải. Cảnh gục và bình minh bám theo boss.
  * Chỉ là dữ liệu và phép nội suy: không đụng luật, không cần trình duyệt nên kiểm được bằng test.
  * Toạ độ theo sân của boss: x sang phải, y đi sâu vào mỏ, h độ cao.
  */
@@ -10,10 +13,20 @@ type P = [number, number, number];
 export interface Shot { at: number; from: P; to: P; look: P; lookTo?: P; fov: [number, number]; shake?: number }
 /** follow: toạ độ theo boss (x ngang, y ra trước mặt máy quay, h cao) vì boss gục ở chỗ nào cũng được. */
 export interface Scene { follow?: boolean; stage: number; secs: number; shots: Shot[]; /** Lúc hiện tên. */ title: number; beats: { at: number; k: string }[] }
-export type SceneId = BossKind | 'ket' | 'chet_thiet_giac' | 'chet_liem_trieu';
+export type SceneId = BossKind | `chet_${BossKind}` | `ket_${BossKind}`;
+const S = (k: BossKind) => ({ stage: YARDS[k].boss, secs: INTRO });
 
-const S = (k: BossKind) => ({ stage: BOSSES[k].stage, secs: BOSSES[k].intro });
-export const SCENES: Record<SceneId, Scene> = {
+function entrance(k: BossKind): Scene {
+  const h = BOSS_BODY[k].phases[0].height, side = BOSS_IDS.indexOf(k) % 2 ? 1 : -1;
+  return { ...S(k), follow: true, title: 5.4,
+    beats: [{ at: 0.2, k: 'rumble' }, { at: 2.2, k: k === 'ti_snake' ? 'splash' : 'chain' }, { at: 3.7, k: 'growl' }, { at: 5.1, k: 'roar' }],
+    shots: [
+      { at: 0, from: [side * 7, 12, 1], to: [side * 2, 9, 2], look: [0, 0, 1], lookTo: [0, 0, h * 0.62], fov: [54, 45] },
+      { at: 2.5, from: [-side * 4, 8, h * 0.62], to: [-side, 7, h * 0.73], look: [0, 0, h * 0.68], fov: [43, 36] },
+      { at: 5, from: [side * 2, 10, 1.6], to: [side * 5, 13, 2.5], look: [0, 0, h * 0.5], fov: [46, 56], shake: 0.02 },
+    ] };
+}
+const special: Partial<Record<BossKind, Scene>> = {
   // Đất rung → húc văng toa quặng → van mở → cận mặt → lùi thấp ngước nhìn, gầm
   thiet_giac: {
     ...S('thiet_giac'), title: 6.0, beats: [{ at: 0.2, k: 'rumble' }, { at: 1.9, k: 'crash' }, { at: 3.5, k: 'vent' }, { at: 4.4, k: 'growl' }, { at: 5.4, k: 'roar' }],
@@ -24,54 +37,42 @@ export const SCENES: Record<SceneId, Scene> = {
       { at: 5.3, from: [22, 21, 1.7], to: [24, 21.6, 1.35], look: [29, 31, 2.56], fov: [38, 43], shake: 0.035 },
     ],
   },
-  // Mặt nước im → râu, mắt nhô → hai càng bật mở → mang sáng
-  liem_trieu: {
-    ...S('liem_trieu'), title: 5.2, beats: [{ at: 0.4, k: 'ripple' }, { at: 1.3, k: 'ripple' }, { at: 2.2, k: 'splash' }, { at: 3.3, k: 'growl' }, { at: 4.2, k: 'claws' }, { at: 5.2, k: 'roar' }],
-    shots: [
-      { at: 0, from: [25, 27, 2.6], to: [25, 30, 1.7], look: [25, 39, 0.4], fov: [52, 44] },
-      { at: 2.1, from: [32.5, 33, 1.2], to: [31.5, 32, 2.2], look: [25, 38.5, 2.2], lookTo: [25, 37.5, 5], fov: [50, 48], shake: 0.05 },
-      { at: 4.2, from: [18.5, 28.5, 4.4], to: [21, 26, 3.6], look: [25, 37, 4.6], lookTo: [25, 37, 4], fov: [44, 54] },
-    ],
-  },
   // Từ mép giếng dõi theo đầu rồng, cận mắt, lùi qua hai móng rồi theo xích đến khóa ngực.
   hac_long_dia_tam: {
-    ...S('hac_long_dia_tam'), title: 8.2, beats: [{ at: 0, k: 'dark' }, { at: 0.5, k: 'rise' }, { at: 1.2, k: 'lamps' }, { at: 1.9, k: 'rise' }, { at: 2.9, k: 'eye' }, { at: 4.6, k: 'handL' }, { at: 5.3, k: 'handR' }, { at: 6.0, k: 'chain' }, { at: 7.2, k: 'roar' }],
+    ...S('hac_long_dia_tam'), title: 5.8, beats: [{ at: 0, k: 'dark' }, { at: 0.5, k: 'rise' }, { at: 1.2, k: 'lamps' }, { at: 1.9, k: 'rise' }, { at: 2.9, k: 'eye' }, { at: 4.6, k: 'handL' }, { at: 5.3, k: 'handR' }, { at: 6.0, k: 'chain' }, { at: 7.2, k: 'roar' }],
     shots: [
       { at: 0, from: [37.8, 18, 6.6], to: [29.4, 16.8, 5.4], look: [32, 33, -2.1], lookTo: [32, 32, 13.5], fov: [56, 49], shake: 0.035 },
       { at: 2.72, from: [25.1, 21, 17.1], to: [28.1, 23.6, 15.8], look: [32.7, 32, 15.9], lookTo: [32.3, 31.8, 15.83], fov: [39, 29] },
       { at: 4.22, from: [31.8, 16.6, 3.55], to: [32.2, 16.25, 3.05], look: [31.55, 27, 3.55], lookTo: [32.38, 27, 3.15], fov: [82, 79], shake: 0.055 },
       { at: 5.6, from: [36.7, 21.4, 3.4], to: [33.7, 21.9, 5.5], look: [32.7, 32, 6.35], lookTo: [32, 33.3, 7.2], fov: [53, 41] },
-      { at: 7.04, from: [26.2, 12.6, 6.2], to: [32.3, 8.8, 3.25], look: [32.6, 33, 10.86], lookTo: [32, 33, 9.26], fov: [62, 63], shake: 0.036 },
+      { at: 6.6, from: [26.2, 12.6, 6.2], to: [32.3, 8.8, 3.25], look: [32.6, 33, 10.86], lookTo: [32, 33, 9.26], fov: [62, 63], shake: 0.036 },
     ],
   },
-  // Lảo đảo gầm lần cuối → đổ sập → máy quay lùi lên, đèn sân chuyển xanh
-  chet_thiet_giac: {
-    follow: true, stage: 2, secs: RULES.slain, title: 2.6, beats: [{ at: 0.9, k: 'fall' }, { at: 2.0, k: 'vent' }, { at: 3.5, k: 'clear' }],
+};
+function ending(k: BossKind, final: boolean): Scene {
+  const stage = YARDS[k].boss;
+  if (k === 'hac_long_dia_tam') return { stage, secs: final ? RULES.outro : RULES.slain, title: 1.6,
+    beats: final ? [{ at: 1, k: 'dawn' }] : [{ at: 0, k: 'coreOut' }, { at: 3.5, k: 'clear' }],
+    shots: [
+      { at: 0, from: [30.5, 23.4, 6.6], to: [34, 20, 6.15], look: [32, 33, 7], lookTo: [32, 33.5, 8.5], fov: [41, 49], shake: 0.048 },
+      { at: 1.42, from: [22, 17, 9.2], to: [27, 13, 4.7], look: [32, 32, 13.8], lookTo: [32, 33, 7.4], fov: [47, 55] },
+      { at: 3.55, from: [33, 10, 4.6], to: [39, 13.5, 12], look: [32, 36, 7.2], lookTo: [32, 39, 16.9], fov: [58, 64] },
+    ]
+  };
+  if (final) return { stage, follow: true, secs: RULES.outro, title: 1.2, beats: [{ at: 1, k: 'dawn' }],
+    shots: [{ at: 0, from: [5.5, 12.5, 6.2], to: [-3, 14, 11], look: [0, 0, 1.6], lookTo: [0, 0, 12], fov: [57, 68] }] };
+  return {
+    follow: true, stage, secs: RULES.slain, title: 2.6, beats: [{ at: 0.9, k: 'fall' }, { at: 2.0, k: 'vent' }, { at: 3.5, k: 'clear' }],
     shots: [
       { at: 0, from: [4.5, 9.5, 1.2], to: [3.4, 8.6, 1.5], look: [0, 0, 3.7], lookTo: [0, 0, 2.8], fov: [54, 48], shake: 0.06 },
       { at: 1.5, from: [-8.2, 9.4, 2.6], to: [-7, 8.8, 2], look: [0, 1.5, 2.2], lookTo: [0, 1.5, 1.8], fov: [48, 44] },
       { at: 3.1, from: [4, 9.5, 3.4], to: [5.5, 12.5, 6.2], look: [0, 0, 1.6], fov: [52, 57] },
     ],
-  },
-  // Hai càng vung loạn, mang tắt dần → gục xuống → nước rút quanh xác
-  chet_liem_trieu: {
-    follow: true, stage: 3, secs: RULES.slain, title: 2.6, beats: [{ at: 0.4, k: 'claws' }, { at: 1.1, k: 'splash' }, { at: 2.2, k: 'drain' }, { at: 3.5, k: 'clear' }],
-    shots: [
-      { at: 0, from: [4.5, 11, 1.8], to: [3.2, 10, 2.1], look: [0, 0, 5.2], lookTo: [0, 0.5, 4], fov: [56, 50], shake: 0.05 },
-      { at: 1.5, from: [-7, 8.4, 2.6], to: [-5.8, 7.6, 1.9], look: [0, 1.5, 3], lookTo: [0, 2, 2.2], fov: [50, 45] },
-      { at: 3.1, from: [4, 11, 3.8], to: [5.5, 13.5, 6.8], look: [0, 0, 2.2], fov: [53, 58] },
-    ],
-  },
-  // Lõi tắt, đầu rồng gục xuống, máy quay nâng lên cùng ánh bình minh.
-  ket: {
-    stage: 5, secs: 6, title: 1.6, beats: [{ at: 0, k: 'coreOut' }, { at: 3, k: 'dawn' }],
-    shots: [
-      { at: 0, from: [30.5, 23.4, 6.6], to: [34, 20, 6.15], look: [32, 33, 7], lookTo: [32, 33.5, 8.5], fov: [41, 49], shake: 0.048 },
-      { at: 1.42, from: [22, 17, 9.2], to: [27, 13, 4.7], look: [32, 32, 13.8], lookTo: [32, 33, 7.4], fov: [47, 55] },
-      { at: 3.55, from: [33, 10, 4.6], to: [39, 13.5, 12], look: [32, 36, 7.2], lookTo: [32, 39, 16.9], fov: [58, 64] },
-    ],
-  },
-};
+  };
+}
+export const SCENES = Object.fromEntries(BOSS_IDS.flatMap((k) => [
+  [k, special[k] ?? entrance(k)], [`chet_${k}`, ending(k, false)], [`ket_${k}`, ending(k, true)],
+])) as Record<SceneId, Scene>;
 
 const ease = (k: number) => k * k * (3 - 2 * k), mix = (a: number, b: number, k: number) => a + (b - a) * k;
 export interface CamPose { x: number; y: number; z: number; lx: number; ly: number; lz: number; fov: number; shake: number }

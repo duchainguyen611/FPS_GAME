@@ -146,6 +146,8 @@ export class Character {
   ggLastKiller = -1;
   /** Hệ số tốc độ chạy thêm từ luật chế độ (Vua súng: cấp Dao chạy nhanh hơn). */
   speedMul = 1;
+  /** Độ bám sàn: dưới 1 thì trượt thêm một đoạn khi thả phím (băng ở Vượt ải). */
+  slip = 1;
   /** Đại Dịch: hộp trúng đạn to nhỏ theo dáng zombie [bề ngang, chiều cao]. */
   hitScale: [number, number] = [1, 1];
   /** Hệ số trọng lực từ luật chế độ (Vua súng: sự kiện Trọng lực thấp). */
@@ -398,7 +400,7 @@ export class Character {
       const speed = this.hSpeed();
       if (speed > 0) {
         const control = Math.max(speed, STOP_SPEED);
-        const drop = control * FRICTION * dt;
+        const drop = control * FRICTION * this.slip * dt;
         const ns = Math.max(0, speed - drop) / speed;
         this.vel.x *= ns; this.vel.z *= ns;
       }

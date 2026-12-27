@@ -63,9 +63,9 @@ export const TDM_MAPS: { id: MapId; name: string; file: string | null }[] = [
 export const INFECTION_MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'co_lang', name: 'Di Tích Cổ', file: null },
 ];
-/** Bản đồ riêng của chế độ Vực Đá Thức Giấc, dựng hoàn toàn bằng code (world/kheVong/). */
+/** Bản đồ riêng của chế độ Vượt ải, dựng hoàn toàn bằng code (world/kheVong/). */
 export const VUC_DA_MAPS: { id: MapId; name: string; file: string | null }[] = [
-  { id: 'khe_vong', name: 'Khe Vọng', file: null },
+  { id: 'khe_vong', name: 'Vượt ải', file: null },
 ];
 /** Mọi bản đồ của game, kể cả bản đồ riêng của Đấu đội và Đại Dịch. */
 export const ALL_MAPS = [...MAPS, ...TDM_MAPS, ...INFECTION_MAPS, ...VUC_DA_MAPS];
