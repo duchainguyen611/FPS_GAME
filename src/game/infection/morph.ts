@@ -15,9 +15,9 @@ export type MorphKind = 'infect' | 'form' | 'hero';
 const FLASH = 0.47, SHARP = 150;
 const TAU = Math.PI * 2;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1);
-const glowMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+export const glowMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 /** Khói: mép từng cụm mờ dần theo góc nhìn nên nhìn ra làn khói, không ra quả bóng. */
-function smokeMat() {
+export function smokeMat() {
   const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;')
@@ -28,10 +28,10 @@ function smokeMat() {
   return m;
 }
 /** Số lẻ cố định 0..1 theo thứ tự, để mỗi mảnh một hướng mà không cần nhớ. */
-const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+export const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /** Gom tam giác có độ sáng từng đỉnh thành một hình. */
-class Strip {
+export class Strip {
   v: number[] = [];
   c: number[] = [];
   quad(a: number[], b: number[], d: number[], e: number[], ka: number, kb: number, kd: number, ke: number) { for (const [x, k] of [[a, ka], [b, kb], [d, kd], [a, ka], [d, kd], [e, ke]] as [number[], number][]) { this.v.push(...x); this.c.push(k, k, k); } }
@@ -43,12 +43,12 @@ class Strip {
   }
 }
 /** Vành phẳng trên đất từ góc a0 tới a1, mép trong / ngoài sáng khác nhau. */
-function band(s: Strip, r0: number, r1: number, k0: number, k1: number, a0 = 0, a1 = TAU, n = 72) {
+export function band(s: Strip, r0: number, r1: number, k0: number, k1: number, a0 = 0, a1 = TAU, n = 72) {
   const at = (r: number, j: number) => { const a = a0 + ((a1 - a0) * j) / n; return [Math.sin(a) * r, 0, Math.cos(a) * r]; };
   for (let i = 0; i < n; i++) s.quad(at(r0, i), at(r0, i + 1), at(r1, i + 1), at(r1, i), k0, k0, k1, k1);
 }
 /** Đĩa sáng dưới chân: vành dày viền sáng, vành trong, hai vành mảnh đứt quãng và vạch chia ở ngoài. Bán kính vành dày = 1. */
-function disc() {
+export function disc() {
   const s = new Strip();
   band(s, 0.93, 0.985, 0.55, 1); band(s, 0.985, 1, 1.5, 1.5);
   band(s, 0.8, 0.835, 0.75, 0.75); band(s, 0.45, 0.8, 0, 0.16);
@@ -57,9 +57,9 @@ function disc() {
   return s.build();
 }
 /** Vành mảnh để toả rộng ra lúc chớp. */
-function shock() { const s = new Strip(); band(s, 0.72, 0.965, 0, 0.35); band(s, 0.965, 1, 1, 1); return s.build(); }
+export function shock() { const s = new Strip(); band(s, 0.72, 0.965, 0, 0.35); band(s, 0.965, 1, 1, 1); return s.build(); }
 /** Ba dải ruy băng quanh thân, nhọn hai đầu; giữa dải sáng, hai mép tối dần cho thấy rõ nét dải. */
-function ribbons() {
+export function ribbons() {
   const s = new Strip(), n = 56, turn = TAU * 0.72, half = 0.05;
   for (let b = 0; b < 3; b++) for (let i = 0; i < n; i++) {
     const at = (j: number, up: number) => { const k = j / n, a = (b * TAU) / 3 + k * turn, r = 0.8 + 0.06 * Math.sin(k * 9 + b); return [Math.sin(a) * r, k * 1.75 + up * half * Math.sin(k * Math.PI) ** 0.7, Math.cos(a) * r]; };
@@ -70,7 +70,7 @@ function ribbons() {
   return s.build();
 }
 /** Quầng sáng đứng sau lưng, sáng giữa tắt dần ra mép; quay quanh trục đứng theo máy ảnh. */
-function flare() {
+export function flare() {
   const s = new Strip(), nx = 12, ny = 14, w = 1.15, h = 3;
   const at = (i: number, j: number) => [(i / nx - 0.5) * 2 * w, (j / ny) * h, 0], k = (i: number, j: number) => { const x = (i / nx - 0.5) * 2, y = (j / ny - 0.36) / 0.62; return Math.max(0, 1 - Math.hypot(x, y)) ** 2; };
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) s.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), k(i, j), k(i + 1, j), k(i + 1, j + 1), k(i, j + 1));

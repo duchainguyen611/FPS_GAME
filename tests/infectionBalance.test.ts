@@ -161,7 +161,7 @@ describe('V4.2 — M9, M10, M11, M13', () => {
     setBalance(['M10']);
     expect([0, 1, 2, 3, 4, 5].map(levelFor)).toEqual([1, 2, 2, 3, 3, 4]);
     expect([zombieMaxHp('mutant', 4), zombieMaxHp('boss', 4)]).toEqual([Math.round(ZOMBIES.mutant.hp * 1.6), Math.round(ZOMBIES.boss.hp * 1.3)]);
-    setBalance([]); expect(levelFor(1)).toBe(1);
+    setBalance([]); expect([levelFor(1), zombieMaxHp('mutant', 4)]).toEqual([2, ZOMBIES.mutant.hp * 2]);   // tắt cờ: cùng mốc lên cấp (người dùng chốt 2026-12-27), chỉ khác máu
   });
   it('M11: phá 3 huyết thanh, lây 3 người rồi thắng được 18 điểm', () => {
     const r = active(['M11']), [a, b] = of(r, 'zombie');

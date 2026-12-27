@@ -113,5 +113,10 @@ const spikes = (n: number, k: number, near: number) => Array.from({ length: n },
   const a = ((i + 0.7 * rnd(i, k)) / n) * 360, r = near + 16 * rnd(i, k + 1), w = 0.4 + 0.8 * rnd(i, k + 2);
   return `<path transform="rotate(${f(a)})"${i % 5 ? '' : ' fill="#fff"'} opacity="${f(0.35 + 0.65 * rnd(i, k + 3))}" d="M${f(r)} 0L${f(r + 26)} ${f(-w * 0.55)} 132 ${f(-w)}V${f(w)}L${f(r + 26)} ${f(w * 0.55)}Z"/>`;
 }).join('');
+/** Mắt lưới lục giác của Khiên sét ở mép màn hình; mỗi ô một độ sáng, càng gần giữa càng thưa. */
+export const CELLS = `<svg viewBox="-160 -90 320 180" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true">${Array.from({ length: 15 * 12 }, (_, i) => {
+  const c = i % 15, r = Math.floor(i / 15), x = (c - 7) * 24, y = (r - 5.5) * 27.7 * 0.62 + (c % 2 ? 8.6 : 0), out = Math.hypot(x / 160, y / 90);
+  return out < 0.86 || rnd(i, 21) < 0.12 ? '' : `<path opacity="${f(Math.min(1, (out - 0.78) * 2.4) * (0.4 + 0.6 * rnd(i, 22)))}" d="M${f(x - 15)} ${f(y)}l7.5-8.2h15l7.5 8.2-7.5 8.2h-15z"/>`;
+}).join('')}</svg>`;
 /** Hai lớp tia phóng khác nhịp; `currentColor` là màu của hình mới. */
 export const RAYS = [spikes(46, 1, 50), spikes(30, 11, 58)].map((d) => `<svg viewBox="-70 -70 140 140" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">${d}</svg>`).join('');

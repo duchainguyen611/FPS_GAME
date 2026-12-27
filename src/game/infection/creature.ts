@@ -168,14 +168,17 @@ export function stretchLegs(form: FormId | null, bone: (b: Bone) => THREE.Object
 
 /** Đòn đang vung: k 0→1 trong cả động tác, hit = lúc trúng (phần của k); arm: tay vung (đòn nhẹ đổi bên). */
 export interface SwingPose { k: number; hit: number; heavy: boolean; arm: Side; /** Nhát của kỹ năng E (Chiến Giáp). */ skill?: boolean }
-export interface PoseIn { form: FormId; time: number; /** Pha bước chân (rad), độ chạy 0–1. */ step: number; run: number; air: boolean; pitch: number; swing: SwingPose | null; /** Kỹ năng vừa bật: 1 → 0. */ cast: number; guard: boolean; seed: number; /** Đang cầm bom kỹ năng (Dược Thi, Cuồng Thi). */ bomb?: { aim: boolean; draw: number; thrown: number } | null }
+export interface PoseIn { form: FormId; time: number; /** Pha bước chân (rad), độ chạy 0–1. */ step: number; run: number; air: boolean; pitch: number; swing: SwingPose | null; /** Kỹ năng vừa bật: 1 → 0. */ cast: number; guard: boolean; seed: number; /** Đang cầm bom kỹ năng (Dược Thi, Cuồng Thi). */ bomb?: { aim: boolean; draw: number; thrown: number; low?: boolean } | null }
 export type Pose = Partial<Record<Bone, P3>>;
 
 /** Tay phải của người cầm bom kỹ năng, nhìn từ ngoài: đỡ bom trước ngực → ngắm: giơ cao ra sau → ném: vươn tới trước. */
-const TOSS: Record<'hold' | 'aim' | 'toss', { u: P3; l: P3; h: P3; twist: number }> = {
+const TOSS: Record<'hold' | 'aim' | 'toss' | 'lowAim' | 'lowToss', { u: P3; l: P3; h: P3; twist: number }> = {
   hold: { u: [-0.7, 0, -0.3], l: [-1.2, 0, 0], h: [0.25, -2.5, 0], twist: 0.12 },
   aim: { u: [-2.05, 0, -0.5], l: [-1.2, 0, 0], h: [0.35, -0.4, 0], twist: -0.24 },
   toss: { u: [-1.35, 0, -0.1], l: [-0.35, 0, 0], h: [0.45, 0, 0], twist: 0.35 },
+  // Ném gần: tay thả ra sau hông rồi hất từ dưới lên
+  lowAim: { u: [0.6, 0, -0.3], l: [-0.35, 0, 0], h: [0.3, -2.2, 0], twist: -0.18 },
+  lowToss: { u: [-1.25, 0, -0.08], l: [-0.2, 0, 0], h: [-0.2, -2.6, 0], twist: 0.22 },
 };
 /**
  * Dáng riêng từng chủng: gù lưng, tay đưa ra trước, gập khuỷu, dang vai, biên độ vung khi chạy, gập cổ tay (dương = buông),
@@ -273,7 +276,7 @@ export function creaturePose(p: PoseIn): Pose {
   const L = arm(1), R = arm(-1);
   if (p.bomb) {
     // Cầm bom: lòng bàn tay phải ngửa đỡ quả bom trước ngực, ngắm thì đưa lên cao ra sau, vừa ném thì tay vươn tới trước rồi thu về
-    const go = p.bomb.thrown > 0, q = smooth(go ? p.bomb.thrown : p.bomb.draw), to = TOSS[go ? 'toss' : p.bomb.aim ? 'aim' : 'hold'], m = (a: P3, b: P3): P3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q];
+    const go = p.bomb.thrown > 0, q = smooth(go ? p.bomb.thrown : p.bomb.draw), to = TOSS[go ? (p.bomb.low ? 'lowToss' : 'toss') : p.bomb.aim ? (p.bomb.low ? 'lowAim' : 'aim') : 'hold'], m = (a: P3, b: P3): P3 => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q];
     R.u = m(R.u, to.u); R.l = m(R.l, to.l); R.h = m(R.h, to.h);
     twist += q * to.twist;
   }
@@ -284,8 +287,8 @@ export function creaturePose(p: PoseIn): Pose {
       A.l = [b(A.l[0], -1.1, -0.2), 0, 0];
       A.h = [b(A.h[0], -0.62, 0.48), s * 0.45, 0];
     };
-    if (p.bomb) {   // ném bom: vung từ trên cao ra trước
-      const { aim: U, toss: D } = TOSS, v = (a: P3, u: P3, d: P3): P3 => [b(a[0], u[0], d[0]), b(a[1], u[1], d[1]), b(a[2], u[2], d[2])];
+    if (p.bomb) {   // ném bom: vung từ trên cao ra trước; ném gần thì hất từ dưới lên
+      const U = TOSS[p.bomb.low ? 'lowAim' : 'aim'], D = TOSS[p.bomb.low ? 'lowToss' : 'toss'], v = (a: P3, u: P3, d: P3): P3 => [b(a[0], u[0], d[0]), b(a[1], u[1], d[1]), b(a[2], u[2], d[2])];
       R.u = v(R.u, U.u, D.u); R.l = v(R.l, U.l, D.l); R.h = v(R.h, U.h, D.h); twist += b(0, U.twist, D.twist);
     } else if (sw.heavy) { slash(R, -1); slash(L, 1); cx += b(0, -0.4, 0.42); } else if (sw.arm === 'R') { slash(R, -1); twist += b(0, -0.6, 0.62); cx += b(0, -0.1, 0.2); } else { slash(L, 1); twist += b(0, 0.6, -0.62); cx += b(0, -0.1, 0.2); }
   }

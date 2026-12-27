@@ -1760,6 +1760,7 @@ export class Game implements BotWorld {
     if (s.role === 'zombie') this.audio.zombieGrowl(pos, c.id, true); else this.audio.shot('knife', pos);
     if (s.boss || (s.hero === 'thunder' && fx.key === 'E')) this.audio.zap(pos, true);
     if (s.role === 'hero' && fx.key === 'E' && !calm && !self) vis.slash(c, s.hero!, 'e', HEROES[s.hero!].e.hits, this.time, false);
+    if (s.role === 'zombie') { if (self) this.infHud!.cast(c.id, ZOMBIES[s.cls].kind, glow); vis.cast(c, s.cls, this.time); }
     // Ẩn Ảnh ẩn mình: không toé tia, khỏi lộ chỗ
     if (!calm && !self && s.cls !== 'shade') this.effects.burst(_v.set(c.pos.x, c.pos.y + 1.1, c.pos.z), _n.set(0, 1, 0), glow, 14, 3, 0.05);
   }
@@ -1798,7 +1799,7 @@ export class Game implements BotWorld {
       if (c) this.infVisuals?.morph(c, 'form', m.slot(c).cls, this.time);
     } else if (e.t === 'mark') { if (e.id === p.id) this.audio.siren(1); else this.audio.beep(980, 0.1, 0.1); }
     else if (e.t === 'cleansed') this.audio.beep(e.id === p.id || e.by === p.id ? 1180 : 900, 0.16, 0.14);
-    else if (e.t === 'selected') { for (const id of e.zombies) { const c = m.char(id); if (c) this.infVisuals?.morph(c, 'infect', m.slot(c).cls, this.time); } this.audio.monsterRoar(); this.announce('Infection has started!'); }
+    else if (e.t === 'selected') { if (this.mode === 'client') this.grenades.clear(); for (const id of e.zombies) { const c = m.char(id); if (c) this.infVisuals?.morph(c, 'infect', m.slot(c).cls, this.time); } this.audio.monsterRoar(); this.announce('Infection has started!'); }
     else if (e.t === 'hero') { const h = m.char(e.id); if (h) this.infVisuals?.morph(h, 'hero', e.hero, this.time); this.audio.stinger('mvp'); if (e.id !== p.id) this.announce('A hero has arisen!'); }
     else if (e.t === 'offer') { this.audio.siren(1); if (e.ids.includes(p.id)) this.announce('Hero power available!'); }
     else if (e.t === 'supplies') this.audio.beep(740, 0.14, 0.12);
@@ -2967,7 +2968,7 @@ ${this.gpuName()}`;
   /** Vòng vàng quanh người đang bất tử sau hồi sinh (thấy ở cả góc nhìn thứ nhất lẫn thứ ba). */
   private updateShieldRings(alpha: number, view: Character) {
     for (const c of this.chars) {
-      const left = c.alive ? c.spawnProtectedUntil - this.time : 0;
+      const left = c.alive && !this.inf?.turning(c) ? c.spawnProtectedUntil - this.time : 0;   // đang biến thành quái vật: hiệu ứng biến hình thay cho vòng vàng
       let g = this.shieldRings.get(c.id);
       if (left <= 0) { if (g) g.visible = false; continue; }
       if (!g) {
@@ -2995,7 +2996,7 @@ ${this.gpuName()}`;
       g.position.copy(c.prevPos).lerp(c.pos, alpha);
       g.rotation.y = this.time * 2;
     }
-    const left = view.alive ? view.spawnProtectedUntil - this.time : 0;
+    const left = view.alive && !this.inf?.turning(view) ? view.spawnProtectedUntil - this.time : 0;
     this.hud.spawnShield(left > 0 ? Math.min(1, left / 0.25) : 0);
   }
 
@@ -5967,7 +5968,7 @@ ${this.gpuName()}`;
       const beast = this.inf && view.alive ? this.inf.look(view) : null;
       if (this.vmCreature) this.vmCreature.calm = !!this.infHud?.reduced;
       this.vmCreature?.update(beast, view, dt, this.time, view === p ? this.frameMouse.x : 0, view === p ? this.frameMouse.y : 0);
-      if (this.inf) this.infVisuals?.update(this.inf, this.time, view, view === p);
+      if (this.inf) this.infVisuals?.update(this.inf, this.time, view, view === p, !!this.infHud?.reduced, alpha);
       // Người đang biến đổi: khói xanh bốc lên từng đợt
       if (this.inf && !this.infHud?.reduced) for (const c of this.chars) if (c.alive && this.inf.turning(c) && c !== this.player && Math.random() < dt * 9)
         this.effects.burst(_v.set(c.pos.x, c.pos.y + 0.3 + Math.random() * 1.3, c.pos.z), _n.set(0, 1, 0), 0x7dff5a, 4, 1.4, 0.05);
@@ -6022,7 +6023,7 @@ ${this.gpuName()}`;
         : `Đấu bot · ${diff}`;
       if (this.inf) this.infHud!.reduced = this.settings.reducedFx === 'on';
       if (this.inf) this.infectionCountdown(this.inf);
-      if (this.inf) this.infHud!.update(this.inf, p, view, this.camera, this.input.isDown('Tab'), `${mode} · ${this.map.name}`, dt);
+      if (this.inf) this.infHud!.update(this.inf, p, view, this.camera, this.input.isDown('Tab'), `${mode} · ${this.map.name}`, dt, alpha);
       this.hud.scoreboard(!this.inf && !this.vuc && this.input.isDown('Tab'), this.chars, this.match, p.team, { mode, map: this.map.name });
       // Bom trên radar: phe Tấn công thấy bom rơi / đã đặt; phe Phòng thủ thấy bom đã đặt, còn bom rơi thì chỉ khi mình
       // hoặc đồng đội đang nhìn thấy quả bom (người dùng 2026-12-14); không thấy người đang cầm bom

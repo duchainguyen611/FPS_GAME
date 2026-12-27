@@ -6,7 +6,8 @@ import { dirFromAngles } from '../../core/math';
 import { Vector3 } from 'three';
 import { rayAABB, raycastWorld, type AABB } from '../../world/collision';
 import { GRILLES } from '../../world/coLang/layout';
-import { GRAVITY, type Character } from '../character';
+import type { Character } from '../character';
+import { GRENADE_RULES } from '../grenadePhysics';
 import { THROW } from './config';
 
 export type OrbKind = 'parasite' | 'impulse';
@@ -29,12 +30,18 @@ function wallAt(boxes: AABB[], o: { x: number; y: number; z: number }, d: { x: n
   return best;
 }
 
-/** Quả ở tay người ném: từ mắt ra tay mà vướng tường thì lùi về phía mắt. */
-export function launch(c: Character, kind: OrbKind, boxes: AABB[], id: number): Orb {
+/** Quả rơi như lựu đạn của người. */
+const GRAVITY = GRENADE_RULES.gravity;
+/**
+ * Quả ở tay người ném: từ mắt ra tay mà vướng tường thì lùi về phía mắt. `power`: lực ném 0..1; `carry`: cộng đà đang chạy, nhảy
+ * (bot ngắm trước rồi vừa chạy vừa ném nên không cộng, khỏi lệch chỗ đã tính).
+ */
+export function launch(c: Character, kind: OrbKind, boxes: AABB[], id: number, power = 1, carry = true): Orb {
   const dir = dirFromAngles(c.yaw, c.pitch, _d), eye = c.eye(_eye), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
   const h = { x: dir.x * THROW.handFront + rx * THROW.handSide, y: dir.y * THROW.handFront - THROW.handDrop, z: dir.z * THROW.handFront + rz * THROW.handSide }, l = Math.hypot(h.x, h.y, h.z);
   const u = { x: h.x / l, y: h.y / l, z: h.z / l }, wall = wallAt(boxes, eye, u, l + THROW.radius), t = wall ? Math.max(0, wall.t - THROW.radius) : l;
-  return { id, kind, by: c.id, x: eye.x + u.x * t, y: eye.y + u.y * t, z: eye.z + u.z * t, vx: dir.x * THROW.speed, vy: dir.y * THROW.speed, vz: dir.z * THROW.speed, went: 0, boom: 0, on: null, ox: 0, oy: 0, oz: 0 };
+  const fly = dirFromAngles(c.yaw, c.pitch + THROW.lift, _d), speed = THROW.min + THROW.gain * power, k = carry ? THROW.carry : 0;
+  return { id, kind, by: c.id, x: eye.x + u.x * t, y: eye.y + u.y * t, z: eye.z + u.z * t, vx: fly.x * speed + c.vel.x * k, vy: fly.y * speed + c.vel.y * k, vz: fly.z * speed + c.vel.z * k, went: 0, boom: 0, on: null, ox: 0, oy: 0, oz: 0 };
 }
 
 /** Bay một nhịp, va chạm liên tục. 'hit': chạm mặt hoặc thân địch, quả dính lại; 'gone': hết tầm. */

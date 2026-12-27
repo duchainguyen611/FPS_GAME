@@ -148,13 +148,13 @@ export const ZOMBIES: Record<ZombieId, ZombieDef> = {
     look: { scale: [1.2, 1.0, 1.18], arm: 1.0, head: 0.95, skin: 0xa8b2ba, dark: 0x2a3038, glow: 0xc4e2ff } },
   shade: { id: 'shade', name: 'Ẩn Ảnh', role: 'Tiếp cận', hp: 3500, speed: 6.5, skill: 'Ẩn thân', tip: 'Gần như tàng hình 5 giây, bị bắn thì lộ thoáng qua, cào thì hiện hẳn. Nhảy cao hơn 15%', kind: 'veil', cooldown: 17, duration: 5,
     look: { scale: [0.86, 1.03, 0.84], arm: 1.1, head: 0.95, skin: 0x4a3a62, dark: 0x140f1f, glow: 0xb070ff } },
-  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Bấm E cầm bom, giữ chuột trái ngắm, thả để ném. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu đồng đội không cứu', kind: 'parasite', cooldown: 24, duration: 0,
+  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Bấm E cầm bom, ném như lựu đạn: chuột trái ném xa, chuột phải ném gần. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu đồng đội không cứu', kind: 'parasite', cooldown: 24, duration: 0,
     look: { scale: [1.04, 0.98, 1.12], arm: 1.0, head: 1.0, skin: 0x5e7a4a, dark: 0x1e2a18, glow: 0x7dff5a } },
   mist: { id: 'mist', name: 'Hắc Vụ', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Phun khói', tip: 'Phun màn khói phía trước, bán kính 3,5 m trong 5 giây, che mắt cả hai phe', kind: 'smoke', cooldown: 16, duration: 5,
     look: { scale: [1.0, 1.02, 1.0], arm: 1.04, head: 0.96, skin: 0x4b5054, dark: 0x121416, glow: 0xc8d4dc } },
-  ape: { id: 'ape', name: 'Vượn Dịch', role: 'Vượt địa hình', hp: 3800, speed: 6.45, skill: 'Siêu nhảy', tip: 'Trong 5 giây, hai cú nhảy kế tiếp cao gấp 1,85 lần và xa hơn', kind: 'jump', cooldown: 14, duration: 5,
+  ape: { id: 'ape', name: 'Vượn Dịch', role: 'Vượt địa hình', hp: 3800, speed: 6.45, skill: 'Siêu nhảy', tip: 'Trong 5 giây, hai cú nhảy kế tiếp cao hơn gấp đôi người và xa hơn', kind: 'jump', cooldown: 14, duration: 5,
     look: { scale: [1.06, 0.93, 1.04], arm: 1.34, head: 0.98, skin: 0x8c6a24, dark: 0x2a1c0e, glow: 0xffd83a } },
-  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Bấm E cầm bom, giữ chuột trái ngắm, thả để ném. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
+  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Bấm E cầm bom, ném như lựu đạn: chuột trái ném xa, chuột phải ném gần. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
     look: { scale: [1.14, 1.03, 1.12], arm: 1.05, head: 0.92, skin: 0x34343e, dark: 0x08080c, glow: 0x35a4ff } },
 };
 /** Chủng người chơi chọn được (mọi chủng trừ Boss), thứ tự phím 1–7. */
@@ -170,16 +170,19 @@ export const SKILL = {
   shadeBotSight: 6,
   /** Hắc Vụ: phun tới trước tối đa (m), bán kính khói (m). */
   smokeReach: 5, smokeRadius: 3.5,
-  /** Vượn Dịch: số cú nhảy, độ cao gấp mấy lần, tốc độ ngang gấp mấy lần. */
-  jumps: 2, jumpHeight: 1.85, jumpForward: 1.15,
+  /** Vượn Dịch: số cú nhảy, độ cao gấp mấy lần (người dùng 2026-12-27: nhảy cao hơn gấp đôi người), tốc độ ngang gấp mấy lần. */
+  jumps: 2, jumpHeight: 2.2, jumpForward: 1.15,
   healFrac: 0.15, healRadius: 8, healGap: 1,
   /** Lưỡi Kiếm lướt: dừng trước mép có hố sâu hơn chừng này (m). */
   dashDrop: 1.3,
   leapUp: 9.8, leapForward: 9.5,
 };
 
-/** Hai quả ném của Dược Thi và Cuồng Thi (V4.1.1 mục 3.1): tốc độ ném (m/s), quãng bay tối đa (m), bán kính quả (m). */
-export const THROW = { speed: 16, range: 22, radius: 0.12, handSide: 0.28, handFront: 0.45, handDrop: 0.12, /** Rút bom lên tay rồi mới ném được; tay còn vươn sau khi quả rời tay (giây). */ draw: 0.22, follow: 0.3 };
+/**
+ * Hai quả ném của Dược Thi và Cuồng Thi, ném y như người ném lựu đạn (người dùng 2026-12-27; công thức ở Game.throwGrenade): tốc độ = `min` + `gain` × lực,
+ * hướng bay ngẩng thêm `lift` (rad), cộng `carry` phần đà của người ném; chuột trái / phải / cả hai là ba mức lực. `range`: quãng bay tối đa (m), `radius`: bán kính quả (m).
+ */
+export const THROW = { min: 4, gain: 15, lift: 0.06, carry: 0.9, far: 1, near: 0.35, both: 0.6, range: 60, radius: 0.12, handSide: 0.28, handFront: 0.45, handDrop: 0.12, /** Rút bom lên tay rồi mới ném được; tay còn vươn sau khi quả rời tay (giây). */ draw: 0.22, follow: 0.3 };
 /** Bom xung lực: nổ sau khi chạm (giây), bán kính (m), đẩy ngang / lên tối đa (m), phần Hero chịu, giây giữa hai xung trên một người. */
 export const IMPULSE = { fuse: 0.55, radius: 3.8, push: 5.5, up: 1, heroMul: 0.35, gap: 2 };
 /** Bom ký sinh: nổ sau khi chạm, bán kính, số người tối đa, giây tới lúc hoá zombie; số phát đồng đội phải bắn, bán kính lựu của đồng đội gỡ được (người dính KHÔNG tự gỡ được, người dùng 2026-12-27); giây miễn nhiễm sau khi chặn / gỡ. */
@@ -201,7 +204,8 @@ export const clawOf = (boss: boolean, heavy: boolean): ClawHit => (boss ? (heavy
 
 /** Tiến hoá theo số người tự mình lây (mục 5). */
 export const EVOLUTION = {
-  at: [0, 2, 4, 6],
+  /** Người dùng chốt 2026-12-27: lên cấp sớm hơn (trước là 2 / 4 / 6) vì bị hạ là về cấp 1. */
+  at: [0, 1, 3, 5],
   hp: [1, 1.3, 1.6, 2],
   bossHp: [1, 1.1, 1.2, 1.3],
 } as const;
@@ -345,7 +349,7 @@ export const AI = {
   /** Giây chờ đàn chịu đợt bắn đầu trước khi con thứ hai bật khiên. */
   shieldStagger: 2.5,
   /** Ném: sai số (m), tầm gần nhất / xa nhất (m), số góc thử. */
-  lob: { err: 0.7, min: 4, max: 18, tries: 7 },
+  lob: { err: 0.7, min: 4, max: 18, good: 0.5 },
   /** Đón đầu: đã có chừng này bạn cùng đuổi, mục tiêu còn cách hơn (m), xét lại sau (giây), hướng chạy nhanh hơn (m/s) mới đoán. */
   cut: { hunters: 2, min: 9, again: 5, speed: 2 },
   /** Bị bắn lùi: chừng này giây không tới gần thêm (m) thì đổi nhánh. */

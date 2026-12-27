@@ -418,7 +418,7 @@ export class InfectionRules {
     if (!z || !this.isZombieSide(z)) return;
     z.stats.infected++;
     this.award(z, `inf:${v.id}:${v.life}`, flag('M11') ? V42.M11.infect : SCORE.infect);
-    if (z.role === 'eliminated') return;   // người ném đã bị loại: có điểm, không tiến hoá
+    if (z.role !== 'zombie') return;   // người đánh đã gục: có điểm, không tiến hoá (cấp tính lại từ lúc hồi sinh)
     z.infections++;
     const lv = levelFor(z.infections);
     if (lv > z.level) { z.level = lv; z.regenAt = 0; this.events.push({ t: 'evolved', id: z.id, level: lv }); }
@@ -436,6 +436,8 @@ export class InfectionRules {
     v.role = permanent ? 'eliminated' : 'respawning';
     const M5 = V42.M5, wait = !flag('M5') ? INFECTION.respawnSeconds : this.infectedCount === 0 ? M5.none : this.infectedLeft >= M5.swarmCount ? M5.swarm : M5.normal;
     v.respawnAt = permanent ? 0 : this.time + wait;
+    v.level = 1;   // bị hạ là về cấp đầu, cả Quái Trùm (người dùng 2026-12-27)
+    v.infections = 0;
     v.activeE = v.activeQ = v.regenAt = v.brokenUntil = v.revealUntil = v.hops = 0;
     const key = `${victim}:${v.life}`;
     if (killer && !this.isZombieSide(killer)) {

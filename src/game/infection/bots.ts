@@ -13,7 +13,8 @@ import type { NavPoint } from '../../world/nav';
 import { AREAS, CAGE, HOP, JUMP_LINKS, landing, LEAP_LINKS, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
 import { RADIUS, type Character } from '../character';
 import { WEAPONS, type GrenadeId, type GunId } from '../weapons';
-import { AI, BOT, CLAW, clawOf, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, REGEN, SCORE, SKILL, ZOMBIES, type HeroId } from './config';
+import { AI, BOT, CLAW, clawOf, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, REGEN, SCORE, SKILL, THROW, ZOMBIES, type HeroId } from './config';
+import { GRENADE_RULES } from '../grenadePhysics';
 import { HOPS, landed, steerJump } from './hops';
 import { reserveFrac, type InfectionMode } from './mode';
 import { stepOrb } from './orbs';
@@ -79,7 +80,7 @@ interface Mind {
   mending: boolean;
   mendAt: number;
   /** Góc ném đang giữ tới lúc quả rời tay. */
-  lob: { yaw: number; pitch: number; until: number; thrown: boolean } | null;
+  lob: { yaw: number; pitch: number; power: number; until: number; thrown: boolean } | null;
   lobAt: number;
   cutAt: number;
   /** Lần cuối tiến gần mục tiêu thêm được: khoảng cách và lúc đó. */
@@ -891,23 +892,30 @@ export class InfectionBots {
     // Xung lực: rơi phía sau lưng họ để hất về phía đàn
     const dx = x.k.x - c.pos.x, dz = x.k.z - c.pos.z, d = Math.hypot(dx, dz) || 1, back = impulse ? 0.9 : 0;
     const aim = { x: x.k.x + (x.k.vx ?? 0) * 0.4 + (dx / d) * back + (Math.random() - 0.5) * L.err * 2, y: x.k.y, z: x.k.z + (x.k.vz ?? 0) * 0.4 + (dz / d) * back + (Math.random() - 0.5) * L.err * 2 };
-    const yaw = yawTo(aim.x - c.pos.x, aim.z - c.pos.z), flat = Math.atan2(aim.y - c.pos.y - 1.5, d), keep = { yaw: c.yaw, pitch: c.pitch }, R = (impulse ? IMPULSE : PARASITE).radius;
-    let best: number | null = null, bs = R * 0.6;
-    for (let i = 0; i < L.tries; i++) {
-      c.yaw = yaw; c.pitch = clamp(flat + i * 0.1, -1.3, 1.3);
-      const o = m.aimOrb(c);
+    const yaw = yawTo(aim.x - c.pos.x, aim.z - c.pos.z), keep = { yaw: c.yaw, pitch: c.pitch }, R = (impulse ? IMPULSE : PARASITE).radius;
+    // Ba mức lực như người ném lựu, mỗi mức một đường thấp và một đường cao; đường thấp thử trước, trúng sát thì thôi
+    const run = d - THROW.handFront, drop = aim.y - c.pos.y - c.eyeHeight() + THROW.handDrop, G = GRENADE_RULES.gravity;
+    const ways = [1, -1].flatMap((arc) => [THROW.far, THROW.both, THROW.near].flatMap((power) => {
+      const v2 = (THROW.min + THROW.gain * power) ** 2, q = v2 * v2 - G * (G * run * run + 2 * drop * v2);
+      return q < 0 || run <= 0 ? [] : [{ power, pitch: clamp(Math.atan((v2 - arc * Math.sqrt(q)) / (G * run)) - THROW.lift, -1.3, 1.3) }];
+    }));
+    let best: { power: number; pitch: number } | null = null, bs = R * 0.6;
+    for (const w of ways) {
+      if (bs < L.good) break;
+      c.yaw = yaw; c.pitch = w.pitch;
+      const o = m.aimOrb(c, w.power, false);
       let r: string = 'fly';
-      for (let n = 0; n < 60 && r === 'fly'; n++) r = stepOrb(o, 1 / 30, g.boxes, []);
+      for (let n = 0; n < 100 && r === 'fly'; n++) r = stepOrb(o, 1 / 30, g.boxes, []);
       const miss = Math.hypot(o.x - aim.x, (o.y - aim.y) * 0.6, o.z - aim.z);
-      if (r === 'hit' && miss < bs) { bs = miss; best = c.pitch; }
+      if (r === 'hit' && miss < bs) { bs = miss; best = w; }
     }
     c.yaw = keep.yaw; c.pitch = keep.pitch;
-    if (best !== null) b.lob = { yaw, pitch: best, until: t + 0.9, thrown: false };
+    if (best) b.lob = { yaw, ...best, until: t + 0.9, thrown: false };
   }
   /** Trần phía trên và đường bay thoáng. */
   private leapClear(c: Character, k: { x: number; y: number; z: number }) {
     _eye.set(c.pos.x, c.pos.y + 1.7, c.pos.z);
-    return lineOfSight(this.g.boxes, _eye, _t.set(c.pos.x, c.pos.y + 4.2, c.pos.z)) && lineOfSight(this.g.boxes, _t, { x: k.x, y: k.y + 1.9, z: k.z });
+    return lineOfSight(this.g.boxes, _eye, _t.set(c.pos.x, c.pos.y + 4.5, c.pos.z)) && lineOfSight(this.g.boxes, _t, { x: k.x, y: k.y + 1.9, z: k.z });
   }
 
   private actZombie(b: Mind, dt: number) {
@@ -933,7 +941,7 @@ export class InfectionBots {
     }
     if (b.lob) {   // ngắm rồi giữ góc tới lúc quả rời tay, chân vẫn chạy
       const l = b.lob, off = this.turn(c, l.yaw, l.pitch, dt, 2);
-      if (!l.thrown) m.holdBomb(c);   // cầm bom lên tay trước, ai nhìn cũng thấy sắp ném
+      if (!l.thrown && m.holdBomb(c)) m.setPower(c, l.power);   // cầm bom lên tay trước, ai nhìn cũng thấy sắp ném
       if (!l.thrown && off < 0.07 && m.bombReady(c)) { this.cast(b); l.thrown = true; l.until = g.time + CLAW.light.hits[0] + 0.05; }
       if (g.time > l.until || !m.throws(c)) { b.lob = null; m.stowBomb(c); }
       const f = this.follow(b, dt);

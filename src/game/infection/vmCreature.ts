@@ -40,10 +40,13 @@ export const FP: Record<FormId, Stance> = {
   thunder: { at: [0.32, -0.12, 0.1], R: { u: [-0.68, 0.1, -0.06], l: [-1.04, 0, 0.12], h: [0.4, 0, 0] }, idle: [1.5, 0.014, 0], up: { u: [-1.25, -0.1, -0.25], l: [-1.35, 0, 0], h: [-0.05, 0, 0] }, down: { u: [-0.54, 0.54, 0.32], l: [-0.32, 0, 0], h: [0.96, 0, 0] } },
 };
 /** Tay phải khi cầm bom kỹ năng: lòng bàn tay ngửa đỡ quả bom → ngắm: đưa lên cạnh đầu → ném: vươn thẳng tới trước. */
-export const BOMB_ARM: Record<'hold' | 'aim' | 'toss', Arm> = {
+export const BOMB_ARM: Record<'hold' | 'aim' | 'toss' | 'lowAim' | 'lowToss', Arm> = {
   hold: { u: [-0.8, 0, -0.06], l: [-1.2, 0, 0.16], h: [0.22, -2.3, 0] },
   aim: { u: [-1.0, 0, -0.2], l: [-1.42, 0, 0.1], h: [0.3, -1.9, 0] },
   toss: { u: [-1.15, 0.15, 0.05], l: [-0.55, 0, 0.1], h: [0.35, -0.4, 0] },
+  // Ném gần: hạ tay xuống góc dưới rồi hất lên
+  lowAim: { u: [-0.5, 0, -0.04], l: [-0.95, 0, 0.12], h: [0.2, -2.4, 0] },
+  lowToss: { u: [-1.2, 0.1, 0.05], l: [-0.6, 0, 0.1], h: [-0.1, -2.5, 0] },
 };
 /** Tay quái nhỏ lại và đưa ra xa mắt hơn (m) cho đỡ lấn màn hình. */
 const BEAST_ARM = { scale: 0.82, ahead: 0.12 };
@@ -190,7 +193,7 @@ export class VmCreature {
       const b = s === 'R' ? k.bomb : null;
       if (b) {
         // `thrown` 1 → 0: quả vừa rời tay, tay thu dần về thế thường
-        const q = smooth(b.thrown > 0 ? b.thrown : b.draw), to = BOMB_ARM[b.thrown > 0 ? 'toss' : b.aim ? 'aim' : 'hold'];
+        const q = smooth(b.thrown > 0 ? b.thrown : b.draw), to = BOMB_ARM[b.thrown > 0 ? (b.low ? 'lowToss' : 'toss') : b.aim ? (b.low ? 'lowAim' : 'aim') : 'hold'];
         for (const i of [0, 1, 2]) { u[i] = mix(u[i], to.u[i], q); l[i] = mix(l[i], to.l[i], q); h[i] = mix(h[i], to.h[i], q); }
       }
       const mine = sw && (sw.heavy || sw.arm === s);
@@ -198,7 +201,7 @@ export class VmCreature {
         // Giơ lên, bổ chéo qua giữa màn hình, trở về
         const move = (v: number, up: number, down: number) => b ? throwBeat(sw, v, up, down) : beat(sw, v, up, down, !hero);
         const set = (a: P3, up: P3, down: P3) => { a[0] = move(a[0], up[0], down[0]); a[1] = move(a[1], -m * up[1], -m * down[1]); a[2] = move(a[2], -m * up[2], -m * down[2]); };
-        const from = b ? BOMB_ARM.aim : P.up, to = b ? BOMB_ARM.toss : lowArm(k.form, sw.heavy);
+        const from = b ? BOMB_ARM[b.low ? 'lowAim' : 'aim'] : P.up, to = b ? BOMB_ARM[b.low ? 'lowToss' : 'toss'] : lowArm(k.form, sw.heavy);
         set(u, from.u, to.u); set(l, from.l, to.l); set(h, from.h, to.h);
       } else if (hero && sw) {
         // Ép vũ khí còn lại sang bên cho tay đang chém đi qua.

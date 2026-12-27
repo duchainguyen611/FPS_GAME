@@ -5,6 +5,7 @@ import { Character, newWeapon } from '../src/game/character';
 import { CLAW, THROW, ZOMBIES, type ZombieId } from '../src/game/infection/config';
 import { HAND_BOMB_RADIUS, handBomb, updateHandBomb } from '../src/game/infection/handBomb';
 import { InfectionMode, nextSwing, type InfNet } from '../src/game/infection/mode';
+import { GRENADE_RULES } from '../src/game/grenadePhysics';
 import type { InputSource } from '../src/net/netInput';
 
 // Người dùng 2026-12-26: bấm E thì cầm bom lên tay trước rồi ném như ném lựu đạn; hồi chiêu, tầm ném và mọi luật khác giữ nguyên.
@@ -49,7 +50,7 @@ describe('Đại Dịch: cầm bom rồi ném', () => {
     expect(s.fx).toEqual(['hold']);
     s.step(s.drawn * 3);
     expect([s.m.holding(s.c), s.m.aiming(s.c), s.m.orbs.length, s.r.get(1).readyE]).toEqual(['held', false, 0, 0]);
-    expect(s.m.look(s.c)!.bomb).toEqual({ kind: only(cls), aim: false, draw: 1, thrown: 0 });
+    expect(s.m.look(s.c)!.bomb).toEqual({ kind: only(cls), aim: false, draw: 1, thrown: 0, low: false });
     s.inp.left(true); s.step(30);
     expect(s.m.aiming(s.c)).toBe(true);
     expect(s.m.look(s.c)!.bomb!.aim).toBe(true);
@@ -70,6 +71,26 @@ describe('Đại Dịch: cầm bom rồi ném', () => {
     s.inp.tap('KeyE'); s.step();
     expect(s.m.holding(s.c)).toBeNull();
   });
+  it('ném như lựu đạn của người: trái xa, phải gần, cả hai vừa; cộng đà đang chạy; rơi cùng trọng lực', () => {
+    for (const [l, r, power] of [[true, false, 1], [false, true, 0.35], [true, true, 0.6]] as const) {
+      const s = scene();
+      s.c.pitch = 0.2;
+      s.inp.tap('KeyE'); s.step(s.drawn);
+      s.inp.left(l).right(r); s.step(5);
+      expect(s.m.look(s.c)!.bomb!.low).toBe(power < 0.6);
+      s.inp.left(false); s.step(2); s.inp.right(false); s.step();   // hai nút nhả lệch nhau một chút vẫn là ném vừa
+      expect(s.m.throwPower(s.c)).toBe(power);
+      for (let i = 0; i < 30 && !s.m.orbs.length; i++) s.step();
+      const o = s.m.orbs[0], up = o.vy;
+      expect(Math.hypot(o.vx, o.vz)).toBeCloseTo((4 + 15 * power) * Math.cos(0.26), 2);   // công thức của Game.throwGrenade
+      s.step();
+      expect((up - o.vy) / DT).toBeCloseTo(GRENADE_RULES.gravity, 5);
+    }
+    const s = scene();
+    s.c.human = true; s.c.vel.set(5, 0, 0);
+    s.inp.tap('KeyE'); s.step(s.drawn); s.inp.left(true); s.step(3); s.inp.left(false); s.step(15);
+    expect(s.m.orbs[0].vx).toBeCloseTo(4.5, 5);
+  });
   it('quả bay đúng tốc độ và hướng nhìn như trước', () => {
     const s = scene();
     s.c.yaw = 0.7; s.c.pitch = 0.3;
@@ -79,7 +100,7 @@ describe('Đại Dịch: cầm bom rồi ném', () => {
     let o = s.m.orbs[0];
     for (let i = 0; i < 30 && !o; i++) { s.step(); o = s.m.orbs[0]; }
     expect(Math.hypot(o.vx, o.vz)).toBeCloseTo(Math.hypot(want.vx, want.vz), 5);
-    expect(Math.hypot(want.vx, want.vy, want.vz)).toBeCloseTo(THROW.speed, 5);
+    expect(Math.hypot(want.vx, want.vy, want.vz)).toBeCloseTo(THROW.min + THROW.gain, 5);
   });
   it('bấm chuột nhanh lúc bom còn đang rút: ném ngay khi vừa lên tay', () => {
     const s = scene();
@@ -89,19 +110,14 @@ describe('Đại Dịch: cầm bom rồi ném', () => {
     s.step(s.drawn);
     expect(s.r.get(1).readyE).toBeGreaterThan(s.r.time);
   });
-  it('chuột phải lúc ngắm: về thế cầm, thả chuột trái không ném; chuột phải lần nữa thì cất, không tốn hồi chiêu và không cào nhầm', () => {
+  it('đang ngắm bấm E: cất, không tốn hồi chiêu và không cào nhầm', () => {
     const s = scene();
     s.inp.tap('KeyE'); s.step(s.drawn);
     s.inp.left(true); s.step(5);
-    s.inp.right(true); s.step(3);
-    expect(s.m.holding(s.c)).toBe('held');
-    s.inp.left(false); s.step(5);
-    expect(s.m.holding(s.c)).toBe('held');
-    s.inp.right(false); s.step();
-    s.inp.right(true); s.step(10);
+    s.inp.tap('KeyE'); s.step(10);
     expect([s.m.holding(s.c), s.r.get(1).readyE, s.m.orbs.length]).toEqual([null, 0, 0]);
-    expect(s.fx).toEqual(['hold']);   // còn giữ chuột phải: không vung cào mạnh
-    s.inp.right(false); s.step(2);
+    expect(s.fx).toEqual(['hold']);   // còn giữ chuột: không vung cào
+    s.inp.left(false); s.step(2);
     s.inp.left(true); s.step();
     expect(s.fx.at(-1)).toBe('swing');   // nhả rồi bấm lại thì cào bình thường
   });
@@ -179,8 +195,7 @@ describe('Đại Dịch: bom trên tay qua mạng', () => {
     const { a: _drop, ...old } = wire(host.m.net(true));
     guest.m.applyNet(old);
     expect(guest.m.holding(guest.c)).toBe('on');
-    host.inp.left(true).right(true); host.step();
-    host.inp.right(false); host.step(); host.inp.right(true); host.step();
+    host.inp.tap('KeyE'); host.step();
     guest.m.applyNet(wire(host.m.net()));
     expect(guest.m.look(guest.c)!.bomb).toBeNull();
   });

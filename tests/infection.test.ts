@@ -128,8 +128,8 @@ describe('Đại Dịch — lây nhiễm và huyết thanh', () => {
     expect(r.claw(a.id, b.id)).toBe('none');
     expect(r.claw(h.id, h2.id)).toBe('none');
   });
-  it('tiến hoá ở 2/4/6 người, Boss có trần riêng, buff súng tối đa +100%', () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 9].map(levelFor)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  it('tiến hoá ở 1/3/5 người, Boss có trần riêng, buff súng tối đa +100%', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 9].map(levelFor)).toEqual([1, 2, 2, 3, 3, 4, 4, 4]);
     expect(zombieMaxHp('mutant', 4)).toBe(9000);
     expect(zombieMaxHp('boss', 4)).toBe(15600);
     const r = active();
@@ -155,16 +155,16 @@ describe('Đại Dịch — lây nhiễm và huyết thanh', () => {
 });
 
 describe('Đại Dịch — hạ zombie', () => {
-  it('súng: hồi sinh sau 5 giây, giữ cấp và vai Boss; điểm tính một lần', () => {
+  it('súng: hồi sinh sau 5 giây, giữ vai Boss nhưng về cấp 1; điểm tính một lần', () => {
     const r = active(), boss = r.all().find((s) => s.boss)!, [h, k] = of(r, 'human');
-    boss.level = 3;
+    boss.level = 3; boss.infections = 5;
     expect(r.zombieDown(boss.id, h.id, 'gun', [k.id, h.id])).toBe(true);
     expect(r.zombieDown(boss.id, h.id, 'gun')).toBe(false);
     expect([h.score, k.score]).toEqual([SCORE.gunKill, 0]);   // V4.1.1: không còn điểm hỗ trợ
     run(r, INFECTION.respawnSeconds - 0.1);
     expect(boss.role).toBe('respawning');
     run(r, 0.2);
-    expect([boss.role, boss.boss, boss.level, boss.cls]).toEqual(['zombie', true, 3, 'boss']);
+    expect([boss.role, boss.boss, boss.level, boss.infections, boss.cls]).toEqual(['zombie', true, 1, 0, 'boss']);
   });
   it('dao của người kết liễu: loại hẳn, đúng 2 điểm; dao trong tay zombie khác hay Hero cầm súng thì không', () => {
     const r = active(), [a, b] = of(r, 'zombie'), h = of(r, 'human')[0];

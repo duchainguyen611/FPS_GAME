@@ -8,6 +8,7 @@ import { Morphs, type MorphKind } from './morph';
 import type { FormId } from './creature';
 import { BEAT, bladeAt, clawTravel } from './creature';
 import { bladeArms, drawRibbon, drawSlash, ribbonGeometry, impactMesh, paintImpact, SLASH, slashMesh, strokesOf, type SlashMesh, type Stroke } from './slashFx';
+import { SkillFx } from './skillFx';
 import { stepOrb, type Orb, type OrbKind } from './orbs';
 import { supplyCrate } from './supplyCrate';
 
@@ -39,6 +40,7 @@ export class InfectionVisuals {
   private aimRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 48).rotateX(-Math.PI / 2), additive(0xffffff, 0.8));
   private crateProto = supplyCrate();
   private morphs = new Morphs(this.group);
+  private skills = new SkillFx(this.group);
 
   constructor(scene: THREE.Scene, private boxes: AABB[]) {
     this.group.name = 'infection_fx';
@@ -56,7 +58,7 @@ export class InfectionVisuals {
     scene.add(this.group);
   }
 
-  dispose() { this.morphs.dispose(); this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); }
+  dispose() { this.morphs.dispose(); this.skills.dispose(); this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); }
 
   /** Hộp thứ i trong kho dùng lại; thiếu thì thêm. */
   private crateFor(i: number) {
@@ -67,7 +69,9 @@ export class InfectionVisuals {
   /** Biến hình quanh `c`: màu theo hình mới. */
   morph(c: Character, kind: MorphKind, form: ZombieId | HeroId, time: number) { this.morphs.play(c, kind, kind === 'infect' ? MORPH.infect : form in HERO_LOOK ? HERO_LOOK[form as HeroId].glow : ZOMBIES[form as ZombieId].look.glow, time); }
   /** Vòng mới: bỏ hiệu ứng đang chạy. */
-  clearMorphs() { this.morphs.clear(); }
+  clearMorphs() { this.morphs.clear(); this.skills.clear(); }
+  /** Quái vật `c` vừa dùng kỹ năng. */
+  cast(c: Character, cls: ZombieId, time: number) { this.skills.play(c, ZOMBIES[cls].kind, ZOMBIES[cls].look.glow, time); }
   get morphing() { return this.morphs.active; }
 
   /** Quái Trùm cào: tia điện ngắn theo tay vung, cùng tầm với cú cào. Chỉ là hình. */
@@ -121,13 +125,14 @@ export class InfectionVisuals {
   }
 
   /** `me`: đang nhìn bằng mắt người chơi trên máy này (vẽ đường ngắm ném). */
-  update(m: InfectionMode, time: number, view: Character, me: boolean) {
+  update(m: InfectionMode, time: number, view: Character, me: boolean, calm = false, alpha = 1) {
     const list = m.rules.supplies;
     if (list.length) this.crateFor(list.length - 1);
     this.updateOrbs(m, time);
     this.updateMarks(m, time, view);
     this.updateAim(m, view, me);
-    this.morphs.update(time, me ? view : null);
+    this.morphs.update(time, view.alive ? view : null);
+    this.skills.update(m, time, view.alive ? view : null, calm, alpha);
     for (const s of this.sparks) { const k = (time - s.at) / 0.14; s.line.visible = k >= 0 && k < 1; if (s.line.visible) s.line.material.color.setRGB(2.2 * (1 - k), 1.5 * (1 - k), 2.6 * (1 - k)); }
     this.crates.forEach((o, i) => {
       const b = list[i];
@@ -205,7 +210,7 @@ export class InfectionVisuals {
     let n = 0, end: string = 'fly';
     for (let i = 0; i < 400 && end === 'fly'; i++) {
       end = stepOrb(o, 1 / 60, this.boxes, foes);
-      if (i % 3 === 2 && n < AIM_DOTS) this.aim.setMatrixAt(n++, _m.makeTranslation(o.x, o.y, o.z));
+      if (i % 5 === 4 && n < AIM_DOTS) this.aim.setMatrixAt(n++, _m.makeTranslation(o.x, o.y, o.z));
     }
     this.aim.count = n;
     this.aim.instanceMatrix.needsUpdate = true;

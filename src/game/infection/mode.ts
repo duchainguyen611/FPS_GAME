@@ -41,9 +41,9 @@ interface Swing { at: number; kind: 'light' | 'heavy' | 'skill'; id: number; ind
 /** Mọi thứ phần vẽ cần để dựng một zombie / Hero ở khung này (creature.ts, vmCreature.ts). */
 export interface CreatureLook { form: FormId; scale: [number, number, number]; arm: number; head: number; finish: Finish; swing: SwingPose | null; cast: number; guard: boolean; bomb?: BombLook | null }
 /** Quả bom của Dược Thi / Cuồng Thi trên tay phải. Còn vẽ trên tay khi `thrown` = 0; > 0 là quả đã rời tay, tay còn vươn theo đà. */
-export interface BombLook { kind: OrbKind; /** Đang ngắm (giữ chuột trái). */ aim: boolean; /** 0 → 1 lúc đang rút lên. */ draw: number; /** 1 → 0 ngay sau khi ném. */ thrown: number }
+export interface BombLook { kind: OrbKind; /** Đang ngắm (giữ chuột trái). */ aim: boolean; /** 0 → 1 lúc đang rút lên. */ draw: number; /** 1 → 0 ngay sau khi ném. */ thrown: number; /** Ném gần: vung tay thấp từ dưới lên. */ low?: boolean }
 /** held: cầm trên tay; on: đang ngắm; sent: máy khách vừa ném, chờ máy chủ phòng báo; off: vừa cất, chờ nhả chuột để khỏi cào nhầm. */
-interface Hold { st: 'held' | 'on' | 'sent' | 'off'; /** Lúc bắt đầu rút (hoặc lúc gửi). */ at: number; /** Chuột trái đã nhả từ lúc rút; đã bấm để ngắm. */ up: boolean; want: boolean }
+interface Hold { st: 'held' | 'on' | 'sent' | 'off'; /** Lúc bắt đầu rút (hoặc lúc gửi). */ at: number; /** Chuột trái đã nhả từ lúc rút; đã bấm để ngắm. */ up: boolean; want: boolean; /** Lực ném đang chọn; từ lúc nào chỉ còn giữ một nút. */ power: number; single?: number }
 /** Độ dài hoạt ảnh vung [nhẹ, mạnh] của zombie và phần đuôi sau nhát cuối của Hero (giây); chỉ là hình, nhịp trúng nằm ở CLAW / HEROES. */
 const ZOMBIE_ANIM: [number, number] = [0.52, 0.85], HERO_TAIL = 0.35;
 /** Nghỉ tay lâu hơn chừng này (giây) thì nhát sau bắt đầu lại từ tay phải. */
@@ -57,7 +57,7 @@ export function nextSwing(last: { at: number; heavy: boolean; n: number; toss?: 
 export type InfFx = { k: 'swing'; heavy: boolean }
   /** Chạm tường: [x, y, z, nx, ny, nz, loại mặt]. Không có hero là vết vuốt. */
   | { k: 'scratch'; heavy: boolean; left: boolean; hero?: HeroId; skill?: boolean; at: (number | string)[] }
-  | { k: 'skill'; key: 'E' | 'Q' } | /** Vừa rút bom ra tay (chỉ máy của người cầm, không gửi mạng). */ { k: 'hold' } | { k: 'parry' } | /** Nhát cào / chém vừa trúng người này; `by`: người đánh. */ { k: 'hit'; by: number; heavy: boolean } | { k: 'orb'; what: 'land' | 'boom' | 'fizz'; kind: OrbKind; x: number; y: number; z: number };
+  | { k: 'skill'; key: 'E' | 'Q'; /** Bom ném gần: vung tay thấp. */ low?: 1 } | /** Vừa rút bom ra tay (chỉ máy của người cầm, không gửi mạng). */ { k: 'hold' } | { k: 'parry' } | /** Nhát cào / chém vừa trúng người này; `by`: người đánh. */ { k: 'hit'; by: number; heavy: boolean } | { k: 'orb'; what: 'land' | 'boom' | 'fizz'; kind: OrbKind; x: number; y: number; z: number };
 /** Việc người chơi yêu cầu (giao diện hoặc mạng); máy chủ kiểm tra lại hết. */
 export type InfAction = 'equip' | 'class' | 'hero';
 
@@ -69,7 +69,7 @@ export interface InfNet {
   /** Quả đang bay / chờ nổ, và màn khói của Hắc Vụ. */
   o?: number[][];
   m?: number[][];
-  /** Ai đang cầm bom trên tay: [mã, 1 cầm / 2 đang ngắm, lúc rút]. Chỉ gửi khi đổi. */
+  /** Ai đang cầm bom trên tay: [mã, 1 cầm / 2 đang ngắm / 3 ngắm ném gần, lúc rút]. Chỉ gửi khi đổi. */
   a?: number[][];
 }
 
@@ -91,7 +91,9 @@ export class InfectionMode {
   private nextId = 1;
   /** Quả sắp rời tay (chờ đỉnh động tác vung). */
   private throwing = new Map<number, number>();
-  /** Bom đang cầm trên tay (bấm E rút, giữ chuột trái ngắm, thả để ném). */
+  /** Lực của quả sắp rời tay. */
+  private power = new Map<number, number>();
+  /** Bom đang cầm trên tay (bấm E rút, giữ chuột ngắm, thả để ném). */
   private aim = new Map<number, Hold>();
   /** Máy khách: ai đang cầm bom theo máy chủ phòng, và lúc người chơi máy này đổi trạng thái gần nhất. */
   private netHold = new Map<number, Hold>();
@@ -106,7 +108,7 @@ export class InfectionMode {
   private heroWants: { id: number; hero: unknown }[] = [];
   private jumps = new Map<number, number>();
   /** Lúc vung đòn gần nhất và loại đòn (hoạt ảnh góc nhìn thứ nhất / thứ ba, mọi máy). */
-  readonly lastSwing = new Map<number, { at: number; heavy: boolean; n: number; /** Động tác ném bom. */ toss?: boolean }>();
+  readonly lastSwing = new Map<number, { at: number; heavy: boolean; n: number; /** Động tác ném bom; ném gần thì vung thấp. */ toss?: boolean; low?: boolean }>();
   /** Lần dùng kỹ năng gần nhất (cho hoạt ảnh). */
   readonly lastCast = new Map<number, { at: number; key: 'E' | 'Q' }>();
   /** Số đo cho script cân bằng (không gửi mạng). */
@@ -146,8 +148,9 @@ export class InfectionMode {
   bossSees(view: Character, c: Character) { return INFECTION.bossSight && view.alive && c.alive && this.slot(view).boss && this.isZombie(view) && !this.isZombie(c); }
   isHero(c: Character) { return this.role(c) === 'hero'; }
   isHuman(c: Character) { return this.role(c) === 'human'; }
-  /** Người thường bắn được chỉ trong vòng chính. */
-  canShoot(c: Character) { return this.rules.combat && this.isHuman(c); }
+  /** Người thường dùng súng, dao, lựu được trong vòng chính và cả lúc đếm lùi (người dùng 2026-12-27; lúc đếm chưa ai bị thương). */
+  get armsFree() { return this.rules.combat || this.rules.phase === 'prep'; }
+  canShoot(c: Character) { return this.armsFree && this.isHuman(c); }
   maxHp(c: Character) { return this.rules.maxHp(c.id); }
   char(id: number | null) { return id === null ? null : this.g.chars.find((c) => c.id === id) ?? null; }
   /** Đang ẩn mình (Ẩn Ảnh); vừa trúng đạn thì lộ một thoáng. */
@@ -227,7 +230,7 @@ export class InfectionMode {
         this.bots.newRound();
         break;
       }
-      case 'selected': for (const id of e.zombies) { const c = this.char(id)!; this.makeZombie(c, false); c.drawEnd = c.nextFire = this.g.time + INFECTION.emergeSeconds; if (this.turning(c)) this.startTurn(c); } this.bots.outbreak(); break;
+      case 'selected': this.rearm(); for (const id of e.zombies) { const c = this.char(id)!; this.makeZombie(c, false); c.drawEnd = c.nextFire = this.g.time + INFECTION.emergeSeconds; if (this.turning(c)) this.startTurn(c); } this.bots.outbreak(); break;
       case 'infected': {
         const v = this.char(e.id)!, by = this.char(e.by);
         if (!this.log.firstInfection) this.log.firstInfection = this.rules.elapsed;
@@ -289,7 +292,7 @@ export class InfectionMode {
 
   /** Hết vòng: huỷ bom, khói, đòn chưa ra và mọi hiệu ứng tạm. */
   private clearTemp() {
-    for (const m of [this.swings, this.dash, this.throwing, this.aim, this.chase, this.knocks, this.shoves, this.shovedAt, this.jumps]) m.clear();
+    for (const m of [this.swings, this.dash, this.throwing, this.aim, this.power, this.chase, this.knocks, this.shoves, this.shovedAt, this.jumps]) m.clear();
     for (const c of this.g.chars) c.glide = false;
     this.orbs = [];
     this.mists = [];
@@ -298,7 +301,7 @@ export class InfectionMode {
   /** Chết / đổi vai: huỷ đòn, chiêu chưa phát và mọi trạng thái điều khiển của nhân vật. */
   private forget(id: number) {
     this.char(id)!.glide = false;
-    for (const m of [this.swings, this.dash, this.throwing, this.aim, this.chase, this.knocks, this.shoves]) m.delete(id);
+    for (const m of [this.swings, this.dash, this.throwing, this.aim, this.power, this.chase, this.knocks, this.shoves]) m.delete(id);
   }
 
   // ───────── Đổi vai (nguyên tử: trang bị, máu, tốc độ, phe cùng một lúc) ─────────
@@ -346,6 +349,25 @@ export class InfectionMode {
     c.current = 'primary';
     c.lastSlot = 'secondary';
     c.drawEnd = c.nextFire = this.g.time + c.weapon.def.drawTime;
+  }
+  /** Hết đếm lùi: đạn và lựu đã bắn thử được trả lại đủ, khói lửa còn sót thì dọn, ai cũng vào vòng như nhau. */
+  private rearm() {
+    this.g.grenades.clear();
+    for (const c of this.g.chars) {
+      if (!this.isHuman(c)) continue;
+      this.refill(c);
+      c.burstLeft = c.blindUntil = 0;
+      const want = this.nades.get(c.id) ?? INFECTION.defaultGrenades;
+      if (c.grenades.length === want.length) continue;
+      c.grenades = [...want];
+      const cur = c.slots.grenade?.def.id as GrenadeId | undefined;
+      c.refreshGrenadeSlot(cur);
+    }
+  }
+  /** Súng chính và phụ đầy như chưa bắn: cả băng đang lắp lẫn đạn dự trữ, thôi nạp dở. */
+  private refill(c: Character) {
+    for (const w of [c.slots.primary, c.slots.secondary]) if (w) { w.mag = w.def.mag; w.reserve = fullReserve(w.def); }
+    c.reloadEnd = 0;
   }
   /** Bot chọn lựu qua cùng chỗ chứa với shop. */
   setNades(c: Character, list: GrenadeId[]) { this.nades.set(c.id, list.slice(0, INFECTION.grenadeSlots)); }
@@ -547,10 +569,8 @@ export class InfectionMode {
   control(h: Human, inp: InputSource): boolean {
     const c = h.c, role = this.role(c);
     if (role === 'human') {
-      if (this.rules.combat) {
-        return false;
-      }
-      // Chuẩn bị / hết vòng: đổi súng, nạp đạn được, không tấn công
+      if (this.armsFree) return false;
+      // Hết vòng: đổi súng, nạp đạn được, không tấn công
       const t = this.g.time;
       if (inp.wasPressed('Digit1')) this.g.switchWeapon(c, 'primary');
       if (inp.wasPressed('Digit2')) this.g.switchWeapon(c, 'secondary');
@@ -582,10 +602,14 @@ export class InfectionMode {
   holdBomb(c: Character, mouse = false): boolean {
     if (!this.mayHold(c)) return false;
     if (this.holding(c)) return true;
-    this.aim.set(c.id, { st: 'held', at: this.g.time, up: !mouse, want: false });
+    this.aim.set(c.id, { st: 'held', at: this.g.time, up: !mouse, want: false, power: THROW.far });
     this.onFx(c, { k: 'hold' });
     return true;
   }
+  /** Lực của quả đang ngắm hoặc sắp rời tay. */
+  throwPower(c: Character) { return this.aim.get(c.id)?.power ?? this.power.get(c.id) ?? THROW.far; }
+  /** Bot chọn lực trước khi ném. */
+  setPower(c: Character, power: number) { this.power.set(c.id, power); const h = this.aim.get(c.id); if (h) h.power = power; }
   /** Cất bom, không tốn hồi chiêu. */
   stowBomb(c: Character) { this.aim.delete(c.id); }
   /** Đã cầm chắc tay, ném được. */
@@ -593,8 +617,8 @@ export class InfectionMode {
   /** Mở bảng giữa lúc ngắm: hạ tay về thế cầm, khỏi ném nhầm khi đóng bảng. */
   lowerBomb(c: Character) { const h = this.aim.get(c.id); if (h?.st === 'on' || h?.want) { h.st = 'held'; h.want = h.up = false; } }
   /**
-   * Bom của một người thật: E (hoặc G) rút ra tay, giữ chuột trái để ngắm, thả để ném; chuột phải lúc ngắm là thôi ngắm, lúc cầm là cất;
-   * bấm E lần nữa cũng cất. Bấm chuột nhanh thì ném ngay khi bom vừa lên tay. Máy khách cũng gọi để vẽ, chỉ máy chủ phòng mới ném.
+   * Bom của một người thật, bấm như lựu đạn: E (hoặc G) rút ra tay; giữ chuột trái là ném xa, chuột phải ném gần, cả hai ném vừa, thả ra thì ném;
+   * bấm E lần nữa là cất. Bấm chuột nhanh thì ném ngay khi bom vừa lên tay. Máy khách cũng gọi để vẽ, chỉ máy chủ phòng mới ném.
    */
   aimInput(c: Character, inp: InputSource): 'throw' | null {
     const t = this.g.time, key = inp.wasPressed('KeyE') || inp.wasPressed('KeyG');
@@ -604,21 +628,24 @@ export class InfectionMode {
     if (this.client && t - this.heldAt > 0.6) {   // lệch với máy chủ phòng quá lâu (rớt nhịp): theo máy chủ
       const sv = this.netHold.get(c.id), mine = h?.st === 'held' || h?.st === 'on';
       if (mine && !sv) { this.aim.delete(c.id); return null; }
-      if (!mine && h?.st !== 'off' && sv) { h = { ...sv, up: !inp.mouseLeft }; this.aim.set(c.id, h); this.heldAt = t; }
+      if (!mine && h?.st !== 'off' && sv) { h = { ...sv, up: !inp.mouseLeft && !inp.mouseRight }; this.aim.set(c.id, h); this.heldAt = t; }
     }
     if (!h || h.st === 'off') {
-      if (key) { this.aim.delete(c.id); this.holdBomb(c, inp.mouseLeft); this.heldAt = t; }
+      if (key) { this.aim.delete(c.id); this.holdBomb(c, inp.mouseLeft || inp.mouseRight); this.heldAt = t; }
       else if (h && !inp.mouseLeft && !inp.mouseRight) this.aim.delete(c.id);
       return null;
     }
-    const right = inp.wasRightClicked();
-    if (right && h.st === 'on') { h.st = 'held'; h.up = h.want = false; return null; }
-    if (key || right) { h.st = 'off'; this.heldAt = t; return null; }
-    if (!inp.mouseLeft) h.up = true;   // chuột còn giữ từ cú cào trước không tính là ngắm
-    if (inp.wasClicked() || (inp.mouseLeft && h.up)) h.want = true;
+    if (key) { h.st = 'off'; this.heldAt = t; return null; }
+    const L = inp.mouseLeft, R = inp.mouseRight;
+    if (!L && !R) h.up = true;   // chuột còn giữ từ cú cào trước không tính là ngắm
+    if (!h.want && (inp.wasClicked() || inp.wasRightClicked() || ((L || R) && h.up))) { h.want = true; h.power = L || inp.wasClicked() ? THROW.far : THROW.near; }
+    // Lực theo nút đang giữ; vừa nhả một trong hai nút thì đợi một thoáng, kẻo nhả lệch nhịp thành ném xa / gần
+    if (h.want && L && R) { h.power = THROW.both; h.single = undefined; }
+    else if (h.want && (L || R)) { h.single ??= t; if (h.power !== THROW.both || t - h.single >= 0.12) h.power = L ? THROW.far : THROW.near; }
     if (h.st === 'held') { if (!h.want || t - h.at < THROW.draw) return null; h.st = 'on'; }
-    if (inp.mouseLeft) return null;
+    if (L || R) return null;
     this.heldAt = t;
+    this.power.set(c.id, h.power);
     if (this.client) this.aim.set(c.id, { ...h, st: 'sent', at: t }); else this.aim.delete(c.id);
     return 'throw';
   }
@@ -661,9 +688,9 @@ export class InfectionMode {
     this.g.emit({ t: 'infx', c: c.id, fx });
   }
   presentFx(c: Character, fx: InfFx) {
-    const swing = (heavy: boolean, toss = false) => this.lastSwing.set(c.id, { at: this.g.time, heavy, n: nextSwing(this.lastSwing.get(c.id), this.g.time, heavy || toss), toss });
+    const swing = (heavy: boolean, toss = false, low = false) => this.lastSwing.set(c.id, { at: this.g.time, heavy, n: nextSwing(this.lastSwing.get(c.id), this.g.time, heavy || toss), toss, low });
     if (fx.k === 'swing') swing(fx.heavy);
-    else if (fx.k === 'skill') { if (this.throws(c)) { swing(false, true); this.aim.delete(c.id); } else this.lastCast.set(c.id, { at: this.g.time, key: fx.key }); }   // ném: dùng động tác vung tay sẵn có
+    else if (fx.k === 'skill') { if (this.throws(c)) { swing(false, true, !!fx.low); this.aim.delete(c.id); } else this.lastCast.set(c.id, { at: this.g.time, key: fx.key }); }   // ném: dùng động tác vung tay sẵn có
     this.onFx(c, fx);
   }
 
@@ -671,7 +698,8 @@ export class InfectionMode {
   look(c: Character): CreatureLook | null {
     const s = this.slot(c);
     if (s.role === 'human') return null;
-    const form: FormId = s.role === 'hero' ? s.hero! : s.cls, hero = s.role === 'hero', t = this.g.time, last = this.lastSwing.get(c.id), cast = this.lastCast.get(c.id);
+    // `hero` chỉ còn ở Chiến Giáp đang sống hoặc đã ngã: xác nằm lại vẫn là Chiến Giáp, không hoá xác quái vật
+    const hero = !!s.hero, form: FormId = s.hero ?? s.cls, t = this.g.time, last = this.lastSwing.get(c.id), cast = this.lastCast.get(c.id);
     const ce = cast ? t - cast.at : 9, el = last ? t - last.at : 9;
     let swing: SwingPose | null = null;
     if (hero) {
@@ -692,9 +720,9 @@ export class InfectionMode {
     if (!c.alive || !this.throws(c) || this.turning(c)) return null;
     const t = this.g.time, kind: OrbKind = ZOMBIES[this.slot(c).cls].kind === 'impulse' ? 'impulse' : 'parasite', last = this.lastSwing.get(c.id), h = this.aim.get(c.id);
     const el = last?.toss ? t - last.at - CLAW.light.hits[0] : 9;
-    if (el < 0) return { kind, aim: false, draw: 1, thrown: 0 };
-    if (h && h.st !== 'off' && (h.st === 'sent' || this.mayHold(c))) return { kind, aim: h.st === 'on', draw: h.st === 'sent' ? 1 : Math.min(1, Math.max(0, (t - h.at) / THROW.draw)), thrown: 0 };
-    return el < THROW.follow ? { kind, aim: false, draw: 1, thrown: 1 - el / THROW.follow } : null;
+    if (el < 0) return { kind, aim: false, draw: 1, thrown: 0, low: last!.low };
+    if (h && h.st !== 'off' && (h.st === 'sent' || this.mayHold(c))) return { kind, aim: h.st === 'on', draw: h.st === 'sent' ? 1 : Math.min(1, Math.max(0, (t - h.at) / THROW.draw)), thrown: 0, low: h.power < THROW.both };
+    return el < THROW.follow ? { kind, aim: false, draw: 1, thrown: 1 - el / THROW.follow, low: last!.low } : null;
   }
 
   /**
@@ -716,17 +744,22 @@ export class InfectionMode {
     }
   }
 
-  /** Kẻ địch trong tầm, trong góc quét, không bị tường chắn; gần nhất trước. */
+  /**
+   * Kẻ địch trong tầm, trong góc quét, không bị tường chắn; gần nhất trước. Góc quét tính theo hướng nhìn thật (cả ngẩng, cúi) tới chỗ thân địch
+   * gần đường nhìn nhất; chiều cao thân theo dáng đang đứng / ngồi và vóc chủng, nên khớp hình đang thấy (người dùng 2026-12-27).
+   */
   inReach(c: Character, range: number, arcDeg: number, reachY: number, foe: 'blue' | 'orange'): Character[] {
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), cos = Math.cos(arcDeg * DEG), out: { o: Character; d: number }[] = [];
+    const look = dirFromAngles(c.yaw, c.pitch, _dir), slope = Math.tan(c.pitch), out: { o: Character; d: number }[] = [];
     c.eye(_a);
     for (const o of this.g.chars) {
       if (o === c || !o.alive || o.team !== foe) continue;
       const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z, d = Math.hypot(dx, dz);
       if (d - (CLAW.edge ? RADIUS * o.hitScale[0] : 0) > range + CLAW.pad || Math.abs(o.pos.y - c.pos.y) > reachY) continue;
-      if (d > 0.45 && (dx * fx + dz * fz) / d < cos) continue;
-      if (!lineOfSight(this.g.boxes, _a, _b.set(o.pos.x, o.pos.y + 1.15, o.pos.z)) && !lineOfSight(this.g.boxes, _a, _b.set(o.pos.x, o.pos.y + 1.6, o.pos.z))) continue;
-      if (barred(_a, { x: o.pos.x, y: o.pos.y + 1.15, z: o.pos.z })) continue;
+      const tall = o.height() * o.hitScale[1], y = Math.min(o.pos.y + tall, Math.max(o.pos.y + 0.2, _a.y + slope * d)) - _a.y;
+      if (d > 0.45 && (dx * look.x + y * look.y + dz * look.z) / Math.hypot(d, y) < Math.cos(arcDeg * DEG + Math.asin(Math.min(1, (RADIUS * o.hitScale[0]) / d)))) continue;   // quét chạm mép thân là trúng, như tầm đo tới mép
+      const chest = o.pos.y + tall * 0.64;
+      if (!lineOfSight(this.g.boxes, _a, _b.set(o.pos.x, chest, o.pos.z)) && !lineOfSight(this.g.boxes, _a, _b.set(o.pos.x, o.pos.y + tall * 0.89, o.pos.z))) continue;
+      if (barred(_a, { x: o.pos.x, y: chest, z: o.pos.z })) continue;
       out.push({ o, d });
     }
     return out.sort((x, y) => x.d - y.d).map((x) => x.o);
@@ -828,7 +861,7 @@ export class InfectionMode {
         break;
     }
     this.updateSpeeds();
-    this.fx(c, { k: 'skill', key });
+    this.fx(c, this.throws(c) && this.throwPower(c) < THROW.both ? { k: 'skill', key, low: 1 } : { k: 'skill', key });
     if (s.role === 'zombie') this.g.sounds.push({ pos: c.pos.clone(), radius: SOUND.reload * 1.5, team: c.team, sourceId: c.id, time: t, kind: 'step' });
     return true;
   }
@@ -855,7 +888,7 @@ export class InfectionMode {
   // ───────── Bom ký sinh, bom xung lực (V4.1.1 mục 3.1) ─────────
 
   /** Quả vừa rời tay `c` theo hướng nhìn; dùng cho cả đường ngắm. */
-  aimOrb(c: Character): Orb { return launch(c, ZOMBIES[this.slot(c).cls].kind === 'impulse' ? 'impulse' : 'parasite', this.g.boxes, 0); }
+  aimOrb(c: Character, power = this.throwPower(c), carry = true): Orb { return launch(c, ZOMBIES[this.slot(c).cls].kind === 'impulse' ? 'impulse' : 'parasite', this.g.boxes, 0, power, carry); }
 
   private updateThrows(dt: number) {
     const g = this.g, t = g.time;
@@ -864,7 +897,8 @@ export class InfectionMode {
       if (t < at) continue;
       this.throwing.delete(id);
       const c = this.char(id)!;
-      if (c.alive && this.throws(c)) { const o = this.aimOrb(c); o.id = this.nextId++; this.orbs.push(o); }
+      if (c.alive && this.throws(c)) { const o = this.aimOrb(c, this.power.get(id) ?? THROW.far, c.human); o.id = this.nextId++; this.orbs.push(o); }
+      this.power.delete(id);
     }
     for (const o of [...this.orbs]) {
       const by = this.char(o.by)!;
@@ -1008,15 +1042,16 @@ export class InfectionMode {
         if (d < bd && this.needsAmmo(c) && this.rules.canTake(c.id, b.id)) { bd = d; best = c; }
       }
       if (best && this.rules.takeSupply(best.id, b.id, true)) {
-        for (const w of [best.slots.primary, best.slots.secondary]) if (w) w.reserve = flag('M13') ? Math.min(fullReserve(w.def), w.reserve + Math.ceil(fullReserve(w.def) * V42.M13.refill)) : fullReserve(w.def);
+        // Đầy cả băng đang lắp lẫn dự trữ (người dùng 2026-12-27); cờ M13 thử nghiệm chỉ thêm một phần dự trữ
+        if (flag('M13')) for (const w of [best.slots.primary, best.slots.secondary]) { if (w) w.reserve = Math.min(fullReserve(w.def), w.reserve + Math.ceil(fullReserve(w.def) * V42.M13.refill)); } else this.refill(best);
         this.g.ui(best, 'buySound', 'gear');
-        this.g.ui(best, 'msg', this.needsAmmo(best) ? '<small>Đã nhận thêm đạn dự trữ</small>' : '<small>Đã đầy đạn dự trữ</small>', 1.4);
+        this.g.ui(best, 'msg', this.needsAmmo(best) ? '<small>Đã nhận thêm đạn dự trữ</small>' : '<small>Đã đầy đạn</small>', 1.4);
       }
     }
   }
   /** Hòm đạn người này còn nhặt được, để vẽ lên bản đồ nhỏ. Chỉ người thường còn sống: quái vật và Hero không dùng súng. */
   cratesFor(c: Character) { return c.alive && this.isHuman(c) && this.rules.combat ? this.rules.supplies.filter((x) => this.rules.canTake(c.id, x.id)) : []; }
-  needsAmmo(c: Character) { return [c.slots.primary, c.slots.secondary].some((w) => !!w && isGun(w.def) && w.reserve < fullReserve(w.def)); }
+  needsAmmo(c: Character) { return [c.slots.primary, c.slots.secondary].some((w) => !!w && isGun(w.def) && (w.reserve < fullReserve(w.def) || (!flag('M13') && w.mag < w.def.mag))); }
 
   // ───────── Mạng (mục 8: máy chủ quyết định, máy khách nhận ảnh chụp) ─────────
 
@@ -1038,7 +1073,7 @@ export class InfectionMode {
     if (this.orbs.length || this.netOrbs || force) { this.netOrbs = this.orbs.length > 0; out.o = this.orbs.map((o) => [o.id, o.kind === 'impulse' ? 1 : 0, o.by, r2(o.x), r2(o.y), r2(o.z), r2(o.boom), r2(o.vx), r2(o.vy), r2(o.vz)]); }
     const m = this.mists.map((x) => [x.id, r2(x.x), r2(x.y), r2(x.z), r2(x.end)]), mk = JSON.stringify(m);
     if (mk !== this.netMists || force) { this.netMists = mk; out.m = m; }
-    const a = this.g.chars.flatMap((c) => { const st = this.holding(c); return st ? [[c.id, st === 'on' ? 2 : 1, r2(this.aim.get(c.id)!.at)]] : []; }), ak = JSON.stringify(a);
+    const a = this.g.chars.flatMap((c) => { const st = this.holding(c); return st ? [[c.id, st === 'on' ? (this.throwPower(c) < THROW.both ? 3 : 2) : 1, r2(this.aim.get(c.id)!.at)]] : []; }), ak = JSON.stringify(a);
     if (ak !== this.netHolds || force) { this.netHolds = ak; out.a = a; }
     return out;
   }
@@ -1082,7 +1117,7 @@ export class InfectionMode {
       }
     }
     if (n.a) {
-      this.netHold = new Map(n.a.map(([id, st, at]) => [id, { st: st === 2 ? 'on' : 'held', at, up: true, want: false }]));
+      this.netHold = new Map(n.a.map(([id, st, at]) => [id, { st: st >= 2 ? 'on' : 'held', at, up: true, want: false, power: st === 3 ? THROW.near : THROW.far }]));
       const me = this.g.player?.id;   // người chơi máy này tự tính theo phím của mình cho kịp tay (aimInput)
       for (const id of [...this.aim.keys()]) if (id !== me && !this.netHold.has(id)) this.aim.delete(id);
       for (const [id, h] of this.netHold) if (id !== me) this.aim.set(id, h);
