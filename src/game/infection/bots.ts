@@ -10,11 +10,11 @@ import { clamp, DEG, wrapAngle, yawTo } from '../../core/math';
 import { hear } from '../../ai/perception/hearing';
 import { blockedAt, floorAt, lineOfSight, supportBelow } from '../../world/collision';
 import type { NavPoint } from '../../world/nav';
-import { AREAS, CAGE, HOP, JUMP_LINKS, landing, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
+import { AREAS, CAGE, HOP, JUMP_LINKS, landing, LEAP_LINKS, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
 import { RADIUS, type Character } from '../character';
 import { WEAPONS, type GrenadeId, type GunId } from '../weapons';
 import { AI, BOT, CLAW, clawOf, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, REGEN, SCORE, SKILL, ZOMBIES, type HeroId } from './config';
-import { hopSpots, landed, steerJump } from './hops';
+import { HOPS, landed, steerJump } from './hops';
 import { reserveFrac, type InfectionMode } from './mode';
 import { stepOrb } from './orbs';
 import { InfectionTactics, loadTactics, saveTactics } from './tactics';
@@ -109,6 +109,8 @@ const inMap = (x: number, y: number, z: number) => {
   return { x: clamp(x, west, HALF.x), y, z: w };
 };
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Mọi lối nhảy tắt từ mặt đất lên sàn trên. */
+const LINKS = [...JUMP_LINKS, ...LEAP_LINKS];
 const inside = (a: Area, p: { x: number; y: number; z: number }) => (!a.perch || Math.abs(p.y - a.y) < 0.6) && p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1;
 const on = (p: { x: number; y: number; z: number }) => (q: Perch) => Math.abs(p.y - q.y) < 0.6 && p.x > q.x0 - 0.35 && p.x < q.x1 + 0.35 && p.z > q.z0 - 0.35 && p.z < q.z1 + 0.35;
 
@@ -134,9 +136,9 @@ export class InfectionBots {
   /** Bệ cao hoặc nóc nhảy tới được đang đứng (hoặc đích nằm trên đó); chỗ lưới đi bộ tới được thì không tính. */
   private perchAt(p: { x: number; y: number; z: number }): Perch | undefined {
     if (p.y < 0.4) return undefined;
-    const { nav, boxes } = this.g, near = [...PERCHES.filter(on(p)), ...hopSpots(nav, boxes).filter(on(p))].sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0];
-    if (near && PERCHES.includes(near)) return near;
-    return near && !nav.heightsAt(p.x, p.z).some((y) => Math.abs(y - p.y) < Math.abs(near.y - p.y) + 0.05) ? near : undefined;
+    const near = [...PERCHES.filter(on(p)), ...HOPS.filter(on(p))].sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0];
+    if (near && (near.leap || PERCHES.includes(near))) return near;
+    return near && !this.g.nav.heightsAt(p.x, p.z).some((y) => Math.abs(y - p.y) < Math.abs(near.y - p.y) + 0.05) ? near : undefined;
   }
   private readonly cfg = BOT;
 
@@ -159,7 +161,6 @@ export class InfectionBots {
 
   /** Đầu vòng: quên hết, chọn chủng cho lần nhiễm tới. */
   newRound() {
-    hopSpots(this.g.nav, this.g.boxes);   // dò nóc nhảy tới được ngay lúc vào trận (nhớ lại, chỉ tốn lần đầu)
     this.shared.blue.clear();
     this.shared.orange.clear();
     this.searched.clear();
@@ -461,7 +462,7 @@ export class InfectionBots {
     }
     // Parkour: nóc nào tới chân bậc trước zombie và chưa đủ người thì leo lên đó
     const N = AI.nest;
-    if (AI.smart.parkour && this.m.isHuman(c) && c.onGround) for (const p of [...PERCHES, ...hopSpots(this.g.nav, this.g.boxes)]) {
+    if (AI.smart.parkour && this.m.isHuman(c) && c.onGround) for (const p of [...PERCHES, ...HOPS]) {
       if (p === not || !this.isNest(p) || dist(p.top, c.pos) > N.range) continue;
       const way = p.climbs.map((w) => ({ w, d: dist(w.from, c.pos) })).filter(({ w, d }) => d < N.range && Math.abs(w.from.y - c.pos.y) < 1.5 && th.every((z) => dist(z.k, w.from) > d + N.lead)).sort((x, y) => x.d - y.d)[0];
       if (!way || b.avoid.get(p.top.x * 1000 + p.top.z)! > t) continue;
@@ -497,18 +498,11 @@ export class InfectionBots {
 
   private actHuman(b: Mind, dt: number) {
     const { g, m } = this, c = b.c, t = g.time;
+    if (m.rules.combat) this.seekRescue(b);
     const step = this.follow(b, dt);
     const combat = m.rules.combat;
-    const run = combat ? this.evade(b) : null, selfish = combat && this.wantsSelfRemove(b);
-    m.selfRemove(c, selfish);
+    const run = combat ? this.evade(b) : null;
     if (run) { step.x = run.x; step.z = run.z; step.jump = false; b.mark = { x: c.pos.x, z: c.pos.z, t }; }
-    if (selfish) {   // gỡ dấu: không bắn, vẫn đi chậm
-      this.scan(b, step.x, step.z, dt);
-      c.wantCrouch = mustCrawl(c.pos.x, c.pos.y, c.pos.z, step.x);
-      c.walking = false;
-      c.move(step.x, step.z, step.jump, dt, g.boxes);
-      return;
-    }
     let tgt: { id: number; k: Known; d: number } | null = null;
     if (combat) tgt = this.shootTarget(b);
     // Đứng tại chỗ giữ: né ngang nhẹ khi đang bắn
@@ -548,13 +542,16 @@ export class InfectionBots {
     }
     return null;
   }
-  /** Dính ký sinh mà không ai ở gần cứu được, hoặc sắp hết giờ: tự gỡ. */
-  private wantsSelfRemove(b: Mind) {
-    const { m, g } = this, c = b.c, s = m.slot(c), R = AI.rescue;
-    if (!m.marked(c) || m.rules.time < s.markUntil - PARASITE.seconds + this.cfg.react[1]) return false;
-    if (s.selfHeld > 0) return true;
-    const helped = g.chars.some((o) => o !== c && o.alive && m.isHuman(o) && dist(o.pos, c.pos) < R.mate && lineOfSight(g.boxes, o.eye(_eye), _t.set(c.pos.x, c.pos.y + 1.2, c.pos.z)));
-    return !helped || (s.markUntil - m.rules.time < R.late && !s.markHits);
+  /** Dính ký sinh thì không tự gỡ được: chưa có đồng đội nào ở gần nhìn thấy mình thì chạy lại chỗ người gần nhất. */
+  private seekRescue(b: Mind) {
+    const { m, g } = this, c = b.c;
+    if (!m.marked(c) || m.rules.time < m.slot(c).markUntil - PARASITE.seconds + this.cfg.react[1]) return;
+    const mates = g.chars.filter((o) => o !== c && o.alive && m.isHuman(o) && !m.marked(o)).sort((p, q) => dist(p.pos, c.pos) - dist(q.pos, c.pos));
+    if (!mates.length || mates.some((o) => dist(o.pos, c.pos) < AI.rescue.mate && lineOfSight(g.boxes, o.eye(_eye), _t.set(c.pos.x, c.pos.y + 1.2, c.pos.z)))) return;
+    const to = mates[0].pos;
+    if (b.goal && dist(b.goal, to) < 2 && Math.abs(b.goal.y - to.y) < 1) return;
+    b.goal = { x: to.x, y: to.y, z: to.z };
+    b.path = null;
   }
   /** Đồng đội dính ký sinh đang thấy và bắn tới được. */
   private rescueTarget(b: Mind, danger: number): Character | null {
@@ -936,8 +933,9 @@ export class InfectionBots {
     }
     if (b.lob) {   // ngắm rồi giữ góc tới lúc quả rời tay, chân vẫn chạy
       const l = b.lob, off = this.turn(c, l.yaw, l.pitch, dt, 2);
-      if (!l.thrown && off < 0.07) { this.cast(b); l.thrown = true; l.until = g.time + CLAW.light.hits[0] + 0.05; }
-      if (g.time > l.until || !m.throws(c)) b.lob = null;
+      if (!l.thrown) m.holdBomb(c);   // cầm bom lên tay trước, ai nhìn cũng thấy sắp ném
+      if (!l.thrown && off < 0.07 && m.bombReady(c)) { this.cast(b); l.thrown = true; l.until = g.time + CLAW.light.hits[0] + 0.05; }
+      if (g.time > l.until || !m.throws(c)) { b.lob = null; m.stowBomb(c); }
       const f = this.follow(b, dt);
       c.walking = false;
       c.wantCrouch = mustCrawl(c.pos.x, c.pos.y, c.pos.z, f.x);
@@ -1106,12 +1104,13 @@ export class InfectionBots {
       this.pathBudget--;
       b.pathAt = t;
       const q = (v: number) => Math.round(v * 2) / 2;
-      const s = this.startCell(c);
-      b.path = g.nav.findPath(s.x, s.z, q(b.goal.x), q(b.goal.z), c.pos.y, b.goal.y);
+      const s = this.startCell(c), out = s ? null : this.wayOut(c), from = s ?? out?.at(-1) ?? c.pos;
+      b.path = g.nav.findPath(from.x, from.z, q(b.goal.x), q(b.goal.z), c.pos.y, b.goal.y);
       b.pi = 0;
       if (!b.path?.length && this.stepOff(b)) return this.followJump(b);
       if (!b.path?.length) { this.giveUp(b, 'không có đường'); return none; }
-      if (dist(s, c.pos) > 0.05) b.path = [{ x: s.x, y: c.pos.y, z: s.z }, ...b.path];   // rời tường trước đã
+      if (out) b.path = [...out, ...b.path];   // lọt khe giữa các bục: lách ra lưới trước
+      else if (dist(from, c.pos) > 0.05) b.path = [{ x: from.x, y: c.pos.y, z: from.z }, ...b.path];   // rời tường trước đã
       else if (b.path.length > 1 && dist(b.path[0], c.pos) < 0.7) b.pi = 1;
       this.tryJumpLink(b);
       if (b.jump) return this.followJump(b);
@@ -1150,7 +1149,7 @@ export class InfectionBots {
   }
 
   /** Điểm bắt đầu tìm đường: ô dưới chân; đang sát tường (ô bị chặn) thì ô kề bước tới được thật, không lấy nhầm ô bên kia tường. */
-  private startCell(c: Character): { x: number; z: number } {
+  private startCell(c: Character): { x: number; z: number } | null {
     const nav = this.g.nav, { x, y, z } = c.pos;
     if (nav.isFree(x, z, y)) return { x, z };
     let best: { x: number; z: number } | null = null, bd = Infinity;
@@ -1158,7 +1157,22 @@ export class InfectionBots {
       const q = { x: Math.floor(x) + 0.5 + i, y, z: Math.floor(z) + 0.5 + j }, d = dist(q, c.pos);
       if (d < bd && nav.isFree(q.x, q.z, y) && this.clear(c, q)) { best = q; bd = d; }
     }
-    return best ?? { x, z };
+    return best;
+  }
+  /** Đứng trong khe hẹp mà lưới coi là chặn hết (giữa các bục nhảy): dò từng bước ngắn bằng va chạm thật tới ô đi được gần nhất. */
+  private wayOut(c: Character): At[] | null {
+    const { x, y, z } = c.pos, S = 0.3, N = 12, seen = new Set(['0,0']), line: { i: number; j: number; p: At; prev: number }[] = [{ i: 0, j: 0, p: { x, y, z }, prev: -1 }];
+    for (let n = 0; n < line.length; n++) {
+      const a = line[n];
+      if (n && this.g.nav.isFree(a.p.x, a.p.z, y)) { const way: At[] = []; for (let k = n; k > 0; k = line[k].prev) way.unshift(line[k].p); return way; }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const i = a.i + di, j = a.j + dj, k = `${i},${j}`, p = { x: x + i * S, y, z: z + j * S };
+        if (Math.abs(i) > N || Math.abs(j) > N || seen.has(k)) continue;
+        seen.add(k);
+        if (this.clear(c, p, a.p)) line.push({ i, j, p, prev: n });
+      }
+    }
+    return null;
   }
   /** Đi thẳng tới `q` được không: không vướng, không hụt chân. */
   private clear(c: Character, q: At, from: At = c.pos) {
@@ -1187,7 +1201,7 @@ export class InfectionBots {
   /** Lối nhảy: chân bục ở gần, đích ở phía trên → nhảy tắt thay vì vòng cầu thang (cá tính cơ động, ít người dùng cùng lúc). */
   private tryJumpLink(b: Mind) {
     const c = b.c, g = b.goal!;
-    for (const l of JUMP_LINKS) {
+    for (const l of LINKS) {
       if (dist(l.from, c.pos) > 7 || Math.abs(c.pos.y - l.from.y) > 0.6 || g.y < l.to.y - 0.6 || dist(g, l.to) > 14 || (b.roam < 0.35 && !(AI.smart.parkour && b.state === 'HumanEscape') && !(AI.smart.pack && c.team === 'orange'))) continue;
       if ([...this.minds.values()].filter((o) => o !== b && o.jump?.via[0] === l.from).length >= AI.perchClimbers - 1) continue;
       if (!this.g.nav.walkable(c.pos.x, c.pos.z, l.from.x, l.from.z, c.pos.y, l.from.y)) continue;

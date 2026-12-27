@@ -149,10 +149,11 @@ async function infection() {
   await guest.evaluate(() => window.__game.inf.act('equip', 'awp'));
   await host.waitForTimeout(400);
   ok(await host.evaluate(() => window.__game.chars.find((c) => c.name === 'Khách').slots.primary?.def.id === 'ak47'), 'Đại Dịch: chủ phòng từ chối đổi súng khi đang đánh');
-  const claw = () => host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), r = g.inf.rules; for (const x of r.all()) if (x.id !== k.id) x.turnUntil = 0; return r.claw(g.chars.find((c) => g.inf.isZombie(c)).id, k.id); });
-  console.log('    cào:', await claw());
+  // Luật M9 (V4.2): con vừa phá huyết thanh chưa cào nhiễm ngay được, nên nhát hai do con khác cào
+  const claw = (n) => host.evaluate((n) => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), r = g.inf.rules; for (const x of r.all()) if (x.id !== k.id) x.turnUntil = 0; return r.claw(g.chars.filter((c) => g.inf.isZombie(c))[n].id, k.id); }, n);
+  console.log('    cào:', await claw(0));
   ok(await until(guest, () => window.__game.inf.isHuman(window.__game.player) && !window.__game.inf.slot(window.__game.player).serum, null, 3000), 'Đại Dịch: cào lần 1, khách mất huyết thanh, vẫn là người');
-  console.log('    cào:', await claw());
+  console.log('    cào:', await claw(1));
   ok(await until(guest, () => window.__game.inf.turning(window.__game.player) && window.__game.infHud.panel === 'class', null, 2000), 'Đại Dịch: cào lần 2, máy khách tự mở bảng chọn zombie');
   await guest.keyboard.press('Digit7');
   ok(await until(host, () => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'); return !g.inf.turning(k) && g.inf.slot(k).cls === 'frenzy' && k.team === 'orange'; }, null, 2000), 'Đại Dịch: khách chọn Cuồng Thi, chủ phòng nhận');
@@ -174,7 +175,29 @@ async function infection() {
   // V4.1.1: quả ném của khách hiện ở cả hai máy; cửa sổ Hero, chọn Lôi Kích, ngã thì ngồi xem phe người
   await host.evaluate(() => { const g = window.__game, m = g.inf, k = g.chars.find((c) => c.name === 'Khách'); m.slot(k).cls = 'frenzy'; m.slot(k).readyE = 0; k.pitch = 0.3; m.skill(k, 'E'); });
   ok(await until(guest, () => window.__game.inf.orbs.length > 0, null, 2500), 'Đại Dịch: khách thấy bom xung lực đang bay / sắp nổ');
-  await host.evaluate(() => { const g = window.__game, m = g.inf, r = m.rules, k = g.chars.find((c) => c.name === 'Khách'), s = r.get(k.id); s.role = 'human'; s.serum = true; k.team = 'blue'; k.alive = true; k.health = 100; for (const x of r.all()) x.turnUntil = 0; const z = r.all().find((x) => x.role === 'zombie').id; for (const x of r.all()) if (x.role === 'human' && x.id !== k.id && r.survivors > 3) { r.claw(z, x.id); r.claw(z, x.id); } });
+  // Khách tự bấm: E cầm bom lên tay (chưa mất hồi chiêu), giữ rồi thả chuột trái để ném; chủ phòng phải thấy đúng từng bước
+  await until(guest, () => window.__game.inf.orbs.length === 0, null, 6000);
+  await host.evaluate(() => { const g = window.__game; g.inf.slot(g.chars.find((c) => c.name === 'Khách')).readyE = 0; });
+  await guest.waitForTimeout(400); await guest.bringToFront(); await guest.keyboard.press('KeyE');
+  const held = () => { const g = window.__game; return !!g.inf.holding(g.chars.find((c) => c.name === 'Khách')); };
+  ok(await until(guest, held, null, 1500) && await until(host, held, null, 1500), 'Đại Dịch: khách bấm E, hai máy cùng thấy bom trên tay');
+  await guest.waitForTimeout(600);
+  ok(await host.evaluate(() => { const g = window.__game; return g.inf.orbs.length === 0 && g.inf.slot(g.chars.find((c) => c.name === 'Khách')).readyE <= g.inf.rules.time; }), 'Đại Dịch: mới cầm bom thì chưa ném, chưa tính hồi chiêu');
+  await guest.screenshot({ path: `${dir}/tran_inf_khach_cam_bom.png` });
+  await guest.mouse.move(640, 360); await guest.mouse.down(); await guest.waitForTimeout(250); await guest.mouse.up();
+  const flying = (p) => until(p, () => window.__game.inf.orbs.length === 1, null, 2000);
+  ok((await Promise.all([flying(host), flying(guest)])).every(Boolean), 'Đại Dịch: khách thả chuột, đúng một quả bom bay ở cả hai máy');
+  ok(await host.evaluate(() => { const g = window.__game; return g.inf.slot(g.chars.find((c) => c.name === 'Khách')).readyE > g.inf.rules.time; }), 'Đại Dịch: ném xong mới tính hồi chiêu');
+  // Huy hiệu hạ gục: chỉ máy của người hạ hiện
+  const badge = (p) => until(p, () => !document.querySelector('.inf-badge').hidden, null, 1500), quiet = (p) => p.evaluate(() => document.querySelector('.inf-badge').hidden);
+  for (const [name, mine, other] of [['Chủ', host, guest], ['Khách', guest, host]]) {
+    await Promise.all([host, guest].map((p) => until(p, () => document.querySelector('.inf-badge').hidden, null, 4000)));
+    await host.evaluate((name) => { const g = window.__game, m = g.inf, k = g.chars.find((c) => (name === 'Khách' ? c.name === name : c === g.player)), s = m.rules.get(k.id); s.role = 'human'; k.team = 'blue'; k.alive = true; k.health = 100;
+      const v = g.chars.find((c) => !c.human && c.alive && m.isZombie(c)) ?? g.chars.find((c) => !c.human && c.alive); const z = m.rules.get(v.id); z.role = 'zombie'; z.turnUntil = 0; v.team = 'orange'; v.spawnProtectedUntil = 0; g.applyDamage(k, v, k.weapon.def, 99999, 1, 'head', 5); }, name);
+    ok(await badge(mine) && await quiet(other), `Đại Dịch: ${name} hạ quái, huy hiệu hiện đúng máy đó`);
+    await mine.screenshot({ path: `${dir}/tran_inf_huy_hieu_${name === 'Chủ' ? 'chu' : 'khach'}.png` });
+  }
+  await host.evaluate(() => { const g = window.__game, m = g.inf, r = m.rules, k = g.chars.find((c) => c.name === 'Khách'), s = r.get(k.id); s.role = 'human'; s.serum = true; k.team = 'blue'; k.alive = true; k.health = 100; for (const x of r.all()) x.turnUntil = 0; const z = r.all().find((x) => x.role === 'zombie').id; for (const x of r.all()) if (x.role === 'human' && x.id !== k.id && r.survivors > 3) { r.claw(z, x.id); r.locks.clear(); r.claw(z, x.id); } });
   ok(await until(guest, () => window.__game.inf.slot(window.__game.player).offer, null, 3000), 'Đại Dịch: khách được mời hoá Hero');
   await guest.evaluate(() => window.__game.inf.act('hero', 'thunder'));
   ok(await until(guest, () => window.__game.inf.isHero(window.__game.player) && window.__game.player.health > 10000, null, 2500), 'Đại Dịch: khách hoá Lôi Kích 11.000 máu');

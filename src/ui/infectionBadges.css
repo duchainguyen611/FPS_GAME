@@ -1,0 +1,11 @@
+/* Huy hiệu hạ gục Đại Dịch: vị trí đặt bằng mã (placeBadge), không nhận chuột */
+.inf-badge { --c: #e9edf2; position: fixed; left: 0; top: 0; width: max-content; text-align: center; pointer-events: none; will-change: transform, opacity; }
+.inf-badge[hidden] { display: none; }
+.inf-badge .art, .inf-badge img { display: block; width: clamp(92px, 17vh, 210px); height: clamp(92px, 17vh, 210px); margin: 0 auto; }
+.inf-badge img { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
+.inf-badge p { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: -2px 0 0; font-size: clamp(14px, 2.2vh, 24px); line-height: 1.15; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; white-space: nowrap; color: var(--c); text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 2px 6px rgba(0, 0, 0, 0.8); }
+.inf-badge b { font-size: 1.18em; letter-spacing: 0; color: #fff; }
+.inf-badge b:empty { display: none; }
+.inf-badge[data-kind='headshot'] { --c: #ffc94f; }
+.inf-badge[data-kind='blade'] { --c: #6cc8ff; }
+.inf-badge[data-kind='claw'] { --c: #ff5a55; }

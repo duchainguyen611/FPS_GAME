@@ -1,5 +1,5 @@
 // Ảnh soi hình zombie / Hero (Đại Dịch), người thứ ba và góc nhìn thứ nhất:
-// node scripts/infection-creature-shots.mjs [tp|fp|all] [dạng,dạng] → production/qa/evidence/infection/creatures/
+// node scripts/infection-creature-shots.mjs [tp|fp|bom|all] [dạng,dạng] → production/qa/evidence/infection/creatures/
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -33,13 +33,14 @@ await page.evaluate(() => {
   };
 });
 const save = (n, b) => writeFileSync(`${dir}/${n}.jpg`, Buffer.from(b.split(',')[1], 'base64'));
+const near = process.argv.includes('--near');   // chụp cận từng con để soi độ nét
 const GROUPS = forms.length > 5 ? [forms.slice(0, 4), forms.slice(4, 8), forms.slice(8)] : [forms];
-if (what !== 'fp') for (const [gi, forms] of GROUPS.entries()) for (const pose of ['dung', 'chay', 'cao', 'lung']) {
+if (what !== 'fp' && what !== 'bom' && !near) for (const [gi, forms] of GROUPS.entries()) for (const pose of ['dung', 'chay', 'cao', 'lung']) {
   const b = await page.evaluate(([forms, pose]) => {
     const g = window.__game, list = g.chars.slice(1, 1 + forms.length), n = forms.length, t = g.time;
     g.chars.forEach((c) => { const m = g.models.get(c.id); if (m && !list.includes(c)) m.root.visible = false; });
     list.forEach((c, i) => {
-      window.__set(c, forms[i]); c.alive = true; c.pitch = 0; c.onGround = true; c.crouchAmt = 0;
+      window.__set(c, forms[i]); c.alive = true; c.health = g.inf.maxHp(c); c.pitch = 0; c.onGround = true; c.crouchAmt = 0;
       c.pos.set((i - (n - 1) / 2) * 1.6, 0, -22.2); c.prevPos.copy(c.pos); c.yaw = pose === 'lung' ? Math.PI : 0.0 + (pose === 'chay' ? 0.7 : 0);
       c.vel.set(0, 0, pose === 'chay' ? -6 : 0);
       const m = g.models.get(c.id);
@@ -51,7 +52,18 @@ if (what !== 'fp') for (const [gi, forms] of GROUPS.entries()) for (const pose o
   }, [forms, pose]);
   save(`tp${gi}_${pose}`, b);
 }
-if (what !== 'tp') for (const f of forms) for (const [n, at, heavy] of [['cho', null, false], ['gio', 0.09, false], ['bo', 0.2, false], ['manh', 0.36, true]]) {
+if (what !== 'fp' && what !== 'bom' && near) for (const [i, f] of forms.entries()) for (const [n, yaw, d, y, ty, fov] of [['can', 0.25, 1.9, 1.75, 1.45, 48], ['ca_nguoi', 0.45, 3.1, 1.5, 1.05, 48], ['lung', 2.7, 3.1, 1.6, 1.05, 48]]) {
+  const b = await page.evaluate(([f, yaw, d, y, ty, fov, i]) => {
+    const g = window.__game, c = g.chars[1 + (i % 4)], t = g.time;
+    g.chars.forEach((o) => { const m = g.models.get(o.id); if (m) m.root.visible = o === c; });
+    window.__set(c, f); c.alive = true; c.health = g.inf.maxHp(c); c.alive = true; c.pitch = 0; c.onGround = true; c.crouchAmt = 0; c.vel.set(0, 0, 0); c.pos.set(0, 0, -22.2); c.prevPos.copy(c.pos); c.yaw = Math.PI * 2 - yaw; g.inf.lastSwing.delete(c.id);
+    const m = g.models.get(c.id);
+    for (let k = 0; k < 30; k++) { m.creature = g.inf.look(c); m.update(c, 1, 1 / 60, t); }
+    return window.__draw([0, y, -22.2 - d], [0, ty, -22.2], fov, false);
+  }, [f, yaw, d, y, ty, fov, i]);
+  save(`near_${f}_${n}`, b);
+}
+if (what !== 'tp' && what !== 'bom') for (const f of forms) for (const [n, at, heavy] of [['cho', null, false], ['gio', 0.09, false], ['bo', 0.2, false], ['manh', 0.36, true]]) {
   if (n === 'manh' && forms.length > 4) continue;
   const b = await page.evaluate(([f, at, heavy]) => {
     const g = window.__game, c = g.player; g.chars.forEach((o) => { const m = g.models.get(o.id); if (m) m.root.visible = false; });
@@ -62,5 +74,18 @@ if (what !== 'tp') for (const f of forms) for (const [n, at, heavy] of [['cho', 
     return window.__draw([3, 1.62, -20], [0, 1.5, 0], 75, true);
   }, [f, at, heavy]);
   save(`fp_${f}_${n}`, b);
+}
+// Quả bom cầm tay (E): đang cầm, đang ngắm, vừa ném — Dược Thi, Cuồng Thi, cả hai góc nhìn
+if (what === 'bom') for (const [f, kind] of [['healer', 'parasite'], ['frenzy', 'impulse']]) for (const [n, aim, thrown] of [['cam', false, 0], ['ngam', true, 0], ['nem', false, 0.9]]) for (const tp of [false, true]) {
+  const b = await page.evaluate(([f, kind, aim, thrown, tp]) => {
+    const g = window.__game, c = tp ? g.chars[1] : g.player, t = g.time; g.chars.forEach((o) => { const m = g.models.get(o.id); if (m) m.root.visible = tp && o === c; });
+    window.__set(c, f); c.alive = true; c.health = g.inf.maxHp(c); c.vel.set(0, 0, 0); c.pitch = 0; g.inf.lastSwing.delete(c.id);
+    const look = () => ({ ...g.inf.look(c), swing: null, bomb: { kind, draw: 1, aim, thrown } });
+    if (!tp) { g.vmCamera.fov = 60; g.vmCamera.updateProjectionMatrix(); g.vmCreature.update(look(), c, 0, t, 0, 0); return window.__draw([3, 1.62, -20], [0, 1.5, 0], 75, true); }
+    c.onGround = true; c.crouchAmt = 0; c.pos.set(0, 0, -22.2); c.prevPos.copy(c.pos); c.yaw = Math.PI * 2 - 0.5;
+    const m = g.models.get(c.id); for (let k = 0; k < 30; k++) { m.creature = look(); m.update(c, 1, 1 / 60, t); }
+    return window.__draw([0, 1.55, -25.4], [0, 1.1, -22.2], 48, false);
+  }, [f, kind, aim, thrown, tp]);
+  save(`bom_${f}_${n}_${tp ? 'tp' : 'fp'}`, b);
 }
 await browser.close(); await server.close();

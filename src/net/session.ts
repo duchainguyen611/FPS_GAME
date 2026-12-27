@@ -552,7 +552,7 @@ export class ClientSession {
       case 'plant': if (c) g.presentPlant(c, vec(e.p), e.s); break;
       case 'defuse': g.presentDefuse(); break;
       case 'boom': g.presentExplode(vec(e.p)); break;
-      case 'kill': { const v = byId(e.v); if (v && WEAPONS[e.w as WeaponId]) g.presentKill(byId(e.a), v, WEAPONS[e.w as WeaponId], !!e.h, byId(e.as), !!e.p); break; }
+      case 'kill': { const v = byId(e.v); if (v && WEAPONS[e.w as WeaponId]) g.presentKill(byId(e.a), v, WEAPONS[e.w as WeaponId], !!e.h, byId(e.as), e.p === 2 ? 'body' : !!e.p); break; }
       case 'cs': if (c) g.charSound(c, e.k, e.a, false); break;
       case 'chat': if (c) g.showChat(c, e.tx, e.sc, false); break;
       case 'radio': if (c) g.teamRadio(c, e.tx, e.pg ? vec(e.pg) : null, false, typeof e.vi === 'string' ? e.vi : undefined, typeof e.ur === 'boolean' ? e.ur : undefined); break;

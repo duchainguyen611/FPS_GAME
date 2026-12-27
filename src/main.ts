@@ -3,6 +3,7 @@ import { mountKeybindsPanel } from './ui/keybindsPanel';
 import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, VUC_DA_MAPS, type MapId } from './world/mapData';
 import { TIERS, tierOf } from './game/vucDa/config';
 import { nextFrame, whenHidden } from './core/nextFrame';
+import { clickKind, UiClick } from './audio/uiClick';
 import { openNavs } from './world/navStore';
 import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
 import type { Difficulty } from './ai/types';
@@ -432,6 +433,13 @@ pseg($('practice-side'), practiceSideV, (v) => { practiceSideV = v as Settings['
 pseg($('practice-ammo-seg'), 'off', (v) => { practicePick.ammo = v === 'on'; });
 pseg($('practice-respawn-seg'), 'on', (v) => { practicePick.respawn = v === 'on'; });
 
+// Tiếng bấm nút ở sảnh, cài đặt, tạm dừng, kết quả
+const clicks = new UiClick();
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest?.<HTMLElement>('#menu button, #settings button, #pause button, #end button');
+  if (b) clicks.play(clickKind(b), settings.volume);
+}, true);
+
 let starting = false;
 async function startLocal(practice?: { map: MapId; side: Settings['side'] }, deathmatch = false, fun: string = 'deathmatch') {
   const gunGame = fun === 'gungame', teams = fun === 'teamdeathmatch', infection = fun === 'infection', vucda = fun === 'vucda';
@@ -477,7 +485,7 @@ async function startLocal(practice?: { map: MapId; side: Settings['side'] }, dea
     menu.classList.add('hidden');
     settingsEl.classList.add('hidden');
       game.input.lock();
-    if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
+    if (!game.input.locked) game.hud.message('<small>Bấm phím bất kỳ hoặc click để điều khiển</small>', 3);
   } finally {
     starting = false;
     goBtns.forEach((b) => { b.disabled = false; });
@@ -616,6 +624,11 @@ $('quit').addEventListener('click', () => {
 });
 $('game').addEventListener('click', () => {
   if (game.running && !game.paused && !game.input.locked) game.input.lock();
+});
+// Vào trận mà trình duyệt chưa cho khóa chuột (tải lâu quá nên lượt bấm hết hạn): phím nào cũng khóa lại, không bắt phải click
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.altKey || e.metaKey || /^(Escape|Tab|F\d+|Alt|Meta)/.test(e.code) || (e.target as HTMLElement).closest?.('input, textarea, select')) return;
+  if (game.running && !game.paused && !game.input.locked && game.match.phase !== 'over') game.input.lock();
 });
 
 game.onMatchEnd = () => { $('end-mode').textContent = matchModeLine(); end.classList.remove('hidden'); };
@@ -763,7 +776,7 @@ function enterMatch() {
   pause.classList.add('hidden');
   settingsEl.classList.add('hidden');
   game.input.lock();
-  if (!game.input.locked) game.hud.message('<small>Click vào màn hình để điều khiển</small>', 3);
+  if (!game.input.locked) game.hud.message('<small>Bấm phím bất kỳ hoặc click để điều khiển</small>', 3);
 }
 
 $('on-back').addEventListener('click', () => leaveOnline());
@@ -857,6 +870,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'F3') {
     e.preventDefault();
+    if (!game.running) return;   // chỉ có trong trận
     settings.showFps = settings.showFps === 'on' ? 'off' : 'on';
     save();
     game.applySettings(false);

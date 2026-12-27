@@ -1,8 +1,8 @@
 // Ảnh bố cục HUD: Đại Dịch (người chưa / đã đầy năng lượng, Hero, 9 chủng quái vật) và cấp Vua súng, ở 1280×720 và 1920×1080, kèm khung chat đang mở.
-// Chạy: node scripts/hud-layout-shot.mjs → production/qa/evidence/job-b-2026-12-25/hud_*.png; in ra các ô đè lên nhau.
+// Chạy: node scripts/hud-layout-shot.mjs [số thứ tự lượt] [thư mục ra] → mặc định production/qa/evidence/job-b-2026-12-25/hud_*.png; in ra các ô đè lên nhau.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/job-b-2026-12-25';
+const dir = process.argv[3] ?? 'production/qa/evidence/job-b-2026-12-25';
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });

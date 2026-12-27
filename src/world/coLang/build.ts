@@ -229,6 +229,31 @@ function plinth(k: Kit, s: Solid) {
   sheet(k, 'court', [s.x0 + 0.2, s.y1 - 0.004, s.z1 - 0.2], [s.x1 - 0.2, s.y1 - 0.004, s.z1 - 0.2], [s.x0 + 0.2, s.y1 - 0.004, s.z0 + 0.2], [0, 1, 0], (p) => [p[0], p[2]], W, 0.8);
 }
 
+/**
+ * Bục nhảy của chín tuyến parkour: thân đá, bốn nẹp đồng ở góc, đai đồng dưới mũ, mặt lát có viền vàng và sao tám cánh để nhìn xa biết là nhảy lên được.
+ * Hình nằm trọn trong hộp va chạm, chi tiết nhô tối đa 1 cm.
+ */
+function leapPad(k: Kit, s: Solid) {
+  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, X = s.x1 - s.x0, D = s.z1 - s.z0, i = 0.05, y = s.y1;
+  block(k, 'moss', s.x0 + i, s.y0, s.z0 + i, s.x1 - i, y - 0.2, s.z1 - i, STONE, { skip: 'tb', step: 0.75, shift: s.x0 * 0.37 });
+  coping(k, 'granite', s.x0, s.z0, s.x1, s.z1, s.y0, s.y0 + 0.2, STONE, 0.9, { skip: 'b' });
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {   // nẹp đồng góc và miếng ốp vàng dưới mũ
+    const cx = a < 0 ? s.x0 + 0.02 : s.x1 - 0.13, cz = b < 0 ? s.z0 + 0.02 : s.z1 - 0.13;
+    block(k, 'bronze', cx, s.y0 + 0.2, cz, cx + 0.11, y - 0.25, cz + 0.11, 0xc89a5c, { skip: 'tb', c: 0.012 });
+    bar(k, 'gilt', cx - 0.012, y - 0.36, cz - 0.012, cx + 0.122, y - 0.3, cz + 0.122, GOLD);
+  }
+  block(k, 'bronze', s.x0 + 0.02, y - 0.25, s.z0 + 0.02, s.x1 - 0.02, y - 0.17, s.z1 - 0.02, 0xc89a5c, { skip: 'tb', c: 0.012 });
+  coping(k, 'granite', s.x0, s.z0, s.x1, s.z1, y - 0.17, y, PALE, 0.85);
+  // Viền vàng chìm sát mép và hoa văn giữa mặt bục
+  const e = 0.13, t = 0.045, h = 0.007;
+  for (const [a, c, b, d] of [[s.x0 + e, s.z0 + e, s.x1 - e, s.z0 + e + t], [s.x0 + e, s.z1 - e - t, s.x1 - e, s.z1 - e], [s.x0 + e, s.z0 + e + t, s.x0 + e + t, s.z1 - e - t], [s.x1 - e - t, s.z0 + e + t, s.x1 - e, s.z1 - e - t]]) bar(k, 'gilt', a, y, c, b, y + h, d, 0xf0c468, { skip: 'b' });
+  const R = Math.min(X, D) * 0.2, up: V3 = [0, 1, 0];
+  for (let n = 0; n < 8; n++) {
+    const a = (n / 8) * 6.28319, P = (q: number, r: number): V3 => [x + Math.sin(q) * r, y + h, z + Math.cos(q) * r];
+    quadN(k, 'gilt', [P(a, R * 0.28), P(a + 0.2, R * 0.6), P(a, R), P(a - 0.2, R * 0.6)], [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]], [up, up, up, up], 0xf0c468);
+  }
+}
+
 /** Cột sơn son: tảng đá sen, thân phình nhẹ, đai mây thếp vàng gần đỉnh và chân. */
 function pillar(k: Kit, s: Solid) {
   const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, h = s.y1 - s.y0, r = (s.x1 - s.x0) / 2;
@@ -267,6 +292,7 @@ function solid(k: Kit, s: Solid) {
     case 'tomb': tomb(k, s); return;
     case 'crate': crate(k, s); return;
     case 'plinth': plinth(k, s); return;
+    case 'leap': leapPad(k, s); return;
   }
   if (s.round) { pillar(k, s); return; }
   const l = LAYER[s.skin], low = s.y0 < 0.05, w = s.x1 - s.x0, d = s.z1 - s.z0, h = s.y1 - s.y0, thin = Math.min(w, d), sk = low ? 'b' : '', X = w >= d;

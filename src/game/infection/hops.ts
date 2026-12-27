@@ -5,9 +5,10 @@
  */
 import { blockedAt, supportBelow, type AABB } from '../../world/collision';
 import type { NavGrid } from '../../world/nav';
-import { landing, PERCHES, SOLIDS, type At, type Perch } from '../../world/coLang/layout';
+import { landing, LEAP_ROUTES, PERCHES, SOLIDS, type At, type Perch } from '../../world/coLang/layout';
 import { Character, GRAVITY, JUMP_V, newWeapon } from '../character';
 import { AI } from './config';
+import baked from './hops.data.json';
 
 export interface Step { x: number; z: number; jump: boolean }
 /** Đã đứng lên mốc `w` chưa. */
@@ -19,7 +20,9 @@ export const landed = (c: Character, w: At) => c.onGround && Math.abs(c.pos.y - 
  */
 export function steerJump(c: Character, w: At, boxes: AABB[]): Step {
   const dx = w.x - c.pos.x, dz = w.z - c.pos.z, d = Math.hypot(dx, dz), nx = dx / (d || 1), nz = dz / (d || 1), J = AI.jumpSteer;
-  const along = c.vel.x * nx + c.vel.z * nz, sx = c.vel.x - nx * along, sz = c.vel.z - nz * along, up = w.y > c.pos.y + 0.3;
+  const along = c.vel.x * nx + c.vel.z * nz, sx = c.vel.x - nx * along, sz = c.vel.z - nz * along;
+  // Bục cao hơn, hoặc ngang tầm mà ở giữa là khe hở: phải bật, bước qua là rơi
+  const up = w.y > c.pos.y + 0.3 || (c.onGround && w.y > c.pos.y - J.level && d > J.gap && supportBelow(boxes, c.pos.x + dx / 2, c.pos.y + 0.05, c.pos.z + dz / 2, 0.1, 0.65) === -Infinity);
   const g = GRAVITY * c.gravityMul, vy = c.onGround ? (up ? JUMP_V * c.jumpMul : 0) : c.vel.y;
   // Còn bao lâu thì rơi xuống ngang mặt bục
   const air = c.onGround && !up ? 0 : (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * (c.pos.y - w.y)))) / g, need = air > 0.05 ? d / air : d * J.brake;
@@ -31,7 +34,7 @@ export function steerJump(c: Character, w: At, boxes: AABB[]): Step {
   const x = nx * want - sx * J.straighten, z = nz * want - sz * J.straighten, l = Math.max(max, Math.hypot(x, z));
   const ready = along >= Math.min(need, max) * J.speed && Math.hypot(sx, sz) < J.drift, wall = d < J.wall && along < 0.5;   // áp sát thành bục: bật thẳng rồi trườn lên
   // Khe rộng: chạy tới sát mép rồi mới bật
-  const edge = up && ready && d >= J.reach && d < AI.hop.reach && supportBelow(boxes, c.pos.x + nx * J.edge, c.pos.y + 0.05, c.pos.z + nz * J.edge, 0.4, 0.5) === -Infinity;
+  const edge = up && ready && d >= J.reach && d < AI.hop.reach && supportBelow(boxes, c.pos.x + nx * J.edge, c.pos.y + 0.05, c.pos.z + nz * J.edge, 0.4, 0.3) === -Infinity;
   return { x: x / l, z: z / l, jump: up && ((d < J.reach && (ready || wall)) || edge) };
 }
 
@@ -52,23 +55,25 @@ function attempt(boxes: AABB[], a: At, b: At, speed: number): boolean {
   return false;
 }
 
+/** Bục của các tuyến nhảy: lưới chỉ tới được bằng cách thả mình từ sàn trên xuống, nên vẫn phải dò lối nhảy lên. */
+const LEAPS = SOLIDS.filter((s) => s.shape === 'leap');
+const onLeap = (x: number, y: number, z: number) => LEAPS.some((s) => Math.abs(s.y1 - y) < 0.1 && x > s.x0 - R && x < s.x1 + R && z > s.z0 - R && z < s.z1 + R);   // kể cả đứng chênh ngoài mép
 /** Các điểm đứng được trên nóc một khối. Rỗng nếu lưới đi bộ đã phủ mặt đó (sàn lầu, mặt đài): chỉ là mép lưới bỏ trống. */
 function points(boxes: AABB[], nav: NavGrid, s: (typeof SOLIDS)[number]): At[] {
   const axis = (lo: number, hi: number) => { const n = Math.max(1, Math.round((hi - lo) / AI.hop.spacing)); const a = Array.from({ length: n }, (_, i) => lo + ((hi - lo) * (i + 0.5)) / n); return hi - lo > 1 ? [...a, lo + 0.2, hi - 0.2] : a; };   // thêm hai mép: bồn cây có thân ở giữa
   const out: At[] = [];
   for (const x of axis(s.x0, s.x1)) for (const z of axis(s.z0, s.z1)) {
     if (blockedAt(boxes, x, s.y1 + 0.02, z, R, H) || Math.abs(supportBelow(boxes, x, s.y1 + 0.02, z, 0.4, 0.1) - s.y1) > 0.05) continue;
-    if (nav.heightsAt(x, z).some((y) => Math.abs(y - s.y1) < 0.3)) return [];
+    if (s.shape !== 'leap' && nav.heightsAt(x, z).some((y) => Math.abs(y - s.y1) < 0.3)) return [];
     out.push({ x, y: s.y1, z });
   }
   return out;
 }
 
-const cache = new WeakMap<NavGrid, Perch[]>();
-/** Mọi nóc nhảy tới được trên Di Tích Cổ, ngoài các bệ dựng tay. Dò một lần cho mỗi lưới. */
-export function hopSpots(nav: NavGrid, boxes: AABB[]): Perch[] {
-  const old = cache.get(nav);
-  if (old) return old;
+/** Mọi nóc nhảy tới được trên Di Tích Cổ, ngoài các bệ dựng tay. Dò sẵn bằng `npm run gen:hops`: dò lúc vào trận làm khựng tới hơn 1 giây. */
+export const HOPS = baked as unknown as Perch[];
+/** Dò lại từ đầu (chỉ cho gen-hops.mjs và test). */
+export function scanHops(nav: NavGrid, boxes: AABB[]): Perch[] {
   interface Node { p: At; at: number; chain: At[] | null }   // chain: chỗ đứng trên lưới rồi các mốc nhảy tới đây
   const tops = SOLIDS.filter((s) => !s.stairs && s.shape !== 'rail' && s.y1 >= 0.5 && s.y1 <= AI.hop.maxY && !PERCHES.some((p) => p.y === s.y1 && p.x0 === s.x0 && p.z0 === s.z0));
   const nodes: Node[] = tops.flatMap((s, at) => points(boxes, nav, s).map((p) => ({ p, at, chain: null }))), ways = new Map<number, At[][]>();
@@ -82,9 +87,12 @@ export function hopSpots(nav: NavGrid, boxes: AABB[]): Perch[] {
   const ground = function* (p: At, lo: number, hi: number) {
     for (const r of [1.1, 1.5, 1.9, 2.4]) for (let i = 0; i < 8; i++) {
       const x = p.x + Math.sin((i * Math.PI) / 4) * r, z = p.z + Math.cos((i * Math.PI) / 4) * r;
-      for (const y of nav.heightsAt(x, z)) if (y - p.y >= lo && y - p.y <= hi && nav.isFree(x, z, y) && !blockedAt(boxes, x, y + 0.02, z, R, H)) {
+      for (const h of nav.heightsAt(x, z)) if (h - p.y >= lo && h - p.y <= hi && nav.isFree(x, z, h) && !blockedAt(boxes, x, h + 0.02, z, R, H)) {
+        // Lưới ghi mặt hồ là 0 m, chân người lội thì ở đáy hồ: lấy đúng chỗ đặt chân thật, không thì bot đứng chờ mãi ở mốc đầu
+        const y = supportBelow(boxes, x, h + 0.05, z, 0.1, 0.6);
+        if (y === -Infinity) continue;
         const path = nav.findPath(0, -9.6, Math.round(x * 2) / 2, Math.round(z * 2) / 2, 0, y), end = path?.at(-1);   // lưới phải dẫn được tới tận nơi
-        if (end && Math.hypot(end.x - x, end.z - z) < 0.8 && Math.abs(end.y - y) < 0.5) yield { x, y, z };
+        if (end && Math.hypot(end.x - x, end.z - z) < 0.8 && Math.abs(end.y - y) < 0.5 && !onLeap(x, y, z) && !path!.some((q) => onLeap(q.x, q.y, q.z))) yield { x, y, z };   // chỉ tới được bằng cách thả mình qua bục thì không tính là chân bậc
       }
     }
   };
@@ -104,14 +112,21 @@ export function hopSpots(nav: NavGrid, boxes: AABB[]): Perch[] {
     }
     front = next;
   }
+  // Chín tuyến nhảy dựng sẵn: lên được từ cả hai đầu, miễn đầu đó là chỗ đi bộ tới
+  for (const { nodes: way } of LEAP_ROUTES) for (const r of [way, [...way].reverse()]) {
+    if (onLeap(r[0].x, r[0].y, r[0].z)) continue;
+    r.forEach((p, i) => {
+      const at = i ? tops.findIndex((s) => s.shape === 'leap' && Math.abs(s.y1 - p.y) < 0.05 && p.x > s.x0 && p.x < s.x1 && p.z > s.z0 && p.z < s.z1) : -1, w = ways.get(at);
+      if (w && i < AI.hop.steps && w.every((o) => far(o[0], r[0]) > 2)) w.push(r.slice(0, i + 1));
+    });
+  }
   const out: Perch[] = [];
   for (const [at, chains] of ways) {
     const s = tops[at], mine = nodes.filter((n) => n.at === at && n.chain).map((n) => n.p);
     const exits: At[] = [];
     for (const p of mine) for (const g of ground(p, -3, 0.3)) if (works(boxes, p, g)) { exits.push(g); break; }
-    out.push({ id: `hop${at}`, name: '', cap: 2, near: '', posts: mine.map((p) => [p.x, p.z]), x0: s.x0, z0: s.z0, x1: s.x1, z1: s.z1, base: s.y0, y: s.y1, top: mine[0], exit: exits[0] ?? chains[0].at(-2)!, exits,
+    out.push({ id: `hop${at}`, name: '', cap: 2, near: '', posts: mine.map((p) => [p.x, p.z]), x0: s.x0, z0: s.z0, x1: s.x1, z1: s.z1, base: s.y0, y: s.y1, leap: s.shape === 'leap', top: mine[0], exit: exits[0] ?? chains[0].at(-2)!, exits,
       climbs: chains.map((c) => ({ from: c[0], via: c.slice(1, -1), land: c.at(-1)! })) });
   }
-  cache.set(nav, out);
   return out;
 }

@@ -10,6 +10,8 @@ export const HIT_MULT: Record<HitGroup, number> = { head: 4, chest: 1, stomach: 
 export const MELEE = { stab: 65, stabRange: 1.5, back: 300, backCos: 0.5 };
 /** Đạn xiên qua người: một viên trúng tối đa chừng này đối thủ đứng cùng hàng, người sau chịu sát thương như người trước (người dùng 2026-12-25). */
 export const BODY_PIERCE = { maxVictims: 2 };
+/** Viên đạn tới nạn nhân bằng cách nào: thẳng (false), xuyên vật (true), xiên qua người đứng trước ('body'). */
+export type Pierce = boolean | 'body';
 
 export const RANGE_UNIT = 12.7; // 500 unit CS ≈ 12,7 m
 

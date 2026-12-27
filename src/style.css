@@ -312,7 +312,11 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 .bm-stats span { color: #888; }
 .bm-stats b { color: #eee; }
 
-#vcursor { position: fixed; left: 0; top: 0; width: 14px; height: 14px; pointer-events: none; z-index: 30; border-left: 2px solid #fff; border-top: 2px solid #fff; transform: translate(-1px,-1px) skew(-0deg); filter: drop-shadow(0 0 2px #000); }
+/* Con trỏ trong trận chỉ có khi mở bảng (người dùng 2026-12-27): icon cũ khi chuột bị khóa (người dùng không thích mũi tên), con trỏ của máy khi chưa khóa */
+#vcursor { position: fixed; left: 0; top: 0; width: 14px; height: 14px; pointer-events: none; z-index: 40; border-left: 2px solid #fff; border-top: 2px solid #fff; transform: translate(-1px,-1px) skew(-0deg); filter: drop-shadow(0 0 2px #000); }
+body.playing:not(.panel-open) #game, body.playing:not(.panel-open) #hud { cursor: none; }
+#gfx-note { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 90; padding: 8px 18px; font-size: 14px; color: #fff; background: rgba(16,18,22,0.92); border-left: 3px solid #ffb224; pointer-events: none; visibility: hidden; }
+#gfx-note.on { visibility: visible; }
 #fps { position: fixed; right: 12px; top: 12px; z-index: 15; font: 12px/1.4 Consolas, monospace; color: #9f9; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; pointer-events: none; white-space: pre-wrap; max-width: 300px; }
 
 #scoreboard { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(1000px, 94vw); background: linear-gradient(rgba(38,40,44,0.98), rgba(26,27,30,0.98)); border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; padding: 12px 18px 16px; z-index: 6; text-shadow: none; font-size: 13px; }
@@ -708,24 +712,29 @@ body.inf .vital.ap { display: none; }   /* Đại Dịch: không hiện giáp, m
 #inf-hud { position: absolute; inset: 0; pointer-events: none; z-index: 7; --person: #7fb2ff; --plague: #ff8a4a; }
 #inf-hud.hidden, #inf-hud .hidden { display: none; }
 #inf-hud kbd { display: inline-block; min-width: 18px; padding: 0 5px; margin-right: 5px; border: 1px solid rgba(255,255,255,0.35); border-radius: 3px; font: 700 12px/17px system-ui, sans-serif; text-align: center; }
-.inf-claw { height: 23px; width: auto; vertical-align: middle; color: #f0301c; overflow: visible; }
-.inf-claw .edge, .inf-sword .edge { fill: #1a0604; stroke: #1a0604; stroke-width: 1.5; stroke-linejoin: round; } .inf-claw .core { fill: #ffc7a8; }
-.inf-sword { height: 25px; width: auto; vertical-align: middle; overflow: visible; } .inf-sword .arc { opacity: 0.6; fill: currentColor; } .inf-sword .glow { opacity: 0.4; } .inf-sword .core, .inf-sword .lit, .inf-sword .bolt { fill: #fff; } .inf-sword .lit { opacity: 0.82; } .inf-sword .spark { fill: #fff3a8; stroke: #1a0604; stroke-width: 0.8; } .inf-sword .grip { fill: #6b4326; stroke: #160d06; stroke-width: 0.7; }
-.inf-sword.guardian { color: #ffd34d; } .inf-sword.blade { color: #6be8bb; } .inf-sword.thunder { color: #ffa126; }
+/* Icon cào, vũ khí Chiến Giáp, vệt chém: ảnh SVG ở src/ui/infectionArt.ts */
+.inf-claw { height: 24px; width: auto; vertical-align: middle; } .inf-sword { height: 27px; width: auto; vertical-align: middle; margin: -3px 0; }
 .inf-cut { position: absolute; inset: 0; display: grid; place-items: center; }
-.inf-cut > div { animation: inf-cut 0.34s ease-out both; filter: drop-shadow(0 0 5px rgba(0,0,0,0.75)); } .inf-cut .inf-sword { height: 66px; } .inf-cut .arc { opacity: 1; }
-.inf-cut .dead { animation-duration: 0.75s; translate: 0 -84px; } .inf-cut .dead .inf-sword { height: 92px; } .inf-cut .dead .arc { opacity: 0.55; }
-@keyframes inf-cut { 0% { opacity: 0; transform: scale(1.5) rotate(-14deg); } 22% { opacity: 1; transform: none; } 60% { opacity: 1; } 100% { opacity: 0; } }
+.inf-cut > div { animation: inf-cut 0.34s ease-out both; } .inf-cut .inf-sword { height: 74px; margin: 0; }
+.inf-cut .dead { animation-duration: 0.6s; } .inf-cut .dead .inf-sword { height: 118px; }
+@keyframes inf-cut { 0% { opacity: 0; transform: scale(1.45) rotate(-14deg); } 22% { opacity: 1; transform: none; } 60% { opacity: 1; } 100% { opacity: 0; } }
 /* Biến hình nhìn bằng mắt mình */
-.inf-morph { position: absolute; inset: 0; overflow: hidden; } .inf-morph i { position: absolute; inset: -6%; opacity: 0; animation: inf-morph 1.1s ease-out; }
-.inf-morph .zombie { background: radial-gradient(ellipse at center, transparent 22%, color-mix(in srgb, var(--m) 40%, #050805) 62%, #050805 100%), repeating-conic-gradient(from 7deg, transparent 0 9deg, color-mix(in srgb, var(--m) 55%, transparent) 10deg 11deg, transparent 12deg 23deg); }
-.inf-morph .hero { background: radial-gradient(ellipse at 50% 100%, var(--m) 0%, color-mix(in srgb, var(--m) 45%, transparent) 38%, transparent 72%), repeating-conic-gradient(from 0deg at 50% 100%, color-mix(in srgb, var(--m) 40%, transparent) 0 3deg, transparent 4deg 13deg); }
-.inf-morph .calm { animation-name: inf-morph-calm; }
-@keyframes inf-morph { 0% { opacity: 0; scale: 1.5; } 18% { opacity: 0.95; scale: 1.12; } 45% { opacity: 0.7; scale: 1; } 100% { opacity: 0; scale: 1.35; } }
-@keyframes inf-morph-calm { 0%, 100% { opacity: 0; } 25% { opacity: 0.45; } }
-.inf-scratch { position: absolute; inset: 0; display: grid; place-items: center; }
-.inf-scratch .inf-claw { height: 74vh; color: #c81e10; opacity: 0; filter: drop-shadow(0 0 6px rgba(60,0,0,0.7)); animation: inf-scratch 1.1s ease-out; }
-@keyframes inf-scratch { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 12% { opacity: 0.72; clip-path: inset(0); } 45% { opacity: 0.6; } 100% { opacity: 0; clip-path: inset(0); } }
+/* Tia sáng phóng từ mép vào, viền màu của hình mới; giữa màn hình luôn trống để vẫn nhìn được */
+.inf-morph { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; } .inf-morph > div { position: absolute; inset: 0; color: var(--m); }
+.inf-morph i { position: absolute; inset: 0; opacity: 0; animation: inf-morph 1s ease-out; }
+.inf-morph .zombie i { background: radial-gradient(ellipse at center, transparent 50%, color-mix(in srgb, var(--m) 17%, transparent) 74%, color-mix(in srgb, color-mix(in srgb, var(--m) 55%, #050805) 72%, transparent) 104%); }
+.inf-morph .hero i { background: radial-gradient(ellipse at center, transparent 50%, color-mix(in srgb, var(--m) 17%, transparent) 74%, color-mix(in srgb, var(--m) 62%, transparent) 106%); }
+.inf-morph svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; will-change: transform; animation: inf-rays 0.62s cubic-bezier(0.15, 0.6, 0.3, 1); } .inf-morph svg + svg { animation-duration: 0.8s; animation-delay: 0.14s; }
+.inf-morph .zombie svg { animation-direction: reverse; animation-timing-function: ease-in; }
+.inf-morph .calm i { animation-name: inf-morph-calm; }
+@keyframes inf-morph { 0% { opacity: 0; } 22% { opacity: 0.85; } 50% { opacity: 0.6; } 100% { opacity: 0; } }
+@keyframes inf-rays { 0% { opacity: 0; transform: scale(1.7); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1); } }
+@keyframes inf-morph-calm { 0%, 100% { opacity: 0; } 25% { opacity: 0.4; } }
+/* Nằm gọn giữa dòng thông báo và cụm thông tin dưới, không đè lên chữ */
+.inf-scratch { position: absolute; inset: max(calc(21% + 88px), 294px) 0 136px; display: grid; place-items: center; }
+.inf-scratch .inf-claw { height: min(100%, 44vh); min-height: 0; opacity: 0; animation: inf-scratch 1s ease-out; }
+#inf-hud.plate-mid :is(.inf-scratch, .inf-cut) { opacity: 0.28; }
+@keyframes inf-scratch { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 12% { opacity: 0.85; clip-path: inset(0); } 45% { opacity: 0.7; } 100% { opacity: 0; clip-path: inset(0); } }
 /* Thanh trên cùng kiểu Đột Kích: phe | vòng | phe, dưới là số vòng thắng và đồng hồ */
 body.inf #topbar { display: none !important; }
 .inf-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; color: #e8edf2; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -770,13 +779,7 @@ body.gg #spectate { bottom: 156px; } body.inf #spectate { bottom: 202px; } body.
 .inf-marks > div.rescue { color: #0c1c06; background: #7dff5a; margin-left: -52px; width: 104px; }
 .inf-marks > div.prey { margin: 0; transform-origin: 0 0; width: 15px; height: 18px; line-height: 0; translate: -50% -100%; background: none; } .inf-marks .prey svg { width: 15px; height: 18px; overflow: visible; } .inf-marks .prey .rim { fill: #5ce6ff; stroke: #06202a; stroke-width: 2; paint-order: stroke; stroke-linejoin: round; }
 .inf-marks > div.boss { margin: 0; width: max-content; height: auto; padding: 0; translate: -50% -100%; background: none; }
-.inf-boss { display: grid; justify-items: center; filter: drop-shadow(0 0 2px #000) drop-shadow(0 2px 5px rgba(0,0,0,0.85)); } .inf-boss > svg { width: 50px; height: 34px; margin-bottom: -5px; }
-.inf-boss .horn { fill: #2a0705; stroke: #ff3a24; stroke-width: 1.3; } .inf-boss .bone { fill: #e2241a; } .inf-boss .pit { fill: #180302; } .inf-boss .eye { fill: #ffd23a; animation: inf-boss-eye 1.6s ease-in-out infinite alternate; }
-.inf-boss p { display: flex; align-items: center; gap: 5px; margin: 0; } .inf-boss .tear { width: 25px; height: 16px; fill: #ff2c18; scale: -1 1; } .inf-boss .tear.r { scale: 1; }
-.inf-boss b { font: 800 25px/1.15 var(--hub-head, Impact), Impact, sans-serif; letter-spacing: 0.06em; text-shadow: none; color: transparent; background: linear-gradient(#ffc08a 15%, #ff3a1e 50%, #c8100a 90%); background-clip: text; -webkit-background-clip: text; }
-.inf-boss.armor .sword { fill: #e8f1f6; stroke: #17303c; stroke-width: 1; } .inf-boss.armor .crest { fill: #ff7a1e; stroke: #4a1a02; stroke-width: 1; } .inf-boss.armor .helm { fill: #ffc34a; stroke: #4a2c02; stroke-width: 1.3; } .inf-boss.armor .slit { fill: #1c1204; } .inf-boss.armor .look { fill: #7fe9ff; }
-.inf-boss.armor b { background-image: linear-gradient(#fff6cf 15%, #ffc53a 50%, #e88a08 90%); }
-@keyframes inf-boss-eye { from { fill: #ff8a1e; } to { fill: #fff0a0; } }
+.inf-boss { display: block; width: 184px; height: auto; }
 .inf-marks > div { position: absolute; left: 0; top: 0; margin: -11px 0 0 -34px; width: 68px; text-align: center; font-size: 12px; font-weight: 700; line-height: 20px; color: #17200a; background: #c4e858; border-radius: 3px; }
 .inf-rage { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(400px, 60vw); font-size: 13px; color: #e6e8ec; text-shadow: 0 1px 3px #000; }
 .inf-rage header { display: flex; justify-content: space-between; align-items: baseline; min-height: 24px; } .inf-rage b { font-size: 17px; color: #ffd34d; font-variant-numeric: tabular-nums; }
@@ -805,13 +808,13 @@ body.gg #spectate { bottom: 156px; } body.inf #spectate { bottom: 202px; } body.
 .inf-cards button { position: relative; padding: 12px 14px; text-align: left; font-size: 13px; line-height: 1.4; } .inf-cards button > kbd { position: absolute; right: 6px; top: 10px; } .inf-cards button.full { opacity: 0.42; filter: grayscale(1); cursor: not-allowed; }
 .inf-cards h3 { font-size: 18px; color: var(--z, #ffd34d); } .inf-cards small { color: #b4bac4; } .inf-cards dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 7px 0; } .inf-cards dt { color: #a4a9b3; } .inf-cards dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; } .inf-cards p { margin: 4px 0 0; }
 .inf-cards button:has(.inf-fig) { padding-left: 118px; min-height: 192px; } .inf-cards.heroes button:has(.inf-fig) { padding: 212px 16px 14px; min-height: 0; }
-.inf-fig { position: absolute; left: 3px; top: 50%; translate: 0 -50%; width: 112px; height: 180px; object-fit: contain; filter: brightness(1.45) drop-shadow(0 0 7px color-mix(in srgb, var(--z, #ffd34d) 40%, transparent)); } .inf-cards.heroes .inf-fig { left: 50%; top: 8px; translate: -50% 0; width: 92%; height: 200px; }
+.inf-fig { position: absolute; left: 3px; top: 50%; translate: 0 -50%; width: 112px; height: 180px; object-fit: contain; filter: brightness(1.12) drop-shadow(0 0 7px color-mix(in srgb, var(--z, #ffd34d) 40%, transparent)); } .inf-cards.heroes .inf-fig { left: 50%; top: 8px; translate: -50% 0; width: 92%; height: 200px; }
 .inf-cards .guardian { --z: #ffd34d; } .inf-cards .blade { --z: #6be8bb; } .inf-cards .thunder { --z: #ffa126; } .inf-cards.heroes button { font-size: 14px; } .inf-cards.heroes h3 { font-size: 22px; } .inf-cards.heroes p { margin-top: 5px; }
 .inf-board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, 94vw); max-height: 92vh; overflow: hidden; box-sizing: border-box; padding: 12px 18px 14px; background: rgba(24,26,30,0.97); border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; font-size: 13px; text-shadow: none; }
 .inf-board table { width: 100%; border-collapse: collapse; } .inf-board th { color: #aaa; font-weight: 600; } .inf-board th, .inf-board td { padding: 3.5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
 .inf-board th:nth-child(2), .inf-board td:nth-child(2), .inf-board th:nth-child(3), .inf-board td:nth-child(3), .inf-board .sep td { text-align: left; }
 .inf-board .sep td { padding-top: 9px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.12); } .inf-board .human td { color: var(--person); } .inf-board .zombie td { color: var(--plague); } .inf-board .me td { color: #ffd34d; font-weight: 700; } .inf-board .dead td:nth-child(2) { opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { .inf-rage i, .inf-rage .bar, .inf-boss .eye, .inf-lv .just { animation: none !important; } .inf-note { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .inf-rage i, .inf-rage .bar, .inf-lv .just, .inf-morph svg { animation: none !important; } .inf-note { transition: none; } }
 @media (max-width: 1000px) { .inf-guns { grid-template-columns: repeat(var(--n), minmax(0, 180px)); } .inf-cards { grid-template-columns: repeat(2, 1fr); } }
 
 /* ── Vực Đá Thức Giấc (src/ui/vucDaHud.ts) ── */

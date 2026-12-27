@@ -11,6 +11,7 @@ import { suppressorOf, WEAPONS, type WeaponId } from './weapons';
 import { fitFingerHands } from './fpHand';
 import { FP_GRIPS } from './fpGrips';
 import { FpHands } from './fpHandRig';
+import { FORMS, loadCreature } from './infection/creature';
 import { ROSTER, rosterOf, type RosterEntry, type RosterId } from './roster';
 import { buildLook, lightenSkin, dressThiefArms, sampleArms, type ArmLook } from './rosterLooks';
 
@@ -595,11 +596,16 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   }
   jobs.push(['characters/tp_animations.glb', (g) => { tpAnims = g.animations; }]);
   let done = 0;
-  const total = jobs.length + 1;
+  const total = jobs.length + FORMS.length + 1;
   await Promise.all([
     ...jobs.map(async ([path, use]) => {
       try { use(await loader.loadAsync(base + path)); }
       catch (e) { console.warn('Không tải được mô hình', path, e); }
+      onProgress?.(++done, total);
+    }),
+    // Quái vật và Chiến Giáp của Đại Dịch (ảnh bề mặt giảm nửa cỡ ở mức Thấp)
+    ...FORMS.map(async (f) => {
+      try { await loadCreature(f, base, loader); } catch (e) { console.warn('Không tải được mô hình', f, e); }
       onProgress?.(++done, total);
     }),
     loadMapModel(mapId).then(() => onProgress?.(++done, total)),

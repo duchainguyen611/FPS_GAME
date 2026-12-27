@@ -1,6 +1,7 @@
 import { BUY_ITEMS, checkBuy, costOf, type BuyCheck, type BuyGroup, type BuyId, type Buyer } from '../game/economy';
 import { computeDamage, RANGE_UNIT, type HitGroup } from '../game/damage';
 import { WEAPONS, type WeaponId } from '../game/weapons';
+import { keybinds } from '../core/keybinds';
 import { GEAR_SVG as ALL_SVG, colorIconUrl as weaponIconUrl } from '../game/weaponIcons';
 
 /** Hình vẽ tay chỉ còn cho áo giáp/bộ gỡ; lựu đạn chụp từ mô hình 3D đã sơn (giống hệt lựu cầm tay). */
@@ -82,19 +83,15 @@ export interface TeamCard {
 
 /**
  * Menu mua đồ: các cột đánh số, mỗi món là một thẻ có hình súng; bên phải là hình người
- * ghi sát thương của súng đang rê chuột (hoặc súng đang cầm khi chưa rê vào món nào).
- * Khi chuột đang bị khóa, dùng con trỏ ảo di theo chuột (không phải thoát khóa chuột → không bị tạm dừng game).
+ * ghi sát thương của món đang rê chuột hoặc vừa mua (không có thì súng đang cầm). Bấm bằng chuột (PanelCursor) hoặc bằng phím.
  */
 export class BuyMenu {
   open = false;
-  /** Súng đang cầm: hiện ở bảng bên phải khi chưa rê vào món nào. */
+  /** Súng đang cầm: hiện ở bảng bên phải khi chưa chọn món nào. */
   held: WeaponId | null = null;
   private root = $('buymenu');
   private noteEl = $('bm-note');
   private noteTimer = 0;
-  private cursor = $('vcursor');
-  private cx = window.innerWidth / 2;
-  private cy = window.innerHeight / 2;
   private buttons = new Map<BuyId, HTMLButtonElement>();
   private colEls: HTMLElement[] = [];
   /** Món đang hiện trong từng cột (theo phe), đúng thứ tự số. */
@@ -102,7 +99,8 @@ export class BuyMenu {
   private side: string | null = null;
   /** Cột đang chọn bằng phím số (null = chưa chọn). */
   private picked: number | null = null;
-  private hovered: HTMLElement | null = null;
+  /** Đang chọn món để nhờ đồng đội mua (phím F). */
+  private asking = false;
   private iconsDone = false;
   private teamEl = $('bm-team');
   private forEl = $('bm-for');
@@ -110,7 +108,7 @@ export class BuyMenu {
   private cardNames = new Map<number, string>();
   /** Đang mua cho đồng đội này (id nhân vật), null = mua cho mình. */
   target: number | null = null;
-  /** Tử chiến: không có đồng đội — ẩn bảng đội, tắt nhờ mua (chuột phải) và mua hộ. */
+  /** Tử chiến: không có đồng đội — ẩn bảng đội, tắt nhờ mua và mua hộ. */
   private solo = false;
   setSolo(on: boolean) {
     this.solo = on;
@@ -120,7 +118,7 @@ export class BuyMenu {
   onBuy: (id: BuyId) => void = () => {};
   /** Mua súng cho đồng đội (mình trả tiền). */
   onBuyFor: (target: number, id: BuyId) => void = () => {};
-  /** Chuột phải: nhờ đồng đội mua giúp. */
+  /** Nhờ đồng đội mua giúp. */
   onRequest: (id: BuyId) => void = () => {};
   onRebuy: () => void = () => {};
   /** Mua nhanh: full = súng tốt nhất + giáp + lựu, light = giáp + lựu. */
@@ -140,36 +138,57 @@ export class BuyMenu {
         b.className = 'bm-item';
         b.dataset.id = it.id;
         b.innerHTML = `<span class="bm-n"></span><span class="bm-nm">${it.name}</span><span class="bm-ic">${GEAR_SVG[it.id] ?? ''}</span><span class="pr"></span>`;
-        b.addEventListener('click', (e) => { e.stopPropagation(); this.buyItem(it.id); });
-        b.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (this.target === null && !this.solo) this.onRequest(it.id); });
-        b.addEventListener('mouseenter', () => this.info(it.id));
         list.appendChild(b);
         this.buttons.set(it.id, b);
       }
       cols.appendChild(col);
       this.colEls.push(col);
     });
-    cols.addEventListener('mouseleave', () => this.info(null));
-    this.teamEl.addEventListener('click', (e) => { e.stopPropagation(); if (!this.solo) this.teamClick(e.target as HTMLElement); });
-    $('bm-rebuy').addEventListener('click', (e) => { e.stopPropagation(); this.onRebuy(); });
-    document.querySelectorAll<HTMLElement>('.bm-quick').forEach((b) =>
-      b.addEventListener('click', (e) => { e.stopPropagation(); this.onQuick(b.dataset.quick as 'full' | 'light'); }));
+    const item = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.bm-item')?.dataset.id as BuyId | undefined;
+    cols.addEventListener('click', (e) => { const id = item(e); if (id) this.buyItem(id); });
+    // Chuột phải: nhờ đồng đội mua (lựu, giáp vừa mua thì trả lại)
+    this.root.addEventListener('contextmenu', (e) => { e.preventDefault(); const id = item(e); if (id && this.target === null && !this.solo) this.onRequest(id); });
+    this.root.addEventListener('mouseover', (e) => { const id = item(e); if (id) this.info(id); else if (!(e.target as HTMLElement).closest('#bm-cols')) this.info(null); });
+    this.teamEl.addEventListener('click', (e) => { if (!this.solo) this.teamClick(e.target as HTMLElement); });
+    $('bm-rebuy').addEventListener('click', () => this.onRebuy());
+    document.querySelectorAll<HTMLElement>('.bm-quick').forEach((q) => q.addEventListener('click', () => this.onQuick(q.dataset.quick as 'full' | 'light')));
   }
 
-  /** Click trái vào một món: mua cho mình, hoặc cho đồng đội đang chọn. */
+  /** Mua cho mình, cho đồng đội đang chọn, hoặc nhờ đồng đội mua. */
   private buyItem(id: BuyId) {
-    if (this.target !== null) this.onBuyFor(this.target, id);
+    if (this.asking) { this.setAsking(false); this.onRequest(id); }
+    else if (this.target !== null) this.onBuyFor(this.target, id);
     else this.onBuy(id);
   }
 
-  /** Click trong bảng đội: nút "Mua giúp" mua ngay súng người đó nhờ; click thẻ đồng đội thì chọn / bỏ chọn mua cho người đó. */
-  private teamClick(el: HTMLElement | null) {
-    const gift = el?.closest('.bm-gift') as HTMLElement | null;
+  /** Bấm trong bảng đội: nút Mua thì mua ngay súng người đó nhờ, bấm thẻ thì chọn / bỏ chọn mua cho người đó. */
+  private teamClick(el: HTMLElement) {
+    const gift = el.closest<HTMLElement>('.bm-gift'), card = el.closest<HTMLElement>('.bm-card:not(.dead)');
     if (gift) { this.onBuyFor(Number(gift.dataset.tid), gift.dataset.gid as BuyId); return; }
-    const card = el?.closest('.bm-card') as HTMLElement | null;
-    if (!card || card.classList.contains('me') || card.classList.contains('dead')) { if (card?.classList.contains('me')) this.setTarget(null); return; }
+    if (!card) return;
     const tid = Number(card.dataset.tid);
-    this.setTarget(this.target === tid ? null : tid);
+    this.setAsking(false);
+    this.setTarget(card.classList.contains('me') || this.target === tid ? null : tid);
+  }
+  /** Phím E: lần lượt chọn từng đồng đội còn sống để mua cho họ, hết lượt thì về mình. */
+  nextMate() {
+    if (this.solo) return;
+    const ids = [...this.teamEl.querySelectorAll<HTMLElement>('.bm-card:not(.me):not(.dead)')].map((c) => Number(c.dataset.tid));
+    this.setAsking(false);
+    this.setTarget(ids[this.target === null ? 0 : ids.indexOf(this.target) + 1] ?? null);
+  }
+  /** Phím G: mua ngay khẩu mà đồng đội đang chọn (hoặc người đầu tiên) nhờ. */
+  gift() {
+    if (this.solo) return;
+    const all = [...this.teamEl.querySelectorAll<HTMLElement>('.bm-gift')], el = all.find((g) => Number(g.dataset.tid) === this.target) ?? all[0];
+    if (el) this.onBuyFor(Number(el.dataset.tid), el.dataset.gid as BuyId); else this.note('Chưa có đồng đội nào nhờ mua');
+  }
+  /** Phím F: món chọn kế tiếp là nhờ đồng đội mua (lựu, giáp vừa mua thì trả lại). */
+  ask() { if (!this.solo) { this.setTarget(null); this.setAsking(!this.asking); } }
+  private setAsking(on: boolean) {
+    this.asking = on;
+    if (on) this.forEl.innerHTML = `Chọn món để <b>nhờ đồng đội mua</b>, lựu và giáp vừa mua thì trả lại · <kbd>${keybinds.label('inspect')}</kbd> để thôi`;
+    else if (this.target === null) this.forEl.innerHTML = '';
   }
 
   /** Chọn đồng đội để mua cho (null: mua cho mình). */
@@ -178,7 +197,7 @@ export class BuyMenu {
     this.root.classList.toggle('for-mate', tid !== null);
     this.teamEl.querySelectorAll<HTMLElement>('.bm-card').forEach((c) => c.classList.toggle('target', Number(c.dataset.tid) === tid));
     this.forEl.innerHTML = tid === null ? ''
-      : `Đang mua súng cho <b>${this.cardNames.get(tid) ?? ''}</b> · bạn trả tiền · bấm lại thẻ hoặc <kbd>Backspace</kbd> để thôi`;
+      : `Đang mua súng cho <b>${this.cardNames.get(tid) ?? ''}</b> · bạn trả tiền · <kbd>${keybinds.label('use')}</kbd> người kế · <kbd>Backspace</kbd> để thôi`;
   }
 
   /** Bảng đội bên trái: mình ở trên, đồng đội ở dưới. Chỉ vẽ lại thẻ nào đổi. */
@@ -210,7 +229,7 @@ export class BuyMenu {
             <span class="bm-req-t">${c.me ? 'Đang nhờ' : 'Nhờ'}</span>
             <span class="bm-req-g">${icon(c.req.id)}</span>
             <b class="bm-req-p">$${c.req.cost}</b>
-            ${gift ? `<button class="bm-gift${myMoney >= c.req.cost ? '' : ' no'}" data-tid="${c.id}" data-gid="${c.req.id}">Mua</button>` : ''}
+            ${gift ? `<button class="bm-gift${myMoney >= c.req.cost ? '' : ' no'}" data-tid="${c.id}" data-gid="${c.req.id}">Mua <kbd>${keybinds.label('drop')}</kbd></button>` : ''}
           </div>`
         : `<div class="bm-nades">${c.nades.map((n) => `<span title="${WEAPONS[n].name}">${GEAR_SVG[n] ?? icon(n)}</span>`).join('')}</div>`;
       el.innerHTML = `
@@ -241,7 +260,7 @@ export class BuyMenu {
 
   private shownInfo: string | undefined;
 
-  /** Bảng bên phải: món đang rê chuột, hoặc súng đang cầm. */
+  /** Bảng bên phải: món vừa chọn, hoặc súng đang cầm. */
   private info(id: BuyId | null) {
     const show = id ?? this.held;
     const key = id ? `i:${id}` : `h:${this.held}`;
@@ -251,7 +270,7 @@ export class BuyMenu {
     const it = show ? BUY_ITEMS.find((i) => i.id === show) : null;
     const def = show ? WEAPONS[show as WeaponId] : undefined;
     const name = it?.name ?? def?.name;
-    if (!show || !name) { el.innerHTML = '<div class="bm-empty">Rê chuột vào một món để xem sát thương</div>'; return; }
+    if (!show || !name) { el.innerHTML = '<div class="bm-empty">Chọn một món để xem sát thương</div>'; return; }
     const icon = GEAR_SVG[show] ?? (def ? (() => { const u = weaponIconUrl(show as WeaponId); return u ? `<img src="${u}" alt="">` : ''; })() : '');
     el.innerHTML = `${id ? '' : '<div class="bm-tag">Súng đang cầm</div>'}<div class="bm-name">${name}</div><div class="bm-big">${icon}</div><div class="bm-desc">${DESC[show] ?? ''}</div>`;
     el.appendChild(damagePanel(show));
@@ -270,10 +289,10 @@ export class BuyMenu {
     if (!v) { clearTimeout(this.noteTimer); this.noteEl.classList.toggle('show', false); }
     this.open = v;
     this.root.classList.toggle('hidden', !v);
-    this.cursor.classList.toggle('hidden', !v);
+    this.setAsking(false);
     this.pick(null);
     this.setTarget(null);
-    if (v) { this.drawIcons(); this.shownInfo = undefined; this.info(null); this.cx = window.innerWidth / 2; this.cy = window.innerHeight / 2 + 60; this.moveCursor(0, 0); }
+    if (v) { this.drawIcons(); this.shownInfo = undefined; this.info(null); }
   }
 
   private pick(ci: number | null) {
@@ -296,40 +315,9 @@ export class BuyMenu {
   }
 
   /** Backspace: bỏ chọn cột, rồi bỏ chế độ mua cho đồng đội. */
-  back() { if (this.picked !== null) this.pick(null); else this.setTarget(null); }
+  back() { if (this.picked !== null) this.pick(null); else { this.setAsking(false); this.setTarget(null); } }
 
-  /** Con trỏ ảo (khi chuột bị khóa). */
-  moveCursor(dx: number, dy: number, visible = true) {
-    this.cx = Math.max(0, Math.min(window.innerWidth - 2, this.cx + dx));
-    this.cy = Math.max(0, Math.min(window.innerHeight - 2, this.cy + dy));
-    this.cursor.style.display = visible ? '' : 'none';
-    this.cursor.style.transform = `translate(${this.cx}px, ${this.cy}px)`;
-    const under = document.elementFromPoint(this.cx, this.cy) as HTMLElement | null;
-    const el = under?.closest('.bm-item, #bm-rebuy, .bm-quick, .bm-gift, .bm-card') as HTMLElement | null;
-    if (el !== this.hovered) {
-      this.hovered?.classList.remove('hover');
-      el?.classList.add('hover');
-      this.hovered = el;
-      // Giữa hai thẻ trong vùng cột: giữ món cuối để không nhấp nháy
-      if (el?.dataset.id) this.info(el.dataset.id as BuyId);
-      else if (!under?.closest('#bm-cols')) this.info(null);
-    }
-  }
-
-  /** Click bằng con trỏ ảo. */
-  clickVirtual(right = false) {
-    if (!this.hovered) return;
-    if (this.hovered.closest('#bm-team')) { if (!right && !this.solo) this.teamClick(this.hovered); }
-    else if (this.hovered.id === 'bm-rebuy') { if (!right) this.onRebuy(); }
-    else if (this.hovered.dataset.quick) { if (!right) this.onQuick(this.hovered.dataset.quick as 'full' | 'light'); }
-    else if (this.hovered.dataset.id) {
-      const id = this.hovered.dataset.id as BuyId;
-      if (!right) this.buyItem(id);
-      else if (this.target === null && !this.solo) this.onRequest(id);
-    }
-  }
-
-  /** refund(id) > 0: món mua trong vòng này, click lần nữa để bán lại. */
+  /** refund(id) > 0: món mua trong vòng này, chọn lần nữa để bán lại. */
   refresh(b: Buyer, timeLeft: number | null, owned: (id: BuyId) => boolean, refund: (id: BuyId) => number = () => 0, check: (id: BuyId) => BuyCheck = (id) => checkBuy(id, b)) {
     $('bm-money').textContent = `$${b.money}`;
     $('bm-time').textContent = timeLeft === null ? 'Mua đồ bất cứ lúc nào' : `Còn ${Math.max(0, Math.ceil(timeLeft))} giây để mua`;

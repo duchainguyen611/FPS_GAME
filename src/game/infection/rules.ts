@@ -48,11 +48,10 @@ export interface InfSlot {
   hops: number;
   /** Hồi tĩnh: lúc được hồi nhịp tới; 0 = chưa đứng yên. */
   regenAt: number;
-  /** Dấu ký sinh: hết giờ lúc nào (0 = không có), người ném, số phát cứu đã trúng, giây đã giữ phím tự gỡ, hết miễn nhiễm lúc nào. */
+  /** Dấu ký sinh: hết giờ lúc nào (0 = không có), người ném, số phát cứu đã trúng, hết miễn nhiễm lúc nào. */
   markUntil: number;
   markBy: number;
   markHits: number;
-  selfHeld: number;
   immuneUntil: number;
   /** V4.2 M2: Lưỡi Kiếm chạy nhanh nhờ vừa chém trúng tới lúc này. M8: Hero duy nhất, máu nhiều hơn. M13: đợt hòm đã nhặt (mã vòng × 100 + đợt). */
   hasteUntil: number;
@@ -191,7 +190,7 @@ export class InfectionRules {
       this.slots.set(id, {
         id, role: 'human', boss: false, cls: DEFAULT_CLASS, nextCls: DEFAULT_CLASS, hero: null, level: 1, infections: 0, serum: true, offer: false,
         respawnAt: 0, turnUntil: 0, readyE: 0, readyQ: 0, activeE: 0, activeQ: 0, healedAt: -1e9, brokenUntil: 0, revealUntil: 0, hops: 0, regenAt: 0,
-        markUntil: 0, markBy: 0, markHits: 0, selfHeld: 0, immuneUntil: 0, hasteUntil: 0, solo: false, tookWave: 0, damageLeft: 0, startedZombie: 0, startedBoss: 0, life: 0, score: 0, roundScore: 0,
+        markUntil: 0, markBy: 0, markHits: 0, immuneUntil: 0, hasteUntil: 0, solo: false, tookWave: 0, damageLeft: 0, startedZombie: 0, startedBoss: 0, life: 0, score: 0, roundScore: 0,
         stats: { infected: 0, zombieKills: 0, permanent: 0, survived: 0, heroTimes: 0, ammo: 0 },
       });
     }
@@ -304,7 +303,7 @@ export class InfectionRules {
 
   /** Xoá mọi trạng thái tạm gắn với một vai: dấu ký sinh, hồi tĩnh, phần dư điểm… */
   private clean(s: InfSlot) {
-    s.brokenUntil = s.revealUntil = s.hops = s.regenAt = s.markUntil = s.markBy = s.markHits = s.selfHeld = s.hasteUntil = s.damageLeft = 0;
+    s.brokenUntil = s.revealUntil = s.hops = s.regenAt = s.markUntil = s.markBy = s.markHits = s.hasteUntil = s.damageLeft = 0;
     this.heroTaken.delete(s.id);
   }
 
@@ -510,7 +509,7 @@ export class InfectionRules {
     }
     v.markUntil = this.time + PARASITE.seconds;
     v.markBy = by;
-    v.markHits = v.selfHeld = 0;
+    v.markHits = 0;
     this.events.push({ t: 'mark', id: victim, by });
     return 'mark';
   }
@@ -523,23 +522,15 @@ export class InfectionRules {
     if (++s.markHits >= PARASITE.hits) this.cleanse(id, by);
     return true;
   }
-  /** Gỡ dấu (lựu nổ của phe người, đủ 3 phát, hoặc tự gỡ). Không có điểm. */
+  /** Gỡ dấu: đủ 3 phát của đồng đội hoặc lựu của đồng đội; chính người dính (`by` = `id`) không tự gỡ được. Không có điểm. */
   cleanse(id: number, by: number | null): boolean {
-    if (!this.combat || !this.marked(id)) return false;
+    if (!this.combat || id === by || !this.marked(id)) return false;
     const s = this.get(id);
-    s.markUntil = s.markBy = s.markHits = s.selfHeld = 0;
+    s.markUntil = s.markBy = s.markHits = 0;
     s.immuneUntil = this.time + PARASITE.immune;
     this.events.push({ t: 'cleansed', id, by });
     return true;
   }
-  /** Giữ phím tương tác để tự gỡ; nhả phím hoặc nhảy thì mất tiến độ. */
-  selfRemove(id: number, holding: boolean, dt: number) {
-    const s = this.slots.get(id);
-    if (!s || !this.marked(id)) return;
-    s.selfHeld = holding ? s.selfHeld + dt : 0;
-    if (s.selfHeld >= PARASITE.selfSeconds - 1e-6) this.cleanse(id, id);
-  }
-
   private award(s: InfSlot, key: string, points: number) {
     if (!points || this.scored.has(key)) return;
     this.scored.add(key);
@@ -562,7 +553,7 @@ export class InfectionRules {
   /** Xác nhận biến hình: chỉ người còn trong danh sách mời, trước khi hết vòng, tối đa 3 Hero. */
   chooseHero(id: number, hero: unknown): boolean {
     const s = this.slots.get(id);
-    if (!s || !this.combat || s.role !== 'human' || !s.offer || this.time >= this.offerUntil) return false;
+    if (!s || !this.combat || s.role !== 'human' || !s.offer || this.time >= this.offerUntil || this.marked(id)) return false;   // đang dính ký sinh: phải được cứu trước
     if (!HERO_LIST.includes(hero as HeroId)) return false;
     if (this.all().filter((x) => x.role === 'hero' || this.fallen(x)).length >= HERO_WINDOW.maxHeroes) return false;
     this.clean(s);

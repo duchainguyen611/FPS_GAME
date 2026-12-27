@@ -1,9 +1,10 @@
 // Ảnh hiệu ứng Đại Dịch: biến hình (3 loại, 4 thời điểm), góc nhìn thứ nhất, tên Quái Trùm xuyên tường, bom, khói, dấu ký sinh, sét.
-// Chạy: node scripts/infection-fx-shots.mjs → production/qa/evidence/infection/fx/
+// Thêm hòm đạn, vệt chém Hero và lớp phủ lúc tự biến hình.
+// Chạy: node scripts/infection-fx-shots.mjs [thư mục ra] → mặc định production/qa/evidence/infection/fx/
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/infection/fx';
+const dir = process.argv[2] ?? 'production/qa/evidence/infection/fx';
 mkdirSync(dir, { recursive: true });
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
@@ -32,13 +33,24 @@ await page.evaluate(() => {
   window.__row = (forms) => { g.chars.forEach((c) => { const m = g.models.get(c.id); if (m) m.root.visible = false; }); forms.forEach((f, i) => { const c = g.chars[1 + i]; window.__set(c, f); c.alive = true; c.health = g.inf.maxHp(c); c.pitch = 0; c.onGround = true; c.pos.set((i - (forms.length - 1) / 2) * 2.3, 0, -22.2); c.prevPos.copy(c.pos); c.yaw = 0; c.vel.set(0, 0, 0); const m = g.models.get(c.id); for (let k = 0; k < 20; k++) { m.creature = g.inf.look(c); m.update(c, 1, 1 / 60, g.time); } m.root.visible = true; }); };
 });
 const save = (n, b) => writeFileSync(`${dir}/${n}.jpg`, Buffer.from(b.split(',')[1], 'base64'));
-for (const [n, k] of [['1', 0.12], ['2', 0.3], ['3', 0.55], ['4', 0.8]]) save(`bien_hinh_${n}`, await page.evaluate((k) => {
+for (const [n, k] of [['1', 0.12], ['2', 0.3], ['2b_chop', 0.47], ['3', 0.58], ['4', 0.8]]) save(`bien_hinh_${n}`, await page.evaluate((k) => {
   const g = window.__game, v = g.infVisuals, t = g.time, forms = k < 0.2 ? ['human', 'ape', 'human'] : ['mutant', 'frenzy', 'thunder'];
   window.__row(forms); v.clearMorphs();
   v.morph(g.chars[1], 'infect', 'mutant', t - k * 1.25); v.morph(g.chars[2], 'form', 'frenzy', t - k * 0.9); v.morph(g.chars[3], 'hero', 'thunder', t - k * 1.2);
   v.update(g.inf, t, g.player, false);
   const b = window.__draw([0, 1.5, -27], [0, 1.1, -22.2], 50); v.clearMorphs(); return b;
 }, k));
+// Hòm đạn: gần (trước, chéo sau) và cách 9 m trong cảnh thật; vệt chém của ba Hero lúc sáng nhất
+for (const [n, p, t, fov] of [['gan', [0.75, 1.0, -23.6], [0, 0.3, -22.2], 40], ['sau', [-1.1, 0.75, -21.2], [0, 0.3, -22.2], 40], ['xa', [0, 1.62, -31], [0, 0.6, -22.2], 60]]) save(`hom_dan_${n}`, await page.evaluate(([p, t, fov]) => {
+  const g = window.__game, m = g.inf; window.__row([]); m.rules.supplies = [{ id: 0, x: 0, y: 0, z: -22.2, until: 1e9 }, { id: 3, x: 2.6, y: 0, z: -21, until: 1e9 }];
+  g.infVisuals.update(m, g.time, g.player, false); const b = window.__draw(p, t, fov); m.rules.supplies = []; g.infVisuals.update(m, g.time, g.player, false); return b;
+}, [p, t, fov]));
+save('vet_chem', await page.evaluate(() => {
+  const g = window.__game, v = g.infVisuals, t = g.time; window.__row(['guardian', 'blade', 'thunder']);
+  ['guardian', 'blade', 'thunder'].forEach((h, i) => v.slash(g.chars[1 + i], h, i === 1 ? 'light' : 'heavy', t, i % 2 === 0));
+  for (const a of v.arcs) if (a.at > t - 0.01) a.at = t - 0.03;
+  v.update(g.inf, t, g.player, false); return window.__draw([0, 2.2, -28.5], [0, 1.0, -22.6], 52);
+}));
 // Bom, khói, dấu ký sinh, sét
 save('bom_dau_set', await page.evaluate(() => {
   const g = window.__game, v = g.infVisuals, t = g.time, m = g.inf; window.__row(['healer', 'human', 'boss']);
@@ -59,4 +71,10 @@ await page.evaluate(() => { const g = window.__game, b = g.chars.find((c) => g.i
 await page.waitForTimeout(250); console.log('Quái Trùm chết, còn dấu tên:', await page.evaluate(() => [...document.querySelectorAll('.inf-marks .boss')].filter((e) => e.style.display !== 'none').length));
 await page.evaluate(() => { const g = window.__game, m = g.inf, z = m.rules.all().find((s) => s.role === 'zombie').id; m.rules.get(z).turnUntil = 0; m.rules.roundWins.human = 3; m.rules.roundWins.zombie = 2; m.rules.round = 6; m.rules.claw(z, g.player.id); m.rules.claw(z, g.player.id); m.flush(); });
 await page.waitForTimeout(230); await page.screenshot({ path: `${dir}/mat_minh_bi_nhiem.png` });
+// Lớp phủ khi tự biến hình: đóng băng hoạt ảnh ở vài thời điểm; `calm` là bản Giảm hiệu ứng
+await page.evaluate(() => { const g = window.__game; g.infHud.close(); });
+for (const [n, color, hero, calm, ms] of [['quai_som', 0x7dff5a, false, false, 160], ['quai_giua', 0xff5a2a, false, false, 330], ['giap_som', 0xffc34a, true, false, 160], ['giap_giua', 0x35e6a4, true, false, 330], ['giap_giam', 0xffc34a, true, true, 260]]) {
+  await page.evaluate(([color, hero, calm, ms]) => { const h = window.__game.infHud, was = h.reduced; h.close(); h.reduced = calm; h.morph(color, hero); h.reduced = was; for (const a of document.querySelector('.inf-morph').getAnimations({ subtree: true })) { a.pause(); a.currentTime = ms; } }, [color, hero, calm, ms]);
+  await page.screenshot({ path: `${dir}/tu_bien_hinh_${n}.png` });
+}
 await browser.close(); await server.close();

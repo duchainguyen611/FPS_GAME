@@ -82,67 +82,124 @@ const isLit = (m: THREE.Material) =>
 export class SunShadows {
   private csm: CSM | null = null;
   private cfg: CascadeConfig | null = null;
-  /** Vật liệu đã gắn → hàm onBeforeCompile cũ (để gỡ ra khi tắt). */
-  private hooked = new Map<THREE.Material, THREE.Material['onBeforeCompile']>();
+  /** Bộ bóng đang dùng, để tạm sang bên trong lúc biên dịch trước cho cấu hình khác ({@link trial}). */
+  private parked: { csm: CSM | null; cfg: CascadeConfig | null } | null = null;
+  /** Vật liệu còn sống đã gắn bóng nhiều tầng. */
+  private hooked = new Set<THREE.Material>();
+  /** Vật liệu đã nối thêm hàm biên dịch (chỉ nối một lần trong đời vật liệu). */
+  private wrapped = new WeakSet<THREE.Material>();
   /**
-   * Lần dựng bóng thứ mấy: ghi vào define CSM_GEN của vật liệu (define nằm trong khoá chương trình shader; không dùng
-   * customProgramCacheKey vì ảnh bề mặt ghi đè nó). Đổi mức Cực cao → Cao → Cực cao (4 → 3 → 4 tầng) thì
-   * khoá trùng lần đầu → three dùng lại chương trình cũ mà không chạy onBeforeCompile → bộ bóng mới không có tham số
-   * của vật liệu, ánh sáng cả cảnh hỏng (tường trắng bệch, chỉ còn biển hiệu).
+   * Tham số bóng nhiều tầng dùng chung cho mọi vật liệu, mọi cấu hình. Shader đã biên dịch của từng mức đồ họa vì thế dùng
+   * lại được khi đổi qua đổi lại; trước đây mỗi lần đổi là biên dịch mới hết, đứng hình 4–7 giây (đo 2026-12-27).
    */
-  private generation = 0;
+  private uniforms = { CSM_cascades: { value: [] as THREE.Vector2[] }, cameraNear: { value: 0.1 }, shadowFar: { value: 1 } };
 
   constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight) {}
 
   get active() { return !!this.csm; }
+  /** Đang chạy đúng cấu hình này. */
+  is(cfg: CascadeConfig | null) {
+    const a = this.cfg;
+    return a === cfg || (!!a && !!cfg && cfg.cascades === a.cascades && cfg.size === a.size && cfg.maxFar === a.maxFar);
+  }
 
-  /** Bật / đổi / tắt (null) bóng nhiều tầng. Đổi cấu hình phải dựng lại đèn và biên dịch lại vật liệu. */
+  /** Bật / đổi / tắt (null) bóng nhiều tầng. */
   configure(cfg: CascadeConfig | null) {
-    if (cfg && this.cfg && cfg.cascades === this.cfg.cascades && cfg.size === this.cfg.size && cfg.maxFar === this.cfg.maxFar) return;
-    this.teardown();
-    this.cfg = cfg;
-    this.sun.visible = !cfg;
-    if (!cfg) return;
-    const dir = this.sun.position.clone().negate().normalize();
-    this.csm = new CSM({
+    if (this.is(cfg)) return;
+    this.free(this.csm);
+    this.use(cfg && this.create(cfg), cfg);
+  }
+
+  /** Chạy `compile` như thể đang dùng cấu hình `cfg`, rồi trả lại đúng bộ bóng đang dùng (ảnh bóng giữ nguyên). */
+  trial(cfg: CascadeConfig | null, compile: () => void) {
+    if (this.is(cfg)) { compile(); return; }
+    this.parked = { csm: this.csm, cfg: this.cfg };
+    this.csm?.remove();
+    this.use(cfg && this.create(cfg), cfg);
+    try { compile(); }
+    finally {
+      const old = this.parked;
+      this.parked = null;
+      this.free(this.csm);
+      for (const l of old.csm?.lights ?? []) this.scene.add(l, l.target);
+      this.use(old.csm, old.cfg);
+    }
+  }
+
+  private create(cfg: CascadeConfig) {
+    const csm = new CSM({
       camera: this.camera, parent: this.scene, cascades: cfg.cascades, maxFar: cfg.maxFar, mode: 'practical',
-      shadowMapSize: cfg.size, lightDirection: dir, lightIntensity: this.sun.intensity,
+      shadowMapSize: cfg.size, lightDirection: this.sun.position.clone().negate().normalize(), lightIntensity: this.sun.intensity,
       lightNear: 1, lightFar: 420, lightMargin: 140, shadowBias: -0.00015,
     });
-    this.generation++;
-    this.csm.fade = true;
-    for (const l of this.csm.lights) {
+    csm.fade = true;
+    for (const l of csm.lights) {
       l.color.copy(this.sun.color);
       l.shadow.normalBias = 0.02;
       l.shadow.camera.layers.enable(1);   // SELF_LAYER (game.ts): bóng của chính mình
     }
+    return csm;
+  }
+  private free(csm: CSM | null) {
+    if (!csm) return;
+    csm.remove();
+    for (const l of csm.lights) l.dispose();   // trả bộ nhớ ảnh bóng
+    csm.dispose();
+  }
+  private use(csm: CSM | null, cfg: CascadeConfig | null) {
+    this.csm = csm;
+    this.cfg = cfg;
+    this.sun.visible = !cfg;
+    this.sync();
+    for (const mt of this.hooked) this.define(mt);
     this.track(this.scene);
+  }
+  /** Chép các đoạn bóng hiện tại vào tham số dùng chung. */
+  private sync() {
+    if (!this.csm) return;
+    (this.csm as unknown as { _getExtendedBreaks(t: THREE.Vector2[]): void })._getExtendedBreaks(this.uniforms.CSM_cascades.value);
+    this.uniforms.cameraNear.value = this.camera.near;
+    this.uniforms.shadowFar.value = Math.min(this.camera.far, this.csm.maxFar);
+  }
+  private define(mt: THREE.Material) {
+    const d: Record<string, unknown> = { ...mt.defines };
+    delete d.USE_CSM; delete d.CSM_CASCADES; delete d.CSM_FADE;
+    if (this.cfg) Object.assign(d, { USE_CSM: 1, CSM_CASCADES: this.cfg.cascades, CSM_FADE: '' });
+    mt.defines = d as THREE.Material['defines'];
+    mt.needsUpdate = true;
   }
 
   /** Mặt trời đổi màu / cường độ (đổi bản đồ): chép sang đèn của các tầng. */
   retint() { for (const l of this.csm?.lights ?? []) { l.color.copy(this.sun.color); l.intensity = this.sun.intensity; } }
 
+  private hook(mt: THREE.Material) {
+    if (this.hooked.has(mt) || !isLit(mt)) return;
+    if (!this.wrapped.has(mt)) {
+      this.wrapped.add(mt);
+      const prev = mt.onBeforeCompile, shared = this.uniforms;
+      // Khoá shader mặc định lấy theo chữ của onBeforeCompile: giữ theo hàm gốc, không theo hàm nối (giống nhau ở mọi vật liệu)
+      if (mt.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey) { const key = prev.toString(); mt.customProgramCacheKey = () => key; }
+      mt.onBeforeCompile = function (this: THREE.Material, sh, r) {
+        prev.call(this, sh, r);
+        // Luôn có đủ tham số dù bản này không dùng: đổi mức thì three lấy lại shader cũ mà không gọi hàm này nữa
+        Object.assign(sh.uniforms, shared, fillU);
+        if (mt.defines?.USE_CSM) patchLocalFill(sh);   // bù sáng vùng có mái che: đi cùng bóng nhiều tầng (Cao / Cực cao)
+      };
+      mt.addEventListener('dispose', () => this.hooked.delete(mt));
+    }
+    this.hooked.add(mt);
+    this.define(mt);
+  }
+
   /** Gắn bóng nhiều tầng cho mọi vật liệu có ánh sáng chưa gắn trong `root`. Rẻ: chỉ tra bảng khi đã gắn. */
   track(root: THREE.Object3D, visibleOnly = false) {
-    const csm = this.csm;
-    if (!csm) return;
-    const hook = (mt: THREE.Material) => {
-      if (this.hooked.has(mt) || !isLit(mt)) return;
-      const prev = mt.onBeforeCompile;
-      csm.setupMaterial(mt);
-      const csmHook = mt.onBeforeCompile;
-      // Cùng lúc gắn phần bù sáng vùng có mái che (localFill): chỉ có khi bóng nhiều tầng bật (Cao / Cực cao)
-      mt.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); csmHook.call(this, sh, r); patchLocalFill(sh); };
-      mt.defines = { ...mt.defines, CSM_GEN: this.generation };
-      mt.needsUpdate = true;
-      this.hooked.set(mt, prev);
-    };
+    if (!this.csm) return;
     const visit = (o: THREE.Object3D) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       if (Array.isArray(m.material)) {
-        for (const material of m.material) if (material) hook(material);
-      } else if (m.material) hook(m.material);
+        for (const material of m.material) if (material) this.hook(material);
+      } else if (m.material) this.hook(m.material);
     };
     if (visibleOnly) root.traverseVisible(visit);
     else root.traverse(visit);
@@ -156,21 +213,7 @@ export class SunShadows {
   }
 
   /** Camera đổi góc nhìn / FOV → tính lại các đoạn. */
-  updateFrustums() { this.csm?.updateFrustums(); }
-
-  private teardown() {
-    if (!this.csm) return;
-    // CSM.dispose removes the compile hooks it owns. Restore the original hooks after disposal.
-    this.csm.remove();
-    this.csm.dispose();
-    for (const [mt, prev] of this.hooked) {
-      if (mt.defines) delete mt.defines.CSM_GEN;
-      mt.onBeforeCompile = prev;
-      mt.needsUpdate = true;
-    }
-    this.hooked.clear();
-    this.csm = null;
-  }
+  updateFrustums() { this.csm?.updateFrustums(); this.sync(); }
 }
 
 // ───────────────────────── Bù sáng vùng có mái che ─────────────────────────
@@ -456,8 +499,8 @@ void main() {`)
    * Ảnh pháp tuyến của GTAO vẽ bằng vật liệu thay thế (overrideMaterial) mà renderer.compile không biên dịch: lưới instanced
    * đục đầu tiên (khói) làm +1 shader giữa trận. Biên dịch sẵn bản đó cho các lưới `meshes` (chỉ khi GTAO bật).
    */
-  precompileAoOverride(meshes: THREE.Mesh[]) {
-    if (!this.gtao.enabled || !meshes.length) return;
+  precompileAoOverride(meshes: THREE.Mesh[], force = false) {
+    if ((!this.gtao.enabled && !force) || !meshes.length) return;
     const nm = (this.gtao as unknown as { normalMaterial: THREE.Material }).normalMaterial;
     const keep = meshes.map((m) => m.material);
     for (const m of meshes) m.material = nm;
@@ -465,9 +508,65 @@ void main() {`)
     finally { meshes.forEach((m, i) => { m.material = keep[i]; }); }
   }
 
+  /** Biên dịch `root` cho cảnh chính rồi chờ xong mà không chặn khung hình ({@link settle}). */
   precompileMap(root: THREE.Object3D) {
-    // compileAsync bắt đầu biên dịch ngay rồi mới chờ driver, đích vẽ được trả lại trước khi nhường luồng.
-    return this.withSceneTarget(() => this.renderer.compileAsync(root, this.camera, this.scene));
+    this.withSceneTarget(() => { this.renderer.compile(root, this.camera, this.scene); });
+    return this.settle();
+  }
+
+  /** Shader đã nhận sẵn danh sách tham số (lần dùng đầu khỏi hỏi card). */
+  private known = new WeakSet<object>();
+  private pinned = new WeakSet<object>();
+  /**
+   * Giữ mọi shader đang có, không cho three xoá khi vật liệu cuối cùng dùng nó bị bỏ (thoát trận, đổi nhân vật): trận sau
+   * cần lại thì có ngay. Số bản khác nhau có hạn vì khoá shader không còn đánh số theo lần đổi đồ họa.
+   */
+  pinPrograms() {
+    for (const p of this.renderer.info.programs ?? []) if (!this.pinned.has(p)) { this.pinned.add(p); (p as unknown as { usedTimes: number }).usedTimes++; }
+  }
+  /**
+   * Chờ card biên dịch xong các shader vừa giao rồi hỏi sẵn tham số từng cái, tối đa ~6 ms mỗi khung. Thiếu bước này thì
+   * khung đầu tiên dùng tới phải chờ card (getProgramInfoLog), khựng 0,2–4 giây.
+   */
+  async settle(maxMs = 20000) {
+    this.pinPrograms();
+    type P = { isReady(): boolean; getUniforms(): unknown; getAttributes(): unknown };
+    const end = performance.now() + maxMs;
+    let left = ([...(this.renderer.info.programs ?? [])] as unknown as P[]).filter((p) => !this.known.has(p));
+    while (left.length && performance.now() < end) {
+      // Còn cái chưa xong thì chưa hỏi cái nào: một câu hỏi phải chờ card làm hết hàng đang xếp (đo được 4,9 giây)
+      if (left.every((p) => p.isReady())) {
+        const t0 = performance.now();
+        let n = 0;
+        while (n < left.length && performance.now() - t0 < 6) { const p = left[n++]; p.getUniforms(); p.getAttributes(); this.known.add(p); }
+        left = left.slice(n);
+      }
+      if (left.length) await new Promise<void>((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
+    }
+  }
+
+  /** Mức này có qua hậu kỳ không (mức Thấp vẽ thẳng ra màn hình nên cần bản shader khác). */
+  usesPost(q: Quality) { return q !== 'low' && this.safe < 3; }
+  /** Chạy `compile` như thể hậu kỳ đang bật / tắt. */
+  trial(on: boolean, compile: () => void) {
+    const was = this.enabled;
+    this.enabled = on;
+    try { compile(); } finally { this.enabled = was; }
+  }
+  /** Biên dịch sẵn mọi bước hậu kỳ và ảnh pháp tuyến của GTAO, kể cả bước đang tắt. */
+  compilePasses() {
+    const mats = new Set<THREE.Material>();
+    const scan = (o: unknown, deep: number) => {
+      if (!o || typeof o !== 'object') return;
+      if ((o as THREE.Material).isMaterial) { mats.add(o as THREE.Material); return; }
+      if (deep > 0 && (Array.isArray(o) || deep === 2)) for (const v of Object.values(o)) scan(v, Array.isArray(o) ? deep : deep - 1);
+    };
+    for (const p of [this.gtao, this.bloom, this.grade, this.fxaa, this.smaa, ...this.composer.passes]) if (!(p instanceof RenderPass)) scan(p, 2);
+    const tri = new THREE.PlaneGeometry(1, 1), g = new THREE.Scene();
+    for (const m of mats) g.add(new THREE.Mesh(tri, m));
+    const was = this.renderer.getRenderTarget();
+    try { for (const rt of [this.composer.readBuffer, null]) { this.renderer.setRenderTarget(rt); this.renderer.compile(g, this.camera); } }
+    finally { this.renderer.setRenderTarget(was); tri.dispose(); }
   }
 
   /** Composer đặt cỡ mọi pass theo màn hình; GTAO đặt lại theo tỉ lệ riêng (nửa độ phân giải ở mức Cao). */

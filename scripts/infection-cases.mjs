@@ -82,8 +82,8 @@ const out = await page.evaluate(() => {
     const a = [0, 1, 3].map((i) => one(i)), b = one(0, true);
     ok('03', a.every((x, i) => Math.abs(x / a[2] - cfg.CHASE.tiers[i].gun) < 0.02) , `viên 100 còn ${a.map((x) => x.toFixed(1)).join(' / ')} khi đã nhiễm 0/1/3; thêm khiên ${b.toFixed(1)}`);
     ok('03b', Math.abs(b / a[2] - Math.min(cfg.CHASE.tiers[0].gun, cfg.ZOMBIES.boss.mods.gun)) < 0.02, 'khiên không nhân đôi với kháng đầu vòng');
-    const s = fresh(), z = s.boss(); s.put(z, -8, 0); const x0 = z.pos.x; s.drive.set(z.id, { x: 1, z: 0 });
-    const hs = s.role('human'); hs.forEach((h, i) => s.put(h, 6, -3 + i * 0.5)); z.health = 1e6;
+    const s = fresh(), z = s.boss(); s.put(z, -3.5, 0); const x0 = z.pos.x; s.drive.set(z.id, { x: 1, z: 0 });
+    const hs = s.role('human'); hs.forEach((h, i) => s.put(h, 3.8, -3 + i * 0.5)); z.health = 1e6;
     s.run(2, (t) => { if (Math.round(t * 60) % 6 === 0) for (const h of hs) g.applyDamage(h, z, W.ak47, 30, 1, 'chest', 10); });
     ok('03c', z.pos.x - x0 > 3, `13 khẩu bắn dồn 2 giây, Quái Trùm vẫn tiến ${(z.pos.x - x0).toFixed(1)} m`);
   });

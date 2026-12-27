@@ -437,7 +437,7 @@ export class VucDaMode {
     const s = this.slot(c);
     if (!canUp(s.ups, k)) return;
     s.ups[k]++;
-    if (this.shopping) { c.health = maxHp(s.ups); for (const g of ['primary', 'secondary'] as const) if (c.slots[g]) c.slots[g]!.reserve = this.maxReserve(c, g); }
+    if (this.shopping) { c.health = maxHp(s.ups); this.fillAmmo(c); }
     this.checkpoint(false);
   }
 
@@ -606,7 +606,12 @@ export class VucDaMode {
     if (o.kind === 'latch') { const i = this.machines.filter((x) => x.kind === 'latch').indexOf(o); return i === this.wave && !!this.cart && this.cart.went >= RULES.cart.steps[i]; }
     return true;
   }
-  needsAmmo(c: Character) { return (['primary', 'secondary'] as const).some((k) => (c.slots[k]?.reserve ?? 0) < this.maxReserve(c, k)); }
+  needsAmmo(c: Character) { return (['primary', 'secondary'] as const).some((k) => { const w = c.slots[k]; return !!w && (w.mag < w.def.mag || w.reserve < this.maxReserve(c, k)); }); }
+  /** Đầy đạn dự trữ và băng đang lắp của cả hai súng. */
+  private fillAmmo(c: Character) {
+    for (const k of ['primary', 'secondary'] as const) { const w = c.slots[k]; if (w) { w.reserve = this.maxReserve(c, k); w.mag = w.def.mag; } }
+    c.reloadEnd = 0;
+  }
   /** Mỗi nhịp: `hold` = đang giữ F. */
   use(c: Character, hold: boolean, dt: number, prefer?: { kind: Use['kind']; id: number }) {
     const s = this.slot(c);
@@ -634,7 +639,7 @@ export class VucDaMode {
       this.fx({ k: 'revive', c: o.id, by: c.id });
     } else if (u.kind === 'ammo') {
       s.ammoAt[u.id] = t;
-      for (const k of ['primary', 'secondary'] as const) { const w = c.slots[k], m = this.maxReserve(c, k); if (w) w.reserve = Math.min(m, w.reserve + Math.ceil(m * RULES.ammo.share)); }
+      this.fillAmmo(c);
       this.fx({ k: 'ammo', c: c.id });
     } else {
       const o = this.machines.find((x) => x.id === u.id);

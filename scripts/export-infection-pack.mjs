@@ -14,12 +14,11 @@ const server = await createServer({ server: { port: 0, watch: null, hmr: false }
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
 const url = server.resolvedUrls.local[0] + 'play/';
-/** Trang có thêm lối lấy các hình vẽ nội bộ của HUD mà không phải sửa mã game. */
+/** Trang game đã tắt tiếng, báo lỗi trang ra màn hình. */
 async function newPage(o) {
   const page = await browser.newPage(o);
   page.setDefaultTimeout(120000);
   page.on('pageerror', (e) => { console.log('LỖI TRANG', e.stack?.slice(0, 400)); process.exitCode = 1; });
-  await page.route(/\/src\/ui\/infectionHud\.ts/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()) + '\nexport { BOSS, ARMOR, CUTS, swordSvg };' }); });
   await page.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'high', voice: 'off', music: 'off', ambient: 'off', volume: 0 })));
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.__game);
@@ -73,21 +72,18 @@ try {
     const icons = async () => {   // icon và biển tên, nền trong suốt
       const page = await newPage({ viewport: { width: 700, height: 300 }, deviceScaleFactor: 4 });
       await page.evaluate(async () => {
-        const m = await import('/src/ui/infectionHud.ts'), el = document.createElement('div'); await document.fonts.ready;
+        const m = await import('/src/ui/infectionArt.ts'), el = document.createElement('div'); await document.fonts.ready;
         for (const e of document.body.children) e.style.display = 'none';
         document.documentElement.style.background = document.body.style.background = 'transparent';
         el.id = 'pack'; el.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;z-index:99999'; document.body.append(el);
         window.__icon = { quai_vat_vet_cao: m.CLAW };
-        for (const [h, n] of [['guardian', 'ho_ve'], ['blade', 'luoi_kiem'], ['thunder', 'loi_kich']]) { window.__icon[`chien_giap_${n}_vu_khi`] = m.heroIcon(h); window.__icon[`chien_giap_${n}_vet_chem`] = m.swordSvg(h, 'Chém trúng', m.CUTS[h]); }
+        for (const [h, n] of [['guardian', 'ho_ve'], ['blade', 'luoi_kiem'], ['thunder', 'loi_kich']]) { window.__icon[`chien_giap_${n}_vu_khi`] = m.heroIcon(h); window.__icon[`chien_giap_${n}_vet_chem`] = m.heroCut(h); }
         window.__tag = { QUAI_TRUM: m.BOSS, CHIEN_GIAP: m.ARMOR };
       });
       for (const n of await page.evaluate(() => Object.keys(window.__icon))) {
         const svg = await page.evaluate((n) => {
-          const box = document.getElementById('pack'); box.innerHTML = `<div id="x" style="padding:12px;line-height:0" class="${n.endsWith('vet_chem') ? 'inf-cut-x' : ''}">${window.__icon[n]}</div>`;
-          const s = box.querySelector('svg'); s.style.height = '200px'; if (n.endsWith('vet_chem')) s.querySelectorAll('.arc').forEach((e) => { e.style.opacity = 1; });
-          const c = s.cloneNode(true), A = [...s.querySelectorAll('*')], B = [...c.querySelectorAll('*')];
-          A.forEach((e, i) => { const q = getComputedStyle(e); for (const k of ['fill', 'stroke', 'stroke-width', 'stroke-linejoin', 'opacity']) B[i].setAttribute(k, q.getPropertyValue(k)); B[i].removeAttribute('class'); B[i].removeAttribute('style'); });
-          c.removeAttribute('class'); c.removeAttribute('style'); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); return new XMLSerializer().serializeToString(c);
+          const box = document.getElementById('pack'); box.innerHTML = `<div id="x" style="padding:12px;line-height:0">${window.__icon[n]}</div>`;
+          const s = box.querySelector('img'); s.style.height = '200px'; return s.decode().then(() => decodeURIComponent(s.src.slice(s.src.indexOf(',') + 1)));
         }, n);
         save(`Icon/${n}.svg`, svg); save(`Icon/${n}.png`, await page.locator('#x').screenshot({ omitBackground: true }));
       }

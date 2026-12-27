@@ -1,17 +1,26 @@
 import * as THREE from 'three';
 import type { Character } from '../character';
 import type { AABB } from '../../world/collision';
-import { HERO_LOOK, HEROES, IMPULSE, MORPH, PARASITE, SUPPLY, ZOMBIES, type HeroId, type ZombieId } from './config';
+import { HERO_LOOK, IMPULSE, MORPH, PARASITE, SUPPLY, THROW, ZOMBIES, type HeroId, type ZombieId } from './config';
+import { HAND_BOMB_RADIUS, handBomb, pulseBomb } from './handBomb';
 import type { InfectionMode } from './mode';
 import { Morphs, type MorphKind } from './morph';
-import { stepOrb, type Orb } from './orbs';
+import type { FormId } from './creature';
+import { BEAT, bladeAt } from './creature';
+import { bladeArms, drawRibbon, drawSlash, ribbonGeometry, impactMesh, paintImpact, SLASH, slashMesh, strokesOf, type SlashMesh, type Stroke } from './slashFx';
+import { stepOrb, type Orb, type OrbKind } from './orbs';
+import { supplyCrate } from './supplyCrate';
 
-/** Vệt chém của Hero: cung sáng nằm ngang trước mặt, tắt dần (đọc được tầm đòn, mục 12). */
-interface Arc { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; life: number; hex: THREE.Color }
+/** Một vệt cào / chém đang chạy, bám theo người vung. */
+interface Cut { /** Khung đứng tại vai, quay theo người. */ pivot: THREE.Group; mesh: SlashMesh; at: number; who: Character | null; form: FormId; stroke: Stroke; /** Theo vóc người vung, để vệt nằm sát vuốt / lưỡi. */ big: number; /** Thời gian quét (giây). */ dur: number; /** Dải vệt lưỡi của Chiến Giáp; null: vệt vuốt. */ ribbon: THREE.BufferGeometry | null }
 
 /** Một quả bom trên màn hình: quả, vòng cảnh báo đúng bán kính nổ, vỏ bọng báo sắp nổ. */
-interface OrbView { root: THREE.Group; ball: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; shell: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; id: number }
+interface OrbView { root: THREE.Group; /** Quả theo loại, đúng hình quả vừa cầm trên tay. */ balls: Record<OrbKind, THREE.Object3D>; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; shell: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; id: number }
 const additive = (hex: number, opacity: number) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+/** Số vệt cào / chém dùng lại (nhát bốn vệt của Liên trảm × vài người cùng vung). */
+const CUT_POOL = 20;
+/** Chớp trúng đòn kéo dài (giây). */
+const HIT_LIFE = 0.2;
 /** Số chấm của đường ngắm ném. */
 const AIM_DOTS = 40;
 
@@ -19,14 +28,16 @@ const AIM_DOTS = 40;
 export class InfectionVisuals {
   private group = new THREE.Group();
   private crates: THREE.Group[] = [];
-  private arcs: Arc[] = [];
+  private cuts: Cut[] = [];
+  /** Chớp trúng đòn. */
+  private hits = Array.from({ length: 8 }, () => ({ mesh: impactMesh(), at: -9 }));
   private orbs: OrbView[] = [];
   /** Lớp ký sinh bám trên người bị đánh dấu (chỗ phải bắn để cứu). */
   private marks: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private sparks: { line: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>; at: number }[] = [];
   private aim = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, fog: false }), AIM_DOTS);
   private aimRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 48).rotateX(-Math.PI / 2), additive(0xffffff, 0.8));
-  private crateProto = crate();
+  private crateProto = supplyCrate();
   private morphs = new Morphs(this.group);
 
   constructor(scene: THREE.Scene, private boxes: AABB[]) {
@@ -40,12 +51,8 @@ export class InfectionVisuals {
       line.visible = false; line.frustumCulled = false; line.userData.noBulletHoles = true;
       this.sparks.push({ line, at: -9 }); this.group.add(line);
     }
-    for (let i = 0; i < 8; i++) {
-      const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-      mesh.visible = false; mesh.renderOrder = 5; mesh.userData.noBulletHoles = true;
-      this.arcs.push({ mesh, at: -9, life: 0.2, hex: new THREE.Color() });
-      this.group.add(mesh);
-    }
+    for (let i = 0; i < CUT_POOL; i++) { const mesh = slashMesh(), pivot = new THREE.Group(); pivot.add(mesh); this.group.add(pivot); this.cuts.push({ pivot, mesh, at: -9, who: null, form: 'blade', stroke: strokesOf('blade', 'light', false)[0], big: 1, dur: SLASH.sweep, ribbon: null }); }
+    this.group.add(...this.hits.map((h) => h.mesh));
     scene.add(this.group);
   }
 
@@ -82,15 +89,32 @@ export class InfectionVisuals {
     s.at = time + 0.1;
   }
 
-  slash(c: Character, hero: HeroId, kind: 'light' | 'heavy' | 'e', time: number, flip: boolean) {
-    const a = this.arcs.reduce((x, y) => (x.at < y.at ? x : y)), d = HEROES[hero][kind];
-    a.mesh.geometry = arcGeometry(d.range, d.arc);
-    a.mesh.position.set(c.pos.x, c.pos.y + 1.15, c.pos.z);
-    a.mesh.rotation.set(0, c.yaw, 0);
-    a.mesh.rotateZ((kind === 'e' ? 0 : flip ? -0.4 : 0.4));
-    a.hex.setHex(HERO_LOOK[hero].glow);
-    a.at = time + Math.max(0, d.hits[0] - 0.06);
-    a.life = kind === 'e' ? 0.3 : 0.2;
+  /** Vệt cào / chém nhìn từ ngoài: mỗi nhát của đòn một vệt (`hits`: giây từ lúc vung tới lúc trúng), nhát sau đổi tay. */
+  slash(c: Character, form: FormId, kind: 'light' | 'heavy' | 'e', hits: readonly number[], time: number, left: boolean) {
+    if (form in HERO_LOOK) {   // Chiến Giáp: dải vệt theo đúng đường lưỡi của tay đang vung
+      hits.forEach((h, i) => {
+        const from = i ? hits[i - 1] + (h - hits[i - 1]) * 0.45 : 0;
+        for (const arm of bladeArms(form as HeroId, kind, left !== (i % 2 === 1))) {
+          const a = this.cuts.reduce((x, y) => (x.at < y.at ? x : y)), heavy = kind === 'heavy' || (form === 'thunder' && kind === 'e');
+          a.who = c; a.form = form; a.at = time + from + (h - from) * BEAT.from; a.dur = (h - from) * (BEAT.to - BEAT.from);
+          a.ribbon = ribbonGeometry(`tp:${form}:${kind}:${arm}`, (t) => bladeAt(form as HeroId, { k: 0.5 * (BEAT.from + (BEAT.to - BEAT.from) * t), hit: 0.5, heavy: heavy && form !== 'blade', arm, skill: kind === 'e' }, arm));
+        }
+      });
+      return;
+    }
+    hits.forEach((h, i) => {
+      for (const stroke of strokesOf(form, kind, left !== (i % 2 === 1))) {
+        const a = this.cuts.reduce((x, y) => (x.at < y.at ? x : y));
+        a.who = c; a.form = form; a.ribbon = null; a.dur = SLASH.sweep; a.stroke = stroke; a.big = form in ZOMBIES ? ZOMBIES[form as ZombieId].look.scale[1] : 1; a.at = time + h - SLASH.sweep * 0.8;
+      }
+    });
+  }
+
+  /** Vuốt / lưỡi vừa trúng: ngôi sao loé tại `at`, màu của bên đánh. */
+  impact(at: THREE.Vector3, form: FormId, heavy: boolean, time: number) {
+    const h = this.hits.reduce((x, y) => (x.at < y.at ? x : y));
+    h.at = time; h.mesh.position.copy(at);
+    paintImpact(h.mesh, form, heavy ? 0.85 : 0.6, (time * 7.3) % 1.57);
   }
 
   /** `me`: đang nhìn bằng mắt người chơi trên máy này (vẽ đường ngắm ném). */
@@ -107,21 +131,30 @@ export class InfectionVisuals {
       o.visible = !!b;
       if (b) { o.position.set(b.x, b.y, b.z); o.rotation.y = b.id * 1.3; o.children[1].position.y = 0.72 + Math.sin(time * 2.4 + i) * 0.05; o.children[1].rotation.y = time * 1.6; }
     });
-    for (const a of this.arcs) {
-      const k = (time - a.at) / a.life;
-      a.mesh.visible = k >= 0 && k < 1;
-      if (a.mesh.visible) a.mesh.material.color.copy(a.hex).multiplyScalar((1 - k) ** 2 * 1.3);
-    }
+    for (const h of this.hits) { const k = (time - h.at) / HIT_LIFE; h.mesh.visible = k >= 0 && k < 1; if (h.mesh.visible) h.mesh.material.uniforms.k.value = k; }
+    this.cuts.forEach((a, i) => {
+      const el = time - a.at, c = a.who;
+      if (!c || el < 0 || el > a.dur + SLASH.fade || !c.alive) { a.mesh.visible = false; if (c && (!c.alive || el > 1)) a.who = null; return; }
+      if (a.ribbon) {
+        const S = HERO_LOOK[a.form as HeroId];
+        drawRibbon(a.mesh, a.ribbon, a.form, 'tp', Math.min(1, el / a.dur), Math.max(0, (el - a.dur) / SLASH.fade), i * 1.7);
+        a.pivot.position.set(c.pos.x, c.pos.y + (1.28 + (S.legs - 1) * 0.87 - 0.5 * c.crouchAmt) * S.scale[1], c.pos.z); a.pivot.rotation.set(-c.pitch * 0.5, c.yaw + Math.PI, 0, 'YXZ'); a.pivot.scale.set(...S.scale);
+        return;
+      }
+      a.pivot.rotation.set(0, 0, 0, 'YXZ');
+      drawSlash(a.mesh, a.stroke, a.form, 'tp', Math.min(1, el / SLASH.sweep) ** 1.3, Math.max(0, (el - SLASH.sweep) / SLASH.fade), i * 1.7);
+      a.pivot.position.set(c.pos.x, c.pos.y + c.height() * 0.68 * a.big, c.pos.z); a.pivot.rotation.y = c.yaw; a.pivot.scale.setScalar(a.big);
+    });
   }
 
   private updateOrbs(m: InfectionMode, time: number) {
     while (this.orbs.length < m.orbs.length) {
-      const root = new THREE.Group(), ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1), new THREE.MeshBasicMaterial({ fog: false }));
+      const root = new THREE.Group(), balls = { parasite: handBomb('parasite'), impulse: handBomb('impulse') };
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 56).rotateX(-Math.PI / 2), additive(0xffffff, 0.9)), shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), additive(0xffffff, 0.12));
       ring.renderOrder = shell.renderOrder = 5;
-      for (const o of [ball, ring, shell]) o.userData.noBulletHoles = true;
-      root.add(ball, ring, shell);
-      this.orbs.push({ root, ball, ring, shell, id: 0 });
+      for (const o of [ring, shell]) o.userData.noBulletHoles = true;
+      root.add(balls.parasite, balls.impulse, ring, shell);
+      this.orbs.push({ root, balls, ring, shell, id: 0 });
       this.group.add(root);
     }
     this.orbs.forEach((v, i) => {
@@ -132,9 +165,11 @@ export class InfectionVisuals {
       // Máy khách nhận 30 lần/giây: bám mượt theo vị trí mới
       if (v.id !== o.id) { v.id = o.id; v.root.position.set(o.x, o.y, o.z); } else v.root.position.lerp(_o.set(o.x, o.y, o.z), 0.6);
       const beat = 0.5 + 0.5 * Math.sin(time * (o.boom ? 34 : 14)), left = o.boom ? Math.max(0, o.boom - time) / def.fuse : 1;
-      v.ball.material.color.setHex(hex).multiplyScalar(0.9 + beat * 1.4);
-      v.ball.scale.setScalar((impulse ? 1.15 : 1) * (1 + beat * 0.15));
-      v.ball.rotation.set(time * 7, time * 5, 0);
+      const ball = v.balls[o.kind];
+      v.balls.parasite.visible = !impulse; v.balls.impulse.visible = impulse;
+      pulseBomb(ball, beat);
+      ball.scale.setScalar((THROW.radius / HAND_BOMB_RADIUS) * (1 + (o.boom ? beat * 0.12 : 0)));
+      if (!o.boom) ball.rotation.set(time * 7, time * 5, 0);   // dính rồi thì thôi xoay
       // Vòng trên mặt đất đúng bán kính nổ, khép dần vào tâm; bọng mờ cho thấy cả chiều cao
       v.ring.visible = v.shell.visible = !!o.boom;
       v.ring.scale.setScalar(def.radius * (0.35 + 0.65 * left)); v.shell.scale.setScalar(def.radius);
@@ -189,46 +224,4 @@ function parasiteGeometry() {
   parasite = new THREE.BufferGeometry();
   parasite.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   return parasite;
-}
-
-const arcs = new Map<string, THREE.BufferGeometry>();
-/** Hình quạt mỏng trước mặt (−Z), mép ngoài sáng, đuôi mờ. */
-function arcGeometry(range: number, half: number) {
-  const key = `${range}:${half}`;
-  let g = arcs.get(key);
-  if (!g) {
-    const v: number[] = [], c: number[] = [], n = 28, h = (half * Math.PI) / 180, r0 = range * 0.62;
-    for (let i = 0; i < n; i++) {
-      const p = (j: number, r: number) => { const a = -h + (2 * h * j) / n; return [Math.sin(a) * r, 0, -Math.cos(a) * r]; }, k0 = (i / n) ** 1.6, k1 = ((i + 1) / n) ** 1.6, q = [[p(i, r0), 0], [p(i, range), k0], [p(i + 1, range), k1], [p(i, r0), 0], [p(i + 1, range), k1], [p(i + 1, r0), 0]] as [number[], number][];
-      for (const [x, k] of q) { v.push(...x); c.push(k, k, k); }
-    }
-    g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    arcs.set(key, g);
-  }
-  return g;
-}
-
-/** Hộp đạn gỗ sơn xanh lính, dấu ngôi sao trống đồng và mũi tên sáng xoay phía trên. */
-function crate(): THREE.Group {
-  const g = new THREE.Group(), body = new THREE.Group(), cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 160;
-  const x = cv.getContext('2d')!;
-  x.fillStyle = '#5a6a3c'; x.fillRect(0, 0, 256, 160);
-  for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? '#536338' : '#617242'; x.fillRect(0, i * 40, 256, 38); }
-  x.strokeStyle = '#2e381e'; x.lineWidth = 12; x.strokeRect(6, 6, 244, 148);
-  x.fillStyle = '#f0d27a'; x.font = '700 64px "Times New Roman", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ĐẠN', 128, 84);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.18 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x3a3f42, roughness: 0.5, metalness: 0.5 });
-  const b = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.4), mat); b.position.y = 0.18;
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.44), steel); lid.position.y = 0.375;
-  body.add(b, lid);
-  for (const s of [-0.2, 0.2]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.37, 0.42), steel); k.position.set(s * 1.35, 0.185, 0); body.add(k); }
-  body.traverse((o) => { o.castShadow = o.receiveShadow = true; });
-  const mark = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.3, 0.35) }));
-  mark.rotation.x = Math.PI;
-  const spin = new THREE.Group(); spin.add(mark);
-  g.add(body, spin);
-  return g;
 }

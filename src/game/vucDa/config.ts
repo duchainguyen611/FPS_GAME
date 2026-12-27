@@ -39,8 +39,8 @@ export const RULES = {
   fallDamage: 30, fallY: -1.5, bigHit: 40, bigGuard: 0.75, emptySession: 90, useRange: 2.2,
   medkit: { time: 1.5, heal: 55, range: 2 }, grenades: 2,
   nade: { damage: 360, radius: 4 },
-  /** share 1: mỗi lần lấy đầy kho. Đặc tả để 0,5 với hai thùng một ải; người dùng 2026-12-26 chốt một thùng một ải nên một lượt bằng hai lượt cũ. */
-  ammo: { primary: 6, secondary: 4, hold: 1, share: 1, cooldown: 35, dryWait: 5, dryEvery: 20 },
+  /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). */
+  ammo: { primary: 6, secondary: 4, hold: 1, cooldown: 60, dryWait: 5, dryEvery: 20 },
   score: { perDamage: 100, rescue: 30, objective: 20, stage: 100 },
   hold: { breaker: 2, power: 2, valve: 3, cabinet: 1.5, latch: 2, winch: BAL.winch.holdSeconds } as Record<Machine, number>,
   circle: { radius: 5, seconds: 20 }, cart: { speed: 2, escort: 5, block: 4, steps: [30, 60, 90] },

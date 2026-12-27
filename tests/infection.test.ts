@@ -374,17 +374,15 @@ describe('Đại Dịch V4.1.1 — bom ký sinh', () => {
     expect(run(r, PARASITE.seconds + 1).filter((e) => e.t === 'infected')).toHaveLength(1);
     expect([z.infections, r.infectedCount]).toEqual([1, 1]);
   });
-  it('06: ba phát súng khác nhau gỡ được, nhiều viên của một phát tính một; tự gỡ giữ đủ 2 giây; không có điểm', () => {
+  it('06: ba phát súng khác nhau gỡ được, nhiều viên của một phát tính một; tự mình (súng, lựu) không gỡ được, lựu đồng đội thì được; không có điểm', () => {
     const { r, z, h, a } = setup();
     h.serum = false; r.expose(z.id, h.id);
     expect([r.rescueHit(h.id, a.id, 1), r.rescueHit(h.id, a.id, 1), r.rescueHit(h.id, h.id, 2)]).toEqual([true, false, false]);
     r.rescueHit(h.id, a.id, 2); r.rescueHit(h.id, a.id, 3);
     expect([r.marked(h.id), a.score]).toEqual([false, 0]);
     a.serum = false; r.expose(z.id, a.id);
-    r.selfRemove(a.id, true, 1.5); r.selfRemove(a.id, false, DT); r.selfRemove(a.id, true, 1.5);
-    expect(r.marked(a.id)).toBe(true);
-    r.selfRemove(a.id, true, 0.5);
-    expect(r.marked(a.id)).toBe(false);
+    expect([r.rescueHit(a.id, a.id, 9), r.cleanse(a.id, a.id), r.marked(a.id)]).toEqual([false, false, true]);
+    expect([r.cleanse(a.id, h.id), r.marked(a.id)]).toEqual([true, false]);
   });
 });
 
@@ -519,7 +517,7 @@ describe('Đại Dịch — quay lại V4 theo trận (16)', () => {
     r.heroDown(h.id, of(r, 'zombie')[0].id);
     expect(h.role).toBe('zombie');
   });
-  it('ngoại hình 8 quái vật như bản V4: vóc dáng và màu không đổi', () => {
+  it('vóc dáng và màu nhận diện 8 quái vật đúng số đã chốt (Quái Trùm to hơn theo ý người dùng 2026-12-26)', () => {
     expect(Object.values(ZOMBIES).map((z) => [z.id, z.hp, z.look.scale, z.look.skin, z.look.glow])).toMatchSnapshot();
   });
 });

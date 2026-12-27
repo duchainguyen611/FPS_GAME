@@ -1,5 +1,6 @@
 import { wrapAngle } from '../core/math';
 import { HIT_FEEL, markerScale } from '../game/hitFeel';
+import type { Pierce } from '../game/damage';
 import type { Character, Side, Team } from '../game/character';
 import { SIDE_NAME } from '../game/character';
 import { outfitOf } from '../game/assets';
@@ -29,6 +30,12 @@ const WALLBANG_SVG = `<svg class="hs wb" viewBox="0 0 34 30" width="25" height="
   + `<path fill="#fff" d="M17 13.4 L26.2 13.4 L28 14.6 L26.2 15.8 L17 15.8Z"/>`
   + `<path stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" d="M29.6 10.4 L31.2 8.6 M30.6 14.6 L33 14.6 M29.6 18.8 L31.2 20.6 M27.7 9.4 L28 7.6 M27.7 19.8 L28 21.6"/>`
   + `</svg>`;
+
+/** Bắn xiên: một viên đi qua người đứng trước rồi trúng người đứng sau. */
+const BODY_PIERCE_SVG = `<svg class="hs wb" viewBox="0 0 44 30" width="34" height="23" aria-label="Bắn xiên">`
+  + `<g fill="#fff"><circle cx="11" cy="5" r="4"/><path d="M4 11 Q11 8 18 11 V13 H4Z M4 17.500 H18 V20 L15.500 20 V29 H6.500 V20 H4Z"/>`
+  + `<circle cx="28" cy="5" r="4"/><path d="M21 11 Q28 8 35 11 V13 H21Z M21 17.500 H35 V20 L32.500 20 V29 H23.500 V20 H21Z"/>`
+  + `<path fill="#ffcf4a" d="M0 14.300 H37 V12 L44 15.250 L37 18.500 V16.200 H0Z"/></g></svg>`;
 
 const HEADSHOT_SVG = `<svg class="hs" viewBox="0 0 27 30" width="22" height="24" aria-label="Trúng đầu">`
   + `<defs><mask id="hs-hole"><rect width="27" height="30" fill="#fff"/>`
@@ -472,7 +479,7 @@ export class Hud {
     this.centerTimer = dur;
   }
 
-  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null, wallbang = false, heroIcon = '') {
+  kill(killer: Character | null, victim: Character, weaponId: WeaponId, head: boolean, involvesPlayer: boolean, assister: Character | null = null, wallbang: Pierce = false, heroIcon = '') {
     const el = document.createElement('div');
     // Hình khẩu súng / lựu có màu giống menu mua (nòng quay sang phải, về phía người bị hạ); chưa có hình thì ghi tên
     const name = WEAPONS[weaponId]?.name ?? weaponId, icon = colorIconUrl(weaponId);
@@ -480,7 +487,7 @@ export class Hud {
     el.className = 'kf' + (involvesPlayer ? ' mine' : '');
     el.innerHTML = (killer ? `<span class="${nameClass(killer)}">${killer.name}</span>` : '') +
       (killer && assister ? `<span class="as"> + </span><span class="${nameClass(assister)}">${assister.name}</span>` : '') +
-      `<span class="w">${weapon}</span>${wallbang ? WALLBANG_SVG : ''}${head ? HEADSHOT_SVG : ''}<span class="${nameClass(victim)}">${victim.name}</span>`;
+      `<span class="w">${weapon}</span>${wallbang === 'body' ? BODY_PIERCE_SVG : wallbang ? WALLBANG_SVG : ''}${head ? HEADSHOT_SVG : ''}<span class="${nameClass(victim)}">${victim.name}</span>`;
     this.killfeed.appendChild(el);
     while (this.killfeed.children.length > 6) this.killfeed.firstElementChild!.remove();
     setTimeout(() => el.remove(), 7000);

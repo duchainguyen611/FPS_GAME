@@ -12,7 +12,7 @@ await page.evaluate(async () => {
   const row = (h) => list.map((s) => `<span style="--h:${h}px" class="t">${s}</span>`).join('');
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:linear-gradient(90deg,#20252b 50%,#b98a5a 50%);padding:20px;color:#fff';
-  el.innerHTML = `<style>.t{margin:14px 26px;display:inline-block}.big .t svg{height:var(--h)}</style><div class="big">${row(210)}</div><div class="big">${row(66)}</div>`
+  el.innerHTML = `<style>.t{margin:14px 26px;display:inline-block}.big .t img{height:var(--h)}</style><div class="big">${row(210)}</div><div class="big">${row(66)}</div>`
     + list.map((s, i) => `<div class="kf inf-kf" style="position:static;display:inline-flex;margin:8px"><span class="orange">Quân</span><span class="w">${s}</span><span class="blue">Tuấn ${i}</span></div>`).join('')
     + '<div id="cuts" style="display:flex"></div>';
   document.body.append(el);

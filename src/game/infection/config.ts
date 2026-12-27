@@ -141,21 +141,21 @@ export interface ZombieDef {
 /** Bảng 8 chủng. HP và ngoại hình giữ nguyên từ V4; kỹ năng theo V4.1.1 mục 3; tốc độ chạy là số thử nghiệm. */
 export const ZOMBIES: Record<ZombieId, ZombieDef> = {
   boss: { id: 'boss', name: 'Quái Trùm', role: 'Mở đường', hp: 12000, speed: 6.35, skill: 'Khiên sét', tip: 'Chạy nhanh thêm 25%, giảm 65% sát thương súng, 25% cận chiến, 50% lực đẩy trong 3 giây', kind: 'shield', cooldown: 18, duration: 3, mods: { speed: 1.25, gun: 0.35, melee: 0.75, push: 0.5 },
-    look: { scale: [1.26, 1.14, 1.24], arm: 1.12, head: 0.92, skin: 0x6a2224, dark: 0x260e10, glow: 0xff3a24 } },
+    look: { scale: [1.42, 1.3, 1.4], arm: 1.12, head: 0.92, skin: 0x6a2224, dark: 0x260e10, glow: 0xff3a24 } },
   mutant: { id: 'mutant', name: 'Đột Biến', role: 'Cơ động', hp: 4500, speed: 6.4, skill: 'Cuồng tốc', tip: 'Chạy nhanh thêm 45% trong 4 giây, cào không mất tốc', kind: 'dash', cooldown: 12, duration: 4, mods: { speed: 1.45 },
-    look: { scale: [1.12, 1.0, 1.1], arm: 1.12, head: 0.94, skin: 0x8c5c44, dark: 0x3a2018, glow: 0xffa040 } },
+    look: { scale: [1.12, 1.0, 1.1], arm: 1.12, head: 0.94, skin: 0x2c7c88, dark: 0x0e2430, glow: 0x3fe4f0 } },
   armored: { id: 'armored', name: 'Thiết Giáp', role: 'Chống chịu', hp: 6500, speed: 5.95, skill: 'Xung phong', tip: 'Chạy nhanh thêm 25%, giảm 45% sát thương súng, 20% cận chiến, 50% lực đẩy trong 4 giây', kind: 'rush', cooldown: 16, duration: 4, mods: { speed: 1.25, gun: 0.55, melee: 0.8, push: 0.5 },
-    look: { scale: [1.2, 1.0, 1.18], arm: 1.0, head: 0.95, skin: 0x7d7f82, dark: 0x33363a, glow: 0x9fd4ff } },
+    look: { scale: [1.2, 1.0, 1.18], arm: 1.0, head: 0.95, skin: 0xa8b2ba, dark: 0x2a3038, glow: 0xc4e2ff } },
   shade: { id: 'shade', name: 'Ẩn Ảnh', role: 'Tiếp cận', hp: 3500, speed: 6.5, skill: 'Ẩn thân', tip: 'Gần như tàng hình 5 giây, bị bắn thì lộ thoáng qua, cào thì hiện hẳn. Nhảy cao hơn 15%', kind: 'veil', cooldown: 17, duration: 5,
     look: { scale: [0.86, 1.03, 0.84], arm: 1.1, head: 0.95, skin: 0x4a3a62, dark: 0x140f1f, glow: 0xb070ff } },
-  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Giữ E ngắm, thả để ném. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu không được cứu', kind: 'parasite', cooldown: 24, duration: 0,
+  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Bấm E cầm bom, giữ chuột trái ngắm, thả để ném. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu đồng đội không cứu', kind: 'parasite', cooldown: 24, duration: 0,
     look: { scale: [1.04, 0.98, 1.12], arm: 1.0, head: 1.0, skin: 0x5e7a4a, dark: 0x1e2a18, glow: 0x7dff5a } },
   mist: { id: 'mist', name: 'Hắc Vụ', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Phun khói', tip: 'Phun màn khói phía trước, bán kính 3,5 m trong 5 giây, che mắt cả hai phe', kind: 'smoke', cooldown: 16, duration: 5,
     look: { scale: [1.0, 1.02, 1.0], arm: 1.04, head: 0.96, skin: 0x4b5054, dark: 0x121416, glow: 0xc8d4dc } },
   ape: { id: 'ape', name: 'Vượn Dịch', role: 'Vượt địa hình', hp: 3800, speed: 6.45, skill: 'Siêu nhảy', tip: 'Trong 5 giây, hai cú nhảy kế tiếp cao gấp 1,85 lần và xa hơn', kind: 'jump', cooldown: 14, duration: 5,
-    look: { scale: [1.06, 0.93, 1.04], arm: 1.34, head: 0.98, skin: 0x6b5a44, dark: 0x231b12, glow: 0xffe08a } },
-  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Giữ E ngắm, thả để ném. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
-    look: { scale: [1.14, 1.03, 1.12], arm: 1.05, head: 0.92, skin: 0x6e4a3e, dark: 0x1f120e, glow: 0xff5a1f } },
+    look: { scale: [1.06, 0.93, 1.04], arm: 1.34, head: 0.98, skin: 0x8c6a24, dark: 0x2a1c0e, glow: 0xffd83a } },
+  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Bấm E cầm bom, giữ chuột trái ngắm, thả để ném. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
+    look: { scale: [1.14, 1.03, 1.12], arm: 1.05, head: 0.92, skin: 0x34343e, dark: 0x08080c, glow: 0x35a4ff } },
 };
 /** Chủng người chơi chọn được (mọi chủng trừ Boss), thứ tự phím 1–7. */
 export const PICKABLE: ZombieId[] = ['mutant', 'armored', 'shade', 'healer', 'mist', 'ape', 'frenzy'];
@@ -179,11 +179,11 @@ export const SKILL = {
 };
 
 /** Hai quả ném của Dược Thi và Cuồng Thi (V4.1.1 mục 3.1): tốc độ ném (m/s), quãng bay tối đa (m), bán kính quả (m). */
-export const THROW = { speed: 16, range: 22, radius: 0.12, handSide: 0.28, handFront: 0.45, handDrop: 0.12 };
+export const THROW = { speed: 16, range: 22, radius: 0.12, handSide: 0.28, handFront: 0.45, handDrop: 0.12, /** Rút bom lên tay rồi mới ném được; tay còn vươn sau khi quả rời tay (giây). */ draw: 0.22, follow: 0.3 };
 /** Bom xung lực: nổ sau khi chạm (giây), bán kính (m), đẩy ngang / lên tối đa (m), phần Hero chịu, giây giữa hai xung trên một người. */
-export const IMPULSE = { fuse: 0.55, radius: 3.8, push: 2.8, up: 0.65, heroMul: 0.35, gap: 2 };
-/** Bom ký sinh: nổ sau khi chạm, bán kính, số người tối đa, giây tới lúc hoá zombie; cách gỡ dấu; giây miễn nhiễm sau khi chặn / gỡ. */
-export const PARASITE = { fuse: 0.65, radius: 3, max: 2, seconds: 5, hits: 3, hitPad: 0.12, nadeRadius: 3, selfSeconds: 2, selfSpeed: 0.5, immune: 8 };
+export const IMPULSE = { fuse: 0.55, radius: 3.8, push: 5.5, up: 1, heroMul: 0.35, gap: 2 };
+/** Bom ký sinh: nổ sau khi chạm, bán kính, số người tối đa, giây tới lúc hoá zombie; số phát đồng đội phải bắn, bán kính lựu của đồng đội gỡ được (người dính KHÔNG tự gỡ được, người dùng 2026-12-27); giây miễn nhiễm sau khi chặn / gỡ. */
+export const PARASITE = { fuse: 0.65, radius: 3, max: 2, seconds: 5, hits: 3, hitPad: 0.12, nadeRadius: 3, immune: 8 };
 
 export interface ClawHit { range: number; /** Giây từ lúc bấm tới từng nhát. */ hits: number[]; interval: number; /** Máu Hero mất mỗi nhát. */ dmg: number }
 /** Đòn cào (V4.1.1 mục 4.1): lây người thường, trừ máu Hero. */
@@ -275,10 +275,14 @@ export const ZOMBIE_SPAWN = { minHuman: 16, clearance: 1.6, sight: 45, crowdRadi
  */
 export const BOT = { react: [0.15, 0.3] as [number, number], aimErr: 2.2, turn: 10, think: 0.12, teamwork: 0.85 } as const;
 
-/** Vóc dáng Hero so với người thường. */
-export const HERO_LOOK: Record<HeroId, { scale: [number, number, number]; arm: number; /** Màu sáng nhận diện. */ glow: number }> = { guardian: { scale: [1.08, 1.04, 1.08], arm: 1, glow: 0xffc34a }, blade: { scale: [1, 1.02, 1], arm: 1, glow: 0x35e6a4 }, thunder: { scale: [1.07, 0.98, 1.07], arm: 1, glow: 0xffa126 } };
+/**
+ * Vóc dáng Hero so với người thường, chỉ đổi hình (vùng trúng đạn của Hero vẫn 1:1). `legs`: chân dài thêm so với thân (người dùng
+ * 2026-12-26: "chân hơi ngắn"). Tỉ lệ cao chọn để ba Hero cao bằng nhau: đứng yên đỉnh mũ 1,93 m, không tính sừng, mào, gai
+ * (người dùng 2026-12-27); Lôi Kích đứng chúi người nên tỉ lệ lớn hơn.
+ */
+export const HERO_LOOK: Record<HeroId, { scale: [number, number, number]; arm: number; legs: number; /** Màu sáng nhận diện. */ glow: number }> = { guardian: { scale: [1.05, 0.954, 1.05], arm: 1, legs: 1.15, glow: 0xffc34a }, blade: { scale: [0.97, 0.951, 0.97], arm: 1, legs: 1.17, glow: 0x35e6a4 }, thunder: { scale: [1.04, 0.958, 1.04], arm: 1, legs: 1.15, glow: 0xffa126 } };
 /** Hiệu ứng biến hình (morph.ts): thời lượng từng loại (giây), số hiệu ứng cùng lúc, số cụm khói, số mảnh. */
-export const MORPH = { /** Màu lúc vừa bị nhiễm (xanh độc, khác hẳn ánh sáng Hero). */ infect: 0x7dff5a, seconds: { infect: 1.25, form: 0.9, hero: 1.2 }, pool: 8, puffs: 22, shards: 16 };
+export const MORPH = { /** Màu lúc vừa bị nhiễm (xanh độc, khác hẳn ánh sáng Hero). */ infect: 0x7dff5a, seconds: { infect: 1.25, form: 0.9, hero: 1.2 }, pool: 8, puffs: 22, shards: 34 };
 /** Đòn Hero: chênh cao tối đa (m). */
 export const HERO_REACH_Y = 1.9;
 
@@ -325,8 +329,8 @@ export const AI = {
   /** Bot chọn chủng xong sau chừng này giây (không nhanh hơn người thật). */
   turnPick: [1.2, 2.8] as [number, number],
   perchBail: 3, perchClimbers: 3, climbSpread: 14, jumpSeconds: 1.8,
-  /** Lái cú nhảy: tầm bật (m), đà tối thiểu (m/s, và phần của đà cần), trôi ngang cho phép (m/s), tự nắn thẳng, phanh khi tới, khoảng áp sát thành bục, khoảng dò mép (m). */
-  jumpSteer: { reach: 1.95, run: 2.6, speed: 0.85, drift: 0.7, straighten: 1.2, brake: 5, wall: 1.15, edge: 0.18 },
+  /** Lái cú nhảy: tầm bật (m), đà tối thiểu (m/s, và phần của đà cần), trôi ngang cho phép (m/s), tự nắn thẳng, phanh khi tới, khoảng áp sát thành bục, khoảng dò mép (m); khe ngang tầm rộng hơn `gap` (m) và thấp hơn không quá `level` (m) thì cũng bật nhảy. */
+  jumpSteer: { reach: 1.95, run: 2.6, speed: 0.85, drift: 0.7, straighten: 1.2, brake: 5, wall: 1.15, edge: 0.18, gap: 1.7, level: 0.4 },
   /** Dò nóc nhảy tới được (hops.ts): bậc cao nhất, tầm xa, khoảng giữa hai điểm dò, số chặng, số lối mỗi nóc, độ cao tối đa, giây thử, ưu tiên đáp gần đích, tốc độ thử. */
   hop: { rise: 1.12, reach: 3.1, spacing: 1.2, steps: 7, ways: 6, maxY: 5.2, trySeconds: 1.6, landWeight: 6, speeds: [0.8, 1, 1.3] },
   /** Chiến thuật (tactics.ts): giây đổi chỗ khi chạy vòng; bán kính tính "có đồng đội bên cạnh"; tụ đàn (m, giây). */
@@ -346,8 +350,8 @@ export const AI = {
   cut: { hunters: 2, min: 9, again: 5, speed: 2 },
   /** Bị bắn lùi: chừng này giây không tới gần thêm (m) thì đổi nhánh. */
   stall: { seconds: 3.5, gain: 1.5, min: 7 },
-  /** Người bị dấu ký sinh: đồng đội xa hơn (m) hoặc còn ít giây hơn thì tự gỡ; cứu bạn trong tầm (m), trừ khi zombie gần hơn (m). */
-  rescue: { mate: 14, late: 2.9, range: 26, busy: 4.5 },
+  /** Người bị dấu ký sinh: không ai trong tầm này (m) thì chạy lại chỗ đồng đội gần nhất; cứu bạn trong tầm (m), trừ khi zombie gần hơn (m). */
+  rescue: { mate: 14, range: 26, busy: 4.5 },
   /** Chọn Hero: trừ điểm mỗi Hero cùng loại đã có, cộng cho Lôi Kích khi còn Quái Trùm, độ ngẫu nhiên. Hộ Vệ không đuổi xa đồng đội quá (m). */
   heroPick: { taken: 0.7, boss: 0.3, jitter: 0.6 }, guardLeash: 12,
   /** Người né quả sắp nổ khi trong chừng này lần bán kính. */

@@ -13,7 +13,8 @@ const OUTLINE_SKIP = new Set(['decal', 'sleeve_badge', 'glass']);
  */
 export const OLD_HEAD_SCALE = { width: 0.95, height: 0.82 };
 import type { Character } from './character';
-import { BONES, creatureGeometry, creatureMaterial, creatureMesh, creaturePose, type Bone } from './infection/creature';
+import { BOMB_IN_HAND, handBomb, updateHandBomb } from './infection/handBomb';
+import { BONES, creatureGeometry, creatureMaterial, creatureMesh, creaturePose, creatureTick, LEG_SPREAD, stretchLegs, type Bone } from './infection/creature';
 import type { CreatureLook } from './infection/mode';
 import { TpHands, tpHandsOn } from './tpHands';
 import { WEAPONS, type WeaponId } from './weapons';
@@ -141,7 +142,7 @@ function holdOf(id: WeaponId): string {
   return h;
 }
 
-const _eu = new THREE.Euler(), _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
+const _eu = new THREE.Euler(), _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0), _zAxis = new THREE.Vector3(0, 0, 1);
 const FADE = 0.15;
 const _z = new THREE.Vector3(0, 0, 1);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -300,6 +301,12 @@ export class GlbCharacterModel {
     this.tweaked.clear();
   }
 
+  /** Như tweak nhưng xoay theo trục của xương cha. */
+  private tweakFirst(bone: THREE.Object3D, q: THREE.Quaternion) {
+    if (!this.tweaked.has(bone)) this.tweaked.set(bone, bone.quaternion.clone());
+    bone.quaternion.premultiply(q);
+  }
+
   private outlines: THREE.SkinnedMesh[] = [];
   private outlined = false;
 
@@ -313,6 +320,8 @@ export class GlbCharacterModel {
 
   /** Đại Dịch: đang là zombie / Hero (game gán trước mỗi lần update); null = người thường. */
   creature: CreatureLook | null = null;
+  /** Đang đứng xa mắt nhìn: thân zombie / Hero dùng bản nhẹ (game gán, xem CREATURE_FAR). */
+  creatureFar = false;
   private skin: { mesh: THREE.SkinnedMesh; hull: THREE.SkinnedMesh; hidden: THREE.Object3D[]; form: string } | null = null;
 
   /** Đổi thân người ↔ thân zombie / Hero: ẩn lưới gốc, gắn lưới mới vào cùng bộ xương (hoạt ảnh giữ nguyên). */
@@ -322,11 +331,14 @@ export class GlbCharacterModel {
       if (!this.skin) return;
       for (const o of [this.skin.mesh, this.skin.hull]) o.removeFromParent();
       this.skin.mesh.skeleton.dispose();
+      this.holdBomb(null, 0);
       for (const o of this.skin.hidden) o.visible = true;
       this.tpHands?.setVisible(true);
       for (const h of this.outlines) h.visible = this.outlined;
       this.skin = null;
       body.scale.set(1, 1, 1);
+      stretchLegs(null, (b) => body.getObjectByName(b));
+      body.position.y = 0;
       this.upperArmL?.scale.set(1, 1, 1); this.upperArmR?.scale.set(1, 1, 1);
       return;
     }
@@ -340,9 +352,10 @@ export class GlbCharacterModel {
       this.skin = { mesh, hull, hidden, form: '' };
     }
     const s = this.skin;
-    if (s.form !== k.form) {
-      s.form = k.form;
-      s.mesh.geometry = s.hull.geometry = creatureGeometry(k.form);
+    const shape = `${k.form}:${this.creatureFar ? 'far' : 'tp'}`;
+    if (s.form !== shape) {
+      s.form = shape;
+      s.mesh.geometry = s.hull.geometry = creatureGeometry(k.form, this.creatureFar ? 'far' : 'tp');
       addOutlineNormals(s.mesh.geometry);
       body.scale.set(...k.scale);
       this.upperArmL?.scale.setScalar(k.arm); this.upperArmR?.scale.setScalar(k.arm);
@@ -355,16 +368,41 @@ export class GlbCharacterModel {
     s.hull.visible = this.outlined && k.finish !== 'veil';
   }
 
+  /** Quả bom kỹ năng trong lòng bàn tay phải (Dược Thi, Cuồng Thi đang cầm bom). */
+  private bomb: { kind: string; o: THREE.Object3D } | null = null;
+  private holdBomb(k: CreatureLook | null, time: number) {
+    const b = k?.bomb && k.bomb.thrown <= 0 ? k.bomb : null;
+    if (this.bomb && this.bomb.kind !== b?.kind) { this.bomb.o.removeFromParent(); this.bomb = null; }
+    if (!b) return;
+    if (!this.bomb) {
+      const hand = this.body!.getObjectByName('Hand_R');
+      if (!hand) return;
+      const o = handBomb(b.kind);
+      o.position.set(...BOMB_IN_HAND.tp.at); o.scale.setScalar(BOMB_IN_HAND.tp.scale);
+      hand.add(o);
+      this.bomb = { kind: b.kind, o };
+    }
+    updateHandBomb(this.bomb.o, time, b.aim);
+  }
+
   /** Dáng thân trên của zombie / Hero, ghi đè xương sau hoạt ảnh (chân vẫn theo clip). */
   private poseCreature(c: Character, k: CreatureLook, time: number) {
+    creatureTick(time);
     const a = this.low, step = a ? (a.time / Math.max(0.01, a.getClip().duration)) * Math.PI * 2 : 0;
-    const pose = creaturePose({ form: k.form, time, step, run: clamp(c.hSpeed() / 6, 0, 1), air: !c.onGround, pitch: c.pitch, swing: k.swing, cast: k.cast, guard: k.guard, seed: c.id });
+    const pose = creaturePose({ form: k.form, time, step, run: clamp(c.hSpeed() / 6, 0, 1), air: !c.onGround, pitch: c.pitch, swing: k.swing, cast: k.cast, guard: k.guard, seed: c.id, bomb: k.bomb });
+    this.holdBomb(k, time);
     for (const b of BONES) {
       const r = pose[b as Bone], o = r && this.body!.getObjectByName(b);
       if (!r || !o) continue;
       if (!this.tweaked.has(o)) this.tweaked.set(o, o.quaternion.clone());
       o.quaternion.setFromEuler(_eu.set(r[0], r[1], r[2]));
     }
+    for (const [s, side] of [['L', 1], ['R', -1]] as const) {   // choãi chân, bàn chân vẫn đặt phẳng
+      const leg = this.body!.getObjectByName(`UpperLeg_${s}`), foot = this.body!.getObjectByName(`Foot_${s}`);
+      if (leg) this.tweakFirst(leg, _q.setFromAxisAngle(_zAxis, side * LEG_SPREAD[k.form]));
+      if (foot) this.tweakFirst(foot, _q.setFromAxisAngle(_zAxis, -side * LEG_SPREAD[k.form]));
+    }
+    this.body!.position.y = stretchLegs(k.form, (b) => this.body!.getObjectByName(b)) * k.scale[1];
   }
 
   /** `variant`: chọn bộ đồ (thường là id nhân vật, để mỗi người một kiểu và giữ nguyên cả trận). */
@@ -379,6 +417,7 @@ export class GlbCharacterModel {
     this.body.removeFromParent();
     this.body = null;
     this.skin = null;
+    this.bomb = null;
   }
 
   private dress(outfit: Outfit) {

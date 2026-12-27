@@ -109,6 +109,16 @@ describe('Vực Đá: vòng đời trận', () => {
       });
     }
   });
+  it('tiếp đạn đầy luôn băng đang lắp, và mỗi phút một lần', () => {
+    const b = bench(), m = b.mode, a = b.chars[0]; m['enterStage'](1, true); m['startWave'](0); m['groups'] = [];
+    const s = sidesOf(m, m.ammoSpots()[0])[0], p = a.slots.primary!, q = a.slots.secondary!, full = [p.reserve, q.reserve];
+    const take = (secs: number) => idle(b, secs, () => { a.pos.set(s.x, s.y, s.z); m.slot(a).guard = b.time + 9; m.use(a, true, b.dt); return p.mag === p.def.mag; });
+    p.mag = 1; q.mag = 0;   // kho còn đầy, chỉ vơi băng: vẫn lấy được
+    take(RULES.ammo.hold + 0.3);
+    expect([p.mag, q.mag, p.reserve, q.reserve]).toEqual([p.def.mag, q.def.mag, ...full]);
+    p.mag = p.reserve = 1; take(55); expect(p.mag).toBe(1);
+    take(8); expect([p.mag, p.reserve]).toEqual([p.def.mag, full[0]]);
+  });
   it('cạn sạch đạn ở xa thùng: 5 giây sau có một băng súng phụ, rồi mỗi 20 giây một băng', () => {
     const b = bench(), m = b.mode, a = b.chars[0]; m['enterStage'](4, true); m['startWave'](0); m['groups'] = [];
     const p = toWorld(4, 14, 95), q = a.slots.secondary!, empty = () => { a.pos.set(p.x, 0, p.z); m.slot(a).guard = b.time + 9; a.slots.primary!.mag = a.slots.primary!.reserve = q.mag = q.reserve = 0; };

@@ -24,7 +24,7 @@ export interface Solid {
   /** Cột tròn: hình vẽ là trụ nội tiếp trong hộp. */
   round?: boolean;
   /** Hình vẽ riêng (build.ts), hộp vẫn chặn. */
-  shape?: 'tree' | 'statue' | 'urn' | 'stele' | 'bell' | 'rail' | 'parapet' | 'lantern' | 'tomb' | 'screen' | 'crate' | 'plinth';
+  shape?: 'tree' | 'statue' | 'urn' | 'stele' | 'bell' | 'rail' | 'parapet' | 'lantern' | 'tomb' | 'screen' | 'crate' | 'plinth' | 'leap';
 }
 const S = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, skin: Skin, o: Partial<Solid> = {}): Solid => ({ x0, z0, x1, z1, y0, y1, skin, ...o });
 const stair = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, axis: 'x' | 'z', up: 1 | -1, n: number): Solid =>
@@ -135,7 +135,7 @@ export interface Climb { from: At; via: At[]; /** Điểm đáp trên bệ; bỏ
  * Mỗi bệ có hai lối nhảy trở lên để zombie đánh được từ nhiều phía; V4.2 M14 (2026-12-26) thêm một lối cho các bệ gần như không ai phá được. `top` điểm đặt chân, `exit` chỗ nhảy xuống.
  * `over`: phải đứng trên bệ kia rồi mới nhảy tiếp (`overVia` tính từ bệ đó).
  */
-export interface Perch { id: string; name: string; cap: number; near: string; posts: [number, number][]; x0: number; z0: number; x1: number; z1: number; base: number; y: number; climbs: Climb[]; top: At; exit: At; /** Mọi chỗ nhảy xuống được, chọn chỗ gần nhất. */ exits?: At[]; over?: string; overVia?: At[] }
+export interface Perch { id: string; name: string; cap: number; near: string; posts: [number, number][]; x0: number; z0: number; x1: number; z1: number; base: number; y: number; climbs: Climb[]; top: At; exit: At; /** Mọi chỗ nhảy xuống được, chọn chỗ gần nhất. */ exits?: At[]; over?: string; overVia?: At[]; /** Bục của tuyến nhảy ({@link LEAP_ROUTES}): lưới đi bộ chỉ thả xuống được, muốn lên thì phải nhảy. */ leap?: boolean }
 const v3 = (x: number, y: number, z: number): At => ({ x, y, z });
 const HIGH: Climb[] = [
   { from: v3(-2.9, 2.8, 23.6), via: [v3(-5.9, 3.7, 23.8)] },                                                  // từ mặt đài, qua khe
@@ -180,6 +180,34 @@ export const JUMP_LINKS: JumpLink[] = [
   { from: v3(-29.9, 0, -7), via: [v3(-31.65, 0.9, -7), v3(-33.45, 1.8, -7)], to: v3(-35.9, RAMPART.h, -7) },
   { from: v3(9.4, 0, 3.4), via: [v3(9.55, 0.9, 5.3), v3(9.55, 1.8, 6.85), v3(9.55, 2.65, 8.4)], to: v3(8, DECK, 8.4) },   // trong điện, chui qua lỗ sàn lên lầu
 ];
+/**
+ * Bục của chín tuyến nhảy (người dùng 2026-12-26, bộ nâng cấp Đại Dịch): tâm x, z, độ cao mặt, bề rộng x và z.
+ * Tuyến ghép từ các bục này và nóc vật có sẵn (vạc đồng, tượng, bình phong, bệ đảo sen). Mặt sàn đích luôn có thêm cầu thang.
+ */
+const LEAP_PADS: Record<string, [x: number, z: number, y: number, w: number, d: number]> = {
+  W1: [-8.46, -9.5, 0.72, 1.75, 1.75], W3: [-6.46, -4.54, 2.09, 1.57, 1.55], W4: [-6.07, -2.18, 2.81, 1.46, 1.54], W6: [-9.49, -11.43, 1.45, 1.34, 1.34], W8: [-7.02, -14.84, 2.27, 1.38, 1.38], W9: [-4.73, -13.63, 2.41, 1.3, 1.3],
+  E1: [8.46, -9.5, 0.72, 1.75, 1.75], E3: [6.46, -4.54, 2.09, 1.57, 1.55], E4: [6.07, -2.18, 2.81, 1.46, 1.54], E6: [9.49, -11.43, 1.45, 1.34, 1.34], E8: [7.02, -14.84, 2.27, 1.38, 1.38], E9: [4.73, -13.63, 2.41, 1.3, 1.3],
+  B1: [24.54, -3.34, 0.77, 1.74, 1.74], B2: [23.43, -6.21, 1.53, 1.6, 1.6], B3: [21.26, -4.13, 2.24, 1.55, 1.55], B4: [19.2, -1.54, 2.91, 1.68, 1.57], T1: [22.84, -9.26, 2.28, 1.5, 1.5], T2: [24.65, -10.15, 2.91, 1.53, 1.53],
+  S1: [10.4, 13.51, 0.77, 1.75, 1.75], S2: [7.41, 13.65, 1.54, 1.81, 1.81], S3: [4.1, 12.86, 2.26, 1.43, 1.43], S4: [0.9, 12.7, 2.88, 1.48, 1.4],
+  L3: [-29.31, 22.75, 2.08, 1.49, 1.49], L4: [-28.51, 25.4, 1.36, 1.62, 1.62], L5: [-30.89, 24.08, 0.73, 1.63, 1.63],
+  H1: [-18.04, 24.11, 0.74, 1.68, 1.68], H2: [-20.28, 22.06, 1.5, 1.8, 1.8], H3: [-21.87, 19.14, 2.22, 1.56, 1.56], H4: [-20.41, 16.31, 1.47, 1.66, 1.66], H5: [-17.49, 16.96, 0.74, 1.7, 1.7],
+  P1: [-27.73, 2.51, 0.78, 1.84, 1.84], P2: [-30.36, 1.5, 1.57, 1.68, 1.68], P3: [-32.96, -0.66, 2.22, 1.5, 1.5],
+};
+/** Một tuyến nhảy: đi được cả hai chiều, mỗi mốc là chỗ đặt chân. */
+export interface LeapRoute { id: string; name: string; nodes: At[] }
+const pad = (id: string): At => { const [x, z, y] = LEAP_PADS[id]; return v3(x, y, z); };
+export const LEAP_ROUTES: LeapRoute[] = [
+  ...([['W', 'Hiên Tây', -1], ['E', 'Hiên Đông', 1]] as const).map(([k, name, s]) => ({ id: k, name, nodes: [v3(s * 10.5, 0, -9.7), pad(`${k}1`), v3(s * 6, 1.35, -7.4), pad(`${k}3`), pad(`${k}4`), v3(s * 6.3, DECK, 0.3)] })),
+  { id: 'N', name: 'Bình Phong', nodes: [pad('W1'), pad('W6'), v3(-9.5, 2.1, -13.6), pad('W8'), pad('W9'), v3(-2.94, 2.5, -12.7), v3(0, 2.5, -12.7), v3(2.94, 2.5, -12.7), pad('E9'), pad('E8'), v3(9.5, 2.1, -13.6), pad('E6'), pad('E1')] },
+  { id: 'B', name: 'Cầu Gió', nodes: [v3(26.4, 0, -3), pad('B1'), pad('B2'), pad('B3'), pad('B4'), v3(18.94, DECK, 1.88)] },
+  { id: 'T', name: 'Lầu Chuông', nodes: [v3(26.4, 0, -3), pad('B1'), pad('B2'), pad('T1'), pad('T2'), v3(26.95, DECK, -9.71)] },
+  { id: 'S', name: 'Cửa Nam', nodes: [v3(12.14, 0, 11.65), pad('S1'), pad('S2'), pad('S3'), pad('S4'), v3(0.86, DECK, 10.02)] },
+  { id: 'L', name: 'Liên Đài', nodes: [v3(-34, 0, 14.33), v3(-31.4, 0.85, 15.4), v3(-31.4, 1.7, 17.3), v3(-31.5, 2.5, 20.5), pad('L3'), pad('L4'), pad('L5')] },
+  { id: 'H', name: 'Hồ Sen', nodes: [v3(-15.43, 0, 23.57), pad('H1'), pad('H2'), pad('H3'), pad('H4'), pad('H5'), v3(-15.04, 0, 15.42)] },
+  { id: 'P', name: 'Tường Tây', nodes: [v3(-25.02, 0, 3.34), pad('P1'), pad('P2'), pad('P3'), v3(-35.98, RAMPART.h, -0.84)] },
+];
+/** Các tuyến dẫn từ mặt đất lên sàn trên: bot đi như lối nhảy tắt ({@link JUMP_LINKS}). */
+export const LEAP_LINKS: JumpLink[] = LEAP_ROUTES.filter((r) => ['W', 'E', 'B', 'T', 'S', 'P'].includes(r.id)).map(({ nodes }) => ({ from: nodes[0], via: nodes.slice(1, -1), to: nodes.at(-1)! }));
 /** Tường thấp gấp khúc quanh đài tế lễ. */
 const FOLDS: [number, number, number, number][] = [[-10.6, 13.8, -10.2, 17.4], [-10.2, 13.8, -5.4, 14.2], [-10.6, 25.4, -10.2, 28.4], [-10.2, 28, -5.4, 28.4]];
 
@@ -234,7 +262,7 @@ function build(): Solid[] {
   for (const x of [-10.7, 10.7]) out.push(pillar(x, 5.6, DECK, 6.4));
   out.push(S(-2, 3.9, 2, 5.7, DECK, DECK + 2.1, 'lacquer'));   // khám thờ giữa lầu
   const y = DECK;
-  out.push(railX(-10.4, -6.6, H.z0 + 0.12, y), railX(-4, 4, H.z0 + 0.12, y), railX(6.6, 10.4, H.z0 + 0.12, y));
+  out.push(railX(-10.4, -7.3, H.z0 + 0.12, y), railX(-4, 4, H.z0 + 0.12, y), railX(7.3, 10.4, H.z0 + 0.12, y));   // hở 1,7 m cạnh cột: chỗ đáp của tuyến Hiên Tây, Hiên Đông
   out.push(railX(-10.4, -1.4, H.z1 - 0.12, y), railX(1.4, 10.4, H.z1 - 0.12, y));
   out.push(railZ(1.7, 10.4, H.x0 + 0.12, y), railZ(4.4, 10.4, H.x1 - 0.12, y), railZ(-0.6, 0.8, H.x1 - 0.12, y));
   // Cầu thang ngoài phía tây điện
@@ -325,6 +353,7 @@ function build(): Solid[] {
       out.push(S(v.x - STEP_HALF, v.z - STEP_HALF, v.x + STEP_HALF, v.z + STEP_HALF, Math.min(c.floor ?? p.base, v.y), v.y, wet ? 'stone' : 'wood', { shape: wet ? 'plinth' : 'crate' }));
     }
   }
+  for (const [x, z, h, w, d] of Object.values(LEAP_PADS)) out.push(S(x - w / 2, z - d / 2, x + w / 2, z + d / 2, x < POND.x1 && x > POND.x0 && z > POND.z0 && z < POND.z1 ? POND.floor : 0, h, 'moss', { shape: 'leap' }));
   for (const [x0, z0, x1, z1] of FOLDS) out.push(S(x0, z0, x1, z1, 0, 1.9, 'moss'));
   // Cây sứ trong bồn đá; đèn đá
   for (const [x, z] of [[-31, -13], [-19, 1.4], [-13, 24.5], [15.2, 27], [18.6, -3.4], [33, -19.6], [-34.6, 30], [15.4, 30.4], [-12.4, -29.6], [28, -29.8]])
@@ -397,19 +426,19 @@ export const AREAS: Area[] = [
   { id: 'court', name: 'Sân chầu', x0: -15, z0: -22, x1: 15, z1: -2, y: 0, capacity: 3, links: ['gate', 'west_yard', 'east_yard', 'hall', 'gallery'],
     posts: [at(-5.6, -10), at(6, -16), at(0, -5)], escape: [at(-17.4, -15), at(17.4, -12), at(0, 1.5)], supply: [at(0, -16), at(-10.4, -5)] },
   { id: 'rampart', name: 'Tường thành', x0: -40, z0: -24, x1: -35, z1: 13, y: RAMPART.h, capacity: 3, links: ['west_yard', 'pond'],
-    posts: [at(-36.6, -11, 2.7), at(-36.6, -7.4, 2.7), at(-36.6, 2.2, 2.7), at(-38.6, 4, 2.7)], escape: [at(-38.5, -24.4), at(-38.5, 14.4), at(-33, 0)], supply: [at(-33, 10.4)] },
+    posts: [at(-36.6, -11, 2.7), at(-36.6, -7.4, 2.7), at(-36.6, 2.2, 2.7), at(-38.6, 4, 2.7)], escape: [at(-38.5, -24.4), at(-38.5, 14.4), at(-33.2, 2)], supply: [at(-33, 10.4)] },
   { id: 'west_yard', name: 'Sân tây', x0: -34, z0: -25, x1: -15, z1: 6, y: 0, capacity: 2, links: ['court', 'rampart', 'corridor_w', 'north_w'],
     posts: [at(-19, -8), at(-28, -16.6)], escape: [at(-17.4, -15), at(-33, 5)], supply: [at(-28.4, -6.4), at(-19, -19)] },
   { id: 'corridor_w', name: 'Hành lang tây', x0: -31, z0: 6, x1: -11, z1: 12, y: 0, capacity: 1, links: ['west_yard', 'pond', 'hall', 'back_yard'],
     posts: [at(-20, 9)], escape: [at(-15, 4), at(-14, 13)], supply: [] },
   { id: 'hall', name: 'Điện U Minh', x0: -11, z0: -1, x1: 11, z1: 11, y: 0, capacity: 2, links: ['court', 'corridor_w', 'corridor_e', 'back_yard'],
-    posts: [at(-8, 3), at(7.2, 9)], escape: [at(-5, 12.6), at(5, 12.6), at(0, -2.4), at(13, 2.6)], supply: [at(8, 5)] },
+    posts: [at(-8, 3), at(7.2, 9)], escape: [at(-5, 12.6), at(5.7, 12.4), at(0, -2.4), at(13, 2.6)], supply: [at(8, 5)] },
   { id: 'gallery', name: 'Lầu điện', x0: -11, z0: -1, x1: 11, z1: 11, y: DECK, capacity: 4, links: ['court', 'bridge'],
-    posts: [at(-7, 1.6, DECK), at(7.4, 1.4, DECK), at(-6.6, 8.6, DECK), at(6.2, 8.8, DECK), at(0, 8.8, DECK)], escape: [at(14, 2.6, DECK), at(-12.4, -0.4, DECK), at(5.3, -2.4)], supply: [] },
+    posts: [at(-7, 1.6, DECK), at(7.4, 1.4, DECK), at(-6.6, 8.6, DECK), at(6.2, 8.8, DECK), at(0, 8.8, DECK)], escape: [at(14, 2.6, DECK), at(-12.4, -0.4, DECK), at(3.4, -2.2)], supply: [] },
   { id: 'bridge', name: 'Cầu nối', x0: 11, z0: -5, x1: 30.2, z1: 4.2, y: DECK, capacity: 1, links: ['gallery', 'belfry'],
-    posts: [at(24, 2.6, DECK)], escape: [at(18.9, -0.6), at(28.6, -6, DECK)], supply: [] },
+    posts: [at(24, 2.6, DECK)], escape: [at(16.8, -1), at(28.6, -6, DECK)], supply: [] },
   { id: 'belfry', name: 'Gác Vọng Nguyệt', x0: 26, z0: -14, x1: 36, z1: -5, y: DECK, capacity: 4, links: ['bridge', 'east_yard'],
-    posts: [at(27.4, -12.4, DECK), at(27.4, -6.8, DECK), at(34.2, -7, DECK), at(33.4, -12.4, DECK)], escape: [at(35, -15.2, DECK), at(28.6, -3, DECK), at(24.6, -9.5)], supply: [] },
+    posts: [at(27.4, -12.4, DECK), at(27.4, -6.8, DECK), at(34.2, -7, DECK), at(33.4, -12.4, DECK)], escape: [at(35, -15.2, DECK), at(28.6, -3, DECK), at(25, -7.9)], supply: [] },
   { id: 'east_yard', name: 'Sân đông', x0: 16, z0: -25, x1: 40, z1: 1, y: 0, capacity: 2, links: ['court', 'belfry', 'corridor_e', 'north_e', 'tomb_top'],
     posts: [at(17.6, -9.4), at(24.6, -18)], escape: [at(17.4, -12), at(38, -2)], supply: [at(23.6, -12), at(38, -10)] },
   { id: 'corridor_e', name: 'Hành lang đông', x0: 11, z0: 1, x1: 40, z1: 9, y: 0, capacity: 1, links: ['hall', 'east_yard', 'tomb_top', 'crypt', 'back_yard'],
@@ -436,16 +465,22 @@ export const AREAS: Area[] = [
 ];
 export const SUPPLY_POINTS: At[] = AREAS.flatMap((a) => a.supply);
 /**
- * Điểm đặt hòm đạn V4.1.1 (mục 5.1): 5 cụm, mỗi cụm 5 điểm. Đều ở sân thấp, gần lối ra hoặc đoạn nối nên phải rời chỗ thủ mới lấy được;
- * `lane` là lối đi (hai hòm một cụm nên ở hai lối). tests/coLang.test.ts kiểm tra chỗ trống, đường đi, khoảng cách tới chỗ hồi sinh.
+ * Điểm đặt hòm đạn V4.1.1 (mục 5.1): 5 cụm, mỗi đợt mỗi cụm hai hòm ở hai lối khác nhau (`lane`), không trùng đợt trước. Phần lớn ở sân thấp, gần lối ra
+ * hoặc đoạn nối nên phải rời chỗ thủ mới lấy được. Dòng thứ hai mỗi cụm: 18 điểm của bộ nâng cấp 2026-12-26, sáu điểm trên cao chung lối 'cao' để mỗi cụm
+ * không ra hai hòm trên cao. tests/coLang.test.ts kiểm tra chỗ trống, đường đi, khoảng cách tới chỗ thủ và chỗ hồi sinh.
  */
-const cluster = (name: string, pts: [lane: string, x: number, z: number][]) => pts.map(([lane, x, z]) => ({ x, y: 0, z, cluster: name, lane }));
+const cluster = (name: string, pts: [lane: string, x: number, z: number, y?: number][]) => pts.map(([lane, x, z, y = 0]) => ({ x, y, z, cluster: name, lane }));
 export const SUPPLY_CLUSTERS = [
-  ...cluster('Cổng Ba Vòm', [['gate', 0, -30], ['court', 6.2, -21.4], ['court', 0, -16], ['north_w', -29, -29.6], ['north_w', -14, -27.6]]),
-  ...cluster('Tường Thành', [['rampart', -33, 10.4], ['west_yard', -28.4, -6.4], ['west_yard', -19, -19], ['court', -10.4, -5], ['corridor_w', -22, 9]]),
-  ...cluster('Gác Vọng Nguyệt', [['east_yard', 23.6, -12], ['east_yard', 38, -10], ['north_e', 33, -29.6], ['corridor_e', 33, 3], ['north_e', 20, -24.6]]),
-  ...cluster('Hồ Bích Liên', [['pond', -35, 24], ['south', -28, 30.6], ['pond', -25, 12.8], ['back_yard', -13, 23], ['south', -14, 28.4]]),
-  ...cluster('Sân Sau – Hầm Huyền Thạch', [['back_yard', 11, 27.4], ['crypt', 27, 21.4], ['hall', 8, 5], ['corridor_e', 16.6, 9.4], ['crypt', 36.6, 20.8]]),
+  ...cluster('Cổng Ba Vòm', [['gate', 0, -30], ['court', 6.2, -21.4], ['court', 0, -16], ['north_w', -29, -29.6], ['north_w', -14, -27.6],
+    ['court', -4, -16.15], ['court', 7.6, -19.84], ['court', -1.4, -6.2]]),
+  ...cluster('Tường Thành', [['rampart', -33, 10.4], ['west_yard', -28.4, -6.4], ['west_yard', -19, -19], ['court', -10.4, -5], ['corridor_w', -22, 9],
+    ['west_yard', -17.4, -7], ['west_yard', -28, -2.1], ['cao', -37.13, -9.2, RAMPART.h]]),
+  ...cluster('Gác Vọng Nguyệt', [['east_yard', 23.6, -12], ['east_yard', 38, -10], ['north_e', 33, -29.6], ['corridor_e', 33, 3], ['north_e', 20, -24.6],
+    ['east_yard', 24.17, -1.12], ['corridor_e', 30.27, 6.08], ['cao', 21.66, 2.53, DECK], ['cao', 32.64, -8.64, DECK]]),
+  ...cluster('Hồ Bích Liên', [['pond', -35, 24], ['south', -28, 30.6], ['pond', -25, 12.8], ['back_yard', -13, 23], ['south', -14, 28.4],
+    ['pond', -24.98, 22.76, 0.06], ['back_yard', -7.18, 12.77], ['pond', -20.44, 12.67]]),
+  ...cluster('Sân Sau – Hầm Huyền Thạch', [['back_yard', 11, 27.4], ['crypt', 27, 21.4], ['hall', 8, 5], ['corridor_e', 16.6, 9.4], ['crypt', 36.6, 20.8],
+    ['corridor_e', 14.06, 8.08], ['back_yard', 4.66, 28], ['cao', -3.54, 6.67, DECK], ['cao', 28.83, 21.23, MOUND.top], ['cao', 0.8, 24.2, ALTAR.h2]]),
 ];
 
 /** 16 chỗ xuất phát của người: rải quanh sân chầu, điện, sân sau. */

@@ -51,10 +51,8 @@ export class VucDaHud {
   reduced = false;
   readonly hits = new VucDaHits();
   private root = document.createElement('div');
-  private cursor = document.getElementById('vcursor')!;
   private cache = new Map<string, string>();
-  private hovered: HTMLElement | null = null;
-  private cx = 0; private cy = 0; private tab = -1;
+  private tab = -1;
   private m: VucDaMode | null = null; private p: Character | null = null;
   private noteLeft = 0; private tipLeft = 0; private told = new Set<string>(); private tips: string[] = [];
   private seenRest = '';
@@ -64,8 +62,8 @@ export class VucDaHud {
     this.root.id = 'vd-hud'; this.root.className = 'hidden';
     this.root.innerHTML = ['top', 'team', 'bag', 'marks', 'use', 'note', 'tip', 'down', 'board hidden', 'panel hidden', 'scene hidden'].map((c) => `<div class="vd-${c}"></div>`).join('') + '<div class="vd-flash"></div>';
     this.root.append(this.hits.layer);
-    parent.insertBefore(this.root, this.cursor.parentElement === parent ? this.cursor : null);
-    this.q('.vd-panel').addEventListener('click', (e) => this.press(this.target(e.target as HTMLElement)));
+    parent.append(this.root);
+    this.q('.vd-panel').addEventListener('click', (e) => this.press((e.target as HTMLElement).closest('button')));
     window.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
   }
   private q(s: string) { return this.root.querySelector<HTMLElement>(s)!; }
@@ -85,10 +83,10 @@ export class VucDaHud {
   open(panel: VdPanel, m: VucDaMode, p: Character) {
     if (!m.shopping || (panel === 'up' && m.phase !== 'rest')) return;
     this.panel = panel; this.m = m; this.p = p; this.tab = -1;
-    this.q('.vd-panel').classList.remove('hidden'); this.cursor.classList.remove('hidden');
-    this.cx = innerWidth / 2; this.cy = innerHeight / 2; this.draw(); this.moveCursor(0, 0, !!document.pointerLockElement);
+    this.q('.vd-panel').classList.remove('hidden');
+    this.draw();
   }
-  close(_unlocked = false) { if (this.panel) this.cursor.classList.add('hidden'); this.panel = null; this.hovered = null; this.q('.vd-panel').classList.add('hidden'); }
+  close(_unlocked = false) { this.panel = null; this.q('.vd-panel').classList.add('hidden'); }
   relocked() { /* không có dòng nhắc riêng */ }
   /** Phím B: kho súng (giữa ải thì bảng nâng cấp trước). */
   toggle(m: VucDaMode, p: Character) {
@@ -112,22 +110,15 @@ export class VucDaHud {
   }
   private up(k: UpKind) { if (canUp(this.m!.slot(this.p!).ups, k)) { this.onAct('up', k); this.close(); } }
   private gun(id: WeaponId) { this.onAct('gun', id); this.tab = -1; this.draw(); }
-  private press(el: HTMLElement | null) {
-    if (!el || !this.panel || (el as HTMLButtonElement).disabled) return;
+  private press(el: HTMLButtonElement | null) {
+    if (!el || !this.panel || el.disabled) return;
     const d = el.dataset;
     if (d.tab !== undefined) { this.tab = Number(d.tab); this.draw(); } else if (d.gun) this.gun(d.gun as WeaponId); else if (d.up) this.up(d.up as UpKind);
-    else if (d.back) this.back(); else if (d.go) { this.panel = null; this.cursor.classList.add('hidden'); this.open(d.go as VdPanel, this.m!, this.p!); } else if (d.ready) { this.onAct('ready'); this.close(); }
+    else if (d.back) this.back(); else if (d.go) this.swap(); else if (d.ready) this.ready();
   }
-  private target(el: HTMLElement | null) { return el?.closest<HTMLElement>('#vd-hud .vd-panel button') ?? null; }
-  moveCursor(dx: number, dy: number, locked = true) {
-    this.cx = Math.max(0, Math.min(innerWidth - 2, this.cx + dx)); this.cy = Math.max(0, Math.min(innerHeight - 2, this.cy + dy));
-    this.cursor.style.display = locked ? '' : 'none';
-    if (!locked) return;
-    this.cursor.style.transform = `translate(${this.cx}px, ${this.cy}px)`;
-    const el = this.target(document.elementFromPoint(this.cx, this.cy) as HTMLElement | null);
-    if (el !== this.hovered) { this.hovered?.classList.remove('hover'); el?.classList.add('hover'); this.hovered = el; }
-  }
-  clickVirtual() { this.press(this.hovered); }
+  /** E đổi qua lại nâng cấp và kho súng ở giờ nghỉ, R sẵn sàng. */
+  swap() { if (this.panel && this.m!.phase === 'rest') this.open(this.panel === 'up' ? 'shop' : 'up', this.m!, this.p!); }
+  ready() { if (this.panel) { this.onAct('ready'); this.close(); } }
   sync(m: VucDaMode, p: Character) {
     // Vào giờ nghỉ: mở sẵn bảng nâng cấp một lần
     const key = `${m.stage}:${m.attempt}`;
@@ -137,17 +128,16 @@ export class VucDaHud {
   }
   private draw() {
     const m = this.m!, p = this.p!, s = m.slot(p), left = Math.max(0, Math.ceil(m.left)), n = (i: number) => (i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : '');
-    const ready = `<button data-ready="1" class="vd-ready${s.ready ? ' on' : ''}">${s.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'}</button>`;
+    const ready = `<button data-ready="1" class="vd-ready${s.ready ? ' on' : ''}">${s.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} <kbd>${keybinds.label('reload')}</kbd></button>`;
     let h = '';
-    if (this.panel === 'up') h = `<header><b>Chọn một nâng cấp</b><span>Còn <b>${left}</b> giây</span></header><div class="ups">${UPS.map((k, i) => { const v = s.ups[k], full = !canUp(s.ups, k); return `<button data-up="${k}"${full ? ' disabled' : ''} class="${s.pick === k ? 'on' : ''}">${n(i)}${icon(UP_ICON[k])}<h3>${UPGRADES[k].name}</h3><p>${UPGRADES[k].text}</p><small>${full ? 'Đã đủ 2 bậc' : `Bậc ${v}/2`}</small></button>`; }).join('')}</div><footer><button data-go="shop">Đổi súng</button><span>Không chọn thì game tự lấy theo thứ tự Sinh tồn, Hỏa lực, Hậu cần, Cứu hộ</span>${ready}</footer>`;
+    if (this.panel === 'up') h = `<header><b>Chọn một nâng cấp</b><span>Còn <b>${left}</b> giây</span></header><div class="ups">${UPS.map((k, i) => { const v = s.ups[k], full = !canUp(s.ups, k); return `<button data-up="${k}"${full ? ' disabled' : ''} class="${s.pick === k ? 'on' : ''}">${n(i)}${icon(UP_ICON[k])}<h3>${UPGRADES[k].name}</h3><p>${UPGRADES[k].text}</p><small>${full ? 'Đã đủ 2 bậc' : `Bậc ${v}/2`}</small></button>`; }).join('')}</div><footer><button data-go="shop">Đổi súng <kbd>${keybinds.label('use')}</kbd></button><span>Không chọn thì game tự lấy theo thứ tự Sinh tồn, Hỏa lực, Hậu cần, Cứu hộ</span>${ready}</footer>`;
     else {
       const img = (id: WeaponId) => { const u = colorIconUrl(id); return u ? `<img alt="" src="${u}">` : ''; }, own = (id: WeaponId) => s.gun.primary === id || s.gun.secondary === id;
       const cards = this.tab < 0 ? TABS.map((t, i) => { const o = GUNS[i].find(own); return `<button data-tab="${i}" class="${o ? 'on' : ''}">${n(i)}${img(o ?? GUNS[i][0])}<span>${t.name}</span>${o ? `<small>${WEAPONS[o].name}</small>` : ''}</button>`; })
         : GUNS[this.tab].map((id, i) => `<button data-gun="${id}" class="${own(id) ? 'on' : ''}">${n(i)}${img(id)}<span>${WEAPONS[id].name}</span>${own(id) ? '<small>Đang mang</small>' : ''}</button>`);
-      h = `<header><b>${this.tab < 0 ? 'Kho súng' : TABS[this.tab].name}</b><span>Miễn phí, còn <b>${left}</b> giây</span></header><div class="guns" style="--n:${cards.length > 5 ? Math.ceil(cards.length / 2) : cards.length}">${cards.join('')}</div><footer>${this.tab < 0 ? '' : '<button data-back="1">Quay lại</button>'}${m.phase === 'rest' ? '<button data-go="up">Nâng cấp</button>' : ''}<span>Súng khác nhau về cách bắn, sát thương bền gần như nhau trong chế độ này</span>${ready}</footer>`;
+      h = `<header><b>${this.tab < 0 ? 'Kho súng' : TABS[this.tab].name}</b><span>Miễn phí, còn <b>${left}</b> giây</span></header><div class="guns" style="--n:${cards.length > 5 ? Math.ceil(cards.length / 2) : cards.length}">${cards.join('')}</div><footer>${this.tab < 0 ? '' : `<button data-back="1">Quay lại <kbd>${keybinds.label('buy')}</kbd></button>`}${m.phase === 'rest' ? `<button data-go="up">Nâng cấp <kbd>${keybinds.label('use')}</kbd></button>` : ''}<span>Súng khác nhau về cách bắn, sát thương bền gần như nhau trong chế độ này</span>${ready}</footer>`;
     }
     this.html('.vd-panel', h);
-    if (this.hovered && !this.hovered.isConnected) { this.hovered = null; if (document.pointerLockElement) this.moveCursor(0, 0); }
   }
 
   // ───────── Thông báo ─────────
