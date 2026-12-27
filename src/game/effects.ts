@@ -374,7 +374,10 @@ function clawTexture() {
   return tex;
 }
 
-const _zAxis = new THREE.Vector3(0, 0, 1);
+const _zAxis = new THREE.Vector3(0, 0, 1), _mark = new THREE.Vector3();
+/** Chùm rãnh của một nhát cào: `side` lệch sang phải (m, âm là trái), `angle` độ nghiêng (rad): tay phải kéo từ trên phải xuống trái. */
+export const clawMarks = (heavy: boolean, left: boolean): { side: number; angle: number }[] =>
+  heavy ? [{ side: -0.27, angle: -1.3 }, { side: 0.27, angle: 1.3 }] : [left ? { side: -0.16, angle: -1.04 } : { side: 0.16, angle: 1.04 }];
 
 /** Vết đạn, tia lửa/mảnh vụn, đường đạn, lửa đầu nòng (gom pool để không tạo rác). */
 export class Effects {
@@ -627,10 +630,17 @@ export class Effects {
     this.scar(p, n, heavy ? Math.PI / 2 : -0.35, heavy ? 0.6 : 0.4, heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, this.slashMaterial);
     this.impact(p, n, kind, false, true);
   }
-  /** Quái vật cào vào tường: bốn rãnh chéo theo tay vung (`left`: tay trái), đòn mạnh to hơn. */
+  /**
+   * Quái vật cào vào tường: bốn rãnh chéo theo đúng tay vung, lệch sang bên tay đó; đòn mạnh hai tay để lại hai chùm khép vào giữa
+   * (người dùng 2026-12-27).
+   */
   claw(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, left: boolean) {
     if (this.noMark(p)) return;
-    this.scar(p, n, (left ? -1 : 1) * (heavy ? 1.3 : 1.04), 0.2, heavy ? 0.82 : 0.62, heavy ? 0.45 : 0.34, this.clawMaterial);
+    for (const m of clawMarks(heavy, left)) {
+      // "Phải" của người đang nhìn mặt tường, nằm trên mặt đó; sàn và trần thì theo hướng quay của vết
+      const d = this.dummy; d.position.copy(p); d.lookAt(this.v.copy(p).add(n));
+      this.scar(_mark.set(m.side, 0, 0).applyQuaternion(d.quaternion).add(p), n, m.angle, 0.12, heavy ? 0.82 : 0.62, heavy ? 0.38 : 0.34, this.clawMaterial);
+    }
     this.impact(p, n, kind, false, true);
   }
   /** Chiến Giáp: mỗi lưỡi khía một rãnh. Chỉ bung bụi một lần, chừa chỗ cho chớp và tia sáng ở tâm. */

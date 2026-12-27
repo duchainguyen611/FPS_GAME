@@ -70,7 +70,7 @@ export function pondWater(): THREE.ShaderMaterial {
       uReflMin: { value: 0.3 }, uReflMax: { value: 0.94 }, uReflCap: { value: 0.95 }, uDistort: { value: 0.32 },
       uRip: { value: Array.from({ length: LAKE.ripple.max }, () => new THREE.Vector4()) },
     },
-    vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
+    vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,   // ngang mặt bậc đá mép ao
   });
   m.name = 'lake_water';
   return m;

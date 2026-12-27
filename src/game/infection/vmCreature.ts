@@ -156,7 +156,7 @@ export class VmCreature {
     if (!k) return;
     creatureTick(time);
     if (k.form !== this.form) { this.form = k.form; this.mesh.geometry = creatureGeometry(k.form, 'fp'); }
-    this.mesh.material = creatureMaterial(k.finish === 'active' ? 'fpActive' : 'fp');
+    this.mesh.material = creatureMaterial(k.finish === 'veil' ? 'fpVeil' : k.finish === 'active' ? 'fpActive' : 'fp');
     this.holdBomb(k, time);
     const hero = isHeroForm(k.form), P = FP[k.form], sp = c.onGround ? c.hSpeed() : 0, run = Math.min(1, sp / 6);
     this.bob += dt * (4 + sp * 1.35);

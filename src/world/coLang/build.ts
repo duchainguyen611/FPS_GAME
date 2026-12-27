@@ -80,9 +80,11 @@ function stairs(k: Kit, s: Solid) {
 
 function rail(k: Kit, s: Solid) {
   const X = s.x1 - s.x0 > s.z1 - s.z0, a = X ? s.x0 : s.z0, b = X ? s.x1 : s.z1, m = X ? (s.z0 + s.z1) / 2 : (s.x0 + s.x1) / 2, n = Math.max(1, Math.round((b - a) / 1.3));
-  const put = (l: Layer, t0: number, t1: number, y0: number, y1: number, h: number, hex: number) => { const rot = t1 - t0 > y1 - y0, skip = rot ? (t1 - t0 > b - a - 0.01 ? '' : X ? 'ew' : 'ns') : 'tb'; if (X) bar(k, l, t0, s.y0 + y0, m - h, t1, s.y0 + y1, m + h, hex, { rot, skip }); else bar(k, l, m - h, s.y0 + y0, t0, m + h, s.y0 + y1, t1, hex, { rot, skip }); };
-  put('lacquer', a, b, 0.86, 0.945, 0.06, W); put('lacquer', a, b, 0.93, 0.955, 0.075, RED); put('lacquer', a, b, 0.1, 0.17, 0.045, RED); put('lacquer', a, b, 0.66, 0.71, 0.04, RED);
-  for (let i = 0; i <= n; i++) { const t = a + 0.05 + ((b - a - 0.1) * i) / n, c: V3 = X ? [t, s.y0 + 0.95, m] : [m, s.y0 + 0.95, t]; put('lacquer', t - 0.05, t + 0.05, 0, 0.94, 0.05, POST); turn(k, 'gilt', c[0], c[1], c[2], [[0.03, 0], [0.045, 0.025], [0, 0.07]], 5, GOLD); }
+  const pw = X ? 0.05 : 0.054;   // hai lan can gặp nhau ở góc dùng chung chỗ trụ: một trụ to hơn 4 mm để mặt không trùng (nháy)
+  const put = (l: Layer, t0: number, t1: number, y0: number, y1: number, h: number, hex: number) => { const rot = t1 - t0 > y1 - y0, skip = rot ? (t1 - t0 > b - a - 0.02 ? '' : X ? 'ew' : 'ns') : 'tb'; if (X) bar(k, l, t0, s.y0 + y0, m - h, t1, s.y0 + y1, m + h, hex, { rot, skip }); else bar(k, l, m - h, s.y0 + y0, t0, m + h, s.y0 + y1, t1, hex, { rot, skip }); };
+  const A = a + 0.004, B = b - 0.004;   // đầu thanh thụt vào sau mặt trụ
+  put('lacquer', A, B, 0.86, 0.945, 0.06, W); put('lacquer', A, B, 0.93, 0.955, 0.075, RED); put('lacquer', A, B, 0.1, 0.17, 0.045, RED); put('lacquer', A, B, 0.66, 0.71, 0.04, RED);
+  for (let i = 0; i <= n; i++) { const t = a + 0.05 + ((b - a - 0.1) * i) / n, c: V3 = X ? [t, s.y0 + 0.95, m] : [m, s.y0 + 0.95, t]; put('lacquer', t - pw, t + pw, 0, 0.94, pw, POST); turn(k, 'gilt', c[0], c[1], c[2], [[0.03, 0], [0.045, 0.025], [0, 0.07]], 5, GOLD); }
   for (let i = 0; i < n; i++) {   // ô chữ thọ cách điệu
     const t0 = a + 0.1 + ((b - a - 0.1) * i) / n, w = (b - a - 0.1) / n - 0.1;
     for (const u of [0.2, 0.4, 0.6, 0.8]) put('lacquer', t0 + w * u - 0.014, t0 + w * u + 0.014, 0.17, 0.66, 0.016, RED);
@@ -100,7 +102,7 @@ function parapet(k: Kit, s: Solid) {
     for (const e of [-1, 1]) {
       const f: Face = X ? (e < 0 ? 'n' : 's') : e < 0 ? 'w' : 'e', p = X ? (e < 0 ? s.z0 : s.z1) : e < 0 ? s.x0 : s.x1, o = NORMAL[f], G = (d: number, y: number, h = 0.018): V3 => [(X ? c + d : p) + o[0] * h, y, (X ? p : c + d) + o[2] * h];
       k.panel('plain', f, X ? c : p, X ? p : c, y0, y1, w * 0.7, 0.006, [0, 0, 1, 1], 0x1c1f1d);
-      for (const [d0, h0, d1, h1] of [[-q, y0, q, y1], [q, y0, -q, y1], [-q - 0.02, y0, q + 0.02, y0], [-q - 0.02, y1, q + 0.02, y1]]) tube(k, FINE, [G(d0, h0), G(d1, h1)], [0.026, 0.026], 3, PALE);
+      for (const [d0, h0, d1, h1, o2] of [[-q, y0, q, y1, 0.018], [q, y0, -q, y1, 0.022], [-q - 0.02, y0, q + 0.02, y0, 0.026], [-q - 0.02, y1, q + 0.02, y1, 0.026]]) tube(k, FINE, [G(d0, h0, o2), G(d1, h1, o2)], [0.026, 0.026], 3, PALE);
       k.lathe('plain', ...G(0, my - 0.05, 0.02), [[0.012, 0], [0.062, 0.05], [0.012, 0.1]], 4, 0x4f8f88);
     }
   }
@@ -179,7 +181,7 @@ function planter(k: Kit, s: Solid) {
 function screen(k: Kit, s: Solid) {   // bình phong đá: đế tạc, lòng chạm, mũ ngói nhỏ
   const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
   coping(k, 'granite', s.x0, s.z0, s.x1, s.z1, 0, 0.2, STONE, 1.4, { skip: 'b' }); coping(k, 'granite', s.x0 + 0.06, s.z0 + 0.08, s.x1 - 0.06, s.z1 - 0.08, 0.2, 0.36, PALE, 1.2, { skip: 'b' });
-  block(k, 'stone', s.x0 + 0.1, 0.36, s.z0 + 0.16, s.x1 - 0.1, 2.16, s.z1 - 0.16, STONE, { skip: 'tb' });
+  block(k, 'stone', s.x0 + 0.2, 0.36, s.z0 + 0.16, s.x1 - 0.2, 2.16, s.z1 - 0.16, STONE, { skip: 'tbew' });   // hai đầu nằm trong trụ: trùng mặt với trụ thì hình nháy
   for (const e of [s.x0 + 0.1, s.x1 - 0.36]) block(k, 'granite', e, 0.36, s.z0 + 0.1, e + 0.26, 2.16, s.z1 - 0.1, STONE, { skip: 'tb' });
   coping(k, 'granite', s.x0, s.z0 + 0.03, s.x1, s.z1 - 0.03, 2.14, 2.27, STONE, 1.1);
   for (const d of [-1, 1]) { const o: V3 = [0, 0.94, d * 0.34]; quadN(k, 'royal', [[s.x0 + 0.05, 2.27, z + d * 0.44], [s.x1 - 0.05, 2.27, z + d * 0.44], [s.x1 - 0.05, 2.46, z], [s.x0 + 0.05, 2.46, z]], [[0.05, 0], [0.05, 0], [0.45, 0.24], [0.45, 0.24]], [o, o, o, o], W); for (let i = 0; i < 34; i++) { const c = s.x0 + 0.12 + (i * (s.x1 - s.x0 - 0.24)) / 33; tube(k, 'royal', [[c, 2.29, z + d * 0.46], [c, 2.47, z + d * 0.02]], [0.04, 0.04], 5, W, 0.5); } }
@@ -299,9 +301,8 @@ function solid(k: Kit, s: Solid) {
   if (s.skin === 'planks') { block(k, l, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, W, { c: 0.01, step: 1.6 }); return; }
   if (s.skin === 'stone' && thin < 0.3) { block(k, 'granite', s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, PALE, { skip: sk, c: 0.02 }); return; }   // cột góc cũi
   if (s.skin === 'plaster') {
-    k.box(l, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, W, { skip: sk + 'tnsew' });
     block(k, l, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, W, { skip: sk, c: 0.012, step: 0.8 });
-    if (low && (w > 0.8 || d > 0.8)) { const e = 0.035, r = 0.3; for (const [a, c, b, g] of [[s.x0 - e, s.z0 - e, s.x1 + e, s.z0 + r], [s.x0 - e, s.z1 - r, s.x1 + e, s.z1 + e], [s.x0 - e, s.z0 + r, s.x0 + r, s.z1 - r], [s.x1 - r, s.z0 + r, s.x1 + e, s.z1 - r]]) if (b - a > 0.05 && g - c > 0.05) coping(k, 'granite', a, c, b, g, 0, 0.42, STONE, 1.1, { skip: 'b', c: 0.02 }); }
+    if (low && (w > 0.8 || d > 0.8)) { const u = X ? 0 : 0.004, e = 0.035 + u, r = Math.min(0.3, thin / 2); for (const [a, c, b, g] of [[s.x0 - e, s.z0 - e, s.x1 + e, s.z0 + r], [s.x0 - e, s.z1 - r, s.x1 + e, s.z1 + e], [s.x0 - e, s.z0 + r, s.x0 + r, s.z1 - r], [s.x1 - r, s.z0 + r, s.x1 + e, s.z1 - r]]) if (b - a > 0.05 && g - c > 0.05) coping(k, 'granite', a, c, b, g, 0, 0.42 + u, STONE, 1.1, { skip: 'b', c: 0.02 }); }
     if (s.y1 > 4) for (const [y, e, t] of [[s.y1 - 0.22, 0.06, 0.1], [s.y1 - 0.42, 0.035, 0.05]]) block(k, 'granite', s.x0 - e, y, s.z0 - e, s.x1 + e, y + t, s.z1 + e, PALE, { c: 0.02 });   // gờ chỉ dưới mái cổng
     return;
   }
@@ -315,8 +316,8 @@ function solid(k: Kit, s: Solid) {
   // Đá, gạch: thân khối xây + phiến mũ rời; khối lát mặt thì gờ phiến quanh mép
   const cap = Math.min(0.13, h * 0.2), over = 0.035, shift = (s.x0 * 0.31 + s.z0 * 0.17) % 3;
   if (s.top) {
-    const r = 0.36; block(k, l, s.x0, s.y0, s.z0, s.x1, s.y1 - 0.16, s.z1, W, { skip: sk + 't', step: 1, shift });
-    for (const [a, c, b, g] of [[s.x0 - over, s.z0 - over, s.x1 + over, s.z0 + r], [s.x0 - over, s.z1 - r, s.x1 + over, s.z1 + over], [s.x0 - over, s.z0 + r, s.x0 + r, s.z1 - r], [s.x1 - r, s.z0 + r, s.x1 + over, s.z1 - r]]) coping(k, 'granite', a, c, b, g, s.y1 - 0.16, s.y1, STONE, 1.1, { c: 0.024 });
+    const r = 0.36; block(k, l, s.x0, s.y0, s.z0, s.x1, s.y1 - 0.16, s.z1, W, { skip: 'tb', step: 1, shift });   // mặt đáy vẽ riêng ở dưới, vẽ hai lần là nháy
+    for (const [i, [a, c, b, g]] of [[s.x0 - over, s.z0 - over, s.x1 + over, s.z0 + r], [s.x0 - over, s.z1 - r, s.x1 + over, s.z1 + over], [s.x0 - over, s.z0 + r, s.x0 + r, s.z1 - r], [s.x1 - r, s.z0 + r, s.x1 + over, s.z1 - r]].entries()) coping(k, 'granite', a, c, b, g, s.y1 - 0.16 - i * 0.004, s.y1 - (i === 3 ? 0.012 : 0), STONE, 1.1, { c: 0.024 });   // mỗi cạnh lệch vài mm: sàn ghép nhiều mảnh không trùng mặt
     sheet(k, LAYER[s.top], [s.x0 + r, s.y1 - 0.004, s.z1 - r], [s.x1 - r, s.y1 - 0.004, s.z1 - r], [s.x0 + r, s.y1 - 0.004, s.z0 + r], [0, 1, 0], (p) => [p[0], p[2]], W, 1);
     if (!low) k.box(l, s.x0, s.y0, s.z0, s.x1, s.y0 + 0.01, s.z1, 0xb0aca0, { skip: 'tnsew' });
     return;
@@ -324,7 +325,7 @@ function solid(k: Kit, s: Solid) {
   if (s.skin === 'brick') looseBricks(k, s);
   const flush = h > 3.3 || !low && s.y0 > 2.4 && thin > 1.3;   // chiếu nghỉ cao, trần hầm: mặt đi lại, không mũ nhô
   block(k, l, s.x0, s.y0, s.z0, s.x1, flush ? s.y1 : s.y1 - cap, s.z1, W, { skip: flush ? sk : sk + 't', c: 0.03, step: 1, shift });
-  if (!flush) coping(k, 'granite', s.x0 - over, s.z0 - over, s.x1 + over, s.z1 + over, s.y1 - cap, s.y1 + 0.003, STONE, X || d > 0.6 ? 0.95 : 0.6);
+  if (!flush) coping(k, 'granite', s.x0 - over, s.z0 - over, s.x1 + over, s.z1 + over, s.y1 - cap - (X ? 0 : 0.004) - (Math.abs(Math.round(s.z0 * 7)) % 3) * 0.0085, s.y1 + 0.003, STONE, X || d > 0.6 ? 0.95 : 0.6);
   if (low && h > 2) { const e = 0.04; coping(k, FINE, s.x0 - e, s.z0 - e, s.x1 + e, s.z1 + e, 0, 0.24, 0xc4c0b0, 1.2, { skip: 'bt', c: 0.02 }); }
 }
 
@@ -374,7 +375,7 @@ function details(k: Kit) {
   // Đuốc trong hầm: bát dầu gắn tường, cao 2 m
   for (const [x, z, f] of [[22, 11.4, 's'], [27, 11.4, 's'], [32.6, 11.4, 's'], [22, 23.6, 'n'], [27, 23.6, 'n'], [32.6, 23.6, 'n']] as [number, number, Face][]) { const n = NORMAL[f][2], c = z + n * 0.2; tube(k, 'iron', [[x, 1.88, z], [x, 1.9, z + n * 0.14], [x, 2.02, c]], [0.022, 0.02, 0.018], 6, 0x4a4236); turn(k, 'bronze', x, 2.01, c, [[0.02, 0], [0.08, 0.02], [0.12, 0.07], [0.125, 0.095], [0.1, 0.09], [0, 0.07]], 14, W); fires.push({ kind: 'bowl', x, y: 2.07, z: c, w: 0.17, h: 0.3, k: 1 }); halos.push({ x, y: 2.2, z: c, r: 1.3, hex: WARM, k: 0.4, flick: 1 }); pools.push({ x, y: 0.024, z: z + n * 0.7, r: 2.6, hex: 0xff9440, k: 0.34, flick: 1 }); }
   // Cũi sắt: song đứng, đai ngang, nóc song; đèn lồng và biển
-  const C = CAGE, IR = 0x5a4c42;
+  const C = CAGE, IR = 0x5a4c42, posts = SOLIDS.filter((s) => s.skin === 'stone' && s.y1 === C.h && s.x1 - s.x0 < 0.3 && s.x0 > C.x0 - 0.1 && s.x1 < C.x1 + 0.1 && s.z0 > C.z0 - 0.1 && s.z1 < C.z1 + 0.1);   // song nằm trong cột góc thì bỏ
   for (const g of GRILLES) {
     const w = g.maxX - g.minX, d = g.maxZ - g.minZ, X = w > d, m = X ? (g.minZ + g.maxZ) / 2 : (g.minX + g.maxX) / 2, a = X ? g.minX : g.minZ, b = X ? g.maxX : g.maxZ;
     if (g.maxY - g.minY < 0.2) {
@@ -383,8 +384,8 @@ function details(k: Kit) {
       continue;
     }
     const n = Math.max(2, Math.round((b - a) / 0.2)), P = (t: number, y: number): V3 => (X ? [t, y, m] : [m, y, t]);
-    for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n; k.log('iron', P(t, g.minY), P(t, g.maxY), 0.017, 7, hash(i, a) < 0.3 ? 0x6e4e3a : IR, -1); }
-    for (const y of [g.minY + 0.08, (g.minY + g.maxY) / 2, g.maxY - 0.06]) if (X) bar(k, 'iron', a, y - 0.03, m - 0.028, b, y + 0.03, m + 0.028, 0x6a5a4e); else bar(k, 'iron', m - 0.028, y - 0.03, a, m + 0.028, y + 0.03, b, 0x6a5a4e);
+    for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n, q = P(t, 0); if (posts.some((s) => q[0] > s.x0 - 0.02 && q[0] < s.x1 + 0.02 && q[2] > s.z0 - 0.02 && q[2] < s.z1 + 0.02)) continue; k.log('iron', P(t, g.minY), P(t, g.maxY), 0.017, 7, hash(i, a) < 0.3 ? 0x6e4e3a : IR, -1); }
+    for (const y of [g.minY + 0.08, (g.minY + g.maxY) / 2, g.maxY - 0.06]) if (X) bar(k, 'iron', a + 0.01, y - 0.03, m - 0.028, b - 0.01, y + 0.03, m + 0.028, 0x6a5a4e); else bar(k, 'iron', m - 0.028, y - 0.03, a + 0.01, m + 0.028, y + 0.03, b - 0.01, 0x6a5a4e);
   }
   for (const x of [C.x0, C.x1 - C.bar]) bar(k, 'iron', x - 0.02, C.doorH, C.door[0], x + C.bar + 0.02, C.doorH + 0.12, C.door[1], 0x7a6a5c);   // đà sắt ngang cửa: phải ngồi mới chui qua
   sign(k, 'CŨI SẮT', 'w', C.x0 - 0.03, (C.door[0] + C.door[1]) / 2, 2.34, 1.5); paper(k, (C.x0 + C.x1) / 2, C.h, (C.z0 + C.z1) / 2, 0xff9a48);
@@ -448,6 +449,7 @@ function material(l: Layer): THREE.Material {
   if (l === LEAF || l === LITTER) return leafMat(`colang-${l}`);
   if (l === 'atlas') { const map = atlas(), m = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }); m.name = 'sign'; m.userData.roughness = 0.62; return m; }
   const o: Look = l === BARK ? { skin: 'bark', cast: true } : LOOK[l] ?? {}, s = o.skin ? skin3(o.skin) : null, m = new THREE.MeshLambertMaterial({ map: s?.map ?? null, vertexColors: true });
+  if (l === 'lacquer') { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1; }   // gờ gỗ ốp sát mặt tường: luôn thắng tường, khỏi nháy
   m.name = `colang-${l}`; m.userData.roughness = o.rough ?? 1; if (o.metal) m.userData.metalness = o.metal;
   if (s) { m.emissive.setHex(0xffffff); m.emissiveMap = s.map; m.emissiveIntensity = o.fill ?? FILL; m.userData.normalMap = s.normalMap; m.userData.normalScale = o.normal ?? 1; m.userData.roughnessMap = s.roughnessMap; } else m.userData.surface = -1;
   return o.age ? aged(m, o.age) : m;

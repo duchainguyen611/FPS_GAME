@@ -71,9 +71,11 @@ export const creatureGeometry = (id: FormId, part: Part = 'tp'): THREE.BufferGeo
 
 // ───────────── Vật liệu ─────────────
 
-export type Finish = 'base' | 'active' | 'veil' | 'weak' | 'fp' | 'fpActive';
+export type Finish = 'base' | 'active' | 'veil' | 'weak' | 'fp' | 'fpActive' | 'fpVeil';
 /** Độ mạnh phần tự sáng (mắt, lõi, khe sáng) theo trạng thái. */
-const GLOW: Record<Finish, number> = { base: 1.5, active: 3, weak: 3.4, veil: 0.6, fp: 0.9, fpActive: 1.8 };
+const GLOW: Record<Finish, number> = { base: 1.5, active: 3, weak: 3.4, veil: 0.6, fp: 0.9, fpActive: 1.8, fpVeil: 0.25 };
+/** Ẩn Ảnh tự nhìn tay mình lúc ẩn: chỉ còn bóng mờ, đủ biết tay đang ở đâu (người dùng 2026-12-27). */
+const FP_VEIL = 0.16;
 /** Ánh lên của da giáp, học theo hai boss Khe Vọng: phần tối vẫn rõ khối, mép nghiêng bắt sáng lạnh từ trên, ấm từ dưới. */
 export const CREATURE_LIGHT = {
   /** Nâng sáng theo màu mảng: mặt úp xuống, thêm cho mặt ngửa lên. */
@@ -97,9 +99,10 @@ export function creatureMaterial(f: Finish): THREE.MeshStandardMaterial {
   if (!m) {
     m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
     m.name = 'creature'; m.userData.surface = -1;
-    if (f === 'fp' || f === 'fpActive') m.color.setScalar(CREATURE_LIGHT.fpTint);
+    if (f.startsWith('fp')) m.color.setScalar(CREATURE_LIGHT.fpTint);
     if (f === 'weak') { m.emissive.setHex(0xff3418); m.emissiveIntensity = 0.55; }   // yếu tới mức dao kết liễu được: cả người loé đỏ
     if (f === 'veil') { m.transparent = true; m.opacity = SKILL.shadeOpacity; m.depthWrite = false; }
+    if (f === 'fpVeil') { m.transparent = true; m.opacity = FP_VEIL; }   // vẫn ghi độ sâu: các mảng tay không chồng lên nhau thành đậm
     const k = { value: GLOW[f] }, L = CREATURE_LIGHT;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.glowK = k; sh.uniforms.beastTime = clock;

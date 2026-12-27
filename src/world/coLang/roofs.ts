@@ -56,7 +56,7 @@ export function roof(k: Kit, r: Roof) {
       quadN(k, 'gilt', [V(a, ya - 0.18, 0.054), V(b, yb - 0.18, 0.054), V(b, yb - 0.15, 0.054), V(a, ya - 0.15, 0.054)], [[0, 0], [0, 0], [0, 0], [0, 0]], [nn, nn, nn, nn], 0xa8803c);
       quadN(k, 'lacquer', [V(a, ya - 0.2, 0), V(b, yb - 0.2, 0), V(b, yb - 0.2, 0.05), V(a, ya - 0.2, 0.05)], [[0, a], [0, b], [0.05, b], [0.05, a]], [[0, -1, 0], [0, -1, 0], [0, -1, 0], [0, -1, 0]], 0x8c7468);
     }
-    const beam = (o0: number, o1: number, ya: number, yb: number, d: number, hex: number) => (X ? k.box('lacquer', Math.min(e, e + dir * d), ya, mid + o0, Math.max(e, e + dir * d), yb, mid + o1, hex, { rot: o1 - o0 > yb - ya }) : k.box('lacquer', mid + o0, ya, Math.min(e, e + dir * d), mid + o1, yb, Math.max(e, e + dir * d), hex, { rot: o1 - o0 > yb - ya }));
+    const beam = (o0: number, o1: number, ya: number, yb: number, d: number, hex: number) => (X ? k.box('lacquer', Math.min(e, e + dir * d), ya, mid + o0, Math.max(e, e + dir * d), yb, mid + o1, hex, { rot: o1 - o0 > yb - ya, skip: dir < 0 ? 'e' : 'w' }) : k.box('lacquer', mid + o0, ya, Math.min(e, e + dir * d), mid + o1, yb, Math.max(e, e + dir * d), hex, { rot: o1 - o0 > yb - ya, skip: dir < 0 ? 's' : 'n' }));
     for (const t of rise > 1.6 ? [0.02, 0.36, 0.64] : [0.02, 0.5]) { const o = half * (1 - t) - 0.18; beam(-o, o, y0 + rise * t * 0.94, y0 + rise * t * 0.94 + 0.13, 0.035, 0xd0bcb0); }
     for (const s of [-1, 1]) beam(s * half * 0.42 - 0.06, s * half * 0.42 + 0.06, y0 + 0.12, y0 + rise * 0.36, 0.03, 0xc0aca0);
     if (rise > 0.9) { const d = Math.min(1.1, rise * 0.42), c = V(0, 0, 0); k.panel('atlas', f, c[0], c[2], y0 + rise * 0.5 - d / 2, y0 + rise * 0.5 + d / 2, d, 0.045, ATLAS.drum); }

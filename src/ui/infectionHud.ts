@@ -107,7 +107,7 @@ export class InfectionHud {
   show(on: boolean) {
     this.root.classList.toggle('hidden', !on);
     if (on) this.badges.ready(); else this.badges.clear();
-    this.veil.innerHTML = '';
+    this.veil.innerHTML = this.q('.inf-scratch').innerHTML = this.q('.inf-cut').innerHTML = '';
     this.endCast();
     this.close();
     this.cache.clear();
@@ -314,11 +314,17 @@ export class InfectionHud {
     }
   }
 
+  /** Dựng lại để hoạt ảnh chạy từ đầu, xong thì gỡ đi: để sót lại thì lần HUD hiện ra kế tiếp (vào trận mới) nó tự chạy lại. */
+  private play(el: HTMLElement, html: string, ms: number) {
+    el.innerHTML = html;
+    const own = el.firstElementChild;
+    setTimeout(() => { if (el.firstElementChild === own) el.innerHTML = ''; }, ms);
+  }
+
   /** Vệt cào hiện thoáng trên màn hình khi người chơi trúng vuốt. Tắt khi bật Giảm hiệu ứng. */
   /** Chính mình biến hình: màn hình loé màu của hình mới, gân toả từ mép vào. */
   private morph(color: number, hero: boolean) {
-    const el = this.veil;
-    el.innerHTML = `<div class="${hero ? 'hero' : 'zombie'}${this.reduced ? ' calm' : ''}" style="--m:#${color.toString(16).padStart(6, '0')}"><i></i>${this.reduced ? '' : RAYS + MORPH_VIEW}</div>`;   // dựng lại để chạy từ đầu
+    this.play(this.veil, `<div class="${hero ? 'hero' : 'zombie'}${this.reduced ? ' calm' : ''}" style="--m:#${color.toString(16).padStart(6, '0')}"><i></i>${this.reduced ? '' : RAYS + MORPH_VIEW}</div>`, 1700);
   }
   /** Kỹ năng nhìn bằng mắt mình: mép màn hình có hình riêng của từng kỹ năng, giữa màn hình luôn trống. Kỹ năng có thời gian tác dụng thì hiện tới lúc hết. */
   cast(id: number, kind: SkillKind, color: number) {
@@ -329,13 +335,12 @@ export class InfectionHud {
   private endCast() { this.casting = null; this.castEl.innerHTML = ''; }
   private scratch() {
     if (this.reduced) return;
-    const el = this.q('.inf-scratch');
-    el.innerHTML = SCRATCH;   // dựng lại để hoạt ảnh chạy từ đầu
+    this.play(this.q('.inf-scratch'), SCRATCH, 1100);
   }
 
   /** Người chơi là Hero vừa chém trúng: vệt chém loé ở tâm ngắm, hạ được thì to hơn. */
   heroHit(hero: HeroId, dead: boolean) {
-    this.q('.inf-cut').innerHTML = `<div class="${hero}${dead ? ' dead' : ''}">${heroCut(hero)}</div>`;
+    this.play(this.q('.inf-cut'), `<div class="${hero}${dead ? ' dead' : ''}">${heroCut(hero)}</div>`, 1500);
   }
 
   /** Người chơi trên máy này vừa hạ / lây nhiễm `victim` (sự kiện đã xác nhận): hiện huy hiệu. */

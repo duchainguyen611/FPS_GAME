@@ -2055,9 +2055,12 @@ export class Game implements BotWorld {
     this.viewmodel.root.visible = false;
     vm.root.visible = true;
     const bombs = [handBomb('parasite'), handBomb('impulse')];   // quả bom cầm tay của Dược Thi, Cuồng Thi
-    vm.root.add(...bombs);
+    const faint = creatureMesh('shade', () => bone);   // tay Ẩn Ảnh lúc ẩn
+    faint.material = creatureMaterial('fpVeil');
+    vm.root.add(...bombs, faint);
     this.postfx.precompileWith(vm.root, this.vmCamera, this.vmScene);
-    vm.root.remove(...bombs);
+    vm.root.remove(...bombs, faint);
+    faint.skeleton.dispose();
     vm.root.visible = false;
     this.viewmodel.root.visible = shown;
   }
