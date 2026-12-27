@@ -164,15 +164,36 @@ async function install(m: Manifest, files: GameFile[]) {
 
 // ───────── Luồng chính ─────────
 
+async function fetchManifest(ms: number): Promise<Manifest> {
+  const res = await fetch(new URL('manifest.json', ROOT), { cache: 'no-store', signal: AbortSignal.timeout(ms) });
+  if (!res.ok) throw new Error(`Máy chủ trả về lỗi ${res.status}`);
+  const m = (await res.json()) as Manifest;
+  if (!validManifest(m)) throw new Error('Thông tin bản cập nhật không hợp lệ');
+  return m;
+}
+
+/** Cửa sổ mở sẵn từ trước: hỏi lại máy chủ, có bản mới thì đổi nút sang CẬP NHẬT. Trả về true nếu có bản mới. Mất mạng thì để yên. */
+let looked = 0;
+async function recheck(ms = 15000): Promise<boolean> {
+  if (busy || (phase !== 'ready' && phase !== 'offline')) return false;
+  looked = performance.now();
+  try {
+    const m = await fetchManifest(ms);
+    if (busy || m.build === local?.build) return false;
+    const files = await plan(m);
+    if (busy) return false;
+    remote = m; need = files;
+    render('update-available');
+    return true;
+  } catch { return false; }
+}
+
 async function check() {
   if (busy) return;
   busy = true;
   render('checking');
   try {
-    const res = await fetch(new URL('manifest.json', ROOT), { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error(`Máy chủ trả về lỗi ${res.status}`);
-    const m = (await res.json()) as Manifest;
-    if (!validManifest(m)) throw new Error('Thông tin bản cập nhật không hợp lệ');
+    const m = await fetchManifest(15000);
     remote = m;
     if (local && local.build === m.build && (await plan(m)).length === 0) render('ready');
     else { need = await plan(m); render('update-available'); }
@@ -203,6 +224,7 @@ async function update() {
 
 async function play() {
   if (busy || !local) return;
+  if (await recheck(3000)) return;   // vừa có bản mới: để người chơi bấm CẬP NHẬT, không vào bản cũ
   // Trang game chỉ chạy được khi service worker đã điều khiển trang (để lấy game từ bộ nhớ)
   if (!navigator.serviceWorker.controller) {
     await navigator.serviceWorker.ready;
@@ -343,6 +365,10 @@ window.addEventListener('appinstalled', () => $('install-cta').classList.add('hi
 $('btn-main').addEventListener('click', mainAction);
 $('btn-retry').addEventListener('click', () => check());
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter') mainAction(); });
+const back = () => { if (!document.hidden && performance.now() - looked > 30000) void recheck(); };
+document.addEventListener('visibilitychange', back);
+window.addEventListener('focus', back);
+setInterval(back, 300000);
 
 (async () => {
   if (!('serviceWorker' in navigator) || !('caches' in window) || !crypto?.subtle) { render('unsupported'); return; }

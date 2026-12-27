@@ -1,3 +1,4 @@
+import { watchUpdates } from './ui/updateNotice';
 import { loadAssets, loadMapModel, mapReady } from './game/assets';
 import { mountKeybindsPanel } from './ui/keybindsPanel';
 import { ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, VUC_DA_MAPS, type MapId } from './world/mapData';
@@ -407,6 +408,8 @@ if (inLauncher || inApp) {
     else window.close();
   });
 }
+// Có bản mới trong lúc game đang mở: hiện nút ở sảnh
+if (!inLauncher && !import.meta.env.DEV) void watchUpdates($('update-game'), inApp);
 // Trang web thường: mời cài ứng dụng Điểm Nóng (/app/) để có launcher và chơi khi mất mạng
 if (!inLauncher && !inApp && location.protocol.startsWith('http')) {
   const installBtn = $('install-app');
