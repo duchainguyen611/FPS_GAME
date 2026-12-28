@@ -154,7 +154,7 @@ export class Mobs {
   private step(o: Mob, dt: number) {
     if (o.lair >= 0) { this.emerge(o, CAVES[o.lair], dt); return; }
     const m = this.m, t = m.time, spec = MOBS[o.kind], act = ACTS[o.kind], c = this.pickTarget(o);
-    let want: { x: number; z: number } | null = null, speed = spec.speed * (t < o.chill ? o.chillMul : 1), sharp = false;
+    let want: { x: number; z: number } | null = null, speed = spec.speed * m.foeSpeed * (t < o.chill ? o.chillMul : 1), sharp = false;
     if (o.state === 'leave') { if (t >= o.until) { const i = this.list.indexOf(o); if (i >= 0) this.list.splice(i, 1); m.keepGuardian(o); return; } }
     else if (o.state === 'stun') { if (t >= o.until) o.state = 'walk'; }
     else if (o.state === 'wind') { if (t >= o.until) this.release(o, c); }

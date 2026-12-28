@@ -7,7 +7,7 @@ import { LOOKS, type Device } from './devices';
 import type { Mob, Part, Unit } from './mobs';
 import type { UnitRef, Use, VucDaMode } from './mode';
 import { isLock } from './puzzles';
-import { GIFTS } from './relics';
+import { GIFTS, keyed } from './relics';
 import { isElite } from './rules';
 import { dist, escape, fwd, inside, wrap, yawTo, type Strike } from './strikes';
 
@@ -19,6 +19,9 @@ export const BOT = {
   /** Mỗi sân một thùng đạn: tối đa `team` bot đi lấy một lượt. low: còn dưới phần kho này thì đi; calm: lúc sân sạch quái thì đi sớm hơn, trong `far` m; áp tải xe mà có từ `swarm` con trong `near` m quanh mình thì ở lại đánh tới khi súng chính cạn hẳn. */
   ammo: { team: 2, low: 0.25, calm: 0.6, far: 30, swarm: 3, near: 14 },
 } as const;
+
+/** Món hồi máu / cứu người (bot cứu thương) và món chịu đòn (bot đứng đầu). */
+const HEALERS = new Set(['rapid_aid', 'med_beacon', 'field_kit', 'sun_crest', 'snake_shed']), TANK = new Set(['pearl_shield', 'ward', 'bull_horn', 'boar_arm', 'spring_boots', 'tether', 'tiger_fang', 'dragon_scale', 'iron_fan']);
 
 interface P3 { x: number; y: number; z: number }
 interface Mind {
@@ -64,25 +67,31 @@ export class VucDaBots {
 
   // ───────────────────────── Chọn bảo vật ─────────────────────────
 
-  /** Ô bảo vật bot lấy (Phan_Thuong.md): Bình hồi máu / cứu người, Duy hỏa lực, Khải khắc chế, Sơn giáp hoặc cơ động; hoà thì ô 1. */
+  /**
+   * Ô mời bot lấy (Phan_Thuong.md): Bình hồi máu / cứu người, Duy hỏa lực, Khải khắc chế, Sơn giáp hoặc cơ động; hoà thì ô đầu.
+   */
   pickGift(c: Character): number {
-    const m = this.m, role = this.mind(c).role, taken = m.host.chars.filter((o) => o !== c && m.slot(o).pick >= 0).map((o) => m.offer[m.slot(o).pick]), healers = new Set(['rapid_aid', 'med_beacon', 'field_kit', 'sun_crest', 'snake_shed']), tank = new Set(['pearl_shield', 'ward', 'bull_horn', 'boar_arm', 'spring_boots', 'tether', 'tiger_fang', 'dragon_scale', 'iron_fan']);
-    const v = m.offer.map((id, i) => {
-      const g = GIFTS[id]; let n = i === 0 ? 1 : 0;
-      if (role === 'medic' && healers.has(id) && taken.filter((x) => healers.has(x)).length < 2) n += 5;
+    const m = this.m, s = m.slot(c), role = this.mind(c).role, others = m.host.chars.filter((o) => o !== c).flatMap((o) => m.slot(o).took), next = `counter_${m.run.order[m.floor]}`;
+    const value = (id: string) => {
+      const g = GIFTS[id]; let n = g.group === 'relic' ? 1 : 0;
+      if (g.group === 'counter') n += id !== next ? -2 : role === 'tech' ? 4 : 1;
+      if (role === 'medic' && HEALERS.has(id) && others.filter((x) => HEALERS.has(x)).length < 4) n += 5;
       if (role === 'gunner' && g.group === 'weapon') n += 4;
-      if (role === 'tech' && i === 0) n += 4;
-      if (role === 'front' && tank.has(id)) n += 4;
-      return n - taken.filter((x) => x === id).length * 0.5;
-    });
-    return v.indexOf(Math.max(...v));
+      if (role === 'front' && TANK.has(id)) n += 4;
+      return n - others.filter((x) => x === id).length * 0.5;
+    };
+    let best = -1;
+    s.offer.forEach((id, i) => { if (m.canTake(s, i) && (best < 0 || value(id) > value(s.offer[best]))) best = i; });
+    return best;
   }
-  /** Bấm E khi đáng dùng. */
+  /** Dùng kỹ năng bấm phím khi đáng dùng. */
   private useGift(b: Mind) {
-    const m = this.m, c = b.c, s = m.slot(c), id = s.gift;
-    if (!id || !GIFTS[id].manual || m.time < s.g.cd || b.use) return;
-    const p = GIFTS[id].p, hurt = m.up().filter((o) => o.health < m.maxHp - 15), foes = (r: number) => m.mobs.list.filter((o) => o.lair < 0 && !isElite(o.kind) && dist(o, c.pos) < r).length, eye = this.eye(c);
-    const ok = id === 'bull_horn' ? !!m.boss && this.known(b).some((k) => k.fire - m.time < 0.8 && inside(k.shape, c.pos.x, c.pos.z, c.pos.y, 0.3))
+    const s = this.m.slot(b.c);
+    if (!b.use) for (const [k, id] of keyed(s).entries()) if (this.m.gifts.ready(s, id) && this.worth(b, id) && this.m.gifts.use(b.c, k)) return;
+  }
+  private worth(b: Mind, id: string): boolean {
+    const m = this.m, c = b.c, p = GIFTS[id].p, hurt = m.up().filter((o) => o.health < m.maxHp - 15), foes = (r: number) => m.mobs.list.filter((o) => o.lair < 0 && !isElite(o.kind) && dist(o, c.pos) < r).length, eye = this.eye(c);
+    return id === 'bull_horn' ? !!m.boss && this.known(b).some((k) => k.fire - m.time < 0.8 && inside(k.shape, c.pos.x, c.pos.z, c.pos.y, 0.3))
       : id === 'cat_bell' ? foes(p.radius) >= 2 && !m.devices.some((d) => m.openDevice(d) && dist(d, c.pos) < 5)
       : id === 'goat_ice' ? foes(p.radius) >= 2
       : id === 'spring_boots' ? !!b.dodge && dist(b.dodge, c.pos) > 2.5 && c.hSpeed() > 2
@@ -91,7 +100,6 @@ export class VucDaBots {
       : id === 'fog_bomb' ? this.downed().some((o) => dist(o.pos, c.pos) < 4) && foes(16) > 0
       : id === 'cleanser' ? m.up().some((o) => m.time < m.slot(o).slow && dist(o.pos, c.pos) < p.radius)
       : id === 'hunter' ? !!b.target && b.target.kind !== 'device' && !!this.aim(b.target, c) && lineOfSight(m.host.boxes, eye, this.aim(b.target, c)!) && this.offAim(c, this.aim(b.target, c)!) < 0.05 : false;
-    if (ok) m.gifts.use(c);
   }
 
   // ───────────────────────── Nghĩ ─────────────────────────
@@ -417,7 +425,7 @@ export class VucDaBots {
     if (p && c.current !== 'primary' && p.mag + p.reserve > 0 && (!at || (c.weapon.mag === 0 || this.nearest(c) > 7)) && !c.isReloading(ht)) m.host.switchWeapon(c, 'primary');
     else if (p && q && c.current === 'primary' && p.mag === 0 && q.mag > 0 && (p.reserve === 0 || (this.nearest(c) < 4 && b.target?.kind === 'mob'))) m.host.switchWeapon(c, 'secondary');
     const w = c.weapon, pz = m.boss?.puzzle;
-    if (w.def.kind !== 'knife' && w.reserve > 0 && !c.isReloading(ht) && (w.mag === 0 || (!at && w.mag < w.def.mag * 0.55) || (m.boss && !m.boss.weak && !pz?.active && w.mag < w.def.mag * 0.3))) m.host.startReload(c);
+    if (w.def.kind !== 'knife' && w.reserve > 0 && !c.isReloading(ht) && (w.mag === 0 || (!at && w.mag < (w.cap ?? w.def.mag) * 0.55) || (m.boss && !m.boss.weak && !pz?.active && w.mag < (w.cap ?? w.def.mag) * 0.3))) m.host.startReload(c);
     if (!at) { if (step) this.turn(c, yawTo(step.x, step.z), 0, dt); return; }
     // Lựu đạn vào cụm quái
     if (m.fighting && c.grenades.length && t > b.nadeAt && b.target?.kind === 'mob') {

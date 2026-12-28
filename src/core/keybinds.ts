@@ -53,6 +53,7 @@ export const KEY_ACTIONS: KeyAction[] = [
 
   { id: 'ping', label: 'Ping', group: 'comm', canon: 'KeyZ', def: ['KeyZ', 'KeyX'] },
   { id: 'map', label: 'Bản đồ lớn (giữ)', group: 'comm', canon: 'KeyM', def: ['KeyM', null] },
+  { id: 'powers', label: 'Xem sức mạnh đang có (Vượt ải)', group: 'comm', canon: 'KeyH', def: ['KeyH', null] },
   { id: 'score', label: 'Bảng điểm (giữ)', group: 'comm', canon: 'Tab', def: ['Tab', null] },
 
   { id: 'addEnemy', label: 'Thêm bia địch', group: 'practice', canon: 'KeyT', def: ['KeyT', null] },

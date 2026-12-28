@@ -63,7 +63,7 @@ export const FUN_MODES: FunMode[] = [
   },
   {
     id: 'vucda', name: 'Vượt ải', tagline: '5 người, 12 ải, 12 boss', accent: '#ffb224', weapon: 'ak47',
-    rules: 'Cùng 4 đồng đội phá 12 ấn. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Chọn một bảo vật cho ải kế. F2 đề nghị lưu và rời. Cả đội gục là hết lượt.',
+    rules: 'Cùng 4 đồng đội phá 12 ấn. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Qua mỗi ải được chọn thêm một sức mạnh: kỹ năng bấm E, Q, C, X chỉ lấy được 4 và không đổi lại, món tự chạy giữ hết. F2 đề nghị lưu và rời. Cả đội gục là hết lượt.',
   },
 ];
 

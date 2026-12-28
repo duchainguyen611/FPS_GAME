@@ -47,6 +47,13 @@ export const RULES = {
   /** Đánh thường khi áp sát: [sát thương, chu kỳ, báo]. */
   melee: { small: [7, 2.2, 0.8], mid: [12, 2.5, 1], elite: [16, 2, 0.8], reach: 1.6 } as Record<'small' | 'mid' | 'elite', readonly [number, number, number]> & { reach: number },
   /** Choáng khi bị ngắt chiêu; nghỉ ít nhất sau một đòn. */ stun: { small: 1, mid: 1.8, elite: 3 }, mobRest: 0.7,
+  /**
+   * Địch mạnh lên theo sức đội (người dùng 2026-12-28: giữ sức mạnh qua các ải nên quái phải tương xứng). Ải 1 giữ nguyên số gốc.
+   * Theo số món trung bình mỗi người: mobHp, bossHp cho mỗi món công; dmg cho mỗi món thủ (`half`: món khắc chế một boss tính bấy nhiêu món thủ).
+   * Theo mỗi ải đã qua: hit sát thương; speed tốc độ chạy; mobCap, mobPerSecond, bossCap nới trần sát thương.
+   * Cứ bấy nhiêu ải thêm một: more con mỗi hiệp; cap con cùng sống; adds lính mỗi pha boss.
+   */
+  foe: { mobHp: 0.02, bossHp: 0.02, dmg: 0.02, half: 0.5, hit: 0.01, speed: 0.006, mobCap: 0.004, mobPerSecond: 0.005, bossCap: 0.005, more: 4, cap: 6, adds: 6 },
   ping: 8, reaction: 0.75, margin: 0.2, walk: 3.6,
 } as const;
 

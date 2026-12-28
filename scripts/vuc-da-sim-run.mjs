@@ -2,11 +2,13 @@
 //   ca-luot: leo trọn 12 tầng · tung-tang: mỗi tầng một trận riêng, đủ 12 boss · boss: chỉ đánh boss · <tên boss>: chỉ tầng của boss đó
 import { Bench } from '../tests/vucDa/host.ts';
 import { points } from '../src/game/vucDa/rules.ts';
-import { TIERS } from '../src/game/vucDa/config.ts';
+import { RULES, TIERS } from '../src/game/vucDa/config.ts';
 import { BOSS_IDS } from '../src/game/vucDa/zodiac.ts';
 const [tier, seeds, what = 'tung-tang', onlyBoss = ''] = process.argv.slice(2);
 // Thử độ khó mà không sửa file: SET='hp=1.1,dmg=1.6,mob=1.5,pace=0.7' đè hệ số của bậc đang chạy; NGUOI=1: một người đứng yên (trường hợp xấu nhất)
 for (const [k, v] of (process.env.SET ?? '').split(',').filter(Boolean).map((q) => q.split('='))) TIERS[tier][k] = +v;
+// FOE='hit=0.05,dmg=0.06': đè cách địch mạnh lên theo sức đội (RULES.foe)
+for (const [k, v] of (process.env.FOE ?? '').split(',').filter(Boolean).map((q) => q.split('='))) RULES.foe[k] = +v;
 /** Một hiệp / boss quá chừng này giây là trận kẹt: dừng và ghi lại cảnh để sửa. */
 const STUCK = 420, DT = 1 / 30;
 function play(seed, floor, kind, to) {

@@ -1,0 +1,58 @@
+/** Biểu tượng nét của 48 kỹ năng Vượt ải (ô 24 × 24, nét theo màu chữ). Khoá là mã trong game/vucDa/relics.ts. */
+const PATHS: Record<string, string> = {
+  // Vũ khí
+  sealbreaker: 'M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l9-9M16 3h5v5',
+  echo_shot: 'M3 12h5M10 8a6 6 0 0 1 0 8M14 5a10 10 0 0 1 0 14M18 2.500a14 14 0 0 1 0 19',
+  iron_fan: 'M12 21L2 9a14 14 0 0 1 20 0zM12 21L8 6.500M12 21l4-14.500M12 21V5',
+  thunder_pin: 'M13 2L6 13h5l-1 9 8-12h-5z',
+  fog_scope: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6',
+  burst_coil: 'M2 9h13v6H2zM5 9v6M8.500 9v6M12 9v6M18 8l4-2M18 12h4M18 16l4 2',
+  return_mag: 'M8 3h7l-1.500 13H6.500zM18 8a7 7 0 0 1-5 13H9M12 18l-3 3 3 2',
+  line_bore: 'M1 12h21M18 8l4 4-4 4M7 5v14M13 5v14',
+  guard_round: 'M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5zM13 5l-3 6 4 2-3 6',
+  hot_swap: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',
+  bloom: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 9c-3-3-2-6 0-7 2 1 3 4 0 7zM15 12c3-3 6-2 7 0-1 2-4 3-7 0zM12 15c3 3 2 6 0 7-2-1-3-4 0-7zM9 12c-3 3-6 2-7 0 1-2 4-3 7 0z',
+  hunter: 'M6 3c9 0 15 6 15 15M6 3L5 19l16-1M5 19L21 3M16 3h5v5',
+  // Hậu cần
+  rapid_aid: 'M3 8h18v12H3zM9 8V4h6v4M12 11v6M9 14h6',
+  pearl_shield: 'M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5zM12 8a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z',
+  spring_boots: 'M7 3h6v8l7 3v4H7zM9 18l-2 2 4 1-2 2M17 18l-2 2 4 1-2 2',
+  med_beacon: 'M8 21h8M12 21v-4M7 7h10v10H7zM12 9.500v5M9.500 12h5M4 4l2 2M20 4l-2 2M12 1v3',
+  belt: 'M2 17c6 4 14 4 20 0M5 15V8l1.500-3L8 8v8M10.500 17V8L12 5l1.500 3v9M16 16V8l1.500-3L19 8v7',
+  ward: 'M7 3h10v18l-5-3-5 3zM10 7h4M12 7v7M9.500 11h5',
+  fog_bomb: 'M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11-2 5 5 0 0 1 1 10zM9 15h6M8 22h9',
+  drum: 'M4 8c0-4 16-4 16 0s-16 4-16 0zM4 8v9c0 4 16 4 16 0V8M8 11v8M16 11v8M15 5l6-4',
+  tether: 'M6 5a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM18 5a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM2 20c0-9 8-9 8 0M14 20c0-9 8-9 8 0M8.500 7.500h7',
+  field_kit: 'M4 14l10-10 6 6-10 10zM9 9l6 6M12 10.500v.1M13.500 12v.1M10.500 12v.1M12 13.500v.1',
+  cleanser: 'M12 3v2M6 17c2-2 1-5 2-8 1-4 7-4 8 0 1 3 0 6 2 8zM10 20h4M2 8l2 1M22 8l-2 1M3 3l2 2M21 3l-2 2',
+  loader: 'M7 21v-6L4 11l2-2 3 3V4h3v6h2V6h3v5h2v5l-2 5zM19 2v5M16.500 4.500L19 2l2.500 2.500',
+  // Chiến lợi phẩm của 12 boss
+  rat_coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9h6v6H9zM12 5v1.500M12 17.500V19M5 12h1.500M17.500 12H19',
+  bull_horn: 'M8 9C4 9 1.500 6.500 2 2c1.500 2.500 4 3.500 7 3.500h6c3 0 5.500-1 7-3.500 .5 4.500-2 7-6 7M8 9l1.500 9 2.500 3 2.500-3L16 9M10 12l1 .7M14 12l-1 .7M10.500 18h3',
+  tiger_fang: 'M4 4c5 3 11 3 16 0M7 6c0 6 1 10 2 14 2-4 2-8 2-13M17 6c0 6-1 10-2 14-2-4-2-8-2-13',
+  cat_bell: 'M5 9L4 3l5 3h6l5-3-1 6M12 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM6.500 14h11M12 17v4',
+  dragon_scale: 'M12 2c5 4 7 8 7 12 0 4-3 7-7 8-4-1-7-4-7-8 0-4 2-8 7-12zM12 7c3 3 4 5 4 7M12 7c-3 3-4 5-4 7M12 12v10',
+  snake_shed: 'M18 4c-4-3-10-1-10 3s9 3 9 7-7 5-12 2M18 4h3M18 4l1 3M4 21h12',
+  horse_hoof: 'M6 20C2 12 4 3 12 3s10 9 6 17h-4c3-6 2-12-2-12s-5 6-2 12z',
+  goat_ice: 'M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 3.500l3 3 3-3M9 20.500l3-3 3 3',
+  monkey_hook: 'M12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 6v11M6 14c0 9 12 9 12 0M18 14l3 2M6 14l-3 2M9 9h6',
+  sun_crest: 'M4 18a8 8 0 0 1 16 0zM1 21h22M12 3v4M4 7l3 3M20 7l-3 3',
+  hound_coil: 'M4 21V8l4-5 3 5h2l3-5 4 5v13M13 9l-4 6h6l-4 6',
+  boar_arm: 'M4 4h16v7c0 5-3 8-8 10-5-2-8-5-8-10zM8 11c0 4 1 5 3 6M16 11c0 4-1 5-3 6',
+  // Khắc chế từng boss
+  counter_ty_rat: 'M3 13a5 5 0 1 0 10 0 5 5 0 0 0-10 0zM13 13h4M2 3l3 3 3-3 3 3 3-3 3 3 3-3M17 11h5v4h-5z',
+  counter_suu: 'M12 2v13M5 15h14l3 6H2zM8 6h8M8 10h8',
+  counter_dan: 'M7 3l5 3 5-3 4 4-3 3v11H6V10L3 7zM9 11h6M9 15h6',
+  counter_mao: 'M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  counter_hac_long_dia_tam: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16M4 12h16M12 12l9-9',
+  counter_ti_snake: 'M5 8h14v6a7 7 0 0 1-14 0zM5 9L2 6M19 9l3-3M9 13h6M10 16h4',
+  counter_ngo: 'M8 2h7v11l6 3v5H8zM4 6c-2 3 1 4-1 7M8 17h13',
+  counter_mui: 'M3 10h18v5H3zM5 15v6M10 15v6M14 15v6M19 15v6M6 10l3-6h6l3 6',
+  counter_than: 'M7 21v-6l-3-4 2-2 3 3V5h8v11l-2 5zM12 5v5M2 2l20 20',
+  counter_dau: 'M4 4h16v16H4zM4 10h16M8 7h.1M16 7h.1M8 15h8',
+  counter_tuat: 'M12 2v11M4 13h16M7 17h10M10 21h4M17 3l-3 4h5l-3 4',
+  counter_thiet_giac: 'M12 2v4M7 6h10M7 6l10 3-10 3 10 3-10 3M7 18h10M12 18v4',
+};
+/** SVG của kỹ năng `id`; mã lạ thì vẽ hình thoi. */
+export const skillIcon = (id: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[id] ?? 'M12 2l10 10-10 10L2 12z'}"/></svg>`;
+export const hasSkillIcon = (id: string): boolean => id in PATHS;

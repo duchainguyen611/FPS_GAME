@@ -3,14 +3,13 @@ import { inRoom, marks } from '../../world/kheVong/layout';
 import type { NavPoint } from '../../world/nav';
 import type { Character } from '../character';
 import { BOSS_BODY } from './bosses/bodies';
-import { BOSS_RULES as BR, BOSSES, RULES, TIERS } from './config';
+import { BOSS_RULES as BR, BOSSES, RULES } from './config';
 import { LOOKS } from './devices';
 import type { VucDaMode } from './mode';
 import { partOf, type Part, type Unit } from './mobs';
 import { mainOf, MOVES, rotation, SPARE, type Aim, type Move, type P2 } from './moves';
 import { PuzzleBox } from './puzzle';
 import { PUZZLES } from './puzzles';
-import { bossHpAt, damageAt } from './run';
 import { along, dist, escape, fwd, inside, wrap, yawTo, type Shape } from './strikes';
 import { INTRO, type BossKind, type BossPose, type BossState, type Skill } from './zodiac';
 
@@ -46,7 +45,7 @@ export class Beast implements BossPose {
   private path: NavPoint[] | null = null; private pi = 0; private pathAt = 0;
 
   constructor(readonly kind: BossKind, private m: VucDaMode) {
-    this.max = this.hp = bossHpAt(m.floor, TIERS[m.tier].hp);
+    this.max = this.hp = m.bossHp();
     this.born = this.at = m.time; this.until = m.time + INTRO;
     const b = this.home; this.x = b.x; this.z = b.z; this.y = this.ground(b);
     this.puzzle = new PuzzleBox(kind, m, () => this.expose());
@@ -79,7 +78,7 @@ export class Beast implements BossPose {
     return { warn: s.warn, dmg: s.dmg };
   }
   /** Sát thương lên người trước khi áp trần: tầng × pha × độ khó, làm tròn một lần. */
-  damage(a: Skill) { return this.spec(a).dmg * damageAt(this.m.floor) * BR.phaseDmg[this.phase]; }
+  damage(a: Skill) { return this.spec(a).dmg * this.m.foeDmg * BR.phaseDmg[this.phase]; }
 
   // ── Vùng trúng đạn ──
   units(): Unit[] {

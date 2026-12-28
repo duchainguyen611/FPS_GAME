@@ -4,12 +4,13 @@
  "perSeal": {
   "maxHP": 5,
   "weaponPct": 4,
-  "reservePct": 3
+  "reservePct": 3,
+  "magPct": 5
  },
  "hintS": 5,
  "choiceS": 25,
  "defaultChoice": 1,
- "durationFloors": 1,
+ "durationFloors": 12,
  "counters": {
   "ty_rat": {
    "id": "counter_ty_rat",

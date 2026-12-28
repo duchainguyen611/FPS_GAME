@@ -13,6 +13,11 @@ export interface Squad { count: Record<Role, number>; cap: number }
 const S = (n1: number, n2: number, v1: number, v2: number, e: number, cap: number): Squad => ({ count: { N1: n1, N2: n2, V1: v1, V2: v2, E: e }, cap });
 export const WAVES: readonly Squad[] = [S(6, 5, 2, 0, 0, 7), S(5, 5, 3, 2, 0, 8), S(6, 5, 3, 2, 1, 8), S(6, 6, 3, 4, 0, 9), S(7, 6, 4, 3, 0, 10)];
 export const PHASE_ADDS: readonly Squad[] = [S(2, 2, 1, 0, 0, 6), S(1, 1, 1, 0, 1, 6), S(2, 1, 0, 1, 0, 6)];
+/** Đợt quái ở tầng `floor`: cứ `every` tầng thêm một con (xoay vòng N1, N2, V1) và nới trần cùng sống; Hộ vệ vẫn một con. */
+export function squadAt(w: Squad, floor: number, every: number = RULES.foe.more, room: number = RULES.foe.cap): Squad {
+  const more = Math.floor((floor - 1) / every), part = (i: number) => Math.floor((more + 2 - i) / 3), c = w.count;
+  return { count: { ...c, N1: c.N1 + part(0), N2: c.N2 + part(1), V1: c.V1 + part(2) }, cap: w.cap + Math.floor((floor - 1) / room) };
+}
 export const squadSize = (w: Squad) => ROLES.reduce((n, r) => n + w.count[r], 0);
 /** Xáo đợt theo seed rồi chia nhóm tối đa 3 con; Hộ vệ không nằm trong đây (ra theo luật riêng). */
 export function planGroups(boss: BossKind, w: Squad, rand: () => number): MobKind[][] {

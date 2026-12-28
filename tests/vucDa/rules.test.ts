@@ -19,9 +19,13 @@ describe('Vượt ải 2.3', () => {
       expect(new Set(run.order)).toEqual(new Set(BOSS_IDS));
       expect(run.order.flatMap((k) => [...new Set(Object.values(YARDS[k]))])).toEqual([1, 2, 3, 4, 13, 6, 7, 8, 9, 10, 11, 12, 5]);
       expect(run.order.reduce((n, _, i) => n + wavesAt(i + 1), 0)).toBe(48);
-      const ids = run.order.flatMap((_, i) => offers(run, i + 1));
-      expect(new Set(ids)).toHaveLength(44);
-      for (const id of ids) expect(GIFTS[id]).toBeDefined();
+      for (let f = 1; f < FLOORS; f++) for (let who = 0; who < 5; who++) {
+        const own = ['hunter', 'med_beacon', 'ward'], ids = offers(run, f, who, own);
+        expect(new Set(ids)).toHaveLength(4); expect(offers(run, f, who, own)).toEqual(ids);
+        expect(GIFTS[ids[0]].group).toBe('relic');
+        expect(ids.slice(1).filter((id) => GIFTS[id].manual)).toHaveLength(1);
+        for (const id of ids) { expect(GIFTS[id]).toBeDefined(); expect(own).not.toContain(id); }
+      }
       expect(offers(run, FLOORS)).toEqual([]);
     }
     for (const k of BOSS_IDS) for (const w of WAVES) {

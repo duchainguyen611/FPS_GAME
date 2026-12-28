@@ -19,6 +19,8 @@ export class Input {
   private clickPressed = false;
   private rightPressed = false;
   locked = false;
+  /** Phím vật lý chế độ chơi giữ riêng (kỹ năng Vượt ải): chỉ đọc được bằng rawPressed, không chạy hành động trong bảng phím. */
+  reserved: readonly string[] = [];
   /** Đang gõ chat: phím không điều khiển nhân vật, chuột không bắn. */
   private typing = false;
   private lastMoveSmall = true;
@@ -27,8 +29,8 @@ export class Input {
   constructor(private canvas: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       if (this.typing) return;
-      const code = keybinds.translate(e.code);
-      if (this.locked && (['Tab', 'Space', 'ControlLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code) || (code && code !== e.code))) e.preventDefault();
+      const own = this.reserved.includes(e.code), code = own ? null : keybinds.translate(e.code);
+      if (this.locked && (['Tab', 'Space', 'ControlLeft', 'KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code) || own || (code && code !== e.code))) e.preventDefault();
       if (e.code === 'Escape' && this.locked) document.exitPointerLock();
       if (e.code === 'F1' || e.code === 'F2') e.preventDefault(); // mua nhanh, không mở trợ giúp / đổi tên
       if (this.locked && (e.ctrlKey || e.metaKey) && e.code !== 'ControlLeft') e.preventDefault();

@@ -1,26 +1,29 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { keybinds } from '../core/keybinds';
+import { outfitOf } from '../game/assets';
 import { headTopY, type Character } from '../game/character';
-import { GIFTS } from '../game/vucDa/relics';
-import { FLOORS } from '../game/vucDa/run';
+import { GIFTS, keyed } from '../game/vucDa/relics';
+import { FLOORS, sealGun, sealHp, sealMag, sealReserve, SKILL_MAX } from '../game/vucDa/run';
 import { BOSSES, BOTS, dodge, MOBS, RULES, TIERS, type MobKind } from '../game/vucDa/config';
 import { sceneGloom, SCENES, type SceneId } from '../game/vucDa/cutscene';
 import { objective, TIPS } from '../game/vucDa/guide';
 import type { VucDaMode, VucFx } from '../game/vucDa/mode';
 import { isElite, mvpPoints, points } from '../game/vucDa/rules';
+import { portraitUrl } from '../game/portraits';
 import { colorIconUrl } from '../game/weaponIcons';
 import { WEAPONS, type WeaponId } from '../game/weapons';
 import { room } from '../world/kheVong/layout';
 import { GUN_TABS, itemsOf, WHEEL_GAP } from './gunTabs';
 import type { RadarFoe } from './hud';
+import { skillIcon } from './skillIcons';
 import { VucDaHits } from './vucDaHits';
 
-/** Bảng chiến đấu, chọn súng và bảo vật. Máy chủ xác nhận mọi lựa chọn. */
+/** Bảng chiến đấu, chọn súng và kỹ năng. Máy chủ xác nhận mọi lựa chọn. */
 const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!));
 const num = (v: number) => Math.round(v).toLocaleString('vi-VN');
 const TABS = GUN_TABS, GUNS = itemsOf(TABS);
 /** Các ô HUD mà dấu trong thế giới phải tránh. */
-const BLOCKS = '#radar, #zone-name, #radio, #chat-log .cl:not(.old), #chat-row, #vitals, #emblem, #ammo, #weaponbox, #killfeed .kf, .vd-top, .vd-team, .vd-bag, .vd-use, .vd-note.on, .vd-tip.on, .vd-down';
+const BLOCKS = '#radar, #zone-name, #radio, #chat-log .cl:not(.old), #chat-row, #vitals, #emblem, #ammo, #weaponbox, #killfeed .kf, .vd-top, .vd-team, .vd-bag, .vd-skills, .vd-use, .vd-note.on, .vd-tip.on, .vd-down';
 const UP_ICON = {
   life: '<path d="M12 21s-8-5-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 6-8 11-8 11z"/>', fire: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-2 2-5 1-9z"/>',
   supply: '<path d="M3 8l9-5 9 5v8l-9 5-9-5zm9 5l7-4m-7 4v7m0-7L5 9" fill="none" stroke="currentColor" stroke-width="2"/>', rescue: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
@@ -29,6 +32,9 @@ const icon = (p: string) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-h
 const SHIELD = icon('<path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/>'), CROSS = icon(UP_ICON.rescue), GEAR = icon('<path d="M10 2h4l.6 3 2.600 1.500L20 5.500l2 3.500-2.200 2v2L22 15l-2 3.500-2.800-1L14.600 19 14 22h-4l-.6-3-2.600-1.500-2.800 1L2 15l2.200-2v-2L2 9l2-3.500 2.800 1L9.400 5zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>');
 const NADE = icon('<path d="M10 2h5l3 3-1 1-2-1v2.500A7 7 0 1 1 9 7.500V4z"/>'), TICKET = icon('<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/>'), AIM = icon('<path d="M11 1h2v4a7 7 0 0 1 6 6h4v2h-4a7 7 0 0 1-6 6v4h-2v-4a7 7 0 0 1-6-6H1v-2h4a7 7 0 0 1 6-6zm1 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/>');
 const AMMO = icon('<path d="M6 22V10l2-5 2 5v12zm8 0V10l2-5 2 5v12z"/>');
+/** Phím vật lý của bốn ô kỹ năng; trong Vượt ải các phím này không làm việc khác (Q đổi súng, C ngồi, X ping tạm nghỉ). */
+export const SKILL_KEYS = ['KeyE', 'KeyQ', 'KeyC', 'KeyX'];
+const KEY = SKILL_KEYS.map((k) => k.slice(3)), GROUP = { counter: 'Khắc chế boss', weapon: 'Vũ khí', support: 'Hậu cần', relic: 'Chiến lợi phẩm' };
 /** Dấu thùng đạn: tầm hiện khi còn đạn (m) và mức đạn dự trữ coi là sắp hết; cửa thả quái còn nháy trên bản đồ bao lâu (giây). */
 const AMMO_NEAR = 14, LOW_AMMO = 0.35, DOOR_SHOW = 3;
 export type VdPanel = 'shop' | 'up';
@@ -47,11 +53,12 @@ export class VucDaHud {
   private m: VucDaMode | null = null; private p: Character | null = null;
   private noteLeft = 0; private tipLeft = 0; private told = new Set<string>(); private tips: string[] = [];
   private seenRest = '';
+  /** Bảng sức mạnh (phím H) đang mở; không giữ chuột nên vẫn đi và bắn được. */ private powers = false;
   private marksEl: HTMLElement[] = [];
 
   constructor(parent: HTMLElement) {
     this.root.id = 'vd-hud'; this.root.className = 'hidden';
-    this.root.innerHTML = ['top', 'team', 'bag', 'marks', 'use', 'note', 'tip', 'down', 'board hidden', 'panel hidden', 'scene hidden'].map((c) => `<div class="vd-${c}"></div>`).join('') + '<div class="vd-flash"></div>';
+    this.root.innerHTML = ['top', 'team', 'bag', 'skills', 'marks', 'use', 'note', 'tip', 'down', 'board hidden', 'board mine hidden', 'panel hidden', 'scene hidden'].map((c) => `<div class="vd-${c}"></div>`).join('') + '<div class="vd-flash"></div>';
     this.root.append(this.hits.layer);
     parent.append(this.root);
     this.q('.vd-panel').addEventListener('click', (e) => this.press((e.target as HTMLElement).closest('button')));
@@ -60,31 +67,33 @@ export class VucDaHud {
   private q(s: string) { return this.root.querySelector<HTMLElement>(s)!; }
   private html(sel: string, html: string) { if (this.cache.get(sel) === html) return; this.cache.set(sel, html); this.q(sel).innerHTML = html; }
   show(on: boolean) {
-    this.close(); this.root.classList.toggle('hidden', !on);
+    this.close(); this.powers = false; this.root.classList.toggle('hidden', !on);
     this.hits.clear();
-    this.noteLeft = this.tipLeft = 0; this.doors = []; this.told.clear(); this.tips = []; this.seenRest = ''; this.cache.clear();
+    this.noteLeft = this.tipLeft = 0; this.doors = []; this.told.clear(); this.tips = []; this.seenRest = ''; this.cache.clear(); this.faces = [];
     for (const c of ['.vd-note', '.vd-tip']) this.q(c).classList.remove('on');
-    this.q('.vd-scene').classList.add('hidden'); this.q('.vd-board').classList.add('hidden');
+    for (const c of ['.vd-scene', '.vd-board', '.mine']) this.q(c).classList.add('hidden');
     document.body.classList.remove('vuc-scene', 'vuc-down');
     if (on) this.tip('start');
   }
 
-  // ───────── Bảng kho súng, bảo vật ─────────
+  // ───────── Bảng kho súng, kỹ năng ─────────
 
   open(panel: VdPanel, m: VucDaMode, p: Character) {
     if (!m.shopping || (panel === 'up' && m.phase !== 'gift')) return;
-    this.panel = panel; this.m = m; this.p = p; this.tab = -1;
+    this.powers = false; this.panel = panel; this.m = m; this.p = p; this.tab = -1;
     this.q('.vd-panel').classList.remove('hidden');
     this.draw();
   }
   close(_unlocked = false) { this.panel = null; this.q('.vd-panel').classList.add('hidden'); }
   relocked() { /* không có dòng nhắc riêng */ }
-  /** Phím B: kho súng (giữa ải thì bảng bảo vật trước). */
+  /** Phím B: kho súng (giữa ải thì bảng kỹ năng trước). */
   toggle(m: VucDaMode, p: Character) {
     if (this.panel === 'shop' && this.tab >= 0) { this.tab = -1; this.draw(); return; }
     if (this.panel) { this.close(); return; }
     this.open(m.phase === 'gift' ? 'up' : 'shop', m, p);
   }
+  /** Phím H: mở / đóng bảng sức mạnh đang có. */
+  togglePowers() { this.powers = !this.powers; if (this.powers) this.close(); }
   back() { if (this.panel === 'shop' && this.tab >= 0) { this.tab = -1; this.draw(); } }
   private wheelAt = 0;
   /** Lăn chuột khi đang xem một nhóm: sang nhóm kế, như cửa hàng Đại Dịch. */
@@ -99,9 +108,7 @@ export class VucDaHud {
     if (this.tab < 0) { if (TABS[n - 1]) { this.tab = n - 1; this.draw(); } return; }
     const id = GUNS[this.tab][n - 1]; if (id) this.gun(id);
   }
-  private pick(i: number) {
-    if (this.m?.phase === 'gift' && this.m.offer[i]) { this.onAct('gift', i); this.close(); }
-  }
+  private pick(i: number) { if (this.m?.phase === 'gift' && this.m.canTake(this.m.slot(this.p!), i)) { this.onAct('gift', i); this.close(); } }
   private gun(id: WeaponId) { this.onAct('gun', id); this.tab = -1; this.draw(); }
   private press(el: HTMLButtonElement | null) {
     if (!el || !this.panel || el.disabled) return;
@@ -109,11 +116,11 @@ export class VucDaHud {
     if (d.tab !== undefined) { this.tab = Number(d.tab); this.draw(); } else if (d.gun) this.gun(d.gun as WeaponId); else if (d.up) this.pick(Number(d.up));
     else if (d.back) this.back(); else if (d.go) this.swap(); else if (d.ready) this.ready();
   }
-  /** E đổi qua lại bảo vật và kho súng ở giờ nghỉ, R sẵn sàng. */
+  /** E đổi qua lại kỹ năng và kho súng ở giờ nghỉ; R sẵn sàng. */
   swap() { if (this.panel && this.m!.phase === 'gift') this.open(this.panel === 'up' ? 'shop' : 'up', this.m!, this.p!); }
   ready() { if (this.panel && this.m?.phase !== 'gift' && this.m?.phase !== 'hint') { this.onAct('ready'); this.close(); } }
   sync(m: VucDaMode, p: Character) {
-    // Vào giờ nghỉ: mở sẵn bảng bảo vật một lần
+    // Vào giờ nghỉ: mở sẵn bảng kỹ năng một lần
     const key = `${m.run.id}:${m.floor}`;
     if (!m.frozen && m.phase === 'gift' && m.slot(p).pick < 0 && this.seenRest !== key) { this.seenRest = key; this.close(); this.open('up', m, p); }
     if (!this.panel) return;
@@ -124,18 +131,17 @@ export class VucDaHud {
     const ready = m.phase !== 'prep' && m.phase !== 'station' ? '' : `<button data-ready="1" class="vd-ready${s.ready ? ' on' : ''}">${s.ready ? 'Đã sẵn sàng' : 'Sẵn sàng'} <kbd>${keybinds.label('reload')}</kbd></button>`;
     let h = '';
     if (this.panel === 'up') {
-      const next = BOSSES[m.run.order[m.floor]], icons = [SHIELD, icon(UP_ICON.fire), CROSS, icon(UP_ICON.supply)];
-      h = `<header><b>Ải ${m.floor + 1} · ${next.name}</b><span>Chọn một bảo vật trong <b>${left}</b> giây</span></header>
-        <p class="vd-danger">${esc(next.phases[0].cue)}</p><div class="ups">${m.offer.map((id, i) => {
-          const gift = GIFTS[id];
-          return `<button data-up="${i}" class="${s.pick === i ? 'on' : ''}">${n(i)}${icons[i]}<small>${['Khắc chế', 'Vũ khí', 'Hậu cần', 'Chiến lợi phẩm'][i]}</small><h3>${esc(gift.name)}</h3><p>${esc(gift.effect)}</p>${gift.manual ? '<small>Nhấn E để dùng</small>' : ''}</button>`;
-        }).join('')}</div><footer><button data-go="shop">Đổi súng <kbd>${keybinds.label('use')}</kbd></button><span>Dùng ở ải kế tiếp. Hết giờ tự chọn ô 1.</span></footer>`;
+      const next = BOSSES[m.run.order[m.floor]], mine = keyed(s), use = (id: string) => `<small class="${GIFTS[id].manual ? 'key' : ''}">${GIFTS[id].manual ? 'Bấm phím để dùng' : 'Tự chạy'}</small>`;
+      const card = (id: string, attr: string, key: string, tag: string) => `<button ${attr}><kbd>${key}</kbd>${skillIcon(id)}<small>${tag}</small><h3>${esc(GIFTS[id].name)}</h3><p>${esc(GIFTS[id].effect)}</p>${use(id)}</button>`;
+      h = `<header><b>Ải ${m.floor + 1} · ${next.name}</b><span>Chọn một kỹ năng trong <b>${left}</b> giây</span></header>
+        <p class="vd-danger">${esc(next.phases[0].cue)}</p><div class="ups">${s.offer.map((id, i) => card(id, `data-up="${i}" class="${s.pick === i ? 'on' : ''}"${m.canTake(s, i) ? '' : ' disabled'}`, String(i + 1), !m.canTake(s, i) ? 'Đã đủ 4 kỹ năng' : i ? GROUP[GIFTS[id].group] : 'Của boss vừa hạ')).join('')}</div>
+        <footer><button data-go="shop">Đổi súng <kbd>${KEY[0]}</kbd></button><span>Kỹ năng bấm phím ${mine.length}/${SKILL_MAX}${mine.length >= SKILL_MAX ? ': đã đủ, chỉ còn lấy món tự chạy' : ', đủ 4 là không đổi được nữa nên hãy chọn kỹ'}. Món tự chạy không chiếm ô.</span></footer>`;
     }
     else {
       const img = (id: WeaponId) => { const u = colorIconUrl(id); return u ? `<img alt="" src="${u}">` : ''; }, own = (id: WeaponId) => s.gun.primary === id || s.gun.secondary === id;
       const cards = this.tab < 0 ? TABS.map((t, i) => { const o = GUNS[i].find(own); return `<button data-tab="${i}" class="${o ? 'on' : ''}">${n(i)}${img(o ?? GUNS[i][0])}<span>${t.name}</span>${o ? `<small>${WEAPONS[o].name}</small>` : ''}</button>`; })
         : GUNS[this.tab].map((id, i) => `<button data-gun="${id}" class="${own(id) ? 'on' : ''}">${n(i)}${img(id)}<span>${WEAPONS[id].name}</span>${own(id) ? '<small>Đang mang</small>' : ''}</button>`);
-      h = `<header><b>${this.tab < 0 ? 'Kho súng' : TABS[this.tab].name}</b><span>Miễn phí, còn <b>${left}</b> giây</span></header><div class="guns" style="--n:${cards.length > 5 ? Math.ceil(cards.length / 2) : cards.length}">${cards.join('')}</div><footer>${this.tab < 0 ? '' : `<button data-back="1">Quay lại <kbd>${keybinds.label('buy')}</kbd></button>`}${m.phase === 'gift' ? `<button data-go="up">Bảo vật <kbd>${keybinds.label('use')}</kbd></button>` : ''}<span>Súng khác nhau về cách bắn, sát thương bền gần như nhau trong chế độ này</span>${ready}</footer>`;
+      h = `<header><b>${this.tab < 0 ? 'Kho súng' : TABS[this.tab].name}</b><span>Miễn phí, còn <b>${left}</b> giây</span></header><div class="guns" style="--n:${cards.length > 5 ? Math.ceil(cards.length / 2) : cards.length}">${cards.join('')}</div><footer>${this.tab < 0 ? '' : `<button data-back="1">Quay lại <kbd>${keybinds.label('buy')}</kbd></button>`}${m.phase === 'gift' ? `<button data-go="up">Kỹ năng <kbd>${KEY[0]}</kbd></button>` : ''}<span>Súng khác nhau về cách bắn, sát thương bền gần như nhau trong chế độ này</span>${ready}</footer>`;
     }
     this.html('.vd-panel', h);
   }
@@ -152,7 +158,7 @@ export class VucDaHud {
         if (e.p === 'prep') this.note(`Ải ${e.f} · ${room(e.s).name}`, `Bấm ${keybinds.label('buy')} để chọn súng`, 4);
         else if (e.p === 'wave') this.note(`Hiệp ${e.w + 1}/${m.waves}`, '', 2);
         else if (e.p === 'station') this.note('Trạm nghỉ', 'Chọn súng trước khi gặp boss');
-        else if (e.p === 'hint') this.note(`Đã nhận ấn thứ ${e.f}`, 'Chuẩn bị chọn bảo vật', 3, 'good');
+        else if (e.p === 'hint') this.note(`Đã nhận ấn thứ ${e.f}`, 'Chuẩn bị chọn kỹ năng', 3, 'good');
         else if (e.p === 'defeat') this.note('Cả đội đã gục', 'Lượt leo kết thúc', 4, 'bad');
         break;
       case 'saveFail': this.note('Không lưu được lượt', 'Trận đấu tiếp tục', 4, 'bad'); break;
@@ -177,16 +183,41 @@ export class VucDaHud {
     const me = m.slot(p), down = me.state !== 'up';
     document.body.classList.toggle('vuc-scene', !!scene); document.body.classList.toggle('vuc-down', down && !scene);
     this.sceneHtml(scene, m);
-    this.hits.update(camera, dt, this.reduced, !!this.panel || tab || down, scene?.id);
+    if (scene || m.phase === 'over') this.powers = false;
+    const mine = this.powers && !tab;
+    this.hits.update(camera, dt, this.reduced, !!this.panel || tab || mine || down, scene?.id);
     this.html('.vd-top', this.topHtml(m, p));
     this.html('.vd-team', this.teamHtml(m, p));
-    const gift = me.gift ? GIFTS[me.gift] : null, cd = Math.ceil(me.g.cd - m.time);
-    this.html('.vd-bag', `<span class="${me.kits ? '' : 'none'}"><kbd>${keybinds.label('drop')}</kbd>${CROSS}<b>${me.kits}</b></span><span class="${p.grenades.length ? '' : 'none'}"><kbd>${keybinds.label('slot4')}</kbd>${NADE}<b>${p.grenades.length}</b></span><span>${TICKET}<b>${m.run.seals}</b> ấn</span>${gift ? `<span>${gift.manual ? `<kbd>${cd > 0 ? cd + 's' : keybinds.label('use')}</kbd>` : ''}${esc(gift.name)}</span>` : ''}`);
+    this.html('.vd-bag', `<span class="${me.kits ? '' : 'none'}"><kbd>${keybinds.label('drop')}</kbd>${CROSS}<b>${me.kits}</b></span><span class="${p.grenades.length ? '' : 'none'}"><kbd>${keybinds.label('slot4')}</kbd>${NADE}<b>${p.grenades.length}</b></span><span>${TICKET}<b>${m.run.seals}</b> ấn</span><span><kbd>${keybinds.label('powers')}</kbd>Sức mạnh</span>`);
+    this.html('.vd-skills', down || scene ? '' : this.skillsHtml(m, p));
     this.useHtml(m, p);
     this.html('.vd-down', !down || scene ? '' : me.state === 'down' ? this.downHtml(m, p) : `<b>Đang xem ${esc(view.name)}</b><span>Bạn trở lại khi đợt này kết thúc hoặc boss đổi pha. Bấm chuột trái để đổi người</span>`);
     this.drawMarks(scene ? [] : this.marks(m, p), camera);
     this.q('.vd-board').classList.toggle('hidden', !tab);
+    this.q('.mine').classList.toggle('hidden', !mine);
+    if (mine) this.html('.mine', this.powersHtml(m, p));
     if (tab) this.html('.vd-board', `<header><b>Vượt ải · ${TIERS[m.tier].name}</b><span>Ải ${m.floor}/${FLOORS} · ${m.run.seals} ấn · F2 ${me.vote ? 'hủy đề nghị' : 'lưu và rời'} (${m.votes.yes}/${m.votes.need})</span></header>${this.table(m, p)}`);
+  }
+  /** Bốn ô kỹ năng trên một hàng ngang: phím, hình, tên, giây hồi. */
+  private skillsHtml(m: VucDaMode, p: Character) {
+    const s = m.slot(p), mine = keyed(s);
+    return KEY.map((key, i) => {
+      const g = GIFTS[mine[i]];
+      if (!g) return `<div class="none"><i><kbd>${key}</kbd></i><span>Trống</span></div>`;
+      const q = s.g[g.id], cd = Math.ceil((q?.cd ?? 0) - m.time);
+      return `<div class="${q && q.until > m.time ? 'on' : cd > 0 ? 'cool' : ''}"><i><kbd>${key}</kbd>${skillIcon(g.id)}${cd > 0 ? `<b>${cd}</b>` : ''}</i><span>${esc(g.name)}</span></div>`;
+    }).join('');
+  }
+  /** Mọi kỹ năng đang có và chỉ số cộng từ ấn. */
+  private powersHtml(m: VucDaMode, p: Character) {
+    const s = m.slot(p), seals = m.run.seals, mine = keyed(s), auto = s.took.filter((id) => GIFTS[id] && !GIFTS[id].manual);
+    const pct = (k: number) => `+${Math.round((k - 1) * 100)}%`, stat = (v: string, t: string) => `<div><b>${v}</b><span>${t}</span></div>`;
+    const rows = (l: string[], tag: (i: number) => string) => `<ul>${l.map((id, i) => { const g = GIFTS[id], cd = Math.ceil((s.g[id]?.cd ?? 0) - m.time); return `<li><i>${skillIcon(id)}</i><b>${esc(g.name)}</b><span>${esc(g.effect)}</span><small class="${g.manual ? 'key' : ''}">${cd > 0 ? `Hồi ${cd} giây` : tag(i)}</small></li>`; }).join('')}</ul>`;
+    const none = m.phase === 'gift' ? `Bấm ${keybinds.label('buy')} để chọn.` : 'Chưa có. Hạ boss để được chọn.';
+    return `<header><b>Sức mạnh của bạn</b><span>${keybinds.label('powers')} để đóng</span></header>
+      <h4>Cộng thêm nhờ qua ${seals} ải</h4><div class="stats">${stat(`+${sealHp(seals) - sealHp(0)}`, 'Máu tối đa')}${stat(pct(sealGun(seals)), 'Sát thương súng')}${stat(pct(sealMag(seals)), 'Băng đạn đang lắp')}${stat(pct(sealReserve(seals)), 'Đạn dự trữ')}</div>
+      <h4>Kỹ năng bấm phím: ${mine.length}/${SKILL_MAX}</h4>${mine.length ? rows(mine, (i) => `Bấm ${KEY[i]}`) : `<p class="none">${none}</p>`}
+      <h4>Tự chạy: ${auto.length}, giữ đến hết lượt</h4>${auto.length ? rows(auto, () => 'Tự chạy') : `<p class="none">${none}</p>`}`;
   }
   private topHtml(m: VucDaMode, p: Character) {
     const b = m.boss, n = m.enemies, f = keybinds.label('inspect');
@@ -196,12 +227,19 @@ export class VucDaHud {
     return `<div class="line boss"><b>${d.name}</b><i>Ải ${m.floor}/${FLOORS} · Pha ${b.phase + 1}/3</i><i>${num(b.hp)} / ${num(b.max)}</i></div><div class="hp${b.weak ? ' weak' : !b.vulnerable ? ' off' : ''}"><u style="width:${pct.toFixed(1)}%"></u>${d.thresholds.map((t) => `<s style="left:${t}%"></s>`).join('')}</div>`
       + (b.weak ? `<div class="open">${AIM}<b>Điểm yếu mở</b> ${weak.toFixed(1)} giây</div>` : '') + obj;
   }
+  /** Ảnh đại diện của người ở chỗ `i`, đặt làm biến CSS để bảng đội vẽ lại không phải nạp lại ảnh. false: chưa có ảnh. */
+  private face(c: Character, i: number): boolean {
+    const key = `${outfitOf(c.side)}:${c.id}`;
+    if (this.faces[i]?.key !== key) { const url = portraitUrl(outfitOf(c.side), c.id); this.faces[i] = { key, ok: !!url }; this.q('.vd-team').style.setProperty(`--face${i}`, url ? `url("${url}")` : 'none'); }
+    return this.faces[i].ok;
+  }
+  private faces: { key: string; ok: boolean }[] = [];
   private teamHtml(m: VucDaMode, p: Character) {
-    return m.host.chars.map((c) => {
+    return m.host.chars.map((c, i) => {
       const s = m.slot(c), max = m.maxHp, hp = s.state === 'up' ? c.health : 0, by = m.host.chars.find((o) => { const u = m.slot(o).use; return u?.kind === 'revive' && u.id === c.id; }), role = c.human ? (c === p ? 'Bạn' : 'Người chơi') : BOTS.find((b) => b.name === c.name)?.label ?? '';
       const use = by ? m.slot(by).use! : null, state = s.state === 'down' ? (use ? `${esc(by!.name)} đang cứu` : `Gục, còn ${Math.ceil(s.bleed)} giây`) : s.state === 'out' ? 'Chờ trở lại' : s.heal ? 'Đang băng bó' : s.use ? esc(s.use.label) : m.shopping && s.ready ? 'Sẵn sàng' : esc(s.task || role);
       const bar = s.state === 'down' ? (use ? use.held / use.need : s.bleed / RULES.bleed) : hp / max;
-      return `<div class="${s.state}${use ? ' help' : ''}${c === p ? ' me' : ''}${hp / max < 0.35 ? ' low' : ''}"><em>${esc(c.name.slice(0, 1).toUpperCase())}</em><span><b>${esc(c.name)}</b><small>${state}</small><u><i style="width:${(Math.min(1, Math.max(0, bar)) * 100).toFixed(0)}%"></i></u></span><strong>${s.state === 'up' ? Math.ceil(hp) : ''}</strong></div>`;
+      return `<div class="${s.state}${use ? ' help' : ''}${c === p ? ' me' : ''}${hp / max < 0.35 ? ' low' : ''}"><em style="background-image:var(--face${i})">${this.face(c, i) ? '' : esc(c.name.slice(0, 1).toUpperCase())}</em><span><b>${esc(c.name)}</b><small>${state}</small><u><i style="width:${(Math.min(1, Math.max(0, bar)) * 100).toFixed(0)}%"></i></u></span><strong>${s.state === 'up' ? Math.ceil(hp) : ''}</strong></div>`;
     }).join('');
   }
   private useHtml(m: VucDaMode, p: Character) {

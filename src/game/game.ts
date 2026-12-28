@@ -41,7 +41,7 @@ import { setFlagWaveTime } from '../world/meshFlags';
 import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
 import { NavGrid } from '../world/nav';
-import { Character, newWeapon, RADIUS, SIDE_NAME, STAND_H, type Purchase, type Side, type Team } from './character';
+import { Character, magOf, newWeapon, RADIUS, SIDE_NAME, STAND_H, type Purchase, type Side, type Team } from './character';
 import { hasCharacterModels, mapReady, outfitOf, setDeathmatchCharacters, setLocalPlayerCharacter, weaponModel } from './assets';
 import { portraitUrl } from './portraits';
 import { CharacterModel } from './characterModel';
@@ -66,7 +66,7 @@ import { VucDaMode, type VucImpact, type Snapshot } from './vucDa/mode';
 import { recordRun } from './vucDa/save';
 import { kheVongView, kheVongAir } from '../world/kheVong/build';
 import { maskInput, VucDaStage } from './vucDa/stage';
-import { VucDaHud } from '../ui/vucDaHud';
+import { SKILL_KEYS, VucDaHud } from '../ui/vucDaHud';
 import { TdmHud } from '../ui/tdmHud';
 import { CLAW, heroIcon, InfectionHud } from '../ui/infectionHud';
 import { InfectionMode, type InfFx } from './infection/mode';
@@ -1504,6 +1504,7 @@ export class Game implements BotWorld {
     const on = this.match.coop;
     this.clearVucDa();
     document.body.classList.toggle('vuc', on);
+    this.input.reserved = on ? SKILL_KEYS : [];
     if (!on) return;
     this.vucHud ??= new VucDaHud(document.getElementById('hud') ?? document.body);
     const client = this.mode === 'client';
@@ -1556,6 +1557,7 @@ export class Game implements BotWorld {
     this.shownYard = 0;
     this.buildingYard = this.preparingYard = null;
     this.vucHud?.show(false);
+    this.input.reserved = [];
     this.vucStage?.dispose();
     this.vuc = this.vucStage = null;
     document.body.classList.remove('vuc');
@@ -1572,10 +1574,12 @@ export class Game implements BotWorld {
     if (m.frozen) return true;
     if (inp.wasPressed('F2')) hud.onAct('pause');
     if (inp.wasPressed('KeyB')) hud.toggle(m, p);
+    if (inp.wasPressed('KeyH')) hud.togglePowers();
     hud.sync(m, p);
     if (!hud.panel && (m.phase === 'prep' || m.phase === 'station') && inp.wasPressed('KeyR')) { hud.onAct('ready'); return true; }
-    if (!hud.panel) return false;
-    if (inp.wasPressed('KeyE')) hud.swap(); else if (inp.wasPressed('KeyR')) hud.ready();
+    const skill = SKILL_KEYS.findIndex((k) => rawPressed(inp, k));
+    if (!hud.panel) { if (skill >= 0) hud.onAct('skill', skill); return false; }
+    if (skill === 0) hud.swap(); else if (inp.wasPressed('KeyR')) hud.ready();
     this.panelKeys(inp, hud);
     return true;
   }
@@ -2434,7 +2438,7 @@ export class Game implements BotWorld {
     const at = c.isPlayer ? null : c.pos;
     if (kind === 'pain') { if (c.isPlayer || c.pos.distanceTo(this.camera.position) < 40) this.audio.painCry(at, c.id); }
     else if (kind === 'click') this.audio.click(at, arg);
-    else if (kind === 'reload') { const w = c.weapon; this.audio.reload(at, reloadOptsFor(w.def, Math.min(w.def.mag - w.mag, w.reserve))); }
+    else if (kind === 'reload') { const w = c.weapon; this.audio.reload(at, reloadOptsFor(w.def, Math.min(magOf(w) - w.mag, w.reserve))); }
     else if (kind === 'knife') this.audio.shot('knife', at);
     else if (kind === 'defuse') { if (c.isPlayer || this.decoyMask(c.pos) === 1) this.audio.defuseTick(at, arg); }
     if (emit) this.emit({ t: 'cs', c: c.id, k: kind, a: arg });

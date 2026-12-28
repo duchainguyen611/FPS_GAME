@@ -407,7 +407,7 @@ export class Hud {
     const gun = w.def.slot === 'primary' || w.def.slot === 'secondary';
     if (!gun) { this.set('mag', '—'); this.set('reserve', ''); }
     else { this.set('mag', infiniteAmmo ? '∞' : String(w.mag)); this.set('reserve', infiniteAmmo ? '' : String(w.reserve)); }
-    $('mag').classList.toggle('low', gun && w.mag <= Math.ceil(w.def.mag * 0.2));
+    $('mag').classList.toggle('low', gun && w.mag <= Math.ceil((w.cap ?? w.def.mag) * 0.2));
     this.set('side-label', sideLabel);
     this.set('money', infiniteAmmo ? '' : `$${c.money}`);
     // Lựu, bom, bộ gỡ bom đang mang

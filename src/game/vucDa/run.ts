@@ -20,13 +20,12 @@ export type RunStatus = 'active' | 'suspended' | 'failed' | 'cleared';
 export interface Run {
   id: string; seed: number; status: RunStatus; revision: number;
   /** 12 boss theo tầng, đúng thứ tự các sân trên tuyến. */ order: BossKind[];
-  weapons: string[]; support: string[];
   /** Ấn đã lấy = số tầng đã qua. */ seals: number;
 }
 /** Tạo lượt mới: boss theo đúng tuyến sân, bài vũ khí và bài hậu cần xáo riêng theo `seed`. */
 export function newRun(seed: number): Run {
   const order = [...BOSS_IDS].sort((a, b) => ROUTE.indexOf(YARDS[a].waves) - ROUTE.indexOf(YARDS[b].waves));
-  return { id: `${seed.toString(36)}-tuyen`, seed, status: 'active', revision: 1, order, weapons: shuffle(RW.weapons.map((w) => w.id), new Rng(seed ^ 0x1b873593).next), support: shuffle(RW.support.map((w) => w.id), new Rng(seed ^ 0x52dce729).next), seals: 0 };
+  return { id: `${seed.toString(36)}-tuyen`, seed, status: 'active', revision: 1, order, seals: 0 };
 }
 
 /** Sân đánh hiệp và sân đánh boss của từng con (mã sân trong layout.ts). Dậu: ba hiệp đẩy toa trên đường ray treo, rồi lên Sân Mặt Trời. */
@@ -45,10 +44,25 @@ export const mobHpAt = (floor: number) => 1 + 0.04 * (floor - 1);
 /** Chỉ số người theo số ấn. */
 export const sealHp = (seals: number) => RW.baseHP + RW.perSeal.maxHP * seals;
 export const sealGun = (seals: number) => 1 + (RW.perSeal.weaponPct / 100) * seals;
+/** Băng đang lắp to hơn bao nhiêu lần (người dùng 2026-12-28: tăng đạn là tăng cả băng đang bắn). */
+export const sealMag = (seals: number) => 1 + (RW.perSeal.magPct / 100) * seals;
 export const sealReserve = (seals: number) => 1 + (RW.perSeal.reservePct / 100) * seals;
 
-/** Bốn món mời sau khi qua tầng `floor` (1…11): khắc chế boss kế, vũ khí, hậu cần, chiến lợi phẩm của boss vừa hạ. */
-export function offers(run: Run, floor: number): string[] {
+/** Mỗi người mang nhiều nhất bấy nhiêu kỹ năng bấm phím (E, Q, C, X); đủ thì không lấy thêm, không đổi được. Món tự chạy không chiếm ô, không giới hạn (người dùng 2026-12-28). */
+export const SKILL_MAX = 4;
+/** Phần trăm lần mời có món khắc chế boss kế trong ba ô ngẫu nhiên. */
+const COUNTER_SHARE = 0.35;
+/**
+ * Bốn món mời một người sau khi qua tầng `floor` (1…11). Ô đầu luôn là món của boss vừa hạ; ba ô sau rút ngẫu nhiên theo lượt, tầng và chỗ `who`:
+ * một món bấm phím và hai món tự chạy, đã đủ kỹ năng (`full`) thì cả ba đều tự chạy; có lúc một món tự chạy là món khắc chế boss kế. Không mời món đang có (`own`).
+ */
+export function offers(run: Run, floor: number, who = 0, own: readonly string[] = [], full = false): string[] {
   if (floor < 1 || floor >= FLOORS) return [];
-  return [RW.counters[run.order[floor]].id, run.weapons[floor - 1], run.support[floor - 1], RW.relics[run.order[floor - 1]].id];
+  const rand = new Rng(run.seed ^ Math.imul(floor, 0x9e3779b1) ^ Math.imul(who + 1, 0x85ebca6b)).next;
+  const pool = shuffle([...RW.weapons, ...RW.support].filter((g) => !own.includes(g.id)), rand), out: string[] = [];
+  const manual = (g: { trigger: string }) => g.trigger.startsWith('manual'), keyed = pool.find(manual), counter = RW.counters[run.order[floor]].id;
+  if (keyed && !full) out.push(keyed.id);
+  if (rand() < COUNTER_SHARE && !own.includes(counter)) out.push(counter);
+  for (const g of pool) if (out.length < 3 && !manual(g)) out.push(g.id);
+  return [RW.relics[run.order[floor - 1]].id, ...shuffle(out, rand)];
 }

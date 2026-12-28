@@ -49,13 +49,13 @@ describe('Mười hai boss Vượt ải', () => {
     expect(m.net().o).toHaveLength(4);
     expect(m.request(h.chars[0], 'gift', 0)).toBe(false);
     idle(h, RULES.hint); expect(m.phase).toBe('gift');
-    const offer = m.offer.slice();
+    const [first, second] = h.chars.map((c) => m.slot(c).offer.slice());
     expect(m.request(h.chars[0], 'gift', 4)).toBe(false);
     expect(m.request(h.chars[0], 'gift', 2)).toBe(true);
     idle(h, RULES.gift + RULES.march);
     expect(m.floor).toBe(4);
-    expect(m.slot(h.chars[0]).gift).toBe(offer[2]);
-    expect(m.slot(h.chars[1]).gift).toBe(offer[0]);
+    expect(m.slot(h.chars[0]).gift).toBe(first[2]);
+    expect(m.slot(h.chars[1]).gift).toBe(second[0]);
     expect(m.request(h.chars[0], 'gift', 0)).toBe(false);
   });
   it('hạ boss cuối cùng tick với cả đội gục thì thắng, không có quà tầng 13', () => {
@@ -65,6 +65,6 @@ describe('Mười hai boss Vượt ải', () => {
     m.boss!.hurt(1e9); idle(h, 0.1);
     expect(m.ended).toBe('cleared'); expect(m.run.seals).toBe(FLOORS);
     idle(h, RULES.slain + RULES.outro + 0.1);
-    expect(m.phase).toBe('over'); expect(m.offer).toEqual([]);
+    expect(m.phase).toBe('over'); expect(m.slot(h.chars[0]).offer).toEqual([]);
   });
 });

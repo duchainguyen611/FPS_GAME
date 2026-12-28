@@ -10,7 +10,7 @@ export function objective(m: VucDaMode, p: Character, f = 'F'): string {
     case 'prep': case 'station': return `${m.phase === 'station' ? 'Trước trận boss' : 'Chuẩn bị'} · ${left}s · B chọn súng · ${m.slot(p).ready ? 'Đã sẵn sàng' : 'R sẵn sàng'}`;
     case 'gap': return `${m.wave + 1 === m.waves ? 'Đến trạm nghỉ' : 'Hiệp kế tiếp'} sau ${left} giây`;
     case 'hint': return `Điềm báo · ${next?.hint ?? ''} · ${left}s`;
-    case 'gift': return `Ải ${m.floor + 1} · ${next?.name ?? ''} · B chọn bảo vật · ${left}s`;
+    case 'gift': return `Ải ${m.floor + 1} · ${next?.name ?? ''} · B chọn kỹ năng · ${left}s`;
     case 'march': { const g = m.march; if (!g) return ''; const n = m.walked(); return g.step === 1 ? 'Giữ nguyên vị trí · cổng trước đang mở' : `Đi qua cổng tới ${room(g.to).name} · ${n.in}/${n.all} người${left <= 30 ? ` · ${left}s` : ''}`; }
     case 'defeat': return 'Cả đội đã gục';
     case 'wave':
@@ -34,7 +34,7 @@ export function objective(m: VucDaMode, p: Character, f = 'F'): string {
 }
 
 export const TIPS: Record<string, string> = {
-  start: 'Giữ F để thao tác và cứu người. G dùng túi cứu thương. Chuột giữa chỉ mục tiêu cho bot. F2 đề nghị lưu và rời.',
+  start: 'Giữ F để thao tác và cứu người. E, Q, C, X dùng kỹ năng, G dùng túi cứu thương. Chuột giữa chỉ mục tiêu cho bot. F2 đề nghị lưu và rời.',
   down: 'Bò lại gần đồng đội để được cứu.',
   mate: 'Tới sát đồng đội gục và giữ F trong 3 giây.',
 };

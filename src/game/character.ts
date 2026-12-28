@@ -17,7 +17,10 @@ export interface Purchase { id: string; cost: number; payer: Character; round: n
 export interface WeaponState {
   def: WeaponDef; mag: number; reserve: number; bought?: Purchase;
   burstMode?: boolean; suppressorOff?: boolean;
+  /** Sức chứa băng khi khác cỡ gốc của súng (Vượt ải: băng to dần theo số ải đã qua). */ cap?: number;
 }
+/** Sức chứa băng đang lắp. */
+export const magOf = (w: WeaponState) => w.cap ?? w.def.mag;
 
 export const RADIUS = 0.4;
 export const STAND_H = 1.8;
@@ -324,7 +327,7 @@ export class Character {
     const w = this.weapon;
     if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
     // reloadEnd > 0 kể cả khi đã hết giờ: lượt nạp đó chưa cộng đạn vào băng (tickWeapon làm) — không nạp lại từ đầu
-    if (w.mag >= w.def.mag || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
+    if (w.mag >= magOf(w) || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
     this.scope = 0;
     this.rescopeLevel = 0;
     this.reloadEnd = time + w.def.reloadTime + (w.def.shellReload ? 0.3 : 0);
@@ -338,11 +341,11 @@ export class Character {
       const w = this.weapon;
       if (w.def.shellReload) {
         // Nạp từng viên — bắn được ngay giữa chừng
-        if (w.mag < w.def.mag && w.reserve > 0) { w.mag++; w.reserve--; }
-        if (w.mag < w.def.mag && w.reserve > 0 && !firing) this.reloadEnd = time + w.def.reloadTime;
+        if (w.mag < magOf(w) && w.reserve > 0) { w.mag++; w.reserve--; }
+        if (w.mag < magOf(w) && w.reserve > 0 && !firing) this.reloadEnd = time + w.def.reloadTime;
         else { this.reloadEnd = 0; finished = true; }
       } else {
-        const take = Math.min(w.def.mag - w.mag, w.reserve);
+        const take = Math.min(magOf(w) - w.mag, w.reserve);
         w.mag += take;
         w.reserve -= take;
         this.reloadEnd = 0;
