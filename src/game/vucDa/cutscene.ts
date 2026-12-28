@@ -27,6 +27,21 @@ function entrance(k: BossKind): Scene {
     ] };
 }
 const special: Partial<Record<BossKind, Scene>> = {
+  // Lục Tý Hầu Vương. Lần theo mắt xích, đu qua giàn, chạm đất, ngẩng mặt và gầm.
+  than: {
+    ...S('than'), follow: true, title: 6.03,
+    beats: [{ at: .06, k: 'chain' }, { at: .89, k: 'leap' }, { at: 1.92, k: 'leap' },
+      { at: 2.46, k: 'strike' }, { at: 3.33, k: 'eye' }, { at: 3.69, k: 'growl' },
+      { at: 4.44, k: 'roar' }, { at: 5.79, k: 'chain' }, { at: 6.38, k: 'land' }],
+    shots: [
+      { at: 0, from: [4.08,-2.5,11.57], to: [2.62,-1.14,9.22], look: [.49,-5.14,11.73], lookTo: [-.61,-5.72,9.42], fov: [31,39] },
+      { at: .91, from: [-5.28,4.32,4.56], to: [2.86,8.32,1.13], look: [-1.3,-4.69,7.91], lookTo: [0,1.43,3.69], fov: [49,56] },
+      { at: 2.36, from: [2.53,6.38,.53], to: [1.34,6.01,.86], look: [.54,1.77,1.31], lookTo: [.4,1.76,.91], fov: [43,35], shake: .017 },
+      { at: 3.07, from: [1.53,5.37,2.02], to: [-.42,5.36,3.22], look: [.22,2.89,2.94], lookTo: [0,2.77,3.49], fov: [36,33] },
+      { at: 4.1, from: [-2.37,6.64,3.24], to: [-.86,8.93,2.37], look: [.2,2.09,4.18], lookTo: [.15,1.36,4.96], fov: [48,48] },
+      { at: 5.72, from: [4.83,10.12,2.59], to: [2.97,10.68,1.44], look: [1.82,.67,3.41], lookTo: [1.86,.28,2.63], fov: [49,43] },
+    ],
+  },
   // Nguyệt Miêu rình trong cổng → vồ xuống → chuông rung → quét vuốt → lùi ra chừa chỗ cho tên.
   mao: {
     ...S('mao'), follow: true, title: 5.89,
@@ -79,6 +94,17 @@ const special: Partial<Record<BossKind, Scene>> = {
 };
 function ending(k: BossKind, final: boolean): Scene {
   const stage = YARDS[k].boss;
+  if (k === 'than' && !final) return {
+    stage, follow: true, secs: RULES.slain, title: 3.58,
+    beats: [{ at: .07, k: 'roar' }, { at: .53, k: 'leap' }, { at: 1.04, k: 'strike' },
+      { at: 1.26, k: 'land' }, { at: 1.95, k: 'chain' }, { at: 2.46, k: 'growl' }, { at: 3.82, k: 'clear' }],
+    shots: [
+      { at: 0, from: [-1.55,10.55,3.06], to: [1.32,11.95,2.93], look: [0,.53,4.79], lookTo: [0,.43,4.42], fov: [46,47] },
+      { at: .85, from: [5.21,8.15,1.41], to: [3.72,7.47,.87], look: [2.11,.91,2.65], lookTo: [2.17,.94,1.45], fov: [48,46], shake: .014 },
+      { at: 1.88, from: [-3.67,6.85,3.19], to: [-1.32,6.51,1.17], look: [0,2.07,3.16], lookTo: [0,2.99,2.08], fov: [42,38] },
+      { at: 3.52, from: [3.63,9.73,2.14], to: [5.02,12.17,5.79], look: [1.29,1.46,1.77], lookTo: [1.81,.83,1.71], fov: [39,37] },
+    ],
+  };
   if (k === 'mao' && !final) return {
     stage, follow: true, secs: RULES.slain, title: 3.68,
     beats: [{ at: 0.08, k: 'growl' }, { at: 0.52, k: 'leap' }, { at: 1.66, k: 'land' },
@@ -131,7 +157,7 @@ export interface Frame { x: number; z: number; yaw: number; subjectYaw?: number;
 const local = (f: Frame, x: number, y: number) => ({ x: f.x - Math.sin(f.yaw) * y + Math.cos(f.yaw) * x, z: f.z - Math.cos(f.yaw) * y - Math.sin(f.yaw) * x });
 /** Chọn hướng quay gần mặt boss nhất mà mọi điểm máy quay nằm trong sân và không có vật cản giữa máy và boss. */
 export function sceneFrame(id: SceneId, at: Frame, clear: (x: number, y: number, z: number) => boolean): Frame {
-  const trackBody = id === 'ti_snake' || id === 'chet_ti_snake' || id === 'mao' || id === 'chet_mao';
+  const trackBody = id === 'than' || id === 'chet_than' || id === 'ti_snake' || id === 'chet_ti_snake' || id === 'mao' || id === 'chet_mao';
   const s = SCENES[id], c = toWorld(s.stage, room(s.stage).width / 2, room(s.stage).depth / 2), home: Frame = { ...at, yaw: Math.atan2(at.x - c.x, at.z - c.z) };
   if (!s.follow) return at;
   // Máy có thể né cột, nhưng điểm ngắm trên đầu và ngực phải giữ đúng trục thân.
@@ -168,6 +194,7 @@ export function sceneBoxes<T extends { minX: number; maxX: number; minZ: number;
 /** Độ tối phủ lên hình: giếng rồng tối sầm, ba lượt đèn mỏ soi lên, sáng hẳn sau khi mắt rồng mở. */
 export function sceneGloom(id: SceneId, t: number): number {
   const step = (a: number, b: number) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+  if (id === 'than') return .39*(1-step(.06,.87)) + .19*(step(2.8,3.15)-step(3.35,3.95));
   if (id === 'mao') return 0.42 * (1 - step(0.01, 0.64)) + 0.09 * (1 - step(1.23, 2.6));
   if (id === 'ti_snake') return 0.4 * (1 - step(0.1, 1));
   if (id !== 'hac_long_dia_tam') return 0;
