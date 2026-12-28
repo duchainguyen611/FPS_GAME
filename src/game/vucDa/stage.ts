@@ -52,7 +52,8 @@ export class VucDaStage {
 
   private event(e: VucFx) {
     const m = this.mode, a = this.h.audio, me = this.me();
-    this.visuals.event(e, m.time);
+    // Cảnh gục của Mão đã có bụi sao thu vào chuông, không phun thêm đá vụn che mặt.
+    if (e.k !== 'bossDie' || e.b !== 'mao') this.visuals.event(e, m.time);
     this.hud.event(e, m, me);
     switch (e.k) {
       case 'state': if (e.p === 'wave') a.siren(1); else if (e.p === 'station') { a.chime(); this.h.announce(RADIO.station); } else if (e.p === 'hint') { a.chime(); a.zombieGrowl(null, m.floor, true); } else if (e.p === 'lift') a.clash(null); else if (e.p === 'defeat') { a.stinger('lose'); this.h.announce(RADIO.defeat); } break;
@@ -66,7 +67,7 @@ export class VucDaStage {
       case 'splash': a.splash(this.pos(e), 1); break;
       case 'expose': a.chime(); this.h.announce(RADIO.expose); break;
       case 'phase': a.monsterRoar(); break;
-      case 'bossDie': a.monsterRoar(); a.explosion(this.pos(e), true); break;
+      case 'bossDie': if (e.b !== 'mao') { a.monsterRoar(); a.explosion(this.pos(e), true); } break;
       case 'bossTrack': a.zombieGrowl(this.pos(e, 3), 7, true); break;
       // Mỗi đòn có tiếng báo riêng, nghe là biết phải né kiểu gì
       case 'bossWarn': switch (e.a) {
@@ -93,10 +94,14 @@ export class VucDaStage {
   private beat(k: string, id: SceneId) {
     const a = this.h.audio, b = this.mode.boss, x = b?.x ?? 0, z = b?.z ?? 0, up = this.at.set(0, 1, 0).clone(), puff = (dx: number, y: number, dz: number, hex: number, n: number, v: number, s: number, l = 1, g = 8) => this.h.effects.burst(new THREE.Vector3(x + dx, y, z + dz), up, hex, n, v, s, l, g), shake = (v: number) => { if (!this.h.reduced()) this.h.shake(v); };
     switch (k) {
+      case 'leap': a.whoosh(); break;
+      case 'bell': a.chime(); break;
+      case 'land': a.clash(null); shake(0.82); break;
       case 'rumble': a.explosion(null, false); shake(0.7); break;
       case 'crash': a.explosion(null, true); a.clash(null); shake(1.4); puff(3, 1.4, 0, 0x1c1f23, 50, 11, 0.2, 1.4, 12); puff(3, 1.8, 0, 0xffb050, 26, 9, 0.07, 0.8); puff(3, 1, 0, 0x8b8578, 40, 7, 0.24, 1.6, 3); break;
       case 'vent': a.whoosh(); a.splash(null, 0.3); for (const s of [-1.8, 1.8]) { puff(s, 3.8, 0, 0xd8d4c8, 26, 5, 0.16, 1.1, -1); puff(s, 3.8, 0, 0xff8a3a, 12, 6, 0.06, 0.7); } break;
       case 'roar': a.monsterRoar(); shake(1.6);
+        if (id === 'mao') break; // Bụi sao lúc đáp đất do MaoFx vẽ theo thân.
         // Rắn gầm sát máy quay: bụi đá xám che mất ngực, nên chỉ hất nước thấp ở hai bên sườn
         if (id === 'ti_snake') { const c = Math.cos(b?.yaw ?? 0), s = Math.sin(b?.yaw ?? 0); for (const d of [-2.6, 2.6]) puff(d * c + s, 0.5, c - d * s, 0xbfeef0, 14, 4, 0.07, 0.8, 12); break; }
         puff(0, 0.3, id === 'hac_long_dia_tam' ? 12 : 3, 0x8b8578, 40, 9, 0.18, 1.2, 4); break;

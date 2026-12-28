@@ -27,6 +27,21 @@ function entrance(k: BossKind): Scene {
     ] };
 }
 const special: Partial<Record<BossKind, Scene>> = {
+  // Nguyệt Miêu rình trong cổng → vồ xuống → chuông rung → quét vuốt → lùi ra chừa chỗ cho tên.
+  mao: {
+    ...S('mao'), follow: true, title: 5.89,
+    beats: [{ at: 0.06, k: 'dark' }, { at: 0.32, k: 'eye' }, { at: 1.73, k: 'leap' },
+      { at: 2.56, k: 'land' }, { at: 2.85, k: 'bell' }, { at: 3.73, k: 'growl' },
+      { at: 4.82, k: 'roar' }, { at: 5.11, k: 'leap' }],
+    shots: [
+      { at: 0, from: [-0.5, 1.3, 3.14], to: [0.12, 0.72, 3.02], look: [0, -1.69, 3.1], lookTo: [0, -1.69, 3.04], fov: [34, 29] },
+      { at: 1.26, from: [6.91, 3.38, 1.25], to: [4.59, 6.76, 1.83], look: [0, -3.86, 2.77], lookTo: [0, 0.98, 3.63], fov: [44, 49] },
+      { at: 2.51, from: [-1.21, 5.55, 0.51], to: [-1.78, 5.28, 1.39], look: [0, 1.9, 0.84], lookTo: [0, 1.81, 1.4], fov: [42, 34], shake: 0.012 },
+      { at: 3.39, from: [-2.67, 5.84, 3.41], to: [-0.78, 5.48, 3.03], look: [0, 2.28, 3.43], lookTo: [0, 2.32, 3.53], fov: [44, 42] },
+      { at: 4.48, from: [2.39, 6.04, 2.78], to: [0.14, 7.95, 1.84], look: [0.28, 1.84, 3.62], lookTo: [0, 1.47, 3.23], fov: [45, 51] },
+      { at: 5.79, from: [5.45, 8.76, 2.42], to: [3.64, 10.69, 1.94], look: [1.65, 0.3, 2.79], lookTo: [1.82, 0, 2.87], fov: [48, 46] },
+    ],
+  },
   // Mắt hiện ở mặt nước → dựng cổ → cận nanh → lao về máy, rồi lùi để hiện tên.
   ti_snake: {
     ...S('ti_snake'), follow: true, title: 5.95,
@@ -64,6 +79,17 @@ const special: Partial<Record<BossKind, Scene>> = {
 };
 function ending(k: BossKind, final: boolean): Scene {
   const stage = YARDS[k].boss;
+  if (k === 'mao' && !final) return {
+    stage, follow: true, secs: RULES.slain, title: 3.68,
+    beats: [{ at: 0.08, k: 'growl' }, { at: 0.52, k: 'leap' }, { at: 1.66, k: 'land' },
+      { at: 2.46, k: 'leap' }, { at: 3.46, k: 'bell' }, { at: 3.94, k: 'clear' }],
+    shots: [
+      { at: 0, from: [-3.6, 12.48, 4.61], to: [-1.68, 11.78, 4.11], look: [0, 0, 6.1], lookTo: [0.71, 0.1, 5.97], fov: [49, 51] },
+      { at: 1.13, from: [5.17, 9.09, 4.73], to: [3.34, 8.72, 1.34], look: [1.12, 1.21, 4.13], lookTo: [1.26, 2.31, 2.51], fov: [55, 55] },
+      { at: 2.51, from: [3.93, 7.59, 1.73], to: [2.11, 6.36, 0.76], look: [1.52, 2.92, 2.12], lookTo: [0.58, 2.76, 0.89], fov: [57, 43] },
+      { at: 3.65, from: [4.57, 8.27, 1.63], to: [5.13, 11.2, 4.94], look: [1.15, 1.95, 1.09], lookTo: [1.65, 0.9, 1.29], fov: [38, 37] },
+    ],
+  };
   if (k === 'ti_snake' && !final) return {
     stage, follow: true, secs: RULES.slain, title: 3.49,
     beats: [{ at: 0.09, k: 'growl' }, { at: 0.57, k: 'chain' }, { at: 1.58, k: 'ripple' },
@@ -105,11 +131,11 @@ export interface Frame { x: number; z: number; yaw: number; subjectYaw?: number;
 const local = (f: Frame, x: number, y: number) => ({ x: f.x - Math.sin(f.yaw) * y + Math.cos(f.yaw) * x, z: f.z - Math.cos(f.yaw) * y - Math.sin(f.yaw) * x });
 /** Chọn hướng quay gần mặt boss nhất mà mọi điểm máy quay nằm trong sân và không có vật cản giữa máy và boss. */
 export function sceneFrame(id: SceneId, at: Frame, clear: (x: number, y: number, z: number) => boolean): Frame {
-  const snake = id === 'ti_snake' || id === 'chet_ti_snake';
+  const trackBody = id === 'ti_snake' || id === 'chet_ti_snake' || id === 'mao' || id === 'chet_mao';
   const s = SCENES[id], c = toWorld(s.stage, room(s.stage).width / 2, room(s.stage).depth / 2), home: Frame = { ...at, yaw: Math.atan2(at.x - c.x, at.z - c.z) };
   if (!s.follow) return at;
-  // Máy có thể né cột, nhưng điểm ngắm nanh/mão phải giữ đúng trục thân.
-  if (snake) { at = { ...at, subjectYaw: at.yaw }; home.subjectYaw = at.yaw; }
+  // Máy có thể né cột, nhưng điểm ngắm trên đầu và ngực phải giữ đúng trục thân.
+  if (trackBody) { at = { ...at, subjectYaw: at.yaw }; home.subjectYaw = at.yaw; }
   // Dò theo đúng đường máy quay chạy; ba tia (giữa và hai bên thân) từ mép thân boss ra máy, nên trụ sát mõm cũng tính là che.
   const hidden = (f: Frame, least: number) => {
     let n = 0;
@@ -120,7 +146,7 @@ export function sceneFrame(id: SceneId, at: Frame, clear: (x: number, y: number,
       if (n >= least) return n;   // đã xấu hơn hướng tốt nhất thì khỏi dò tiếp
       for (const side of [-1.6, 0, 1.6]) for (let d = 2.2; d <= l; d += 0.4) {
         const k = d / l, w = side * (1 - k);
-        if (!clear(at.x + dx * k - (dz / l) * w, 2 + (h - 2) * k + (snake ? at.y ?? 0 : 0), at.z + dz * k + (dx / l) * w)) { n += side ? 1 : 20; break; }   // che giữa thân nặng hơn che một bên
+        if (!clear(at.x + dx * k - (dz / l) * w, 2 + (h - 2) * k + (trackBody ? at.y ?? 0 : 0), at.z + dz * k + (dx / l) * w)) { n += side ? 1 : 20; break; }   // che giữa thân nặng hơn che một bên
       }
     }
     return n;
@@ -142,6 +168,7 @@ export function sceneBoxes<T extends { minX: number; maxX: number; minZ: number;
 /** Độ tối phủ lên hình: giếng rồng tối sầm, ba lượt đèn mỏ soi lên, sáng hẳn sau khi mắt rồng mở. */
 export function sceneGloom(id: SceneId, t: number): number {
   const step = (a: number, b: number) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+  if (id === 'mao') return 0.42 * (1 - step(0.01, 0.64)) + 0.09 * (1 - step(1.23, 2.6));
   if (id === 'ti_snake') return 0.4 * (1 - step(0.1, 1));
   if (id !== 'hac_long_dia_tam') return 0;
   return 0.72 * step(0, 0.35) - 0.12 * step(1.2, 1.32) - 0.12 * step(1.55, 1.67) - 0.12 * step(1.9, 2.02) - 0.36 * step(3.1, 4.2);
