@@ -1,3 +1,4 @@
+// ĐÃ THAY bằng scripts/lobby-art.mjs từ 2026-12-29 (ảnh thẻ cắt từ ảnh nền bắn nhau của sảnh). Chạy file này sẽ ghi đè ảnh thẻ mới.
 // Chụp ảnh nền các thẻ chế độ ở Đấu giải trí → public/assets/cards/<chế độ>.jpg (480 × 180).
 // Chạy lại khi đổi hình bản đồ hay góc máy LOBBY_FUN_VIEWS: node scripts/fun-cards.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';

@@ -1,12 +1,13 @@
 /**
  * Huy hiệu hạ gục của chế độ Đại Dịch: sọ nanh + hai viên đạn (Bắn hạ), sọ vàng + tâm ngắm (Headshot),
- * sọ bị chém + song kiếm (Chém hạ), mũ lính bị cào (Vết cào). Chiến Giáp dùng PNG gốc từ DaiDich/UI/HuyHieu.
+ * sọ bị chém + song kiếm (Chém hạ), mũ lính bị cào (Vết cào). Chiến Giáp dùng PNG gốc từ DaiDich/UI/HuyHieu;
+ * quái vật hạ Chiến Giáp dùng mũ giáp vàng bị vuốt đỏ cào (ảnh người dùng gửi 2026-12-28).
  * Chỉ hiện cho sự kiện luật đã xác nhận của người chơi trên máy này; không đụng tới luật hay sát thương.
  */
 import './infectionBadges.css';
 
 export type BadgeId = 'kill' | 'headshot' | 'blade' | 'claw';
-const ART = { kill: 'kill.webp', headshot: 'headshot.webp', blade: 'blade.webp', claw: 'claw.webp', hero: 'chien_giap_chem_ha.png' } as const;
+const ART = { kill: 'kill.webp', headshot: 'headshot.webp', blade: 'blade.webp', claw: 'claw.webp', hero: 'chien_giap_chem_ha.png', heroDown: 'ha_chien_giap.webp' } as const;
 type Side = 'human' | 'zombie' | 'hero';
 /** Một đòn đã xác nhận. `absorbed`: huyết thanh đỡ, không ai bị hạ. */
 export interface Strike { by: Side; target: Side; means: 'gun' | 'grenade' | 'knife' | 'claw' | 'parasite'; lethal: boolean; head?: boolean; absorbed?: boolean }
@@ -21,7 +22,7 @@ export function classify(e: Strike): BadgeId | null {
 }
 
 const CAPTION: Record<BadgeId, string> = { kill: 'Bắn hạ', headshot: 'Headshot', blade: 'Chém hạ', claw: 'Vết cào' };
-export const badgeArt = (id: BadgeId, e: Strike) => id === 'blade' && e.by === 'hero' ? ART.hero : ART[id];
+export const badgeArt = (id: BadgeId, e: Strike) => id === 'blade' && e.by === 'hero' ? ART.hero : id === 'claw' && e.target === 'hero' ? ART.heroDown : ART[id];
 export const captionOf = (id: BadgeId, e: Strike) => id !== 'claw' ? CAPTION[id] : e.target === 'hero' ? 'Hạ Chiến Giáp' : e.means === 'parasite' ? 'Lây nhiễm' : CAPTION.claw;
 
 export const BADGE = {

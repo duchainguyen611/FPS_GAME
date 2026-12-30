@@ -83,7 +83,7 @@ function gunMove(k: { p: THREE.Vector3; r: THREE.Vector3 }, pivot: V3): Pick<Rel
  * P90 rút dọc ngón xuống dưới – trái; R8 lùi lòng bàn tay ra trái.
  */
 const GRIP_L = {
-  p90: { m: new THREE.Matrix4().fromArray([-0.4536, 0, -0.8912, 0, 0.554, -0.7833, -0.282, 0, -0.6981, -0.6216, 0.3553, 0, -0.0087, -0.1382, 0.0732, 1]), out: [0.075, -0.14, -0.045] as V3 },
+  p90: { m: new THREE.Matrix4().fromArray([-0.4536, 0, -0.8912, 0, 0.554, -0.7833, -0.282, 0, -0.6981, -0.6216, 0.3553, 0, -0.0087, -0.1382, 0.0732, 1]), out: [0.05, -0.18, 0.02] as V3 },
   r8: { m: new THREE.Matrix4().fromArray([-0.1227, -0.9903, 0.0648, 0, 0.5189, -0.1197, -0.8464, 0, 0.846, -0.0702, 0.5286, 0, 0.0574, -0.0765, -0.0494, 1]), out: [0.065, -0.015, 0.03] as V3 },
 };
 /** Khung tay vừa rời / sắp về chỗ cầm: cùng hướng bàn tay, lùi theo `out` × k. */
@@ -92,7 +92,7 @@ const offGrip = (id: keyof typeof GRIP_L, k = 1) => GRIP_L[id].m.clone().premult
 type Leave = readonly [number, number, number, number, number, number];
 const handW = (u: number, a: Leave) => smooth(a[0], a[2], u) * (1 - smooth(a[3], a[4], u));
 const fingerW = (u: number, a: Leave) => smooth(a[0], a[1], u) * (1 - smooth(a[4] - 0.015, a[5], u));
-const P90_LEAVE: Leave = [0, 0.02, 0.045, 0.905, 0.965, 1], R8_LEAVE: Leave = [0, 0.02, 0.05, 0.89, 0.95, 0.995];
+const P90_LEAVE: Leave = [0, 0.02, 0.045, 0.905, 0.965, 1], R8_LEAVE: Leave = [0, 0.05, 0.05, 0.89, 0.95, 0.995];
 
 const RELAX: HandPose = { t: [0.25, 0.6, 0.45, 0.2, 0.2], f: [[0.05, 0.25, 0.3, 0.2], [0.02, 0.28, 0.34, 0.2], [-0.02, 0.32, 0.38, 0.22], [-0.06, 0.38, 0.42, 0.25]] };
 
@@ -101,7 +101,7 @@ const RELAX: HandPose = { t: [0.25, 0.6, 0.45, 0.2, 0.2], f: [[0.05, 0.25, 0.3, 
 /** Băng P90 (hệ node Magazine): nửa rộng 22 mm, nửa dày 9 mm, dài 280 mm dọc nòng. Tay úp vòm, ngón vắt qua mép phải, ngón cái mép trái. */
 const P90_GRASP = handFrame([0.02, 0.046, -0.02], [-1, -0.06, 0.2], [0, -1, 0], [0, -0.07, -0.013]);
 const P90_CLAMP: HandPose = { t: [0.2, -0.4, 0.3, 0.3, 0], f: [[0.03, 0.5, 1, 0.4], [0, 0.4, 1, 0.5], [-0.03, 0.34, 1, 0.58], [-0.06, 0.5, 0.4, 0.2]] };
-const P90_OPEN: HandPose = { t: [0.35, 0.4, 0.6, 0.1, 0.1], f: [[0.06, 0.2, 0.3, 0.2], [0.02, 0.2, 0.3, 0.2], [-0.03, 0.22, 0.32, 0.2], [-0.08, 0.28, 0.36, 0.22]] };
+const P90_OPEN: HandPose = { t: [0.1, 0.2, 0.8, 0.1, 0.1], f: [[0.06, 0.2, 0.3, 0.2], [0.02, 0.2, 0.3, 0.2], [-0.03, 0.22, 0.32, 0.2], [-0.08, 0.28, 0.36, 0.22]] };
 const P90_FLAT: HandPose = { t: [0.2, 0.3, 0.5, 0.1, 0.1], f: [[0.04, 0.08, 0.12, 0.08], [0.01, 0.08, 0.12, 0.08], [-0.02, 0.1, 0.12, 0.08], [-0.06, 0.12, 0.14, 0.1]] };
 /** Mốc: nắm băng cũ, buông ngoài khung, băng mới, khớp, buông tay. */
 export const P90_T = { grab: 0.165, gone: 0.36, fresh: 0.42, seat: 0.655, free: 0.675 } as const;
@@ -143,8 +143,8 @@ const p90Mag = (keys: readonly Key[], u: number) => {
 };
 const palmAt = (at: V3, f: V3, n: V3) => handFrame(at, f, n, PALM);
 const P90_HAND: HandKey[] = [
-  { u: 0.03, m: offGrip('p90'), pose: P90_OPEN },
-  { u: 0.075, m: palmAt([0.15, 0.0, 0.03], [0.08, 0.92, 0.38], [-1, 0, 0]), pose: P90_OPEN },
+  { u: 0.027, m: offGrip('p90'), pose: P90_OPEN },
+  { u: 0.08, m: palmAt([0.15, 0.0, 0.03], [0.08, 0.92, 0.38], [-1, 0, 0]), pose: P90_OPEN },
   { u: 0.127, m: palmAt([0.075, 0.18, -0.03], [-0.95, 0.15, 0.32], [-0.2, -1, 0]), pose: P90_OPEN },
   { u: P90_T.grab, m: p90Mag(P90_OUT, 0).multiply(P90_GRASP), pose: P90_CLAMP },
 ];
@@ -153,8 +153,8 @@ const P90_BACK: HandKey[] = [
   { u: 0.735, m: palmAt([0.012, 0.17, -0.09], [-1, 0.12, 0.3], [0, -1, 0]), pose: P90_FLAT },
   { u: 0.77, m: palmAt([0.006, 0.107, -0.09], [-1, 0.03, 0.3], [0, -1, 0]), pose: P90_FLAT },   // vỗ đuôi băng
   { u: 0.81, m: palmAt([0.06, 0.16, -0.04], [-0.95, 0.2, 0.3], [-0.2, -1, 0]), pose: P90_OPEN },
-  { u: 0.86, m: palmAt([0.155, 0.0, 0.03], [0.08, 0.92, 0.38], [-1, 0, 0]), pose: P90_OPEN },
-  { u: 0.91, m: offGrip('p90'), pose: P90_OPEN },
+  { u: 0.858, m: palmAt([0.155, 0.0, 0.03], [0.08, 0.92, 0.38], [-1, 0, 0]), pose: P90_OPEN },
+  { u: 0.913, m: offGrip('p90'), pose: P90_OPEN },
   { u: 1, m: offGrip('p90'), pose: P90_OPEN },
 ];
 const FORE_TOP = new THREE.Vector3(-0.72, 0.62, 0.32), FORE_SIDE = new THREE.Vector3(-0.45, 0.75, 0.48);

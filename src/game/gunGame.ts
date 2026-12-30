@@ -91,13 +91,13 @@ export interface LevelDef {
 
 /**
  * 8 cấp. "Súng ẩn" (mục 2) chưa có danh sách nên chưa thêm. Game không có kiểu 'mg' riêng:
- * M249 và Negev mang kind 'rifle' nên được tách tay sang nhóm MG.
+ * súng máy mang kind 'rifle' nên được tách tay sang nhóm MG.
  */
 export const LEVELS: LevelDef[] = [
-  { id: 'rifle', name: 'Súng trường', weapons: ['ak47', 'm4a1s', 'm4a4', 'galil', 'famas', 'sg553', 'aug'] },
-  { id: 'mg', name: 'Súng máy', weapons: ['m249', 'negev'] },
-  { id: 'sniper', name: 'Súng ngắm', weapons: ['awp', 'ssg08', 'g3sg1', 'scar20'] },
-  { id: 'smg', name: 'Tiểu liên', weapons: ['mp7', 'mp9', 'mac10', 'bizon', 'mp5sd', 'ump45', 'p90'] },
+  { id: 'rifle', name: 'Súng trường', weapons: ['ak47', 'm4a1s', 'm4a4', 'galil', 'famas', 'sg553', 'aug', 'scar_l', 'scar_h', 'xm8', 'ktr08', 'ar70'] },
+  { id: 'mg', name: 'Súng máy', weapons: ['m249', 'negev', 'gatling', 'm240b', 'm240_tesla', 'rpk'] },
+  { id: 'sniper', name: 'Súng ngắm', weapons: ['awp', 'ssg08', 'g3sg1', 'scar20', 'barrett', 'm200', 'kar98k', 'vsk94'] },
+  { id: 'smg', name: 'Tiểu liên', weapons: ['mp7', 'mp9', 'mac10', 'bizon', 'mp5sd', 'ump45', 'p90', 'kriss', 'kriss_mk5', 'kriss_dual', 'thompson'] },
   { id: 'shotgun', name: 'Shotgun', weapons: ['nova', 'xm1014', 'mag7', 'sawedoff'] },
   { id: 'pistol', name: 'Súng lục', weapons: ['deagle', 'glock18', 'usp_s', 'p2000', 'p250', 'tec9', 'cz75', 'five_seven', 'dual_berettas', 'r8'] },
   { id: 'grenade', name: 'Lựu đạn', weapons: ['luuNo'] },

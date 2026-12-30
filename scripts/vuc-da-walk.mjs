@@ -1,6 +1,6 @@
 /**
  * Người chơi thật giữ W đi từ sân này sang sân kế, chụp dọc đường (production/qa/evidence/vuot-ai/di-bo).
- *   node scripts/vuc-da-walk.mjs <sân đi,sân đi,…> [rộng] [cao]      ví dụ: 1,13,9,4
+ *   node scripts/vuc-da-walk.mjs <sân đi,sân đi,…> [rộng] [cao]      ví dụ: 1,13,9,3
  */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';

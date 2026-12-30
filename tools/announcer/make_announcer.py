@@ -30,6 +30,8 @@ LINES = {
 NUMBERS = ('One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty').split()
 LINES.update({f'num_{i + 1}': f'{w}!' for i, w in enumerate(NUMBERS)})
 LINES['go'] = 'Go!'   # hết đếm lùi ở Tử chiến, Vua súng, Đấu đội
+# Đại Dịch: bùng dịch và hết vòng (người dùng 2026-12-29).
+LINES.update({'infection_start': 'Infection has started!', 'warriors_win': 'Warriors win!', 'monsters_win': 'Monsters win!', 'round_draw': 'Round draw!'})
 
 
 def ssml(text: str) -> str:

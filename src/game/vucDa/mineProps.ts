@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash } from '../../world/saPa/kit';
-import { LINK, room, toWorld } from '../../world/kheVong/layout';
+import { LINK, room, ROUTE, toWorld } from '../../world/kheVong/layout';
 import { Forge, type P3 } from './forge';
+import { drawPanel, drawRopes, drawTower, drawTracks, EYE, GATE_H, GATE_STYLE } from './gateStyles';
 import { glow, joint, Sculpt } from './sculpt';
 
 /** Đồ động của mỏ Vượt ải: cổng nâng, thùng đạn, xe goòng, máy. Vị trí, kích thước, trạng thái do luật (mode.ts, layout.ts) quyết định. */
@@ -10,78 +11,50 @@ const H = Math.PI / 2;
 
 // ───────────────────────── Cổng nâng ─────────────────────────
 
-const GATE_H = 3.8, HEAD = 8.5, HALF = LINK.half;
+const HALF = LINK.half;
 export interface GateView { /** Phần chạy lên xuống. */ panel: THREE.Mesh; /** Hai sợi cáp, co lại khi cổng lên. */ ropes: THREE.Mesh; lamp: THREE.MeshBasicMaterial; y: number }
-let gateGeo: THREE.BufferGeometry | null = null, ropeGeo: THREE.BufferGeometry | null = null;
-/** Song cổng: khung thép hộp, song tròn, giằng chéo, ván sọc ở chân, xích quấn và ổ khoá. */
-function gatePanel(): THREE.BufferGeometry {
-  if (gateGeo) return gateGeo;
-  const f = new Forge(), w = HALF - 0.22;
-  for (const y of [0.1, 1.55, 2.75, GATE_H - 0.1]) f.box('rust', w * 2, y === 1.55 || y === 2.75 ? 0.1 : 0.2, 0.16, [0, y, 0], undefined, { bevel: 0.02, tint: 0xd8cfc6 });
-  for (const s of [-1, 1]) { f.box('rust', 0.18, GATE_H, 0.18, [s * (w - 0.02), GATE_H / 2, 0], undefined, { bevel: 0.02, tint: 0xd8cfc6 }); f.box('rust', 0.12, GATE_H - 0.3, 0.14, [s * 1.28, GATE_H / 2, 0], undefined, { bevel: 0.015 }); }
-  for (let i = 1; i < 20; i++) { const x = -w + (i / 20) * w * 2; if (Math.abs(Math.abs(x) - 1.28) < 0.12) continue; f.cyl('iron', 0.036, 0.036, GATE_H - 0.3, [x, GATE_H / 2, 0], undefined, 8, { size: 0.8, tint: i % 3 ? 0xc6beb6 : 0xa89a90 }); }
-  for (const y of [1.55, 2.75]) for (let i = 0; i < 11; i++) for (const z of [-0.055, 0.055]) f.cyl('iron', 0.022, 0.018, 0.02, [-w + 0.36 + i * ((w * 2 - 0.72) / 10), y, z], [z > 0 ? H : -H, 0, 0], 6);
-  for (const z of [-0.075, 0.075]) for (let i = 0; i < 6; i++) f.plate('hazard', (w * 2 - 0.5) / 6, 0.42, [(z > 0 ? 1 : -1) * (-w + 0.25 + ((i + 0.5) * (w * 2 - 0.5)) / 6), 0.42, z * 1.12], [0, z > 0 ? 0 : Math.PI, 0], [0, 0, 1, 0.34]);
-  f.box('rust', w * 2 - 0.4, 0.44, 0.13, [0, 0.42, 0]);
-  // Biển và ổ khoá giữa cổng, xích quấn qua song
-  for (const s of [1, -1]) f.plate('danger', 0.62, 0.62, [s * 2.45, 2.12, s * 0.1], [0, s > 0 ? 0 : Math.PI, 0]);
-  f.box('rust', 0.66, 0.66, 0.03, [2.45, 2.12, 0.075]); f.box('rust', 0.66, 0.66, 0.03, [-2.45, 2.12, -0.075]);
-  for (const z of [-0.13, 0.13]) { f.chain('iron', [-1.05, 1.86, z], [1.0, 1.72, z], 0.13, 0.26); f.chain('iron', [-0.9, 1.3, z], [0.95, 1.5, z], 0.13, 0.2, { tint: 0xc8a890 }); f.box('brass', 0.2, 0.22, 0.09, [0.05, 1.38, z * 1.25], [0, 0, 0.06], { bevel: 0.02, size: 0.5 }); f.ring('iron', 0.07, 0.016, [0.05, 1.5, z * 1.25], undefined, 10, 5, { arc: Math.PI }); }
-  for (const s of [-1, 1]) { f.box('iron', 0.26, 0.24, 0.24, [s * 2.9, GATE_H + 0.06, 0], undefined, { bevel: 0.03 }); f.ring('iron', 0.09, 0.028, [s * 2.9, GATE_H + 0.24, 0], undefined, 12, 5); }
-  return gateGeo = f.geometry();
+const panelGeo = new Map<string, THREE.BufferGeometry>(), ropeGeo = new Map<number, THREE.BufferGeometry>();
+/** Cánh cổng của sân `stage` (gateStyles.ts), dựng một lần cho mỗi kiểu; `solid`: cánh bịt kín của hầm nối. */
+function gatePanel(stage: number, solid: boolean): THREE.BufferGeometry {
+  const key = `${stage}${solid ? 'k' : ''}`; let g = panelGeo.get(key); if (!g) { const f = new Forge(); drawPanel(f, stage, solid); panelGeo.set(key, g = f.geometry()); } return g;
 }
-function gateRopes(): THREE.BufferGeometry {   // dài 1 m, kéo giãn theo quãng tới puli
-  if (ropeGeo) return ropeGeo;
-  const f = new Forge(); for (const s of [-1, 1]) f.cyl('cable', 0.024, 0.024, 1, [s * 2.9, -0.5, 0], undefined, 6, { size: 0.2 });
-  return ropeGeo = f.geometry();
-}
-/** Khung dẫn hướng và puli trên đầu cổng (đứng yên), gộp chung cho mọi cổng. */
-export function gateTowers(zs: number[]): THREE.Mesh {
-  const f = new Forge();
-  for (const z of zs) {
-    const m = f.mark, x = HALF + 0.02;
-    for (const s of [-1, 1]) {
-      f.box('rust', 0.3, HEAD - 5, 0.34, [s * x, (HEAD + 5) / 2, 0], undefined, { bevel: 0.03 }); f.box('iron', 0.12, HEAD - 0.2, 0.05, [s * (HALF - 0.2), (HEAD - 0.2) / 2, 0.2]); f.box('iron', 0.12, HEAD - 0.2, 0.05, [s * (HALF - 0.2), (HEAD - 0.2) / 2, -0.2]);
-      f.box('rust', 0.1, 1.5, 0.1, [s * (x - 0.55), HEAD - 0.62, 0], [0, 0, s * 0.8]);
-      f.box('iron', 0.14, 0.44, 0.44, [s * 2.9 - 0.16, HEAD + 0.36, 0]); f.box('iron', 0.14, 0.44, 0.44, [s * 2.9 + 0.16, HEAD + 0.36, 0]); f.cyl('iron', 0.3, 0.3, 0.12, [s * 2.9, HEAD + 0.36, 0], [0, 0, H], 16); f.ring('rust', 0.3, 0.035, [s * 2.9, HEAD + 0.36, 0], [0, H, 0], 18, 5);
-      for (const q of [-1, 1]) { f.box('iron', 0.3, 0.46, 0.2, [s * x, 2.95, q * 0.42], undefined, { bevel: 0.03, tint: 0x9a9a98 }); f.box('iron', 0.34, 0.05, 0.3, [s * x, 3.21, q * 0.46]); }
-    }
-    f.box('rust', HALF * 2 + 0.9, 0.14, 0.42, [0, HEAD + 0.06, 0], undefined, { bevel: 0.02 }); f.box('rust', HALF * 2 + 0.9, 0.36, 0.1, [0, HEAD - 0.16, 0]); f.box('rust', HALF * 2 + 0.9, 0.08, 0.36, [0, HEAD - 0.36, 0]);
-    // Tời điện của cổng đặt trên xà
-    f.box('teal', 0.9, 0.5, 0.5, [0.7, HEAD + 0.38, 0], undefined, { bevel: 0.05 }); f.cyl('iron', 0.2, 0.2, 1.1, [-0.35, HEAD + 0.36, 0], [0, 0, H], 14); for (let i = 0; i < 9; i++) f.ring('cable', 0.215, 0.025, [-0.75 + i * 0.09, HEAD + 0.36, 0], [0, H, 0], 12, 4, { size: 0.3 });
-    f.rod('cable', [-2.9, HEAD + 0.64, 0], [-0.6, HEAD + 0.56, 0], 0.02, 5); f.rod('cable', [2.9, HEAD + 0.64, 0.02], [1.2, HEAD + 0.6, 0.02], 0.02, 5);
-    f.move(m, 0, 0, z);
-  }
+function gateRopes(stage: number): THREE.BufferGeometry { let g = ropeGeo.get(stage); if (!g) { const f = new Forge(); drawRopes(f, stage); ropeGeo.set(stage, g = f.geometry()); } return g; }
+/** Ray dẫn, trụ và puli của các cổng (đứng yên), gộp thành một lưới. */
+export function gateTowers(gates: { z: number; stage: number }[]): THREE.Mesh {
+  const f = new Forge(); for (const { z, stage } of gates) { const m = f.mark; drawTower(f, stage); f.move(m, 0, 0, z); }
   const mesh = f.mesh(); mesh.name = 'vucda-gate-towers'; return mesh;
 }
-export function gateView(z: number, solid = false): { view: GateView; group: THREE.Object3D[] } {
-  const f = new Forge(), panel = f.mesh(gatePanel()), ropes = f.mesh(gateRopes()), lamp = glow(0xff3a2a, 2), s = new Sculpt();
-  ropes.castShadow = false; ropes.position.set(0, HEAD + 0.36, z); panel.position.set(0, 0, z); if (solid) panel.add(shutter());
+/** Cổng nâng kiểu của sân `stage` ở `z`. */
+export function gateView(z: number, stage: number, solid = false): { view: GateView; group: THREE.Object3D[] } {
+  const f = new Forge(), panel = f.mesh(gatePanel(stage, solid)), ropes = f.mesh(gateRopes(stage)), lamp = glow(GATE_STYLE[stage].lamp, 1.6), s = new Sculpt();
+  ropes.castShadow = false; ropes.position.set(0, EYE, z); panel.position.set(0, 0, z);
   for (const x of [-1, 1]) for (const q of [-1, 1]) s.cyl(0xffffff, 0.095, 0.095, 0.05, [x * (HALF + 0.02), 2.98, q * 0.535], [H, 0, 0], 14);
   const bulbs = s.mesh(lamp); bulbs.position.z = z;
   return { view: { panel, ropes, lamp, y: 0 }, group: [panel, ropes, bulbs] };
 }
-/** Tấm thép bịt kín sau song cổng của hầm nối: đóng rồi thì không thấy gì bên kia. */
-function shutter(): THREE.Mesh { const f = new Forge(); for (let i = 0; i < 10; i++) f.box('rust', (HALF * 2 - 0.1) / 10, GATE_H + 0.1, 0.03, [-HALF + 0.05 + ((i + 0.5) * (HALF * 2 - 0.1)) / 10, GATE_H / 2, i % 2 ? 0.012 : -0.012], undefined, { tint: 0x9a8f88 }); return f.mesh(); }
 /**
  * Lòng hầm nối giữa hai khe, tâm ở `z`: sàn và vách ván, vì chống thép, dãy đèn, hai đầu có dạ cửa; đầu cụt (`end`: phía ±z) là một cổng đóng kín.
- * Hai hầm của một chặng dựng y hệt nhau nên lúc cả đội được đổi sang khe sau không ai thấy gì khác.
+ * Hai hầm của một chặng dựng y hệt nhau nên lúc cả đội được đổi sang khe sau không ai thấy gì khác: đầu cụt mang đúng kiểu cổng của sân bên kia.
+ * `stage`: sân có cửa mở vào hầm này.
  */
-export function jointView(z: number, end: 1 | -1): THREE.Object3D[] {
+export function jointView(z: number, end: 1 | -1, stage: number): THREE.Object3D[] {
   const f = new Forge(), L = LINK.len, w = HALF - 0.1, T = 4.5, wood = { size: 0.9, tint: 0xb8a690 };
   for (let i = 0; i < 20; i++) f.box('wood', w * 2, 0.05, L / 20 - 0.015, [0, 0.012, -L / 2 + ((i + 0.5) * L) / 20], undefined, { size: 0.9, tint: i % 3 ? 0x9a8a76 : 0x857664 });
   for (const s of [-1, 1]) for (let i = 0; i < 15; i++) f.box('wood', 0.08, 0.29, L - 0.7, [s * (w + 0.04), 0.15 + i * 0.3, 0], undefined, { ...wood, tint: i % 4 ? 0xa89680 : 0x8c7c6a });
   for (let i = 0; i < 16; i++) f.box('wood', 0.49, 0.08, L - 0.7, [-w + 0.25 + i * 0.5, T + 0.04, 0], undefined, { ...wood, tint: i % 3 ? 0x8e7e6c : 0x786a5a });
   for (let i = 0; i < 5; i++) { const q = -L / 2 + 0.5 + (i * (L - 1)) / 4; for (const s of [-1, 1]) { f.box('rust', 0.16, T, 0.2, [s * (w - 0.08), T / 2, q], undefined, { bevel: 0.02 }); f.box('rust', 0.1, 1.3, 0.12, [s * (w - 0.5), T - 0.5, q], [0, 0, s * 0.85]); } f.box('rust', w * 2, 0.2, 0.2, [0, T - 0.1, q], undefined, { bevel: 0.02 }); }
   for (const q of [-1, 1]) { f.box('rust', w * 2, T - GATE_H + 0.16, 0.08, [0, (T + GATE_H) / 2 + 0.02, q * (L / 2 - 0.36)]); f.box('iron', w * 2, 0.06, 0.12, [0, GATE_H - 0.02, q * (L / 2 - 0.36)]); }
+  // Hộp gỗ góc trần hai đầu: che đèn treo của khung cổng riêng ló vào hầm, để hai hầm nhìn từ trong giống hệt nhau
+  for (const q of [-1, 1]) for (const s of [-1, 1]) f.box('wood', w - 3.12, T - 3.52, 0.46, [s * (w + 3.12) / 2, (T + 3.52) / 2, q * (L / 2 - 0.61)], undefined, { ...wood, bevel: 0.03 });
   for (const s of [-1, 1]) f.rod('cable', [s * (w - 0.25), 3.35, -L / 2 + 0.6], [s * (w - 0.25), 3.35, L / 2 - 0.6], 0.025, 5);
+  const far = ROUTE[ROUTE.indexOf(stage) - end], a = f.mark; drawTracks(f, far); f.move(a, 0, 0, (end * L) / 2);
   const m = f.mesh(), s = new Sculpt(); m.position.z = z; m.name = 'vucda-ham-noi';
   for (let i = 0; i < 4; i++) for (const x of [-1, 1]) s.cyl(0xffffff, 0.07, 0.07, 0.42, [x * (w - 0.22), 3.2, -L / 2 + 1.625 + i * 2.25], [H, 0, 0], 10);
-  const lamps = s.mesh(glow(0xffb866, 2.4)); lamps.position.z = z; const shut = gateView(z + (end * L) / 2, true); poseGate(shut.view, 0);
+  const lamps = s.mesh(glow(0xffb866, 2.4)); lamps.position.z = z; const shut = gateView(z + (end * L) / 2, far, true); poseGate(shut.view, 0);
   return [m, lamps, ...shut.group];
 }
 /** Đặt cổng ở độ cao y (0: đóng, 3,9: mở). */
-export function poseGate(g: GateView, y: number) { g.y = y; g.panel.position.y = y; g.ropes.scale.y = HEAD + 0.36 - (GATE_H + 0.24 + y); }
+export function poseGate(g: GateView, y: number) { g.y = y; g.panel.position.y = y; g.ropes.scale.y = EYE - (GATE_H + 0.24 + y); }
 
 // ───────────────────────── Thùng đạn ─────────────────────────
 

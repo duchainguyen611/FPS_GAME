@@ -137,19 +137,6 @@ function urn(k: Kit, s: Solid) {   // vạc đồng bốn chân đựng than, kh
   halos.push({ x, y: 1.1, z, r: 1.7, hex: WARM, k: 0.3, flick: 1 }); pools.push({ x, y: 0.02, z, r: 3.6, hex: 0xff8f3c, k: 0.3, flick: 1 });
 }
 
-function stele(k: Kit, s: Solid) {   // bia trên bệ sen, trán bia vòm, chóp pha lê (hư cấu)
-  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, H = STONE;
-  block(k, 'granite', s.x0, 0, s.z0, s.x1, 0.2, s.z1, H, { skip: 'b' });
-  turn(k, 'granite', x, 0.2, z, [[0.78, 0], [0.78, 0.07], [0.7, 0.1], [0.68, 0.18], [0.74, 0.24], [0.74, 0.28], [0, 0.29]], 28, PALE, { sx: 0.98, sz: 0.76, fold: (a, t) => (t > 0.3 && t < 0.72 ? 1 + 0.035 * Math.abs(Math.cos(a * 7)) : 1) });
-  block(k, 'granite', x - 0.55, 0.47, z - 0.13, x + 0.55, 2.0, z + 0.13, H, { c: 0.02, skip: 'tb' });
-  const N = 12, A = (i: number): V3 => { const a = Math.PI * (i / N); return [x + Math.cos(a) * 0.6, 2.0 + Math.sin(a) * 0.34, 0]; };
-  for (let i = 0; i < N; i++) { const a = A(i), b = A(i + 1), P = (v: V3, d: number): V3 => [v[0], v[1], z + d * 0.15], n = (v: V3): V3 => [(v[0] - x) / 0.6, (v[1] - 2) / 0.34 + 0.01, 0]; quadN(k, 'granite', [P(a, -1), P(b, -1), P(b, 1), P(a, 1)], [[i * 0.1, 0], [i * 0.1 + 0.1, 0], [i * 0.1 + 0.1, 0.3], [i * 0.1, 0.3]], [n(a), n(b), n(b), n(a)], H); for (const d of [-1, 1]) { const o: V3 = [0, 0, d], c: V3 = [x, 2.0, z + d * 0.15]; quadN(k, 'granite', [c, P(a, d), P(b, d), c], [c, a, b, c].map((v) => [v[0], v[1]]), [o, o, o, o], H); } }
-  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) turn(k, 'granite', x + (i - 1) * 0.32, 2.06 + (i === 1 ? 0.03 : 0), z + d * 0.15, [[0.015, 0], [0.06, 0.03], [0.06, 0.08], [0.015, 0.11]], 8, PALE, { sz: 0.5 });
-  k.lathe('glow', x, 2.33, z, [[0.05, 0], [0.075, 0.05], [0, 0.16]], 6, CRYSTAL);
-  for (const f of ['n', 's'] as Face[]) k.panel('atlas', f, x, f === 'n' ? z - 0.13 : z + 0.13, 0.58, 1.99, 0.96, 0.006, ATLAS.stele);
-  for (const d of [-1, 1]) candles(k, x + d * 0.34, 0.2, z + d * (s.z1 - s.z0) * 0.42, 4, 0.12);
-}
-
 function bell(k: Kit, s: Solid) {
   const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, y = s.y0;
   turn(k, 'bronze', x, y, z, [[0.6, 0], [0.69, 0], [0.69, 0.05], [0.65, 0.12], [0.6, 0.26], [0.575, 0.5], [0.56, 0.85], [0.53, 1.1], [0.45, 1.28], [0.3, 1.42], [0.12, 1.49], [0, 1.5]], 26, W, { wrap: 3 });
@@ -195,7 +182,7 @@ function tomb(k: Kit, s: Solid) {   // bệ thờ, quách đá, bửu thành: đ
   block(k, big, s.x0, s.y0, s.z0, s.x1, s.y0 + cap, s.z1, hex, { skip: 'b' }); block(k, big, s.x0 + 0.05, s.y0 + cap, s.z0 + 0.05, s.x1 - 0.05, s.y0 + cap * 1.6, s.z1 - 0.05, hex, { skip: 'b' });
   block(k, l, s.x0 + 0.1, s.y0 + cap, s.z0 + 0.1, s.x1 - 0.1, s.y1 - cap, s.z1 - 0.1, hex, { skip: 'tb' }); block(k, big, s.x0 + 0.05, s.y1 - cap * 1.5, s.z0 + 0.05, s.x1 - 0.05, s.y1 - cap, s.z1 - 0.05, hex, { skip: 't' }); block(k, big, s.x0, s.y1 - cap, s.z0, s.x1, s.y1, s.z1, hex, { c: 0.03 });
   const y0 = s.y0 + cap * 1.6 + 0.03, ph = h - cap * 3.1 - 0.06;
-  for (const f of FACES) { const ns = f === 'n' || f === 's', w = Math.min(ph, (ns ? X : D) - 0.3); k.panel('atlas', f, f === 'e' ? s.x1 - 0.1 : f === 'w' ? s.x0 + 0.1 : x, f === 'n' ? s.z0 + 0.1 : f === 's' ? s.z1 - 0.1 : z, y0, y0 + ph, w, 0.008, ATLAS.drum); }
+  for (const f of FACES) { const ns = f === 'n' || f === 's', w = Math.min(ph, (ns ? X : D) - 0.3); k.panel('atlas', f, f === 'e' ? s.x1 - 0.1 : f === 'w' ? s.x0 + 0.1 : x, f === 'n' ? s.z0 + 0.1 : f === 's' ? s.z1 - 0.1 : z, y0, y0 + ph, w, 0.008, ATLAS.lotus); }
   if (s.skin === 'lacquer') {   // hương án: chỉ vàng, lư hương, chân nến, nến
     for (const y of [s.y0 + cap + 0.01, s.y1 - cap - 0.03]) for (const f of FACES) { const ns = f === 'n' || f === 's'; k.panel('gilt', f, f === 'e' ? s.x1 - 0.05 : f === 'w' ? s.x0 + 0.05 : x, f === 'n' ? s.z0 + 0.05 : f === 's' ? s.z1 - 0.05 : z, y, y + 0.022, (ns ? X : D) - 0.1, 0.004, [0, 0, 1, 1], GOLD); }
     turn(k, 'bronze', x, s.y1, z, [[0.12, 0], [0.09, 0.03], [0.17, 0.08], [0.2, 0.16], [0.15, 0.24], [0.17, 0.29], [0.13, 0.29], [0, 0.25]], 20, W, { wrap: 2 });
@@ -286,7 +273,6 @@ function solid(k: Kit, s: Solid) {
     case 'parapet': parapet(k, s); return;
     case 'statue': statue(k, s); return;
     case 'urn': urn(k, s); return;
-    case 'stele': stele(k, s); return;
     case 'bell': bell(k, s); return;
     case 'lantern': lantern(k, s); return;
     case 'tree': planter(k, s); plumeria(k, s); return;
@@ -310,7 +296,7 @@ function solid(k: Kit, s: Solid) {
     block(k, l, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, 0xd8c8c0, { skip: sk, c: 0.02, step: 1 }); const e = 0.022;
     for (const y of [s.y0 + 0.02, s.y1 - 0.12]) block(k, l, s.x0 - e, y, s.z0 - e, s.x1 + e, y + 0.1, s.z1 + e, POST, { c: 0.01 });
     for (const y of [s.y0 + 0.13, s.y1 - 0.15]) for (const f of FACES) k.panel('gilt', f, f === 'e' ? s.x1 : f === 'w' ? s.x0 : (s.x0 + s.x1) / 2, f === 'n' ? s.z0 : f === 's' ? s.z1 : (s.z0 + s.z1) / 2, y, y + 0.022, f === 'n' || f === 's' ? w : d, 0.006, [0, 0, 1, 1], GOLD);
-    if (h < 1.2) for (const f of ['n', 's'] as Face[]) for (const e2 of [-0.5, 0.5]) k.panel('atlas', f, (s.x0 + s.x1) / 2 + e2 * w * 0.48, f === 'n' ? s.z0 : s.z1, s.y0 + 0.2, s.y1 - 0.2, Math.min(h - 0.4, w * 0.4), 0.007, ATLAS.drum);
+    if (h < 1.2) for (const f of ['n', 's'] as Face[]) for (const e2 of [-0.5, 0.5]) k.panel('atlas', f, (s.x0 + s.x1) / 2 + e2 * w * 0.48, f === 'n' ? s.z0 : s.z1, s.y0 + 0.2, s.y1 - 0.2, Math.min(h - 0.4, w * 0.4), 0.007, ATLAS.lotus);
     return;
   }
   // Đá, gạch: thân khối xây + phiến mũ rời; khối lát mặt thì gờ phiến quanh mép
@@ -335,7 +321,7 @@ function solid(k: Kit, s: Solid) {
 function sign(k: Kit, t: (typeof SIGNS)[number], f: Face, x: number, z: number, y: number, w: number) {
   const h = (w * 200) / 1024, [nx, , nz] = NORMAL[f], d = 0.07, e = 0.05;
   if (nz) block(k, 'lacquer', x - w / 2 - e, y - e, Math.min(z, z + nz * d), x + w / 2 + e, y + h + e, Math.max(z, z + nz * d), DARK, { c: 0.015 }); else block(k, 'lacquer', Math.min(x, x + nx * d), y - e, z - w / 2 - e, Math.max(x, x + nx * d), y + h + e, z + w / 2 + e, DARK, { c: 0.015 });
-  k.panel('atlas', f, x, z, y, y + h, w, d + 0.008, ATLAS.sign(t));
+  k.panel('atlas', f, x, z, y, y + h, w, d + 0.012, ATLAS.sign(t));
 }
 /** Đèn lồng treo dưới mái, đáy cao hơn đầu người; `floor`: độ cao sàn bên dưới để đặt vũng sáng. */
 function paper(k: Kit, x: number, y: number, z: number, hex = 0xff6a30, floor = 0) {
@@ -447,7 +433,8 @@ function material(l: Layer): THREE.Material {
   if (l === 'far') { const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x9a8f94 }); m.name = 'colang-far'; return m; }
   if (l === PINE) { const m = new THREE.MeshBasicMaterial({ map: pineTexture(), vertexColors: true, color: 0xa39ba6, alphaTest: 0.4, side: THREE.DoubleSide }); m.name = 'colang-thong'; return hazed(m, HAZE); }
   if (l === LEAF || l === LITTER) return leafMat(`colang-${l}`);
-  if (l === 'atlas') { const map = atlas(), m = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }); m.name = 'sign'; m.userData.roughness = 0.62; return m; }
+  if (l === 'atlas') { const map = atlas(), m = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }); m.name = 'sign'; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -8; m.userData.roughness = 0.62;   // chữ luôn thắng tấm gỗ sơn phía sau (-1): nhìn xa, xiên không mất chữ
+  return m; }
   const o: Look = l === BARK ? { skin: 'bark', cast: true } : LOOK[l] ?? {}, s = o.skin ? skin3(o.skin) : null, m = new THREE.MeshLambertMaterial({ map: s?.map ?? null, vertexColors: true });
   if (l === 'lacquer') { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1; }   // gờ gỗ ốp sát mặt tường: luôn thắng tường, khỏi nháy
   m.name = `colang-${l}`; m.userData.roughness = o.rough ?? 1; if (o.metal) m.userData.metalness = o.metal;

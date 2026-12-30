@@ -555,7 +555,7 @@ export class InfectionRules {
   /** Xác nhận biến hình: chỉ người còn trong danh sách mời, trước khi hết vòng, tối đa 3 Hero. */
   chooseHero(id: number, hero: unknown): boolean {
     const s = this.slots.get(id);
-    if (!s || !this.combat || s.role !== 'human' || !s.offer || this.time >= this.offerUntil || this.marked(id)) return false;   // đang dính ký sinh: phải được cứu trước
+    if (!s || !this.combat || s.role !== 'human' || !s.offer || this.time >= this.offerUntil) return false;   // đang dính ký sinh vẫn biến được, biến xong là hết dấu (người dùng 2026-12-28; clean() bên dưới)
     if (!HERO_LIST.includes(hero as HeroId)) return false;
     if (this.all().filter((x) => x.role === 'hero' || this.fallen(x)).length >= HERO_WINDOW.maxHeroes) return false;
     this.clean(s);

@@ -40,7 +40,12 @@ const run = async (mode, w, h) => {
       p.team = s.role === 'zombie' ? 'orange' : 'blue'; p.alive = true; p.health = g.inf.maxHp(p) * (form === 'mist' ? 0.6 : 1); p.roundKills = 3; if (full) r.offerUntil = r.time + 15;
       document.querySelector('.inf-note').classList.remove('on');
     }, [form, full]);
-    await say(); await as('human'); await shot('nguoi'); await as('human', true); await shot('nguoi_day_nang_luong'); await as('guardian'); await shot('hero');
+    await say(); await as('human'); await shot('nguoi'); await as('human', true); await shot('nguoi_day_nang_luong'); 
+    // Chiến Giáp: đủ kỹ năng, một kỹ năng đang hồi, một kỹ năng đang dùng
+    await as('guardian'); await shot('hero_guardian');
+    await as('blade'); await page.evaluate(() => { const r = window.__game.inf.rules, s = r.get(window.__game.player.id); s.readyE = r.time + 9; s.readyQ = 0; }); await shot('hero_blade');
+    await as('thunder'); await page.evaluate(() => { const r = window.__game.inf.rules, s = r.get(window.__game.player.id); s.readyE = 0; s.activeQ = r.time + 5; }); await shot('hero_thunder');
+    await page.evaluate(() => { const s = window.__game.inf.rules.get(window.__game.player.id); s.activeQ = s.readyQ = 0; });
     for (const f of w > 1300 ? ['boss', 'ape'] : ['boss', 'mutant', 'armored', 'shade', 'healer', 'mist', 'ape', 'frenzy']) { await as(f); await shot(`quai_${f}`); }
   }
   await page.close();

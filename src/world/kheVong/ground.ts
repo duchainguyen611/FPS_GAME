@@ -8,7 +8,7 @@ import { clamp, rng, smooth } from './textures';
 import type { Work } from './slice';
 import type { Yard } from './yard';
 
-/** Mặt đất năm sân: đất đá than ẩm (màu đỉnh theo mảng: lối mòn, vệt than, chân tường sẫm), đá dăm rải, vết bánh xe, vũng nước. Mặt đi lại phẳng đúng y 0 như va chạm. */
+/** Mặt đất các sân: ảnh đất riêng (skins.ts) nhân màu đỉnh gần trung tính (theo mảng: lối mòn, vệt than, chân tường sẫm), đá dăm rải, vết bánh xe, vũng nước. Mặt đi lại phẳng đúng y 0 như va chạm. */
 type C4 = [number, number, number, number];
 const mixInto = (c: number[], hex: number, t: number) => { const m = tone(hex); c[0] += (m.r - c[0]) * t; c[1] += (m.g - c[1]) * t; c[2] += (m.b - c[2]) * t; };
 const segDist = (x: number, y: number, a: number, b: number, c: number, d: number) => { const u = c - a, v = d - b, t = clamp(((x - a) * u + (y - b) * v) / (u * u + v * v || 1)); return Math.hypot(x - a - u * t, y - b - v * t); };
@@ -16,26 +16,25 @@ const segDist = (x: number, y: number, a: number, b: number, c: number, d: numbe
 /** Lối mòn [x0, y0, x1, y1, nửa bề rộng] và chỗ than vương [x, y, bán kính, độ đậm] của từng sân (toạ độ sân). */
 interface Wear { paths: [number, number, number, number, number][]; coal: [number, number, number, number][]; dry: number; damp: number }
 const WEAR: Record<number, Wear> = {
-  1: { dry: 0xa39a8d, damp: 0x68625b, paths: [[24, 0, 24, 36, 3.4], [15, 10, 24, 14, 1.5], [15, 26, 24, 20, 1.5], [33, 10, 24, 14, 1.5], [33, 26, 24, 20, 1.5]], coal: [[17, 25, 5.2, 1], [31, 25, 5.2, 1], [16, 31, 3.6, 0.9], [32, 31, 3.4, 0.9], [2, 24, 3, 0.7], [46, 25, 3, 0.7], [44, 2, 3, 0.7]] },
-  2: { dry: 0x9d958a, damp: 0x635e58, paths: [[29, 0, 29, 46, 3.2], [29, 20, 6, 34, 1.6], [29, 20, 52, 34, 1.6]], coal: [[14, 23, 4.4, 0.75], [44, 23, 4.4, 0.75], [14, 40, 4, 0.9], [44, 5, 4, 0.8], [3, 32, 3.6, 0.9], [55, 33, 3.4, 0.9], [35, 41, 4.4, 0.5], [22, 8, 3.4, 0.5]] },
-  3: { dry: 0x7d8784, damp: 0x4b5654, paths: [], coal: [[25, 4, 4, 0.4]] },
-  4: { dry: 0x989086, damp: 0x625d57, paths: [[10.2, 0, 10.2, 100, 0.8], [17.8, 0, 17.8, 100, 0.8]], coal: [[14, 12, 4, 0.8], [14, 42, 4, 0.8], [14, 71, 4, 0.8], [14, 94, 3.4, 0.7]] },
-  5: { dry: 0xa39a90, damp: 0x67615b, paths: [[32, 0, 32, 22, 3.2], [32, 14, 10, 34, 1.9], [32, 14, 54, 34, 1.9]], coal: [[6, 14, 4, 0.6], [58, 14, 4, 0.6], [32, 23, 5, 0.45]] },
-  6: { dry: 0x959388, damp: 0x5b5f58, paths: [[26, 0, 26, 44, 3.2]], coal: [] },
-  7: { dry: 0xa1978b, damp: 0x655f59, paths: [[28, 0, 28, 48, 3.2]], coal: [] },
-  8: { dry: 0x9c8a80, damp: 0x5f5250, paths: [[26, 0, 26, 52, 3.2]], coal: [] },
-  9: { dry: 0x918f92, damp: 0x5c5c63, paths: [[28, 0, 28, 44, 3.2]], coal: [] },
-  10: { dry: 0xa89880, damp: 0x6b5e50, paths: [[32, 0, 32, 48, 3.2]], coal: [] },
-  11: { dry: 0x98a0a6, damp: 0x606a72, paths: [[26, 0, 26, 48, 3.2]], coal: [] },
-  12: { dry: 0x8f8f94, damp: 0x57585f, paths: [[28, 0, 28, 48, 3.2]], coal: [] },
-  13: { dry: 0xada08a, damp: 0x6e6353, paths: [[20, 0, 20, 38, 3.2]], coal: [] },
+  1: { dry: 0x9fa3a5, damp: 0x64686a, paths: [[24, 0, 24, 36, 3.4], [15, 10, 24, 14, 1.5], [15, 26, 24, 20, 1.5], [33, 10, 24, 14, 1.5], [33, 26, 24, 20, 1.5]], coal: [[17, 25, 5.2, 1], [31, 25, 5.2, 1], [16, 31, 3.6, 0.9], [32, 31, 3.4, 0.9], [2, 24, 3, 0.7], [46, 25, 3, 0.7], [44, 2, 3, 0.7]] },
+  2: { dry: 0xa6a29e, damp: 0x66635f, paths: [[29, 0, 29, 46, 3.2], [29, 20, 6, 34, 1.6], [29, 20, 52, 34, 1.6]], coal: [[14, 23, 4.4, 0.75], [44, 23, 4.4, 0.75], [14, 40, 4, 0.9], [44, 5, 4, 0.8], [3, 32, 3.6, 0.9], [55, 33, 3.4, 0.9], [35, 41, 4.4, 0.5], [22, 8, 3.4, 0.5]] },
+  3: { dry: 0x8a9492, damp: 0x545e5c, paths: [], coal: [[25, 4, 4, 0.4]] },
+  5: { dry: 0xa9a9a8, damp: 0x6a6a68, paths: [[32, 0, 32, 22, 3.2], [32, 14, 10, 34, 1.9], [32, 14, 54, 34, 1.9]], coal: [[6, 14, 4, 0.6], [58, 14, 4, 0.6], [32, 23, 5, 0.45]] },
+  6: { dry: 0x9d9f98, damp: 0x60645d, paths: [[26, 0, 26, 44, 3.2]], coal: [] },
+  7: { dry: 0xa6a19c, damp: 0x67625e, paths: [[28, 0, 28, 48, 3.2]], coal: [] },
+  8: { dry: 0x9e9a98, damp: 0x625e5c, paths: [[26, 0, 26, 52, 3.2]], coal: [] },
+  9: { dry: 0xa4a2a8, damp: 0x6a6872, paths: [[28, 0, 28, 44, 3.2]], coal: [] },
+  10: { dry: 0xaea49a, damp: 0x6c645c, paths: [[32, 0, 32, 48, 3.2]], coal: [] },
+  11: { dry: 0xb2b8bd, damp: 0x7c868e, paths: [[26, 0, 26, 48, 3.2]], coal: [] },
+  12: { dry: 0x94979d, damp: 0x575a61, paths: [[28, 0, 28, 48, 3.2]], coal: [] },
+  13: { dry: 0xaaacac, damp: 0x6f6d68, paths: [[20, 0, 20, 38, 3.2]], coal: [] },
 };
 const coalAt = (id: number, x: number, y: number) => { let k = 0; for (const [a, b, r, s] of WEAR[id].coal) { const d = Math.hypot(x - a, (y - b) * 0.72) + (noise(x * 0.7, y * 0.7, 31) - 0.5) * r * 0.9; k = Math.max(k, smooth(r, r * 0.25, d) * s); } return k; };
 
 /** Màu đỉnh của đất ở (x, y). */
 function soilColor(yd: Yard, x: number, y: number): C4 {
   const w = WEAR[yd.id], n = noise(x * 0.11, y * 0.11, yd.id) * 0.8 + noise(x * 0.27, y * 0.27, yd.id + 7) * 0.2, c = [0, 0, 0]; mixInto(c, w.damp, 1); mixInto(c, w.dry, smooth(0.24, 0.74, n));
-  let p = 0; for (const [a, b, e, f, r] of w.paths) p = Math.max(p, smooth(r * 1.25, r * 0.4, segDist(x, y, a, b, e, f) + (noise(x * 0.5, y * 0.5, 13) - 0.5) * 1.4)); mixInto(c, 0xb0a698, p * 0.55);
+  let p = 0; for (const [a, b, e, f, r] of w.paths) p = Math.max(p, smooth(r * 1.25, r * 0.4, segDist(x, y, a, b, e, f) + (noise(x * 0.5, y * 0.5, 13) - 0.5) * 1.4)); mixInto(c, 0xb2b0ac, p * 0.5);
   mixInto(c, 0x2c2c2f, coalAt(yd.id, x, y) * 0.8);
   // Quái kéo lê từ hang ra: vệt đất xới sẫm
   for (const v of yd.caves) { const dx = Math.abs(yd.wx(x) - v.wall), dz = Math.abs(yd.wz(y) - v.z); mixInto(c, 0x3a3532, smooth(7.5, 0.5, dx) * smooth(2.6, 0.8, dz + (noise(x, y, 5) - 0.5) * 1.6) * 0.62); }

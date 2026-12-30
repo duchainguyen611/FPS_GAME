@@ -15,17 +15,17 @@ const CASES: [string, string][] = [
   ["They're hitting B site! Everyone rotate B site!", 'Tụi nó vào site B! Cả team rotate site B!'],
   ['Leaving A, rotating B!', 'Bỏ A, rotate B!'],
   ['Hải down, Alley! Trade!', 'Hải chết ở Hẻm! Trade đi!'],
-  ["Bomb's down A! Group up for the retake!", 'Bom cắm ở A rồi! Gom lại retake!'],
+  ["Core's down A! Group up for the retake!", 'Lõi cắm ở A rồi! Gom lại retake!'],
   ['Split the retake, two sides!', 'Chia hai hướng retake!'],
   ['Too many (3)! Smoking, falling back, need help!', 'Đông quá (3 địch)! Smoke, lùi lại, cần hỗ trợ!'],
   ['Enemy spotted, Park!', 'Địch ở Công viên!'],
   ['Go B site, with me!', 'Đi site B, theo tôi!'],
   ['Copy, coming to Park!', 'Rõ, đang tới Công viên!'],
-  ['Planting, cover me!', 'Đang cắm bom, cover tôi!'],
+  ['Planting, cover me!', 'Đang cắm lõi, cover tôi!'],
   ['Someone always sits Park, smoke it first!', 'Công viên hay có người núp, smoke trước!'],
   ['Too many losses, force buy!', 'Thua nhiều quá, force buy!'],
   ['Fire in the hole!', 'Nade!'],
-  ["Bomb's gonna blow, get out!", 'Bom sắp nổ, chạy ra xa!'],
+  ["Core's gonna blow, get out!", 'Lõi sắp nổ, chạy ra xa!'],
 ];
 
 describe('chữ bộ đàm tiếng Việt', () => {

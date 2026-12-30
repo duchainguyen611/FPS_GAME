@@ -2,7 +2,7 @@ import { hash, noise, type V3 } from '../saPa/kit';
 import type { Forge } from './forge';
 import { decal, onFloor } from './ground';
 import { CRETE, IRON, LAMP, LUMP, PAINT, SOIL, TIN, WOOD, YELLOW } from './parts';
-import { board, HALF, OXIDE, ringOf } from './structures';
+import { board, crestOn, HALF, OXIDE, ringOf } from './structures';
 import { rng } from './textures';
 import { drain, type Work } from './slice';
 import { LAMP_CLEAR, type Yard } from './yard';
@@ -47,7 +47,8 @@ function lampPost(yd: Yard, side: Side, y: number): V3[] {
   const x = yd.wx(side < 0 ? 0.275 : yd.W - 0.275); return [-0.52, 0, 0.52].map((o): V3 => [x, H - 0.24, yd.wz(y) + o]);
 }
 /** Hàng cột đèn hai bên sân, nối nhau bằng ba dây điện. */
-function lampRow(yd: Yard, row: Row, spots: number[]) {
+function lampRow(yd: Yard, row: Row, spots: number[], own?: (f: Forge, s: Forge, q: number) => void) {
+  if (own) { for (const w of spots) { const y = row.near(w, 0.35, 5, LAMP_CLEAR); if (y !== null) wallAt(yd, row.side, y, (f, s) => { own(f, s, Math.round(y * 3) + yd.id); f.shade(() => f.box(CRETE, -0.09, 1.2, -0.09, 0.09, 4.9, 0.09, 0, { skip: 'b' })); }); } return; }
   let last: V3[] | null = null;
   for (const w of spots) { const y = row.near(w, 0.35, 5, LAMP_CLEAR); if (y === null) continue; const e = lampPost(yd, row.side, y); if (last) for (let i = 0; i < 3; i++) wire(yd.big(y), last[i], e[i], 0.35 + i * 0.06); last = e; }
 }
@@ -207,12 +208,12 @@ export function banner(yd: Yard, x: number, far: boolean, id: string, w: number)
 /** Rải đồ trang trí dọc hai vách bên của một sân. `trestles`: [bên, y, dài]; `over`: [y, cao trái, cao phải]. */
 export const dress = (...a: Parameters<typeof dressing>): Row[] => drain(dressing(...a));
 /** Như {@link dress} nhưng chia lát. */
-export function* dressing(yd: Yard, o: { lamps: number[]; trestles?: [Side, number, number][]; over?: [number, number, number][]; signs: string[]; low?: boolean; own?: Own[] }): Work<Row[]> {
+export function* dressing(yd: Yard, o: { lamps: number[]; trestles?: [Side, number, number][]; over?: [number, number, number][]; signs: string[]; low?: boolean; own?: Own[]; /** Cột đèn riêng của sân. */ lamp?: (f: Forge, s: Forge, q: number) => void }): Work<Row[]> {
   const rows = ([-1, 1] as Side[]).map((s) => new Row(yd, s)), R = rng(yd.id * 77 + 5); let sign = 0;
   for (const [y, l, r] of o.over ?? []) if (rows.every((q) => q.take(y, 2.1))) overpass(yd, y, l, r);
   for (const [s, y, l] of o.trestles ?? []) if (rows[s < 0 ? 0 : 1].take(y, l / 2 + 0.3)) trestle(yd, s, y, l, yd.id * 3 + s);
   for (const row of rows) {
-    const sd = row.side; lampRow(yd, row, o.lamps); yield 'cột đèn'; backfill(yd, sd); yield 'đá lèn';
+    const sd = row.side; lampRow(yd, row, o.lamps, o.lamp); yield 'cột đèn'; backfill(yd, sd); yield 'đá lèn';
     for (let y = 2.2 + (sd > 0 ? 1.1 : 0), k = sd > 0 ? 3 : 0; y < yd.D - 1.5; y += 1.3) {
       if (o.own && k % 3 !== 2) { const m = o.own[(k - Math.floor(k / 3)) % o.own.length], c = y + m.half; if (row.take(c, m.half)) { m.draw(yd, sd, c, Math.floor(c * 10) + yd.id * 31); k++; yield 'đồ dọc tường'; continue; } }
       const t = k % 7, half = [0.8, 1.9, 1.15, 0.7, 1.9, 0.6, 1.0][t], c = y + half, q = Math.floor(c * 10) + yd.id * 31; if (R() < 0.34 || !row.take(c, half)) continue; k++;
@@ -252,13 +253,6 @@ export function pumpPipes(yd: Yard) {
     wallAt(yd, side, 13.2, (f) => { board(f, 'bom', 0, 3.3, 0.12, 2.4); for (const m of [-0.9, 0.9]) f.strut(IRON, [m, 1.2, 0.06], [m, H - 0.3, 0.06], 0.06, 0.06, 0x7a5e4c); });
   }
 }
-/** Cột chống lò bằng gỗ trong lòng khe ải 4 (dưới mặt sàn). */
-export function pitProps(yd: Yard) {
-  for (const x of [6, 19]) for (let g = 0; g < 6; g++) for (const o of [0.9, 4.5, 8.1]) {
-    const y = 8 + g * 15 + o, f = yd.big(y), z = yd.wz(y), a = yd.wx(x), b = yd.wx(x + 3), h = hash(g, o, x);
-    for (const [u, r] of [[-1.15 - h * 0.3, 0.12], [-3.7 + h * 0.4, 0.13]] as const) f.pipe(WOOD, [[a - 0.05, u, z], [b + 0.05, u + (h - 0.5) * 0.3, z]], r, 7, [0x8a765e, 0x75644f, 0x9c876c][Math.floor(h * 3)]); for (const e of [a + 0.13, b - 0.13]) f.pipe(WOOD, [[e, -6.95, z - 0.16], [e, -0.35, z - 0.16]], 0.11, 7, h > 0.5 ? 0x7c6a55 : 0x8f7b62);
-  }
-}
 /** Giếng Thiên Đồng: hai tầng hành lang ván có đèn áp vách, tay đỡ cắm vào đá. */
 export function galleries(yd: Yard) {
   const n = 12, w = 43 / n, h = w / 2;
@@ -268,18 +262,23 @@ export function galleries(yd: Yard) {
     if (i % 2) { f.lathe('glow', -h, H + 1.12, z1 - 0.04, [[0, 0], [0.09, 0.04], [0.09, 0.18], [0, 0.22]], 7, LAMP); s.lathe(PAINT, -h, H + 1.32, z1 - 0.04, [[0.15, 0], [0.03, 0.1], [0, 0.11]], 8, 0x33474a); }
   });
 }
-/** Mặt trống đồng khổng lồ khảm vào vách sau giếng: tang trống vùi vào đá, ngồi trên bệ đá xanh sau tường, sao giữa, vành hoa văn nổi, chim bay. */
-export function greatDrum(yd: Yard) {
+/** Cửa hầm khổng lồ bằng đồng khảm vào vách sau: tang vùi vào đá, ngồi trên bệ đá xanh sau tường, thanh chắn xếp ngang, bốn càng khoá lệch nhau, giữa là huy hiệu Mắt Khe con ngươi sáng. */
+export function vaultDoor(yd: Yard) {
   const y = 47.9, f = yd.base(y), R = 9.2, A = 0x8a8258, B = 0x6c6a4a, T = 0x5b6a54, N = 48, U = [0, 0], V = [1, 0], W = [0, 1], P = (t: number, r: number, z: number): V3 => [Math.sin(t) * r, Math.cos(t) * r, z];
   const Z = yd.wz(y); f.block(CRETE, -5.4, 1.9, Z - 4, 5.4, 3.5, Z + 0.17, 0.14, 0x8f978f, { ao: 0.8, rough: 0.06, seed: 3 }); for (const m of [-1, 1]) { f.block(CRETE, m * 6.5 - 1.2, 1.9, Z - 4, m * 6.5 + 1.2, 6.1, Z + 0.2, 0.16, 0x99a199, { ao: 0.75, rough: 0.07, seed: 8 + m }); f.block(CRETE, m * 8.6 - 0.95, 1.9, Z - 4, m * 8.6 + 0.95, 4.2, Z + 0.15, 0.16, 0x8c948d, { ao: 0.75, rough: 0.07, seed: 12 + m }); }
   f.shade(() => { f.box(CRETE, -7.6, 1.9, Z - 3.8, 7.6, 3.4, Z, 0); f.at(0, 11.4, Z - 0.3, 0, () => { for (let i = 0; i < 16; i++) f.tri('bronze', P(((i + 1) / 16) * 6.28319, R, 0), P((i / 16) * 6.28319, R, 0), [0, 0, 0], U, V, W, 0); }); });
   f.at(0, 11.4, Z, 0, () => {
-    for (let i = 0; i < N; i++) { const a = (i / N) * 6.28319, b = ((i + 1) / N) * 6.28319, k = 0.85 + noise(i * 0.5, 3) * 0.3; f.tri('bronze', P(b, R, 0), P(a, R, 0), [0, 0, 0], U, V, W, i % 9 < 3 ? T : B, [k, k, 0.95]); f.quad('bronze', P(a, R, -5), P(a, R, 0.12), P(b, R, 0.12), P(b, R, -5), [U, W, [1, 1], V], B, [0.5, 1, 1, 0.5]); }
-    for (const [r, w] of [[R - 0.18, 0.2], [7.6, 0.1], [7.2, 0.06], [5.9, 0.08], [4.0, 0.08], [3.6, 0.05], [2.7, 0.09]]) ringOf(f, 0, 0, 0, r, w, 48, A, 0.12);
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28319, c: V3 = [0, 0, 0.2], tip = P(a, 2.35, 0.03); f.tri('bronze', c, P(a + 0.22, 0.85, 0.03), tip, U, V, W, A, [1.2, 0.9, 1.1]); f.tri('bronze', c, tip, P(a - 0.22, 0.85, 0.03), U, V, W, A, [1.2, 1.1, 0.7]); }
-    for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.28319; f.strut('bronze', P(a, 7.85, 0.05), P(a, 8.75, 0.05), 0.12, 0.1, A); if (i % 2) f.strut('bronze', P(a, 2.9, 0.05), P(a, 3.45, 0.05), 0.09, 0.08, A); }
-    // Chim bay ngược chiều kim đồng hồ quanh sao
-    for (let i = 0; i < 10; i++) f.at(0, 0, 0.09, 0, () => { const Q = (...v: [number, number][]) => { const at = (p: [number, number]): V3 => [p[0], 4.95 + p[1], 0]; for (let k = 1; k + 1 < v.length; k++) f.tri('bronze', at(v[0]), at(v[k]), at(v[k + 1]), U, V, W, A, [1.1, 1.1, 1.1]); }; Q([-0.35, -0.12], [0.5, -0.1], [0.35, 0.14], [-0.35, 0.12]); Q([-1.3, 0.05], [-0.35, -0.1], [-0.35, 0.1]); Q([0.5, -0.1], [1.15, -0.16], [1.2, 0.12], [0.35, 0.14]); Q([-0.2, 0.1], [0.3, 0.12], [0.62, 0.62], [0.2, 0.52]); Q([-0.2, -0.1], [0.12, -0.55], [0.5, -0.62], [0.3, -0.1]); }, 0, (i / 10) * 6.28319);
+    for (let i = 0; i < N; i++) { const a = (i / N) * 6.28319, b = ((i + 1) / N) * 6.28319; f.tri('bronze', P(b, R, 0), P(a, R, 0), [0, 0, 0], U, V, W, 0x3f4034, [0.7, 0.7, 0.55]); f.quad('bronze', P(a, R, -5), P(a, R, 0.12), P(b, R, 0.12), P(b, R, -5), [U, W, [1, 1], V], B, [0.5, 1, 1, 0.5]); }
+    ringOf(f, 0, 0, 0, R - 0.34, 0.34, 48, A, 0.3);
+    // Mười một thanh chắn ngang, so le dày mỏng, hai đầu có ụ chốt
+    const n = 11, r = R - 0.72, h = (r * 2) / n;
+    for (let i = 0; i < n; i++) {
+      const y0 = -r + i * h, y1 = y0 + h, m = Math.max(Math.abs(y0), Math.abs(y1)), w = Math.sqrt(Math.max(0, r * r - m * m)), z = i % 2 ? 0.2 : 0.12; if (w < 0.8) continue;
+      f.block('bronze', -w, y0 + 0.05, -0.2, w, y1 - 0.05, z, 0.07, [T, B, 0x646248][i % 3], { rough: 0.03, seed: i });
+      for (const q of [-1, 1]) f.box('bronze', q * (w - 0.6) - 0.2, (y0 + y1) / 2 - 0.2, 0.05, q * (w - 0.6) + 0.2, (y0 + y1) / 2 + 0.2, z + 0.13, A, { skip: 'n' });
+    }
+    crestOn(f, 0, 0, 0.2, 5.9, 0x9a9162, 0x58c8b4, 0.55);
+    for (const a of [0.72, 2.3, 3.95, 5.48]) { f.strut('bronze', P(a, R - 1.5, 0.3), P(a, R + 0.45, 0.3), 1.05, 0.5, B, true); f.strut('bronze', P(a, R - 1.1, 0.6), P(a, R - 0.5, 0.6), 0.5, 0.16, A, true); }
   });
 }
 /** Thềm đá quanh miệng giếng: phiến xẻ cũ, mạch hở, chỉ dày vài phân. */

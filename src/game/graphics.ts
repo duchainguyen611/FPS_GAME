@@ -36,7 +36,11 @@ export interface Mood {
   sun: number; sunK: number; sky: number; ground: number; skyK: number; env: number;
   fog: number; /** Tầm nhìn của sương không khí (m). */ visibility: number;
   top: number; mid: number; low: number; glow: number; cloud: number;
+  /** Mây: ngưỡng dưới, ngưỡng trên (thấp hơn: nhiều mây hơn), độ đục, cỡ (số lớn: mây nhỏ), chỗ lấy mẫu. Bỏ trống: mây chiều chung. */ clouds?: readonly [number, number, number, number, number];
+  /** Trăng trên trời: hướng (x, y, z) và bán kính (rad). */ moon?: readonly [number, number, number, number];
 }
+/** Mây mặc định của mọi bản đồ. */
+export const CLOUDS = [0.48, 0.78, 0.75, 1.6, 0] as const;
 const DAY: Mood = {
   sun: LIGHTING.sunColor, sunK: LIGHTING.sunIntensity, sky: LIGHTING.skyColor, ground: LIGHTING.groundColor, skyK: LIGHTING.skyIntensity, env: LIGHTING.environmentIntensity,
   fog: LIGHTING.fogColor, visibility: 380, top: 0x6f9ccc, mid: LIGHTING.horizonMid, low: LIGHTING.horizonLow, glow: LIGHTING.sunGlow, cloud: 0xffffff,
@@ -58,7 +62,12 @@ const WINTER: Mood = {
 };
 /** Đích của cảnh kết Vực Đá: nắng sớm tràn xuống giếng mỏ. */
 export const VUC_DAWN = { sun: 0xffd6a0, sunK: 4.6, sky: 0xffe2c0, skyK: 1.9, fog: 0xe8b48c };
-export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : map === 'sa_pa' ? WINTER : DAY);
+/** Trời của 4 map đặt bom, hợp cảnh thiên nhiên bao quanh (world/outside): chỉ đổi màu dải trời, nắng và sương trong phố giữ nguyên. */
+const SKIES: Record<string, Mood> = {
+  hue: { ...DAY, top: 0x5f95cc, mid: 0xd4dfe5, low: 0xe6e1d6 }, ha_noi: { ...DAY, top: 0x669ad0, mid: 0xdce2e1, low: 0xeee0c8 },
+  sai_gon: { ...DAY, top: 0x5c98d2, mid: 0xd9e3e4, low: 0xeee1ca }, da_nang: { ...DAY, top: 0x4c92d4, mid: 0xc9e0ec, low: 0xe6e6de },
+};
+export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : map === 'sa_pa' ? WINTER : SKIES[map] ?? DAY);
 
 // ───────────────────────── Bóng đổ nhiều tầng ─────────────────────────
 
@@ -657,12 +666,29 @@ void main() {`)
 const NOISE_GLSL = /* glsl */ `
   float dnHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float dnNoise(vec3 x) {
+    // Lệch ~1 mm: tường có toạ độ tròn (x = 40) nằm đúng mép ô nhiễu, mỗi điểm ảnh rơi vào một ô khác nhau nên mảng gạch nháy hạt li ti
+    x += vec3(0.00137, 0.00119, 0.00153);
     vec3 i = floor(x), f = fract(x);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(dnHash(i), dnHash(i + vec3(1,0,0)), f.x), mix(dnHash(i + vec3(0,1,0)), dnHash(i + vec3(1,1,0)), f.x), f.y),
                mix(mix(dnHash(i + vec3(0,0,1)), dnHash(i + vec3(1,0,1)), f.x), mix(dnHash(i + vec3(0,1,1)), dnHash(i + vec3(1,1,1)), f.x), f.y), f.z);
   }`;
 
+// Chống lộ ô lặp: ảnh thứ hai lấy ở toạ độ xoay / dời (dnTwist), trộn theo mảng nhiễu chừng 3 m; pháp tuyến ảnh thứ hai xoay ngược lại
+const UNTILE_GLSL = /* glsl */ `
+uniform mat2 dnTwist; uniform float dnMixIn; float dnWeave;`;
+const UNTILE_MAP = /* glsl */ `
+#ifdef USE_MAP
+        vec2 dnUv2 = dnTwist * vMapUv + vec2(0.37, 0.61);
+        dnWeave = dnMixIn * smoothstep(0.4, 0.6, dnNoise(vDnPos * 0.33 + 3.0) * 0.8 + dnNoise(vDnPos * 1.9) * 0.2);
+        diffuseColor *= mix(texture2D(map, vMapUv), texture2D(map, dnUv2), dnWeave);
+#endif`;
+const MAP_N = 'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;';
+const UNTILE_NORMAL = THREE.ShaderChunk.normal_fragment_maps.replace(MAP_N, `${MAP_N}
+  #ifdef USE_MAP
+        vec3 dnN2 = texture2D( normalMap, dnUv2 ).xyz * 2.0 - 1.0; dnN2.xy = dnN2.xy * dnTwist * 1.2;
+        mapN = mix(mapN, dnN2, dnWeave);
+  #endif`);
 // ───────────── Ảnh bề mặt thật (PBR, mức Cao / Cực cao) ─────────────
 
 /**
@@ -761,7 +787,10 @@ export function addSurfaceDetail(mat: THREE.Material, strength = 1, bump = 1) {
   // Vải căng (ô dù, mái bạt): mặt dưới úp xuống chỉ nhận ánh hắt từ đất → đen kịt (nhất là mức Thấp, không có vùng bù
   // sáng nâng tối). Vải thật để nắng xuyên qua: mặt úp xuống cộng thêm ánh sáng tán xạ (DN_CLOTH_LIGHT, bằng mắt).
   const cloth = layer === -1 && /cloth|fabric|canopy|umbrella|awning/i.test(mat.name) ? 1 : 0;
+  // Ảnh lặp (đất, đá vách, đá xây): trộn thêm một lượt ảnh xoay / dời theo mảng nhiễu nên không lộ ô. 0: giữ một lượt (gạch lát) nhưng chung shader
+  const untile = mat.userData.untile as number | undefined, twist = untile === 1 ? new THREE.Matrix2(0.73, -0.47, 0.47, 0.73) : new THREE.Matrix2(0.79, 0, 0, 0.79);
   mat.onBeforeCompile = (sh) => {
+    if (untile !== undefined) { sh.uniforms.dnTwist = { value: twist }; sh.uniforms.dnMixIn = { value: untile ? 1 : 0 }; }
     sh.uniforms.dnStrength = { value: strength };
     sh.uniforms.dnBump = { value: bump };
     Object.assign(sh.uniforms, surfU);
@@ -791,7 +820,8 @@ int dnLayer = 0;
 vec3 dnT, dnB;
 vec4 dnDt = vec4(0.5, 0.5, 1.0, 1.0);
 vec3 dnTn = vec3(0.0, 0.0, 1.0);
-${NOISE_GLSL}`)
+${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
+      .replace('#include <map_fragment>', untile === undefined ? '#include <map_fragment>' : UNTILE_MAP)
       .replace('#include <color_fragment>', `#include <color_fragment>
 #if DN_LAYER >= 0 || DN_LAYER == -2
         if (dnTexOn > 0.5) {
@@ -874,6 +904,7 @@ ${NOISE_GLSL}`)
           reflectedLight.indirectDiffuse += DN_CLOTH_LIGHT * smoothstep(0.0, 0.5, dnDown) * BRDF_Lambert(material.diffuseColor);
         }
 #endif`);
+    if (untile !== undefined) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', UNTILE_NORMAL);
     patchLocalFill(sh);
     if (std) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -881,7 +912,7 @@ ${NOISE_GLSL}`)
         roughnessFactor = clamp(roughnessFactor * mix(0.8, 1.1, dnBig), 0.04, 1.0);`);
     }
   };
-  mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}_${layer}${cloth ? 'c' : ''}`;
+  mat.customProgramCacheKey = () => `surfaceDetail${std ? 's' : 'l'}${strength}_${bump}_${layer}${cloth ? 'c' : ''}${untile === undefined ? '' : 'u'}`;
   mat.needsUpdate = true;
 }
 
@@ -915,6 +946,7 @@ export function toPBR(m: THREE.MeshLambertMaterial): THREE.MeshStandardMaterial 
     normalMap: (m.userData.normalMap as THREE.Texture | undefined) ?? null,
   });
   if (m.userData.normalScale !== undefined) s.normalScale.setScalar(m.userData.normalScale as number);
+  if (m.userData.untile !== undefined) s.userData.untile = m.userData.untile;
   s.name = m.name;
   pbrCache.set(m, s);
   return s;
@@ -1027,6 +1059,8 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
       low: { value: new THREE.Color(mood.low) },
       sunCol: { value: new THREE.Color(mood.glow) },
       cloudCol: { value: new THREE.Color(mood.cloud) },
+      clouds: { value: [...(mood.clouds ?? CLOUDS)] },
+      moon: { value: new THREE.Vector4(...(mood.moon ?? [0, 1, 0, 0])) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -1037,7 +1071,8 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 sunDir, top, mid, low, sunCol, cloudCol;
-      uniform float time;
+      uniform vec4 moon;
+      uniform float time, clouds[5];
       varying vec3 vDir;
       ${NOISE_GLSL}
       float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * dnNoise(p); p *= 2.03; a *= 0.5; } return s; }
@@ -1048,13 +1083,21 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
         float sd = max(dot(d, sunDir), 0.0);
         // Quầng mặt trời: lõi sáng (bloom bắt được) + tán rộng ấm
         col += sunCol * (pow(sd, 900.0) * 2.4 + pow(sd, 60.0) * 0.22 + pow(sd, 6.0) * 0.1);
+        if (moon.w > 0.0) {
+          // Trăng: đĩa sáng có vệt tối, quầng nhạt quanh
+          vec3 md = normalize(moon.xyz); float ma = acos(clamp(dot(d, md), -1.0, 1.0)) / moon.w;
+          vec3 mq = (d - md * dot(d, md)) / moon.w;
+          float sea = smoothstep(0.42, 0.68, fbm(mq * 1.7 + 9.0)), disc = smoothstep(1.0, 0.96, ma);
+          col += vec3(0.5, 0.47, 0.62) * 0.35 * exp(-max(ma - 1.0, 0.0) * 1.6);
+          col = mix(col, vec3(0.96, 0.94, 1.0) * (1.02 - 0.3 * sea - 0.12 * ma * ma), disc);
+        }
         // Mây: chiếu lên mặt phẳng cao, mỏng dần về chân trời
         if (h > 0.02) {
-          vec2 uv = d.xz / (h + 0.18) * 1.6 + vec2(time * 0.004, time * 0.0015);
+          vec2 uv = d.xz / (h + 0.18) * clouds[3] + clouds[4] + vec2(time * 0.004, time * 0.0015);
           float c = fbm(vec3(uv, time * 0.002));
-          c = smoothstep(0.48, 0.78, c) * smoothstep(0.02, 0.25, h);
+          c = smoothstep(clouds[0], clouds[1], c) * smoothstep(0.02, 0.25, h);
           vec3 cloud = mix(vec3(1.0, 0.92, 0.82), vec3(1.15, 1.0, 0.85), pow(sd, 4.0)) * cloudCol;
-          col = mix(col, cloud * mix(0.85, 1.05, sd), c * 0.75);
+          col = mix(col, cloud * mix(0.85, 1.05, sd), c * clouds[2]);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>

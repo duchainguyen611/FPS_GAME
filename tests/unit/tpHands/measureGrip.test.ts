@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { measureGrip } from '../../../src/game/tpHands';
+import { measureGrip, seenDistance, TP_IK } from '../../../src/game/tpHands';
 
 /** Súng trường tối giản: thân, báng, điểm đỡ tay trái; gắn vào "tay" của nhân vật. */
 function rifleInHand() {
@@ -24,5 +24,14 @@ describe('measureGrip', () => {
     still.left!.elements.forEach((v, i) => expect(moved.left!.elements[i]).toBeCloseTo(v, 4));
     still.right.elements.forEach((v, i) => expect(moved.right.elements[i]).toBeCloseTo(v, 4));
     expect(moved.minZ).toBeCloseTo(still.minZ, 4);
+  });
+});
+
+describe('seenDistance', () => {
+  it('góc nhìn thường giữ nguyên khoảng cách, ngắm ống nhòm thì người ở xa tính như đứng gần nên tay vẫn bám súng', () => {
+    expect(seenDistance(50, 74)).toBe(50);
+    expect(seenDistance(50, 60)).toBe(50);
+    expect(seenDistance(100, 15)).toBeLessThan(TP_IK.far - TP_IK.fade);
+    expect(seenDistance(100, 40)).toBeGreaterThan(TP_IK.far);
   });
 });

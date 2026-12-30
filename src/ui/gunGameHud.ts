@@ -1,11 +1,13 @@
 /**
  * HUD chế độ Vua súng (VuaSung.md mục 10): thanh đua 8 nấc bên trái, ô cấp + 5 ô mạng ở giữa dưới,
- * bảng chọn súng 3 giây. Chỉ vẽ, không đổi trạng thái trận.
+ * bảng chọn súng (gunShop.ts). Chỉ vẽ, không đổi trạng thái trận.
  */
 import type { Character } from '../game/character';
-import { GUN_GAME, gunGameStandings, LEVELS } from '../game/gunGame';
-import { WEAPONS, type WeaponId } from '../game/weapons';
+import { GUN_GAME, LEVELS } from '../game/gunGame';
+import type { WeaponId } from '../game/weapons';
 import { colorIconUrl, GEAR_SVG, weaponIconUrl } from '../game/weaponIcons';
+import { GunShop } from './gunShop';
+import { gunGameOrder } from './tabModes';
 
 /** Khẩu đại diện cho từng nhóm trên dải tiến độ (icon trắng). */
 const LEVEL_ICON: WeaponId[] = ['ak47', 'm249', 'awp', 'mp7', 'nova', 'deagle', 'luuNo', 'dao'];
@@ -17,6 +19,8 @@ export class GunGameHud {
   private race: HTMLElement;
   private level: HTMLElement;
   private picker: HTMLElement;
+  /** Bảng chọn súng của nhóm đang chơi. */
+  readonly shop = new GunShop();
   private lastAt = 0;
 
   constructor(parent: HTMLElement) {
@@ -27,6 +31,7 @@ export class GunGameHud {
     this.race = this.root.querySelector('.gg-race')!;
     this.level = this.root.querySelector('.gg-level')!;
     this.picker = this.root.querySelector('.gg-picker')!;
+    this.picker.append(this.shop.root);
   }
 
   /** pickerOnly: Đấu đội chỉ dùng bảng chọn súng, không có thanh đua và cấp. */
@@ -82,13 +87,13 @@ export class GunGameHud {
     const now = performance.now();
     if (now - this.lastAt < 120) return;
     this.lastAt = now;
-    const ranked = gunGameStandings(chars.map((c) => ({ c, level: c.gg.level, kills: c.gg.kills })));
+    const ranked = gunGameOrder(chars);
     this.drawTrack(ranked, view);
     const lv = LEVELS[view.gg.level];
     const next = LEVELS[view.gg.level + 1];
     const boxes = Array.from({ length: GUN_GAME.killsPerLevel }, (_, i) => `<i class="${i < view.gg.kills ? 'on' : ''}"></i>`).join('');
     this.level.innerHTML = `<div class="gg-cur">Cấp ${view.gg.level + 1}/${LEVELS.length} · ${lv.name}</div><div class="gg-boxes">${boxes}</div>`
-      + `<div class="gg-next">${next ? `Tiếp theo: ${next.name}` : 'Cấp cuối — đủ mạng là thắng'}</div>`;
+      + `<div class="gg-next">${next ? `Tiếp theo: ${next.name}` : 'Đủ mạng là thắng'}</div>`;
   }
 
   /**
@@ -119,23 +124,18 @@ export class GunGameHud {
       + `<div class="gg-track">${fill}${dots}${tags}</div>`;
   }
 
-  private pickerKey = '';
+  private pickerLevel = -1;
 
+  /** Cả phòng chỉ dùng một nhóm súng nên bảng chỉ có một tab là nhóm đó. */
   private drawPicker(p: PickerView | null) {
     this.picker.classList.toggle('hidden', !p);
-    // Đang chọn súng: tạm ẩn bảng sát thương bên trái cho hàng súng dài (10 khẩu súng lục) không đè lên
-    document.body.classList.toggle('gg-picking', !!p);
-    this.picker.classList.toggle('many', !!p && LEVELS[p.level].weapons.length > 7);
-    if (!p) { this.pickerKey = ''; return; }
-    const key = `${p.now ? 1 : 0}|${p.level}|${p.pick ?? ''}|${p.left.toFixed(1)}`;
-    if (key === this.pickerKey) return;
-    this.pickerKey = key;
-    const lv = LEVELS[p.level];
-    const cur = p.pick ?? lv.weapons[0];
-    this.picker.innerHTML = `<div class="gg-pk-title">${p.now ? 'Đổi súng' : 'Chọn súng lần hồi sinh'}: ${lv.name} <span>${Math.max(0, p.left).toFixed(1)} giây</span></div><div class="gg-pk-grid" style="--gg-cols:${Math.min(5, lv.weapons.length > 4 ? Math.ceil(lv.weapons.length / 2) : lv.weapons.length)}">`
-      + lv.weapons.slice(0, 10).map((id, i) => {
-        const icon = colorIconUrl(id);
-        return `<div class="gg-pk${id === cur ? ' sel' : ''}"><kbd>${(i + 1) % 10}</kbd><div class="gg-pk-ic">${icon ? `<img src="${icon}" alt="">` : ''}</div><span>${WEAPONS[id].name}</span></div>`;
-      }).join('') + '</div>';
+    document.body.classList.toggle('gg-picking', !!p);   // đang chọn súng: tạm ẩn bảng sát thương bên trái
+    if (!p) { if (this.pickerLevel >= 0) this.shop.close(); this.pickerLevel = -1; return; }
+    if (p.level !== this.pickerLevel) { this.pickerLevel = p.level; this.shop.open(); }
+    const lv = LEVELS[p.level], cur = p.pick ?? lv.weapons[0];
+    this.shop.draw({
+      lists: [{ name: lv.name, items: lv.weapons }], own: (id) => id === cur, badge: () => (p.now ? 'Đang mang' : 'Đang chọn'),
+      closesIn: p.left,
+    });
   }
 }

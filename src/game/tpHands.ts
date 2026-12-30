@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HAND, POSES, buildHand, hideBlockHands, setPose, type HandPose, type Side } from './fpHand';
 import type { HandGrip } from './fpGrips';
 import { gripFrame } from './fpHandRig';
+import { TP_SEAT, measureRear, seatOffset, type GunRear, type Torso } from './tpSeat';
 
 /**
  * Bàn tay 5 ngón cho nhân vật góc nhìn thứ ba (bot, người chơi khác, nhân vật ở sảnh).
@@ -31,14 +32,21 @@ export const TP_HAND_LOOK = { bright: 1.5, roughness: 0.85, floor: 0x8a8680, flo
  * `lodHys`: độ trễ LOD (phần khoảng cách) để không đổi qua lại tay 5 ngón / khối găng quanh ngưỡng `lod`.
  */
 export const TP_IK = { far: 30, fade: 6, rate: 10, lod: 40, hold: 0.4, lodHys: 0.1 };
+/** Ống nhòm: góc nhìn hẹp hơn `below` độ thì khoảng cách tính theo cỡ hình trên màn (so với góc nhìn thường `base` độ). */
+const SCOPED = { below: 55, base: 74 };
+/**
+ * Khoảng cách nhìn thấy (m): ngắm ống nhòm thì nhân vật ở xa vẫn hiện to, nên tay phải bám súng như đứng gần
+ * (2026-12-29: súng dài được dời ra trước theo TP_FIT, không bám thì bàn tay lệch khỏi báng tới 11,5 cm).
+ */
+export const seenDistance = (dist: number, fov: number) => fov < SCOPED.below ? dist * Math.tan(fov * Math.PI / 360) / Math.tan(SCOPED.base * Math.PI / 360) : dist;
 /**
  * Tay trái đỡ ốp súng dài: xoay hàng khớp ngón về phía trước `yaw` (rad), đẩy lòng ra mặt gần `out` (m),
  * lùi dọc nòng tối đa `slideMax` (m) khi với không tới chỗ cầm của file súng (vai → cổ tay ≤ reach·`reachK`), nhưng không lùi
- * quá trước hộp tiếp đạn `magGap` (m). Súng dài với không tới (AWP, Nova…): kéo cả khẩu lùi về người dọc trục súng, tối đa
- * `pullMax` (m), hội tụ `pullRate` phần thiếu mỗi khung (chỉ dời chỗ gắn súng, không đụng hoạt ảnh).
+ * quá trước hộp tiếp đạn `magGap` (m). Vẫn thiếu thì kéo cả khẩu lùi về người dọc trục súng, tối đa `pullMax` (m) — báng nằm
+ * dưới nách (tpSeat.ts) nên lùi thêm vẫn không đâm vào thân.
  * `pumpLift` (m): súng săn bơm — nâng tay trái ôm hẳn ống bơm (đáy ống bơm thấp hơn chỗ cầm). `roll`: nghiêng lòng tay về mặt gần súng để nhìn ngang vẫn thấy ngón cái và gốc ngón.
  */
-export const TP_LEFT = { pullMax: 0.14, pullRate: 0.5, noNode: 0.5, yaw: 0.55, roll: 0.7, out: 0.006, slideMax: 0.3, reachK: 0.97, magGap: 0.07, pumpLift: 0.018 };
+export const TP_LEFT = { pullMax: 0.14, noNode: 0.5, yaw: 0.55, roll: 0.7, out: 0.006, slideMax: 0.3, reachK: 0.97, magGap: 0.07, pumpLift: 0.018 };
 /** Tay xa (> TP_IK.lod m): một khối "găng" (rộng, dài, dày m) cùng màu, không đổ bóng — vẫn thấy tay ở tầm bắn tỉa. */
 export const TP_MITTEN = { w: 0.08, l: 0.13, t: 0.04 };
 /** Súng lục hai tay: tay trái ôm ngoài tay phải — lệch ra (m), hạ xuống (m), ra trước (m) trong hệ súng. */
@@ -53,6 +61,7 @@ const WRAP: HandPose = { t: [0.45, 0.9, 0.3, 0.3, 0.35], f: [[0.0, 1.25, 1.2, 0.
 /** Tư thế ngón theo kiểu cầm (tên hậu tố hoạt ảnh trong glbCharacter): [tay phải, tay trái]. */
 export const HOLD_POSES: Record<string, [HandPose, HandPose]> = {
   Rifle: [TRIGGER, CRADLE], SMG: [TRIGGER, CRADLE], Shotgun: [TRIGGER, CRADLE], Sniper: [TRIGGER, CRADLE], MG: [TRIGGER, CRADLE],
+  Bandage: [POSES.grab, { t: [0.55, 0.8, 0.35, 0.35, 0.4], f: [[0.02, 0.95, 1.05, 0.6], [0, 1.0, 1.1, 0.6], [-0.02, 1.0, 1.1, 0.6], [-0.05, 1.0, 1.1, 0.6]] }],   // tự băng bó: cầm cuộn băng, tay kia nắm hờ
   Pistol: [TRIGGER, WRAP], Dual: [TRIGGER, TRIGGER], Knife: [POSES.fist, POSES.relaxed], Grenade: [POSES.grab, POSES.relaxed],
 };
 const DEAD: [HandPose, HandPose] = [POSES.relaxed, POSES.relaxed];
@@ -130,6 +139,8 @@ const BONE_FROM_MESH: Record<Side, THREE.Matrix4> = {
   L: new THREE.Matrix4().makeRotationY(Math.PI / 2).invert(),
 };
 
+const MESH_IN_BONE: Record<Side, THREE.Matrix4> = { R: new THREE.Matrix4().makeRotationY(-Math.PI / 2), L: new THREE.Matrix4().makeRotationY(Math.PI / 2) };
+
 /**
  * Đo báng súng từ hình khối (gốc súng ≈ ngay trên báng / vòng cò, mũi súng +Z, lên +Y): lấy các đỉnh dưới gốc, sau
  * hộp tiếp đạn → mép trên / dưới và tâm trước–sau của báng, bề ngang. Không có báng (dao, lựu) → null.
@@ -142,7 +153,7 @@ export function measureGrip(gun: THREE.Object3D, hold: string): TpGrip | null {
   const pts: THREE.Vector3[] = [];
   gun.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || /mag/i.test(mesh.name) || /Magazine|LeftGun/.test(mesh.parent?.name ?? '')) return;
+    if (!mesh.isMesh || /mag(?!7)/i.test(mesh.name) || /Magazine|LeftGun/.test(mesh.parent?.name ?? '')) return;
     if (o.name === 'LeftGun' || o.parent?.name === 'LeftGun') return;
     m.multiplyMatrices(inv, mesh.matrixWorld);
     const p = mesh.geometry.getAttribute('position');
@@ -207,6 +218,10 @@ const _tg = new THREE.Vector3(), _rot = new THREE.Quaternion(), _el = new THREE.
 const _twh = new THREE.Quaternion(), _yAxis = new THREE.Vector3(0, 1, 0);
 /** Phần độ vặn cổ tay chuyển sang cẳng tay (0 = cổ tay chịu hết). */
 export const TP_TWIST = 0.5;
+const _off = new THREE.Vector3(), _offW = new THREE.Vector3(), _axis = new THREE.Vector3();
+const ELBOW_REST: Record<Side, readonly [number, number, number]> = { R: [-0.6, -1, -0.3], L: [0.6, -1, -0.3] };
+/** Phần sau tay cầm của từng khẩu (đo một lần). */
+const rearCache = new Map<string, GunRear>();
 const _u0 = new THREE.Quaternion(), _l0 = new THREE.Quaternion(), _h0 = new THREE.Quaternion(), _lq = new THREE.Quaternion();
 
 /** Xoay xương `bone` (theo hệ thế giới) để hướng từ `from` tới `cur` thành hướng tới `to`. */
@@ -237,12 +252,16 @@ export class TpHands {
   /** Thời gian (s) từ lần vẽ gần nhất; trọng số IK theo tầm xa đã làm mượt. */
   private seenAge = Infinity;
   private fade = 0;
+  /** Khẩu đang được dời khỏi chỗ gắn của clip, chỗ gắn gốc, và tay phải có đang kẹp báng không. */
+  private seated: { gun: THREE.Object3D; base: THREE.Vector3 } | null = null;
+  private clamp = false;
 
   /**
    * `outline`: tạo vỏ viền đỏ cho hình khối tay (glbCharacter truyền vào; trả null = không viền).
+   * `torso`: cỡ thân để đặt súng sát người (khủng bố không mặc giáp nên nhỏ hơn).
    * Gọi trước khi glbCharacter tạo vỏ viền thân (vỏ thân dùng chung hình khối đã dồn đỉnh tay).
    */
-  constructor(scene: THREE.Object3D, private outline?: (g: THREE.BufferGeometry) => THREE.Mesh | null) {
+  constructor(scene: THREE.Object3D, private outline?: (g: THREE.BufferGeometry) => THREE.Mesh | null, private torso: Torso = TP_SEAT.torso.police) {
     const skinned: THREE.SkinnedMesh[] = [];
     scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skinned.push(m); });
     for (const m of skinned) {
@@ -263,7 +282,8 @@ export class TpHands {
       // Đánh dấu "vừa được vẽ" + khoảng cách máy quay (để chỉ giải IK cho nhân vật trong tầm nhìn, ở gần)
       mesh.onBeforeRender = (_r, _s2, cam) => {
         if ((cam as THREE.Camera & { isOrthographicCamera?: boolean }).isOrthographicCamera) return;   // lượt bóng
-        this.seenDist = mesh.getWorldPosition(_p).distanceTo(cam.getWorldPosition(_t));
+        const d = hand.getWorldPosition(_p).distanceTo(cam.getWorldPosition(_t)), fov = (cam as THREE.PerspectiveCamera).fov;
+        this.seenDist = fov ? seenDistance(d, fov) : d;
         this.seenAge = 0;
       };
       // Xa hơn TP_IK.lod (m): không vẽ tay (tay chỉ còn vài điểm ảnh) — LOD do renderer tự cập nhật theo máy quay
@@ -272,6 +292,7 @@ export class TpHands {
       const far = new THREE.Mesh(mittenGeo(this.info.color), handMat());
       far.rotation.y = mesh.rotation.y;
       far.castShadow = false;
+      far.onBeforeRender = mesh.onBeforeRender;   // xa hơn `lod` chỉ còn khối này được vẽ: ngắm ống nhòm vẫn phải biết đang bị nhìn
       lod.addLevel(far, TP_IK.lod, TP_IK.lodHys);
       hand.add(lod);
       this.lods.push(lod);
@@ -295,14 +316,45 @@ export class TpHands {
     this.poseKey = key;
     const poses = alive ? HOLD_POSES[key] : DEAD;
     for (const h of this.meshes) {
-      h.mesh.geometry = bakedHand(h.side, key, poses[h.side === 'R' ? 0 : 1], this.info.color, this.info.pad);
-      if (this.outline) {
-        const was = h.outline?.visible ?? false;
-        h.outline?.removeFromParent();
-        h.outline = this.outline(h.mesh.geometry);
-        if (h.outline) { h.outline.visible = was; h.mesh.add(h.outline); }
-      }
+      this.wear(h, bakedHand(h.side, key, poses[h.side === 'R' ? 0 : 1], this.info.color, this.info.pad));
     }
+  }
+
+  /** Trả súng về chỗ gắn của clip (chết, đổi súng, tay thôi bám súng). */
+  unseat() {
+    if (this.seated) this.seated.gun.position.copy(this.seated.base);
+    this.seated = null;
+    this.clamp = false;
+  }
+
+  /**
+   * Dời súng dài cho báng kẹp giữa sườn và tay phải (tpSeat.ts), trộn theo `w`. Gọi khi ma trận xương đã cập nhật và súng đang
+   * ở chỗ gắn gốc. `_offW` = độ dời trong hệ thế giới (tay trái lúc nạp đạn đi theo cùng độ dời).
+   */
+  private seat(gun: THREE.Object3D, gunKey: string, g: TpGrip | null, w: number) {
+    _offW.set(0, 0, 0);
+    const armR = this.arms.find((a) => a.side === 'R'), armL = this.arms.find((a) => a.side === 'L'), chest = armR?.upper.parent;
+    if (!chest || w < 0.01) return;
+    let rear = rearCache.get(gunKey);
+    if (!rear) rearCache.set(gunKey, rear = measureRear(gun));
+    this.seated = { gun, base: gun.position.clone() };
+    this.clamp = -rear.z > TP_SEAT.shortRear;
+    seatOffset(_md.copy(chest.matrixWorld).invert().multiply(gun.matrixWorld), rear, _off, this.torso);
+    _axis.set(0, 0, 1).transformDirection(gun.matrixWorld);
+    if (armL && g?.left && this.clamp) {
+      // Tay trái với không tới chỗ cầm: lùi trên ốp trước, còn thiếu thì kéo súng về phía người (súng tì ngực thì không kéo: đuôi súng sẽ lún vào áo)
+      const S = armL.upper.getWorldPosition(_a), l = S.distanceTo(armL.lower.getWorldPosition(_b)) + _b.distanceTo(armL.hand.getWorldPosition(_c));
+      _tg.setFromMatrixPosition(g.left);
+      const room = Math.min(TP_LEFT.slideMax, Math.max(0, _tg.z - g.minZ)) * TP_SEAT.slideFirst;
+      _tg.add(_off).applyMatrix4(gun.matrixWorld).sub(S);
+      const b = _tg.dot(_axis), q = _tg.lengthSq() - (l * TP_LEFT.reachK) ** 2, D = b * b - q;
+      if (q > 0) _off.z -= Math.min(TP_LEFT.pullMax, Math.max(0, (D > 0 ? b - Math.sqrt(D) : b) - room));
+    }
+    _off.multiplyScalar(w);
+    _offW.setFromMatrixPosition(gun.matrixWorld).negate();
+    gun.position.add(_p.copy(_off).applyQuaternion(gun.quaternion));
+    gun.updateMatrixWorld(true);
+    _offW.add(_p.setFromMatrixPosition(gun.matrixWorld));
   }
 
   /** Trả xương tay về tư thế clip (gọi ngay trước mixer.update — mixer không ghi lại rãnh đứng yên). */
@@ -324,10 +376,12 @@ export class TpHands {
     this.fade += (want - this.fade) * k;
     if (this.fade < 0.01) this.fade = 0;
     const fade = this.fade;
+    this.unseat();
     if (!gun || fade <= 0 || this.arms.every((a) => a.w < 0.01)) return;
     let g = gripCache.get(gunKey);
     if (g === undefined) { g = measureGrip(gun, hold); gripCache.set(gunKey, g); }
-    if (!g) return;
+    const long = !leftGun && LONG.has(hold);
+    if (!g && !long) return;
     let lg: TpGrip | null = null;
     if (leftGun) {
       const lk = gunKey + ':L';
@@ -335,25 +389,15 @@ export class TpHands {
       if (!gripCache.has(lk)) { lg = measureGrip(leftGun, 'Pistol'); gripCache.set(lk, lg); }
     }
     root.updateMatrixWorld(true);
-    const armL = this.arms.find((a) => a.side === 'L');
-    if (armL && g.left && !leftGun && LONG.has(hold) && armL.w > 0.01) {
-      // Kéo súng về phía người cho tay trái với tới ốp (dời chỗ gắn súng theo trục súng)
-      const ud = gun.userData as { tpBaseZ?: number; tpPull?: number };
-      ud.tpBaseZ ??= gun.position.z;
-      _md.multiplyMatrices(gun.matrixWorld, g.left).multiply(BONE_FROM_MESH.L);
-      _tg.setFromMatrixPosition(_md);
-      const S = armL.upper.getWorldPosition(_a);
-      const reach = (S.distanceTo(armL.lower.getWorldPosition(_b)) + _b.distanceTo(armL.hand.getWorldPosition(_c))) * TP_LEFT.reachK;
-      const pull = Math.min(TP_LEFT.pullMax, Math.max(0, (ud.tpPull ?? 0) + (_tg.distanceTo(S) - reach) * TP_LEFT.pullRate));
-      if (Math.abs(pull - (ud.tpPull ?? 0)) > 1e-4) {
-        ud.tpPull = pull;
-        gun.position.z = ud.tpBaseZ - pull;
-        gun.updateMatrixWorld(true);
-      }
-    }
+    if (long) this.seat(gun, gunKey, g, fade * (this.arms.find((a) => a.side === 'R')?.w ?? 0));
     for (const a of this.arms) {
       const w = a.w * fade;
-      if (w < 0.01) continue;
+      // Nạp đạn (tay trái), khẩu không đo được chỗ cầm (hai tay): tay theo clip, cộng độ dời của súng để vẫn chạm đúng chỗ
+      if (long && (!g || (a.side === 'L' && a.w < 0.99)) && _offW.lengthSq() > 1e-5) {
+        a.hand.getWorldQuaternion(_rot);
+        this.reach(a, fade, a.hand.getWorldPosition(_tg).add(_offW), _rot.clone(), null, 0);
+      }
+      if (w < 0.01 || !g) continue;
       let frame: THREE.Matrix4 | null, on = gun;
       if (a.side === 'R') frame = g.right;
       else if (leftGun && lg) { on = leftGun; frame = mirrorGrip(lg.right); }
@@ -377,6 +421,38 @@ export class TpHands {
     this.reach(a, w, _tg.copy(target), _rot.clone(), null, 0);
   }
 
+  /** Như reachWorld nhưng đặt cả hướng bàn tay: `rot` là hướng (thế giới) theo hệ bàn tay fpHand.ts (ngón −Y, lòng −Z). Trả về khoảng với hụt (m). */
+  reachPose(side: Side, target: THREE.Vector3, rot: THREE.Quaternion, w: number): number {
+    const a = this.arms.find((x) => x.side === side);
+    if (!a || w < 0.01) return 0;
+    const far = a.upper.getWorldPosition(_a).distanceTo(target) - a.lower.position.length() - a.hand.position.length();
+    this.reach(a, w, _tg.copy(target), _rot.copy(rot).multiply(_twh.setFromAxisAngle(_yAxis, side === 'R' ? Math.PI / 2 : -Math.PI / 2)).clone(), null, 0);
+    return Math.max(0, far);
+  }
+
+  /** Khung bàn tay `side` lúc này (thế giới) theo hệ bàn tay fpHand.ts, để gắn dụng cụ vào tay. */
+  handWorld(side: Side, out: THREE.Matrix4): THREE.Matrix4 | null {
+    const a = this.arms.find((x) => x.side === side);
+    return a ? out.copy(a.hand.matrixWorld).multiply(MESH_IN_BONE[side]) : null;
+  }
+
+  /** Đổi dáng ngón của riêng một tay (đặt / gỡ bom); setHold ở khung sau trả về dáng theo kiểu cầm. */
+  setFingers(side: Side, key: string, pose: HandPose) {
+    const h = this.meshes.find((m) => m.side === side);
+    if (!h || !this.info) return;
+    this.poseKey = '';
+    this.wear(h, bakedHand(side, key, pose, this.info.color, this.info.pad));
+  }
+  private wear(h: { mesh: THREE.Mesh; outline: THREE.Mesh | null }, g: THREE.BufferGeometry) {
+    if (h.mesh.geometry === g) return;
+    h.mesh.geometry = g;
+    if (!this.outline) return;
+    const was = h.outline?.visible ?? false;
+    h.outline?.removeFromParent();
+    h.outline = this.outline(g);
+    if (h.outline) { h.outline.visible = was; h.mesh.add(h.outline); }
+  }
+
   private reach(a: Arm, w: number, target: THREE.Vector3, rot: THREE.Quaternion, slideAlong: THREE.Object3D | null, minZ: number) {
     if (!this.touched) {
       for (const x of this.arms) { x.base[0].copy(x.upper.quaternion); x.base[1].copy(x.lower.quaternion); x.base[2].copy(x.hand.quaternion); }
@@ -394,10 +470,11 @@ export class TpHands {
       while (target.distanceTo(S) > reach && moved < room) { target.addScaledVector(_dir0, 0.01); moved += 0.01; }
     }
     _u0.copy(a.upper.quaternion); _l0.copy(a.lower.quaternion); _h0.copy(a.hand.quaternion);
-    // Khuỷu: trong mặt phẳng vai–đích–điểm cực (dưới, ra ngoài, hơi sau)
+    // Khuỷu: trong mặt phẳng vai–đích–điểm cực (dưới, ra ngoài, hơi sau); kẹp báng súng thì vòng hẳn ra ngoài báng
     const d = Math.min(target.distanceTo(S), l1 + l2 - 1e-4);
     const n = _end.subVectors(target, S).normalize();
-    const pole = _pole.set(a.side === 'R' ? -0.6 : 0.6, -1, -0.3).transformDirection(a.upper.parent!.parent!.matrixWorld);
+    const grip = a.side === 'R' && this.clamp;
+    const pole = _pole.fromArray(grip ? TP_SEAT.elbow : ELBOW_REST[a.side]).transformDirection((grip ? a.upper.parent! : a.upper.parent!.parent!).matrixWorld);
     pole.addScaledVector(n, -pole.dot(n)).normalize();
     const cosA = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
     _el.copy(S).addScaledVector(n, l1 * cosA).addScaledVector(pole, l1 * Math.sqrt(1 - cosA * cosA));

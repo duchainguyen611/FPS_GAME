@@ -6,7 +6,7 @@
 import type { HeroId } from '../game/infection/config';
 
 type Ramp = readonly [light: string, hot: string, dark: string];
-const GOLD: Ramp = ['#fff0a3', '#ffb732', '#a84a06'], JADE: Ramp = ['#b3ffff', '#36efcf', '#04707f'], AMBER: Ramp = ['#ffe094', '#ff8612', '#a62600'], BLOOD: Ramp = ['#ffb291', '#ff4a28', '#970521'];
+const GOLD: Ramp = ['#fff0a3', '#ffb732', '#a84a06'], JADE: Ramp = ['#b3ffff', '#36efcf', '#04707f'], AMBER: Ramp = ['#ffe094', '#ff8612', '#a62600'], BLOOD: Ramp = ['#ffb291', '#ff4a28', '#970521'], STEEL: Ramp = ['#c9efff', '#4ab6ff', '#0d4a94'];
 const INK = '#090d16';
 const f = (n: number) => +n.toFixed(2);
 
@@ -49,6 +49,11 @@ const WEAPON: Record<HeroId, string> = {
   blade: img('inf-sword blade', pack('-116 -98 232 200', JADE, cross(SABER, 50, 0)), 'Song đao'),
   thunder: img('inf-sword thunder', pack('-124 -122 248 214', AMBER, cross(AXE, 48, 0) + `<g transform="translate(0 -26) scale(.82)">${p(BOLT, '#fff6c2', 9)}</g>`), 'Song rìu'),
 };
+/** Dao găm: mũi vát, sống răng cưa, rãnh máu, chuôi ba nấc; chuôi và chắn tay xanh của phe Chiến Binh. */
+const DAGGER = p('M-17 34V22L-25 15-17 9V-3L-25-10-17-16V-62L14-124Q24-84 20 34Z', 'url(#s)', 10) + p('M3 26V-60L10-82Q13-62 11 26Z', '#6d8093')
+  + p('M-15 48H15L18 110 8 122H-8L-18 110Z', '#1f3148', 10) + p('M-14 62H14V70H-14ZM-14 79H14V87H-14ZM-14 96H14V104H-14Z') + p('M-40 32H38L46 46 34 56H-34L-46 46Z', 'url(#g)', 10);
+/** Chiến Binh dùng dao hạ quái vật: icon cho bảng hạ gục (người dùng 2026-12-28). */
+export const KNIFE = img('inf-sword knife', pack('-114 -94 224 192', STEEL, `<g transform="rotate(52)">${DAGGER}</g>`), 'Dao');
 /** Icon vũ khí của Chiến Giáp cho bảng hạ gục. */
 export const heroIcon = (hero: HeroId) => WEAPON[hero];
 

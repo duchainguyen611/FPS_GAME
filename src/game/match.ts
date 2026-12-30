@@ -25,8 +25,10 @@ export const RULES = {
 
 /** Sức nổ của bom: sát thương = damage · exp(−d² / 2σ²) theo khoảng cách d (m). */
 export const BOMB_BLAST = { damage: 500, sigma: 13 };
-/** Tử chiến: khẩu chính bot tự chọn lần đầu (người chơi tự mua, mới vào chỉ có súng lục). */
-export const DM_BOT_GUNS = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'mp9', 'ump45', 'p90', 'awp', 'xm1014'] as const;
+/** Tử chiến: khẩu chính bot tự chọn lần đầu, phần lớn là súng mới (`pickBotGun`). Người chơi tự mua, mới vào chỉ có súng lục. */
+export const DM_BOT_GUNS = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'mp9', 'ump45', 'p90', 'awp', 'xm1014',
+  'scar_l', 'scar_h', 'xm8', 'ktr08', 'ar70', 'kriss', 'kriss_mk5', 'kriss_dual', 'thompson', 'rpk', 'm240b', 'm240_tesla', 'gatling',
+  'kar98k', 'vsk94', 'm200', 'barrett'] as const;
 /**
  * Tử chiến / Vua súng: 16 người = 8 đặc nhiệm + 8 khủng bố, mỗi người một bộ đồ khác nhau (roster.ts). Vẫn là đấu đơn.
  * `perOutfit` là số người theo bộ đồ phe (phe nào mặc cảnh sát tùy bên Thủ/Công của trận).

@@ -98,7 +98,9 @@ export class NavGrid {
     // Hộp gần từng ô (đã nới theo bán kính) để mọi phép dò chỉ xét vài hộp
     this.near = Array.from({ length: N }, () => []);
     const reach = Math.max(this.pad, BODY_R) + 0.6;
+    let done = 0;   // chuẩn bị cho 10–19 nghìn hộp mất ~0,2 giây: cũng dừng được giữa chừng
     for (const b of boxes) {
+      if ((++done & 255) === 0) yield;
       const i0 = Math.max(0, Math.floor((b.minX - reach - ORIGIN) / this.res)), i1 = Math.min(n - 1, Math.floor((b.maxX + reach - ORIGIN) / this.res));
       const j0 = Math.max(0, Math.floor((b.minZ - reach - ORIGIN) / this.res)), j1 = Math.min(n - 1, Math.floor((b.maxZ + reach - ORIGIN) / this.res));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.near[j * n + i].push(b);
@@ -108,7 +110,9 @@ export class NavGrid {
     // không so mọi cặp (bản đồ file có 10–19 nghìn hộp: so cặp mất 3–7 giây).
     this.onTop = new Map();
     const byBottom = boxes.map((_, i) => i).sort((p, q) => boxes[p].minY - boxes[q].minY);
+    yield;
     for (const b of boxes) {
+      if ((++done & 255) === 0) yield;
       if (b.ramp) continue;
       let lo = 0, hi = byBottom.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (boxes[byBottom[mid]].minY < b.maxY - 0.03) lo = mid + 1; else hi = mid; }
@@ -124,6 +128,7 @@ export class NavGrid {
     this.onTopCells = new Map();
     for (const [b, list] of this.onTop) {
       if (list.length <= COVER_SCAN) continue;
+      yield;
       const cells = new Map<number, AABB[]>();
       for (const o of list) {
         const i0 = Math.max(0, Math.floor((o.minX - BODY_R - ORIGIN) / this.res)), i1 = Math.min(n - 1, Math.floor((o.maxX + BODY_R - ORIGIN) / this.res));
@@ -148,10 +153,11 @@ export class NavGrid {
     }
 
     // 1. Nút: các mặt đứng được trong từng ô
+    // Dừng được sau mỗi 4 ô: ô giữa chỗ nhiều đồ dò mất cả mili giây, 64 ô một lần thì sảnh đứng hình nửa giây
     const ys: number[][] = Array.from({ length: N }, () => []);
     yield;
     for (let c = 0; c < N; c++) {
-      if ((c & 63) === 63) yield;
+      if ((c & 3) === 3) yield;
       const { x, z } = this.centerOf(c);
       const cands = [0];
       for (const b of this.near[c]) {
@@ -177,7 +183,7 @@ export class NavGrid {
     const adj: { to: number; cost: number }[][] = Array.from({ length: count }, () => []);
     yield;
     for (let c = 0; c < N; c++) {
-      if ((c & 63) === 63) yield;
+      if ((c & 3) === 3) yield;
       if (!ys[c].length) continue;
       const ci = c % n, cj = Math.floor(c / n);
       const a = this.centerOf(c);

@@ -1,4 +1,4 @@
-// Đo tầm nhìn trục giữa map Cố Đô khi đứng / nhảy, có và không có bình phong đầu nam cầu; chỗ giữ giữa; quãng đường phe tới khu bom.
+// Đo tầm nhìn trục giữa map Cung Đình khi đứng / nhảy, có và không có bình phong đầu nam cầu; chỗ giữ giữa; quãng đường phe tới khu bom.
 // Chạy: node scripts/hue-mid-sight.mjs
 import { createServer } from 'vite';
 const s = await createServer({ server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });

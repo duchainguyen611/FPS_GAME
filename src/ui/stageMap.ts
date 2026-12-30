@@ -22,10 +22,10 @@ function draw(g: CanvasRenderingContext2D) {
   g.fillStyle = INK.raised; for (const r of ROOMS) for (const p of r.pieces) if (p.kind === 'ramp' || (p.kind === 'floor' && p.top > 0)) fill(g, pieceRect(r.id, p));
   for (const r of ROOMS) for (const p of r.pieces) if (p.kind === 'solid') { g.fillStyle = p.top <= LOW ? INK.low : INK.wall; fill(g, pieceRect(r.id, p)); }
 }
-const MAPS: StageMap[] = ROOMS.map((r) => { const a = area(r.id); return { area: a, full: { ...a, minX: a.minX - CAVE.depth, maxX: a.maxX + CAVE.depth }, draw }; });
+const MAPS = new Map<number, StageMap>(ROOMS.map((r) => { const a = area(r.id); return [r.id, { area: a, full: { ...a, minX: a.minX - CAVE.depth, maxX: a.maxX + CAVE.depth }, draw }]; }));
 
 /** Bản đồ của ải người này đang đứng (lúc chuyển ải: đã qua cửa thì là ải mới). */
-export const stageMap = (stage: number, at: { x: number; z: number }): StageMap => { const next = nextRoom(stage)?.id; return MAPS[(next && inRoom(next, at.x, at.z) ? next : stage) - 1]; };
+export const stageMap = (stage: number, at: { x: number; z: number }): StageMap => { const next = nextRoom(stage)?.id; return MAPS.get(next && inRoom(next, at.x, at.z) ? next : stage)!; };
 
 /**
  * Khung của bản đồ nhỏ xoay theo người chơi, bán kính `px` điểm ảnh: trọn sân nếu vừa {@link RADAR_REACH}, không thì

@@ -51,9 +51,9 @@ export class Yard {
   *build(): Work<THREE.Group> {
     const g = new THREE.Group(); g.name = `khevong-san${this.id}`;
     for (let i = 0; i < this.cuts; i++) {
-      yield 'xuất lưới'; const id = `khevong-san${this.id}-${i}`, len = this.D / this.cuts, c = new THREE.Vector3(0, 1, this.wz((i + 0.5) * len)), core = yield* kitWork(this.bases[i], id), trim = new THREE.Group(); g.add(core);
+      yield 'xuất lưới'; const id = `khevong-san${this.id}-${i}`, len = this.D / this.cuts, c = new THREE.Vector3(0, 1, this.wz((i + 0.5) * len)), core = yield* kitWork(this.bases[i], id, false, this.id), trim = new THREE.Group(); g.add(core);
       trim.name = `${id}-phu`; for (const m of [...core.children]) if (!CORE.has(m.name.slice(id.length + 1) as Layer)) trim.add(m);
-      for (const [part, reach] of [[trim, REACH.trim], [yield* kitWork(this.bigs[i], `${id}-vua`), REACH.mid], [yield* kitWork(this.smalls[i], `${id}-nho`), REACH.small]] as const) {
+      for (const [part, reach] of [[trim, REACH.trim], [yield* kitWork(this.bigs[i], `${id}-vua`, false, this.id), REACH.mid], [yield* kitWork(this.smalls[i], `${id}-nho`, false, this.id), REACH.small]] as const) {
         if (!part.children.length) continue; const lod = new THREE.LOD(); part.position.copy(c).negate(); if (reach === REACH.small) part.userData.noBulletHoles = true;
         lod.name = 'khevong-lod'; lod.position.copy(c); lod.addLevel(part, 0); lod.addLevel(new THREE.Object3D(), Math.hypot(this.W, len) / 2 + reach); g.add(lod);
       }

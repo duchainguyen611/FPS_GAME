@@ -26,8 +26,8 @@ describe('dựng bản đồ từng lát (prepareMapAsync)', () => {
     let release: () => void = () => {};
     let slices = 0;
     const pause = () => new Promise<void>((r) => { slices++; release = r; });
-    const done = A.prepareMapAsync('ha_noi', pause, 1);
-    expect(A.prepareMapAsync('ha_noi', pause, 1)).toBe(done);   // gọi lại: chờ chung, không dựng lần hai
+    const done = A.prepareMapAsync('ha_noi', pause, () => 1);
+    expect(A.prepareMapAsync('ha_noi', pause, () => 1)).toBe(done);   // gọi lại: chờ chung, không dựng lần hai
     for (let i = 0; i < 3; i++) { release(); await new Promise((r) => setTimeout(r, 0)); }
     expect(slices).toBeGreaterThan(1);
     // Giữa các lát: kích thước bản đồ chung vẫn là của Huế

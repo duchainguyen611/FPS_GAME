@@ -32,6 +32,8 @@ export interface Strike {
   /** Trúng thì đi chậm; đòn đánh thường (không kèm hiệu ứng của chiêu). */
   slow?: boolean; melee?: boolean;
 }
+/** Một chỗ trên mặt sàn. */
+export interface P2Like { x: number; z: number }
 export const fwd = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 export const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 export const wrap = (a: number) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };

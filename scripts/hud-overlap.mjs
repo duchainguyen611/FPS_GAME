@@ -9,7 +9,7 @@ const want = (process.argv[2] ?? 'vuc,bom').split(','), SIZES = [[1024, 600], [1
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 let total = 0;
 const overlaps = () => {
-  const sel = ['#radar', '#zone-name', '#radio', '#chat-log', '#chat-row', '#chat-hint', '#vitals', '#ammo', '#emblem', '#kcards i', '#weaponbox', '#money-box', '#buy-hint', '#killfeed', '#viewers', '#spectate', '#hint', '#progress', '#dmgreport', '#topbar', '#timer-box', '#center-msg', '#mvp', '#fps', '#tdm-info', '#gg-hud .gg-race', '#gg-hud .gg-level', '#gg-hud .gg-event', '.inf-note', '.inf-count', '.inf-me > div', '.inf-line > div', '.inf-paw > div', '.inf-rage > div', '.vd-top', '.vd-team', '.vd-bag', '.vd-use', '.vd-note', '.vd-tip', '.vd-down', '.vd-panel', '.vd-board', '.vd-marks > div'];
+  const sel = ['#radar', '#zone-name', '#radio', '#chat-log', '#chat-row', '#chat-hint', '#vitals', '#ammo', '#emblem', '#kcards .kc', '#weaponbox', '#money-box', '#buy-hint', '#killfeed', '#viewers', '#spectate', '#hint', '#progress', '#dmgreport', '#topbar', '#timer-box', '#center-msg', '#mvp', '#fps', '#tdm-info', '#gg-hud .gg-race', '#gg-hud .gg-level', '#gg-hud .gg-event', '.inf-note', '.inf-count', '.inf-me > div', '.inf-line > div', '.inf-paw > div', '.inf-rage > div', '.vd-top', '.vd-team', '.vd-bag', '.vd-use', '.vd-note', '.vd-tip', '.vd-down', '.vd-panel', '.vd-board', '.vd-marks > div'];
   const text = new Set(['#spectate', '#center-msg', '#zone-name', '#chat-log', '#radio', '#chat-hint']);
   const box = [];
   for (const s of sel) for (const e of document.querySelectorAll(s)) {

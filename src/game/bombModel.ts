@@ -11,6 +11,8 @@ import * as THREE from 'three';
 export const BOMB_BOTTOM = 0.0425;
 export const BOMB_CENTER_Z = 0.065;
 export const BOMB_DIGITS = 7;
+/** Ba dây dưới nắp (hệ thân bom): toạ độ x từng dây, độ cao tim dây, chỗ cắt giữa dây. */
+export const BOMB_WIRE_X = [-0.06, -0.02, 0.02] as const, BOMB_WIRE_Y = 0.046, BOMB_WIRE_CUT_Z = -0.065;
 
 export const BOMB_LED_OFF = new THREE.MeshBasicMaterial({ color: 0x2a0d0d });
 export const BOMB_LED_ON = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(3) });
@@ -38,7 +40,17 @@ export function buildBombBody(box: BoxFn = worldBox): { body: THREE.Group; leds:
   box(0x2b2b2b, 0.25, 0.085, 0.03, 0, 0, -0.02, body);
   box(0x2b2b2b, 0.25, 0.085, 0.03, 0, 0, -0.11, body);
   // Bảng dây dưới nắp bàn phím (lộ ra khi gỡ): 3 dây đỏ / xanh / vàng
-  for (const [i, col] of [0xc23b2e, 0x2a6fd0, 0xd8b020].entries()) box(col, 0.013, 0.013, 0.11, -0.06 + i * 0.04, 0.046, -0.065, body);
+  // Mỗi dây hai nửa xoay quanh cọc ở hai đầu: cắt thì hai nửa bật cong lên (setBombWires). Nắp đóng thì dây nằm gọn trong nắp → không vẽ.
+  const wires = new THREE.Group();
+  wires.name = 'Wires';
+  wires.visible = false;
+  for (const [i, col] of [0xc23b2e, 0x2a6fd0, 0xd8b020].entries()) for (const [z, dir] of [[-0.12, 1], [-0.01, -1]]) {
+    const half = new THREE.Group();
+    half.position.set(BOMB_WIRE_X[i], BOMB_WIRE_Y, z);
+    box(col, 0.013, 0.013, 0.056, 0, 0, dir * 0.028, half);
+    wires.add(half);
+  }
+  body.add(wires);
   // Nắp bàn phím: bản lề ở mép XA người đặt (z = −LID_HINGE_Z), mở thì lật ra phía sau bom, bảng dây quay về người gỡ
   const lid = new THREE.Group();
   lid.name = 'Lid';
@@ -74,7 +86,15 @@ export function defuseLid(p: number): number {
 export function setBombLid(bomb: THREE.Object3D, open: number) {
   const lid = bomb.getObjectByName('Lid');
   if (lid) lid.rotation.x = -LID_OPEN * open;
+  const w = bomb.getObjectByName('Wires');
+  if (w) w.visible = open > 0.01;
 }
+/** Dây `i` đã bật ra tới mức nào (0 còn nguyên … 1 đứt, nằm yên) trên bom của thế giới. */
+export function setBombWires(bomb: THREE.Object3D, cut: readonly number[]) {
+  bomb.getObjectByName('Wires')?.children.forEach((h, n) => { h.rotation.x = (n % 2 ? 0.6 : -0.6) * (cut[n >> 1] ?? 0); });
+}
+/** Dây đứt bật ra: nảy tắt dần (t giây sau khi cắt). */
+export const wireSpring = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 22));
 
 /**
  * Bom cho thế giới / người thứ ba: gốc ở giữa đáy (đặt thẳng lên mặt đất), −z là phía xa người đặt.

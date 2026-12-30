@@ -293,8 +293,14 @@ export function shapeChecked(b: AABB): boolean {
  */
 export type ShapeCheck = (box: AABB, o: Vec3, d: Vec3, tIn: number, tOut: number, outN: Vec3) => number | null | undefined;
 
-/** Đường đạn có xuyên: power = sức xuyên của súng (CS: súng trường 2). shape: đối chiếu hộp thô với hình thật. */
-export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number, shape?: ShapeCheck, floorY = 0): BulletTrace {
+/** Đạn thường xuyên tối đa 2 lớp vật mỏng; đạn hạng nặng (`wall` > 0) tối đa 4 lớp, giữ được 92% → 72% sát thương mỗi lớp tuỳ độ dày. */
+const PIERCE_LAYERS = { thin: 2, heavy: 4 }, WALL_KEEP = { max: 0.92, loss: 0.2 };
+
+/**
+ * Đường đạn có xuyên: power = sức xuyên của súng (CS: súng trường 2). shape: đối chiếu hộp thô với hình thật.
+ * wall: số mét TƯỜNG ĐẶC đạn hạng nặng còn xuyên được ({@link WeaponDef.wallPierce}), cộng dồn cả đường đạn; vật mỏng chỉ tốn một nửa.
+ */
+export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, power: number, shape?: ShapeCheck, floorY = 0, wall = 0): BulletTrace {
   const spans: { b: AABB; t0: number; t1: number }[] = [];
   let floorT = Infinity;
   if (d.y < -1e-6 && o.y >= floorY) floorT = (floorY - o.y) / d.y;
@@ -306,7 +312,8 @@ export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, po
   const layers: TraceLayer[] = [];
   const muls: number[] = [];
   let mul = 1;
-  let left = power;
+  let left = power, wallLeft = wall;
+  const maxLayers = wall > 0 ? PIERCE_LAYERS.heavy : PIERCE_LAYERS.thin;
   const sn = { x: 0, y: 0, z: 0 };
   for (const s of spans) {
     // Hộp thô: đạn chỉ dừng / xuyên ở chỗ chạm hình thật; đoạn trong hộp mà không chạm hình thì bay thẳng qua
@@ -318,7 +325,8 @@ export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, po
     const k = PENETRABLE[s.b.kind];
     const thick = s.t1 - s.t0;
     const allowed = left * 0.55 * (k ?? 0);
-    if (!k || thick > allowed || layers.length >= 2) {
+    const solid = thick * (k ? 0.5 : 1), heavy = wallLeft > 0 && solid <= wallLeft;
+    if ((!heavy && (!k || thick > allowed)) || layers.length >= maxLayers) {
       if (real != null) return { stopT: real, stopHit: { t: real, nx: sn.x, ny: sn.y, nz: sn.z, box: s.b }, layers, muls };
       const n = { x: 0, y: 0, z: 0 };
       rayAABB(o, d, s.b, maxDist, n);
@@ -331,9 +339,9 @@ export function traceBullet(boxes: AABB[], o: Vec3, d: Vec3, maxDist: number, po
     const nOut = { x: 0, y: 0, z: 0 };
     rayAABB(far, { x: -d.x, y: -d.y, z: -d.z }, s.b, 1, nOut);
     layers.push({ box: s.b, tIn: s.t0, tOut: s.t1, nIn, nOut });
-    mul *= 0.78 - 0.4 * (thick / allowed);
+    if (heavy) { mul *= WALL_KEEP.max - WALL_KEEP.loss * (solid / wall); wallLeft -= solid; }
+    else { mul *= 0.78 - 0.4 * (thick / allowed); left -= thick / (0.55 * k!); }
     muls.push(mul);
-    left -= thick / (0.55 * k);
   }
   if (floorT < maxDist) return { stopT: floorT, stopHit: { t: floorT, nx: 0, ny: 1, nz: 0, box: null }, layers, muls };
   return { stopT: maxDist, stopHit: null, layers, muls };

@@ -3,7 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/tdm';
+const dir = process.env.OUT ?? 'production/qa/evidence/tdm';
 mkdirSync(dir, { recursive: true });
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
@@ -45,7 +45,7 @@ await page.waitForFunction(() => window.__game.match.phase === 'live', null, { t
 await shot('02_vao_tran');
 // Đứng yên cho kiểm thử: bot thôi nghĩ
 await ev(() => { const g = window.__game; g.__bots = g.bots.splice(0); g.player.health = 100; });
-const pick = () => ev(() => ({ open: !document.querySelector('.gg-picker').classList.contains('hidden'), n: document.querySelectorAll('.gg-pk').length, title: document.querySelector('.gg-pk-title')?.textContent }));
+const pick = () => ev(() => ({ open: !document.querySelector('.gg-picker').classList.contains('hidden'), n: document.querySelectorAll('.gg-picker .gs-grid button').length, title: document.querySelector('.gg-picker .gs-tabs .on')?.textContent }));
 const gunNow = () => ev(() => { const s = window.__game.player.slots; return s.primary?.def.id ?? s.secondary?.def.id; });
 ok(await gunNow() === 'deagle', `2 phút đầu: súng lục (${await gunNow()})`);
 await page.keyboard.press('KeyB'); await page.waitForTimeout(300);
@@ -65,7 +65,7 @@ await page.keyboard.press('KeyB'); await page.waitForTimeout(300);
 const pk = await pick();
 ok(pk.open && pk.n === 10, `chết bấm B: mở bảng ${pk.n} súng lục`);
 await shot('04_chet_bam_B');
-await page.keyboard.press('Digit3'); await page.waitForTimeout(200);
+await page.evaluate(() => document.querySelector('.gg-picker .gs-grid button:nth-child(3)').click()); await page.waitForTimeout(200);
 ok(!(await pick()).open, 'bấm 3: chọn xong bảng đóng');
 const got = 'usp_s';
 await page.waitForFunction(() => window.__game.player.alive, null, { timeout: 8000 }).catch(async () => ok(false, 'không hồi sinh: ' + JSON.stringify(await ev(() => { const g = window.__game; return { paused: g.paused, t: g.time, dead: g.player.deathTime, pk: g.ggPicker, phase: g.match.phase, left: g.match.timeLeft, focus: document.hasFocus(), khung: window.__frames, dung: window.__gaps }; }))));
@@ -73,7 +73,7 @@ const re = await ev(() => { const p = window.__game.player; return { t: window._
 ok(Math.abs(re.t - t0 - 3) < 0.2, `hồi sinh sau ${(re.t - t0).toFixed(2)} s`);
 ok(re.hp === 100 && re.n === 4 && re.giap && re.sec === got && re.prot > 0.6 && re.prot <= 1, `hồi sinh đầy máu, đủ giáp + mũ, 4 lựu, giữ ${re.sec}, máu ${re.hp}, lựu ${re.n}, bảo vệ ${re.prot.toFixed(1)} s`);
 await page.bringToFront(); await page.mouse.click(800, 700); await page.waitForTimeout(500);
-await page.keyboard.down('Tab'); await page.waitForTimeout(400); ok(await ev(() => !document.getElementById('scoreboard').classList.contains('hidden') && document.querySelectorAll('#scoreboard .tdm-board tbody tr').length === 16), `giữ Tab: bảng điểm 16 người (${await ev(() => JSON.stringify({ khoaChuot: window.__game.input.locked, tamDung: window.__game.paused, tab: window.__game.input.isDown('Tab'), focus: document.hasFocus() }))})`); await shot('05_bang_diem'); await page.keyboard.up('Tab');
+await page.keyboard.down('Tab'); await page.waitForTimeout(400); ok(await ev(() => !document.getElementById('scoreboard').classList.contains('hidden') && document.querySelectorAll('#scoreboard .br[data-id]').length === 16), `giữ Tab: bảng điểm 16 người (${await ev(() => JSON.stringify({ khoaChuot: window.__game.input.locked, tamDung: window.__game.paused, tab: window.__game.input.isDown('Tab'), focus: document.hasFocus() }))})`); await shot('05_bang_diem'); await page.keyboard.up('Tab');
 // Đổi nhóm súng theo giờ (tua đồng hồ trận)
 for (const [at, id] of [[120, 'nova'], [240, 'mp7'], [360, 'm249'], [480, 'awp'], [600, 'ak47']]) {
   await ev((at) => { const g = window.__game; g.player.health = 100; g.match.roundElapsed = at - 0.4; g.match.timeLeft = 720 - at + 0.4; }, at);

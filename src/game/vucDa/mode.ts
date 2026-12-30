@@ -1,22 +1,28 @@
 import type { Vector3 } from 'three';
 import { blockedAt, lineOfSight, raycastWorld, STEP_HEIGHT, supportBelow, type AABB } from '../../world/collision';
 import { mapCaveGates, mapDoors, mapPropBoxes } from '../../world/kheVong/data';
-import { CAVE, CAVES, cavesOf, crosses, followOf, inJoint, inRoom, jointShift, LINK, marks, overHole, room, ROOMS, setCaveGate, setDoor, setPropBox, toRoom, toWorld, type Cave, type Door, type PropBox } from '../../world/kheVong/layout';
+import { CAVE, CAVES, cavesOf, crosses, followOf, inJoint, inRoom, jointShift, LINK, marks, overHole, railAt, RAIL_YARD, room, ROOMS, setCaveGate, setDoor, setPropBox, toRoom, toWorld, type Cave, type Door, type PropBox } from '../../world/kheVong/layout';
 import type { NavGrid } from '../../world/nav';
 import type { InputSource } from '../../net/netInput';
 import { magOf, newWeapon, type Character } from '../character';
+import { pickBotGun } from '../botGuns';
 import { WEAPONS, type GrenadeId, type Slot as GunSlot, type WeaponDef, type WeaponId } from '../weapons';
 import { Beast } from './beast';
-import { VucDaBots } from './bots';
-import { BODY, BOSSES, BOSS_RULES, BOTS, dodge, isTier, LOADOUT, MOB_KINDS, MOBS, pveMul, RULES, SPOTS, squad, TASKS, TIERS, type MobKind, type Tier } from './config';
+import { homeOf } from './bossHome';
+import { BOT, VucDaBots } from './bots';
+import { BODY, BOSSES, BOSS_RULES, BOT_POOL, BOTS, dodge, isTier, LOADOUT, MOB_KINDS, MOBS, pveMul, RULES, SPOTS, squad, TASKS, TIERS, type MobKind, type Tier } from './config';
 import { DEVICE_ACTS, DEVICE_STATES, LOOKS, type Device, type DeviceLook } from './devices';
 import { ACTS } from './mobActs';
 import { lineUp, MOB_STATES, Mobs, part, rayUnit, type Mob, type Unit } from './mobs';
 import { mainOf } from './moves';
 import { isLock } from './puzzles';
-import { GIFT_IDS, GIFTS, keyed, Gifts, might, noGift, type Field, type GiftState } from './relics';
+import { GIFT_IDS, GIFTS, keyed, might, offers, OLD_IDS, redraw, SKILL_MAX, tierAt, TIER_ORDER } from './an';
+import { COUNTED, Gifts, noGift, type Field, type GiftState, type Shield } from './relics';
+import { ForgeGuns } from './forgeGuns';
 import { isElite, nadeDamage, noScore, PHASE_ADDS, planGroups, points, squadAt, WAVES, type Score, type Squad } from './rules';
-import { bossHpAt, damageAt, FLOORS, half, mobHpAt, newRun, offers, Rng, sealGun, sealHp, sealMag, sealReserve, shuffle, SKILL_MAX, wavesAt, YARDS, type Run, type RunStatus } from './run';
+import { bossHpAt, damageAt, FLOORS, half, mobHpAt, newRun, OLD_TIERS, Rng, sealGun, sealHp, sealMag, sealReserve, shuffle, wavesAt, YARDS, type Run, type RunStatus } from './run';
+import { SideQuest } from './side';
+import type { Side } from './sideTypes';
 import { dist, fwd, inside, strikes, type Shape, type Strike } from './strikes';
 import { BOSS_IDS, type BossKind } from './zodiac';
 
@@ -35,22 +41,22 @@ export interface VucHost {
 
 /**
  * prep: chuẩn bị; wave, gap: hiệp và nghỉ giữa hiệp; station: trạm nghỉ trước boss; boss; slain: phim boss gục;
- * hint: điềm báo boss kế; gift: chọn bảo vật; march: cả đội đi bộ qua cổng sang sân kế; victory, defeat: màn kết; over: hết lượt.
+ * hint: điềm báo boss kế; gift: chọn ấn; march: cả đội đi bộ qua cổng sang sân kế; victory, defeat: màn kết; over: hết lượt.
  */
 export type Phase = 'prep' | 'wave' | 'gap' | 'station' | 'boss' | 'slain' | 'hint' | 'gift' | 'march' | 'victory' | 'defeat' | 'over';
 const PHASES: Phase[] = ['prep', 'wave', 'gap', 'station', 'boss', 'slain', 'hint', 'gift', 'march', 'victory', 'defeat', 'over'];
-export interface Use { kind: 'revive' | 'machine' | 'ammo'; id: number; held: number; need: number; label: string }
+export interface Use { kind: 'revive' | 'machine' | 'ammo' | 'side'; id: number; held: number; need: number; label: string }
 /** Việc của hiệp: use giữ F ở máy; circle đứng giữ vòng; guard bảo vệ vòng (dừng khi có quái trong vòng); clear dọn sân rồi mở chốt; cart đẩy toa. `got` / `need`: giây hoặc mét. */
 export interface Task { kind: 'use' | 'circle' | 'guard' | 'clear' | 'cart'; name: string; x: number; y: number; z: number; r: number; got: number; need: number; /** Đang có người đứng giữ / quái tràn vào. */ on: boolean; foe: boolean }
 export interface Slot {
   id: number; name: string; state: 'up' | 'down' | 'out'; bleed: number;
   /** Bảo vệ sau khi được cứu; miễn sát thương ngắn và miễn đẩy kéo sau đòn boss; chậm, mờ, dính phấn tới lúc này; miễn ba thứ đó tới lúc này. */
   guard: number; big: number; cc: number; slow: number; grey: number; scent: number; clean: number;
-  use: Use | null; heal: { until: number; target: number } | null; kits: number;
-  /** Bảo vật mới lấy gần nhất; bộ đếm của từng món đang có; ô đang chọn ở màn quà (−1: chưa). */ gift: string | null; g: Record<string, GiftState>; pick: number;
-  /** Mọi món đang có; món bấm phím nhiều nhất 4 (xem `keyed`), món tự chạy không giới hạn. */ took: string[];
-  /** Bốn món đang mời riêng người này. */ offer: string[];
-  shield: { hp: number; until: number }; haste: { mul: number; until: number }; /** Sát thương quái đã ăn trong giây này. */ recent: { at: number; sum: number };
+  use: Use | null; /** Đang tự băng bó tới lúc này. */ heal: { until: number } | null; kits: number;
+  /** Ấn mới lấy gần nhất; bộ đếm của từng ấn đang có; ô đã chốt ở màn chọn ấn (−1: chưa). */ gift: string | null; g: Record<string, GiftState>; pick: number;
+  /** Mọi ấn đang có; ấn bấm phím nhiều nhất 4 (xem `keyed`), ấn tự chạy không giới hạn. */ took: string[];
+  /** Bốn ấn đang mời riêng người này. */ offer: string[];
+  shield: Shield; haste: { mul: number; until: number }; /** Sát thương quái đã ăn trong giây này. */ recent: { at: number; sum: number };
   ready: boolean; vote: boolean; score: Score;
   gun: { primary: WeaponId; secondary: WeaponId }; ammoAt: number[]; dryAt: number; dryNext: number;
   hit: { src: string; at: number } | null; task: string; seen: number; safe: { x: number; y: number; z: number };
@@ -60,14 +66,14 @@ export interface Slot {
 export type VucFx = { k: string } & Record<string, any>;
 /** Riêng cho HUD của người bắn. Không dùng để tính hệ số sát thương. */
 export interface VucImpact { x: number; y: number; z: number; head: boolean; rank: 'mob' | 'elite' | 'boss'; /** Trúng chỗ bọc giáp của boss. */ dull?: boolean }
-export interface UnitRef { kind: 'mob' | 'boss' | 'device' | 'barrier'; id: number; part: string; t: number; impact?: VucImpact }
+export interface UnitRef { kind: 'mob' | 'boss' | 'device' | 'barrier' | 'side'; id: number; part: string; t: number; impact?: VucImpact }
 /** Vách quái dựng: chặn đạn của đội tới hết giờ hoặc tới khi con dựng nó chết. */
 export interface Barrier { id: number; x: number; z: number; yaw: number; w: number; h: number; until: number; owner: number; look: string }
 export interface Guardian { state: 'none' | 'due' | 'out' | 'away' | 'dead'; hp: number; max: number; id: number; called: boolean }
 interface Pending { kind: MobKind; x: number; z: number; at: number; summoned: boolean; old?: Pick<Mob, 'hp' | 'max' | 'id' | 'called'> }
 /** Bản lưu giữa trận; `v` đổi khi cấu trúc đổi, bản khác số không nạp. */
 export interface Snapshot { v: number; run: Run; tier: Tier; [k: string]: any }
-export const SNAP_VERSION = 2;
+export const SNAP_VERSION = 3;
 /**
  * Cả đội đi bộ từ sân `from` sang sân `to`. `step` 0: cổng ra đang mở; hai sân khác khe thì cả đội vào hầm nối, 1: cổng sau lưng hạ xuống,
  * rồi 2: cổng trước mở, đội đang ở hầm giống hệt đầu khe sau. `then`: tới nơi thì vào tầng mới hay nghỉ trước boss.
@@ -80,7 +86,7 @@ const STATES = ['up', 'down', 'out'] as const;
 const PULSE: Partial<Record<BossKind, number>> = { suu: 3.2, mui: 3, dau: 3.2, hac_long_dia_tam: 7 };
 /** Quãng đi bộ từ chỗ đứng qua hết các mốc (findPath không kèm điểm xuất phát). */
 const pathLen = (from: { x: number; z: number }, path: { x: number; z: number }[]) => path.reduce((n, q, i) => n + dist(q, i ? path[i - 1] : from), 0);
-const LAIRS = ROOMS.map((r) => cavesOf(r.id));
+const LAIRS = new Map(ROOMS.map((r) => [r.id, cavesOf(r.id)]));
 /** Hộp va chạm của quái còn trong hang: như của người nhưng không có lưới chắn miệng hang; tính một lần cho mỗi bản đồ. */
 const lairBoxesOf = new WeakMap<AABB[], AABB[]>();
 function lairBoxes(boxes: AABB[], gates: AABB[]): AABB[] {
@@ -103,6 +109,7 @@ export class VucDaMode {
   /** Lượt khép lại vì sao; '' khi còn chơi. */ ended: '' | 'failed' | 'cleared' | 'suspended' = '';
   readonly mobs = new Mobs(this);
   readonly gifts = new Gifts(this);
+  /** Luật bắn của năm súng lò rèn. */ readonly forge = new ForgeGuns(this);
   strikes: Strike[] = [];
   boss: Beast | null = null;
   devices: Device[] = [];
@@ -112,9 +119,12 @@ export class VucDaMode {
   /** Thùng đạn Hộ vệ làm rơi. */ crate: { x: number; y: number; z: number; until: number; taken: number[] } | null = null;
   readonly slots = new Map<number, Slot>();
   task: Task | null = null;
-  cart: { x: number; z: number; went: number; moving: boolean } | null = null;
+  /** Việc riêng của sân đang đánh (sideTypes.ts); null: ngoài hiệp. */ side: Side | null = null;
+  /** Luật của việc riêng (side.ts). */ readonly quest = new SideQuest(this);
+  /** Toa hàng trên vòng ray (chỉ sân 13): chỗ, hướng (0 là về −Z), số mét đã lăn. */
+  cart: { x: number; z: number; yaw: number; went: number; moving: boolean } | null = null;
   guardian: Guardian = { state: 'none', hp: 0, max: 0, id: 0, called: false };
-  /** Giây báo sớm thêm cho nhóm quái kế (Đồng Tiền Âm Phủ). */ early = 0;
+  /** Giây báo sớm thêm cho nhóm quái kế (Đồng Xu Đổi Đạn). */ early = 0;
   /** Mức nước nhà bơm 1 → 0 (chỉ để vẽ). */ water = 1; waterWant = 1;
   /** Giây đóng băng còn lại sau khi nạp lượt đã lưu. */ thaw = 0;
   bots: VucDaBots;
@@ -144,7 +154,7 @@ export class VucDaMode {
   private skew = 0;
 
   constructor(readonly host: VucHost, public tier: Tier, readonly seed: number, readonly client = false) {
-    this.run = newRun(seed);
+    this.run = newRun(seed, tier);
     this.rng = new Rng(seed);
     this.stage = YARDS[this.kind].waves;
     this.doors = mapDoors(host.boxes);
@@ -162,7 +172,7 @@ export class VucDaMode {
     this.bots = new VucDaBots(this);
   }
   /** Rời chế độ: hạ lưới chắn miệng hang, trả bản đồ như lúc mới dựng. */
-  dispose() { for (const g of this.gates) setCaveGate(g, false); for (const p of this.props) setPropBox(p, true); for (const c of this.host.chars) c.slip = 1; }
+  dispose() { for (const g of this.gates) setCaveGate(g, false); for (const p of this.props) setPropBox(p, true); for (const c of this.host.chars) c.slip = c.reloadMul = 1; }
 
   /** Nhảy thẳng tới một tầng với một boss chọn trước (bộ đo cân bằng, ảnh chụp, kiểm thử). */
   jump(floor: number, kind: BossKind = this.run.order[floor - 1], to: 'prep' | 'boss' = 'prep') {
@@ -186,9 +196,12 @@ export class VucDaMode {
   get yardName() { return BOSSES[this.kind].yard; }
   get waves() { return wavesAt(this.floor); }
   get squadNow(): Squad { return squadAt(WAVES[this.wave], this.floor); }
+  /** Máu tối đa gốc của cả đội, chưa tính ấn riêng của ai; trần sát thương một đòn tính theo số này. */
   get maxHp() { return sealHp(this.run.seals); }
+  /** Máu tối đa của một người. */
+  hpMax(c: Character) { return this.gifts.maxHp(this.slot(c), this.maxHp); }
   get frozen() { return this.thaw > 0; }
-  get caves(): readonly Cave[] { return LAIRS[this.stage - 1] ?? []; }
+  get caves(): readonly Cave[] { return LAIRS.get(this.stage) ?? []; }
   /** Hang chứa điểm này (từ mặt vách trở vào; `pad` nới ra mọi phía); null: đang ở ngoài sân. */
   caveAt(x: number, z: number, pad = 0): Cave | null {
     const r = room(this.stage);
@@ -206,15 +219,21 @@ export class VucDaMode {
   char(id: number): Character | null { return this.host.chars.find((c) => c.id === id) ?? null; }
   slot(c: Character): Slot {
     let s = this.slots.get(c.id);
+    const who = s ? undefined : BOTS.find((b) => b.name === c.name);
     if (!s) this.slots.set(c.id, s = {
       id: c.id, name: c.name, state: 'up', bleed: 0, guard: 0, big: 0, cc: 0, slow: 0, grey: 0, scent: 0, clean: 0, use: null, heal: null, kits: 1, gift: null, g: {}, pick: -1, took: [], offer: [], shield: { hp: 0, until: 0 }, haste: { mul: 1, until: 0 }, recent: { at: 0, sum: 0 }, ready: false, vote: false, score: noScore(),
-      gun: { primary: BOTS.find((b) => b.name === c.name)?.gun ?? LOADOUT.primary, secondary: LOADOUT.secondary }, ammoAt: this.freshAmmo(), dryAt: 0, dryNext: 0, hit: null, task: '', seen: 0, safe: { x: c.pos.x, y: 0, z: c.pos.z }, tally: { steps: 0, rescue: 0, cuts: 0, core: 0 },
+      gun: { primary: who ? who.gun ?? pickBotGun(BOT_POOL, this.rand) : LOADOUT.primary, secondary: LOADOUT.secondary }, ammoAt: this.freshAmmo(), dryAt: 0, dryNext: 0, hit: null, task: '', seen: 0, safe: { x: c.pos.x, y: 0, z: c.pos.z }, tally: { steps: 0, rescue: 0, cuts: 0, core: 0 },
     });
     return s;
   }
   standing(c: Character) { return c.alive && this.slot(c).state === 'up'; }
   /** Những người còn đứng. */
   up() { return this.host.chars.filter((c) => this.standing(c)); }
+  /** Bot đóng vai người thật khi đo độ khó (−1: không có). */
+  standIn = -1;
+  isPerson(c: Character) { return c.human || c.id === this.standIn; }
+  /** Người thật còn đứng. */
+  people() { return this.up().filter((c) => this.isPerson(c)); }
   /** Điểm (x, y) của sân đang đứng → thế giới. */
   spot(x: number, y: number) { const p = toWorld(this.stage, x, y); return { x: p.x, z: p.z }; }
   midYard() { const r = room(this.stage); return this.spot(r.width / 2, r.depth / 2); }
@@ -236,13 +255,15 @@ export class VucDaMode {
   get enemies() { return this.client ? this.netEnemies : this.mobs.list.length + this.pendingMobs.length + this.groups.reduce((n, g) => n + g.length, 0) + (this.phase === 'wave' && this.wave === RULES.elite.wave - 1 && (this.guardian.state === 'none' || this.guardian.state === 'due') ? 1 : 0); }
   /** Sân kế sẽ dùng (để dựng hình trước khi đội tới). */
   get nextStage(): number | null { if (this.march) return this.march.to; if (this.phase === 'hint' || this.phase === 'gift') return YARDS[this.run.order[this.floor]]?.waves ?? null; const y = YARDS[this.kind]; return this.stage === y.waves && y.boss !== y.waves ? y.boss : null; }
-  /** Sức đội đang có (món công, món thủ trung bình mỗi người). */
+  /** Sức đội đang có từ ấn (phần công, phần thủ trung bình mỗi người). */
   get might() { return might(this.host.chars.map((c) => this.slot(c))); }
   /** Cứ `every` tầng đã qua được một. */
   per(every: number) { return Math.floor((this.floor - 1) / every); }
-  bossHp() { return half(bossHpAt(this.floor, TIERS[this.tier].hp) * (1 + RULES.foe.bossHp * this.might.attack)); }
-  mobHp(kind: MobKind) { return isElite(kind) ? half(RULES.elite.hp * this.bossHp()) : half(MOBS[kind].hp * mobHpAt(this.floor) * TIERS[this.tier].hp * TIERS[this.tier].mob * (1 + RULES.foe.mobHp * this.might.attack)); }
-  /** Hệ số sát thương của mọi địch ở tầng này, trước độ khó: theo tầng và theo số món thủ của đội. */
+  /** Khẩu lò rèn của người này; null: chưa có ấn lò rèn. */
+  forged(s: Slot): WeaponId | null { return (s.took.find((id) => GIFTS[id]?.set === 'forge') as WeaponId | undefined) ?? null; }
+  bossHp() { return half(bossHpAt(this.floor, TIERS[this.tier].hp) * (RULES.tune[this.kind]?.bossHp ?? 1) * (1 + RULES.foe.bossHp * this.might.attack)); }
+  mobHp(kind: MobKind) { return isElite(kind) ? half(RULES.elite.hp * this.bossHp()) : half(MOBS[kind].hp * (RULES.tune[MOBS[kind].boss]?.hp ?? 1) * mobHpAt(this.floor) * TIERS[this.tier].hp * TIERS[this.tier].mob * (1 + RULES.foe.mobHp * this.might.attack)); }
+  /** Hệ số sát thương của mọi địch ở tầng này, trước độ khó: theo tầng và theo sức thủ của đội. */
   get foeDmg() { return damageAt(this.floor) * (1 + RULES.foe.hit * (this.floor - 1)) * (1 + RULES.foe.dmg * this.might.guard); }
   get foeSpeed() { return 1 + RULES.foe.speed * (this.floor - 1); }
   /** Giây nghỉ giữa hai đòn của địch theo độ khó. */
@@ -269,10 +290,10 @@ export class VucDaMode {
   }
   /** `walked`: đội đã tự đi tới sân, chỉ hồi đầy chứ không xếp lại chỗ. */
   private enterFloor(floor: number, walked = false) {
-    this.floor = floor; this.wave = 0;
+    this.floor = floor; this.wave = 0; this.gifts.floorStart();
     this.guardian = { state: 'none', hp: 0, max: 0, id: 0, called: false };
     if (walked) for (const c of this.host.chars) this.refill(c); else this.moveTo(YARDS[this.kind].waves);
-    if (this.stage === 4) { const p = marks(4, 'C')[0]; this.cart = { x: p.x, z: p.z, went: 0, moving: false }; }
+    if (this.stage === RAIL_YARD) this.cart = { ...railAt(0), went: 0, moving: false };
     this.water = this.waterWant = 1;
   }
   /** Đưa cả đội sang một sân: về chỗ xuất phát, hồi đầy. */
@@ -333,8 +354,8 @@ export class VucDaMode {
   /** Hồi đầy máu, đạn, túi, lựu đạn và dựng dậy. */
   private refill(c: Character) {
     const s = this.slot(c), yaw = c.yaw;
-    s.state = 'up'; s.bleed = 0; s.use = null; s.heal = null; s.slow = s.grey = s.scent = s.guard = s.big = s.cc = 0; s.kits = 1; s.hit = null; s.ready = false; s.dryAt = 0; s.ammoAt = this.freshAmmo();
-    c.alive = true; c.prepareRound('defend', false); c.yaw = yaw; c.health = this.maxHp;
+    s.state = 'up'; s.bleed = 0; s.use = null; s.heal = null; s.slow = s.grey = s.scent = s.guard = s.big = s.cc = 0; s.kits = this.gifts.kits(s); s.hit = null; s.ready = false; s.dryAt = 0; s.ammoAt = this.freshAmmo();
+    c.alive = true; c.prepareRound('defend', false); c.yaw = yaw; c.health = this.hpMax(c);
     this.arm(c);
     c.grenades = Array<GrenadeId>(RULES.grenades).fill('luuNo');
     c.refreshGrenadeSlot();
@@ -342,9 +363,9 @@ export class VucDaMode {
   }
   /** Kho gốc của súng, và kho tối đa sau khi cộng ấn. */
   private baseReserve(c: Character, slot: 'primary' | 'secondary') { const w = c.slots[slot]; return w ? w.def.mag * RULES.ammo[slot] : 0; }
-  private maxReserve(c: Character, slot: 'primary' | 'secondary') { return half(this.baseReserve(c, slot) * sealReserve(this.run.seals)); }
+  private maxReserve(c: Character, slot: 'primary' | 'secondary') { return half(this.baseReserve(c, slot) * sealReserve(this.run.seals) * this.gifts.reserve(this.slot(c))); }
   /** Cỡ băng theo số ấn; chạy cả ở máy khách để thanh đạn và lệnh nạp hiểu đúng băng đầy. */
-  private fitMags(c: Character) { for (const k of ['primary', 'secondary'] as const) { const w = c.slots[k]; if (w) w.cap = half(w.def.mag * sealMag(this.run.seals)); } }
+  private fitMags(c: Character) { for (const k of ['primary', 'secondary'] as const) { const w = c.slots[k]; if (w) w.cap = half(w.def.mag * sealMag(this.run.seals) * (k === 'primary' ? this.gifts.mag(this.slot(c)) : 1)); } }
   private arm(c: Character) {
     const g = this.slot(c).gun;
     c.slots.primary = newWeapon(g.primary); c.slots.secondary = newWeapon(g.secondary);
@@ -353,8 +374,9 @@ export class VucDaMode {
   }
   /** Dọn quái, vùng sát thương, vách, boss và quyền thao tác. */
   private clearField() {
-    this.mobs.clear(); this.strikes = []; this.groups = []; this.pendingMobs = []; this.lairFree.clear(); this.barriers = []; this.fields = []; this.decoy = null; this.crate = null; this.boss = null; this.bossGone = false; this.order = null;
+    this.forge.clear(); this.mobs.clear(); this.strikes = []; this.groups = []; this.pendingMobs = []; this.lairFree.clear(); this.barriers = []; this.fields = []; this.decoy = null; this.crate = null; this.boss = null; this.bossGone = false; this.order = null;
     for (const s of this.slots.values()) s.use = null;
+    this.quest.clear();
     this.bots.reset();
   }
   private startWave(i: number) {
@@ -363,6 +385,7 @@ export class VucDaMode {
     this.nextGroup = this.time + 1;
     this.setTask(i);
     this.setPhase('wave');
+    this.quest.start();
     this.gifts.sectionStart();
   }
   /** Đặt máy và việc của hiệp thứ i (0…4). */
@@ -372,7 +395,7 @@ export class VucDaMode {
     if (this.cart) {
       if (i < 3) this.task = { kind: 'cart', name: names[i], x: this.cart.x, y: 0, z: this.cart.z, r: T.cart.escort, got: this.cart.went, need: T.cart.steps[i], on: false, foe: false };
       else if (i === 3) this.task = { kind: 'guard', name: 'Bảo vệ toa', x: this.cart.x, y: 0, z: this.cart.z, r: T.guard.radius, got: 0, need: T.guard.seconds, on: false, foe: false };
-      else { const p = marks(4, 'F')[2]; this.devices.push(this.newDevice('W3', 'latch', p, names[4], 'off')); this.task = { kind: 'clear', name: names[4], ...p, r: 0, got: 0, need: 1, on: false, foe: false }; }
+      else { const w = this.spot(...spec.at[2]), p = { ...w, y: this.floorAt(w.x, w.z) }; this.devices.push(this.newDevice('W3', 'latch', p, names[4], 'off')); this.task = { kind: 'clear', name: names[4], ...p, r: 0, got: 0, need: 1, on: false, foe: false }; }
       return;
     }
     const n = Math.min(i, 2), [x, y] = spec.at[n], w = this.spot(x, y), p = { ...w, y: this.floorAt(w.x, w.z) }, tag = `W${n + 1}`;
@@ -392,13 +415,13 @@ export class VucDaMode {
     k.foe = k.kind === 'guard' && this.mobs.list.some((o) => o.lair < 0 && dist(o, k) <= k.r);
     if (k.kind === 'clear') { const d = this.devices.find((x) => x.tag === 'W3'); if (d?.state === 'off' && !this.mobs.list.length && !this.pendingMobs.length && !this.groups.length) d.state = 'ready'; return; }
     if (k.kind === 'use' || k.got >= k.need || !k.on || k.foe) return;
-    if (k.kind === 'cart') { const c = this.cart!; c.moving = true; c.went = Math.min(k.need, c.went + W.cart.speed * dt); c.z = marks(4, 'C')[0].z - c.went; k.got = c.went; } else k.got = Math.min(k.need, k.got + dt);
+    if (k.kind === 'cart') { const c = this.cart!; c.moving = true; c.went = Math.min(k.need, c.went + W.cart.speed * dt); Object.assign(c, railAt(c.went)); k.got = c.went; } else k.got = Math.min(k.need, k.got + dt);
     if (k.got >= k.need) { const d = this.devices.find((x) => x.look === 'beacon' && x.state === 'ready'); if (d) d.state = 'done'; for (const c of this.up()) if (dist(c.pos, k) <= k.r) this.slot(c).score.objectives++; this.fx({ k: 'taskDone', x: k.x, y: k.y, z: k.z }); }
   }
   get taskDone() { return !this.task || this.task.got >= this.task.need; }
   private get waveDone() { return !this.groups.length && !this.pendingMobs.length && !this.mobs.list.length && this.taskDone && (this.wave !== RULES.elite.wave - 1 || this.guardian.state === 'away' || this.guardian.state === 'dead'); }
 
-  /** Trạm nghỉ trước boss: hồi đầy, đổi súng. Dậu có sân boss riêng: đội đi bộ sang đó trước. */
+  /** Trạm nghỉ trước boss: hồi đầy, đổi súng. Boss nào có sân riêng thì đội đi bộ sang đó trước. */
   private startStation() {
     const y = YARDS[this.kind];
     if (y.boss !== this.stage) { this.setOut(y.boss, 'station'); return; }
@@ -439,21 +462,40 @@ export class VucDaMode {
     if (this.floor === FLOORS) { this.won = true; this.close('cleared'); }
     this.setPhase('slain', RULES.slain);
   }
-  /** Sau phim: cộng ấn, hồi đội, mời bốn món. */
+  /** Sau phim: hồi đội, mời mỗi người bốn ấn. */
   private reward() {
     this.boss = null; this.devices = [];
-    for (const c of this.host.chars) { const s = this.slot(c); s.shield = { hp: 0, until: 0 }; s.haste = { mul: 1, until: 0 }; s.pick = -1; s.offer = offers(this.run, this.floor, this.host.chars.indexOf(c), s.took, keyed(s).length >= SKILL_MAX); if (s.state === 'out') this.place(c, marks(this.stage, 'P')[this.host.chars.indexOf(c) % 5]); this.refill(c); }
+    for (const c of this.host.chars) { const s = this.slot(c); s.shield = { hp: 0, until: 0 }; s.haste = { mul: 1, until: 0 }; s.pick = -1; s.offer = offers(this.run, this.floor, this.host.chars.indexOf(c), s.took); if (s.state === 'out') this.place(c, marks(this.stage, 'P')[this.host.chars.indexOf(c) % 5]); this.refill(c); }
     this.setPhase('hint', RULES.hint);
   }
-  /** Lấy được ô mời `i` không: đủ 4 kỹ năng bấm phím thì chỉ còn lấy được món tự chạy. */
-  canTake(s: Slot, i: number) { const g = GIFTS[s.offer[i]]; return !!g && (!g.manual || keyed(s).length < SKILL_MAX); }
-  /** Chốt lựa chọn; người hết giờ chưa chọn thì lấy ô đầu tiên còn lấy được. */
+  /** Lấy được ô mời `i` không: chọn rồi thì thôi; đủ 4 kỹ năng bấm phím thì chỉ còn lấy được ấn tự chạy. */
+  canTake(s: Slot, i: number) { const g = GIFTS[s.offer[i]]; return s.pick < 0 && !!g && (!g.manual || keyed(s).length < SKILL_MAX); }
+  /** Ấn đã có người chốt ở lượt chọn này. */
+  private gone() { return [...this.slots.values()].flatMap((s) => (s.pick >= 0 ? [s.offer[s.pick]] : [])); }
+  /** Chốt ô `i`. Một ấn chỉ một người lấy trong cùng lượt chọn: ai còn đang thấy ấn đó thì ô của họ đổi ngay sang ấn khác. */
+  private choose(c: Character, i: number): boolean {
+    const s = this.slot(c), id = s.offer[i];
+    if (!this.canTake(s, i)) return false;
+    s.pick = i;
+    const gone = this.gone();
+    this.host.chars.forEach((o, who) => {
+      const v = this.slot(o), k = v.offer.indexOf(id);
+      if (o === c || v.pick >= 0 || k < 0) return;
+      v.offer = v.offer.map((q, j) => (j === k ? redraw(this.run, this.floor, who, v.took, v.offer, k, gone) : q));
+      this.fx({ k: 'swapped', c: o.id, by: c.id, id, i: k });
+    });
+    return true;
+  }
+  /** Hết giờ chọn: người thật chưa chọn thì lấy ô đầu còn lấy được, rồi tới lượt bot; xong thì cả đội nhận ấn. */
   private takeGifts() {
+    for (const c of this.host.chars) if (c.human) { const s = this.slot(c); this.choose(c, s.offer.findIndex((_, i) => this.canTake(s, i))); }
+    for (const c of this.host.chars) if (!c.human) this.choose(c, this.bots.pickGift(c));
     for (const c of this.host.chars) {
-      const s = this.slot(c);
-      if (s.pick < 0) s.pick = c.human ? s.offer.findIndex((_, i) => this.canTake(s, i)) : this.bots.pickGift(c);
-      if (!this.canTake(s, s.pick)) continue;
-      const id = s.offer[s.pick]; s.took.push(id); s.gift = id; this.gifts.of(s, id).at = this.time;
+      const s = this.slot(c), id = s.offer[s.pick];
+      if (!GIFTS[id]) continue;
+      s.took.push(id); s.gift = id; this.gifts.taken(s, id);
+      const gun = GIFTS[id].set === 'forge' ? this.forged(s) : null;
+      if (gun) s.gun.primary = gun;
     }
     this.setOut(YARDS[this.run.order[this.floor]].waves, 'floor');
   }
@@ -479,11 +521,13 @@ export class VucDaMode {
       this.boss?.update(dt);
       this.tickStrikes();
       this.gifts.fields(dt);
+      this.forge.tick();
       this.barriers = this.barriers.filter((b) => b.until > t);
       this.tickTask(dt);
       this.tickCrate();
       this.pushOut(dt);
     }
+    this.quest.tick(dt);
     if (this.order && (t > this.order.until || this.orderDone())) this.order = null;
     // Boss gục cùng nhịp với người cuối cùng: tính là qua tầng
     if (this.boss?.state === 'dead' && !this.bossGone) { this.bossDown(); return; }
@@ -503,12 +547,16 @@ export class VucDaMode {
       case 'defeat': if (late || ready) this.setPhase('over'); break;
     }
   }
+  /** Chỗ và hướng của toa sau khi lăn `went` mét (mặc định: chỗ đang đứng). */
+  cartSpot(went = this.cart?.went ?? 0) { return railAt(went); }
+  /** Chỗ cạnh toa: `inner` mét vào lòng vòng ray (bên trái hướng lăn, luôn trống), `back` mét về phía đuôi toa. */
+  byCart(inner: number, back: number) { const c = this.cart!, s = Math.sin(c.yaw), k = Math.cos(c.yaw); return { x: c.x - k * inner + s * back, z: c.z + s * inner + k * back }; }
   /** Người đang quan sát được trở lại 60 máu tại mốc an toàn (hết hiệp hoặc boss sang pha). */
   private returnOut() {
     if (!this.up().length) return;
     for (const c of this.host.chars) if (this.slot(c).state === 'out') {
       const s = this.slot(c), spots = marks(this.stage, 'P'), kits = s.kits, nades = [...c.grenades], at = [...s.ammoAt];
-      this.place(c, this.cart ? { x: this.cart.x + 2.4, y: 0, z: this.cart.z + 3 } : spots[this.host.chars.indexOf(c) % spots.length]);
+      this.place(c, this.cart ? { ...this.byCart(2.4, 3), y: 0 } : spots[this.host.chars.indexOf(c) % spots.length]);
       this.refill(c);
       s.kits = kits; c.grenades = nades; c.refreshGrenadeSlot(); s.ammoAt = at;
       c.health = RULES.reviveHp; s.guard = this.time + RULES.reviveGuard;
@@ -519,8 +567,8 @@ export class VucDaMode {
   // ───────────────────────── Sinh quái ─────────────────────────
 
   private aliveCount() { return this.mobs.list.length + this.pendingMobs.length; }
-  /** Trần quái cùng sống: theo hiệp, 8 trên đường ray, 6 trong trận boss, 3 khi chỉ còn một người đứng. */
-  private get cap() { const S = RULES.spawn; let n: number = this.boss ? S.bossCap + this.per(RULES.foe.adds) : this.squadNow.cap; if (this.stage === 4) n = Math.min(n, S.railCap); return this.up().length < 2 ? Math.min(n, S.soloCap) : n; }
+  /** Trần quái cùng sống: theo hiệp, 8 khi đang đẩy toa, 6 trong trận boss, 3 khi chỉ còn một người đứng. */
+  private get cap() { const S = RULES.spawn; let n: number = this.boss ? S.bossCap + this.per(RULES.foe.adds) : this.squadNow.cap; if (this.cart) n = Math.min(n, S.railCap); return this.up().length < 2 ? Math.min(n, S.soloCap) : n; }
   private spawner() {
     const t = this.time, S = RULES.spawn;
     for (const p of this.pendingMobs.filter((x) => t >= x.at)) { this.pendingMobs.splice(this.pendingMobs.indexOf(p), 1); this.mobs.add(p.kind, p.x, p.z, p.summoned, p.old); if (!p.old) this.stats.spawned++; }
@@ -561,9 +609,9 @@ export class VucDaMode {
    * Người đứng sát mọi miệng hang thì lấy hang xa người nhất.
    */
   pickCave(near?: { x: number; z: number }, used: Cave[] = []): Cave {
-    const t = this.time, team = this.host.chars.filter((c) => c.alive), focus = this.cart ?? this.up()[0]?.pos ?? this.midYard();
+    const t = this.time, team = this.host.chars.filter((c) => c.alive);
     const all = this.caves.map((c) => ({ c, near: team.length ? Math.min(...team.map((o) => dist(o.pos, c.mouth))) : 99, v: near ? dist(c.mouth, near) : this.rand() }));
-    const ok = all.filter((o) => o.near >= RULES.spawn.away && (this.stage !== 4 || dist(o.c.mouth, focus) < 48)), idle = ok.filter((o) => t >= (this.lairFree.get(o.c) ?? 0) && !used.includes(o.c));
+    const ok = all.filter((o) => o.near >= RULES.spawn.away), idle = ok.filter((o) => t >= (this.lairFree.get(o.c) ?? 0) && !used.includes(o.c));
     return (idle.length ? idle : ok).sort((a, b) => a.v - b.v)[0]?.c ?? all.sort((a, b) => b.near - a.near)[0].c;
   }
   /** Quái kẹt: thay bằng con cùng máu ra từ hang gần nhất. */
@@ -574,6 +622,7 @@ export class VucDaMode {
   keepGuardian(o: Mob) { this.guardian = { state: 'away', hp: o.hp, max: o.max, id: o.id, called: o.called }; this.fx({ k: 'guardianGone', x: o.x, z: o.z }); }
   mobGone(o: Mob) {
     this.waveKills++;
+    this.quest.mobGone(o);
     if (!isElite(o.kind)) return;
     this.guardian.state = 'dead'; this.stats.crates++;
     this.crate = { x: o.x, y: this.floorAt(o.x, o.z), z: o.z, until: this.time + RULES.ammo.drop.secs, taken: [] };
@@ -583,7 +632,7 @@ export class VucDaMode {
     const k = this.crate;
     if (!k) return;
     if (this.time >= k.until) { this.crate = null; return; }
-    for (const c of this.up()) if (!k.taken.includes(c.id) && dist(c.pos, k) < 1.5) { k.taken.push(c.id); this.fillAmmo(c); this.gifts.event('pickup', c); this.fx({ k: 'ammo', c: c.id }); }
+    for (const c of this.up()) if (!k.taken.includes(c.id) && dist(c.pos, k) < 1.5) { k.taken.push(c.id); this.fillAmmo(c); this.gifts.event('pickup', c, undefined, k); this.fx({ k: 'ammo', c: c.id }); }
   }
   /** Khi chỉ còn một người đứng, Hộ vệ chờ tới lúc còn nhiều nhất một con khác. */
   mobsMayAct(o: Mob) { return !(isElite(o.kind) && this.up().length < 2 && this.mobs.list.length > 2); }
@@ -594,7 +643,7 @@ export class VucDaMode {
   stallable(o: Mob) { return this.up().length < 2 ? null : this.devices.filter((d) => this.openDevice(d) && dist(d, o) < 14).sort((a, b) => dist(a, o) - dist(b, o))[0] ?? null; }
   stall(o: Mob, secs: number) { const d = this.stallable(o); if (d) { d.until = this.time + secs; this.fx({ k: 'stall', x: d.x, y: d.y + 1, z: d.z, secs }); } }
   barrier(b: { x: number; z: number; yaw: number; w: number; h: number; secs: number; owner: number; look: string }) { const { secs, ...o } = b; this.barriers = this.barriers.filter((q) => q.owner !== b.owner); this.barriers.push({ ...o, id: this.extraId++, until: this.time + secs }); }
-  addField(f: { k: Field['k']; x: number; z: number; r: number; until: number; owner: number; yaw?: number; len?: number }) { this.fields.push({ id: this.extraId++, yaw: 0, len: 0, done: {}, ...f }); }
+  addField(f: Omit<Field, 'id' | 'yaw' | 'len' | 'done'> & { yaw?: number; len?: number }) { this.fields.push({ id: this.extraId++, yaw: 0, len: 0, done: {}, ...f }); }
   smoked(p: { x: number; z: number }) { return this.fields.some((f) => f.k === 'smoke' && dist(f, p) <= f.r); }
 
   // ───────────────────────── Vùng đánh ─────────────────────────
@@ -625,7 +674,7 @@ export class VucDaMode {
       const b = this.boss;
       if (!this.hurt(c, s.dmg, s.src, b ?? c.pos, true) || !b || this.slot(c).state !== 'up') return;
       const push = s.src === 'suu:A' || s.src === 'suu:D', pull = s.src === 'than:D';
-      if ((push || pull) && this.time >= this.slot(c).cc) { const d = dist(b, c.pos) || 1, k = push ? 1 : -1; this.shove(c, ((c.pos.x - b.x) / d) * k, ((c.pos.z - b.z) / d) * k, 2 * this.gifts.shoveMul(this.slot(c), push ? 'push' : 'pull'), true); }
+      if ((push || pull) && this.time >= this.slot(c).cc) { const d = dist(b, c.pos) || 1, k = push ? 1 : -1; this.shove(c, ((c.pos.x - b.x) / d) * k, ((c.pos.z - b.z) / d) * k, 2 * this.gifts.shoveMul(this.slot(c)), true); }
       this.slot(c).cc = this.time + RULES.guard.cc;
       return;
     }
@@ -633,33 +682,34 @@ export class VucDaMode {
     if (this.hurt(c, s.dmg * this.foeDmg, s.src, o ?? c.pos) && !s.melee) ACTS[s.src]?.hit?.(this, o, c);
   }
   /**
-   * Gây sát thương cho người; false: không mất gì. `base` đã nhân hệ số tầng (và pha); ở đây nhân độ khó và bảo vật, làm tròn một lần rồi áp trần:
+   * Gây sát thương cho người; false: không mất gì. `base` đã nhân hệ số tầng (và pha); ở đây nhân độ khó và ấn, làm tròn một lần rồi áp trần:
    * ở tầng 1 boss tối đa 55 % máu tối đa một chiêu, quái 25 % một đòn và 30 % mỗi giây; trần nới dần theo tầng (RULES.foe).
    */
   hurt(c: Character, base: number, src: string, from: { x: number; z: number }, boss = false): boolean {
-    const s = this.slot(c), t = this.time, G = RULES.guard, F = RULES.foe, n = this.floor - 1, max = this.maxHp, fall = src === 'fall';
-    if (!this.standing(c) || t < s.guard || (t < s.big && !fall)) return false;
-    let dmg = fall ? base : half(base * TIERS[this.tier].dmg * this.gifts.armour(c, s, src, !boss));
-    if (boss) dmg = Math.min(dmg, Math.floor(max * (G.bossCap + F.bossCap * n)));
+    const s = this.slot(c), t = this.time, G = RULES.guard, F = RULES.foe, n = this.floor - 1, max = this.maxHp, fall = src === 'fall', loose = (TIERS[this.tier].cap * n) / (FLOORS - 1);
+    if (!this.standing(c) || t < s.guard || (t < s.big && !fall) || this.gifts.immortal(s)) return false;
+    const tune = RULES.tune[boss ? this.kind : MOBS[src]?.boss];
+    let dmg = fall ? base : half(base * ((boss ? tune?.bossDmg : tune?.dmg) ?? 1) * TIERS[this.tier].dmg * this.gifts.armour(c, s, !boss));
+    if (boss) dmg = Math.min(dmg, Math.floor(max * Math.min(G.boss, G.bossCap + F.bossCap * n + loose + (tune?.bossCap ?? 0))));
     else if (!fall) {
       if (t - s.recent.at >= 1) s.recent = { at: t, sum: 0 };
-      dmg = Math.min(dmg, Math.floor(max * (G.mobCap + F.mobCap * n)), Math.floor(max * (G.mobPerSecond + F.mobPerSecond * n)) - s.recent.sum);
+      dmg = Math.min(dmg, Math.floor(max * Math.min(G.mob, G.mobCap + F.mobCap * n + loose + (tune?.mobCap ?? 0))), Math.floor(max * Math.min(G.mob, G.mobPerSecond + F.mobPerSecond * n + loose + (tune?.mobCap ?? 0))) - s.recent.sum);
       if (dmg <= 0) return false;
       s.recent.sum += dmg;
     }
     if (boss) s.big = t + G.after;
-    const real = fall ? dmg : this.gifts.absorb(c, s, dmg);
+    const real = fall ? dmg : this.gifts.absorb(c, s, dmg, from);
     s.hit = { src, at: t };
     this.stats.hits[src] = (this.stats.hits[src] ?? 0) + 1;
     c.lastHurtTime = this.host.time;
     if (real > 0) { c.health -= real; c.tag = Math.max(c.tag, 0.15); this.gifts.hurt(c, s, real); }
     this.host.vucHurt(c, from.x, from.z);
     this.fx({ k: 'took', c: c.id, src, dmg: real });
-    if (c.health <= 0) this.down(c, src);
+    if (c.health <= 0 && !this.gifts.cheat(c, s)) this.down(c, src);
     return true;
   }
-  slowDown(c: Character) { const s = this.slot(c), t = this.time; if (t >= s.clean && t >= s.cc) s.slow = t + RULES.slow.seconds; }
-  heal(c: Character, hp: number) { c.health = Math.min(this.maxHp, c.health + hp); this.fx({ k: 'heal', c: c.id }); }
+  slowDown(c: Character) { const s = this.slot(c), t = this.time; if (t >= s.clean && t >= s.cc && !this.gifts.steady(s)) s.slow = t + RULES.slow.seconds; }
+  heal(c: Character, hp: number) { c.health = Math.min(this.hpMax(c), c.health + hp); this.fx({ k: 'heal', c: c.id }); }
   /** Đẩy một người theo hướng (đơn vị) tối đa `len` mét: dừng trước tường, mép hố và (đòn đẩy kéo) trước vùng sắp đánh. */
   shove(c: Character, dx: number, dz: number, len: number, forced: boolean): boolean {
     let went = 0;
@@ -700,11 +750,7 @@ export class VucDaMode {
     }
     if (s.state !== 'up') return;
     this.gifts.tick(c, s, dt);
-    if (s.heal) {
-      const o = this.char(s.heal.target);
-      if (!o || !this.standing(o) || (o !== c && dist(o.pos, c.pos) > RULES.medkit.range)) s.heal = null;
-      else if (t >= s.heal.until) { s.kits--; s.heal = null; this.heal(o, RULES.medkit.heal); }
-    }
+    if (s.heal && t >= s.heal.until) { s.kits--; s.heal = null; this.heal(c, this.gifts.kitHeal(s)); this.gifts.event('bandage', c); }
     // Cạn sạch đạn: 5 giây sau cấp một băng phụ, mỗi 20 giây tối đa một lần
     const p = c.slots.primary, q = c.slots.secondary;
     if (p && q && p.mag + p.reserve + q.mag + q.reserve === 0) {
@@ -715,12 +761,13 @@ export class VucDaMode {
   /** Tốc độ và độ trượt của một người ở nhịp này (máy khách tính y hệt để đoán chuyển động). */
   private pace(c: Character, s: Slot) {
     const t = this.time; this.fitMags(c);
-    c.speedMul = this.scene || this.frozen ? 0 : s.state === 'down' ? RULES.crawl : (t < s.slow ? RULES.slow.mul : 1) * (s.use || s.heal ? 0.001 : 1) * this.gifts.speed(s);
-    c.slip = this.boss?.kind === 'mui' && this.phase === 'boss' && !this.gifts.has(s, 'counter_mui') ? RULES.ice : 1;
+    c.speedMul = this.scene || this.frozen ? 0 : s.state === 'down' ? RULES.crawl : (t < s.slow && !this.gifts.steady(s) ? RULES.slow.mul : 1) * (s.use || s.heal ? 0.001 : 1) * this.gifts.speed(c, s) * this.quest.pace(c.id) * (c.human ? 1 : Math.max(1, BOT.pace / c.weapon.def.speed));
+    c.slip = this.boss?.kind === 'mui' && this.phase === 'boss' && !this.gifts.grip(s) ? RULES.ice : 1;
+    c.reloadMul = this.gifts.reload(c, s);
   }
   canShoot(c: Character) { const s = this.slot(c); return this.standing(c) && !s.use && !s.heal && this.phase !== 'over' && !this.scene && !this.frozen; }
-  attackEnds(c: Character) { this.slot(c).guard = 0; this.gifts.trigger(c); }
-  /** Nhịp bắn nhanh hơn bao nhiêu lần (Nòng Liên Hỏa). */
+  attackEnds(c: Character) { this.slot(c).guard = 0; }
+  /** Nhịp bắn nhanh hơn bao nhiêu lần nhờ ấn. */
   fireRate(c: Character) { return this.gifts.rate(c); }
 
   // ── Thao tác giữ F ──
@@ -742,9 +789,10 @@ export class VucDaMode {
       const d = dist(o.pos, c.pos), look = d < 0.9 || ((o.pos.x - c.pos.x) * f.x + (o.pos.z - c.pos.z) * f.z) / d > 0.4;
       out.push({ kind: 'revive', id: o.id, held: 0, need: this.gifts.reviveTime(s), label: `Cứu ${o.name}`, v: look ? 0 : 20 });
     }
-    for (const o of this.devices) if (this.openDevice(o) && Math.abs(o.y - c.pos.y) < 0.9 && dist(o, c.pos) <= RULES.useRange) { const base = o.tag[0] === 'W' ? TASKS.hold : this.boss?.puzzle.holdOf(o) ?? TASKS.hold; out.push({ kind: 'machine', id: o.id, held: 0, need: o.look === 'winch' ? this.gifts.winchTime(s, base) : base, label: o.label, v: 10 + dist(o, c.pos) }); }
+    for (const o of this.devices) if (this.openDevice(o) && Math.abs(o.y - c.pos.y) < 0.9 && dist(o, c.pos) <= RULES.useRange) { const base = o.tag[0] === 'W' ? TASKS.hold : this.boss?.puzzle.holdOf(o) ?? TASKS.hold; out.push({ kind: 'machine', id: o.id, held: 0, need: this.gifts.hold(s, base), label: o.label, v: 10 + dist(o, c.pos) }); }
+    for (const q of this.quest.usable(c, RULES.useRange)) out.push({ kind: 'side', id: q.id, held: 0, need: this.gifts.hold(s, q.need), label: q.label, v: 15 + q.d });
     const far = this.gifts.ammoRange(s);
-    this.ammoSpots().forEach((p, i) => { const d = dist(p, c.pos); if (d <= far && this.ammoLeft(c, i) <= 0 && this.needsAmmo(c) && (d <= RULES.useRange || clear(p.x, p.y + 1.15, p.z))) out.push({ kind: 'ammo', id: i, held: 0, need: RULES.ammo.hold, label: 'Tiếp đạn', v: 30 }); });
+    this.ammoSpots().forEach((p, i) => { const d = dist(p, c.pos); if (d <= far && this.ammoLeft(c, i) <= 0 && this.needsAmmo(c) && (d <= RULES.useRange || clear(p.x, p.y + 1.15, p.z))) out.push({ kind: 'ammo', id: i, held: 0, need: this.gifts.hold(s, RULES.ammo.hold), label: 'Tiếp đạn', v: 30 }); });
     const free = out.filter((u) => { const by = u.kind === 'ammo' ? null : this.userOf(u.kind, u.id, c); return !by || (c.human && !by.human); });
     const pick = (prefer && free.find((u) => u.kind === prefer.kind && u.id === prefer.id)) || free.sort((a, b) => a.v - b.v)[0];
     return pick ? { kind: pick.kind, id: pick.id, held: 0, need: pick.need, label: pick.label } : null;
@@ -778,29 +826,32 @@ export class VucDaMode {
     if (u.kind === 'revive') {
       const o = this.char(u.id)!, v = this.slot(o);
       if (v.state !== 'down') return;
-      v.state = 'up'; v.bleed = 0; v.guard = t + RULES.reviveGuard; o.health = Math.min(this.maxHp, this.gifts.reviveHp(s)); o.wantCrouch = false;
+      this.raise(o, this.gifts.reviveHp(s), c.id);
       s.score.rescues++; s.tally.rescue++; this.stats.rescues++;
-      this.fx({ k: 'revive', c: o.id, by: c.id });
       this.gifts.event('revive', c, o);
       return;
     }
-    if (u.kind === 'ammo') { s.ammoAt[u.id] = t; this.fillAmmo(c); this.fx({ k: 'ammo', c: c.id }); this.gifts.event('pickup', c); return; }
+    if (u.kind === 'ammo') { s.ammoAt[u.id] = t; this.fillAmmo(c); this.fx({ k: 'ammo', c: c.id }); this.gifts.event('pickup', c, undefined, this.ammoSpots()[u.id]); return; }
+    if (u.kind === 'side') { this.quest.used(u.id, c); return; }
     const o = this.devices.find((x) => x.id === u.id);
     if (!o || !this.openDevice(o)) return;
     o.user = c.id; s.score.objectives++; s.tally.steps++;
     if (o.tag[0] === 'W') { o.state = 'done'; if (this.task) this.task.got = this.task.need; } else this.boss?.puzzle.used(o, c.id);
     this.fx({ k: 'machine', id: o.id, look: o.look, x: o.x, y: o.y, z: o.z, by: c.id });
-    this.gifts.event('machine', c);
+  }
+  /** Dựng một người gục dậy với `hp` máu; `by`: người cứu hoặc chủ của ấn. */
+  raise(o: Character, hp: number, by: number) {
+    const v = this.slot(o);
+    v.state = 'up'; v.bleed = 0; v.guard = this.time + RULES.reviveGuard; o.health = Math.min(this.hpMax(o), hp); o.wantCrouch = false;
+    this.fx({ k: 'revive', c: o.id, by });
   }
   startHeal(c: Character): boolean {
     const s = this.slot(c), t = this.time;
     if (!this.standing(c) || s.heal || s.kits <= 0) return false;
-    const f = fwd(c.yaw), hurt = (o: Character) => o.health < this.maxHp - 1;
-    const mate = this.up().filter((o) => o !== c && hurt(o) && dist(o.pos, c.pos) <= RULES.medkit.range && ((o.pos.x - c.pos.x) * f.x + (o.pos.z - c.pos.z) * f.z) / (dist(o.pos, c.pos) || 1) > 0.75)[0];
-    const who = mate ?? (hurt(c) ? c : null);
-    if (!who) return false;
-    s.use = null; c.reloadEnd = 0;
-    s.heal = { until: t + RULES.medkit.time, target: who.id };
+    if (c.health >= this.hpMax(c) - 1) return false;
+    s.use = null; c.reloadEnd = 0; c.scope = 0; c.pinPulled = false;
+    s.heal = { until: t + RULES.medkit.time };
+    this.fx({ k: 'bandage', c: c.id });
     return true;
   }
   throwNade(c: Character): boolean {
@@ -823,14 +874,14 @@ export class VucDaMode {
     const s = this.slot(c);
     if (a === 'ready') { if (this.phase === 'prep' || this.phase === 'station' || this.phase === 'defeat') s.ready = !s.ready; return true; }
     if (a === 'gift' && this.phase === 'gift') {
-      if (typeof v !== 'number' || !this.canTake(s, v)) return false;
-      s.pick = v; return true;
+      return typeof v === 'number' && this.choose(c, v);
     }
     if (a === 'skill' && typeof v === 'number') return this.gifts.use(c, v);
     if (a === 'pause') { if (!this.ended && this.phase !== 'victory' && this.phase !== 'defeat' && this.phase !== 'over') s.vote = !s.vote; return true; }
     if (a === 'gun' && this.shopping && typeof v === 'string' && v in WEAPONS) {
       const def = WEAPONS[v as WeaponId];
       if (def.slot !== 'primary' && def.slot !== 'secondary') return false;
+      if (def.forge ? this.forged(s) !== def.id : def.slot === 'primary' && this.forged(s)) return false;   // súng lò rèn chỉ có từ ấn; đã rèn thì giữ khẩu đó tới hết lượt
       s.gun[def.slot] = def.id;
       this.arm(c);   // đổi súng không nhân thêm đạn: luôn đúng kho ban đầu
       c.current = def.slot; c.drawEnd = this.host.time + def.drawTime; c.reloadEnd = 0;
@@ -842,8 +893,8 @@ export class VucDaMode {
 
   // ───────────────────────── Đạn trúng ─────────────────────────
 
-  /** Vùng trúng đầu tiên trên đường đạn trong `maxT`. */
-  trace(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, maxT: number): UnitRef | null {
+  /** Vùng trúng đầu tiên trên đường đạn trong `maxT`. `skip`: các con đạn đã xuyên qua. */
+  trace(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, maxT: number, skip?: ReadonlySet<number>): UnitRef | null {
     let best: UnitRef | null = null;
     const test = (u: Unit, kind: UnitRef['kind'], id: number, rank: VucImpact['rank'] = 'mob', cave = false) => {
       const h = rayUnit(u, o, d, best?.t ?? maxT);
@@ -852,26 +903,32 @@ export class VucDaMode {
       if (cave && !this.throughMouth(o, { x, y, z })) return;
       best = { kind, id, part: h.part, t: h.t, impact: { x, y, z, head: h.part === 'head' || h.part === 'cut' || h.part === 'weak', rank } };
     };
-    for (const m of this.mobs.list) test(this.mobs.unit(m), 'mob', m.id, isElite(m.kind) ? 'elite' : 'mob', true);
+    for (const m of this.mobs.list) if (!skip?.has(m.id)) test(this.mobs.unit(m), 'mob', m.id, isElite(m.kind) ? 'elite' : 'mob', true);
     if (this.boss && this.boss.state !== 'dead') for (const u of this.boss.units()) test(u, 'boss', 0, 'boss');
     for (const v of this.devices) if (v.act === 'shoot' && v.state === 'ready') { const L = LOOKS[v.look]; test({ x: v.x, y: v.y, z: v.z, yaw: 0, reach: L.y1 + L.r, parts: [part('device', -L.r, L.y0, -L.r, L.r, L.y1, L.r)] }, 'device', v.id); }
     for (const b of this.barriers) test({ x: b.x, y: this.floorAt(b.x, b.z), z: b.z, yaw: b.yaw, reach: b.w, parts: [part('wall', -b.w / 2, 0, -0.12, b.w / 2, b.h, 0.12)] }, 'barrier', b.id);
+    for (const q of this.quest.targets()) test(q.unit, 'side', q.id);
     return best;
   }
   /** Hai con quái nhìn thấy nhau (đòn bắn nảy không xuyên vật che). */
   clear(a: Mob, b: Mob) { return lineOfSight(this.host.boxes, { x: a.x, y: a.y + 1, z: a.z }, { x: b.x, y: b.y + 1, z: b.z }); }
+  /** Từ `a` thấy được điểm `b` không: không khuất vật che, và nằm trong hang thì phải qua đúng miệng hang. */
+  seesFrom(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) { return lineOfSight(this.host.boxes, a, b) && this.throughMouth(a, b); }
   /** Phát này trúng chỗ yếu đang ăn đủ sát thương (tia vàng thay vì bụi đá). */
-  hot(ref: UnitRef) { return ref.part === 'weak' || ref.part === 'head' || ref.part === 'cut' || ref.kind === 'device' || (ref.kind === 'boss' && isLock(ref.part)); }
+  hot(ref: UnitRef) { return ref.part === 'weak' || ref.part === 'head' || ref.part === 'cut' || ref.kind === 'device' || ref.kind === 'side' || (ref.kind === 'boss' && isLock(ref.part)); }
+  /** Phần súng của một người mạnh hơn số gốc bao nhiêu lần ở phát này: ấn đã qua, ấn tăng súng; bot bắn chính yếu hơn người. */
+  gunScale(att: Character, def: WeaponDef, ref: UnitRef) { return (!att.human && att.id !== this.standIn && def.slot === 'primary' ? BOT.gun : 1) * (def.slot === 'primary' || def.slot === 'secondary' ? sealGun(this.run.seals) * this.gifts.gunMul(this.slot(att), ref, def) : 1); }
   /** Tính một phát trúng. `mul`: phần sát thương còn lại sau khi xuyên vật; `d`: hướng đạn. */
   shot(att: Character, ref: UnitRef, def: WeaponDef, mul: number, d: { x: number; z: number }) {
     const s = this.slot(att), gun = def.slot === 'primary' || def.slot === 'secondary';
-    const base = def.damage * pveMul(def) * mul * Math.pow(def.rangeMod, ref.t / 12.7) * (gun ? sealGun(this.run.seals) * this.gifts.gunMul(att, s, ref, def) : 1), o = ref.kind === 'mob' ? this.mobs.get(ref.id) ?? null : null;
+    const base = def.damage * pveMul(def) * mul * Math.pow(def.rangeMod, ref.t / 12.7) * this.gunScale(att, def, ref), o = ref.kind === 'mob' ? this.mobs.get(ref.id) ?? null : null;
     const res = this.damageUnit(att, ref, base, d, gun);
     if (res) this.gifts.hit(att, s, ref, def, base, d, o, res);
   }
   private damageUnit(att: Character, ref: UnitRef, base: number, d: { x: number; z: number }, zones = true): { killed: boolean; cut: boolean } | null {
     const s = this.slot(att);
     let real = 0, weak = false, killed = false, cut = false, impact = ref.impact;
+    if (ref.kind === 'mob' || ref.kind === 'boss') base *= this.gifts.power(att, s, ref);
     if (ref.kind === 'mob') {
       const m = this.mobs.get(ref.id);
       if (!m) return null;
@@ -894,15 +951,32 @@ export class VucDaMode {
       const got = this.boss.puzzle.shot(o.tag, base, att.id);
       if (got > 0) this.host.vucHit(att, true, o.state !== 'ready', got, impact);
       return null;
+    } else if (ref.kind === 'side') {
+      const gone = this.quest.shot(ref.id, base, att);
+      if (gone !== null) this.host.vucHit(att, true, gone, base, impact);
+      return null;
     } else return null;
     if (real <= 0) return { killed, cut };
     s.score.damage += real; att.damageDealt += real;
     this.host.vucHit(att, weak, killed, real, impact);
     return { killed, cut };
   }
-  /** Sát thương phụ do bảo vật: không nhân hệ số nào, không kích hoạt tiếp. */
-  direct(att: Character, o: Mob, dmg: number) { if (o.hp > 0 && this.mobs.get(o.id)) this.damageUnit(att, { kind: 'mob', id: o.id, part: 'body', t: 0 }, dmg, { x: 0, z: 0 }, false); }
-  directBoss(att: Character, dmg: number) { const b = this.boss; if (!b) return; const real = b.hurt(dmg); this.slot(att).score.damage += real; att.damageDealt += real; if (real > 0) this.host.vucHit(att, false, b.hp <= 0, real, { x: b.x, y: b.y + 2, z: b.z, head: false, rank: 'boss' }); }
+  /** Sát thương phụ: không nhân hệ số vùng trúng, không tính là một phát trúng. `gun`: do chính viên đạn sinh ra (nổ, cháy, xuyên, nảy), nên hạ quái vẫn là hạ bằng súng. */
+  direct(att: Character, o: Mob, dmg: number, gun = false) {
+    if (o.hp <= 0 || !this.mobs.get(o.id)) return;
+    const wind = o.state === 'wind';
+    this.damageUnit(att, { kind: 'mob', id: o.id, part: 'body', t: 0 }, dmg, { x: 0, z: 0 }, false);
+    if (o.hp <= 0) this.gifts.felled(att, this.slot(att), o, wind, gun);
+  }
+  /** Tia điện của súng (`WeaponDef.arc`) nảy sang quái đứng gần con vừa trúng, không xuyên tường. Trả về các tia để vẽ. */
+  arc(att: Character, ref: UnitRef, def: WeaponDef, at: { x: number; y: number; z: number }): number[][] {
+    const a = def.arc, o = a && ref.kind === 'mob' ? this.mobs.get(ref.id) : null;
+    if (!a || !o) return [];
+    const d = (q: Mob) => Math.hypot(q.x - o.x, q.z - o.z), r = (v: number) => Math.round(v * 100) / 100, dmg = def.damage * pveMul(def) * a.mul;
+    return this.mobs.list.filter((q) => q !== o && q.hp > 0 && d(q) <= a.range && this.clear(o, q)).sort((x, y) => d(x) - d(y)).slice(0, a.count)
+      .map((q) => { const k = MOBS[q.kind], ray = [at.x, at.y, at.z, q.x, q.y + k.fly + k.height * 0.6, q.z].map(r); this.direct(att, q, dmg, def.slot === 'primary'); return ray; });
+  }
+  directBoss(att: Character, dmg: number) { const b = this.boss; if (!b) return; const real = b.hurt(dmg * this.gifts.power(att, this.slot(att), { kind: 'boss', id: 0 })); this.slot(att).score.damage += real; att.damageDealt += real; if (real > 0) this.host.vucHit(att, false, b.hp <= 0, real, { x: b.x, y: b.y + 2, z: b.z, head: false, rank: 'boss' }); }
   /** Dao: chém thứ gần nhất trong tầm trước mặt. */
   stab(c: Character, eye: Vector3, dir: Vector3, range: number, heavy: boolean): boolean {
     const wall = raycastWorld(this.host.boxes, eye, dir, range + 0.6), ref = this.trace(eye, dir, wall?.t ?? range + 0.6);
@@ -920,11 +994,9 @@ export class VucDaMode {
     };
     for (const m of [...this.mobs.list]) hit(m, { kind: 'mob', id: m.id, part: 'body', t: 0 }, MOBS[m.kind].radius);
     const b = this.boss;
-    if (b?.vulnerable && b.state !== 'dead') hit(b, { kind: 'boss', id: 0, part: 'body', t: 0 }, 2);
+    if (b?.vulnerable && b.state !== 'dead') hit(b, { kind: 'boss', id: 0, part: 'body', t: 0 }, RULES.nade.boss);
     this.gifts.blast(owner, at);
   }
-  /** Người vừa làm xong bước cuối phá giáp. */
-  relicEvent(k: 'unlockOwner', id: number) { const c = this.char(id); if (c && this.standing(c)) this.gifts.event(k, c); }
 
   /** Người không đứng lồng vào thân boss, toa xe, đạo cụ đặc. */
   private pushOut(dt: number) {
@@ -940,8 +1012,8 @@ export class VucDaMode {
   /** Các chỗ khuất sau vật chắn so với ngực boss lúc ra chiêu cả sân (đo bằng tia thật, một lần mỗi sân). */
   shelters() {
     if (this.shelter?.stage === this.stage) return this.shelter.list;
-    const h = PULSE[this.kind], b = marks(this.stage, 'B')[0], list: { x: number; z: number }[] = [];
-    if (h && b) {
+    const h = PULSE[this.kind], b = homeOf(this.kind, this.stage), list: { x: number; z: number }[] = [];
+    if (h) {
       const src = { x: b.x, y: h, z: b.z }, blind = (x: number, y: number, z: number) => !lineOfSight(this.host.boxes, src, { x, y, z });
       for (const p of room(this.stage).pieces) {
         if (p.kind !== 'solid' || p.top < 1.6 || p.name === 'wall' || p.name === 'edge') continue;
@@ -1008,7 +1080,7 @@ export class VucDaMode {
       v: SNAP_VERSION, run: this.run, tier: this.tier, floor: this.floor, stage: this.stage, phase: this.phase, wave: this.wave, time: this.time, until: this.until, phaseAt: this.phaseAt, rng: this.rng.s,
       groups: this.groups, pending: this.pendingMobs, lairs: [...this.lairFree].map(([c, v]) => [CAVES.indexOf(c), v]), nextGroup: this.nextGroup, addsAt: this.addsAt, waveKills: this.waveKills, ids: [this.strikeId, this.deviceId, this.extraId, this.mobs.nextId],
       mobs: this.mobs.list.map((o) => ({ ...o, path: null })), strikes: this.strikes.map((s) => ({ ...s, hits: [...s.hits] })), boss: this.boss?.dump() ?? null, bossKind: this.boss?.kind ?? null, devices: this.devices, barriers: this.barriers, fields: this.fields, decoy: this.decoy, crate: this.crate, guardian: this.guardian,
-      march: this.march, task: this.task, cart: this.cart, early: this.early, water: [this.water, this.waterWant], won: this.won,
+      march: this.march, task: this.task, side: this.quest.dump(), cart: this.cart, early: this.early, water: [this.water, this.waterWant], won: this.won,
       team: this.host.chars.map((c) => ({ id: c.id, slot: this.slot(c), pos: [c.pos.x, c.pos.y, c.pos.z], vel: [c.vel.x, c.vel.y, c.vel.z], yaw: c.yaw, pitch: c.pitch, health: c.health, alive: c.alive, crouch: c.wantCrouch, ground: c.onGround, current: c.current, last: c.lastSlot, grenades: c.grenades, guns: (['primary', 'secondary'] as const).map((k) => [c.slots[k]!.def.id, c.slots[k]!.mag, c.slots[k]!.reserve]), reload: Math.max(0, c.reloadEnd - ht), fire: Math.max(0, c.nextFire - ht), draw: Math.max(0, c.drawEnd - ht), kills: c.kills, deaths: c.deaths, dealt: c.damageDealt })),
     }) as Snapshot;
   }
@@ -1016,13 +1088,14 @@ export class VucDaMode {
   resume(s: Snapshot) {
     const ht = this.host.time, team = s.team as any[], to = new Map<number, number>(team.map((o, i) => [o.id, this.host.chars[i]?.id ?? -9])), id = (v: number) => to.get(v) ?? v;
     this.clearField();
-    this.run = { ...s.run, status: 'active', revision: s.run.revision + 1 };
+    this.run = { ...s.run, tiers: s.run.tiers ?? [...OLD_TIERS], status: 'active', revision: s.run.revision + 1 };   // lượt lưu trước 2026-12-30 chạy tiếp lịch mốc cũ
     this.tier = s.tier; this.floor = s.floor; this.stage = s.stage; this.phase = s.phase; this.wave = s.wave; this.skew = s.time - ht; this.until = s.until; this.phaseAt = s.phaseAt; this.rng.s = s.rng;
     this.groups = s.groups; this.pendingMobs = s.pending; this.lairFree = new Map(s.lairs.map(([i, v]: [number, number]) => [CAVES[i], v])); this.nextGroup = s.nextGroup; this.addsAt = s.addsAt; this.waveKills = s.waveKills; [this.strikeId, this.deviceId, this.extraId, this.mobs.nextId] = s.ids;
     this.mobs.list = s.mobs.map((o: Mob) => ({ ...o, target: id(o.target) }));
     this.strikes = s.strikes.map((k: any) => ({ ...k, hits: new Set((k.hits as number[]).map(id)) }));
-    this.devices = s.devices.map((d: Device) => ({ ...d, user: id(d.user) })); this.barriers = s.barriers; this.fields = s.fields.map((f: Field) => ({ ...f, owner: id(f.owner), done: f.k === 'med' ? Object.fromEntries(Object.entries(f.done).map(([k, v]) => [id(+k), v])) : f.done }));
+    this.devices = s.devices.map((d: Device) => ({ ...d, user: id(d.user) })); this.barriers = s.barriers; this.fields = s.fields.map((f: Field) => ({ ...f, owner: id(f.owner), done: f.k === 'med' || f.k === 'lotus' ? Object.fromEntries(Object.entries(f.done).map(([k, v]) => [id(+k), v])) : f.done }));
     this.decoy = s.decoy && { ...s.decoy, c: id(s.decoy.c) }; this.crate = s.crate && { ...s.crate, taken: s.crate.taken.map(id) }; this.guardian = s.guardian; this.task = s.task; this.cart = s.cart; this.early = s.early; [this.water, this.waterWant] = s.water; this.won = s.won;
+    this.quest.load(s.side, id);
     if (s.boss) {
       const keep = this.devices;
       this.boss = new Beast(s.bossKind, this);
@@ -1038,8 +1111,9 @@ export class VucDaMode {
       if (typeof v.g.cd === 'number') v.g = v.gift ? { [v.gift]: v.g as unknown as GiftState } : {};   // lượt lưu từ bản một món
       v.took ??= v.gift ? [v.gift] : [];
       if (v.use?.kind === 'revive') v.use.id = id(v.use.id);
-      if (v.heal) v.heal.target = id(v.heal.target);
-      { const drop = keyed(v).slice(0, -SKILL_MAX); v.took = v.took.filter((g) => GIFTS[g] && !drop.includes(g)); } v.offer ??= (s.offer as string[]) ?? [];
+      v.took = [...new Set(v.took.map((g) => OLD_IDS[g] ?? g))].filter((g) => GIFTS[g]);
+      { const drop = keyed(v).slice(0, -SKILL_MAX); v.took = v.took.filter((g) => !drop.includes(g)); }
+      if (!v.offer?.length || v.offer.some((g) => !GIFTS[g])) { v.offer = this.phase === 'hint' || this.phase === 'gift' ? offers(this.run, this.floor, i, v.took) : []; v.pick = -1; }   // lượt lưu từ bản 48 bảo vật
       for (const g of Object.values(v.g)) g.re = 0;
       this.slots.set(c.id, v);
       c.prepareRound('defend', false);
@@ -1061,14 +1135,14 @@ export class VucDaMode {
     const t = this.time, L = (v: number) => (v > t ? r2(Math.min(999, v - t)) : 0), k = this.task, ahead = this.phase === 'hint' || this.phase === 'gift' || this.phase === 'march' ? 1 : 0;
     return {
       mr: this.march ? [this.march.from, this.march.to, this.march.then === 'station' ? 1 : 0, this.march.step] : 0,
-      p: PHASES.indexOf(this.phase), f: this.floor, s: this.stage, w: this.wave, l: L(this.until), ti: this.tier, won: this.won ? 1 : 0, ed: this.ended, en: this.enemies, wa: r2(this.water), di: this.defeatInfo, th: r1(this.thaw), se: this.run.seals, id: this.run.id, o: this.run.order.slice(0, this.floor + ahead).map((b) => BOSS_IDS.indexOf(b)),
+      p: PHASES.indexOf(this.phase), f: this.floor, s: this.stage, w: this.wave, l: L(this.until), ti: this.tier, won: this.won ? 1 : 0, ed: this.ended, en: this.enemies, wa: r2(this.water), di: this.defeatInfo, th: r1(this.thaw), se: this.run.seals, gt: TIER_ORDER.indexOf(tierAt(this.run, this.floor)), id: this.run.id, o: this.run.order.slice(0, this.floor + ahead).map((b) => BOSS_IDS.indexOf(b)),
       ta: k ? [k.kind, k.name, r2(k.x), r2(k.y), r2(k.z), k.r, r1(k.got), k.need, k.on ? 1 : 0, k.foe ? 1 : 0] : 0, c: this.cart ? [r2(this.cart.x), r2(this.cart.z), r1(this.cart.went), this.cart.moving ? 1 : 0] : 0, g: [this.guardian.state, this.guardian.max ? r2(this.guardian.hp / this.guardian.max) : 0],
-      m: this.mobs.list.map((o) => [o.id, MOB_KINDS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.z), r2(o.yaw), r2(o.hp / o.max), MOB_STATES.indexOf(o.state), r2(t - o.at), L(o.until), r2(o.seed), L(o.chill), L(o.shield), r2(Math.max(-9, o.struck - t))]),
+      m: this.mobs.list.map((o) => [o.id, MOB_KINDS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.z), r2(o.yaw), r2(o.hp / o.max), MOB_STATES.indexOf(o.state), r2(t - o.at), L(o.until), r2(o.seed), L(o.chill), L(o.shield), r2(Math.max(-9, o.struck - t)), L(o.burn ?? 0)]), bb: L(this.forge.bossBurn),
       k: this.strikes.map((q) => [q.id, q.src, q.shape, r2(t - q.start), r2(q.fire - t), r2(q.until - t), q.mark ? 1 : 0, q.owner, q.sweep ?? 0]),
       b: this.boss ? [BOSS_IDS.indexOf(this.boss.kind), this.boss.net()] : 0,
       d: this.devices.map((o) => [o.id, o.tag, o.look, DEVICE_ACTS.indexOf(o.act), o.label, r2(o.x), r2(o.y), r2(o.z), DEVICE_STATES.indexOf(o.state), r2(o.hp), L(o.until), o.tell]),
-      bw: this.barriers.map((b) => [b.id, r2(b.x), r2(b.z), r2(b.yaw), b.w, b.h, L(b.until), b.look]), fi: this.fields.map((f) => [f.id, f.k, r2(f.x), r2(f.z), r2(f.yaw), f.r, f.len, L(f.until)]), dc: this.decoy ? [r2(this.decoy.x), r2(this.decoy.z), L(this.decoy.until), this.decoy.c] : 0, cr: this.crate ? [r2(this.crate.x), r2(this.crate.y), r2(this.crate.z), L(this.crate.until), this.crate.taken] : 0,
-      u: [...this.slots.values()].map((u) => [u.id, STATES.indexOf(u.state), r1(u.bleed), L(u.guard), L(u.slow), L(u.grey), L(u.scent), u.use ? [u.use.kind, u.use.id, r2(u.use.held), u.use.need, u.use.label] : 0, u.heal ? [L(u.heal.until), u.heal.target] : 0, u.kits, u.gift ?? 0, Object.entries(u.g).filter(([, g]) => g.cd > t || g.until > t).map(([k, g]) => [GIFT_IDS.indexOf(k), L(g.cd), L(g.until)]), u.pick, L(u.shield.until) ? r1(u.shield.hp) : 0, L(u.haste.until) ? [u.haste.mul, L(u.haste.until)] : 0, u.ready ? 1 : 0, u.vote ? 1 : 0, [Math.round(u.score.damage), u.score.rescues, u.score.objectives, u.score.stages], [u.gun.primary, u.gun.secondary], u.ammoAt.map((a) => L(a + this.gifts.ammoCool(u))), u.hit ? u.hit.src : 0, u.task, [u.tally.steps, u.tally.rescue, u.tally.cuts, Math.round(u.tally.core)], u.took.map((g) => GIFT_IDS.indexOf(g)), this.phase === 'gift' ? u.offer.map((g) => GIFT_IDS.indexOf(g)) : 0]),
+      bw: this.barriers.map((b) => [b.id, r2(b.x), r2(b.z), r2(b.yaw), b.w, b.h, L(b.until), b.look]), si: this.quest.net(), fi: this.fields.filter((f) => f.k !== 'lob').map((f) => [f.id, f.k, r2(f.x), r2(f.z), r2(f.yaw), f.r, f.len, L(f.until)]), dc: this.decoy ? [r2(this.decoy.x), r2(this.decoy.z), L(this.decoy.until), this.decoy.c] : 0, cr: this.crate ? [r2(this.crate.x), r2(this.crate.y), r2(this.crate.z), L(this.crate.until), this.crate.taken] : 0,
+      u: [...this.slots.values()].map((u) => [u.id, STATES.indexOf(u.state), r1(u.bleed), L(u.guard), L(u.slow), L(u.grey), L(u.scent), u.use ? [u.use.kind, u.use.id, r2(u.use.held), u.use.need, u.use.label] : 0, u.heal ? L(u.heal.until) : 0, u.kits, u.gift ?? 0, Object.entries(u.g).filter(([k, g]) => GIFTS[k] && (g.cd > t || g.until > t || (COUNTED.has(k) && g.n > 0))).map(([k, g]) => [GIFT_IDS.indexOf(k), L(g.cd), L(g.until), COUNTED.has(k) ? g.n : 0]), u.pick, L(u.shield.until) ? r1(u.shield.hp) : 0, L(u.haste.until) ? [u.haste.mul, L(u.haste.until)] : 0, u.ready ? 1 : 0, u.vote ? 1 : 0, [Math.round(u.score.damage), u.score.rescues, u.score.objectives, u.score.stages], [u.gun.primary, u.gun.secondary], u.ammoAt.map((a) => L(a + this.gifts.ammoCool(u))), u.hit ? u.hit.src : 0, u.task, [u.tally.steps, u.tally.rescue, u.tally.cuts, Math.round(u.tally.core)], u.took.map((g) => GIFT_IDS.indexOf(g)), this.phase === 'gift' ? u.offer.map((g) => GIFT_IDS.indexOf(g)) : 0]),
     };
   }
   applyNet(n: any) {
@@ -1076,19 +1150,21 @@ export class VucDaMode {
     const t = this.time;
     this.phase = PHASES[n.p] ?? 'prep'; this.floor = n.f; this.stage = n.s; this.wave = n.w; this.until = t + n.l; if (isTier(n.ti)) this.tier = n.ti; this.won = !!n.won; this.ended = n.ed; this.netEnemies = n.en; this.water = n.wa; this.defeatInfo = n.di; this.thaw = n.th;
     this.march = n.mr ? { from: n.mr[0], to: n.mr[1], then: n.mr[2] ? 'station' : 'floor', step: n.mr[3], at: t } : null; this.setDoors();
-    this.run.seals = n.se; this.run.id = n.id; this.run.order = n.o.map((i: number) => BOSS_IDS[i]);
+    this.run.seals = n.se; if (this.floor < FLOORS) this.run.tiers[this.floor - 1] = TIER_ORDER[n.gt] ?? 'bac'; this.run.id = n.id; this.run.order = n.o.map((i: number) => BOSS_IDS[i]);
     this.task = n.ta ? { kind: n.ta[0], name: n.ta[1], x: n.ta[2], y: n.ta[3], z: n.ta[4], r: n.ta[5], got: n.ta[6], need: n.ta[7], on: !!n.ta[8], foe: !!n.ta[9] } : null;
-    this.cart = n.c ? { x: n.c[0], z: n.c[1], went: n.c[2], moving: !!n.c[3] } : null; this.guardian.state = n.g[0]; this.guardian.hp = n.g[1]; this.guardian.max = 1;
+    this.cart = n.c ? { x: n.c[0], z: n.c[1], yaw: railAt(n.c[2]).yaw, went: n.c[2], moving: !!n.c[3] } : null; this.guardian.state = n.g[0]; this.guardian.hp = n.g[1]; this.guardian.max = 1;
+    this.quest.applyNet(n.si);
     const old = new Map(this.mobs.list.map((o) => [o.id, o]));
     this.mobs.list = n.m.map((a: any[]) => {
       const o = old.get(a[0]) ?? ({ id: a[0], kind: MOB_KINDS[a[1]], vel: { x: 0, y: 0, z: 0 }, max: 1, lair: -1, target: -1, chillMul: 1 } as unknown as Mob);
-      return Object.assign(o, { x: a[2], y: a[3], z: a[4], yaw: a[5], hp: a[6], state: MOB_STATES[a[7]], at: t - a[8], until: t + a[9], seed: a[10], chill: t + a[11], shield: t + a[12], struck: t + a[13] });
+      return Object.assign(o, { x: a[2], y: a[3], z: a[4], yaw: a[5], hp: a[6], state: MOB_STATES[a[7]], at: t - a[8], until: t + a[9], seed: a[10], chill: t + a[11], shield: t + a[12], struck: t + a[13], burn: t + (a[14] ?? 0) });
     });
     this.strikes = n.k.map((a: any[]) => ({ id: a[0], src: a[1], shape: a[2], start: t - a[3], fire: t + a[4], until: t + a[5], mark: !!a[6], owner: a[7], sweep: a[8] || undefined, dmg: 0, hits: new Set() }));
     this.devices = n.d.map((a: any[]) => ({ id: a[0], tag: a[1], look: a[2], act: DEVICE_ACTS[a[3]], label: a[4], x: a[5], y: a[6], z: a[7], state: DEVICE_STATES[a[8]], hp: a[9], until: t + a[10], user: -1, tell: a[11] }));
     this.barriers = n.bw.map((a: any[]) => ({ id: a[0], x: a[1], z: a[2], yaw: a[3], w: a[4], h: a[5], until: t + a[6], owner: 0, look: a[7] }));
     this.fields = n.fi.map((a: any[]) => ({ id: a[0], k: a[1], x: a[2], z: a[3], yaw: a[4], r: a[5], len: a[6], until: t + a[7], owner: 0, done: {} }));
     this.decoy = n.dc ? { x: n.dc[0], z: n.dc[1], until: t + n.dc[2], c: n.dc[3] } : null; this.crate = n.cr ? { x: n.cr[0], y: n.cr[1], z: n.cr[2], until: t + n.cr[3], taken: n.cr[4] } : null;
+    this.forge.bossBurn = t + (n.bb ?? 0);
     if (!n.b) this.boss = null;
     else { const kind = BOSS_IDS[n.b[0]]; if (this.boss?.kind !== kind) this.boss = new Beast(kind, this); this.boss.applyNet(n.b[1]); }
     for (const a of n.u) {
@@ -1096,8 +1172,8 @@ export class VucDaMode {
       if (!c) continue;
       const s = this.slot(c);
       s.state = STATES[a[1]]; s.bleed = a[2]; s.guard = t + a[3]; s.slow = t + a[4]; s.grey = t + a[5]; s.scent = t + a[6];
-      s.use = a[7] ? { kind: a[7][0], id: a[7][1], held: a[7][2], need: a[7][3], label: a[7][4] } : null; s.heal = a[8] ? { until: t + a[8][0], target: a[8][1] } : null; s.kits = a[9];
-      s.gift = a[10] && GIFTS[a[10]] ? a[10] : null; s.took = (a[23] ?? []).map((i: number) => GIFT_IDS[i] ?? ''); s.offer = (a[24] || []).map((i: number) => GIFT_IDS[i] ?? ''); s.g = Object.fromEntries(a[11].map(([i, cd, until]: number[]) => [GIFT_IDS[i], { ...noGift(), cd: t + cd, until: t + until }])); s.pick = a[12]; s.shield = { hp: a[13], until: a[13] ? t + 1 : 0 }; s.haste = a[14] ? { mul: a[14][0], until: t + a[14][1] } : { mul: 1, until: 0 }; s.ready = !!a[15]; s.vote = !!a[16];
+      s.use = a[7] ? { kind: a[7][0], id: a[7][1], held: a[7][2], need: a[7][3], label: a[7][4] } : null; s.heal = a[8] ? { until: t + a[8] } : null; s.kits = a[9];
+      s.gift = a[10] && GIFTS[a[10]] ? a[10] : null; s.took = (a[23] ?? []).map((i: number) => GIFT_IDS[i] ?? ''); s.offer = (a[24] || []).map((i: number) => GIFT_IDS[i] ?? ''); s.g = Object.fromEntries(a[11].map(([i, cd, until, n]: number[]) => [GIFT_IDS[i], { ...noGift(), cd: t + cd, until: t + until, n: n ?? 0 }])); s.pick = a[12]; s.shield = { hp: a[13], until: a[13] ? t + 1 : 0 }; s.haste = a[14] ? { mul: a[14][0], until: t + a[14][1] } : { mul: 1, until: 0 }; s.ready = !!a[15]; s.vote = !!a[16];
       s.score = { damage: a[17][0], rescues: a[17][1], objectives: a[17][2], stages: a[17][3] }; s.gun = { primary: a[18][0], secondary: a[18][1] };
       s.ammoAt = a[19].map((v: number) => t + v - this.gifts.ammoCool(s)); s.hit = a[20] ? { src: a[20], at: t } : null; s.task = a[21]; s.tally = { steps: a[22][0], rescue: a[22][1], cuts: a[22][2], core: a[22][3] };
       this.pace(c, s);

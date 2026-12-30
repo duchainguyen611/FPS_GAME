@@ -94,7 +94,7 @@ export class ProBot extends Bot {
     if (!mate) return;
     if (w.dropBomb(c, yawTo(mate.pos.x - c.pos.x, mate.pos.z - c.pos.z))) {
       this.passed = true;
-      this.brain.say(c, `Bomb to you, ${mate.name}!`);
+      this.brain.say(c, `Core to you, ${mate.name}!`);
     }
   }
 

@@ -5,16 +5,16 @@ import { armorCarving, type BoarModel } from '../models';
 import { glow } from '../sculpt';
 
 /**
- * Phụ kiện của Hợi · Thiết Trư (KheVong_23.md mục 7 · 12) gắn lên con lợn có sẵn, không đụng hình cũ:
+ * Phụ kiện của Hợi · Thiết Trư (KheVong_23.md mục 7 · 12) theo ba pha chiến đấu:
  * hàng vây kiếm đá núi lửa, ốp và khóa thép ở nanh trái, khe tản nhiệt sống lưng, bầu xoay của hai van, hơi xả.
  * Cùng cách nặn mảng cạnh và cùng bảng màu với boarModel.
  */
 type Carving = InstanceType<ReturnType<typeof armorCarving>>;
-const COAL = 0x25252b, ROCK = 0x41424b, STONE = 0x53545e, BLACK = 0x141318, IRON = 0x53535a, WORN = 0x938575, RUST = 0x805137, STEEL = 0x707a82, OCHRE = 0xe79715;
+const COAL = 0x25252b, ROCK = 0x41424b, STONE = 0x53545e, BLACK = 0x141318, IRON = 0x53535a, WORN = 0xd29654, RUST = 0x805137, STEEL = 0x707a82, OCHRE = 0x996333;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** Số vây dọc lưng, chỗ cắm (z) và chiều cao từng vây (m): cao nhất ở bướu vai, thấp dần về mông. */
-export const FIN_Z = [-1.86, -1.27, -0.66, -0.03, 0.6, 1.2, 1.78, 2.32], FIN_H = [1.35, 1.98, 2.4, 2.2, 1.8, 1.45, 1.15, 0.88];
+export const FIN_Z = [-1.86, -1.27, -0.66, -0.03, 0.6, 1.2, 1.78, 2.32], FIN_H = [1.82, 2.54, 3.04, 2.69, 2.38, 2.09, 1.86, 1.56];
 /** Độ cao mặt tấm than trên sống lưng tại z, lấy đúng công thức xếp tấm trong boarModel. */
 export function spineY(z: number) { const i = (z + 2.43) / 0.58, fall = Math.max(0, i - 3); return 3.12 - fall * 0.08 + 1.67 - fall * 0.068 - Math.max(0, 2 - i) * 0.136; }
 
@@ -28,7 +28,7 @@ function blade(c: Carving) {
     const core = [mid(-0.24), mid(0.3), mid(0.68)];
     const put = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, hex: number) => (s > 0 ? c.triangle(a, d, b, hex) : c.triangle(a, b, d, hex));
     for (let i = 0; i < N - 1; i++) {
-      const j = i + 1, y = (O[i][1] + O[j][1]) / 2, k = core[y < 0.12 ? 0 : y < 0.55 ? 1 : 2], bevel = i % 3 === 1 ? WORN : STEEL;
+      const j = i + 1, y = (O[i][1] + O[j][1]) / 2, k = core[y < 0.12 ? 0 : y < 0.55 ? 1 : 2], bevel = i % 3 === 1 ? 0x8e4424 : 0x503942;
       put(edge[i], edge[j], inset[i], bevel); put(inset[i], edge[j], inset[j], bevel);
       put(inset[i], inset[j], k, [ROCK, COAL, STONE][i % 3]);
     }
@@ -38,6 +38,9 @@ function blade(c: Carving) {
 }
 /** Vết nứt dung nham trên hai mặt vây. */
 function bladeVeins(c: Carving) {
+  // Viền nóng chạy theo từng mấu vỡ của cạnh trước.
+  c.sweep(0xffffff, [[0, 0.16, -0.36, 0.014], [0, 0.44, -0.25, 0.019], [0, 0.6, -0.31, 0.014],
+    [0, 0.79, -0.22, 0.017], [0, 1.02, -0.07, 0.005], [0, 0.8, 0.17, 0.008], [0, 0.56, 0.22, 0.001]], [1, 0, 0], 5, 1);
   for (const s of [-1, 1]) {
     const x = (y: number) => s * (0.115 * (1 - 0.55 * Math.max(0, y)) + 0.004);
     c.sweep(0xffffff, [[x(-0.2), -0.2, 0.03, 0.03, 0.012], [x(0.12), 0.12, -0.06, 0.036, 0.014], [x(0.33), 0.33, 0.05, 0.027, 0.012], [x(0.55), 0.55, -0.05, 0.022, 0.01], [x(0.74), 0.74, 0.02, 0.013, 0.008], [x(0.92) * 0.8, 0.92, -0.04, 0.002, 0.002]], [0, 0, 1], 4, 1);
@@ -69,10 +72,11 @@ export function boarGear(m: BoarModel): BoarGear {
   const rock = new Carve(), vein = new Carve(); blade(rock); bladeVeins(vein);
   const rockGeo = solid(rock).geometry, veinGeo = vein.mesh().geometry, fire = () => { const f = glow(0xffffff, 1); f.name = 'light'; return f; };
   const fins = many(rockGeo, skin, FIN_Z.length, true), finFire = many(veinGeo, fire(), FIN_Z.length, false), thrown = many(rockGeo, skin, 3, true), thrownFire = many(veinGeo, finFire.material as THREE.Material, 3, false);
+  fins.name = 'kiemHoi';
   m.body.add(fins, finFire); m.root.add(thrown, thrownFire);
 
   // Ốp thép nửa vành ôm gốc nanh (trục X), nửa kia là chính nó xoay nửa vòng
-  const half = new Carve(), R = 0.6, seg = 7, at = (i: number, r: number, x: number) => { const a = (i / seg) * Math.PI; return v3(x, Math.sin(a) * r, -Math.cos(a) * r); };
+  const half = new Carve(), R = 0.448, seg = 10, at = (i: number, r: number, x: number) => { const a = (i / seg) * Math.PI; return v3(x, Math.sin(a) * r, -Math.cos(a) * r); };
   for (let i = 0; i < seg; i++) {
     const c = i % 2 ? OCHRE : BLACK;
     for (const [x0, x1, r0, r1, hex] of [[-0.3, -0.2, R, R + 0.07, WORN], [-0.2, 0.13, R + 0.07, R + 0.07, c], [0.13, 0.24, R + 0.07, R, IRON]] as const) {
@@ -98,7 +102,7 @@ export function boarGear(m: BoarModel): BoarGear {
   for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; pad.add(new THREE.CylinderGeometry(0.04, 0.04, 0.06, 6).rotateX(Math.PI / 2).translate(Math.sin(a) * 0.26, Math.cos(a) * 0.26, -0.2), COAL); }
   pad.sweep(STEEL, [[-0.25, 0.24, 0, 0.075], [-0.3, 0.52, 0.04, 0.08], [-0.2, 0.8, 0.1, 0.08], [0.06, 0.88, 0.12, 0.08], [0.29, 0.62, 0.07, 0.08], [0.25, 0.24, 0, 0.075]], [0, 0, 1], 8, 3);
   hole.add(new THREE.TorusGeometry(0.2, 0.045, 4, 12).translate(0, 0, -0.2), 0xffffff); hole.add(new THREE.BoxGeometry(0.075, 0.2, 0.05).translate(0, -0.02, -0.2), 0xffffff); hole.add(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8).rotateX(Math.PI / 2).translate(0, 0.06, -0.2), 0xffffff);
-  const lock = new THREE.Group(); lock.add(solid(pad), hole.mesh(lockGlow)); m.head.add(lock);
+  const lock = new THREE.Group(); lock.name = 'khoaHoi'; lock.add(solid(pad), hole.mesh(lockGlow)); m.head.add(lock);
 
   // Khe tản nhiệt: dãy lăng trụ nóng giữa hai thành thép răng cưa, chìm dưới sống lưng khi chưa mở
   const frame = new Carve(), rods = new Carve(), crestGlow = glow(0xffffff, 1);
@@ -108,20 +112,29 @@ export function boarGear(m: BoarModel): BoarGear {
     for (const s of [-1, 1]) frame.sweep(i % 2 ? IRON : COAL, [[s * (w + 0.2), y - 0.62, z, 0.15, 0.13], [s * (w + 0.13), y - 0.08, z + 0.02, 0.13, 0.12], [s * (w - 0.02), y + 0.24, z + 0.06, 0.07, 0.08], [s * (w - 0.12), y + 0.36, z + 0.1, 0.01]], [0, 0, 1], 6, 2, 0.1);
     if (i < 8) frame.add(new THREE.BoxGeometry(w * 1.7, 0.1, 0.09).translate(0, y + 0.18, z + 0.2), WORN);
   }
-  const crest = new THREE.Group(); crest.add(solid(frame), facets(rods.mesh(crestGlow))); m.body.add(crest);
+  const crest = new THREE.Group(); crest.name = 'songHoi'; crest.add(solid(frame), facets(rods.mesh(crestGlow))); m.body.add(crest);
 
   // Bầu xoay sau mỗi van để van quay ra trước, ra sau vẫn dính vào vai; lửa trái, phải tách riêng
   const ball = new Carve(); ball.add(new THREE.IcosahedronGeometry(0.68, 1).translate(0, 0, -0.42), IRON);
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ball.sweep(i % 2 ? RUST : COAL, [[Math.cos(a) * 0.72, Math.sin(a) * 0.72, -0.2, 0.09], [Math.cos(a) * 0.68, Math.sin(a) * 0.68, -0.5, 0.1], [Math.cos(a) * 0.3, Math.sin(a) * 0.3, -1.02, 0.05]], [0, 0, 1], 6, 2); }
   const ballGeo = solid(ball).geometry;
   const vents = m.fans.map((f, i) => {
+    f.name = i ? 'vanHoiR' : 'vanHoiL';
     const rim = f.children[0] as THREE.Mesh, flame = f.children[2] as THREE.Mesh, g = rim.geometry; rim.geometry = mergeGeometries([g, ballGeo])!; g.dispose();
     const mat = i ? m.vents.clone() : m.vents; mat.userData = { hex: m.vents.userData.hex }; flame.material = mat; return mat;
   });
   ballGeo.dispose();
 
-  // Hơi xả từ van: cụm khối mặt phẳng, gần miệng van đỏ cam, ra xa ngả xám kem
-  const steamMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x5a5048, flatShading: true, transparent: true, opacity: 0.62, depthWrite: false }); steamMat.name = 'vucda-hoi'; steamMat.userData.surface = -1;
-  const steam = many(new THREE.IcosahedronGeometry(1, 1), steamMat, PUFFS * 2, false); steam.count = 0; m.root.add(steam);
+  // Mép hơi mờ dần về tiếp tuyến, nhiều lớp hơi nhẹ chồng lên nhau ở miệng van.
+  const steamMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x5a5048, transparent: true, opacity: 0.39, depthWrite: false });
+  steamMat.name = 'vucda-hoi'; steamMat.userData.surface = -1;
+  steamMat.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      diffuseColor.a *= smoothstep(0.18, 1.0, abs(dot(normal, normalize(vViewPosition))));
+      #include <opaque_fragment>
+    `);
+  };
+  const steam = many(new THREE.SphereGeometry(1, 8, 6), steamMat, PUFFS * 2, false); steam.count = 0; m.root.add(steam);
+  for (const o of [finFire, thrownFire, steam]) o.setColorAt(0, new THREE.Color(1, 1, 1));   // có màu từng mảnh ngay từ đầu: gắn sau thì shader đổi loại, dịch lại giữa trận
   return { fins, finFire, thrown, thrownFire, clamp, root, rootGlow, lock, lockGlow, crest, crestGlow, vents, steam };
 }

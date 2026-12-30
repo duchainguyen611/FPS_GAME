@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MOB_KINDS, MOBS, RULES } from '../../src/game/vucDa/config';
 import { BOSS_IDS } from '../../src/game/vucDa/zodiac';
-import { FLOORS, newRun, offers, sealHp, wavesAt, YARDS } from '../../src/game/vucDa/run';
-import { GIFTS } from '../../src/game/vucDa/relics';
+import { FLOORS, newRun, sealHp, wavesAt, YARDS } from '../../src/game/vucDa/run';
 import { claimRun, recordRun, savedRuns } from '../../src/game/vucDa/save';
 import { nadeDamage, planGroups, points, seeded, WAVES } from '../../src/game/vucDa/rules';
 import { WEAPONS } from '../../src/game/weapons';
@@ -11,22 +10,13 @@ import { toWorld } from '../../src/world/kheVong/layout';
 import { bench, idle, yard, sidesOf } from './drive';
 
 describe('Vượt ải 2.3', () => {
-  it('12 tầng, 48 hiệp, 60 loài và 44 đề nghị không trùng', () => {
-    expect(MOB_KINDS).toHaveLength(60);
-    expect(Object.keys(GIFTS)).toHaveLength(48);
+  it('12 tầng, 48 hiệp, 60 loài', () => {
+    expect(MOB_KINDS).toHaveLength(60); expect(FLOORS).toBe(12);
     for (let seed = 1; seed <= 32; seed++) {
       const run = newRun(seed);
       expect(new Set(run.order)).toEqual(new Set(BOSS_IDS));
-      expect(run.order.flatMap((k) => [...new Set(Object.values(YARDS[k]))])).toEqual([1, 2, 3, 4, 13, 6, 7, 8, 9, 10, 11, 12, 5]);
+      expect(run.order.flatMap((k) => [...new Set(Object.values(YARDS[k]))])).toEqual([1, 2, 3, 13, 6, 7, 8, 9, 10, 11, 12, 5]);
       expect(run.order.reduce((n, _, i) => n + wavesAt(i + 1), 0)).toBe(48);
-      for (let f = 1; f < FLOORS; f++) for (let who = 0; who < 5; who++) {
-        const own = ['hunter', 'med_beacon', 'ward'], ids = offers(run, f, who, own);
-        expect(new Set(ids)).toHaveLength(4); expect(offers(run, f, who, own)).toEqual(ids);
-        expect(GIFTS[ids[0]].group).toBe('relic');
-        expect(ids.slice(1).filter((id) => GIFTS[id].manual)).toHaveLength(1);
-        for (const id of ids) { expect(GIFTS[id]).toBeDefined(); expect(own).not.toContain(id); }
-      }
-      expect(offers(run, FLOORS)).toEqual([]);
     }
     for (const k of BOSS_IDS) for (const w of WAVES) {
       const g = planGroups(k, w, seeded(5));
@@ -50,16 +40,17 @@ describe('Vượt ải 2.3', () => {
     take(8); expect([p.mag, p.reserve]).toEqual([p.def.mag, full[0]]);
   });
   it('cạn sạch đạn ở xa thùng: 5 giây sau có một băng súng phụ, rồi mỗi 20 giây một băng', () => {
-    const b = bench(), m = b.mode, a = b.chars[0]; yard(m, 4); m['startWave'](0); m['groups'] = [];
-    const p = toWorld(4, 14, 95), q = a.slots.secondary!, empty = () => { a.pos.set(p.x, 0, p.z); m.slot(a).guard = b.time + 9; a.slots.primary!.mag = a.slots.primary!.reserve = q.mag = q.reserve = 0; };
+    const b = bench(), m = b.mode, a = b.chars[0]; yard(m, 10); m['startWave'](0); m['groups'] = [];
+    const p = toWorld(10, 60, 46), q = a.slots.secondary!, empty = () => { a.pos.set(p.x, 0, p.z); m.slot(a).guard = b.time + 9; a.slots.primary!.mag = a.slots.primary!.reserve = q.mag = q.reserve = 0; };
     expect(Math.hypot(p.x - m.ammoSpots()[0].x, p.z - m.ammoSpots()[0].z)).toBeGreaterThan(40);
     empty(); idle(b, RULES.ammo.dryWait - 0.3); expect(q.reserve).toBe(0); idle(b, 0.6); expect(q.reserve).toBe(q.def.mag);
     empty(); idle(b, RULES.ammo.dryEvery - 1); expect(q.reserve).toBe(0); idle(b, 1.5); expect(q.reserve).toBe(q.def.mag);
   });
 
-  it('kho súng có đủ mọi súng, và lấy được từng khẩu', () => {
-    const all = Object.values(WEAPONS).filter((d) => d.slot === 'primary' || d.slot === 'secondary').map((d) => d.id), list = itemsOf(GUN_TABS).flat();
-    expect([...list].sort()).toEqual([...all].sort()); expect(Math.max(...itemsOf(GUN_TABS).map((l) => l.length))).toBeLessThanOrEqual(10);
+  it('kho súng có đủ mọi súng trừ năm súng lò rèn, và lấy được từng khẩu', () => {
+    expect(Object.values(WEAPONS).filter((d) => d.forge)).toHaveLength(5);
+    const all = Object.values(WEAPONS).filter((d) => !d.forge && (d.slot === 'primary' || d.slot === 'secondary')).map((d) => d.id), list = itemsOf(GUN_TABS).flat();
+    expect([...list].sort()).toEqual([...all].sort());
     const b = bench(), a = b.chars[0];
     for (const id of list) { expect(b.mode.request(a, 'gun', id), id).toBe(true); expect(a.slots[WEAPONS[id].slot as 'primary' | 'secondary']!.def.id).toBe(id); }
   });

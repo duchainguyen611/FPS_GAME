@@ -63,18 +63,20 @@ export class Tele {
   }
   update(s: Strike, t: number, y: number, hue: number) {
     const k = s.shape; if (k.k === 'all') return;
-    const f = Math.min(1, Math.max(0.02, (t - s.start) / Math.max(0.05, s.fire - s.start))), live = t >= s.fire, boss = s.owner === -1, hex = s.mark ? TELE_HEX.mark : live ? TELE_HEX.live : boss ? TELE_HEX.boss : TELE_HEX.mob, col = this.edge.material.color.setHex(hex).multiplyScalar(live ? 2.2 : 1.2 + (f > 0.75 ? Math.sin(t * 30) * 0.5 : 0));
+    const f = Math.min(1, Math.max(0.02, (t - s.start) / Math.max(0.05, s.fire - s.start))), live = t >= s.fire, boss = s.owner === -1, hex = s.mark ? TELE_HEX.mark : boss ? TELE_HEX.boss : TELE_HEX.mob, col = this.edge.material.color.setHex(hex).multiplyScalar(live ? 1 : 1.2 + (f > 0.75 ? Math.sin(t * 30) * 0.5 : 0));
+    // Đã nổ: hiệu ứng của chiêu tự nói vùng trúng (art/), vạch chỉ còn viền mảnh theo màu boss; đòn kéo dài thì giữ viền tới hết
+    const stay = live ? (s.until - s.fire > 0.6 ? 0.5 : 0.5 * Math.max(0, 1 - (t - s.fire) / 0.25)) : 1; if (live) tame(col.setHex(hue), 1.1);
     this.root.visible = true; this.root.position.set(k.x, y, k.z); this.root.rotation.y = k.k === 'circle' || k.k === 'wave' ? 0 : k.yaw;
     if (k.k === 'wave') {
       const r = waveAt(k, t - s.fire), pos = this.edge.geometry.attributes.position as THREE.BufferAttribute, wp = this.wall.geometry.attributes.position as THREE.BufferAttribute, h = live ? 1.05 + Math.sin(t * 17) * 0.12 : 0.35 * f; let n = 0, m = 0;
       const hole = (a: number) => k.gaps.some((g) => { const d = Math.atan2(Math.sin(a - g), Math.cos(a - g)); return Math.abs(d) < Math.PI / 2 && Math.abs(Math.sin(d)) * r < k.gw / 2; });
       for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, b = ((i + 1) / N) * Math.PI * 2; if (hole((a + b) / 2)) continue; const r0 = Math.max(0, r - k.w / 2), r1 = r + k.w / 2, q = [polar(a, r0), polar(a, r1), polar(b, r1), polar(a, r0), polar(b, r1), polar(b, r0)]; for (const [x, z] of q) pos.setXYZ(n++, x, 0, z); const A = polar(a, r), B = polar(b, r); wp.setXYZ(m++, A[0], 0, A[1]); wp.setXYZ(m++, B[0], 0, B[1]); wp.setXYZ(m++, B[0], h, B[1]); wp.setXYZ(m++, A[0], 0, A[1]); wp.setXYZ(m++, B[0], h, B[1]); wp.setXYZ(m++, A[0], h, A[1]); }
       this.edge.geometry.setDrawRange(0, n); this.wall.geometry.setDrawRange(0, m); pos.needsUpdate = wp.needsUpdate = true;
-      this.edge.material.opacity = live ? 0.75 : 0.3 + f * 0.5; tame(this.wall.material.color.setHex(hue), 1.4); this.wall.material.opacity = live ? 0.9 : 0.5 * f; this.safe.material.color.setHex(TELE_HEX.safe); this.safe.material.opacity = 0.2 + Math.sin(t * 6) * 0.06; return;
+      this.edge.material.opacity = live ? 0.22 : 0.3 + f * 0.5; tame(this.wall.material.color.setHex(hue), 1.4); this.wall.material.opacity = live ? 0 : 0.5 * f; this.safe.material.color.setHex(TELE_HEX.safe); this.safe.material.opacity = 0.2 + Math.sin(t * 6) * 0.06; return;
     }
     // Vùng có tâm rỗng (vành) không phóng to được từ tâm: tô đậm dần
     const grow = k.k !== 'ring'; this.fill.scale.set(k.k === 'strip' || !grow ? 1 : f, 1, grow ? f : 1);
-    this.back.material.color.copy(col.clone().setHex(hex)); if (live) tame(this.fill.material.color.setHex(hue), 1.2); else this.fill.material.color.setHex(hex); this.back.material.opacity = s.mark ? 0.3 : boss ? 0.2 : 0.12; this.fill.material.opacity = live ? 0.55 : grow ? 0.34 : 0.4 * f;
+    this.back.material.color.copy(col.clone().setHex(hex)); if (live) tame(this.fill.material.color.setHex(hue), 1.2); else this.fill.material.color.setHex(hex); this.edge.material.opacity = 0.95 * stay; this.back.material.opacity = (s.mark ? 0.3 : boss ? 0.2 : 0.12) * (live ? stay * 0.4 : 1); this.fill.material.opacity = live ? 0.12 * stay : grow ? 0.34 : 0.4 * f;
   }
 }
 /** Số khúc của vành sóng. */

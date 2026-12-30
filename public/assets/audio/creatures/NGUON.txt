@@ -1,0 +1,23 @@
+TIẾNG QUÁI CON, GIỌNG BOSS VƯỢT ẢI VÀ QUÁI VẬT ĐẠI DỊCH: NGUỒN VÀ GIẤY PHÉP
+Tiếng loài vật (<mã>_gam.wav, <mã>_gu.wav): bản ghi loài vật thật, đã cắt, đổi cao độ, trộn và lọc bằng tools/creature-voices/make_voices.py.
+Giọng nói (noi/*.wav): lời thoại viết riêng cho game, đọc bằng mô hình mở Kokoro-82M (giọng am_fenrir, hexgrad, giấy phép Apache 2.0,
+https://huggingface.co/hexgrad/Kokoro-82M), đổi sang giọng mẫu bên dưới bằng mô hình mở Chatterbox (Resemble AI, giấy phép MIT,
+https://huggingface.co/onnx-community/chatterbox-ONNX), rồi hạ trầm và chỉnh âm sắc bằng tools/creature-voices/make_talk.py.
+Giọng mẫu: "Demon voice: No mercy" của phatphrogstudio, Pixabay số 477827, Pixabay Content License (https://pixabay.com/en/service/license/):
+được dùng trong game kể cả thương mại, không bắt buộc ghi công, không được phát tán riêng bản thu gốc.
+Câu mở màn Đại Dịch (../announcer_v2/hunt_begin.wav): đọc và đổi giọng cùng cách với noi/*.wav.
+
+PHẢI GHI CÔNG (CC BY)
+- Howler monkey.ogg, David O'Hara, Wikimedia Commons, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+- Pig grunt - Erdie.ogg, erdie, Wikimedia Commons, CC BY 3.0
+- SoundWel (IASPIASPCastrationCastrSow13Pig217.wav), Zenodo 8252482, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+- Tiếng ngựa hí: Briefer và cộng sự 2015, Scientific Reports, doi 10.1038/srep09989, tệp bổ sung 3, CC BY 4.0
+- Tiếng chó gầm gừ: Faragó và cộng sự 2010, PLOS ONE, doi 10.1371/journal.pone.0015175, tệp S005 và S006, CC BY 2.5 (https://creativecommons.org/licenses/by/2.5/)
+- Tiếng tinh tinh: Schel A, Townsend S, Machanda Z, Zuberbuhler K, Slocombe K 2013, PLOS ONE, doi 10.1371/journal.pone.0076674, tệp S003, CC BY 2.5
+
+PHẠM VI CÔNG CỘNG HOẶC CC0
+- 439280 schots angry-tiger.wav (schots, CC0); Small rooster crowing (alys); Herd of goats bleating (stephan);
+  27alligator2bellow.ogg; Bison.ogg (National Park Service); Rattlesnake.ogg; Wolf howls.ogg; Jem howls.ogg;
+  Male pain grunts (stilgar); Guinea Pig Feeding Wheek.ogg: Wikimedia Commons
+- Bò rừng và nai sừng, thư viện tiếng Yellowstone, nps.gov (National Park Service)
+- Tiếng khỉ mũ, Zenodo 5791103 (CC0)

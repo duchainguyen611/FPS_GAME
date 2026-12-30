@@ -1,9 +1,9 @@
 {
  "map": "da_nang",
- "feet": 57807,
- "boxes": 13679,
- "solid": 13660,
- "tris": 453657,
+ "feet": 57790,
+ "boxes": 13298,
+ "solid": 13280,
+ "tris": 522406,
  "list": [
   {
    "kind": "wall",
@@ -8634,30 +8634,6 @@
    ]
   },
   {
-   "kind": "wall",
-   "noShot": false,
-   "crawl": false,
-   "box": [
-    16,
-    4.5,
-    -10.5,
-    16.25,
-    5.25,
-    -9.5
-   ],
-   "n": 1,
-   "miss": 1,
-   "back": 0,
-   "pts": [
-    [
-     16.13,
-     5.25,
-     -10.25,
-     "trống"
-    ]
-   ]
-  },
-  {
    "kind": "stall",
    "noShot": false,
    "crawl": false,
@@ -8755,30 +8731,6 @@
      -42.63,
      5.25,
      25.63,
-     "trống"
-    ]
-   ]
-  },
-  {
-   "kind": "wall",
-   "noShot": false,
-   "crawl": false,
-   "box": [
-    22,
-    4.5,
-    51.5,
-    22.25,
-    7.25,
-    52
-   ],
-   "n": 1,
-   "miss": 1,
-   "back": 0,
-   "pts": [
-    [
-     22,
-     5.19,
-     51.63,
      "trống"
     ]
    ]

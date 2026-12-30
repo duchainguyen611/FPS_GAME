@@ -3351,41 +3351,6 @@
   "site": "B",
   "side": "T",
   "from": {
-   "x": -60,
-   "y": 4,
-   "z": -9
-  },
-  "yaw": -0.7033,
-  "pitch": 0.0262,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": -50.86,
-   "y": 4,
-   "z": -19.78
-  },
-  "land": {
-   "x": -50.88,
-   "y": 4.06,
-   "z": -19.75
-  },
-  "flightTime": 1.1,
-  "tags": [
-   "execute",
-   "Chợ Sông"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_ch_s_ng_B#1",
-  "purpose": "smoke_ch_s_ng_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "T",
-  "from": {
    "x": -64.5,
    "y": 4,
    "z": -16.5
@@ -3415,7 +3380,7 @@
   }
  },
  {
-  "id": "smoke_ch_s_ng_B#2",
+  "id": "smoke_ch_s_ng_B#1",
   "purpose": "smoke_ch_s_ng_B",
   "type": "luuKhoi",
   "site": "B",
@@ -3440,6 +3405,41 @@
    "z": -19.77
   },
   "flightTime": 1.93,
+  "tags": [
+   "execute",
+   "Chợ Sông"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_ch_s_ng_B#2",
+  "purpose": "smoke_ch_s_ng_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "T",
+  "from": {
+   "x": -63,
+   "y": 2.5,
+   "z": 0
+  },
+  "yaw": -0.5098,
+  "pitch": 0.4363,
+  "strength": 0.737,
+  "throwKind": "Throw",
+  "target": {
+   "x": -50.86,
+   "y": 4,
+   "z": -19.78
+  },
+  "land": {
+   "x": -51.18,
+   "y": 4.06,
+   "z": -19.65
+  },
+  "flightTime": 2,
   "tags": [
    "execute",
    "Chợ Sông"

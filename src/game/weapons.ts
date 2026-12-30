@@ -4,6 +4,9 @@ export type GunId =
   | 'mp7' | 'mp9' | 'mac10' | 'bizon' | 'mp5sd' | 'ump45' | 'p90'
   | 'nova' | 'sawedoff' | 'mag7' | 'xm1014' | 'm249' | 'negev'
   | 'awp' | 'ssg08' | 'g3sg1' | 'scar20'
+  | 'barrett' | 'm200' | 'kar98k' | 'vsk94' | 'scar_l' | 'scar_h' | 'xm8' | 'ktr08' | 'ar70'
+  | 'kriss' | 'kriss_mk5' | 'kriss_dual' | 'thompson' | 'gatling' | 'm240b' | 'm240_tesla' | 'rpk'
+  | 'forge_crossbow' | 'forge_cannon' | 'forge_flame' | 'forge_drum' | 'forge_ray'
   | 'glock18' | 'usp_s' | 'p2000' | 'p250' | 'tec9' | 'five_seven' | 'cz75' | 'deagle' | 'r8' | 'dual_berettas';
 export type GrenadeId = 'luuNo' | 'luuKhoi' | 'luuChop' | 'luuChay' | 'luuMoi';
 export type WeaponId = GunId | GrenadeId | 'dao' | 'bom';
@@ -66,8 +69,22 @@ export interface WeaponDef {
   /**
    * Súng máy "quay nòng": phát đầu bắn chậm (rpmStart), giữ cò thì nhanh dần lên rpm trong `time` giây.
    * Đang ngắm thì bắn ngay ở tốc độ tối đa.
+   * hold: súng 6 nòng — giữ cò cho nòng quay đủ `time` giây rồi đạn mới ra (chưa đủ thì chỉ quay, không bắn).
    */
-  spinUp?: { rpmStart: number; time: number };
+  spinUp?: { rpmStart: number; time: number; hold?: boolean };
+  /** Đạn hạng nặng: xuyên được bao nhiêu mét TƯỜNG ĐẶC (cộng dồn cả đường đạn); súng khác không xuyên được tường. */
+  wallPierce?: number;
+  /** Tia điện nảy sang quái đứng gần con vừa trúng: tầm (m), số con, phần sát thương mỗi con. */
+  arc?: { range: number; count: number; mul: number };
+  /** Vệt đạn màu riêng (mã màu). */
+  tracer?: number;
+  /**
+   * Súng lò rèn: chỉ có từ Ấn Kim Cương của Vượt ải (mã súng = mã ấn), không bán ở đâu. Số là sát thương bền so với súng thường
+   * của chế độ đó; phần nổ, xuyên, đốt, dội sóng nằm ở `p` của ấn trong vucDa/data/an.json.
+   */
+  forge?: number;
+  /** Hệ số sát thương thêm lên quái vật (Đại Dịch, Vượt ải). */
+  monster?: number;
   /** Quạt cò (R8, giữ chuột phải): tốc độ bắn (phát/phút) và độ tản cộng thêm (độ). */
   fan?: { rpm: number; spread: number };
   /** Có chế độ bắn loạt 3 viên (chuột phải để bật/tắt). */
@@ -301,6 +318,196 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     scope: { fov: [40, 15], spread: 0.05, speedMul: 0.5, keep: true },
     pattern: makePattern(20, 1.3, 0.5, 2.1), range: 300, killReward: 300, sound: 'sniper', soundRadius: 85,
   },
+  // ─── Chỉ ở chế độ giải trí (gunRigs.ts), kiểu súng Đột Kích, người dùng 2026-12-29 ───
+  // Cân bằng: không khẩu nào hạ người nhanh hơn khẩu nhanh nhất cùng loại đang có quá 10% (tests/unit/funGuns/funGuns.test.ts); khẩu mạnh
+  // chỗ này phải trả giá chỗ khác (nặng, chậm, giật, nạp lâu).
+  // Barrett: trúng tay chân cũng chết, đạn xuyên cả tường đặc dày tới 0,9 m; đổi lại nặng nhất, lên đạn và nạp chậm nhất
+  barrett: {
+    id: 'barrett', name: 'Dung Nham', slot: 'primary', kind: 'sniper', price: 5700, buySide: 'both',
+    damage: 140, armorPen: 1, rangeMod: 0.99, penetration: 4, wallPierce: 0.9, rpm: 34, automatic: false,
+    mag: 10, reserve: 20, reloadTime: 4.4, drawTime: 1.5, speed: 4.3,
+    spreadStand: 5.5, spreadCrouch: 4.2, spreadMove: 13, spreadAir: 17, spreadPerShot: 0.8,
+    scope: { fov: [32, 9], spread: 0.02, speedMul: 0.4 },
+    pattern: makePattern(10, 3.6, 0.6, 0.4), range: 300, killReward: 100, sound: 'sniper', soundRadius: 95,
+  },
+  // CheyTac M200: khoá nòng có giảm thanh, xa mấy cũng không giảm sát thương, nạp nhanh hơn Diều Hâu; giữa hai phát lâu hơn
+  m200: {
+    id: 'm200', name: 'Sếu Đầu Đỏ', slot: 'primary', kind: 'sniper', price: 5000, buySide: 'both',
+    damage: 110, armorPen: 0.98, rangeMod: 1, penetration: 3.5, rpm: 36, automatic: false,
+    mag: 7, reserve: 28, reloadTime: 3.2, drawTime: 1.25, speed: 4.9,
+    spreadStand: 4.8, spreadCrouch: 3.8, spreadMove: 11, spreadAir: 15, spreadPerShot: 0,
+    scope: { fov: [28, 7], spread: 0.012, speedMul: 0.5 },
+    pattern: makePattern(7, 2.4, 0.2, 0.3), range: 300, killReward: 100, sound: 'silenced', soundRadius: 30,
+  },
+  // Kar98k: nhẹ, rút nhanh, 5 viên; trúng ngực trở lên là hạ người không giáp
+  kar98k: {
+    id: 'kar98k', name: 'Hươu Cao Cổ', slot: 'primary', kind: 'sniper', price: 2600, buySide: 'both',
+    damage: 97, armorPen: 0.88, rangeMod: 0.985, penetration: 2.5, rpm: 45, automatic: false,
+    mag: 5, reserve: 30, reloadTime: 2.8, drawTime: 0.95, speed: 5.7,
+    spreadStand: 2.6, spreadCrouch: 2, spreadMove: 7, spreadAir: 6, spreadPerShot: 0,
+    scope: { fov: [36, 14], spread: 0.03, speedMul: 0.8 },
+    pattern: makePattern(5, 2, 0.2, 0.6), range: 300, killReward: 200, sound: 'sniper', soundRadius: 82,
+  },
+  // VSK-94: bắn tỉa liên thanh có giảm thanh, 20 viên, sát thương thấp nhất nhóm bắn tỉa
+  vsk94: {
+    id: 'vsk94', name: 'Mèo Mun', slot: 'primary', kind: 'sniper', price: 3600, buySide: 'both',
+    damage: 50, armorPen: 0.82, rangeMod: 0.93, penetration: 2, rpm: 360, automatic: true,
+    mag: 20, reserve: 60, reloadTime: 2.8, drawTime: 1, speed: 5.5,
+    spreadStand: 1.4, spreadCrouch: 1.1, spreadMove: 6, spreadAir: 9, spreadPerShot: 0.24,
+    scope: { fov: [36], spread: 0.08, speedMul: 0.7, keep: true },
+    pattern: makePattern(20, 0.85, 0.9, 1.3), range: 180, killReward: 300, sound: 'silenced', soundRadius: 24,
+  },
+  // SCAR Light: nhẹ, chuẩn, bắn nhanh nên mau cạn băng, giật vừa tới mạnh
+  scar_l: {
+    id: 'scar_l', name: 'Kỳ Đà', slot: 'primary', kind: 'rifle', price: 3000, buySide: 'both',
+    damage: 31, armorPen: 0.74, rangeMod: 0.975, penetration: 2, rpm: 700, automatic: true,
+    mag: 30, reserve: 90, reloadTime: 2.75, drawTime: 1, speed: 5.65,
+    spreadStand: 0.2, spreadCrouch: 0.13, spreadMove: 4.8, spreadAir: 8.5, spreadPerShot: 0.09,
+    scope: { fov: [55], spread: 0.11, speedMul: 0.85, keep: true, sight: 'dot' },
+    pattern: makePattern(30, 0.54, 1.5, 0.5), range: 200, killReward: 300, sound: 'rifle2', soundRadius: 74,
+  },
+  // SCAR Heavy: đạn 7,62 mạnh từng viên; băng 20, rút và nạp chậm hơn bản nhẹ
+  scar_h: {
+    id: 'scar_h', name: 'Hà Mã', slot: 'primary', kind: 'rifle', price: 3300, buySide: 'both',
+    damage: 40, armorPen: 0.82, rangeMod: 0.985, penetration: 2.4, rpm: 520, automatic: true,
+    mag: 20, reserve: 60, reloadTime: 3.1, drawTime: 1.15, speed: 5.3,
+    spreadStand: 0.26, spreadCrouch: 0.17, spreadMove: 5.6, spreadAir: 9, spreadPerShot: 0.13,
+    pattern: makePattern(20, 0.72, 1.6, 1.6), range: 220, killReward: 300, sound: 'rifle', soundRadius: 74,
+  },
+  // XM8: ống ngắm liền thân
+  xm8: {
+    id: 'xm8', name: 'Cá Heo', slot: 'primary', kind: 'rifle', price: 3200, buySide: 'both',
+    damage: 30, armorPen: 0.78, rangeMod: 0.98, penetration: 2, rpm: 680, automatic: true,
+    mag: 30, reserve: 90, reloadTime: 2.8, drawTime: 1, speed: 5.55,
+    spreadStand: 0.23, spreadCrouch: 0.15, spreadMove: 5, spreadAir: 8.8, spreadPerShot: 0.085,
+    scope: { fov: [40], spread: 0.08, speedMul: 0.8, keep: true },
+    pattern: makePattern(30, 0.42, 1.2, 2.4), range: 220, killReward: 300, sound: 'rifle2', soundRadius: 70,
+  },
+  // KTR-08: thay đạn nhanh nhất nhóm súng trường, băng 35 viên; sát thương thấp hơn Cọp Vằn, càng xa càng yếu
+  ktr08: {
+    id: 'ktr08', name: 'Gõ Kiến', slot: 'primary', kind: 'rifle', price: 3000, buySide: 'both',
+    damage: 34, armorPen: 0.76, rangeMod: 0.97, penetration: 2, rpm: 600, automatic: true,
+    mag: 35, reserve: 105, reloadTime: 2.1, drawTime: 0.9, speed: 5.5,
+    spreadStand: 0.28, spreadCrouch: 0.19, spreadMove: 5.4, spreadAir: 9, spreadPerShot: 0.11,
+    pattern: makePattern(35, 0.56, 1.7, 2.9), range: 200, killReward: 300, sound: 'rifle', soundRadius: 70,
+  },
+  // AR-70: chuột phải đổi sang bắn loạt 3 viên
+  ar70: {
+    id: 'ar70', name: 'Nhái Bén', slot: 'primary', kind: 'rifle', price: 2700, buySide: 'both',
+    damage: 32, armorPen: 0.72, rangeMod: 0.975, penetration: 2, rpm: 650, automatic: true,
+    mag: 30, reserve: 90, reloadTime: 2.75, drawTime: 0.95, speed: 5.6,
+    spreadStand: 0.24, spreadCrouch: 0.16, spreadMove: 5, spreadAir: 8.8, spreadPerShot: 0.095,
+    burst: true,
+    pattern: makePattern(30, 0.5, 1.3, 3.4), range: 200, killReward: 300, sound: 'rifle2', soundRadius: 70,
+  },
+  // Kriss: bắn rất nhanh mà giật nhẹ, từng viên yếu, xa là đuối
+  kriss: {
+    id: 'kriss', name: 'Kiến Lửa', slot: 'primary', kind: 'smg', price: 1900, buySide: 'both',
+    damage: 23, armorPen: 0.6, rangeMod: 0.82, penetration: 1, rpm: 1050, automatic: true,
+    mag: 35, reserve: 105, reloadTime: 2.2, drawTime: 0.95, speed: 6.1,
+    spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 2, spreadAir: 7, spreadPerShot: 0.1,
+    pattern: makePattern(35, 0.26, 1, 0.9), range: 140, killReward: 600, sound: 'smg', soundRadius: 60,
+  },
+  // MK5: bản nâng cấp — băng 45 viên, kính điểm đỏ, vệt đạn hổ phách; nặng hơn, nạp lâu hơn bản thường
+  kriss_mk5: {
+    id: 'kriss_mk5', name: 'Than Hồng', slot: 'primary', kind: 'smg', price: 2600, buySide: 'both',
+    damage: 24, armorPen: 0.63, rangeMod: 0.84, penetration: 1, rpm: 1000, automatic: true,
+    mag: 45, reserve: 135, reloadTime: 2.8, drawTime: 1, speed: 5.9, tracer: 0xe8a040,
+    spreadStand: 0.5, spreadCrouch: 0.4, spreadMove: 2.1, spreadAir: 7, spreadPerShot: 0.095,
+    scope: { fov: [58], spread: 0.34, speedMul: 0.9, keep: true, sight: 'dot' },
+    pattern: makePattern(45, 0.26, 1, 2), range: 150, killReward: 600, sound: 'smg', soundRadius: 60,
+  },
+  // Hai khẩu hai tay: xả nhanh nhất, tản rộng gấp đôi nên chỉ mạnh khi áp sát, thay đạn lâu
+  kriss_dual: {
+    id: 'kriss_dual', name: 'Cua Đá', slot: 'primary', kind: 'smg', price: 2800, buySide: 'both',
+    damage: 21, armorPen: 0.58, rangeMod: 0.76, penetration: 1, rpm: 1400, automatic: true,
+    mag: 70, reserve: 140, reloadTime: 3.9, drawTime: 1.1, speed: 5.8,
+    spreadStand: 1.2, spreadCrouch: 1.05, spreadMove: 1.5, spreadAir: 7, spreadPerShot: 0.05,
+    pattern: makePattern(70, 0.2, 1.2, 0.4), range: 110, killReward: 600, sound: 'smg', soundRadius: 62,
+  },
+  // Thompson: băng trống 50 viên, đạn to nặng ký ở gần, tản rộng và đuối nhanh khi xa
+  thompson: {
+    id: 'thompson', name: 'Bói Cá', slot: 'primary', kind: 'smg', price: 2300, buySide: 'both',
+    damage: 28, armorPen: 0.6, rangeMod: 0.78, penetration: 1, rpm: 800, automatic: true,
+    mag: 50, reserve: 150, reloadTime: 3.2, drawTime: 1, speed: 5.8,
+    spreadStand: 0.65, spreadCrouch: 0.52, spreadMove: 2.1, spreadAir: 7.5, spreadPerShot: 0.1,
+    pattern: makePattern(50, 0.32, 1.2, 1.6), range: 140, killReward: 600, sound: 'smg', soundRadius: 62,
+  },
+  // Gatling: giữ cò 0,9 giây cho 6 nòng quay đủ mới ra đạn, chậm nhất khi mang; mạnh hơn khi bắn quái
+  gatling: {
+    id: 'gatling', name: 'Thần Công', slot: 'primary', kind: 'rifle', price: 6500, buySide: 'both',
+    damage: 22, armorPen: 0.75, rangeMod: 0.96, penetration: 2, rpm: 1200, automatic: true, monster: 1.15,
+    mag: 200, reserve: 400, reloadTime: 6.5, drawTime: 1.5, speed: 4.2,
+    spreadStand: 1.15, spreadCrouch: 0.85, spreadMove: 5, spreadAir: 10, spreadPerShot: 0.03,
+    spinUp: { rpmStart: 1200, time: 0.9, hold: true },
+    pattern: makePattern(200, 0.26, 1.9, 0.2), range: 200, killReward: 300, sound: 'heavy', soundRadius: 85,
+  },
+  // M240B: từng viên mạnh nhất nhóm súng máy, giật mạnh
+  m240b: {
+    id: 'm240b', name: 'Trăn Gấm', slot: 'primary', kind: 'rifle', price: 5400, buySide: 'both',
+    damage: 37, armorPen: 0.8, rangeMod: 0.98, penetration: 2.4, rpm: 580, automatic: true, monster: 1.08,
+    mag: 100, reserve: 200, reloadTime: 5.6, drawTime: 1.25, speed: 4.8,
+    spreadStand: 0.65, spreadCrouch: 0.45, spreadMove: 6.2, spreadAir: 10, spreadPerShot: 0.11,
+    pattern: makePattern(100, 0.52, 2.1, 1.1), range: 220, killReward: 300, sound: 'heavy', soundRadius: 82,
+  },
+  // Bản Tesla: phát trúng quái phóng tia điện sang tối đa 3 con đứng gần
+  m240_tesla: {
+    id: 'm240_tesla', name: 'Lươn Điện', slot: 'primary', kind: 'rifle', price: 6200, buySide: 'both',
+    damage: 32, armorPen: 0.8, rangeMod: 0.98, penetration: 2, rpm: 600, automatic: true,
+    arc: { range: 4.5, count: 3, mul: 0.35 }, tracer: 0x5fc8e6,
+    mag: 100, reserve: 200, reloadTime: 5.4, drawTime: 1.25, speed: 4.8,
+    spreadStand: 0.65, spreadCrouch: 0.45, spreadMove: 6, spreadAir: 10, spreadPerShot: 0.1,
+    pattern: makePattern(100, 0.46, 1.9, 2.5), range: 200, killReward: 300, sound: 'heavy', soundRadius: 82,
+  },
+  // RPK: súng máy nhẹ, băng 75 viên, nạp nhanh, càn quét khi đang di chuyển
+  rpk: {
+    id: 'rpk', name: 'Gà Chọi', slot: 'primary', kind: 'rifle', price: 3900, buySide: 'both',
+    damage: 33, armorPen: 0.77, rangeMod: 0.975, penetration: 2, rpm: 600, automatic: true, monster: 1.05,
+    mag: 75, reserve: 150, reloadTime: 3.8, drawTime: 1.1, speed: 5.15,
+    spreadStand: 0.45, spreadCrouch: 0.3, spreadMove: 4.8, spreadAir: 9.5, spreadPerShot: 0.1,
+    pattern: makePattern(75, 0.5, 1.9, 3.1), range: 200, killReward: 300, sound: 'heavy', soundRadius: 76,
+  },
+  // ─── Súng lò rèn của Vượt ải (Ấn Kim Cương) ───
+  // Nỏ Năm Tên: mỗi phát năm mũi tên xòe ngang, mỗi mũi xuyên thêm quái phía sau
+  forge_crossbow: {
+    id: 'forge_crossbow', name: 'Nỏ Năm Tên', slot: 'primary', kind: 'rifle', price: 0, buySide: 'both', forge: 1.3,
+    damage: 24, armorPen: 0.8, rangeMod: 0.97, penetration: 1, rpm: 150, automatic: true,
+    mag: 20, reserve: 80, reloadTime: 2.6, drawTime: 1, speed: 5.6, pellets: 5, pelletSpread: 1.5, tracer: 0xffd070,
+    spreadStand: 0.3, spreadCrouch: 0.2, spreadMove: 2, spreadAir: 6, spreadPerShot: 0.2,
+    pattern: makePattern(20, 0.7, 0.5, 0.7), range: 120, killReward: 300, sound: 'silenced', soundRadius: 40,
+  },
+  // Pháo Rung Núi: bắn chậm, đạn nổ
+  forge_cannon: {
+    id: 'forge_cannon', name: 'Pháo Rung Núi', slot: 'primary', kind: 'rifle', price: 0, buySide: 'both', forge: 1.1,
+    damage: 200, armorPen: 0.9, rangeMod: 1, penetration: 0, rpm: 75, automatic: true,
+    mag: 8, reserve: 32, reloadTime: 3.2, drawTime: 1.2, speed: 5, tracer: 0xff9a40,
+    spreadStand: 0.3, spreadCrouch: 0.2, spreadMove: 2, spreadAir: 6, spreadPerShot: 0.4,
+    pattern: makePattern(8, 1.6, 0.6, 1.3), range: 120, killReward: 300, sound: 'heavy', soundRadius: 85,
+  },
+  // Họng Lửa: phun lửa gần, trúng mọi quái phía trước
+  forge_flame: {
+    id: 'forge_flame', name: 'Họng Lửa', slot: 'primary', kind: 'rifle', price: 0, buySide: 'both', forge: 1.35,
+    damage: 26, armorPen: 0.8, rangeMod: 1, penetration: 0, rpm: 600, automatic: true,
+    mag: 100, reserve: 300, reloadTime: 3.4, drawTime: 1.1, speed: 5.6, tracer: 0xff7a1a,
+    spreadStand: 0.8, spreadCrouch: 0.8, spreadMove: 1, spreadAir: 3, spreadPerShot: 0,
+    pattern: makePattern(100, 0.1, 0.5, 0.3), range: 10, killReward: 300, sound: 'heavy', soundRadius: 60,
+  },
+  // Rền Vang: súng trường băng tròn, đủ số viên trúng thì dội sóng
+  forge_drum: {
+    id: 'forge_drum', name: 'Rền Vang', slot: 'primary', kind: 'rifle', price: 0, buySide: 'both', forge: 1.15,
+    damage: 34, armorPen: 0.8, rangeMod: 0.98, penetration: 2, rpm: 600, automatic: true,
+    mag: 60, reserve: 240, reloadTime: 2.8, drawTime: 1, speed: 5.4, tracer: 0xffc65a,
+    spreadStand: 0.35, spreadCrouch: 0.25, spreadMove: 3.4, spreadAir: 8, spreadPerShot: 0.09,
+    pattern: makePattern(60, 0.42, 1.5, 2.2), range: 200, killReward: 300, sound: 'rifle', soundRadius: 72,
+  },
+  // Tia Xuyên Mây: tia sáng xuyên cả hàng, bắn xa không giảm
+  forge_ray: {
+    id: 'forge_ray', name: 'Tia Xuyên Mây', slot: 'primary', kind: 'rifle', price: 0, buySide: 'both', forge: 1.3,
+    damage: 75, armorPen: 0.95, rangeMod: 1, penetration: 2, rpm: 240, automatic: true,
+    mag: 24, reserve: 96, reloadTime: 2.4, drawTime: 1, speed: 5.6, tracer: 0x9fe8ff,
+    spreadStand: 0.12, spreadCrouch: 0.08, spreadMove: 2.4, spreadAir: 6, spreadPerShot: 0.06,
+    pattern: makePattern(24, 0.55, 0.5, 1.8), range: 250, killReward: 300, sound: 'rifle2', soundRadius: 70,
+  },
   // ─── Súng lục ───
   glock18: {
     id: 'glock18', name: 'Chào Mào', slot: 'secondary', kind: 'pistol', price: 200, buySide: 'attack',
@@ -390,7 +597,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   luuMoi: grenade('luuMoi', 'Lựu mồi', 50),
   // ─── Bom ───
   bom: {
-    id: 'bom', name: 'Bom', slot: 'bomb', kind: 'bomb', price: 0, buySide: 'attack',
+    id: 'bom', name: 'Lõi Nóng', slot: 'bomb', kind: 'bomb', price: 0, buySide: 'attack',
     damage: 0, armorPen: 1, rangeMod: 1, penetration: 0, rpm: 60, automatic: false,
     mag: 0, reserve: 0, reloadTime: 0, drawTime: 0.5, speed: 6.35, ...NONE,
     range: 0, killReward: 0, sound: 'knife', soundRadius: 0,

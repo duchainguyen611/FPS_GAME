@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rigOf } from './gunRigs';
 
 /** Gốc xoay của lớp rút (toạ độ root ≈ camera): chỗ tay phải cầm súng, để súng xoay quanh tay chứ không quanh mắt */
 export const DRAW_PIVOT = new THREE.Vector3(0.09, -0.15, -0.32);
@@ -239,7 +240,7 @@ const BY_ID: Record<string, string> = {
 
 /** Chọn kiểu rút theo id súng, rơi về theo loại (kind); null = không đè (lựu, bom...) */
 export function drawStyleFor(id: string, kind: string): DrawStyle | null {
-  const k = BY_ID[id] ?? (kind === 'pistol' || kind === 'smg' || kind === 'knife' ? kind
+  const k = BY_ID[id] ?? BY_ID[rigOf(id)] ?? (kind === 'pistol' || kind === 'smg' || kind === 'knife' ? kind
     : kind === 'rifle' ? 'm4Style' : kind === 'shotgun' ? 'pump' : kind === 'sniper' ? 'bolt' : null);
   return k ? DRAW_STYLES[k] : null;
 }

@@ -98,6 +98,7 @@ def prism(outline, axis, lo, hi, mat, bevel=0.0012, slant=None, scale_hi=1.0, xs
     bm.faces.new(r0); bm.faces.new(r1[::-1])
     if xscale:   # thon theo chiều dọc súng: nhân bề ngang x theo z (glTF z = -y Blender)
         for v in bm.verts: v.co.x *= xscale(-v.co.y)
+        bm.normal_update()          # đa giác lõm phải có pháp tuyến thì mới chia tam giác đúng
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     PARTS.append((bm, mat, bevel)); return bm

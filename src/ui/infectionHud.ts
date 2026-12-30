@@ -12,25 +12,28 @@ import {
 import { type InfAction, type InfectionMode } from '../game/infection/mode';
 import { zombieMaxHp, type InfEvent, type InfSlot, type RoundWinner } from '../game/infection/rules';
 import { WEAPONS, type GrenadeId, type WeaponId } from '../game/weapons';
-import { GUN_TABS, itemsOf, WHEEL_GAP, type ShopTab } from './gunTabs';
-import { creatureFigureUrl, creatureHandUrl, creaturePortraitUrl } from '../game/portraits';
-import { colorIconUrl } from '../game/weaponIcons';
+import { GunShop } from './gunShop';
+import { GUN_TABS, itemsOf, listsOf, type ShopTab } from './gunTabs';
+import { creatureFigureUrl, creatureHandUrl, creaturePortraitUrl, heroWeaponUrl } from '../game/portraits';
 import { ARMOR, BOSS, CELLS, CLAW, heroCut, MORPH_VIEW, RAYS, SCRATCH } from './infectionArt';
 import { InfectionBadges, type Strike } from './infectionBadges';
+import { clock, faceCell, headRow, nameCell, num as cell, rank, row, scoreBar, side, TabBoard, title, twoColumns, type BoardView } from './tabBoard';
+import { VucDaHits } from './vucDaHits';
 
-export { CLAW, heroIcon } from './infectionArt';
+export { CLAW, heroIcon, KNIFE } from './infectionArt';
 
 /** Ảnh toàn thân zombie / Hero trên thẻ chọn. */
 const figure = (id: ZombieId | HeroId) => { const u = creatureFigureUrl(id); return u ? `<img class="inf-fig" src="${u}" alt="">` : ''; };
 export type InfPanel = 'shop' | 'class' | 'hero';
 
-/** 7 nhóm của cửa hàng, bấm 1→7 (người dùng 2026-12-25): đủ mọi súng và lựu đạn trong bảng vũ khí; dao lúc nào cũng mang sẵn. */
+/** 7 nhóm của cửa hàng (người dùng 2026-12-25): đủ mọi súng và lựu đạn trong bảng vũ khí; dao lúc nào cũng mang sẵn. */
 const TABS: ShopTab[] = [
   ...GUN_TABS,
   { name: 'Lựu đạn', has: (d) => d.kind === 'grenade' && !INFECTION.bannedGrenades.includes(d.id as GrenadeId) },
 ];
-/** Món của từng nhóm, theo thứ tự phím. */
+/** Món của từng nhóm. */
 export const SHOP_ITEMS = itemsOf(TABS);
+const SHOP = listsOf(TABS);
 const WINNER: Record<RoundWinner, string> = { human: 'CHIẾN BINH THẮNG', zombie: 'QUÁI VẬT THẮNG', draw: 'HÒA' };
 const SERUM = '<svg viewBox="0 0 24 24" aria-label="Huyết thanh"><path d="M9 2h6v2h-1v5l4.6 8.6A3 3 0 0 1 16 22H8a3 3 0 0 1-2.6-4.4L10 9V4H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 15h8l1.6 3.2A1.4 1.4 0 0 1 16.3 20H7.7a1.4 1.4 0 0 1-1.3-1.8z" fill="currentColor"/></svg>';
 /** Icon nhỏ trên đầu từng người khi nhìn bằng mắt Quái Trùm: đầu và vai người, mũi nhọn chỉ xuống. */
@@ -56,6 +59,14 @@ export function clearOf(x: number, y: number, note: Pick<DOMRect, 'left' | 'righ
   const up = note.top - 2, down = note.bottom + PLATE.h + 2;
   return y - up < down - y ? up : down;
 }
+/** Phần hồi chiêu còn lại, 1 (vừa dùng) → 0 (dùng được): bề rộng mảng đen phủ trên ô kỹ năng. */
+export const coolLeft = (wait: number, total: number) => total > 0 ? Math.min(1, Math.max(0, wait / total)) : 0;
+/** Vừa hồi xong trong chừng này giây thì ô kỹ năng loé sáng một lần. */
+const READY_FLASH = 0.6;
+/** Kỹ năng có thời gian tác dụng: lớp phủ mép màn hình giữ tới lúc hết. */
+const HOLD: readonly SkillKind[] = ['shield', 'dash', 'rush', 'veil', 'jump'];
+/** Một ô kỹ năng ở góc phải dưới. `ready`, `active`: mốc giây dùng được / hết tác dụng; `now`: chữ thay cho trạng thái (đang cầm bom). */
+interface SkillCard { id: 'use' | 'lastWeapon'; name: string; tip: string; color: number; ready: number; active: number; total: number; now?: string }
 /** Một dấu nổi trên màn hình; `pin`: ra ngoài khung nhìn thì ẩn thay vì kẹp vào mép. */
 interface Mark { x: number; y: number; z: number; html: string; cls: string; pin: boolean; /** Tỉ lệ phóng (bỏ trống = 1). */ k?: number }
 
@@ -70,8 +81,7 @@ export class InfectionHud {
   private root = document.createElement('div');
   private q = <T extends HTMLElement = HTMLElement>(s: string) => this.root.querySelector<T>(s)!;
   /** Nhóm đang mở trong cửa hàng; -1: đang ở bảng 7 nhóm. */
-  private tab = -1;
-  private wheelAt = -1e9;
+  private shop = new GunShop();
   private cache = new Map<string, string>();
   private noteLeft = 0;
   /** Khung dòng thông báo đang hiện, để biển tên trên đầu né ra. */
@@ -80,15 +90,23 @@ export class InfectionHud {
   private veil = document.createElement('div');
   /** Lớp phủ mép màn hình lúc chính mình (hoặc người đang xem) dùng kỹ năng quái vật. */
   private castEl = document.createElement('div');
+  /** Đã vẽ sẵn các lớp phủ màn hình chưa ({@link warm}). */
+  private warmed = false;
   private casting: { id: number; hold: boolean; left: number } | null = null;
   /** Huy hiệu hạ gục / lây nhiễm của chính người chơi. */
   private badges = new InfectionBadges();
+  /** Số sát thương bay lên chỗ trúng, chung kiểu với Vượt ải (chỉ dùng phần số, huy hiệu đã có riêng). */
+  readonly hits = new VucDaHits();
   /** Hồi máu của zombie đang xem: mốc nhịp trước, còn hiện chữ ngắt hồi tới lúc nào. */
   private mend = { id: -1, at: 0, brokenUntil: 0 };
+  /** Ô kỹ năng đang hiện, để mảng đen hồi chiêu chạy mượt từng khung mà không dựng lại chữ. */
+  private cards: SkillCard[] = [];
   private openedDead = false;
   private openedTurning = false;
   private m: InfectionMode | null = null;
   private p: Character | null = null;
+
+  private board: TabBoard;
 
   constructor(parent: HTMLElement) {
     this.root.id = 'inf-hud';
@@ -96,17 +114,20 @@ export class InfectionHud {
     this.root.innerHTML = '<div class="inf-scratch"></div><div class="inf-cut"></div><div class="inf-top"></div><div class="inf-count"></div><div class="inf-note"></div><div class="inf-rage"></div><div class="inf-line"></div><div class="inf-lv"></div><div class="inf-me"></div><div class="inf-paw"></div><div class="inf-marks"></div><div class="inf-alert"></div>'
       + '<div class="inf-hint"></div><div class="inf-board hidden"></div><div class="inf-panel hidden"></div>';
     parent.append(this.root);
+    this.board = new TabBoard(this.q('.inf-board'));
     this.q('.inf-panel').addEventListener('click', (e) => this.press((e.target as HTMLElement).closest('button')));
     this.q('.inf-marks').after(this.badges.el);
+    this.root.prepend(this.hits.layer);
     this.veil.className = 'inf-morph';
     this.castEl.className = 'inf-cast';
     parent.prepend(this.veil, this.castEl);
-    window.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
+    this.shop.onTake = (id) => this.onAct('equip', id);
   }
 
   show(on: boolean) {
     this.root.classList.toggle('hidden', !on);
     if (on) this.badges.ready(); else this.badges.clear();
+    this.hits.clear();
     this.veil.innerHTML = this.q('.inf-scratch').innerHTML = this.q('.inf-cut').innerHTML = '';
     this.endCast();
     this.close();
@@ -131,18 +152,12 @@ export class InfectionHud {
       : panel === 'hero' ? r.phase === 'active' && s.offer
         : r.phase === 'active' && !s.boss && (s.role === 'zombie' || s.role === 'respawning');   // đang là người thì không mở bảng này (người dùng 2026-12-25)
   }
-  /** Phím B: cửa hàng lúc chuẩn bị (đang xem một nhóm súng thì lùi về 7 nhóm), bảng chọn chủng khi đã là quái vật. */
+  /** Phím B: cửa hàng lúc chuẩn bị, bảng chọn chủng khi đã là quái vật. */
   toggle(m: InfectionMode, p: Character) {
-    if (this.back()) return;
     if (this.panel) { this.close(); return; }
     this.open(m.rules.phase === 'prep' ? 'shop' : 'class', m, p);
   }
-  /** Từ danh sách súng lùi về 7 nhóm. false: không có gì để lùi. */
-  back(): boolean {
-    if (this.panel !== 'shop' || this.tab < 0) return false;
-    this.setTab(-1);
-    return true;
-  }
+  back() { if (this.panel === 'shop') this.shop.back(); }
   open(panel: InfPanel, m: InfectionMode, p: Character) {
     if (!this.allowed(panel, m, p) || this.panel === panel) return;
     this.panel = panel;
@@ -150,7 +165,8 @@ export class InfectionHud {
     this.p = p;
     this.openedDead = m.role(p) === 'respawning';
     this.openedTurning = m.turning(p);
-    this.tab = -1;
+    this.cache.delete('.inf-panel');
+    if (panel === 'shop') { this.q('.inf-panel').replaceChildren(this.shop.root); this.shop.open(); }
     this.q('.inf-panel').classList.remove('hidden');
     this.q('.inf-hint').textContent = '';
     this.draw();
@@ -158,6 +174,7 @@ export class InfectionHud {
   /** unlocked: đóng bằng Esc nên trình duyệt đã nhả chuột → nhắc bấm phím để chơi tiếp. */
   close(unlocked = false) {
     this.panel = null;
+    this.shop.close();
     this.q('.inf-panel').classList.add('hidden');
     this.q('.inf-hint').textContent = unlocked ? 'Bấm phím bất kỳ hoặc click để điều khiển' : '';
   }
@@ -171,23 +188,20 @@ export class InfectionHud {
 
   private draw() {
     const m = this.m!, p = this.p!;
-    this.html('.inf-panel', this.panel === 'shop' ? this.shopHtml(m, p) : this.panel === 'class' ? this.classHtml(m, p) : this.heroHtml(m));
+    if (this.panel === 'shop') { this.drawShop(m, p); return; }
+    this.html('.inf-panel', this.panel === 'class' ? this.classHtml(m, p) : this.heroHtml(m));
     const t = this.root.querySelector('.inf-left');
-    if (t) t.textContent = String(secs(this.panel === 'shop' ? m.rules.timeLeft : (m.turning(p) ? m.slot(p).turnUntil : m.slot(p).respawnAt) - m.rules.time));
+    if (t) t.textContent = String(secs((m.turning(p) ? m.slot(p).turnUntil : m.slot(p).respawnAt) - m.rules.time));
   }
 
   private owned(p: Character, id: WeaponId) { return id === 'dao' || p.slots.primary?.def.id === id || p.slots.secondary?.def.id === id || p.grenades.some((g) => g === id); }
 
-  private shopHtml(_m: InfectionMode, p: Character) {
-    const img = (id: WeaponId) => { const u = colorIconUrl(id); return u ? `<img alt="" src="${u}">` : ''; }, n = (i: number) => (i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : '');
-    const has = (l: readonly WeaponId[]) => l.find((id) => this.owned(p, id)), t = this.tab, nades = t === TABS.length - 1;
-    const cards = t < 0
-      ? TABS.map((g, i) => { const own = has(SHOP_ITEMS[i]); return `<button data-tab="${i}" class="${own ? 'on' : ''}">${n(i)}${img(own ?? SHOP_ITEMS[i][0])}<span>${g.name}</span>${own ? `<small>${i === TABS.length - 1 ? `Đang mang ${p.grenades.length} quả` : WEAPONS[own].name}</small>` : ''}</button>`; })
-      : SHOP_ITEMS[t].map((id, i) => { const own = this.owned(p, id); return `<button data-item="${id}" class="${own ? 'on' : ''}">${n(i)}${img(id)}<span>${WEAPONS[id].name}</span>${own ? `<small>${nades ? `Mang ${p.grenades.filter((x) => x === id).length}/${INFECTION.grenadePerType}` : 'Đang mang'}</small>` : ''}</button>`; });
-    const carry = [p.slots.primary?.def.id, p.slots.secondary?.def.id, ...p.grenades].filter((x) => !!x).map((id) => WEAPONS[id as WeaponId].name).join(', ');
-    return `<header><b>${t < 0 ? 'CHỌN NHÓM SÚNG' : TABS[t].name.toUpperCase()}</b><span>Miễn phí, đóng sau <b class="inf-left"></b> giây</span></header>`
-      + `<div class="inf-guns" style="--n:${Math.min(5, cards.length > 5 ? Math.ceil(cards.length / 2) : cards.length)}">${cards.join('')}</div>`
-      + `<footer>${t < 0 ? '' : '<button data-back="1">Quay lại 7 nhóm</button>'}<span>${nades ? `Đang mang ${p.grenades.length}/${INFECTION.grenadeSlots} quả, mỗi loại tối đa ${INFECTION.grenadePerType}. Đủ ${INFECTION.grenadePerType} thì bấm nữa để bỏ` : `Đang mang: ${carry}`}</span><span>${key('buy')}${t < 0 ? 'đóng' : 'hoặc chuột phải: quay lại'}</span></footer>`;
+  private drawShop(m: InfectionMode, p: Character) {
+    const count = (id: WeaponId) => p.grenades.filter((x) => x === id).length;
+    this.shop.draw({
+      lists: SHOP, closesIn: m.rules.timeLeft, own: (id) => this.owned(p, id),
+      badge: (id) => (WEAPONS[id].kind === 'grenade' ? `Mang ${count(id)}/${INFECTION.grenadePerType}` : 'Đang mang'),
+    });
   }
 
   private classHtml(m: InfectionMode, p: Character) {
@@ -209,24 +223,9 @@ export class InfectionHud {
 
   // ───────── Chuột / phím trong bảng ─────────
 
-  private setTab(i: number) { this.tab = i; this.draw(); }
-  /** Lăn chuột khi đang xem một nhóm: đổi loại súng, lăn xuống là loại kế (người dùng 2026-12-25). */
-  private wheel(e: WheelEvent) {
-    if (this.panel !== 'shop' || this.tab < 0 || !e.deltaY) return;
-    e.preventDefault();
-    if (e.timeStamp - this.wheelAt < WHEEL_GAP) return;   // bàn di chuột bắn nhiều sự kiện cho một lần vuốt
-    this.wheelAt = e.timeStamp;
-    this.setTab((this.tab + (e.deltaY > 0 ? 1 : TABS.length - 1)) % TABS.length);
-  }
-  /** Lấy một món. Súng thì về lại 7 nhóm để chọn tiếp; lựu đạn ở lại để lấy đủ số quả. */
-  private take(id: WeaponId) {
-    this.onAct('equip', id);
-    if (WEAPONS[id].kind === 'grenade') this.draw(); else this.setTab(-1);
-  }
-  /** Phím số: nhóm súng, rồi món trong nhóm (lấy luôn) / chủng / Hero. */
+  /** Phím số: chủng / Hero (bảng súng chỉ dùng chuột). */
   digit(n: number) {
-    if (this.panel === 'shop') { if (this.tab < 0) { if (TABS[n - 1]) this.setTab(n - 1); } else { const id = SHOP_ITEMS[this.tab][n - 1]; if (id) this.take(id); } }
-    else if (this.panel === 'class') { if (PICKABLE[n - 1]) this.chooseClass(PICKABLE[n - 1]); }
+    if (this.panel === 'class') { if (PICKABLE[n - 1]) this.chooseClass(PICKABLE[n - 1]); }
     else if (this.panel === 'hero') this.chooseHero(n);
   }
   private chooseClass(id: ZombieId) { const m = this.m!, p = this.p!; if (m.role(p) !== 'human' && m.rules.seats(id, p.id) >= m.rules.seatLimit(id)) { this.note(`${ZOMBIES[id].name} đã đủ người`, 'Chọn quái vật khác', 1.8, 'warn'); return; } const now = this.openedTurning; this.onAct('class', id); if (!now) this.note(`Quái vật kế tiếp: ${ZOMBIES[id].name}`, '', 1.8); this.close(); }
@@ -239,10 +238,7 @@ export class InfectionHud {
   private press(el: HTMLButtonElement | null) {
     if (!el || !this.panel || el.disabled) return;
     const d = el.dataset;
-    if (d.tab !== undefined) this.setTab(Number(d.tab));
-    else if (d.item) this.take(d.item as WeaponId);
-    else if (d.back) this.back();
-    else if (d.cls) this.chooseClass(d.cls as ZombieId);
+    if (d.cls) this.chooseClass(d.cls as ZombieId);
     else if (d.hero) this.chooseHero(HERO_LIST.indexOf(d.hero as HeroId) + 1);
     else if (d.keep) { this.close(); this.note('GIỮ SÚNG', `Bấm ${esc(keybinds.label('use'))} khi nào muốn biến thành Chiến Giáp`, 2); }
   }
@@ -324,13 +320,40 @@ export class InfectionHud {
   /** Vệt cào hiện thoáng trên màn hình khi người chơi trúng vuốt. Tắt khi bật Giảm hiệu ứng. */
   /** Chính mình biến hình: màn hình loé màu của hình mới, gân toả từ mép vào. */
   private morph(color: number, hero: boolean) {
-    this.play(this.veil, `<div class="${hero ? 'hero' : 'zombie'}${this.reduced ? ' calm' : ''}" style="--m:#${color.toString(16).padStart(6, '0')}"><i></i>${this.reduced ? '' : RAYS + MORPH_VIEW}</div>`, 1700);
+    this.play(this.veil, this.morphHtml(color, hero), 1700);
+  }
+  private morphHtml(color: number, hero: boolean) { return `<div class="${hero ? 'hero' : 'zombie'}${this.reduced ? ' calm' : ''}" style="--m:${hex(color)}"><i></i>${this.reduced ? '' : RAYS + MORPH_VIEW}</div>`; }
+  private castHtml(kind: SkillKind, color: number) { return `<div class="${kind}${HOLD.includes(kind) ? ' hold' : ''}${this.reduced ? ' calm' : ''}" style="--m:${hex(color)}"><i></i>${this.reduced ? '' : kind === 'shield' ? CELLS : RAYS}</div>`; }
+  /**
+   * Vẽ sẵn từng lớp phủ màn hình (kỹ năng, biến hình) một lần, gần như trong suốt, lúc đếm ngược đầu trận. Trình duyệt phải dựng cách vẽ
+   * cho mỗi kiểu hình mới trong lần đầu hiện ra: không làm trước thì lần đầu bấm E khựng 0,1 giây (đo 2026-12-29).
+   * `all`: đang ở màn hình chờ (Game.rehearse), bày hết ra một lượt; trong trận thì từng lớp một.
+   */
+  warm(all = false) {
+    if (this.warmed) return;
+    this.warmed = true;
+    const list: [string, string][] = [...new Map(Object.values(ZOMBIES).map((z) => [z.kind, z])).values()].map((z) => ['inf-cast', this.castHtml(z.kind, z.look.glow)]);
+    list.push(['inf-morph', this.morphHtml(MORPH.infect, false)], ['inf-morph', this.morphHtml(HERO_LOOK.guardian.glow, true)]);
+    const el = document.createElement('div');
+    el.style.opacity = '0.004';
+    this.castEl.after(el);
+    if (all) {
+      el.innerHTML = list.map(([cls, html]) => `<div class="${cls}">${html}</div>`).join('');
+      setTimeout(() => el.remove(), 900);
+      return;
+    }
+    const next = () => {
+      const x = list.shift();
+      if (!x) { el.remove(); return; }
+      el.className = x[0]; el.innerHTML = x[1];
+      setTimeout(next, 260);
+    };
+    next();
   }
   /** Kỹ năng nhìn bằng mắt mình: mép màn hình có hình riêng của từng kỹ năng, giữa màn hình luôn trống. Kỹ năng có thời gian tác dụng thì hiện tới lúc hết. */
   cast(id: number, kind: SkillKind, color: number) {
-    const hold = ['shield', 'dash', 'rush', 'veil', 'jump'].includes(kind);
-    this.casting = { id, hold, left: 0.9 };
-    this.castEl.innerHTML = `<div class="${kind}${hold ? ' hold' : ''}${this.reduced ? ' calm' : ''}" style="--m:${hex(color)}"><i></i>${this.reduced ? '' : kind === 'shield' ? CELLS : RAYS}</div>`;
+    this.casting = { id, hold: HOLD.includes(kind), left: 0.9 };
+    this.castEl.innerHTML = this.castHtml(kind, color);
   }
   private endCast() { this.casting = null; this.castEl.innerHTML = ''; }
   private scratch() {
@@ -360,6 +383,7 @@ export class InfectionHud {
 
   update(m: InfectionMode, p: Character, view: Character, camera: PerspectiveCamera, tabDown: boolean, title: string, dt: number, alpha = 1) {
     const r = m.rules, s = m.slot(view), me = m.slot(p);
+    if (!this.warmed && (r.phase !== 'prep' || r.timeLeft < INFECTION.prepSeconds - 1.5)) this.warm();
     if (this.noteLeft > 0 && (this.noteLeft -= dt) <= 0) this.q('.inf-note').classList.remove('on');
     if (this.casting && (this.casting.id !== view.id || !view.alive || (this.casting.hold ? !r.skillActive(view.id) : (this.casting.left -= dt) <= 0))) this.endCast();
     document.body.classList.toggle('inf-melee', s.role !== 'human');
@@ -367,13 +391,15 @@ export class InfectionHud {
     this.html('.inf-me', this.meHtml(m, view, s));
     this.html('.inf-line', this.lineHtml(m, view, s));
     this.html('.inf-lv', this.levelHtml(m, view, s));
-    this.html('.inf-paw', this.clawHtml(m, view, s));
+    this.cards = [];
+    this.html('.inf-paw', s.role === 'hero' ? this.armsHtml(m, view, s) : this.clawHtml(m, view, s));
+    this.root.querySelectorAll<HTMLElement>('.inf-paw .card > i').forEach((el, i) => { const k = this.cards[i]; el.style.transform = `translateX(${((1 - coolLeft(k.ready - r.time, k.total)) * 100).toFixed(1)}%)`; });
     this.html('.inf-rage', r.combat && view.alive && s.role === 'human' ? this.rageHtml(m, me.offer && view === p) : '');
     this.html('.inf-alert', view.alive && r.combat ? this.alertHtml(m, view, s) : '');
     this.marks(m, view, s, camera, alpha);
-    const board = this.q('.inf-board');
-    board.classList.toggle('hidden', !tabDown);
-    if (tabDown) this.html('.inf-board', `<header><b>${esc(title)}</b><span>Vòng ${r.round}/${r.rounds} · Chiến Binh thắng ${r.roundWins.human} · Quái vật thắng ${r.roundWins.zombie}</span></header>${this.table(m, r.ranking(), true)}`);
+    this.hits.update(camera, dt, this.reduced, !!this.panel || tabDown);
+    this.board.calm = this.reduced;
+    this.board.draw(tabDown, () => this.boardView(m, title));
   }
 
   /** Súng của Chiến Binh đang đau thêm bao nhiêu: chỉ phe người thấy, kể cả khi đủ năng lượng mà chưa biến hay đã là Chiến Giáp; quái vật không thấy (người dùng 2026-12-27). */
@@ -396,17 +422,11 @@ export class InfectionHud {
   }
 
   private meHtml(m: InfectionMode, c: Character, s: InfSlot) {
-    const t = m.rules.time;
-    const skill = (id: 'use' | 'lastWeapon', name: string, ready: number, active: number) => {
-      const wait = ready - t, on = active > t;
-      return `<div class="inf-skill${on ? ' active' : wait > 0 ? ' wait' : ''}">${key(id)}<span>${name}</span>${wait > 0 ? `<b>${secs(wait)}</b>` : ''}</div>`;
-    };
     if (!c.alive) return '';
     if (s.role === 'human') {
       const next = m.rules.nextSupply, soon = next !== null && next <= SUPPLY.warn && next > 0;
       return (soon ? `<div class="inf-serum soon">Hòm đạn sau ${secs(next!)} giây</div>` : '');
     }
-    if (s.role === 'hero') { const h = HEROES[s.hero!]; return `<div class="inf-cls hero">${h.name}${s.solo ? ` · +${Math.round((V42.M8.hp - 1) * 100)}% máu` : ''}${m.rules.hasted(c.id) ? ' · Đang tăng tốc' : ''}</div>${skill('use', h.e.name, s.readyE, s.activeE)}${skill('lastWeapon', h.q.name, s.readyQ, s.activeQ)}`; }
     if (s.role !== 'zombie' || m.turning(c)) return '';
     return this.mendHtml(m, c, s);
   }
@@ -422,13 +442,28 @@ export class InfectionHud {
     return `<header>CẤP ${s.level}</header><div class="row">${hexes}</div>`;
   }
 
+  /** Ô kỹ năng chung cho quái vật và Chiến Giáp (người dùng 2026-12-28): đang hồi thì mảng đen lùi dần kèm số giây, dùng được thì cả ô sáng lên. */
+  private cardHtml(k: SkillCard, t: number) {
+    this.cards.push(k);
+    const wait = k.ready - t, on = !!k.now || k.active > t, state = on ? 'active' : wait > 0 ? 'wait' : `ready${!this.reduced && k.ready > 0 && wait > -READY_FLASH ? ' just' : ''}`;
+    return `<div class="card ${state}" style="--z:${hex(k.color)}"><header>${key(k.id)}<b>${k.name}</b><em>${k.now ?? (on ? 'Đang dùng' : wait > 0 ? `${secs(wait)}<small>giây</small>` : 'Sẵn sàng')}</em></header><p>${k.tip}</p><i></i></div>`;
+  }
+
   /** Góc phải dưới của quái vật (người dùng 2026-12-25): hai bàn tay nằm ngang của chính chủng đó thay icon vũ khí, phía trên là kỹ năng và mô tả để người chơi nhớ. */
   private clawHtml(m: InfectionMode, c: Character, s: InfSlot) {
     if (!c.alive || s.role !== 'zombie' || m.turning(c)) return '';
-    const z = ZOMBIES[s.cls], wait = s.readyE - m.rules.time, on = s.activeE > m.rules.time, hand = creatureHandUrl(s.cls), bomb = m.holding(c), use = esc(keybinds.label('use'));
+    const z = ZOMBIES[s.cls], hand = creatureHandUrl(s.cls), bomb = m.holding(c), use = esc(keybinds.label('use'));
     const tip = bomb === 'on' ? 'Thả chuột để ném. Giữ cả hai nút: ném vừa.' : bomb ? `Giữ chuột trái: ném xa. Chuột phải: ném gần. Thả để ném, bấm ${use} để cất.` : z.tip.replace('Bấm E', `Bấm ${use}`);
-    return `<div class="card${on || bomb ? ' active' : wait > 0 ? ' wait' : ''}"><header>${key('use')}<b>${z.skill}</b><em>${bomb === 'on' ? 'Đang ngắm' : bomb ? 'Đang cầm' : on ? 'Đang dùng' : wait > 0 ? `${secs(wait)} giây` : 'Sẵn sàng'}</em></header><p>${tip}</p></div>`
+    return this.cardHtml({ id: 'use', name: z.skill, tip, color: z.look.glow, ready: s.readyE, active: s.activeE, total: z.cooldown * (m.rules.stalled ? V42.M6.mul : 1), now: bomb === 'on' ? 'Đang ngắm' : bomb ? 'Đang cầm' : undefined }, m.rules.time)
       + `<div class="hand" style="--z:${hex(z.look.glow)}"><b>${z.name}</b>${hand ? `<img src="${hand}" alt="Vuốt ${z.name}">` : ''}${m.finishable(c) ? '<small>Sắp chết: tránh dao</small>' : ''}</div>`;
+  }
+
+  /** Góc phải dưới của Chiến Giáp, cùng kiểu với quái vật (người dùng 2026-12-28): hai kỹ năng kèm mô tả, tên và vũ khí của chính Chiến Giáp đó. */
+  private armsHtml(m: InfectionMode, c: Character, s: InfSlot) {
+    if (!c.alive) return '';
+    const h = HEROES[s.hero!], color = HERO_LOOK[h.id].glow, t = m.rules.time;
+    const more = [s.solo ? `+${Math.round((V42.M8.hp - 1) * 100)}% máu` : '', m.rules.hasted(c.id) ? 'Đang tăng tốc' : ''].filter(Boolean).join(' · ');
+    return `${this.cardHtml({ id: 'use', name: h.e.name, tip: h.e.tip, color, ready: s.readyE, active: s.activeE, total: h.e.cooldown }, t)}${this.cardHtml({ id: 'lastWeapon', name: h.q.name, tip: h.q.tip, color, ready: s.readyQ, active: s.activeQ, total: h.q.cooldown }, t)}<div class="hand arms" style="--z:${hex(color)}"><b>${h.name}</b><img src="${heroWeaponUrl(h.id)}" alt="${h.weapon}">${more ? `<small>${more}</small>` : ''}</div>`;
   }
 
   /** Thanh hồi máu khi đứng yên: vòng chờ 3 giây, rồi từng nhịp; trúng đòn thì báo bị ngắt. */
@@ -532,17 +567,27 @@ export class InfectionHud {
 
   // ───────── Bảng điểm ─────────
 
-  private row(m: InfectionMode, id: number, rank: number, ping: boolean) {
-    const c = m.char(id)!, s = m.rules.get(id);
-    const role = s.role === 'human' ? 'Chiến Binh' : s.role === 'hero' ? HEROES[s.hero!].name : s.role === 'eliminated' ? (s.hero ? `${HEROES[s.hero].name} · Đã bị loại` : 'Bị loại') : s.role === 'respawning' ? 'Chờ hồi sinh' : m.rules.turning(id) ? 'Đang biến đổi' : ZOMBIES[s.cls].name;
-    return `<tr class="${c.isPlayer ? 'me' : ''}${ping && !c.alive ? ' dead' : ''}"><td>${rank}</td><td>${c.isPlayer ? 'Bạn' : esc(c.name)}</td>${ping ? `<td>${role}</td>` : ''}<td>${s.stats.infected}</td><td>${s.stats.zombieKills}</td><td>${s.stats.permanent}</td><td>${s.stats.survived}</td><td>${s.stats.heroTimes}</td><td><b>${s.score}</b></td></tr>`;
+  /** Bảng giữ Tab: hai phe hai cột, quái vật hiện hình chủng đang mang. */
+  private boardView(m: InfectionMode, mode: string): BoardView {
+    const r = m.rules, order = r.ranking(), zombie = (id: number) => r.isZombieSide(r.get(id)), cols = '28px 32px minmax(110px,1fr) 34px 34px 38px 42px 38px 46px';
+    const head = headRow(cols, '<span></span><span></span><span class="nm">Người chơi</span><span title="Người đã lây">Lây</span><span title="Quái vật đã hạ">Hạ</span><span title="Đối thủ đã loại hẳn">Loại</span><span title="Số vòng sống sót">Sống</span><span title="Số lần thành Chiến Giáp">Giáp</span><span>Điểm</span>');
+    const line = (id: number) => {
+      const c = m.char(id)!, s = r.get(id), z = zombie(id);
+      const role = s.role === 'human' ? '' : s.role === 'hero' ? HEROES[s.hero!].name : s.role === 'eliminated' ? 'Bị loại' : s.role === 'respawning' ? 'Chờ hồi sinh' : r.turning(id) ? 'Đang biến đổi' : ZOMBIES[s.cls].name;
+      return row(cols, c, z ? 'zom' : 'hum', rank(order.indexOf(id) + 1) + faceCell(c, z ? creaturePortraitUrl(s.cls) : s.role === 'hero' ? creaturePortraitUrl(s.hero!) : undefined) + nameCell(c, role)
+        + cell(s.stats.infected) + cell(s.stats.zombieKills) + cell(s.stats.permanent) + cell(s.stats.survived) + cell(s.stats.heroTimes) + cell(s.score, 'k'));
+    };
+    const people = order.filter((id) => !zombie(id)), beasts = order.filter(zombie), boss = beasts.find((id) => r.get(id).cls === 'boss');
+    return {
+      html: title(mode, '', boss === undefined ? '' : `Quái Trùm: ${boss === m.g.player.id ? 'Bạn' : esc(m.char(boss)!.name)}`)
+        + scoreBar(side('hum', 'l', 'Chiến Binh', `Còn ${r.survivors} người`, r.roundWins.human), side('zom', 'r', 'Quái vật', `Còn ${r.infectedLeft} con`, r.roundWins.zombie), clock(r.timeLeft), `Vòng ${r.round}/${r.rounds}`)
+        + twoColumns(head + people.map(line).join(''), head + beasts.map(line).join('')),
+      rows: Math.max(people.length, beasts.length, 8), rest: 250, max: 30,
+    };
   }
-  private table(m: InfectionMode, order: number[], live: boolean) {
-    const head = `<thead><tr><th>#</th><th>Người chơi</th>${live ? '<th>Vai</th>' : ''}<th>Lây</th><th>Hạ gục</th><th>Loại hẳn</th><th>Sống sót</th><th>Chiến Giáp</th><th>Điểm</th></tr></thead>`;
-    const rows = (ids: number[]) => ids.map((id) => this.row(m, id, order.indexOf(id) + 1, live)).join('');
-    if (!live) return `${head}<tbody>${rows(order)}</tbody>`;
-    const zombie = (id: number) => m.rules.isZombieSide(m.rules.get(id)), humans = order.filter((id) => !zombie(id)), infected = order.filter(zombie);
-    return `<table>${head}<tbody><tr class="sep human"><td colspan="9">Phe Chiến Binh · còn ${m.rules.survivors} · thắng ${m.rules.roundWins.human} vòng</td></tr>${rows(humans)}<tr class="sep zombie"><td colspan="9">Phe Quái vật · còn ${m.rules.infectedLeft} · thắng ${m.rules.roundWins.zombie} vòng</td></tr>${rows(infected)}</tbody></table>`;
+  /** Bảng xếp hạng lúc hết trận. */
+  endTable(m: InfectionMode, order: number[]) {
+    const line = (id: number, i: number) => { const c = m.char(id)!, s = m.rules.get(id); return `<tr class="${c.isPlayer ? 'me' : ''}"><td>${i + 1}</td><td>${c.isPlayer ? 'Bạn' : esc(c.name)}</td><td>${s.stats.infected}</td><td>${s.stats.zombieKills}</td><td>${s.stats.permanent}</td><td>${s.stats.survived}</td><td>${s.stats.heroTimes}</td><td><b>${s.score}</b></td></tr>`; };
+    return `<thead><tr><th>#</th><th>Người chơi</th><th>Lây</th><th>Hạ gục</th><th>Loại hẳn</th><th>Sống sót</th><th>Chiến Giáp</th><th>Điểm</th></tr></thead><tbody>${order.map(line).join('')}</tbody>`;
   }
-  endTable(m: InfectionMode, order: number[]) { return this.table(m, order, false); }
 }

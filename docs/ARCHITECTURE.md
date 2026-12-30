@@ -41,7 +41,7 @@ src/ai/                bot.ts · teamBrain.ts · perception/ · tactics/ · lear
 src/net/               room.ts (PeerJS, NET_VERSION 8) · session.ts (Host/Client) · netInput.ts
 src/ui/                hud.ts · buyMenu.ts · mapView.ts · pings/pingWheel · chat
 src/audio/             audio.ts (Audio3D, HRTF, che âm lowpass) · voice.ts (giọng báo)
-src/app/, src/site/    Launcher PWA, trang giới thiệu
+src/app/               Launcher PWA
 ```
 
 ## 4. Vòng lặp và luồng dữ liệu

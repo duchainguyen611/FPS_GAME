@@ -33,7 +33,7 @@ describe('Khe Vọng', () => {
   it('các sân trong một khe thông nhau khi cửa mở, đóng cửa thì chặn người', () => {
     for (const [from, to] of [[1, 13], [6, 9], [10, 5]] as const) { const a = marks(from, 'P')[2], b = marks(to, 'P')[2]; expect(nav.findPath(a.x, a.z, b.x, b.z, 0, 0)?.length).toBeTruthy(); }
     const d = mapDoors(map.boxes);
-    expect(d).toHaveLength(24);   // cửa ra và cửa vào của mọi sân, trừ hai đầu tuyến
+    expect(d).toHaveLength(22);   // cửa ra và cửa vào của mọi sân, trừ hai đầu tuyến
     expect(blockedAt(map.boxes, 0, 0.01, d[0].z, 0.4, 1.8)).toBe(false);
     setDoor(d[0], true);
     expect(blockedAt(map.boxes, 0, 0.01, d[0].z, 0.4, 1.8)).toBe(true);
@@ -43,10 +43,10 @@ describe('Khe Vọng', () => {
     const [l, r] = marks(5, 'W');
     expect(len(nav.findPath(l.x, l.z, r.x, r.z, 0, 0)!)).toBeLessThan(17.5);
   });
-  it('khe ray và miệng giếng là hố, cầu nối là sàn', () => {
+  it('miệng giếng là hố, quanh giếng và sân đẩy toa là sàn', () => {
     const at = (s: number, x: number, y: number) => { const w = toWorld(s, x, y); return floorAt(w.x, w.z); };
-    expect([at(4, 7.5, 12), at(4, 20.5, 27), at(5, 32, 36)]).toEqual([KV.pitY, KV.pitY, KV.pitY]);
-    expect([at(4, 7.5, 20), at(4, 14, 50), at(5, 32, 12)]).toEqual([0, 0, 0]);
+    expect(at(5, 32, 36)).toBe(KV.pitY);
+    expect([at(13, 5.5, 20), at(13, 20, 19), at(5, 32, 12)]).toEqual([0, 0, 0]);
   });
   it('bệ đá che được tia từ lõi rồng', () => {
     const core = toWorld(5, 32, 36.5, 7), behind = toWorld(5, 22, 13.4, 1.2);

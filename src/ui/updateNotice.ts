@@ -31,7 +31,7 @@ export async function watchUpdates(btn: HTMLElement, inApp: boolean, every = 300
     last = performance.now();
     if (isNewer(running, await buildOnServer(manifest))) btn.classList.remove('hidden');
   };
-  btn.addEventListener('click', () => { if (inApp) location.href = new URL('../../', location.href).href; else location.reload(); });
+  btn.addEventListener('click', () => { if (inApp) location.replace(new URL('../../', location.href).href); else location.reload(); });
   document.addEventListener('visibilitychange', look);
   window.addEventListener('focus', look);
   setInterval(look, every);

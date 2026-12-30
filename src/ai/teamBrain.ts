@@ -325,7 +325,7 @@ export class TeamBrain {
       const site = this.nearestSite(bomb.pos.x, bomb.pos.z).s;
       this.assignments.set(b.c.id, { kind: 'hold', site, route: [], goal: { x: g.x, z: g.z }, watchBomb: true });
       b.onNewAssignment();
-      if (this.bombGuards.size === 1) { this.say(b.c, `Bomb's down ${this.placeName(bomb.pos.x, bomb.pos.z)}, I'm watching it!`); this.mapPing(b.c, bomb.pos.x, bomb.pos.z, 'bomb'); }
+      if (this.bombGuards.size === 1) { this.say(b.c, `Core's down ${this.placeName(bomb.pos.x, bomb.pos.z)}, I'm watching it!`); this.mapPing(b.c, bomb.pos.x, bomb.pos.z, 'bomb'); }
     }
   }
 
@@ -1579,7 +1579,7 @@ export class TeamBrain {
           const route = keepRoute ? (prev?.kind === 'attack' && prev.route.length ? prev.route : this.teamRoute()) : [];
           this.assignments.set(carrier.id, { kind: 'attack', site: this.plan, route, goal: this.plantGoal(this.plan), plant: true, wait: keepRoute && route.length > 0 });
           b.onNewAssignment();
-          if (keepRoute) this.say(carrier, 'I have the bomb!');
+          if (keepRoute) this.say(carrier, 'I have the core!');
         }
       }
       // Cả nhóm đã tập kết (hoặc chờ quá lâu) → ập vào cùng lúc
@@ -2191,7 +2191,7 @@ export class TeamBrain {
         b.onNewAssignment();
       });
     } else {
-      if (alive[0]) { this.say(alive[0].c, `Bomb's down ${site}! Group up for the retake!`); this.mapPing(alive[0].c, bomb.x, bomb.z, 'bomb'); }
+      if (alive[0]) { this.say(alive[0].c, `Core's down ${site}! Group up for the retake!`); this.mapPing(alive[0].c, bomb.x, bomb.z, 'bomb'); }
       // Điểm tập trung: trên đường từ chỗ xuất phát tới bom, cách bom ~14 m; có lối thứ hai thì chia hai nhánh
       const sp = this.map.spawns.defend[2];
       const stages = retakeStages(w.nav, sp, bomb);

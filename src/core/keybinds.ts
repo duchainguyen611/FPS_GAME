@@ -3,11 +3,11 @@
  *
  * Cách làm: code game vẫn hỏi theo "mã phím gốc" của từng hành động (vd nạp đạn = 'KeyR').
  * Input dịch phím người chơi thật sự bấm sang mã gốc qua bảng này, nên code điều khiển,
- * máy chủ phòng online (nhận mã gốc qua NetInput) và phòng tập không phải đổi gì.
+ * máy chủ phòng online (nhận mã gốc qua NetInput) và Luyện aim không phải đổi gì.
  * Mặc định = phím cũ, người chơi chưa đổi thì không khác gì.
  */
 
-export type KeyGroup = 'move' | 'weapon' | 'buy' | 'comm' | 'practice';
+export type KeyGroup = 'move' | 'weapon' | 'buy' | 'comm' | 'aim';
 
 export interface KeyAction {
   id: string;
@@ -24,7 +24,7 @@ export const KEY_GROUPS: { id: KeyGroup; label: string }[] = [
   { id: 'weapon', label: 'Bắn & vũ khí' },
   { id: 'buy', label: 'Mua đồ' },
   { id: 'comm', label: 'Giao tiếp & bản đồ' },
-  { id: 'practice', label: 'Phòng tập' },
+  { id: 'aim', label: 'Luyện aim' },
 ];
 
 export const KEY_ACTIONS: KeyAction[] = [
@@ -35,14 +35,14 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'jump', label: 'Nhảy', group: 'move', canon: 'Space', def: ['Space', null] },
   { id: 'crouch', label: 'Ngồi', group: 'move', canon: 'ControlLeft', def: ['ControlLeft', 'KeyC'] },
   { id: 'walk', label: 'Đi chậm', group: 'move', canon: 'ShiftLeft', def: ['ShiftLeft', null] },
-  { id: 'use', label: 'Đặt, gỡ bom (giữ)', group: 'move', canon: 'KeyE', def: ['KeyE', null] },
+  { id: 'use', label: 'Đặt, gỡ lõi (giữ)', group: 'move', canon: 'KeyE', def: ['KeyE', null] },
 
   { id: 'reload', label: 'Nạp đạn', group: 'weapon', canon: 'KeyR', def: ['KeyR', null] },
   { id: 'slot1', label: 'Súng chính', group: 'weapon', canon: 'Digit1', def: ['Digit1', null] },
   { id: 'slot2', label: 'Súng lục', group: 'weapon', canon: 'Digit2', def: ['Digit2', null] },
   { id: 'slot3', label: 'Dao', group: 'weapon', canon: 'Digit3', def: ['Digit3', null] },
   { id: 'slot4', label: 'Lựu đạn (bấm lại để đổi quả)', group: 'weapon', canon: 'Digit4', def: ['Digit4', null] },
-  { id: 'slot5', label: 'Bom', group: 'weapon', canon: 'Digit5', def: ['Digit5', null] },
+  { id: 'slot5', label: 'Lõi Nóng', group: 'weapon', canon: 'Digit5', def: ['Digit5', null] },
   { id: 'lastWeapon', label: 'Đổi nhanh vũ khí trước', group: 'weapon', canon: 'KeyQ', def: ['KeyQ', null] },
   { id: 'drop', label: 'Vứt vũ khí', group: 'weapon', canon: 'KeyG', def: ['KeyG', null] },
   { id: 'inspect', label: 'Xem súng', group: 'weapon', canon: 'KeyF', def: ['KeyF', null] },
@@ -56,9 +56,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'powers', label: 'Xem sức mạnh đang có (Vượt ải)', group: 'comm', canon: 'KeyH', def: ['KeyH', null] },
   { id: 'score', label: 'Bảng điểm (giữ)', group: 'comm', canon: 'Tab', def: ['Tab', null] },
 
-  { id: 'addEnemy', label: 'Thêm bia địch', group: 'practice', canon: 'KeyT', def: ['KeyT', null] },
-  { id: 'addAlly', label: 'Thêm bia đồng đội', group: 'practice', canon: 'KeyY', def: ['KeyY', null] },
-  { id: 'removeTarget', label: 'Xóa bia cuối', group: 'practice', canon: 'KeyU', def: ['KeyU', null] },
+  { id: 'aimRestart', label: 'Làm lại lượt tập', group: 'aim', canon: 'KeyT', def: ['KeyT', null] },
 ];
 
 /** Phím không cho gán: Esc (tạm dừng / hủy), Enter (chat), F3 (FPS), F11 (toàn màn hình), phím Windows. */

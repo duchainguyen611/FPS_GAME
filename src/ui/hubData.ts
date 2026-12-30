@@ -7,17 +7,18 @@ import type { MapId } from '../world/mapData';
 import type { WeaponId } from '../game/weapons';
 
 /** Màu nhấn của từng màn (mục 2). */
-export const ACCENT = { normal: '#ffb224', online: '#5ab4ff', practice: '#b4e04c', settings: '#ffb224' } as const;
+export const ACCENT = { normal: '#ffb224', online: '#5ab4ff', guns: '#ffb224', aim: '#b4e04c', settings: '#ffb224' } as const;
 
 /** Một dòng mô tả dưới tên bản đồ (mục 3.1). */
 export const MAP_BLURB: Record<MapId, string> = {
   hue: 'Cổng thành, hồ sen, sân điện',
   ha_noi: 'Phố nghề, tháp giữa hồ',
   sai_gon: 'Kênh, chợ, dãy chung cư',
-  da_nang: 'Tháp gạch, chợ sông, vòng quay',
+  da_nang: 'Tháp gạch, chợ sông, bãi dừa',
   sa_pa: 'Đồn biên giới, nhà gỗ, tuyết mỏng',
   co_lang: 'Khu di tích bỏ hoang, chiều tối, sương nhẹ',
   khe_vong: 'Mười hai ải nối liền, mười hai boss',
+  truong_ban: 'Sân tập bắn ngoài trời',
 };
 
 /** Tên và mô tả độ khó bot (mục 3.1). */
@@ -34,11 +35,11 @@ export interface FunMode {
   name: string;
   /** Một câu ngắn trên thẻ. */
   tagline: string;
+  /** Dòng chữ lớn đè lên ảnh nền của chế độ. */
+  slogan: string;
   /** Luật ngắn ở bảng bên phải. */
   rules: string;
   accent: string;
-  /** Có hàng cấp vũ khí ở dưới (Vua súng). */
-  tiers?: boolean;
   /** Súng nhân vật mẫu cầm khi chưa chọn cấp. */
   weapon: WeaponId;
 }
@@ -47,29 +48,37 @@ export interface FunMode {
 export const FUN_MODES: FunMode[] = [
   {
     id: 'deathmatch', name: 'Tử chiến', tagline: 'Ai hạ nhiều nhất thì thắng', accent: '#ff5a45', weapon: 'ak47',
+    slogan: 'Một mình đấu cả phòng',
     rules: '16 người, ai cũng là địch. Hồi sinh sau 2 giây, trận 10 phút, bản đồ ngẫu nhiên.',
   },
   {
-    id: 'gungame', name: 'Vua súng', tagline: 'Hạ địch để đi qua 8 vũ khí', accent: '#3fd6c0', weapon: 'ak47', tiers: true,
+    id: 'gungame', name: 'Vua súng', tagline: 'Hạ địch để đi qua 8 vũ khí', accent: '#3fd6c0', weapon: 'ak47',
+    slogan: 'Dùng hết 8 vũ khí là lên ngôi',
     rules: '16 người. Hạ 5 địch thì đổi vũ khí, xong cấp Dao trước là thắng. Trận 10 phút, bản đồ ngẫu nhiên.',
   },
   {
     id: 'teamdeathmatch', name: 'Đấu đội', tagline: '8 đấu 8, đội hạ nhiều hơn thắng', accent: '#7cc4ff', weapon: 'm4a4',
+    slogan: 'Tám người một đội, bắn tới cùng',
     rules: '16 người, hai đội. Hồi sinh sau 3 giây, trận 12 phút. Mỗi 2 phút cả phòng đổi nhóm súng, từ súng lục tới súng trường. Chết rồi bấm B để chọn khẩu. Nhân vật ngẫu nhiên trong 16 mẫu, đồng đội cùng phe với bạn. Bản đồ Bản Mây.',
   },
   {
     id: 'infection', name: 'Đại Dịch', tagline: 'Sống sót hoặc lây nhiễm', accent: '#8fd14a', weapon: 'xm1014',
+    slogan: 'Sống sót, hoặc thành quái vật',
     rules: '16 người, 12 vòng, mỗi vòng tối đa 3 phút (tối đa khoảng 40 phút một trận). Bấm B chọn súng và lựu đạn miễn phí trong 20 giây đầu, rồi 3 người thành quái vật. Quái vật nhấp nháy đỏ thì dùng dao kết liễu để nó không hồi sinh. Càng nhiều người thành quái vật thì thanh năng lượng càng đầy, súng càng đau; đầy thanh (còn 3 Chiến Binh) thì bấm E lúc nào cũng được để biến thành một trong ba Chiến Giáp. Bản đồ Di Tích Cổ.',
   },
   {
     id: 'vucda', name: 'Vượt ải', tagline: '5 người, 12 ải, 12 boss', accent: '#ffb224', weapon: 'ak47',
-    rules: 'Cùng 4 đồng đội phá 12 ấn. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Qua mỗi ải được chọn thêm một sức mạnh: kỹ năng bấm E, Q, C, X chỉ lấy được 4 và không đổi lại, món tự chạy giữ hết. F2 đề nghị lưu và rời. Cả đội gục là hết lượt.',
+    slogan: 'Năm người, mười hai boss',
+    rules: 'Cùng 4 đồng đội vượt 12 ải. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Qua ải chọn một ấn: 6 Bạc, 3 Vàng, 2 Kim Cương. Ấn đầu: Dễ Bạc, Thường Vàng, Khó Kim Cương. Ấn bấm phím dùng E, Q, C, X và chỉ lấy được 4, ấn tự chạy giữ hết. F2 đề nghị lưu và rời. Cả đội gục là hết lượt.',
   },
 ];
 
+/** Dòng chữ lớn đè lên ảnh nền ở Chơi online và Luyện aim (Đặt bom dùng tên bản đồ + MAP_BLURB). Để trống '' thì không hiện. */
+export const SLOGAN = { online: 'Rủ bạn bè vào bắn chung', aim: 'Bắn nhiều thì tay quen' } as const;
+
 /** Luật một câu dưới ô chọn chế độ ở phòng chờ online. */
 export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf' | 'vd', string> = {
-  bomb: '5 đấu 5, đặt hoặc gỡ bom.',
+  bomb: '5 đấu 5, đặt hoặc gỡ Lõi Nóng.',
   dm: 'Ai cũng là địch, hạ nhiều nhất thì thắng.',
   gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
   tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
@@ -82,6 +91,3 @@ export const CREW_WEAPONS: Record<'attack' | 'defend', WeaponId[]> = {
   attack: ['ak47', 'galil', 'ak47', 'sg553', 'ak47'],
   defend: ['m4a4', 'famas', 'm4a1s', 'aug', 'm4a4'],
 };
-
-/** Phòng tập: khoảng cách đặt bia cố định (m) — không cho chọn. */
-export const PRACTICE_DISTANCE = 5;

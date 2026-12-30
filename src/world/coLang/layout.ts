@@ -24,7 +24,7 @@ export interface Solid {
   /** Cột tròn: hình vẽ là trụ nội tiếp trong hộp. */
   round?: boolean;
   /** Hình vẽ riêng (build.ts), hộp vẫn chặn. */
-  shape?: 'tree' | 'statue' | 'urn' | 'stele' | 'bell' | 'rail' | 'parapet' | 'lantern' | 'tomb' | 'screen' | 'crate' | 'plinth' | 'leap';
+  shape?: 'tree' | 'statue' | 'urn' | 'bell' | 'rail' | 'parapet' | 'lantern' | 'tomb' | 'screen' | 'crate' | 'plinth' | 'leap';
 }
 const S = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, skin: Skin, o: Partial<Solid> = {}): Solid => ({ x0, z0, x1, z1, y0, y1, skin, ...o });
 const stair = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, axis: 'x' | 'z', up: 1 | -1, n: number): Solid =>
@@ -208,8 +208,8 @@ export const LEAP_ROUTES: LeapRoute[] = [
 ];
 /** Các tuyến dẫn từ mặt đất lên sàn trên: bot đi như lối nhảy tắt ({@link JUMP_LINKS}). */
 export const LEAP_LINKS: JumpLink[] = LEAP_ROUTES.filter((r) => ['W', 'E', 'B', 'T', 'S', 'P'].includes(r.id)).map(({ nodes }) => ({ from: nodes[0], via: nodes.slice(1, -1), to: nodes.at(-1)! }));
-/** Tường thấp gấp khúc quanh đài tế lễ. */
-const FOLDS: [number, number, number, number][] = [[-10.6, 13.8, -10.2, 17.4], [-10.2, 13.8, -5.4, 14.2], [-10.6, 25.4, -10.2, 28.4], [-10.2, 28, -5.4, 28.4]];
+/** Tường thấp gấp khúc quanh đài tế lễ. Đoạn tây nam bắt đầu ở z 26,3 để chừa 1,5 m cạnh chồng thùng (trước hở 0,65 m, vào góc là kẹt). */
+const FOLDS: [number, number, number, number][] = [[-10.6, 13.8, -10.2, 17.4], [-10.2, 13.8, -5.4, 14.2], [-10.6, 26.3, -10.2, 28.4], [-10.2, 28, -5.4, 28.4]];
 
 /** Mái: hai mặt dốc (hộp dốc) — xem {@link roofBoxes}. */
 export interface Roof { x0: number; z0: number; x1: number; z1: number; y: number; ridge: 'x' | 'z'; pitch: number; tier?: 'royal' | 'plain' }
@@ -290,15 +290,13 @@ function build(): Solid[] {
   for (const [a, b] of [[-17, -14.2], [-12.6, -9.4], [-5, -1.6], [0.2, 3.2], [5, 7]]) out.push(parapet(R.x1 - 0.5, a, R.x1, b, R.h));
   out.push(S(-39.2, -4.6, -37.4, -2.8, R.h, R.h + 1.1, 'moss'), ...HOPS);
 
-  // ── Sân tây: bi đình, hành lang, cây sứ
+  // ── Sân tây: bi đình (để trống, người dùng 2026-12-30 bỏ bia), hành lang, cây sứ
   for (const x of [-26, -21]) for (const z of [-14, -9]) out.push(pillar(x, z, 0, 3.4));
-  out.push(S(-24.3, -12.1, -22.7, -10.9, 0, 2.4, 'stone', { shape: 'stele' }));
   for (const x of [-30, -26, -22, -18]) for (const z of [6.8, 10.6]) out.push(pillar(x, z, 0, 3.3));
   out.push(S(-25, 8.2, -23, 9.2, 0, 1, 'lacquer'));
 
   // ── Sân đông: bi đình, chậu cảnh
   for (const x of [18, 23]) for (const z of [-21, -16]) out.push(pillar(x, z, 0, 3.4));
-  out.push(S(19.7, -19.1, 21.3, -17.9, 0, 2.4, 'stone', { shape: 'stele' }));
 
   // ── Đài Tinh Tú
   out.push(S(A.x0, A.z0, A.x1, A.z1, 0, A.h1, 'stone', { top: 'paving' }), S(A.ix0, A.iz0, A.ix1, A.iz1, A.h1, A.h2, 'stone', { top: 'paving' }));
@@ -365,17 +363,11 @@ function build(): Solid[] {
 export const SOLIDS: readonly Solid[] = build();
 
 const KIND: Partial<Record<Skin, BoxKind>> = { lacquer: 'wood', wood: 'wood', planks: 'wood' };
-/** Bia đá: độ cao lưng rùa và nửa bề rộng, bề dày tấm bia (m), khớp hình ở build.ts. */
-const STELE = { turtle: 0.52, halfX: 0.6, halfZ: 0.15 };
 /** Hộp va chạm của một khối (cầu thang → từng bậc). */
 export function solidBoxes(s: Solid): AABB[] {
   // Sàn gỗ dày, bệ thờ: đặc như tường; chỉ lan can, cột mảnh là gỗ xuyên được
   const kind: BoxKind = s.shape === 'rail' ? 'wood' : s.skin === 'planks' || s.shape ? 'wall' : KIND[s.skin] ?? 'wall';
   const base = { minX: s.x0, maxX: s.x1, minZ: s.z0, maxZ: s.z1, minY: s.y0, maxY: s.y1, kind };
-  if (s.shape === 'stele') {   // bệ + rùa rộng đủ ô, tấm bia mỏng ở giữa: hộp ôm theo hình, không chắn khoảng trống hai bên
-    const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, { turtle, halfX, halfZ } = STELE;
-    return [{ ...base, maxY: s.y0 + turtle }, { ...base, minX: x - halfX, maxX: x + halfX, minZ: z - halfZ, maxZ: z + halfZ, minY: s.y0 + turtle }];
-  }
   if (!s.stairs) return [base];
   const { axis, up, n } = s.stairs, lo = axis === 'x' ? s.x0 : s.z0, hi = axis === 'x' ? s.x1 : s.z1, run = (hi - lo) / n;
   return Array.from({ length: n }, (_, i) => {

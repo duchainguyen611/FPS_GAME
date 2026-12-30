@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-const DIST = 'dist';
+const DIST = process.env.DIST ?? 'dist';   // đóng gói thử ra thư mục khác thì đặt biến DIST
 const ENTRY = 'play/index.html';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
@@ -40,8 +40,8 @@ const keepFile = (p) => {
 
 const files = walk(DIST)
   .map((p) => relative(DIST, p).split(sep).join('/'))
-  // Chỉ những gì game cần: trang play/ và assets/ (bỏ trang tải về, trang ứng dụng, ảnh, manifest)
-  // (assets/main-* thuộc trang tải về, assets/app-* thuộc màn hình launcher của ứng dụng)
+  // Chỉ những gì game cần: trang play/ và assets/ (bỏ trang gốc, trang ứng dụng, manifest)
+  // (assets/main-* thuộc trang gốc, assets/app-* thuộc màn hình launcher của ứng dụng)
   .filter((p) => p.startsWith('play/') || (p.startsWith('assets/') && !/^assets\/(main|app)-/.test(p)))
   // File .glb nguồn để nhập map (DaNang.glb, 36,6 MB — scripts/import-mesh-map.mjs): launcher không cần tải về máy
   // người chơi. Chỉ bỏ đúng file nguồn: các .glb khác trong assets/map (vd. hue_shop_displays_v1.glb) game có tải.

@@ -45,6 +45,9 @@ Mỗi tài nguyên đưa vào game phải có dòng trong bảng dưới. Tài n
 | Map Hà Nội, Sài Gòn | Sinh bằng `tools/map-gen/` (tự làm) | Của dự án | Đã biết nguồn |
 | Map Huế | Sinh từ `src/world/hue/` + `map_hue.glb` | Của dự án / chưa ghi cho GLB | CẦN XÁC MINH phần GLB |
 | Map Đà Nẵng | `DaNang.glb` / `map_da_nang.glb` | Chưa ghi | CHƯA XÁC MINH |
+| Ảnh bề mặt Vượt ải `public/assets/tex/vuot-ai/` | ambientcg.com, mã ảnh ghi trong `scripts/pack-vuot-ai-skins.py` | CC0 1.0 | Đã biết nguồn |
+| Phông chữ Saira Semi Condensed `public/assets/fonts/` | github.com/google/fonts, mục `ofl/sairasemicondensed` | SIL OFL 1.1, kèm `OFL.txt` | Đã biết nguồn |
+| Tiếng quái con, giọng nói của boss Vượt ải và quái vật Đại Dịch `public/assets/audio/creatures/` | Bản ghi loài vật thật; giọng đọc bằng mô hình mở Kokoro-82M rồi đổi sang giọng mẫu người dùng đưa (`monster_voice.mp3`, Pixabay) bằng mô hình mở Chatterbox; danh sách trong `NGUON.txt` cùng thư mục; dựng bằng `tools/creature-voices/` | Apache 2.0 (Kokoro), MIT (Chatterbox), Pixabay Content License (không phát tán riêng bản thu gốc), CC0, phạm vi công cộng, CC BY 2.5 / 3.0 / 4.0 (phải giữ `NGUON.txt` để ghi công) | Đã biết nguồn |
 | Texture `public/assets/tex/` | Chưa ghi | Chưa ghi | CHƯA XÁC MINH |
 
 ## 7. Bản sắc

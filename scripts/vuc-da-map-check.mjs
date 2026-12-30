@@ -1,5 +1,5 @@
 /**
- * Soát bản đồ Vượt ải 2.3, 13 sân trong 3 khe mỏ.
+ * Soát bản đồ Vượt ải 2.3, 12 sân trong 3 khe mỏ.
  *   node scripts/vuc-da-map-check.mjs [--phan=a|b|ab] [--nhanh] [--san=1,3] [--json=<file>] [--het]
  * Phần A (không cần trình duyệt): chỗ kẹt, lối thoát ra ngoài, điểm đánh dấu, lưới đi lại, quái to có lọt không.
  * Phần B (hình thật lấy từ trang game, tính tia ngay trong tiến trình này): tường vô hình, hình không va chạm, vách hở,
@@ -30,7 +30,7 @@ const C = {
   crate: [1.45, 1, 1.2], use: 2.2, mouth: { half: 2.2, top: 3.4, front: 6 },
 };
 /** Chân đế từng loại máy (rộng x, sâu z sau khi đã quay về giữa sân), cao: đo trên hình của game/vucDa/mineProps.ts, phần cao trên 0,3 m. */
-const FOOT = { F1: [0.8, 1.1, 1.7], F4: [0.8, 0.7, 1.6], V: [1.15, 0.9, 1.6], W: [2.4, 1.3, 1.7], A: [1.5, 1.3, 1] };
+const FOOT = { F1: [0.8, 1.1, 1.7], V: [1.15, 0.9, 1.6], W: [2.4, 1.3, 1.7], A: [1.5, 1.3, 1] };
 /** Hộp chặn của chính món đồ đặt ở mốc `p` (tâm trùng mốc, không to hơn 2,6 m): không tính là vật cản của nó. */
 const ownBox = (b, p) => Math.abs((b.minX + b.maxX) / 2 - p.x) < 0.3 && Math.abs((b.minZ + b.maxZ) / 2 - p.z) < 0.3 && b.maxX - b.minX < 2.6 && b.maxZ - b.minZ < 2.6 && b.maxY - b.minY < 2.6;
 
@@ -182,7 +182,7 @@ function marksCheck(reached) {
     if (outside(p.x, p.z) > 0) report('điểm đánh dấu', 3, 'layout', p.x, p.z, p.y, `${name}: nằm ngoài sân`);
     if (L.overHole(p.x, p.z)) report('điểm đánh dấu', 3, 'layout', p.x, p.z, p.y, `${name}: nằm trên hố`);
     if (inter[m.id]) {
-      const [w, d, h] = m.id === 'F' ? FOOT[s === 4 ? 'F4' : 'F1'] : FOOT[m.id], hit = solidIn(w, d, p.y + 0.05, p.y + h);
+      const [w, d, h] = m.id === 'F' ? FOOT.F1 : FOOT[m.id], hit = solidIn(w, d, p.y + 0.05, p.y + h);
       if (hit) report('điểm đánh dấu', 2, 'layout', p.x, p.z, p.y, `${inter[m.id]} ${name} chìm vào khối ${hit.kind} cao ${hit.maxY} m`);
       if (holeNear(p.x, p.z, w, d)) report('điểm đánh dấu', 2, 'layout', p.x, p.z, p.y, `${inter[m.id]} ${name} chìa ra miệng hố`);
       const rest = boxes.filter((b) => !ownBox(b, p)), fl = col.supportBelow(rest, p.x, p.y + 0.4, p.z, 0.05, 1);
@@ -199,7 +199,7 @@ function marksCheck(reached) {
   }
   // Đồ không va chạm của chế độ (thùng đạn, máy): người đi xuyên qua
   for (const s of stages) { const a = L.marks(s, 'A').filter((p) => !col.blockedAt(boxes, p.x, p.y + 0.02, p.z, 0.05, 0.5)); if (a.length) report('đi xuyên được', 1, 'visuals', a[0].x, a[0].z, a[0].y, `${a.length} thùng đạn cao 1 m không có hộp chặn: người và quái đi xuyên`, { san: s, key: 'A' }); }
-  for (const [s, id, t] of [[1, 'F', 'cầu dao cao 1,6 m'], [3, 'V', 'van cao 1,1 m'], [4, 'F', 'chốt cao 1,3 m'], [5, 'W', 'tời cao 1,3 m']]) if (stages.includes(s)) { const a = L.marks(s, id).filter((p) => !col.blockedAt(boxes, p.x, p.y + 0.02, p.z, 0.05, 1)); if (a.length) report('đi xuyên được', 1, 'visuals', a[0].x, a[0].z, a[0].y, `${a.length} ${t} không có hộp chặn: người đi xuyên`, { san: s, key: id }); }
+  for (const [s, id, t] of [[1, 'F', 'cầu dao cao 1,6 m'], [3, 'V', 'van cao 1,1 m'], [5, 'W', 'tời cao 1,3 m']]) if (stages.includes(s)) { const a = L.marks(s, id).filter((p) => !col.blockedAt(boxes, p.x, p.y + 0.02, p.z, 0.05, 1)); if (a.length) report('đi xuyên được', 1, 'visuals', a[0].x, a[0].z, a[0].y, `${a.length} ${t} không có hộp chặn: người đi xuyên`, { san: s, key: id }); }
 }
 
 function navCheck() {
@@ -266,7 +266,7 @@ async function fromNode() {
   for (const s of stages) kheVongView().show(s);
   // Trong game mỗi lúc chỉ hiện một khe: bật khe khác thì núi xa của nó nằm lọt vào sân này và báo giả. Mỗi lần soi các sân của một khe.
   const used = new Set(stages.map((s) => L.gorgeOf(s).id));
-  if (used.size > 1) console.log('LƯU Ý: đang soi nhiều khe cùng lúc, núi xa của khe này sẽ báo giả ở khe kia; hãy chạy --san theo từng khe (1,2,3,4,13 · 6,7,8,9 · 10,11,12,5).');
+  if (used.size > 1) console.log('LƯU Ý: đang soi nhiều khe cùng lúc, núi xa của khe này sẽ báo giả ở khe kia; hãy chạy --san theo từng khe (1,2,3,13 · 6,7,8,9 · 10,11,12,5).');
   root.children.forEach((o, i) => { o.visible = used.has(i); });
   return pull(root);
 }

@@ -49,14 +49,23 @@ ok(Math.hypot(d[0][0] - d[1][0], d[0][1] - d[1][1]) < 2.5, `vị trí boss hai m
 await host.evaluate(() => { window.__open = true; const g = window.__game, c = g.chars.find((v) => v.name === 'Khách'); g.vuc.slot(c).guard = 0; g.vuc.slot(c).big = 0; g.vuc.hurt(c, 9999, 'fall', c.pos); });
 ok(await until(guest, () => document.body.classList.contains('vuc-down'), null, 5000), 'khách thấy mình gục');
 await guest.screenshot({ path: `${dir}/online_khach_guc.png` });
-// Khách mở kho, chọn bảo vật ở giờ nghỉ
+// Giờ nghỉ: bốn ấn mời của khách giống nhau ở hai máy; chủ lấy mất một ấn khách đang thấy thì ô đó đổi ngay ở cả hai máy
 await host.evaluate(() => { window.__open = false; const m = window.__game.vuc; m.jump(3, 'mao', 'boss'); m.reward(); m.phase = 'gift'; m.until = m.time + 25; });
-ok(await until(guest, () => window.__game.vuc.phase === 'gift' && !document.body.classList.contains('vuc-down'), null, 5000), 'khách sang giờ nghỉ, đứng dậy');
-await guest.evaluate(() => window.__game.netCmd({ k: 'vuc', a: 'gift', v: 1 }));
-ok(await until(host, () => { const g = window.__game; return g.vuc.slot(g.chars.find((c) => c.name === 'Khách')).pick === 1; }, null, 5000), 'chủ phòng nhận bảo vật khách chọn');
-ok(JSON.stringify(await guest.evaluate(() => window.__game.vuc.slot(window.__game.player).offer)) === JSON.stringify(await host.evaluate(() => { const g = window.__game; return g.vuc.slot(g.chars.find((c) => c.name === 'Khách')).offer; })), 'khách thấy đúng bốn món mời riêng mình');
+ok(await until(guest, () => window.__game.vuc.phase === 'gift' && !document.body.classList.contains('vuc-down'), null, 20000), 'khách sang giờ nghỉ, đứng dậy');
+const mine = () => window.__game.vuc.slot(window.__game.player).offer, his = () => { const g = window.__game; return g.vuc.slot(g.chars.find((c) => c.name === 'Khách')).offer; }, same = (l) => JSON.stringify(window.__game.vuc.slot(window.__game.player).offer) === l;
+await host.evaluate(() => { const g = window.__game, m = g.vuc, a = m.slot(g.player), b = m.slot(g.chars.find((c) => c.name === 'Khách')); b.offer = [...b.offer.filter((id) => id !== a.offer[0]).slice(0, 2), a.offer[0], b.offer.filter((id) => id !== a.offer[0])[2]]; });
+const was = await host.evaluate(his); ok(await until(guest, same, JSON.stringify(was), 5000), 'khách thấy đúng bốn ấn mời riêng mình ' + was);
+ok(await until(guest, () => window.__game.vucHud.panel === 'up' && document.querySelectorAll('.an-card').length === 4, null, 5000), 'bảng chọn ấn tự mở bên khách');
+const seen = guest.evaluate(async (old) => { while (window.__game.vuc.slot(window.__game.player).offer.includes(old)) await new Promise((r) => setTimeout(r, 5)); return Date.now(); }, was[2]);
+const took = await host.evaluate(() => { const g = window.__game; return { done: g.vuc.choose(g.player, 0), at: Date.now() }; }), lag = await seen - took.at, now = await host.evaluate(his), theirs = await guest.evaluate(mine);
+ok(took.done && JSON.stringify(now) === JSON.stringify(theirs) && !now.includes(was[2]) && now.every((id, i) => i === 2 || id === was[i]), `chủ lấy ${was[2]}: ô 3 của khách đổi sang ${now[2]} ở cả hai máy, khách thấy sau ${lag} ms, ba ô kia giữ nguyên`);
+ok(await until(guest, () => document.querySelectorAll('.an-card')[2]?.classList.contains('new') && /^Chủ đã lấy .*, ô 3 đổi sang ấn khác\.$/.test(document.querySelector('.vd-panel footer span').textContent), null, 3000), 'bảng của khách báo ai lấy và ô nào đổi: ' + await guest.evaluate(() => document.querySelector('.vd-panel footer span').textContent));
+await guest.screenshot({ path: `${dir}/online_khach_doi_an.png` });
+await guest.evaluate(() => { window.__game.input.locked = true; }); await guest.keyboard.down('Digit3'); await guest.waitForTimeout(150); await guest.keyboard.up('Digit3');
+ok(await until(host, () => { const g = window.__game; return g.vuc.slot(g.chars.find((c) => c.name === 'Khách')).pick === 2; }, null, 5000), 'khách bấm phím 3: chủ phòng nhận đúng ấn vừa đổi');
+ok((await Promise.all([host, guest].map((p) => until(p, (id) => { const g = window.__game, c = g.chars.find((v) => v.name === 'Khách'); return g.vuc.slot(c).took.includes(id); }, now[2], 8000)))).every(Boolean), `hai máy cùng ghi khách có ấn ${now[2]}`);
 await host.evaluate(() => { const g = window.__game, m = g.vuc; m.jump(4); m.startWave(0); m.slot(g.chars.find((c) => c.name === 'Khách')).took = ['ward', 'bull_horn', 'med_beacon']; });
-ok(await until(guest, () => window.__game.vuc.slot(window.__game.player).took[2] === 'med_beacon', null, 5000), 'khách thấy kỹ năng của mình');
+ok(await until(guest, () => window.__game.vuc.slot(window.__game.player).took[2] === 'med_beacon', null, 5000), 'khách thấy ấn của mình');
 await guest.evaluate(() => { const g = window.__game; g.paused = false; g.input.locked = true; }); await guest.bringToFront(); await guest.keyboard.press('KeyQ', { delay: 90 });
 ok(await until(host, () => { const g = window.__game; return g.vuc.slot(g.chars.find((c) => c.name === 'Khách')).g.med_beacon?.cd > g.vuc.time; }, null, 5000), 'khách bấm Q: chủ phòng dùng đúng ô 2');
 await guest.context().close();

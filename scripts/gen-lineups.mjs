@@ -12,6 +12,8 @@ try {
   if (!isMapId(id)) throw new Error(`Không có bản đồ "${id}"`);
   const { prepareMap } = await server.ssrLoadModule('/src/world/mapAuto.ts');
   const { generateLineups } = await server.ssrLoadModule('/src/ai/sim/genLineups.ts');
+  // Vài mô-đun tự nạp thêm mã ở nền. Phải nạp xong trước: phần tính dưới đây chặn luồng, Phố Biển lâu hơn 60 giây là Vite báo hết giờ
+  await new Promise((r) => setTimeout(r, 6000));
   const { map, nav } = prepareMap(id);
   const t0 = performance.now();
   const list = generateLineups(map, nav, { log: (m) => console.log(m) });

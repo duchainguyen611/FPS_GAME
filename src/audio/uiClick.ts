@@ -23,11 +23,18 @@ export class UiClick {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
 
+  /** Mở sẵn bộ tiếng lúc màn hình chờ: mở ngay trong lần bấm đầu tiên thì khựng ~50 ms. Vẫn im tới khi người chơi bấm. */
+  warm() {
+    try { this.ctx ??= new AudioContext({ latencyHint: 'interactive' }); } catch { /* máy không có loa: thôi */ }
+  }
+
   /** `volume`: âm lượng chung 0..1. */
   play(kind: ClickKind, volume: number) {
     if (volume <= 0) return;
     try {
-      const ctx = this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+      this.warm();
+      const ctx = this.ctx;
+      if (!ctx) return;
       if (ctx.state !== 'running') void ctx.resume().catch(() => { /* trình duyệt chưa cho phát */ });
       const c = CLICKS[kind], t = ctx.currentTime + 0.002;
       this.hit(ctx, t, c.from, c.to, c.dur, c.gain * volume);

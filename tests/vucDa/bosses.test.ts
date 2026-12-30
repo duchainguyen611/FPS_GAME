@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOSSES, BOSS_RULES, RULES } from '../../src/game/vucDa/config';
 import { beatsBetween, SCENES, sceneCam, sceneFrame, type SceneId } from '../../src/game/vucDa/cutscene';
 import { VucDaMode } from '../../src/game/vucDa/mode';
-import { bossHpAt, FLOORS, YARDS } from '../../src/game/vucDa/run';
+import { bossHpAt, half, FLOORS, YARDS } from '../../src/game/vucDa/run';
 import { BOSS_IDS, INTRO } from '../../src/game/vucDa/zodiac';
 import { inRoom } from '../../src/world/kheVong/layout';
 import { bench, idle } from './drive';
@@ -13,7 +13,7 @@ describe('Mười hai boss Vượt ải', () => {
     m.jump(5, k, 'boss');
     const b = m.boss!, guest = new VucDaMode(h, 'de', 42, true);
     expect(m.stage).toBe(YARDS[k].boss);
-    expect(b.max).toBe(bossHpAt(5, 1));
+    expect(b.max).toBe(half(bossHpAt(5, 1) * (RULES.tune[k]?.bossHp ?? 1)));
     expect(b.hurt(100)).toBe(0);
     m.request(h.chars[0], 'ready', true);
     idle(h, INTRO - 0.2); expect(b.state).toBe('intro');
@@ -41,7 +41,7 @@ describe('Mười hai boss Vượt ải', () => {
       }
     }
   });
-  it('sau phim gục chỉ lộ boss kế, chốt quà riêng rồi sang tầng', () => {
+  it('sau phim gục chỉ lộ boss kế, mỗi người chốt một ấn riêng rồi sang tầng', () => {
     const h = bench('thuong', 7, 2), m = h.mode;
     m.jump(3,'suu','boss'); m.boss!.skipIntro(); idle(h, 0.1);
     m.boss!.hurt(1e9); idle(h, RULES.slain + 0.3);
@@ -49,13 +49,15 @@ describe('Mười hai boss Vượt ải', () => {
     expect(m.net().o).toHaveLength(4);
     expect(m.request(h.chars[0], 'gift', 0)).toBe(false);
     idle(h, RULES.hint); expect(m.phase).toBe('gift');
-    const [first, second] = h.chars.map((c) => m.slot(c).offer.slice());
+    const first = m.slot(h.chars[0]).offer.slice(), taken = first[2]; m.slot(h.chars[1]).offer = first.slice();   // cả hai cùng thấy bốn ấn như nhau
     expect(m.request(h.chars[0], 'gift', 4)).toBe(false);
     expect(m.request(h.chars[0], 'gift', 2)).toBe(true);
+    const second = m.slot(h.chars[1]).offer.slice(); expect(second).not.toContain(taken);   // người chậm hơn thấy ô đổi ngay
     idle(h, RULES.gift + RULES.march);
     expect(m.floor).toBe(4);
-    expect(m.slot(h.chars[0]).gift).toBe(first[2]);
-    expect(m.slot(h.chars[1]).gift).toBe(second[0]);
+    expect(m.slot(h.chars[0]).gift).toBe(taken);
+    expect(m.slot(h.chars[1]).gift, 'hết giờ thì lấy ô đầu').toBe(second[0]);
+    expect(new Set(h.chars.map((c) => m.slot(c).gift)).size).toBe(5);
     expect(m.request(h.chars[0], 'gift', 0)).toBe(false);
   });
   it('hạ boss cuối cùng tick với cả đội gục thì thắng, không có quà tầng 13', () => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bombObject } from './bombModel';
-import { GUN_PAINT, GUN_PATTERN, paintGun, patternGun } from './gunPaint';
+import { glowGun, GUN_PAINT, GUN_PATTERN, paintGun, patternGun } from './gunPaint';
+import { isFunGun, rigOf } from './gunRigs';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -13,6 +14,7 @@ import { FP_GRIPS } from './fpGrips';
 import { FpHands } from './fpHandRig';
 import { FORMS, loadCreature } from './infection/creature';
 import { ROSTER, rosterOf, type RosterEntry, type RosterId } from './roster';
+import { FIT, backStraps, roundEdges, tuckWaist } from './bodyTouchup';
 import { buildLook, lightenSkin, dressThiefArms, sampleArms, type ArmLook } from './rosterLooks';
 
 /** Release per-instance bone textures. Outline meshes can share a skeleton. */
@@ -30,6 +32,7 @@ export function disposeSkeletons(root: THREE.Object3D) {
  * - characters/: file gốc của 16 nhân vật (roster.ts), tp_animations.glb (hoạt ảnh dùng chung)
  * - weapons/: súng góc nhìn thứ ba (gốc = tay phải cầm, nòng +Z)
  * - fp/<police|thief>/: tay + súng góc nhìn thứ nhất kèm hoạt ảnh của từng vũ khí (camera ở gốc, nhìn −Z)
+ * - fp/guns/: thân súng góc nhìn thứ nhất không có tay, mượn tay + hoạt ảnh của khẩu khác (gunRigs.ts)
  * - map/: map_hue.glb, map_ha_noi.glb, map_sai_gon.glb (chỉ tải bản đồ sắp chơi, loadMapModel)
  * Tải hết trước khi vào game. Nếu không tải được (mất file, chạy test), mọi nơi dùng tự quay về
  * mô hình dựng bằng code như cũ.
@@ -109,6 +112,14 @@ function buildRoster() {
     const arms = r.outfit === 'thief' ? sampleArms(scene) : null;
     if (arms) thiefArms.set(r.id, arms);
   }
+  // Sau khi dựng đủ 16 mẫu (buildLook cần khối hộp gốc): khủng bố vát cạnh nhẹ, dáng khớp đặc nhiệm; đặc nhiệm thêm quai áo giáp sau
+  // lưng; bụng cả hai phe không đâm thủng lưng áo khi vặn người
+  for (const r of ROSTER) {
+    const scene = rosterModels.get(r.id);
+    if (!scene) continue;
+    if (r.outfit === 'thief') roundEdges(scene); else backStraps(scene);
+    tuckWaist(scene, r.outfit === 'thief' ? FIT.seam + 1e-4 : 0);
+  }
 }
 /** Mục roster của nhân vật `variant`; file của mục đó lỗi tải thì lấy mục cùng phe đã tải được. */
 function loadedEntry(outfit: Outfit, variant: number): RosterEntry | null {
@@ -135,6 +146,8 @@ export function applyThiefArms(root: THREE.Object3D, skin: string) {
 
 const weapons = new Map<string, GLTF>();               // theo tên file
 const fp: Record<Outfit, Map<string, GLTF>> = { police: new Map(), thief: new Map() };
+/** Thân súng góc nhìn thứ nhất của các khẩu mượn tay (gunRigs.ts): không có tay, dùng chung hai phe. */
+const fpGuns = new Map<string, THREE.Object3D>();
 let tpAnims: THREE.AnimationClip[] | null = null;
 const maps = new Map<MapId, GLTF>();
 const mapLoads = new Map<MapId, Promise<void>>();
@@ -524,9 +537,35 @@ export function characterModel(outfit: Outfit, variant: number): { scene: THREE.
   return r && tpAnims ? { scene: cloneSkinned(rosterModels.get(r.id)!), animations: tpAnims, file: r.file } : null;
 }
 
+/**
+ * Lắp thân súng `id` vào bộ tay + hoạt ảnh của khẩu cho mượn (gunRigs.ts): thay toàn bộ phần con của node `Weapon_<khẩu mượn>`.
+ * Băng đạn, khoá nòng cùng tên và cùng chỗ với khẩu cho mượn nên clip nạp / bắn chạy đúng. Dựng một lần cho mỗi phe.
+ */
+function borrowRig(outfit: Outfit, id: WeaponId): GLTF | null {
+  const from = rigOf(id), g = fp[outfit].get(from), body = fpGuns.get(id);
+  if (!g || !body) return null;
+  const scene = cloneSkinned(g.scene);
+  const gun = scene.getObjectByName('Weapon_' + from), src = body.getObjectByName('Weapon_' + id);
+  if (!gun || !src) return null;
+  gun.clear();
+  for (const part of src.children) gun.add(part.clone(true));
+  gun.name = 'Weapon_' + id;
+  gun.userData = { ...src.userData };
+  const left = scene.getObjectByName(`Weapon_${from}_L`);
+  if (left) {
+    left.clear();
+    left.name = `Weapon_${id}_L`;
+    left.userData = {};
+    matchDualLeft(scene);
+  }
+  const made: GLTF = { ...g, scene: scene as THREE.Group };
+  fp[outfit].set(id, made);
+  return made;
+}
+
 /** Tay + vũ khí góc nhìn thứ nhất (không gian camera: camera ở gốc, nhìn −Z) và extras của file (hit_time, release_time…). */
 export function fpModel(outfit: Outfit, id: WeaponId): { scene: THREE.Object3D; animations: THREE.AnimationClip[]; extras: Record<string, unknown> } | null {
-  const g = fp[outfit].get(weaponFile(id));
+  const g = fp[outfit].get(weaponFile(id)) ?? (isFunGun(id) ? borrowRig(outfit, id) : null);
   if (!g) return null;
   let extras: Record<string, unknown> = {};
   g.scene.traverse((o) => { if (o.name.startsWith('FP_')) extras = o.userData; });
@@ -560,7 +599,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const files = new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)).filter((f) => !DERIVED[f]));
   /** Dựng các mô hình phái sinh từ file vừa tải (bản sao riêng, không chia hình khối với gốc). */
   /** Sơn màu + hoa văn theo bảng gunPaint.ts (súng bán trong cửa hàng, lựu). */
-  const paint = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); matchDualLeft(root); };
+  const paint = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); glowGun(root, file); matchDualLeft(root); };
   const derive = (f: string, g: GLTF, set: (name: string, d: GLTF) => void) => {
     for (const [name, d] of Object.entries(DERIVED)) {
       if (d.from !== f) continue;
@@ -573,6 +612,15 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   for (const f of files) {
     jobs.push([`weapons/${glbName(f, true)}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => { weapons.set(n, d); paint(d.scene, n); }); paint(g.scene, f); }]);
     if (f === 'bom') continue;   // bom không có bản góc nhìn thứ nhất (dựng bằng code)
+    if (isFunGun(f)) {   // chỉ có thân súng, tay mượn của khẩu khác (borrowRig)
+      jobs.push([`fp/guns/${f}.glb`, (g) => {
+        prep(g.scene, false);
+        g.scene.traverse((m) => { m.frustumCulled = false; });
+        paint(g.scene, f);
+        fpGuns.set(f, g.scene);
+      }]);
+      continue;
+    }
     for (const o of ['police', 'thief'] as Outfit[]) {
       jobs.push([`fp/${o}/${glbName(f)}.glb`, (g) => {
         prep(g.scene, false);

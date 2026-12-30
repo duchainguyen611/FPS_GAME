@@ -13,12 +13,13 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 const maps = (process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'hue,ha_noi,sai_gon').split(',');
-const write = process.argv.includes('--write');
+const write = process.argv.includes('--write'), add = process.argv.includes('--add');   // --add: giữ hộp bù cũ, chỉ thêm hộp cho chỗ còn hở (cành cây xiên)
 const PATCH = 'src/world/maps/holePatch.json';
 const patch = JSON.parse(readFileSync(PATCH, 'utf8'));
-const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
-await server.listen();
-const url = server.resolvedUrls.local[0] + 'play/';
+// SHOT_URL: dùng máy chủ đang chạy sẵn (không tự tải lại trang khi có người lưu tệp giữa lúc soát)
+const server = process.env.SHOT_URL ? null : await createServer({ server: { port: 0, strictPort: false, hmr: false }, logLevel: 'error' });
+await server?.listen();
+const url = (process.env.SHOT_URL ?? server.resolvedUrls.local[0]) + 'play/';
 let browser;
 for (const channel of [undefined, 'msedge', 'chrome']) { try { browser = await chromium.launch({ channel, args: ['--use-angle=d3d11', '--mute-audio'] }); break; } catch {} }
 mkdirSync('production/qa', { recursive: true });
@@ -122,7 +123,7 @@ try {
         if (cx < M0 || cx > M1 || cz < M0 || cz > M1) continue;   // ngoài bản đồ (cảnh nền)
         if (sx > 14 || sz > 14 || y0 > 4.5) continue;               // vỏ nhà lớn / mái, vật trên cao
         if (Math.max(sx, sz) < 0.3 || sy < 0.15 || Math.min(sx, sz) < 0.06) continue;   // vật nhỏ, tấm mỏng, dây
-        if (/cloth|awning|glass|lamp|lantern|hue-leaf/i.test(c.mat)) continue;   // mái vải, kính, đèn lồng, tán cây cảnh Huế: đạn xuyên qua là đúng
+        if (/cloth|awning|glass|lamp|lantern|hue-leaf|tree-leaf|dua-pho-la/i.test(c.mat + ' ' + c.mesh)) continue;   // mái vải, kính, đèn lồng, tán cây cảnh Huế: đạn xuyên qua là đúng
         const boxesN = near(x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5);
         const shotN = boxesN.filter((b) => !b.noShot), moveN = boxesN.filter((b) => !b.shotOnly);
         const info = { mesh: c.mesh, min: c.min.map(r2), max: c.max.map(r2), tris: c.t.length / 9 };
@@ -225,8 +226,8 @@ try {
     }, { old: patch[map] ?? [], rebuild: write });
     writeFileSync(`production/qa/map-holes-${map}.json`, JSON.stringify({ comps: res.comps, shots: res.shots, walks: res.walks }, null, 1));
     console.log(map, '| vật:', res.comps, '| bắn xuyên:', res.shots.length, '| đi xuyên:', res.walks.length, '| hộp bù:', res.fixes.length, `| ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-    if (write) patch[map] = res.fixes;
+    if (write) patch[map] = res.fixes; else if (add) patch[map] = [...(patch[map] ?? []), ...res.fixes];
     await page.close();
   }
-  if (write) writeFileSync(PATCH, '{\n' + Object.entries(patch).map(([k, l]) => ` "${k}": [\n${l.map((b) => '  ' + JSON.stringify(b)).join(',\n')}\n ]`).join(',\n') + '\n}\n');
-} finally { await browser.close(); await server.close(); }
+  if (write || add) writeFileSync(PATCH, '{\n' + Object.entries(patch).map(([k, l]) => ` "${k}": [\n${l.map((b) => '  ' + JSON.stringify(b)).join(',\n')}\n ]`).join(',\n') + '\n}\n');
+} finally { await browser.close(); await server?.close(); }

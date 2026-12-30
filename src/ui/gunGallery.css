@@ -1,0 +1,106 @@
+/* Màn "Bộ sưu tập" (gunGallery.ts): cùng kiểu với sảnh (phông --hub-head, khối vuông, màu nhấn vàng). --c: màu nổi nhất của khẩu đang xem.
+   Màu nền #0e1217 phải khớp BACK ở game/gunStage.ts: khung súng vẽ nền này rồi mờ dần ở mép. */
+.hub[data-screen="guns"] #guns { display: grid; }
+#guns { --bst-line: rgba(255, 255, 255, 0.09); grid-template-columns: 300px minmax(0, 1fr) 456px; gap: 0 28px; padding: 22px 40px 46px; box-sizing: border-box; overflow: hidden; pointer-events: auto; background: linear-gradient(180deg, color-mix(in srgb, var(--c, #6b7484) 9%, #0e1217), #0e1217 34%); font-variant-numeric: tabular-nums; }
+#guns > * { min-width: 0; min-height: 0; }
+#guns [hidden] { display: none; }
+#guns h3 { margin: 0; font: 700 17px/1.35 var(--hub-head); color: #fff; }
+
+/* Trái: ô tìm, loại súng, danh sách */
+.bst-side { display: flex; flex-direction: column; gap: 10px; }
+.bst-find { position: relative; flex: none; display: block; height: 46px; background: #1a1f27; cursor: text; }
+.bst-find:focus-within { box-shadow: inset 0 -3px 0 var(--accent); background: #222833; }
+.bst-find svg { position: absolute; left: 13px; top: 13px; width: 20px; height: 20px; fill: none; stroke: #9aa3b1; stroke-width: 2.4; stroke-linecap: round; pointer-events: none; }
+.bst-find input { width: 100%; height: 100%; box-sizing: border-box; padding: 0 12px 0 43px; border: 0; outline: none; background: none; color: #fff; font: 600 18px/1.3 var(--hub-head); }
+.bst-find input::placeholder { color: #9aa3b1; opacity: 1; }
+.bst-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.hub .bst-tabs button { min-height: 38px; padding: 0 12px; border: 0; background: var(--hub-btn); color: #e8ebf0; font-size: 17px; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color 0.12s, box-shadow 0.12s; }
+.hub .bst-tabs button:hover { background: var(--hub-btn-h); box-shadow: inset 4px 0 0 var(--accent); }
+.hub .bst-tabs button.on { background: var(--accent); color: #12151a; font-weight: 700; transition: none; }
+/* Không hàng nào bị cắt dở: tiêu đề và hàng súng đều cao đúng --row (hàng tính cả khe 4 px), khung cao bội số của --row, cuộn dừng ở đầu hàng. */
+.bst-box { --row: 58px; flex: 1; min-height: 0; }
+.bst-list { height: 100%; height: round(down, 100%, var(--row)); overflow-y: scroll; scroll-snap-type: y mandatory; padding-right: 6px; }
+.bst-list h3, .bst-list button { scroll-snap-align: start; }
+.bst-list::-webkit-scrollbar { width: 10px; } .bst-list::-webkit-scrollbar-track { background: #12161c; } .bst-list::-webkit-scrollbar-thumb { background: #515967; border: 2px solid #12161c; } .bst-list::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+#guns .bst-list h3 { display: flex; align-items: center; gap: 12px; height: var(--row); padding: 0 0 0 2px; font-size: 16px; font-weight: 600; color: var(--hub-sub); white-space: nowrap; }
+.bst-list h3::after { content: ''; flex: 1; height: 1px; background: var(--bst-line); }
+.hub .bst-list button { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 12px; width: 100%; height: calc(var(--row) - 4px); margin: 0 0 4px; padding: 0 10px 0 8px; border: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 26%, #1d222b), #181c23 62%); color: #eef1f5; font-size: 19px; font-weight: 600; text-align: left; cursor: pointer; }
+.bst-list img { width: 104px; height: 42px; object-fit: contain; }
+.bst-list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub .bst-list button:hover { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+.hub .bst-list button.on { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 34%, #2a303b), #262c36 62%); box-shadow: inset 5px 0 0 var(--accent); color: var(--accent); font-weight: 700; }
+.bst-none { margin: 40px 0; text-align: center; font-size: 18px; color: var(--hub-sub); }
+
+/* Giữa: khẩu súng 3D, tên lớn, ba ô nhỏ bên dưới */
+.bst-main { position: relative; display: flex; flex-direction: column; }
+.bst-main header { position: relative; flex: none; pointer-events: none; }
+.hub .bst-name { margin: -12px 0 0; font-size: 72px; line-height: 1.3; letter-spacing: 0.5px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
+.bst-kind { margin: -4px 0 0; font-size: 18px; line-height: 1.4; color: var(--hub-sub); }
+.bst-traits { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.bst-traits li { padding: 4px 11px; background: rgba(255, 255, 255, 0.08); color: #f0f3f7; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.bst-stage { position: absolute; left: -28px; top: 124px; width: calc(100% + 56px); height: calc(100% - 124px - 168px); cursor: grab; touch-action: none; mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 12%, #000 86%, transparent); mask-composite: intersect; }
+.bst-stage.held { cursor: grabbing; }
+.bst-main.plain .bst-stage { height: calc(100% - 124px - 30px); }
+.bst-hint { position: relative; flex: none; margin: auto 0 10px; text-align: center; font-size: 15px; line-height: 1.4; color: #98a1af; pointer-events: none; }
+.bst-strip { position: relative; flex: none; display: grid; grid-template-columns: 200px 1fr 1fr; gap: 0 26px; padding-top: 14px; border-top: 1px solid var(--bst-line); }
+.bst-main.plain .bst-strip { display: none; }
+.bst-recoil { display: block; width: 100%; height: 126px; margin-top: 4px; }
+.bst-recoil polyline { fill: none; stroke: color-mix(in srgb, var(--accent) 60%, transparent); stroke-width: 1.4; }
+.bst-recoil circle { fill: var(--accent); } .bst-recoil .first { fill: #fff; }
+
+/* Dòng số có thanh: trái là tên, giữa là thanh, phải là số */
+.bst-rows > div, .bst-bars > div { display: grid; align-items: center; gap: 12px; }
+.bst-rows > div { grid-template-columns: 44px 1fr 66px; height: 29px; font-size: 16px; }
+#guns .bst-rows h3, #guns .bst-bars h3 { margin-bottom: 6px; }
+.bst-rows span, .bst-bars span { color: #d3d9e2; white-space: nowrap; }
+.bst-rows b, .bst-bars b { font-weight: 700; text-align: right; white-space: nowrap; }
+.bst-rows i, .bst-bars i { height: 7px; background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 / calc(var(--v) * 100%) 100% rgba(255, 255, 255, 0.11); }
+
+/* Phải: so sánh, sát thương, thông số, nút bắn thử */
+.bst-info { display: flex; flex-direction: column; gap: 14px; }
+.bst-data { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #515967 transparent; }
+.bst-bars > div { grid-template-columns: 122px 1fr 126px; height: 30px; font-size: 17px; }
+.bst-dmg { background: rgba(255, 255, 255, 0.045); }
+.bst-dmg-head, .bst-dmg-row { display: grid; grid-template-columns: 116px repeat(var(--n), 1fr); align-items: center; padding: 0 12px; }
+.bst-dmg-head { height: 36px; box-sizing: border-box; border-top: 3px solid #7fb2ff; background: rgba(127, 178, 255, 0.13); }
+.bst-dmg-head.beast { border-top-color: #ff6a4d; background: rgba(255, 106, 77, 0.15); }
+.bst-dmg-row + .bst-dmg-head { margin-top: 5px; }
+.bst-dmg-head span { font-size: 15px; font-weight: 600; text-align: center; color: #d3d9e2; }
+.bst-dmg-head h3 { white-space: nowrap; }
+.bst-dmg-row { min-height: 53px; } .bst-dmg-row + .bst-dmg-row { border-top: 1px solid var(--bst-line); }
+.bst-dmg-row > span { font-size: 16px; color: #d3d9e2; line-height: 1.25; }
+.bst-dmg-row b { font-size: 22px; font-weight: 700; line-height: 1.1; text-align: center; white-space: nowrap; }
+.bst-dmg-row small { display: block; font-size: 14px; font-weight: 500; line-height: 1.2; color: var(--hub-sub); }
+.bst-dmg p { margin: 0; padding: 8px 12px 10px; font-size: 15px; line-height: 1.4; color: #d3d9e2; border-top: 1px solid var(--bst-line); }
+#guns .bst-dmg > h3 { padding: 10px 12px; }
+.bst-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin: 0; }
+.bst-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; height: 35px; line-height: 35px; border-bottom: 1px solid var(--bst-line); font-size: 16px; white-space: nowrap; }
+.bst-facts dt { color: #d3d9e2; } .bst-facts dd { margin: 0; font-weight: 700; }
+#guns .go.bst-try { flex: none; min-height: 76px; font-size: 38px; }
+.bst-get { flex: none; margin: 0; padding: 16px 18px; background: rgba(255, 255, 255, 0.06); border-left: 4px solid var(--accent); font-size: 18px; font-weight: 600; line-height: 1.4; }
+
+@media (max-width: 1450px), (max-height: 820px) {
+  #guns { grid-template-columns: 236px minmax(0, 1fr) 378px; gap: 0 20px; padding: 14px 24px 40px; }
+  #guns h3 { font-size: 15px; } #guns .bst-list h3 { font-size: 14px; } .bst-box { --row: 48px; }
+  .bst-side { gap: 8px; }
+  .bst-find { height: 40px; } .bst-find svg { top: 10px; } .bst-find input { font-size: 16px; }
+  .hub .bst-tabs button { min-height: 32px; padding: 0 9px; font-size: 15px; }
+  .hub .bst-list button { grid-template-columns: 82px 1fr; gap: 9px; font-size: 16px; } .bst-list img { width: 82px; height: 34px; }
+  .hub .bst-name { margin-top: -8px; font-size: 48px; }
+  .bst-kind { font-size: 15px; } .bst-traits { margin-top: 7px; gap: 5px; } .bst-traits li { padding: 3px 9px; font-size: 14px; }
+  .bst-stage { left: -20px; top: 84px; width: calc(100% + 40px); height: calc(100% - 84px - 140px); }
+  .bst-main.plain .bst-stage { height: calc(100% - 84px - 30px); }
+  .bst-hint { margin-bottom: 7px; font-size: 14px; }
+  .bst-strip { grid-template-columns: 142px 1fr 1fr; gap: 0 18px; padding-top: 10px; }
+  .bst-recoil { height: 104px; }
+  .bst-rows > div { grid-template-columns: 38px 1fr 58px; gap: 8px; height: 25px; font-size: 14px; }
+  .bst-info, .bst-data { gap: 9px; }
+  .bst-bars > div { grid-template-columns: 102px 1fr 106px; gap: 9px; height: 21px; font-size: 14px; } #guns .bst-bars h3 { margin-bottom: 2px; }
+  .bst-dmg-head, .bst-dmg-row { grid-template-columns: 96px repeat(var(--n), 1fr); padding: 0 9px; }
+  .bst-dmg-head { height: 28px; } .bst-dmg-row + .bst-dmg-head { margin-top: 3px; } .bst-dmg-head span { font-size: 14px; }
+  .bst-dmg-row { min-height: 37px; } .bst-dmg-row > span { font-size: 14px; } .bst-dmg-row b { font-size: 18px; } .bst-dmg-row small { font-size: 13px; line-height: 1.1; }
+  .bst-dmg p { padding: 6px 9px 7px; font-size: 14px; }
+  .bst-facts { gap: 0 16px; } .bst-facts > div { height: 23px; line-height: 23px; font-size: 14px; gap: 6px; }
+  #guns .go.bst-try { min-height: 54px; font-size: 28px; } .bst-get { padding: 11px 13px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { #guns *, #guns > * { animation: none !important; transition: none !important; } }

@@ -2,16 +2,18 @@ import * as THREE from 'three';
 import { Crag } from './crag';
 import { ballast, coalSpill, creteFloor, decal, pebbles, puddles, scatterPools, soilFloor, tracks, type Pool } from './ground';
 import { crosses, followOf, GORGES, LINK, ROUTE } from './layout';
-import { banner, dress, galleries, greatDrum, pennants, pitProps, pumpPipes, shutGate, teaCorner, weighbridge, wellApron } from './props';
+import { banner, dress as plainDress, galleries, pennants, pumpPipes, shutGate, teaCorner, vaultDoor, weighbridge, wellApron } from './props';
 import { relic } from './relics';
 import { gate, railway, structure } from './structures';
 import { shadowMesh } from './parts';
 import type { Work } from './slice';
-import { ownGate, ownWall } from './style';
+import { OWN } from './own';
+import { drawGate, drawWall, ownGate, ownWall } from './style';
 import { TRIM } from './trim';
 import { Yard } from './yard';
 
 /** Đồ riêng của từng sân: vết xe, cột đèn, cầu ray, biển, băng rôn. Trả về danh sách vũng nước. */
+const dress = (yd: Yard, o: Parameters<typeof plainDress>[1]) => plainDress(yd, { ...o, lamp: OWN[yd.id].lamp });
 const DRESS: Record<number, (yd: Yard) => Pool[]> = {
   1: (yd) => {
     weighbridge(yd, 24, 18); shutGate(yd); teaCorner(yd, 11.5, 0.62);
@@ -30,12 +32,8 @@ const DRESS: Record<number, (yd: Yard) => Pool[]> = {
     pumpPipes(yd); dress(yd, { lamps: [6.6, 16.8, 30, 36], signs: ['dien', 'da', 'bom', 'mu'], low: false }); banner(yd, 10.5, true, 'bang1', 8); banner(yd, 39.5, true, 'bang2', 8);
     return [[8, 12, 1.1, 0.7, 0.4, 0.6], [6.4, 24.5, 0.8, 1.2, 0.2, 0.6], [25.6, 15.4, 1.4, 0.8, 1.1, 0.6], [23.4, 27.5, 1.0, 1.5, 0.5, 0.6], [43.4, 21, 1.2, 0.8, 2.1, 0.6], [40.2, 31.5, 0.9, 1.3, 0.3, 0.6]];
   },
-  4: (yd) => {
-    pitProps(yd); dress(yd, { lamps: [6, 15.6, 33, 47, 58, 72, 84, 95.4], trestles: [[-1, 40.6, 8.4], [1, 53, 7.2]], over: [[29.6, 9.8, 12.4], [78, 12.2, 9.8]], signs: ['da', 'dien', 'mu', 'noiquy', 'lua'] });
-    return [...scatterPools(yd, 9, 41, 1.4, 5.0, 0.72), ...scatterPools(yd, 9, 43, 23.0, 26.6, 0.72)];
-  },
   5: (yd) => {
-    wellApron(yd); galleries(yd); greatDrum(yd); tracks(yd, [[32, 0.8], [31.6, 8], [30, 14], [22, 22], [14, 27]], 17, 0.45);
+    wellApron(yd); galleries(yd); vaultDoor(yd); tracks(yd, [[32, 0.8], [31.6, 8], [30, 14], [22, 22], [14, 27]], 17, 0.45);
     dress(yd, { lamps: [5, 15, 29, 37], signs: ['da', 'lua', 'mu'] }); banner(yd, 14, false, 'bang1', 9); banner(yd, 50, false, 'bang2', 9);
     return [[31, 9.6, 1.7, 0.8, 0.3], ...scatterPools(yd, 10, 53, 1.8, 62, 1.1)];
   },
@@ -45,19 +43,21 @@ const DRESS: Record<number, (yd: Yard) => Pool[]> = {
 export function* buildRooms(id: number): Work<THREE.Group> {
   const group = new THREE.Group(), dark: number[] = [], rooms = GORGES[id].rooms; group.name = 'khevong';
   for (const r of rooms) {
-    const yd = new Yard(r.id, r.id === 4 ? 2 : 1), next = followOf(r.id), rocks = r.pieces.filter((p) => p.name === 'rock'), crag = rocks.length ? new Crag(yd) : null; let shed = 0;
+    const yd = new Yard(r.id), next = followOf(r.id), own = OWN[r.id], rocks = r.pieces.filter((p) => p.name === 'rock'), crag = rocks.length ? new Crag(yd) : null; let shed = 0;
     if (crag) yield* crag.raise(rocks, (y) => yd.base(y));
     for (const p of r.pieces) {
-      yield `khối ${p.name}`; if (p.name === 'rock' || relic(yd, p)) continue;
-      if (r.id > 5 && p.kind === 'solid') ownWall(yd, p); else if (p.kind !== 'floor' || p.top > 0 || p.name === 'bridge') structure(yd, p, p.name === 'shed' ? ++shed : 0);
+      yield `khối ${p.name}`; if (p.name === 'rock') continue; if (p.name === 'shed') shed++;
+      if (own.wall && p.kind === 'solid' && (p.name === 'edge' || p.name === 'wall')) { drawWall(yd, p, own.wall); continue; }
+      if (own.cover?.(yd, p, shed) || relic(yd, p)) continue;
+      if (r.id > 5 && p.kind === 'solid') ownWall(yd, p); else if (p.kind !== 'floor' || p.top > 0 || p.name === 'bridge') structure(yd, p, p.name === 'shed' ? shed : 0);
       else if (p.name === 'walk' || p.name === 'link') creteFloor(yd, p.x - p.w / 2, p.y - p.d / 2, p.x + p.w / 2, p.y + p.d / 2, 0, p.name === 'link' ? 0xaaa9a0 : 0xb2b3aa, 2.6, 0.4); else yield* soilFloor(yd, p);
     }
     const rails = [...new Set(r.pieces.filter((p) => p.name === 'tie').map((p) => p.x))], run = r.pieces.find((p) => p.name === 'rail');
     if (run) for (const x of rails) { ballast(yd, x, run.y - run.d / 2 - 0.8, run.y + run.d / 2 + 0.8, 1.65); railway(yd, x, run.y - run.d / 2, run.y + run.d / 2); }
-    yield 'ray'; coalSpill(yd); yield 'than vương'; pebbles(yd, r.id === 4 ? 150 : r.id === 3 ? 45 : 170, r.id * 19); yield 'sỏi';
-    const pools = DRESS[r.id] ? DRESS[r.id](yd) : yield* TRIM[r.id](yd), c = r.width / 2;
-    if (r.id !== ROUTE[0]) (r.id > 5 ? ownGate(yd, 0, null) : gate(yd, 0, 1, null));
-    if (next) { if (r.id > 5) ownGate(yd, r.depth, `san${next}`); else gate(yd, r.depth, 1, `san${next}`); }
+    yield 'ray'; coalSpill(yd); yield 'than vương'; pebbles(yd, r.id === 3 ? 45 : 170, r.id * 19); yield 'sỏi';
+    const pools = own.dress ? yield* own.dress(yd) : DRESS[r.id] ? DRESS[r.id](yd) : yield* TRIM[r.id](yd), c = r.width / 2;
+    if (r.id !== ROUTE[0]) (own.gate ? drawGate(yd, 0, null, own.gate) : r.id > 5 ? ownGate(yd, 0, null) : gate(yd, 0, 1, null));
+    if (next) { if (own.gate) drawGate(yd, r.depth, `san${next}`, own.gate); else if (r.id > 5) ownGate(yd, r.depth, `san${next}`); else gate(yd, r.depth, 1, `san${next}`); }
     if (next && !crosses(r.id, 'exit')) { decal(yd, 'water', c - 1.6, r.depth + 3.2, 2, 2.4, 1, 0.008, 0.6); decal(yd, 'water', c + 1.4, r.depth + 6.8, 2, 2.4, 2, 0.008, 0.6); pools.push([c + 1.7, r.depth + LINK.len * 0.32, 1.1, 0.6, 0.5], [c - 2.1, r.depth + LINK.len * 0.68, 0.9, 0.7, 1.8]); }
     yield 'cổng'; const g = yield* yd.build(), wet = puddles(yd, pools); if (wet) g.add(wet); yield 'vũng nước'; const da = crag ? yield* crag.build() : null; if (da) g.add(da); g.userData.tally = yd.tally(); group.add(g); for (const v of yd.shadow()) dark.push(v); yield 'bóng';
   }

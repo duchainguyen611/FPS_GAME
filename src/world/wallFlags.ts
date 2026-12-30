@@ -83,7 +83,7 @@ export const WALL_FLAGS: Record<string, WallFlag[]> = {
 };
 
 /**
- * Cờ trong khu chơi của 4 map Đấu thường: tắt (người dùng 2026-12-26: xóa hết cờ trong map, trừ ngoài map). Chỗ cắm ở trên
+ * Cờ trong khu chơi của 4 map Đặt bom: tắt (người dùng 2026-12-26: xóa hết cờ trong map, trừ ngoài map). Chỗ cắm ở trên
  * giữ nguyên, đổi thành true là cờ hiện lại. Cờ trên công trình ngoài map (landmarks.ts) không theo công tắc này.
  */
 export const FLAGS_IN_PLAY: boolean = false;

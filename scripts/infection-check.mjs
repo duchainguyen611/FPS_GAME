@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/infection/play', secs = Number(process.argv[2] ?? 20);
+const dir = process.env.OUT ?? 'production/qa/evidence/infection/play', secs = Number(process.argv[2] ?? 20);
 mkdirSync(dir, { recursive: true });
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
@@ -65,7 +65,7 @@ try {
   await page.bringToFront(); await page.mouse.click(800, 450); await wait(300);
   await page.keyboard.down('Tab'); await wait(400);
   console.log('TAB', JSON.stringify(await ev(() => ({ isDown: window.__game.input.isDown('Tab'), focus: document.hasFocus(), lock: !!document.pointerLockElement, active: document.activeElement?.id }))));
-  ok(await ev(() => !document.querySelector('.inf-board').classList.contains('hidden') && document.querySelectorAll('.inf-board tbody tr, .inf-board tr').length >= 16), 'giữ Tab: bảng 16 người'); await shot('06_bang_diem'); await page.keyboard.up('Tab');
+  ok(await ev(() => !document.querySelector('.inf-board').classList.contains('hidden') && document.querySelectorAll('.inf-board .br[data-id]').length >= 16), 'giữ Tab: bảng 16 người'); await shot('06_bang_diem'); await page.keyboard.up('Tab');
   // Người chơi bị cào hai lần: mất huyết thanh rồi thành zombie tại chỗ
   await ev(() => { window.__game.infHud.event({ t: 'serum', id: window.__game.player.id, by: null }, window.__game.inf, window.__game.player); }); await wait(200); await shot('07c_trung_vuot');
   const inf = await ev(() => { const g = window.__game, m = g.inf, p = g.player; if (m.role(p) !== 'human') return { sẵn: m.role(p) }; g.__b = m.bots.update; m.bots.update = () => {}; window.__cào = true; const zb = g.chars.find((c) => m.isZombie(c) && !m.turning(c)), at = p.pos.clone(); const a = m.rules.claw(zb.id, p.id); m.rules.locks.clear(); /* M9: con vừa phá huyết thanh phải chờ, ở đây bỏ qua */ const b = m.rules.claw(zb.id, p.id); return { a, b, xê_dịch: p.pos.distanceTo(at) }; });

@@ -6,6 +6,8 @@
 // Chạy: node scripts/infection-sim.mjs [số vòng=20] [hạt giống đầu=1] [file kết quả .json | -] [số trang song song=4] [biến thể…]
 // Biến thể thử số khác mà không sửa file: "tên|KNOCKBACK.maxSpeed=3;INFECTION.gunVsZombie=2" (nhiều biến thể dùng chung một máy chủ, cùng bộ hạt giống).
 // Cờ cân bằng V4.2 theo biến thể: "tên|FLAGS=M1+M2+M4;…" (FLAGS= là tắt hết; không ghi thì dùng mặc định của game).
+// Tỉ lệ bot cầm súng mới: "sung cu|BOT_GUNS.newShare=0" (nhóm súng nào có cả cũ lẫn mới mới đổi được).
+// INF_GUN=1: thêm bảng từng khẩu của phe người: giây cầm lúc có quái trong 25 m, sát thương mỗi giây cầm, phần tổng sát thương.
 // INF_ZONE=1: thêm bảng theo khu (người đứng ở đâu, bị lây ở đâu). Biến thể chỉnh được cả AREAS.<id>.capacity.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -35,7 +37,8 @@ async function openOnce() {
     import * as cfg from './game/infection/config.ts';
     import * as tac from './game/infection/tactics.ts';
     import { AREAS } from './world/coLang/layout.ts';
-    window.__cfg = cfg; window.__areas = AREAS; window.__tac = tac;
+    import { BOT_GUNS } from './game/botGuns.ts';
+    window.__cfg = { ...cfg, BOT_GUNS }; window.__areas = AREAS; window.__tac = tac;
     Game.prototype.frame = Game.prototype.prewarm = () => {};
     Game.prototype.buildMapScene = function () { return new this.scene.constructor(); };
     // Mô phỏng không cần tiếng: tổng hợp âm thanh chiếm phần lớn CPU và làm các trang chạy song song nghẽn nhau
@@ -96,6 +99,8 @@ async function work(_, pageNo) {
       // Bot có làm đúng việc không: nhát dao kết liễu, giây Hero đánh / bỏ chạy khi có zombie trong 6 m, giây người đứng cao, giây người bị áp sát
       const act = { knife: 0, fight: 0, flee: 0, high: 0, human: 0, pressed: 0, dry: 0 };
       let sN = 0, starters = [], hit = new Set();
+      const guns = {}, gunOf = (id) => (guns[id] ??= { sec: 0, dmg: 0 }), hurt0 = m.hurtZombie;
+      m.hurtZombie = function (att, vic, base, cause, def, ...rest) { const d0 = att.damageDealt; const out = hurt0.call(this, att, vic, base, cause, def, ...rest); if (cause === 'gun') gunOf(def.id).dmg += att.damageDealt - d0; return out; };
       const old = m.onEvent;
       m.onEvent = (e) => {
         if (e.t === 'selected') { starters = e.zombies; hit = new Set(); cur = fresh(); for (const x of r.all()) if (x.role === 'zombie') cur.classes[x.cls] = (cur.classes[x.cls] ?? 0) + 1; }
@@ -134,13 +139,14 @@ async function work(_, pageNo) {
         for (const c of g.chars) if (c.alive) {
           const q = r.get(c.id).role; if (q !== 'human' && q !== 'hero') continue;
           const near = g.chars.some((o) => o.alive && r.get(o.id).role === 'zombie' && Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 6);
+          if (c.current === 'primary' && g.chars.some((o) => o.alive && r.get(o.id).role === 'zombie' && Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 25)) gunOf(c.weapon.def.id).sec += 0.25;
           if (q === 'human') { act.human += 0.25; if (near) act.pressed += 0.25; if (c.pos.y > 1.7) act.high += 0.25; const w = [c.slots.primary, c.slots.secondary]; if (w.reduce((a, x) => a + (x ? x.mag + x.reserve : 0), 0) < 10) act.dry += 0.25; }
           else if (near) act[m.bots.stateOf(c) === 'HeroRetreat' ? 'flee' : 'fight'] += 0.25;
         }
         for (const k in cnt) { A(k).crowd += cnt[k]; A(k).n++; }
       }
-      ms.sort((a, b) => a - b);
-      return { seed, act, zones: Z, pts, list, plans, store: learn ? m.bots.tactics.store : null, bot: m.bots.stats, avg: ms.reduce((a, b) => a + b, 0) / ms.length, p99: ms[Math.floor(ms.length * 0.99)], max: ms.at(-1), done: r.phase === 'over' };
+      ms.sort((a, b) => a - b); m.hurtZombie = hurt0;
+      return { seed, act, guns, zones: Z, pts, list, plans, store: learn ? m.bots.tactics.store : null, bot: m.bots.stats, avg: ms.reduce((a, b) => a + b, 0) / ms.length, p99: ms[Math.floor(ms.length * 0.99)], max: ms.at(-1), done: r.phase === 'over' };
     }, { seed, PER, v4: !!process.env.INF_V4, runOnly: !!process.env.INF_RUN, set: v.set, learn: !!process.env.INF_LEARN, naive: (process.env.INF_NAIVE ?? '').split(',') });
     r.page = pageNo;
     v.all.push(r);
@@ -184,6 +190,13 @@ console.log(text);
   const act = (k) => all.reduce((a, m) => a + m.act[k], 0);
   console.log(`Hành vi: dao kết liễu ${(act('knife') / n).toFixed(2)}/vòng; Hero có zombie trong 6 m: đánh ${(act('fight') / (act('fight') + act('flee') || 1) * 100).toFixed(0)}% thời gian, bỏ chạy ${(act('flee') / (act('fight') + act('flee') || 1) * 100).toFixed(0)}%; người đứng cao ${(act('high') / act('human') * 100).toFixed(0)}%, bị áp sát ${(act('pressed') / act('human') * 100).toFixed(0)}% thời gian, cạn đạn ${(act('dry') / act('human') * 100).toFixed(1)}%`);
   console.log(`Điểm TB mỗi vòng: ${Object.entries(P).map(([k, [a, b]]) => `${k} ${(b / a).toFixed(1)}`).join(', ')}`);
+}
+if (process.env.INF_GUN) {
+  const T = {};
+  for (const m of all) for (const [k, v] of Object.entries(m.guns)) { const o = T[k] ??= { sec: 0, dmg: 0 }; o.sec += v.sec; o.dmg += v.dmg; }
+  const D = Object.values(T).reduce((a, x) => a + x.dmg, 0);
+  console.log('Súng: giây cầm lúc có quái trong 25 m | sát thương mỗi giây cầm | % tổng sát thương');
+  for (const [k, v] of Object.entries(T).sort((a, b) => b[1].dmg - a[1].dmg)) console.log(`  ${k.padEnd(13)}${v.sec.toFixed(0).padStart(7)}${(v.sec > 20 ? (v.dmg / v.sec).toFixed(0) : '—').padStart(7)}${(v.dmg / D * 100).toFixed(1).padStart(7)}`);
 }
 if (process.env.INF_ZONE) {
   const T = {};

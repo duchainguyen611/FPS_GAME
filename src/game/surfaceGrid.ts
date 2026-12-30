@@ -10,13 +10,26 @@ import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
  *
  * Dựng dần theo từng phần mỗi khung (build trả về true khi xong) để không khựng hình lúc vào trận.
  */
+/** Mặt hình là gì: vật đặc, tán lá / hoa / cỏ (đạn và dao không để vết), vỏ cây (vết như trên gỗ). */
+export type SurfaceKind = 'solid' | 'leaf' | 'bark';
+const LEAFY = /leaf|leaves|frond|petal|lotus|foliage|flower|grass|dua-pho-la|cay-(pho|chau)-la/i, BARKY = /bark|trunk|than-cay|dua(-pho)?-than/i;
+/** Loại mặt theo `userData.surfaceKind`, rồi tới tên vật liệu và tên lưới. */
+export function surfaceKindOf(mesh: THREE.Mesh, mat: THREE.Material | undefined): SurfaceKind {
+  const set = (mesh.userData.surfaceKind ?? mat?.userData.surfaceKind) as SurfaceKind | undefined; if (set) return set;
+  const names = [mat?.name ?? '', mesh.name];
+  return names.some((n) => LEAFY.test(n)) ? 'leaf' : names.some((n) => BARKY.test(n)) ? 'bark' : 'solid';
+}
+const KINDS: readonly SurfaceKind[] = ['solid', 'leaf', 'bark'];
+
 export class SurfaceGrid {
   private readonly cell = 2;
+  /** Loại mặt của từng tam giác (chỉ số trong KINDS). */
+  private kind: Uint8Array = new Uint8Array(0);
   /** Đỉnh tam giác (9 số mỗi tam giác), toạ độ thế giới. */
   private tri: Float32Array = new Float32Array(0);
   private triCount = 0;
   private cells = new Map<number, number[]>();
-  private pending: { mesh: THREE.Mesh; next: number }[] = [];
+  private pending: { mesh: THREE.Mesh; next: number; kind: number }[] = [];
   private _a = new THREE.Vector3(); private _b = new THREE.Vector3(); private _c = new THREE.Vector3();
   private _e1 = new THREE.Vector3(); private _e2 = new THREE.Vector3(); private _p = new THREE.Vector3(); private _q = new THREE.Vector3(); private _s = new THREE.Vector3();
   ready = false;
@@ -37,9 +50,9 @@ export class SurfaceGrid {
       const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
       if (!n) return;
       total += n;
-      this.pending.push({ mesh: m, next: 0 });
+      this.pending.push({ mesh: m, next: 0, kind: KINDS.indexOf(surfaceKindOf(m, mats[0])) });
     });
-    this.tri = new Float32Array(total * 9);
+    this.tri = new Float32Array(total * 9); this.kind = new Uint8Array(total);
   }
 
   private key(i: number, j: number, k: number) { return ((i + 512) * 1024 + (j + 512)) * 1024 + (k + 512); }
@@ -58,6 +71,7 @@ export class SurfaceGrid {
         this._b.fromBufferAttribute(pos, i1).applyMatrix4(mw);
         this._c.fromBufferAttribute(pos, i2).applyMatrix4(mw);
         const id = this.triCount++, o = id * 9;
+        this.kind[id] = job.kind;
         this.tri[o] = this._a.x; this.tri[o + 1] = this._a.y; this.tri[o + 2] = this._a.z;
         this.tri[o + 3] = this._b.x; this.tri[o + 4] = this._b.y; this.tri[o + 5] = this._b.z;
         this.tri[o + 6] = this._c.x; this.tri[o + 7] = this._c.y; this.tri[o + 8] = this._c.z;
@@ -101,6 +115,7 @@ export class SurfaceGrid {
       const list = this.cells.get(key);
       if (!list) continue;
       for (const id of list) {
+        if (this.kind[id] === 1) continue;
         const t = this.rayTri(o, n, id, len);
         if (t !== null && t < best) {
           // Mặt phải quay ra cùng phía với pháp tuyến va chạm (không dán lên mặt sau)
@@ -122,8 +137,9 @@ export class SurfaceGrid {
    * Mặt hiện ra đầu tiên dọc tia o + d·t, t ∈ [0, max] (d đơn vị): dùng cho lỗ đạn xuyên vật — hộp va chạm của vật
    * (tán cây, sạp…) thường to hơn hình, nên tìm chỗ đạn chạm hình thật trong đoạn đạn đi qua hộp.
    * Trả về t và pháp tuyến tam giác (quay về phía tia tới), hoặc null nếu đoạn đó chỉ xuyên qua khoảng trống.
+   * Lá không tính (vết nằm trên thân, trên tường phía sau); `leaves`: chỉ tìm mặt lá.
    */
-  along(o: THREE.Vector3, d: THREE.Vector3, max: number, outN: THREE.Vector3): number | null {
+  along(o: THREE.Vector3, d: THREE.Vector3, max: number, outN: THREE.Vector3, leaves = false): number | null {
     if (!this.ready) return null;
     const { cell } = this;
     const steps = Math.max(1, Math.ceil(max / (cell * 0.5)));
@@ -136,6 +152,7 @@ export class SurfaceGrid {
       if (seen.has(key)) continue;
       seen.add(key);
       for (const id of this.cells.get(key) ?? []) {
+        if ((this.kind[id] === 1) !== leaves) continue;
         const t = this.rayTri(o, back, id, max);
         if (t === null || t >= best) continue;
         best = t;
@@ -149,6 +166,63 @@ export class SurfaceGrid {
     return best === Infinity ? null : best;
   }
 
+  private readonly _w = new THREE.Vector3();
+  /**
+   * Chỗ trúng `p` (pháp tuyến `n`, quay về người bắn) nằm trên mặt gì: dò 12 cm mỗi phía. Có mặt đặc thì tính theo mặt đặc, chỉ có lá
+   * mới là 'leaf'; null: không có hình nào trong lưới (vật nhân bản, lưới chưa dựng xong).
+   */
+  what(p: THREE.Vector3, n: THREE.Vector3): SurfaceKind | null {
+    if (!this.ready) return null;
+    const { cell } = this, reach = 0.12, o = this._w.copy(p).addScaledVector(n, reach); let best = Infinity, kind = -1, leaf = false;
+    for (const s of [reach, 0, -reach]) for (const id of this.cells.get(this.key(Math.floor((p.x + n.x * s) / cell), Math.floor((p.y + n.y * s) / cell), Math.floor((p.z + n.z * s) / cell))) ?? []) {
+      const t = this.rayTri(o, n, id, reach * 2); if (t === null) continue;
+      if (this.kind[id] === 1) leaf = true; else if (Math.abs(t - reach) < best) { best = Math.abs(t - reach); kind = this.kind[id]; }
+    }
+    return kind >= 0 ? KINDS[kind] : leaf ? 'leaf' : null;
+  }
+
+  /** Số cột nhỏ mỗi chiều trong một ô (2 m / 16 = 12,5 cm), và số ô đã chia cột được nhớ cùng lúc. */
+  private readonly split = 16; private readonly keep = 160;
+  private columns = new Map<number, number[][]>();
+
+  /** Các tam giác của ô `key` chia theo cột đứng, bỏ mặt thẳng đứng (tia dọc không cắt được). Dựng một lần khi cần. */
+  private columnsOf(key: number, i: number, k: number): number[][] | null {
+    const had = this.columns.get(key); if (had) return had;
+    const list = this.cells.get(key); if (!list) return null;
+    const { cell, split, tri } = this, x0 = i * cell, z0 = k * cell, size = cell / split, out: number[][] = Array.from({ length: split * split }, () => []);
+    const at = (v: number) => Math.min(split - 1, Math.max(0, Math.floor(v / size)));
+    for (const id of list) {
+      const o = id * 9, ax = tri[o], az = tri[o + 2], bx = tri[o + 3], bz = tri[o + 5], cx = tri[o + 6], cz = tri[o + 8];
+      if (Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) < 1e-9) continue;
+      const u1 = at(Math.max(ax, bx, cx) - x0 + 1e-5), v1 = at(Math.max(az, bz, cz) - z0 + 1e-5), v0 = at(Math.min(az, bz, cz) - z0 - 1e-5);
+      for (let u = at(Math.min(ax, bx, cx) - x0 - 1e-5); u <= u1; u++) for (let v = v0; v <= v1; v++) out[u * split + v].push(id);
+    }
+    if (this.columns.size >= this.keep) this.columns.delete(this.columns.keys().next().value!);
+    this.columns.set(key, out);
+    return out;
+  }
+
+  /**
+   * Như {@link along} nhưng chỉ dò thẳng xuống, cho ai phải hỏi hàng nghìn điểm sát nhau (mặt đất dưới xác nằm): mỗi điểm chỉ thử vài
+   * tam giác ngay trên cột của nó, không phải mọi tam giác trong ô 2 m (chỗ nhiều chi tiết có tới hàng nghìn).
+   */
+  under(o: THREE.Vector3, max: number, outN: THREE.Vector3): number | null {
+    if (!this.ready) return null;
+    const { cell, split, tri } = this, i = Math.floor(o.x / cell), k = Math.floor(o.z / cell);
+    const u = Math.min(split - 1, Math.floor((o.x - i * cell) / cell * split)), v = Math.min(split - 1, Math.floor((o.z - k * cell) / cell * split));
+    let best = Infinity, hit = -1;
+    this._q.set(0, 1, 0);
+    for (let j = Math.floor(o.y / cell), end = Math.floor((o.y - max) / cell); j >= end; j--) {
+      for (const id of this.columnsOf(this.key(i, j, k), i, k)?.[u * split + v] ?? []) { if (this.kind[id] === 1) continue; const t = this.rayTri(o, this._q, id, max); if (t !== null && t < best) { best = t; hit = id * 9; } }
+    }
+    if (hit < 0) return null;
+    this._e1.set(tri[hit + 3] - tri[hit], tri[hit + 4] - tri[hit + 1], tri[hit + 5] - tri[hit + 2]);
+    this._e2.set(tri[hit + 6] - tri[hit], tri[hit + 7] - tri[hit + 1], tri[hit + 8] - tri[hit + 2]);
+    outN.crossVectors(this._e1, this._e2).normalize();
+    if (outN.y < 0) outN.negate();
+    return best;
+  }
+
   /** Cắt hình vết chém theo các tam giác mặt thật gần điểm chạm. */
   slashDecal(p: THREE.Vector3, n: THREE.Vector3, rotation: THREE.Euler, size: THREE.Vector3): THREE.BufferGeometry | null {
     if (!this.ready) return null;
@@ -160,7 +234,7 @@ export class SurfaceGrid {
       for (let y = Math.floor((p.y - r) / cell); y <= Math.floor((p.y + r) / cell); y++)
         for (let z = Math.floor((p.z - r) / cell); z <= Math.floor((p.z + r) / cell); z++)
           for (const id of this.cells.get(this.key(x, y, z)) ?? []) {
-            if (seen.has(id)) continue;
+            if (seen.has(id) || this.kind[id] === 1) continue;
             seen.add(id);
             const i = id * 9;
             this._a.fromArray(tri, i);
@@ -220,7 +294,7 @@ export class SurfaceGrid {
     const m = 0.12, start = Math.max(0, tIn - m);
     this._so.set(o.x + d.x * start, o.y + d.y * start, o.z + d.z * start);
     this._sd.set(d.x, d.y, d.z);
-    const t = this.along(this._so, this._sd, tOut + m - start, this._sn);
+    const len = tOut + m - start, t = this.along(this._so, this._sd, len, this._sn) ?? this.along(this._so, this._sd, len, this._sn, true);   // hộp chỉ có tán lá: vẫn cản đạn như cũ
     if (t === null) return null;
     outN.x = this._sn.x; outN.y = this._sn.y; outN.z = this._sn.z;
     return start + t;

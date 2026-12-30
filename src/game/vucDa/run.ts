@@ -1,10 +1,13 @@
 import ZOD from './data/zodiac.json';
 import RW from './data/rewards.json';
+import AN from './data/an.json';
+import type { SealTier } from './an';
+import type { Tier } from './config';
 import { ROUTE } from '../../world/kheVong/layout';
 import { BOSS_IDS, type BossKind } from './zodiac';
 
 /**
- * Lượt vượt 12 tầng (KheVong_23.md mục 1–4): thứ tự boss, chỉ số theo tầng, ấn, bộ bài quà và vòng đời lượt.
+ * Lượt vượt 12 tầng (KheVong_23.md mục 1–4): thứ tự boss, chỉ số theo tầng và vòng đời lượt. Ấn được chọn sau mỗi ải nằm ở an.ts.
  * Phần thuần, không phụ thuộc Game / Three.
  */
 export const FLOORS = BOSS_IDS.length;
@@ -21,17 +24,26 @@ export interface Run {
   id: string; seed: number; status: RunStatus; revision: number;
   /** 12 boss theo tầng, đúng thứ tự các sân trên tuyến. */ order: BossKind[];
   /** Ấn đã lấy = số tầng đã qua. */ seals: number;
+  /** Mốc ấn của từng lần chọn, sau ải 1…11. */ tiers: SealTier[];
 }
-/** Tạo lượt mới: boss theo đúng tuyến sân, bài vũ khí và bài hậu cần xáo riêng theo `seed`. */
-export function newRun(seed: number): Run {
+/** Lịch mốc ấn cũ, cùng thứ tự cho mọi mức: giờ là số ấn mỗi mốc của một lượt, và là lịch của lượt lưu từ trước khi có `tiers`. */
+export const OLD_TIERS = AN.schedule as SealTier[];
+/** Mốc của 11 lần chọn (người dùng 2026-12-30): lần đầu theo mức chơi (Dễ bạc, Thường vàng, Khó kim cương), các lần sau xáo ngẫu nhiên; cả lượt vẫn 6 bạc, 3 vàng, 2 kim cương. */
+export function tierPlan(seed: number, tier: Tier): SealTier[] {
+  const first = AN.first[tier] as SealTier, rest = [...OLD_TIERS];
+  rest.splice(rest.indexOf(first), 1);
+  return [first, ...shuffle(rest, new Rng(seed ^ 0x5ea1b0c5).next)];
+}
+/** Tạo lượt mới: boss theo đúng tuyến sân; `seed` quyết định các ấn được mời và thứ tự mốc, `tier` quyết định mốc của lần chọn đầu. */
+export function newRun(seed: number, tier: Tier = 'thuong'): Run {
   const order = [...BOSS_IDS].sort((a, b) => ROUTE.indexOf(YARDS[a].waves) - ROUTE.indexOf(YARDS[b].waves));
-  return { id: `${seed.toString(36)}-tuyen`, seed, status: 'active', revision: 1, order, seals: 0 };
+  return { id: `${seed.toString(36)}-tuyen`, seed, status: 'active', revision: 1, order, seals: 0, tiers: tierPlan(seed, tier) };
 }
 
-/** Sân đánh hiệp và sân đánh boss của từng con (mã sân trong layout.ts). Dậu: ba hiệp đẩy toa trên đường ray treo, rồi lên Sân Mặt Trời. */
+/** Sân đánh hiệp và sân đánh boss của từng con (mã sân trong layout.ts). Mười hai ải, mỗi ải một sân. */
 export const YARDS: Record<BossKind, { waves: number; boss: number }> = {
   than: { waves: 1, boss: 1 }, thiet_giac: { waves: 2, boss: 2 }, ti_snake: { waves: 3, boss: 3 }, hac_long_dia_tam: { waves: 5, boss: 5 },
-  ty_rat: { waves: 6, boss: 6 }, suu: { waves: 7, boss: 7 }, dan: { waves: 8, boss: 8 }, mao: { waves: 9, boss: 9 }, ngo: { waves: 10, boss: 10 }, mui: { waves: 11, boss: 11 }, tuat: { waves: 12, boss: 12 }, dau: { waves: 4, boss: 13 },
+  ty_rat: { waves: 6, boss: 6 }, suu: { waves: 7, boss: 7 }, dan: { waves: 8, boss: 8 }, mao: { waves: 9, boss: 9 }, ngo: { waves: 10, boss: 10 }, mui: { waves: 11, boss: 11 }, tuat: { waves: 12, boss: 12 }, dau: { waves: 13, boss: 13 },
 };
 export const half = (v: number) => Math.floor(v + 0.5);
 /** Số hiệp thường của tầng 1…12: 3 / 4 / 5. */
@@ -47,22 +59,3 @@ export const sealGun = (seals: number) => 1 + (RW.perSeal.weaponPct / 100) * sea
 /** Băng đang lắp to hơn bao nhiêu lần (người dùng 2026-12-28: tăng đạn là tăng cả băng đang bắn). */
 export const sealMag = (seals: number) => 1 + (RW.perSeal.magPct / 100) * seals;
 export const sealReserve = (seals: number) => 1 + (RW.perSeal.reservePct / 100) * seals;
-
-/** Mỗi người mang nhiều nhất bấy nhiêu kỹ năng bấm phím (E, Q, C, X); đủ thì không lấy thêm, không đổi được. Món tự chạy không chiếm ô, không giới hạn (người dùng 2026-12-28). */
-export const SKILL_MAX = 4;
-/** Phần trăm lần mời có món khắc chế boss kế trong ba ô ngẫu nhiên. */
-const COUNTER_SHARE = 0.35;
-/**
- * Bốn món mời một người sau khi qua tầng `floor` (1…11). Ô đầu luôn là món của boss vừa hạ; ba ô sau rút ngẫu nhiên theo lượt, tầng và chỗ `who`:
- * một món bấm phím và hai món tự chạy, đã đủ kỹ năng (`full`) thì cả ba đều tự chạy; có lúc một món tự chạy là món khắc chế boss kế. Không mời món đang có (`own`).
- */
-export function offers(run: Run, floor: number, who = 0, own: readonly string[] = [], full = false): string[] {
-  if (floor < 1 || floor >= FLOORS) return [];
-  const rand = new Rng(run.seed ^ Math.imul(floor, 0x9e3779b1) ^ Math.imul(who + 1, 0x85ebca6b)).next;
-  const pool = shuffle([...RW.weapons, ...RW.support].filter((g) => !own.includes(g.id)), rand), out: string[] = [];
-  const manual = (g: { trigger: string }) => g.trigger.startsWith('manual'), keyed = pool.find(manual), counter = RW.counters[run.order[floor]].id;
-  if (keyed && !full) out.push(keyed.id);
-  if (rand() < COUNTER_SHARE && !own.includes(counter)) out.push(counter);
-  for (const g of pool) if (out.length < 3 && !manual(g)) out.push(g.id);
-  return [RW.relics[run.order[floor - 1]].id, ...shuffle(out, rand)];
-}

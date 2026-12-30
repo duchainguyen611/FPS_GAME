@@ -22,7 +22,7 @@ describe('bot nói trong Đại Dịch', () => {
 
   it('không nhắc bom, tiền, khu', () => {
     const all = [...Object.values(RADIO).flat().map((l) => l[1]), ...Object.values(CHAT).flat()];
-    for (const t of all) expect(t).not.toMatch(/round|tiền|eco|site|khu [ABC]|gỡ bom/i);
+    for (const t of all) expect(t).not.toMatch(/round|tiền|eco|site|khu [ABC]|gỡ (bom|lõi)/i);
   });
 
   it('bùng dịch: mỗi phe một câu, chỉ bot còn sống đúng phe nói', () => {

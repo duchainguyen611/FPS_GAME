@@ -21,6 +21,7 @@ describe('Huy hiệu hạ gục Đại Dịch', () => {
   it('quái lây nhiễm người hoặc hạ Chiến Giáp là huy hiệu cào, chữ đúng việc', () => {
     const claw = strike({ by: 'zombie', target: 'human', means: 'claw' }), hero = strike({ by: 'zombie', target: 'hero', means: 'claw' }), orb = strike({ by: 'zombie', target: 'human', means: 'parasite' });
     for (const e of [claw, hero, orb]) expect(classify(e)).toBe('claw');
+    expect([claw, hero, orb].map((e) => badgeArt('claw', e))).toEqual(['claw.webp', 'ha_chien_giap.webp', 'claw.webp']);
     expect([claw, hero, orb].map((e) => captionOf('claw', e))).toEqual(['Vết cào', 'Hạ Chiến Giáp', 'Lây nhiễm']);
   });
 

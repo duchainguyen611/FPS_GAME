@@ -102,7 +102,7 @@ export function surface(id: Skin): THREE.CanvasTexture {
   return t;
 }
 
-// ───────────── Ảnh gộp: hoành phi, bia, mặt trống đồng, hoa văn mây ─────────────
+// ───────────── Ảnh gộp: hoành phi, bông sen đá, hoa văn mây ─────────────
 
 const AW = 2048, AH = 2048;
 const uvOf = (x: number, y: number, w: number, h: number) => [(x + 2) / AW, 1 - (y + h - 2) / AH, (x + w - 2) / AW, 1 - (y + 2) / AH];
@@ -110,29 +110,24 @@ const uvOf = (x: number, y: number, w: number, h: number) => [(x + 2) / AW, 1 - 
 export const SIGNS = ['DI TÍCH CỔ', 'ĐIỆN U MINH', 'GÁC VỌNG NGUYỆT', 'HẦM HUYỀN THẠCH', 'ĐÀI TINH TÚ', 'HỒ BÍCH LIÊN', 'MIẾU SƠN LINH', 'NHÀ BIA CÂM', 'CŨI SẮT'] as const;
 export const ATLAS = {
   sign: (t: (typeof SIGNS)[number]) => { const i = SIGNS.indexOf(t); return uvOf((i % 3) * 682, Math.floor(i / 3) * 200, 682, 200); },
-  drum: uvOf(0, 640, 768, 768),
-  stele: uvOf(768, 640, 512, 768),
+  lotus: uvOf(0, 640, 768, 768),
   screen: uvOf(0, 1416, 1536, 512),
   /** Gỗ chạm mây, sơn son thếp vàng (cửa, khám thờ). */
   carved: uvOf(1280, 640, 512, 768),
   /** Dải mây cuốn quanh cột sơn son (lặp liền mép ngang). */
   band: uvOf(1536, 1416, 512, 256),
 };
-/** Mặt ấn đá hư cấu của khu di tích: ngôi sao, vòng răng lược, vòng ngọn lửa xen trăng khuyết. */
-function drum(g: G, cx: number, cy: number, R: number, ink: string) {
-  g.strokeStyle = g.fillStyle = ink;
-  g.beginPath();
-  for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, r = R * (i % 2 ? 0.07 : 0.24); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
-  g.fill();
-  for (const [r, w] of [[0.27, 5], [0.3, 2], [0.4, 3], [0.43, 2], [0.66, 3], [0.69, 2], [0.8, 3], [0.84, 2], [0.95, 6]]) { g.lineWidth = (w * R) / 380; g.beginPath(); g.arc(cx, cy, R * r, 0, 7); g.stroke(); }
-  for (const [r0, r1, n] of [[0.31, 0.39, 60], [0.7, 0.79, 110], [0.85, 0.93, 90]]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = a + Math.PI / n; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * r0, cy + Math.sin(a) * R * r0); g.lineTo(cx + Math.cos(b) * R * r1, cy + Math.sin(b) * R * r1); g.lineTo(cx + Math.cos(b + Math.PI / n) * R * r0, cy + Math.sin(b + Math.PI / n) * R * r0); g.fill(); }
-  for (let i = 0; i < 12; i++) {   // ngọn lửa ba lưỡi xen trăng khuyết (hoa văn hư cấu)
-    g.save(); g.translate(cx, cy); g.rotate((i / 12) * Math.PI * 2); g.translate(0, -R * 0.545); g.scale(R / 380, R / 380);
-    g.beginPath();
-    if (i % 2) { g.arc(0, 0, 32, 0.5, Math.PI * 2 - 0.5); g.quadraticCurveTo(-22, 0, 32 * Math.cos(0.5), 32 * Math.sin(0.5)); }
-    else { g.moveTo(0, 38); g.quadraticCurveTo(-44, 24, -34, -14); g.quadraticCurveTo(-22, 4, -14, -4); g.quadraticCurveTo(-16, -30, 4, -44); g.quadraticCurveTo(2, -20, 16, -4); g.quadraticCurveTo(24, 2, 32, -16); g.quadraticCurveTo(46, 22, 0, 38); }
-    g.fill(); g.restore();
-  }
+/** Một cánh sen nhọn mọc từ gốc toạ độ lên trên (−y), dài `l`, nửa bề rộng `w`, có gân giữa. */
+function petal(g: G, l: number, w: number, ink: string, dark: string, line: number) {
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-w * 1.25, -l * 0.3, -w * 0.95, -l * 0.74, 0, -l); g.bezierCurveTo(w * 0.95, -l * 0.74, w * 1.25, -l * 0.3, 0, 0); g.closePath();
+  g.fillStyle = ink; g.fill(); g.strokeStyle = dark; g.lineWidth = line; g.lineJoin = 'round'; g.stroke();
+  g.lineWidth = line * 0.55; for (const k of [-0.42, 0, 0.42]) { g.beginPath(); g.moveTo(k * w * 0.5, -l * 0.34); g.quadraticCurveTo(k * w * 1.3, -l * 0.6, k * w * 0.35, -l * (k ? 0.82 : 0.88)); g.stroke(); }
+}
+/** Bông sen nở nhìn từ trên xuống, ba lớp cánh quanh gương sen (người dùng 2026-12-30: map không dùng hoa văn mặt trống). */
+function lotus(g: G, cx: number, cy: number, R: number, tones: readonly [string, string, string], dark: string) {
+  [[10, 0.98, 0.25, 0], [10, 0.78, 0.2, 0.5], [7, 0.54, 0.17, 0.25]].forEach(([n, l, w, off], j) => { for (let i = 0; i < n; i++) { g.save(); g.translate(cx, cy); g.rotate(((i + off) / n) * Math.PI * 2); petal(g, R * l, R * w, tones[j], dark, R * 0.016); g.restore(); } });
+  g.fillStyle = dark; g.beginPath(); g.arc(cx, cy, R * 0.2, 0, 7); g.fill(); g.fillStyle = tones[2]; g.beginPath(); g.arc(cx, cy, R * 0.17, 0, 7); g.fill();
+  g.fillStyle = dark; for (let i = 0; i < 8; i++) { const a = (i / 7) * Math.PI * 2, r = i < 7 ? R * 0.105 : 0; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, R * 0.026, 0, 7); g.fill(); }
 }
 /** Dải mây cuộn. */
 function clouds(g: G, x: number, y: number, w: number, r: number, ink: string) {
@@ -154,20 +149,15 @@ function drawAtlas(g: G) {
     g.fillStyle = gold; g.font = `700 ${text.length > 12 ? 84 : 106}px "Times New Roman", serif`; g.fillText(text, x + 512, y + 106, 720);
     g.restore();
   });
-  // Mặt trống trên đá
-  g.fillStyle = '#5a5b52'; g.fillRect(0, 640, 768, 768); drum(g, 384, 1024, 372, '#c9b27a');
-  // Bia: khung mây, hàng chữ khắc
-  g.fillStyle = '#4f524c'; g.fillRect(768, 640, 512, 768); g.strokeStyle = '#a9a78f'; g.lineWidth = 6; g.strokeRect(792, 664, 464, 720);
-  clouds(g, 806, 720, 440, 34, '#a9a78f');
-  g.fillStyle = '#d6d2b4'; g.font = '700 46px "Times New Roman", serif'; g.fillText('DI TÍCH KÝ', 1024, 806);
-  g.font = '26px "Times New Roman", serif';
-  ['Non xanh nước biếc còn đây', 'Rêu phong mấy lớp bậc xây lối về', 'Chuông chiều vọng xuống hồ quê', 'Sen thơm giữ giấc người đi mở đường', 'Ngàn năm thành cũ kiên cường', 'Hồn thiêng sông núi còn nương bóng cờ'].forEach((l, i) => g.fillText(l, 1024, 880 + i * 74, 420));
+  // Bông sen trên đá, mây cuộn bốn góc
+  g.fillStyle = '#5a5b52'; g.fillRect(0, 640, 768, 768); lotus(g, 384, 1024, 366, ['#8f8059', '#ad9a68', '#c9b27a'], '#3c3b31');
+  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(384, 1024); g.scale(sx, sy); clouds(g, 236, -302, 130, 46, '#a4925f'); g.restore(); }
   // Cửa chạm
   g.fillStyle = '#5a1812'; g.fillRect(1280, 640, 512, 768);
   for (let i = 0; i < 4; i++) { const x = 1280 + i * 128; g.fillStyle = '#7a261a'; g.fillRect(x + 8, 650, 112, 748); g.strokeStyle = '#d6a444'; g.lineWidth = 4; g.strokeRect(x + 16, 662, 96, 400); g.strokeRect(x + 16, 1080, 96, 300); g.lineWidth = 2.5; for (let k = 0; k < 9; k++) { const y = 690 + k * 42; g.beginPath(); g.moveTo(x + 64, y - 16); g.lineTo(x + 100, y + 4); g.lineTo(x + 64, y + 24); g.lineTo(x + 28, y + 4); g.closePath(); g.stroke(); } clouds(g, x + 18, 1180, 96, 24, '#d6a444'); clouds(g, x + 18, 1290, 96, 24, '#d6a444'); }
-  // Bình phong: mặt trống giữa, mây hai bên, sóng nước
+  // Bình phong: bông sen giữa, mây hai bên, sóng nước
   g.fillStyle = '#5c5d54'; g.fillRect(0, 1416, 1536, 512); g.strokeStyle = '#c9b27a'; g.lineWidth = 10; g.strokeRect(20, 1436, 1496, 472);
-  drum(g, 768, 1650, 196, '#d9c489');
+  lotus(g, 768, 1650, 204, ['#9c8c60', '#bba871', '#d9c489'], '#3e3d33');
   for (const [x, y] of [[60, 1530], [120, 1660], [60, 1770], [1010, 1530], [1070, 1660], [1010, 1770]]) clouds(g, x, y, 440, 44, '#c9b27a');
   for (let r = 0; r < 2; r++) for (let x = 40; x < 1490; x += 48) { g.lineWidth = 4; g.beginPath(); g.arc(x + (r % 2) * 24, 1894, 24 + r * 10, Math.PI, 0); g.stroke(); }
   // Dải mây quanh cột

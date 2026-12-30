@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawCrest } from './crest';
 import { floorOf, GORGES } from './layout';
 import { field, rng, smooth } from './textures';
 
@@ -9,22 +10,16 @@ const canvas = (w: number, h: number) => { const c = document.createElement('can
 const finish = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const uv = (x: number, y: number, w: number, h: number, p = 2) => [(x + p) / A, 1 - (y + h - p) / A, (x + w - p) / A, 1 - (y + p) / A];
 
-// ───────────── Vết trên mặt: bánh xe, cào, dầu, nứt, gỉ, nước chảy, rêu, bụi than, mạch tấm, sứt, tối chân tường, mặt trống ─────────────
+// ───────────── Vết trên mặt: bánh xe, cào, dầu, nứt, gỉ, nước chảy, rêu, bụi than, mạch tấm, sứt, tối chân tường, huy hiệu ─────────────
 const CELLS = ['tyre', 'claw', 'oil', 'crack', 'split', 'rust', 'water', 'moss', 'smear', 'joint', 'chip', 'fade'] as const;
-export type Mark = (typeof CELLS)[number] | 'drum';
+export type Mark = (typeof CELLS)[number] | 'crest';
 /** Ô của một vết trong ảnh gộp. */
-export const markUV = (m: Mark) => { if (m === 'drum') return uv(2 * C, 2 * C, 2 * C, 2 * C); const i = CELLS.indexOf(m), row = Math.floor(i / 4), x = row < 2 ? i % 4 : (i - 8) % 2, y = row < 2 ? row : 2 + Math.floor((i - 8) / 2); return uv(x * C, y * C, C, C, m === 'tyre' ? 1 : 3); };
-/** Mặt trống đồng khắc trên bia: ngôi sao, vòng răng lược, vòng chim cách điệu; nét sẫm kèm mép sáng lệch cho ra vẻ khắc chìm. */
-function drum(g: G, cx: number, cy: number, R: number, ink: string) {
-  g.strokeStyle = g.fillStyle = ink; g.lineCap = 'round'; g.beginPath();
-  for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, r = R * (i % 2 ? 0.07 : 0.22); g.lineTo(cx + Math.sin(a) * r, cy - Math.cos(a) * r); }
-  g.fill();
-  for (const [r, w] of [[0.26, 4], [0.29, 2], [0.4, 3], [0.43, 2], [0.68, 3], [0.71, 2], [0.83, 3], [0.86, 2], [0.97, 5]]) { g.lineWidth = w; g.beginPath(); g.arc(cx, cy, R * r, 0, 7); g.stroke(); }
-  for (const [r0, r1, n] of [[0.31, 0.38, 48], [0.73, 0.81, 90], [0.88, 0.94, 72]]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * r0, cy + Math.sin(a) * R * r0); g.lineTo(cx + Math.cos(a) * R * r1, cy + Math.sin(a) * R * r1); g.stroke(); }
-  for (let i = 0; i < 10; i++) {   // chim bay ngược chiều kim đồng hồ
-    g.save(); g.translate(cx, cy); g.rotate((i / 10) * Math.PI * 2); g.translate(0, -R * 0.555); g.scale(R / 250, R / 250); g.beginPath();
-    g.moveTo(-44, -4); g.lineTo(-18, -8); g.quadraticCurveTo(-8, -30, 14, -24); g.quadraticCurveTo(4, -12, 8, -5); g.lineTo(44, 2); g.lineTo(34, 9); g.lineTo(8, 7); g.quadraticCurveTo(2, 26, -14, 24); g.quadraticCurveTo(-6, 10, -16, 3); g.closePath(); g.fill(); g.restore();
-  }
+export const markUV = (m: Mark) => { if (m === 'crest') return uv(2 * C, 2 * C, 2 * C, 2 * C); const i = CELLS.indexOf(m), row = Math.floor(i / 4), x = row < 2 ? i % 4 : (i - 8) % 2, y = row < 2 ? row : 2 + Math.floor((i - 8) / 2); return uv(x * C, y * C, C, C, m === 'tyre' ? 1 : 3); };
+/** Huy hiệu Mắt Khe khắc trên bia: nét đục sẫm kèm mép sáng lệch cho ra vẻ khắc chìm, thêm vài vết sượt. */
+function carved(g: G, cx: number, cy: number, R: number) {
+  drawCrest(g, cx + 1.8, cy + 2.4, R, 'rgba(236,232,214,0.38)'); drawCrest(g, cx, cy, R, 'rgba(34,34,32,0.84)');
+  const r = rng(977); g.strokeStyle = 'rgba(34,34,32,0.5)'; g.lineCap = 'round';
+  for (let i = 0; i < 14; i++) { const x = cx + (r() - 0.5) * R * 1.8, y = cy + (r() - 0.5) * R * 1.8, l = 8 + r() * 26; g.lineWidth = 1 + r() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * 0.45, y + l); g.stroke(); }
 }
 let marks: THREE.CanvasTexture | null = null;
 /** Ảnh gộp các vết (nền trong suốt). */
@@ -53,7 +48,7 @@ export function markTexture(): THREE.CanvasTexture {
   };
   for (let i = 0; i < 6; i++) crack(3 * C, 0, C / 2 + (r() - 0.5) * 16, C / 2 + (r() - 0.5) * 16, (i / 6) * 6.28 + r() * 0.6, 26, 3.2, 2);
   crack(0, C, 10, C * 0.45, 0, 60, 3.6, 2); crack(0, C, C - 12, C * 0.55, 3.1, 40, 2.4, 2);
-  drum(g, 3 * C + 1.5, 3 * C + 2, C * 0.97, 'rgba(236,232,214,0.35)'); drum(g, 3 * C, 3 * C, C * 0.97, 'rgba(34,34,32,0.82)');
+  carved(g, 3 * C, 3 * C, C * 0.95);
   return marks = finish(c);
 }
 
@@ -86,12 +81,14 @@ function weather(g: G) {
   for (let y = 0; y < A; y++) for (let x = 0; x < A; x++) { const q = (y * A + x) * 4, i = (y >> 1) * n + (x >> 1), v = a[i], k = 0.72 + v * 0.28 + (s[i] - 0.5) * 0.36, o = smooth(0.64, 0.74, v) * 0.7; d[q] = d[q] * k * (1 - o) + 104 * o; d[q + 1] = d[q + 1] * k * (1 - o) + 62 * o; d[q + 2] = d[q + 2] * k * (1 - o) + 38 * o; }
   g.putImageData(im, 0, 0);
 }
+/** Kẻ lại chữ tên sân sau khi làm cũ biển: gỉ ăn nền biển, không che chữ. */
+const names = (g: G, rooms: typeof GORGES[number]['rooms'], at: Record<string, Box4>) => { g.globalAlpha = 0.86; for (const r of rooms) { const [x, y, W, H] = at[`san${r.id}`]; textOn(g, `ẢI ${floorOf(r.id)} · ${r.name.toUpperCase()}`, x + W / 2, y + H / 2, 52, '#dccfae', W - 60); } g.globalAlpha = 1; };
 /** Biển tên các sân của hai khe sau. */
 export function signTexture(): THREE.CanvasTexture {
   if (signs) return signs;
   const c = canvas(A, A), g = c.getContext('2d', { willReadFrequently: true })!; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const r of GORGES.slice(1).flatMap((q) => q.rooms)) { const p = plateOn(g, BOARD2[`san${r.id}`], '#1c2b33', '#d8a63a', 5); textOn(g, `ẢI ${floorOf(r.id)} · ${r.name.toUpperCase()}`, p.x, p.y, 52, '#f0e3c2', p.W - 60); }
-  weather(g);
+  weather(g); names(g, GORGES.slice(1).flatMap((q) => q.rooms), BOARD2);
   return signs = finish(c);
 }
 /** Ảnh gộp các biển (chữ Việt đủ dấu, sơn bạc, mép gỉ). */
@@ -116,6 +113,6 @@ export function boardTexture(): THREE.CanvasTexture {
   { const p = plate('dan', '#2f5a3e', '#e0b64a', 4); text('TIẾP ĐẠN', p.x, p.y, 29, '#f7dc8c', p.W - 26, 800); }
   // Kính bẩn hắt đèn: chỗ sáng chỗ tối, vệt lau tay, mạng nhện góc
   { const [x, y, W, H] = BOARD.kinh, gr = g.createRadialGradient(x + W * 0.55, y + H * 0.62, 8, x + W / 2, y + H / 2, W * 0.75); gr.addColorStop(0, '#ffdf9c'); gr.addColorStop(0.45, '#d9974a'); gr.addColorStop(1, '#5c3c20'); g.fillStyle = gr; g.fillRect(x, y, W, H); }
-  weather(g);
+  weather(g); names(g, GORGES[0].rooms, BOARD);
   return boards = finish(c);
 }

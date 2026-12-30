@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SpeciesDef } from '../zodiac';
-import { BLACK, checker, cloth, GILDED, GILT, GOLD, hot, IRON, mix, NOBLE, rnd, skirt, span, species, sun, turn, vein, type Carve, type P3, type Tone } from './khungB';
+import { BLACK, checker, cloth, GILDED, GILT, GOLD, hot, IRON, mix, NOBLE, rnd, skirt, span, species, crest, turn, vein, type Carve, type P3, type Tone } from './khungB';
 
 /** Đàn của Mùi: lông xám tuyết, đá phiến chạm viền vàng, sừng và gai băng lam, đai sọc vàng đen của mỏ. */
 const FUR = 0x8b96a2, FUR2 = 0x66717e, SNOW = 0xc9d4dd, PALE = 0xa7b3be, SLATE = 0x4c5560, DEEP = 0x262c35, LEATHER = 0x46362e, BRONZE = 0x7a4a26, ROBE = 0x2f3b55, ROBE2 = 0x222b40, RAG = 0x8f897e;
@@ -51,7 +51,7 @@ const cu = species({
     s.on('body').sweep(FUR, [[0, 0.22, 0.14, 0.07, 0.06], [0, 0.36, 0.07, 0.17, 0.155], [0, 0.55, 0.0, 0.205, 0.18], [0, 0.72, -0.02, 0.15, 0.14]], { n: 10, steps: 1, even: true });
     for (let r = 0; r < 3; r++) for (let j = 0; j < 4; j++) { const a = (j - 1.5 + (r % 2) * 0.3) * 0.5; s.leaf((r + j) % 2 ? SNOW : PALE, [Math.sin(a) * 0.18, 0.69 - r * 0.13, 0.0 - Math.cos(a) * (0.13 + (r === 1 ? 0.02 : 0))], [Math.sin(a) * 0.03, -0.17, -0.03 + r * 0.03], [Math.sin(a), 0.2, -Math.cos(a)], 0.14, 0.035, r === 2 ? FUR2 : FUR, 0.3); }
     // Yếm đồng viền vàng gắn sao, đai cổ sọc
-    checker(s, 0.15, 0.05, 0.02, [0, 0.695, -0.02], [0.1, 0, 0], 10); s.leaf(BRONZE, [0, 0.67, -0.19], [0, -0.2, -0.02], [0, 0.05, -1], 0.2, 0.05, GOLD, 0.35); sun(s, 0.07, [0, 0.575, -0.245], [0, 0, 0], 6, LINE);
+    checker(s, 0.15, 0.05, 0.02, [0, 0.695, -0.02], [0.1, 0, 0], 10); s.leaf(BRONZE, [0, 0.67, -0.19], [0, -0.2, -0.02], [0, 0.05, -1], 0.2, 0.05, GOLD, 0.35); crest(s, 0.07, [0, 0.575, -0.245], [0, 0, 0], LINE);
     // Đầu tròn, hai đĩa mặt, mỏ quặp, mày sáng vút thành tai
     s.on('head').sweep(PALE, [[0, 0.68, -0.03, 0.13, 0.12], [0, 0.8, -0.05, 0.195, 0.17], [0, 0.92, -0.03, 0.15, 0.135], [0, 0.985, -0.01, 0.05]], { n: 10, steps: 1, even: true });
     s.leaf(DEEP, [0, 0.815, -0.225], [0, -0.1, -0.035], [0, 0.35, -1], 0.06, 0.07, BLACK, 0.1);
@@ -89,7 +89,7 @@ const vuon = species({
       for (let i = 0; i < 6; i++) { const a = -0.9 + i * 0.46; s.leaf(i % 2 ? SNOW : PALE, [0.27 + 0.1 * Math.cos(a), 1.62 - Math.abs(i - 2) * 0.03, -0.16 + Math.sin(a) * 0.24], [0.24, -0.3 - 0.08 * rnd(i, k), Math.sin(a) * 0.12], [0.8, 0.75, Math.sin(a) * 0.4], 0.24, 0.07, FUR, 0.1); }
       s.slab([0.2, 1.7, -0.18], [0.32, -0.14, 0.02], [0.45, 1, -0.1], 0.4, 0.07, 8 + k, STONE); for (let i = 0; i < 3; i++) s.on(i > 1 ? 'body' : 'chest').leaf(i % 2 ? FUR : SNOW, [0.12, 1.56 - i * 0.15, 0.04 + i * 0.16], [0.1, -0.2, 0.2], [0.35, 1, 0.5], 0.26, 0.07, FUR2, 0.1); });
     for (let i = 0; i < 5; i++) shard(s.on(i > 3 ? 'body' : 'chest'), [(i % 2 ? 0.11 : -0.11) * (1 + (i % 3) * 0.3), 1.58 - i * 0.075, -0.04 + i * 0.1], [(i % 2 ? 0.1 : -0.1), 0.3 - i * 0.025, 0.14], 0.075, 4);
-    s.on('chest').sweep(LEATHER, [[-0.36, 1.6, -0.22, 0.05, 0.025], [-0.1, 1.3, -0.49, 0.05, 0.025], [0.2, 1.05, -0.3, 0.05, 0.025]], { n: 4, steps: 1, flat: true, even: true }); sun(s, 0.1, [-0.05, 1.27, -0.53], [-0.5, 0, 0], 6, LINE);
+    s.on('chest').sweep(LEATHER, [[-0.36, 1.6, -0.22, 0.05, 0.025], [-0.1, 1.3, -0.49, 0.05, 0.025], [0.2, 1.05, -0.3, 0.05, 0.025]], { n: 4, steps: 1, flat: true, even: true }); crest(s, 0.1, [-0.05, 1.27, -0.53], [-0.5, 0, 0], LINE);
     // Đầu: mặt đá xám, u mày, hàm răng, bờm tuyết
     s.on('head').sweep(SLATE, [[0, 1.62, -0.38, 0.17, 0.17], [0, 1.76, -0.48, 0.18, 0.17], [0, 1.7, -0.62, 0.145, 0.13], [0, 1.58, -0.72, 0.115, 0.09]], { n: 8, steps: 1, flat: true, even: true }); s.sweep(BRONZE, [[-0.17, 1.77, -0.62, 0.035], [0, 1.785, -0.73, 0.05, 0.04], [0.17, 1.77, -0.62, 0.035]], { n: 5, steps: 1, flat: true, even: true }); s.sweep(GILT, [[-0.16, 1.8, -0.635, 0.014], [0, 1.815, -0.75, 0.018], [0.16, 1.8, -0.635, 0.014]], { n: 4, steps: 1, flat: true, even: true, open: true });
     s.sweep(DEEP, [[0, 1.52, -0.55, 0.12, 0.06], [0, 1.48, -0.73, 0.1, 0.045]], { n: 6, steps: 1, flat: true, even: true }); s.sweep(hot(0x2a6a94, 0.6), [[-0.09, 1.535, -0.735, 0.02], [0.09, 1.535, -0.735, 0.02]], { n: 4, steps: 1, even: true });
@@ -123,7 +123,7 @@ const thay = species({
   carve(s, g) {
     s.on('chest').sweep(ROBE, [[0, 1.0, 0.03, 0.22, 0.18], [0, 1.18, 0.02, 0.21, 0.17], [0, 1.46, 0.01, 0.27, 0.19], [0, 1.66, 0.01, 0.24, 0.17], [0, 1.78, -0.01, 0.1, 0.1]], { n: 10, steps: 1, even: true, skin: ['body', 0.1, 0.4, 'chest'] });
     s.both((k) => { s.sweep(GOLD, [[0.18, 1.72, -0.08, 0.045, 0.02], [0.1, 1.5, -0.19, 0.05, 0.02], [-0.04, 1.2, -0.17, 0.045, 0.02]], { n: 4, steps: 1, flat: true, even: true }); s.slab([0.17, 1.8, 0.0], [0.24, -0.1, 0], [0.4, 1, -0.2], 0.3, 0.05, 14 + k, STONE); });
-    s.on('body'); checker(s, 0.215, 0.12, 0.028, [0, 1.09, 0.02], [0, 0, 0], 12, [1, 1, 0.86]); sun(s, 0.095, [0, 1.09, -0.2], [0, 0, 0], 6, LINE); bell(s, [0.15, 0.97, -0.21], 0.85);
+    s.on('body'); checker(s, 0.215, 0.12, 0.028, [0, 1.09, 0.02], [0, 0, 0], 12, [1, 1, 0.86]); crest(s, 0.095, [0, 1.09, -0.2], [0, 0, 0], LINE); bell(s, [0.15, 0.97, -0.21], 0.85);
     // Áo hai lớp: trong xanh chàm, ngoài dải rách bạc
     skirt(s, [0, 1.06, 0.01], 0.2, 0.82, 9, [ROBE, ROBE2], 0.18, 0, TAU, 0.27); skirt(s, [0, 1.08, 0.01], 0.23, 0.62, 7, [RAG, 0x6f6b66], 0.21, 0.75, 5.53, 0.36);
     // Áo choàng lông vai, vạt sau rách bay
@@ -166,7 +166,7 @@ const deDa = species({
     s.on('body'); for (let i = 0; i < 5; i++) { const z = -0.52 + i * 0.32; s.slab([0, 2.1 - Math.abs(i - 1) * 0.035, z], [0, -0.02, 0.4], [0, 1, -0.12], 0.5 - i * 0.03, 0.09, i + 3, STONE); s.leaf(SNOW, [(i % 2 ? 0.05 : -0.06), 2.2 - Math.abs(i - 1) * 0.035, z + 0.04], [0.02, -0.01, 0.28], [0, 1, 0], 0.3, 0.05, 0xe2ecf3, 0.6); }
     s.both((k) => {
       s.on('body'); s.slab([0.24, 2.08, -0.62], [0.42, -0.42, 0.04], [0.75, 1, -0.2], 0.62, 0.12, 21 + k, STONE); s.slab([0.28, 2.02, -0.14], [0.34, -0.44, 0.05], [0.9, 0.9, 0], 0.56, 0.1, 23 + k, STONE); s.slab([0.26, 1.98, 0.34], [0.3, -0.42, 0.06], [1, 0.8, 0.1], 0.5, 0.09, 25 + k, STONE); s.slab([0.22, 1.98, 0.72], [0.28, -0.44, 0.14], [1, 0.7, 0.3], 0.46, 0.08, 27 + k, STONE); s.leaf(SNOW, [0.27, 2.19, -0.6], [0.2, -0.15, 0.02], [0.75, 1, 0], 0.42, 0.06, 0xe2ecf3, 0.7);
-      sun(s, 0.15, [0.6, 1.93, -0.56], [0.0, -Math.PI / 2 + 0.2, 0.75], 6, LINE);
+      crest(s, 0.15, [0.6, 1.93, -0.56], [0.0, -Math.PI / 2 + 0.2, 0.75], LINE);
       for (let i = 0; i < 7; i++) icicle(s, [0.66 - Math.abs(i - 1.5) * 0.02 - (i > 3 ? 0.06 : 0), 1.68 - (i > 3 ? 0.05 : 0), -0.76 + i * 0.17], 0.16 + 0.14 * rnd(i, k), 0.03); shard(s, [0.3, 2.12, -0.3], [0.16, 0.36, 0.1], 0.1); shard(s, [0.24, 2.08, 0.1], [0.12, 0.3, 0.14], 0.085); shard(s, [0.2, 2.02, 0.5], [0.1, 0.24, 0.16], 0.07);
       vein(s, [[0.4, 1.42, -0.42], [0.47, 1.52, -0.16], [0.44, 1.38, 0.1], [0.44, 1.5, 0.36], [0.37, 1.36, 0.6]], 0.024, LINE);
       // Lông cổ rủ dài

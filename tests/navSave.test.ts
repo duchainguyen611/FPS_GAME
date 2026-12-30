@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepareMap } from '../src/world/mapAuto';
+import { computeNav, prepareMap } from '../src/world/mapAuto';
 import { NavGrid, type NavSave } from '../src/world/nav';
 
 /** Lưới đường đi lấy lại từ kho (navStore.ts) phải y hệt lưới tính mới, kể cả khi đi qua structuredClone như IndexedDB. */
@@ -21,6 +21,15 @@ describe('cất và lấy lại lưới đường đi', () => {
       const paths = (n: NavGrid) => free.slice(1).map((b, i) => n.findPath(free[i].x, free[i].z, b.x, b.z));
       expect(free.length).toBeGreaterThan(5);
       expect(paths(again.nav)).toEqual(paths(fresh.nav));
+    }, 30000);
+  }
+
+  // Hà Nội có hồ lội được, Khe Vọng có vùng cấm bước: hai thứ dễ sót nhất khi tính ở nơi khác
+  for (const id of ['ha_noi', 'khe_vong'] as const) {
+    it(`${id}: lưới tính ở luồng phụ giống lưới tính tại chỗ`, () => {
+      const here = prepareMap(id).nav.save();
+      prepareMap('da_nang');   // biến chung đang là của bản đồ khác
+      expect(computeNav(id)).toEqual(here);
     }, 30000);
   }
 

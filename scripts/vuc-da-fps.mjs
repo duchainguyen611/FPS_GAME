@@ -4,7 +4,7 @@
  * Chỉ tin số khung trung bình: bỏ khoá khung làm hàng đợi GPU đầy nên "chậm nhất" bị thổi lên. Muốn đo khựng thì dùng vuc-da-hitch.mjs.
  */
 import { chromium } from 'playwright';
-const Q = process.argv[2] ?? 'high', stages = (process.argv[3] ?? '1,2,4,5').split(',').map(Number);
+const Q = process.argv[2] ?? 'high', stages = (process.argv[3] ?? '1,4,7,12').split(',').map(Number);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); p.setDefaultTimeout(120000); let errs = 0;
 p.on('pageerror', (e) => { errs++; console.log('LỖI', e.stack?.slice(0, 400)); });

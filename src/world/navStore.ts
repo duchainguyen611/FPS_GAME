@@ -33,7 +33,11 @@ export async function openNavs(): Promise<void> {
 export const savedNav = (id: string) => saved.get(id);
 /** Nhớ lưới vừa tính; ghi xuống máy ngay (các bản đồ dựng lần lượt, đóng game giữa chừng vẫn giữ phần đã xong). */
 export function keepNav(id: string, nav: NavSave) {
-  if (!KEY) return;
+  if (KEY) takeNav(id, nav);
+}
+/** Nhận lưới do luồng phụ tính (navWarm.ts): dùng ngay trong lần mở này, bản đóng gói thì cất luôn cho lần sau. */
+export function takeNav(id: string, nav: NavSave) {
   saved.set(id, nav);
+  if (!KEY) return;
   void run('readwrite', (s) => s.put({ key: KEY, navs: [...saved] }, 'ban')).catch(() => { /* hết chỗ: lần sau tính lại */ });
 }

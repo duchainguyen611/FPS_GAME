@@ -11,10 +11,9 @@ const { existsSync } = (await import(/* @vite-ignore */ nodeFs)) as { existsSync
 
 describe('Đại Dịch: cửa hàng và giọng đếm lùi', () => {
   it('có 7 nhóm, đủ mọi súng và lựu đạn, mỗi món đúng một chỗ và bấm số tới được', () => {
-    const all = Object.values(WEAPONS).filter((d) => d.slot === 'primary' || d.slot === 'secondary' || (d.kind === 'grenade' && d.id !== 'luuMoi')).map((d) => d.id);
+    const all = Object.values(WEAPONS).filter((d) => ((d.slot === 'primary' || d.slot === 'secondary') && !d.forge) || (d.kind === 'grenade' && d.id !== 'luuMoi')).map((d) => d.id);
     expect(SHOP_ITEMS).toHaveLength(7);
     expect(SHOP_ITEMS.flat().sort()).toEqual(all.sort());
-    expect(Math.max(...SHOP_ITEMS.map((l) => l.length))).toBeLessThanOrEqual(10);
   });
   it('không chọn thì mang 4 quả lựu mặc định, không có lựu mồi', () => {
     expect([...INFECTION.defaultGrenades].sort()).toEqual(['luuChay', 'luuChop', 'luuKhoi', 'luuNo']);

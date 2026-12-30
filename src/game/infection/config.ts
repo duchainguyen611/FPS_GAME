@@ -74,6 +74,8 @@ export const TALK = {
   chatGapSeconds: [14, 26] as readonly [number, number],
   /** Nói sau sự kiện chừng này giây. */
   radioDelay: [0.5, 1.1] as readonly [number, number],
+  /** Lúc bùng dịch: đợi thêm chừng này giây cho tiếng kêu mở màn và giọng báo phát xong. */
+  outbreakWait: 3.1,
   chatDelay: [0.9, 2.2] as readonly [number, number],
   /** Mỗi bot báo "đi nhặt đạn" cách nhau ít nhất chừng này giây; bạn bảo kê đáp sau chừng này giây. */
   fetchGapSeconds: 25, coverDelay: 3.2,
@@ -138,23 +140,23 @@ export interface ZombieDef {
   look: BodyLook;
 }
 
-/** Bảng 8 chủng. HP và ngoại hình giữ nguyên từ V4; kỹ năng theo V4.1.1 mục 3; tốc độ chạy là số thử nghiệm. */
+/** Bảng 8 chủng. Ngoại hình giữ nguyên từ V4; HP 7 quái thường +20% so với V4 (người dùng 2026-12-29, bù tầm cào ngắn lại), Quái Trùm giữ 12000; kỹ năng theo V4.1.1 mục 3; tốc độ chạy là số thử nghiệm. */
 export const ZOMBIES: Record<ZombieId, ZombieDef> = {
   boss: { id: 'boss', name: 'Quái Trùm', role: 'Mở đường', hp: 12000, speed: 6.35, skill: 'Khiên sét', tip: 'Chạy nhanh thêm 25%, giảm 65% sát thương súng, 25% cận chiến, 50% lực đẩy trong 3 giây', kind: 'shield', cooldown: 18, duration: 3, mods: { speed: 1.25, gun: 0.35, melee: 0.75, push: 0.5 },
     look: { scale: [1.42, 1.3, 1.4], arm: 1.12, head: 0.92, skin: 0x6a2224, dark: 0x260e10, glow: 0xff3a24 } },
-  mutant: { id: 'mutant', name: 'Đột Biến', role: 'Cơ động', hp: 4500, speed: 6.4, skill: 'Cuồng tốc', tip: 'Chạy nhanh thêm 45% trong 4 giây, cào không mất tốc', kind: 'dash', cooldown: 12, duration: 4, mods: { speed: 1.45 },
+  mutant: { id: 'mutant', name: 'Đột Biến', role: 'Cơ động', hp: 5400, speed: 6.4, skill: 'Cuồng tốc', tip: 'Chạy nhanh thêm 45% trong 4 giây, cào không mất tốc', kind: 'dash', cooldown: 12, duration: 4, mods: { speed: 1.45 },
     look: { scale: [1.12, 1.0, 1.1], arm: 1.12, head: 0.94, skin: 0x2c7c88, dark: 0x0e2430, glow: 0x3fe4f0 } },
-  armored: { id: 'armored', name: 'Thiết Giáp', role: 'Chống chịu', hp: 6500, speed: 5.95, skill: 'Xung phong', tip: 'Chạy nhanh thêm 25%, giảm 45% sát thương súng, 20% cận chiến, 50% lực đẩy trong 4 giây', kind: 'rush', cooldown: 16, duration: 4, mods: { speed: 1.25, gun: 0.55, melee: 0.8, push: 0.5 },
+  armored: { id: 'armored', name: 'Thiết Giáp', role: 'Chống chịu', hp: 7800, speed: 5.95, skill: 'Xung phong', tip: 'Chạy nhanh thêm 25%, giảm 45% sát thương súng, 20% cận chiến, 50% lực đẩy trong 4 giây', kind: 'rush', cooldown: 16, duration: 4, mods: { speed: 1.25, gun: 0.55, melee: 0.8, push: 0.5 },
     look: { scale: [1.2, 1.0, 1.18], arm: 1.0, head: 0.95, skin: 0xa8b2ba, dark: 0x2a3038, glow: 0xc4e2ff } },
-  shade: { id: 'shade', name: 'Ẩn Ảnh', role: 'Tiếp cận', hp: 3500, speed: 6.5, skill: 'Ẩn thân', tip: 'Gần như tàng hình 5 giây, bị bắn thì lộ thoáng qua, cào thì hiện hẳn. Nhảy cao hơn 15%', kind: 'veil', cooldown: 17, duration: 5,
+  shade: { id: 'shade', name: 'Ẩn Ảnh', role: 'Tiếp cận', hp: 4200, speed: 6.5, skill: 'Ẩn thân', tip: 'Gần như tàng hình 5 giây, bị bắn thì lộ thoáng qua, cào thì hiện hẳn. Nhảy cao hơn 15%', kind: 'veil', cooldown: 17, duration: 5,
     look: { scale: [0.86, 1.03, 0.84], arm: 1.1, head: 0.95, skin: 0x4a3a62, dark: 0x140f1f, glow: 0xb070ff } },
-  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Bom ký sinh', tip: 'Bấm E cầm bom, ném như lựu đạn: chuột trái ném xa, chuột phải ném gần. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu đồng đội không cứu', kind: 'parasite', cooldown: 24, duration: 0,
+  healer: { id: 'healer', name: 'Dược Thi', role: 'Hỗ trợ', hp: 4800, speed: 6.3, skill: 'Bom ký sinh', tip: 'Bấm E cầm bom, ném như lựu đạn: chuột trái ném xa, chuột phải ném gần. Chiến Binh hết huyết thanh trúng dấu sẽ hoá quái vật sau 5 giây nếu đồng đội không cứu', kind: 'parasite', cooldown: 24, duration: 0,
     look: { scale: [1.04, 0.98, 1.12], arm: 1.0, head: 1.0, skin: 0x5e7a4a, dark: 0x1e2a18, glow: 0x7dff5a } },
-  mist: { id: 'mist', name: 'Hắc Vụ', role: 'Hỗ trợ', hp: 4000, speed: 6.3, skill: 'Phun khói', tip: 'Phun màn khói phía trước, bán kính 3,5 m trong 5 giây, che mắt cả hai phe', kind: 'smoke', cooldown: 16, duration: 5,
+  mist: { id: 'mist', name: 'Hắc Vụ', role: 'Hỗ trợ', hp: 4800, speed: 6.3, skill: 'Phun khói', tip: 'Phun màn khói phía trước, bán kính 3,5 m trong 5 giây, che mắt cả hai phe', kind: 'smoke', cooldown: 16, duration: 5,
     look: { scale: [1.0, 1.02, 1.0], arm: 1.04, head: 0.96, skin: 0x4b5054, dark: 0x121416, glow: 0xc8d4dc } },
-  ape: { id: 'ape', name: 'Vượn Dịch', role: 'Vượt địa hình', hp: 3800, speed: 6.45, skill: 'Siêu nhảy', tip: 'Trong 5 giây, hai cú nhảy kế tiếp cao hơn gấp đôi người và xa hơn', kind: 'jump', cooldown: 14, duration: 5,
+  ape: { id: 'ape', name: 'Vượn Dịch', role: 'Vượt địa hình', hp: 4560, speed: 6.45, skill: 'Siêu nhảy', tip: 'Trong 5 giây, hai cú nhảy kế tiếp cao hơn gấp đôi người và xa hơn', kind: 'jump', cooldown: 14, duration: 5,
     look: { scale: [1.06, 0.93, 1.04], arm: 1.34, head: 0.98, skin: 0x8c6a24, dark: 0x2a1c0e, glow: 0xffd83a } },
-  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 5000, speed: 6.3, skill: 'Bom xung lực', tip: 'Bấm E cầm bom, ném như lựu đạn: chuột trái ném xa, chuột phải ném gần. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
+  frenzy: { id: 'frenzy', name: 'Cuồng Thi', role: 'Áp sát', hp: 6000, speed: 6.3, skill: 'Bom xung lực', tip: 'Bấm E cầm bom, ném như lựu đạn: chuột trái ném xa, chuột phải ném gần. Hất Chiến Binh quanh chỗ nổ, đẩy họ khỏi bục cao', kind: 'impulse', cooldown: 15, duration: 0,
     look: { scale: [1.14, 1.03, 1.12], arm: 1.05, head: 0.92, skin: 0x34343e, dark: 0x08080c, glow: 0x35a4ff } },
 };
 /** Chủng người chơi chọn được (mọi chủng trừ Boss), thứ tự phím 1–7. */
@@ -189,18 +191,29 @@ export const IMPULSE = { fuse: 0.55, radius: 3.8, push: 5.5, up: 1, heroMul: 0.3
 export const PARASITE = { fuse: 0.65, radius: 3, max: 2, seconds: 5, hits: 3, hitPad: 0.12, nadeRadius: 3, immune: 8 };
 
 export interface ClawHit { range: number; /** Giây từ lúc bấm tới từng nhát. */ hits: number[]; interval: number; /** Máu Hero mất mỗi nhát. */ dmg: number }
-/** Đòn cào (V4.1.1 mục 4.1): lây người thường, trừ máu Hero. */
+/**
+ * Đòn cào (V4.1.1 mục 4.1): lây người thường, trừ máu Hero. Tầm theo từng con ở `reach` (người dùng 2026-12-29: vết cào và hiệu ứng phải bằng tầm
+ * trúng tính từ tay, không kéo ra xa); `range` của từng đòn là số chung, chỉ luật V4 dùng. Đo lại: scripts/infection-reach-probe.mjs.
+ */
 export const CLAW = {
-  light: { range: 2.0, hits: [0.16], interval: 0.52, dmg: 800 } as ClawHit,
-  heavy: { range: 2.3, hits: [0.35], interval: 0.9, dmg: 1200 } as ClawHit,
-  bossLight: { range: 2.6, hits: [0.19], interval: 0.65, dmg: 1500 } as ClawHit,
-  bossHeavy: { range: 3.1, hits: [0.38, 0.66], interval: 1.35, dmg: 2200 } as ClawHit,
+  light: { range: 1.25, hits: [0.16], interval: 0.52, dmg: 800 } as ClawHit,
+  heavy: { range: 1.3, hits: [0.35], interval: 0.9, dmg: 1200 } as ClawHit,
+  bossLight: { range: 1.5, hits: [0.19], interval: 0.65, dmg: 1500 } as ClawHit,
+  bossHeavy: { range: 1.55, hits: [0.38, 0.66], interval: 1.35, dmg: 2200 } as ClawHit,
+  /** Tầm gốc [cào thường, cào mạnh] của từng con (m) = đầu vuốt vươn tới đâu khi cào, thêm chừng 0,1 m. Tầm thật xem {@link clawRange}. */
+  reach: { boss: [1.5, 1.55], mutant: [1.15, 1.25], armored: [1.15, 1.2], shade: [0.85, 0.9], healer: [1.1, 1.1], mist: [0.95, 0.95], ape: [1.1, 1.1], frenzy: [1.1, 1.1] } as Record<ZombieId, [number, number]>,
+  /** 7 quái thường cào xa hơn tầm gốc chừng này (m), Quái Trùm không (người dùng 2026-12-29, cho cân hai phe): tầm trúng và vệt ở cả hai góc nhìn cùng dài thêm. */
+  longer: 0.1,
   /** Tầm đo tới mặt gần nhất của thân (true) hay tới tâm người như V4 (false); hộp trúng nới thêm (m). */
   edge: true as boolean, pad: 0,
-  /** Nửa góc quét (độ), chênh cao tối đa (m). */
-  arc: 36, reachY: 1.75,
+  /** Nửa góc quét (độ): cuối tầm, cộng bề ngang thân địch, vừa tới mép màn hình 16:9 mà vệt cào quét qua (2026-12-29); chênh cao tối đa (m). */
+  arc: 42, reachY: 1.75,
 };
 export const clawOf = (boss: boolean, heavy: boolean): ClawHit => (boss ? (heavy ? CLAW.bossHeavy : CLAW.bossLight) : heavy ? CLAW.heavy : CLAW.light);
+/** Phần cào dài thêm của chủng `cls` (m), dùng chung cho tầm trúng và vệt trước mắt. */
+export const clawLonger = (cls: ZombieId): number => (CLAW.edge && cls !== 'boss' ? CLAW.longer : 0);
+/** Tầm cào của chủng `cls` (m): vệt cào, hiệu ứng và chỗ trúng đều theo số này. */
+export const clawRange = (cls: ZombieId, heavy: boolean): number => (CLAW.edge ? CLAW.reach[cls][heavy ? 1 : 0] + clawLonger(cls) : clawOf(cls === 'boss', heavy).range);
 
 /** Tiến hoá theo số người tự mình lây (mục 5). */
 export const EVOLUTION = {
@@ -227,20 +240,20 @@ export interface HeroDef {
 }
 /** V: tốc độ chạy ngang ổn định của người thường cầm vũ khí nhẹ (dao). Mọi % tốc độ Hero, zombie tính theo số này. */
 export const HUMAN_SPEED = 6.35;
-/** Ba Hero (V4.1.1 mục 4.2, 4.3). */
+/** Ba Hero (V4.1.1 mục 4.2, 4.3). Tầm = mũi lưỡi vươn tới đâu khi chém, thêm chừng 0,1–0,2 m (2026-12-29, cùng lý do với {@link CLAW}). */
 export const HEROES: Record<HeroId, HeroDef> = {
   guardian: { id: 'guardian', name: 'Hộ Vệ', weapon: 'Đại kiếm', role: 'Giữ cửa, cứu đồng đội bị vây', hp: 12000, speedMul: 0.95, tip: 'Giáp nặng, đại kiếm năng lượng',
-    light: { dmg: 2800, hits: [0.26], interval: 0.8, range: 2.8, arc: 38, max: 1 }, heavy: { dmg: 4800, hits: [0.55], interval: 1.4, range: 2.8, arc: 30, max: 1 },
-    e: { name: 'Trấn môn', tip: 'Quét cung 130° phía trước, 5.400 sát thương cho tối đa 4 quái vật', dmg: 5400, hits: [0.48], interval: 1.15, range: 3.4, arc: 65, max: 4, cooldown: 14 },
-    q: { name: 'Thủ thế', tip: 'Nhận ít hơn 50% sát thương trong 4 giây', kind: 'guard', cooldown: 20, duration: 4, takenMul: 0.5, dashSpeed: 0, arc: 180 } },
+    light: { dmg: 2800, hits: [0.26], interval: 0.8, range: 1.95, arc: 43, max: 1 }, heavy: { dmg: 4800, hits: [0.55], interval: 1.4, range: 2, arc: 30, max: 1 },
+    e: { name: 'Trấn môn', tip: 'Quét 130° trước mặt, 5.400 sát thương, tối đa 4 con', dmg: 5400, hits: [0.48], interval: 1.15, range: 2, arc: 65, max: 4, cooldown: 14 },
+    q: { name: 'Thủ thế', tip: 'Khiên giảm 50% sát thương trong 4 giây', kind: 'guard', cooldown: 20, duration: 4, takenMul: 0.5, dashSpeed: 0, arc: 180 } },
   blade: { id: 'blade', name: 'Lưỡi Kiếm', weapon: 'Song kiếm', role: 'Lách đòn nặng, kết liễu liên hoàn', hp: 10000, speedMul: 1.15, tip: 'Giáp nhẹ, song kiếm',
-    light: { dmg: 1150, hits: [0.12, 0.34], interval: 0.65, range: 2.4, arc: 34, max: 1 }, heavy: { dmg: 1300, hits: [0.24, 0.51, 0.78, 1.05], interval: 1.5, range: 2.4, arc: 30, max: 1 },
-    e: { name: 'Liên trảm', tip: 'Bốn nhát liên tiếp, mỗi nhát 2.000 sát thương', dmg: 2000, hits: [0.15, 0.42, 0.69, 0.96], interval: 1.3, range: 2.7, arc: 40, max: 1, cooldown: 14 },
+    light: { dmg: 1150, hits: [0.12, 0.34], interval: 0.65, range: 1.4, arc: 43, max: 1 }, heavy: { dmg: 1300, hits: [0.24, 0.51, 0.78, 1.05], interval: 1.5, range: 1.45, arc: 43, max: 1 },
+    e: { name: 'Liên trảm', tip: 'Bốn nhát liên tiếp, mỗi nhát 2.000 sát thương', dmg: 2000, hits: [0.15, 0.42, 0.69, 0.96], interval: 1.3, range: 1.45, arc: 43, max: 1, cooldown: 14 },
     q: { name: 'Lướt né', tip: 'Lướt 4 m theo hướng đang đi, không bất tử', kind: 'dash', cooldown: 9, duration: 0.22, takenMul: 1, dashSpeed: 4 / 0.22, arc: 0 } },
   thunder: { id: 'thunder', name: 'Lôi Kích', weapon: 'Song rìu', role: 'Phá khiên, đấu Quái Trùm', hp: 11000, speedMul: 1.05, tip: 'Giáp đồng, song rìu sét',
-    light: { dmg: 1400, hits: [0.19, 0.47], interval: 0.85, range: 2.6, arc: 34, max: 1 }, heavy: { dmg: 5400, hits: [0.6], interval: 1.6, range: 2.6, arc: 30, max: 1 },
-    e: { name: 'Phá giáp', tip: 'Bổ một mục tiêu 5.600 sát thương, phá Khiên sét và Xung phong trước', dmg: 5600, hits: [0.42], interval: 1.2, range: 3, arc: 32, max: 1, cooldown: 16, breaks: true },
-    q: { name: 'Gạt đòn', tip: 'Giơ song rìu 0,65 giây, chặn đúng một nhát cào từ phía trước', kind: 'parry', cooldown: 10, duration: 0.65, takenMul: 0, dashSpeed: 0, arc: 60 } },
+    light: { dmg: 1400, hits: [0.19, 0.47], interval: 0.85, range: 1.2, arc: 43, max: 1 }, heavy: { dmg: 5400, hits: [0.6], interval: 1.6, range: 1.25, arc: 30, max: 1 },
+    e: { name: 'Phá giáp', tip: 'Bổ 5.600 sát thương, phá Khiên sét và Xung phong', dmg: 5600, hits: [0.42], interval: 1.2, range: 1.25, arc: 43, max: 1, cooldown: 16, breaks: true },
+    q: { name: 'Gạt đòn', tip: 'Giơ rìu 0,65 giây, chặn một nhát cào phía trước', kind: 'parry', cooldown: 10, duration: 0.65, takenMul: 0, dashSpeed: 0, arc: 60 } },
 };
 /** Thứ tự thẻ chọn Hero (phím 1/2/3). */
 export const HERO_LIST: HeroId[] = ['guardian', 'blade', 'thunder'];
@@ -374,18 +387,18 @@ export const V4 = {
   REGEN: { hp: 0 },
   ZOMBIES: {
     boss: { skill: 'Cuồng nộ', tip: 'Chạy nhanh thêm 25%, bớt bị đẩy lùi 50% trong 5 giây', kind: 'rage', cooldown: 25, duration: 5, mods: { speed: 1.25, gun: 1, melee: 1, push: 0.5 } },
-    mutant: { skill: 'Bứt tốc', tip: 'Chạy nhanh thêm 35% trong 4 giây', cooldown: 18, mods: { speed: 1.35 } },
-    armored: { skill: 'Hoá giáp', tip: 'Nhận ít hơn 40% sát thương trong 4 giây', kind: 'shell', cooldown: 22, mods: { speed: 1, gun: 0.6, melee: 0.6, nade: 0.6, push: 0.6 } },
-    shade: { skill: 'Ẩn mình', tip: 'Gần như tàng hình 5 giây, lộ ra khi tấn công', cooldown: 22 },
-    healer: { skill: 'Tái sinh', tip: 'Hồi 15% máu cho mình và quái vật quanh 8 m', kind: 'heal', cooldown: 25, duration: 0.6 },
-    mist: { skill: 'Phun sương', tip: 'Tạo màn sương che tầm nhìn 5 giây, sương không lây nhiễm', cooldown: 25 },
-    ape: { skill: 'Đại nhảy', tip: 'Một cú nhảy vọt lên cao và ra trước', kind: 'leap', cooldown: 18, duration: 1.2 },
-    frenzy: { skill: 'Lì đòn', tip: 'Bớt bị đẩy lùi 60% trong 3 giây', kind: 'grit', cooldown: 20, duration: 3, mods: { push: 0.4 } },
+    mutant: { hp: 4500, skill: 'Bứt tốc', tip: 'Chạy nhanh thêm 35% trong 4 giây', cooldown: 18, mods: { speed: 1.35 } },
+    armored: { hp: 6500, skill: 'Hoá giáp', tip: 'Nhận ít hơn 40% sát thương trong 4 giây', kind: 'shell', cooldown: 22, mods: { speed: 1, gun: 0.6, melee: 0.6, nade: 0.6, push: 0.6 } },
+    shade: { hp: 3500, skill: 'Ẩn mình', tip: 'Gần như tàng hình 5 giây, lộ ra khi tấn công', cooldown: 22 },
+    healer: { hp: 4000, skill: 'Tái sinh', tip: 'Hồi 15% máu cho mình và quái vật quanh 8 m', kind: 'heal', cooldown: 25, duration: 0.6 },
+    mist: { hp: 4000, skill: 'Phun sương', tip: 'Tạo màn sương che tầm nhìn 5 giây, sương không lây nhiễm', cooldown: 25 },
+    ape: { hp: 3800, skill: 'Đại nhảy', tip: 'Một cú nhảy vọt lên cao và ra trước', kind: 'leap', cooldown: 18, duration: 1.2 },
+    frenzy: { hp: 5000, skill: 'Lì đòn', tip: 'Bớt bị đẩy lùi 60% trong 3 giây', kind: 'grit', cooldown: 20, duration: 3, mods: { push: 0.4 } },
   },
   SKILL: { shadeOpacity: 0.12, shadeReveal: 0, shadeJump: 1, smokeReach: 0, smokeRadius: 3.6 },
   CLAW: {
     light: { range: 1.75, hits: [0.16], interval: 0.85, dmg: 250 }, heavy: { range: 2.05, hits: [0.3], interval: 1.35, dmg: 250 },
-    bossLight: { range: 2.05, hits: [0.16], interval: 1, dmg: 400 }, bossHeavy: { range: 2.35, hits: [0.3], interval: 1.35, dmg: 400 }, edge: false, pad: 0.15,
+    bossLight: { range: 2.05, hits: [0.16], interval: 1, dmg: 400 }, bossHeavy: { range: 2.35, hits: [0.3], interval: 1.35, dmg: 400 }, edge: false, pad: 0.15, arc: 36,
   },
   HEROES: {
     guardian: { hp: 2500, light: heroV4(650, [0.14], 0.8, 2.6, 38), heavy: heroV4(1400, [0.34], 1.6, 2.9, 30),

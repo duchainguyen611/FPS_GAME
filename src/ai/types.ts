@@ -20,6 +20,8 @@ export interface BombView {
   pos: Vector3;
   site: SiteId | null;
   defuser: Character | null;
+  /** Bom đã đặt: chỗ quả bom nằm thật (trước mũi chân người đặt); `pos` là chỗ người đặt đứng. */
+  spot?: { x: number; z: number };
 }
 
 /** Ai cũng là địch của nhau trong trận này không. */

@@ -4,6 +4,8 @@ import type { BossKind } from './zodiac';
 /**
  * 36 câu đố giải giáp (KheVong_23.md mục 6, 7): đạo cụ của từng pha và các bước. Toạ độ sân lấy từ Maps/<boss>/layout.json.
  * bait: dụ chiêu chính trúng đạo cụ; use: giữ F; shoot: bắn vỡ 150 máu; stand: đứng lên.
+ * Dụ xong chưa mở giáp: luôn còn một bước bắn hoặc giữ F do người chơi làm (người dùng 2026-12-29: "người làm boss lộ điểm yếu chứ không phải boss tự lộ").
+ * Riêng Ngọ pha 1 thì bước người làm là gạt ghi, nó lao vào bãi cát là hậu quả của việc đó.
  */
 export type Step =
   /** `need`: mấy cái là đủ (mặc định tất cả); `beat`: chỉ tính từ nhịp này; `centre`: tâm đòn phải rơi cách đạo cụ chừng này mét (không có: chỉ cần vùng đánh phủ lên). */
@@ -26,12 +28,12 @@ const pillars = Object.fromEntries(PILLARS.map(([x, y], i) => [`R${i + 1}`, p('p
 
 export const PUZZLES: Record<BossKind, [Puzzle, Puzzle, Puzzle]> = {
   ty_rat: [
-    { props: { '1A': p('cover', 26, 17, 'Nắp cống'), '1B': p('cover', 26, 27, 'Nắp cống') }, lure: [[26, 12]], steps: [{ t: 'bait', ids: ['1A', '1B'], text: 'Đứng thẳng hàng hai nắp cống để nó đào xuyên cả hai' }] },
+    { props: { '1A': p('cover', 26, 17, 'Nắp cống'), '1B': p('cover', 26, 27, 'Nắp cống') }, lure: [[26, 12]], steps: [{ t: 'bait', ids: ['1A', '1B'], text: 'Đứng thẳng hàng hai nắp cống để nó đào xuyên cả hai' }, { t: 'use', ids: ['1A', '1B'], need: 1, text: 'Sập một nắp cống để kẹp nó' }] },
     { props: { '2A': p('mound', 20, 22, 'Mô đất'), '2B': p('mound', 26, 22, 'Mô đất'), '2C': p('mound', 32, 22, 'Mô đất'), '2D': p('lever', 26, 12, 'Công tắc hố') }, steps: [{ t: 'shoot', ids: ['2A', '2B', '2C'], real: 1, text: 'Bắn vỡ mô đất rung hai lần' }, { t: 'use', ids: ['2D'], text: 'Gạt công tắc cạnh hố' }] },
     { props: {}, steps: [{ t: 'shoot', ids: ['k1', 'k2'], shuffle: true, order: true, after: true, text: 'Bắn hai khóa đuôi theo đèn nháy' }] },
   ],
   suu: [
-    { props: { '1A': p('post', 26, 24, 'Cọc đôi trái'), '1B': p('post', 30, 24, 'Cọc đôi phải') }, lure: [[28, 16]], steps: [{ t: 'bait', ids: ['1A', '1B'], text: 'Dụ hai sừng mắc vào hai cọc đôi trong một lượt' }] },
+    { props: { '1A': p('post', 26, 24, 'Cọc đôi trái'), '1B': p('post', 30, 24, 'Cọc đôi phải') }, lure: [[28, 16]], steps: [{ t: 'bait', ids: ['1A', '1B'], text: 'Dụ hai sừng mắc vào hai cọc đôi trong một lượt' }, { t: 'shoot', ids: ['1A', '1B'], last: true, text: 'Bắn gãy cọc đang kẹp sừng nó' }] },
     { props: { '2A': p('plate', 22, 17, 'Tấm áp lực'), '2B': p('plate', 34, 17, 'Tấm áp lực') }, steps: [{ t: 'stand', ids: ['2A', '2B'], keep: 6, text: 'Đứng lên hai tấm áp lực, mỗi tấm sáng 6 giây' }] },
     { cut: true, props: { '3A': p('valve', 20, 34, 'Van xả trái'), '3B': p('valve', 36, 34, 'Van xả phải') }, steps: [{ t: 'use', ids: ['3A', '3B'], text: 'Mở hai van xả sau toa' }, { t: 'shoot', ids: ['k1'], text: 'Bắn cầu chì giữa trán' }] },
   ],
@@ -46,7 +48,7 @@ export const PUZZLES: Record<BossKind, [Puzzle, Puzzle, Puzzle]> = {
     { props: { '3A': p('lamppost', 22, 20, 'Cột đèn'), '3B': p('lamppost', 34, 20, 'Cột đèn'), '3C': p('lever', 28, 17, 'Cầu dao trung tâm') }, lure: [[28, 26]], steps: [{ t: 'bait', ids: ['3A', '3B'], text: 'Dụ hai đuôi chữ X móc vào hai cột đèn' }, { t: 'use', ids: ['3C'], text: 'Bật cầu dao trung tâm lúc dây căng' }] },
   ],
   hac_long_dia_tam: [
-    { props: { '1A': p('slab', 25, 14, 'Phiến khắc trái'), '1B': p('slab', 39, 14, 'Phiến khắc phải') }, lure: [[25, 14], [39, 14]], pair: true, steps: [{ t: 'bait', ids: ['1A', '1B'], text: 'Dụ hai tay rồng đập lên hai phiến khắc khác nhau' }] },
+    { props: { '1A': p('slab', 25, 14, 'Phiến khắc trái'), '1B': p('slab', 39, 14, 'Phiến khắc phải') }, lure: [[25, 14], [39, 14]], pair: true, steps: [{ t: 'bait', ids: ['1A', '1B'], text: 'Dụ hai tay rồng đập lên hai phiến khắc khác nhau' }, { t: 'use', ids: ['1A', '1B'], need: 1, text: 'Ấn một phiến khắc đang sáng' }] },
     { props: { '2A': p('bronze', 25, 17, 'Gương đồng'), '2B': p('bronze', 39, 17, 'Gương đồng') }, lure: [[25, 17]], steps: [{ t: 'bait', ids: ['2A', '2B'], text: 'Đứng trước một gương đồng để lửa nung cả hai gương' }, { t: 'use', ids: ['2A', '2B'], need: 1, text: 'Xoay một gương về miệng rồng' }] },
     { cut: true, props: { '3A': p('winch', 24, 21, 'Tời trái'), '3B': p('winch', 40, 21, 'Tời phải') }, steps: [{ t: 'use', ids: ['3A', '3B'], winch: true, text: 'Chốt cả hai tời (giữ được 12 giây)' }, { t: 'shoot', ids: ['k1', 'k2'], text: 'Bắn vỡ hai móc đang căng' }] },
   ],
@@ -66,8 +68,8 @@ export const PUZZLES: Record<BossKind, [Puzzle, Puzzle, Puzzle]> = {
     { cut: true, props: { '3A': p('heater', 19, 24, 'Quạt nhiệt trái'), '3B': p('heater', 33, 24, 'Quạt nhiệt phải') }, steps: [{ t: 'use', ids: ['3A', '3B'], text: 'Bật hai quạt nhiệt' }, { t: 'shoot', ids: ['k1'], text: 'Bắn lớp sương đông trước mặt nó' }] },
   ],
   than: [
-    { props: { '1A': p('hook', 19, 19, 'Móc mái'), '1B': p('belt', 29, 19, 'Băng tải') }, lure: 'behind', steps: [{ t: 'shoot', ids: ['1A'], text: 'Bắn móc mái khi xích căng' }, { t: 'bait', ids: ['1B'], text: 'Dụ điểm rơi vào băng tải' }] },
-    { props: { '2A': p('crackbox', 24, 25, 'Thùng nứt') }, lure: [[24, 23]], stay: 1, steps: [{ t: 'bait', ids: ['2A', '2A'], text: 'Dụ hai tảng đá trúng cùng một thùng nứt' }] },
+    { props: { '1A': p('hook', 19, 19, 'Móc mái'), '1B': p('belt', 29, 19, 'Băng tải') }, lure: 'behind', steps: [{ t: 'shoot', ids: ['1A'], text: 'Bắn móc mái khi xích căng' }, { t: 'bait', ids: ['1B'], text: 'Dụ nó lao vào băng tải' }, { t: 'use', ids: ['1B'], text: 'Bật băng tải cuốn nó ngã' }] },
+    { props: { '2A': p('crackbox', 24, 25, 'Thùng nứt') }, lure: [[24, 23]], stay: 1, steps: [{ t: 'bait', ids: ['2A', '2A'], text: 'Dụ hai tảng đá trúng cùng một thùng nứt' }, { t: 'shoot', ids: ['2A'], text: 'Bắn vỡ thùng nứt' }] },
     { props: { '3A': p('scale', 24, 18, 'Bàn cân'), '3B': p('weight', 24, 13, 'Đối trọng') }, steps: [{ t: 'use', ids: ['3A'], after: true, text: 'Kích hoạt bàn cân khi hai tay nó chạm đất' }, { t: 'shoot', ids: ['3B'], text: 'Bắn chốt đối trọng' }] },
   ],
   dau: [

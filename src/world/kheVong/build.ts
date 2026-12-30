@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { buildCliffs } from './cliffs';
 import { GORGES, gorgeOf } from './layout';
 import { buildRooms } from './rooms';
+import { dropPhotos, nextUpload } from './skins';
 import type { Work } from './slice';
 import { enterGorge } from './terrain';
 export { kheVongAir, type KheVongAir } from './air';
+export { setPhotoSize } from './skins';
 
 /**
  * Hình mỏ của chế độ Vượt ải (Diem_Nong_Vuc_Da_5P.md mục 05, 12; KheVong_23.md): mỏ lộ thiên hư cấu giữa vách đá, chiều mưa vừa tạnh.
@@ -37,6 +39,8 @@ export interface KheVongView {
   prepare(stage: number): Generator<void> | null;
   /** Khe chứa sân này đã dựng xong. */
   ready(stage: number): boolean;
+  /** Một ảnh bề mặt của khe chứa sân này chưa đưa lên card đồ họa; null nếu hết. */
+  upload(stage: number): THREE.Texture | null;
   /** Hiện khe chứa sân này, ẩn hai khe kia; chưa dựng xong thì dựng nốt ngay. */
   show(stage: number): void;
 }
@@ -46,6 +50,7 @@ const view: KheVongView = {
     return (function* () { while (!s.done) { const until = performance.now() + SLICE; do step(s); while (!s.done && performance.now() < until); yield; } })();
   },
   ready: (stage) => !!sites[gorgeOf(stage).id]?.done,
-  show(stage) { const id = gorgeOf(stage).id; if (!sites[id]) return; finish(sites[id]); shown = id; sites.forEach((s, i) => { s.root.visible = i === shown; }); },
+  upload: (stage) => nextUpload(gorgeOf(stage).rooms.map((r) => r.id)),
+  show(stage) { const id = gorgeOf(stage).id; if (!sites[id]) return; finish(sites[id]); if (shown !== id) dropPhotos(GORGES[id].rooms.map((r) => r.id)); shown = id; sites.forEach((s, i) => { s.root.visible = i === shown; }); },
 };
 export const kheVongView = (): KheVongView => view;

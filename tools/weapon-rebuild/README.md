@@ -36,3 +36,25 @@ Ngân sách: TP ≤100 KB (~1.5–3k tam giác), FP ≤1 MB (~6–12k).
 - `node scripts/weapon-color-compare.mjs <súng>...`: ghép ảnh trước / sau (tp_side, tp_34, shop_icon, fp_police_idle) → `compare_color.png`.
 
 Lưu ý: đừng sửa `src/` khi đang chụp: Vite nạp lại trang giữa chừng làm ảnh trống.
+
+## Súng mới của chế độ giải trí (2026-12-29)
+17 khẩu dựng từ đầu bằng mã, không lấy mô hình bên ngoài: `cf_guns.py` (hình khối từng khẩu: hàm `<mã>()` và `<mã>_mag()`),
+`new_gun.py` (xuất cả hai GLB: `public/assets/weapons/<mã>.glb` cho góc nhìn thứ ba, `public/assets/fp/guns/<mã>.glb` cho góc nhìn thứ nhất).
+```
+blender --background --python tools/weapon-rebuild/new_gun.py -- public/assets <mã…>
+node tools/weapon-rebuild/shrink.mjs public/assets/weapons/<mã>.glb public/assets/fp/guns/<mã>.glb
+```
+
+5 khẩu lò rèn của Vượt ải (`forge_*`): hình khối ở `forge_guns.py`, xuất lại bằng `node scripts/forge-guns-export.mjs [mã…]`, xem tờ hình bằng `scripts/forge-guns-sheet.mjs`,
+chụp trong sân Vượt ải bằng `scripts/forge-guns-shots.mjs`. Vật liệu viết `thân|mép` (ví dụ `metal|gold`) thì mặt vát ở mép dùng vật liệu thứ hai. Hoạ tiết tự nghĩ ra, không gợi vật, sử, truyền thuyết có thật.
+- Khung xương và clip mượn của súng cũ: `src/game/gunRigs.ts`. Màu, hoa văn: `src/game/gunPaint.ts`. Chỗ cầm: `src/game/fpGrips.ts`.
+- Băng đạn phải ngập trong bụng súng: `box_mag(..., top=…)` đặt mép trên cao hơn đáy thân ít nhất 2 mm.
+- Cò phải nằm trong tầm ngón trỏ; báng liền cổ (Kar98k, Nova) thì đặt `down` âm trong `fpGrips.ts` để ngón trỏ ở trên, ngón giữa ở dưới.
+- Lúc khoe súng (F), tay không được che súng: `node scripts/gun-inspect-cover.mjs <attack|defend> <mã…>`, súng dài nên ≤ 26%. Báng thẳng thì tay phải nằm ngay mặt phải, nên Kar98k và Nova khoe thẳng mặt trái (`INSPECT_FROM` trong `src/game/viewmodel.ts`).
+
+Kiểm sau mỗi lần sửa (máy chủ `node scripts/shot-server.mjs 5199`, `SHOT_URL=http://localhost:5199/`):
+- `node scripts/gun-loose-parts.mjs`: bộ phận rời, băng đạn hở so với bụng súng.
+- `node scripts/gun-trigger-check.mjs <ảnh|-> <attack|defend> <mã…>`: ngón trỏ ở cò, tay trái sát súng (mm).
+- `node scripts/gun-hand-clash.mjs <attack|defend> [--nap] <mã…>`: tay, ống tay xuyên vào súng (mm).
+- Mức hiện tại của cả 50 khẩu: cầm lún ≤ 5 mm (P90 9 mm vì khe cò hẹp hơn ngón), nạp ≤ 10 mm (TEC-9 12 mm trong 2 khung). Đường tay lúc nạp: `CLIP_FIT` trong `src/game/fpHandRig.ts`, súng săn ở `src/game/fpShellFeed.ts`.
+- `node scripts/gun-mag-grip.mjs`: tay trái cầm đúng băng lúc nạp. `node scripts/new-guns-sheet.mjs <ảnh> <fp|tp> <mã…>`: ảnh mô hình.

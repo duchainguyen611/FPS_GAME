@@ -1,19 +1,23 @@
 import * as THREE from 'three';
 import type { Character } from '../character';
 import type { AABB } from '../../world/collision';
-import { HERO_LOOK, IMPULSE, MORPH, PARASITE, SUPPLY, THROW, ZOMBIES, type HeroId, type ZombieId } from './config';
+import { CLAW, clawRange, HERO_LOOK, HEROES, IMPULSE, MORPH, PARASITE, SUPPLY, THROW, ZOMBIES, type HeroId, type ZombieId } from './config';
 import { HAND_BOMB_RADIUS, handBomb, pulseBomb } from './handBomb';
 import { swingStart, type InfectionMode } from './mode';
 import { Morphs, type MorphKind } from './morph';
 import type { FormId } from './creature';
-import { BEAT, bladeAt, clawTravel } from './creature';
-import { bladeArms, drawRibbon, drawSlash, ribbonGeometry, impactMesh, paintImpact, SLASH, slashMesh, strokesOf, type SlashMesh, type Stroke } from './slashFx';
+import { BEAT, bladeAt, clawAt } from './creature';
+import { rakeFly, RAKE_WIDTH, rakeStroke } from './rake';
+import { bladeArms, drawRibbon, rakeGeometry, reachOut, ribbonGeometry, impactMesh, paintImpact, SLASH, slashMesh, type SlashMesh, type Trail } from './slashFx';
+import { BeastFx } from './beastFx';
+import { HeroFx, type HeroMove, type SkinOf } from './heroFx';
+import { HeroShields } from './heroShield';
 import { SkillFx } from './skillFx';
 import { stepOrb, type Orb, type OrbKind } from './orbs';
 import { supplyCrate } from './supplyCrate';
 
 /** Một vệt cào / chém đang chạy, bám theo người vung. */
-interface Cut { /** Khung đứng tại vai, quay theo người. */ pivot: THREE.Group; mesh: SlashMesh; at: number; who: Character | null; form: FormId; stroke: Stroke; /** Theo vóc người vung, để vệt nằm sát vuốt / lưỡi. */ big: number; /** Thời gian quét (giây). */ dur: number; /** Dải vệt lưỡi của Chiến Giáp; null: vệt vuốt. */ ribbon: THREE.BufferGeometry | null }
+interface Cut { /** Khung đứng tại vai, quay theo người. */ pivot: THREE.Group; mesh: SlashMesh; at: number; who: Character | null; form: FormId; /** Thời gian quét (giây). */ dur: number; /** Dải vệt đi đúng đường lưỡi / đầu vuốt, trong hệ ngực. */ ribbon: THREE.BufferGeometry | null }
 
 /** Một quả bom trên màn hình: quả, vòng cảnh báo đúng bán kính nổ, vỏ bọng báo sắp nổ. */
 interface OrbView { root: THREE.Group; /** Quả theo loại, đúng hình quả vừa cầm trên tay. */ balls: Record<OrbKind, THREE.Object3D>; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; shell: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; id: number }
@@ -41,9 +45,16 @@ export class InfectionVisuals {
   private crateProto = supplyCrate();
   private morphs = new Morphs(this.group);
   private skills = new SkillFx(this.group);
+  /** Khiên Q của Hộ Vệ và khiên sét của Quái Trùm. */
+  readonly shields = new HeroShields(this.group);
+  /** Hiệu ứng chiêu của Lưỡi Kiếm và Lôi Kích. */
+  readonly heroes: HeroFx;
+  /** Hiệu ứng đòn mạnh và kỹ năng của quái vật. */
+  readonly beasts: BeastFx;
 
   constructor(scene: THREE.Scene, private boxes: AABB[]) {
     this.group.name = 'infection_fx';
+    this.heroes = new HeroFx(this.group, boxes); this.beasts = new BeastFx(this.group, boxes);
     this.crateFor(SUPPLY.perWave - 1);
     this.aim.frustumCulled = false; this.aim.visible = this.aimRing.visible = false; this.aim.userData.noBulletHoles = this.aimRing.userData.noBulletHoles = true;
     this.group.add(this.aim, this.aimRing);
@@ -53,12 +64,12 @@ export class InfectionVisuals {
       line.visible = false; line.frustumCulled = false; line.userData.noBulletHoles = true;
       this.sparks.push({ line, at: -9 }); this.group.add(line);
     }
-    for (let i = 0; i < CUT_POOL; i++) { const mesh = slashMesh(), pivot = new THREE.Group(); pivot.add(mesh); this.group.add(pivot); this.cuts.push({ pivot, mesh, at: -9, who: null, form: 'blade', stroke: strokesOf('blade', 'light', false)[0], big: 1, dur: 0, ribbon: null }); }
+    for (let i = 0; i < CUT_POOL; i++) { const mesh = slashMesh(), pivot = new THREE.Group(); pivot.add(mesh); this.group.add(pivot); this.cuts.push({ pivot, mesh, at: -9, who: null, form: 'blade', dur: 0, ribbon: null }); }
     this.group.add(...this.hits.map((h) => h.mesh));
     scene.add(this.group);
   }
 
-  dispose() { this.morphs.dispose(); this.skills.dispose(); this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); }
+  dispose() { this.morphs.dispose(); this.skills.dispose(); this.heroes.dispose(); this.beasts.dispose(); this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); }
 
   /** Hộp thứ i trong kho dùng lại; thiếu thì thêm. */
   private crateFor(i: number) {
@@ -69,14 +80,20 @@ export class InfectionVisuals {
   /** Biến hình quanh `c`: màu theo hình mới. */
   morph(c: Character, kind: MorphKind, form: ZombieId | HeroId, time: number) { this.morphs.play(c, kind, kind === 'infect' ? MORPH.infect : form in HERO_LOOK ? HERO_LOOK[form as HeroId].glow : ZOMBIES[form as ZombieId].look.glow, time); }
   /** Vòng mới: bỏ hiệu ứng đang chạy. */
-  clearMorphs() { this.morphs.clear(); this.skills.clear(); }
+  clearMorphs() { this.morphs.clear(); this.skills.clear(); this.shields.clear(); this.heroes.clear(); this.beasts.clear(); }
+  /** Hero `c` vừa ra đòn nặng hoặc dùng chiêu: hiệu ứng riêng của đòn đó. */
+  heroSkill(c: Character, hero: HeroId, move: HeroMove, time: number) { this.heroes.play(c, hero, move, time); }
+  /** Cách lấy lưới thân đang vẽ của một người (game gán). */
+  set skinOf(f: SkinOf) { this.heroes.skinOf = this.beasts.skinOf = f; }
   /** Quái vật `c` vừa dùng kỹ năng. */
-  cast(c: Character, cls: ZombieId, time: number) { this.skills.play(c, ZOMBIES[cls].kind, ZOMBIES[cls].look.glow, time); }
+  cast(c: Character, cls: ZombieId, time: number) { this.skills.play(c, ZOMBIES[cls].kind, ZOMBIES[cls].look.glow, time); this.beasts.cast(c, cls, time); }
+  /** Quái vật `c` vừa vung đòn mạnh. */
+  beastSwing(c: Character, cls: ZombieId, heavy: boolean, time: number) { if (heavy) this.beasts.swing(c, cls, time); }
   get morphing() { return this.morphs.active; }
 
   /** Quái Trùm cào: tia điện ngắn theo tay vung, cùng tầm với cú cào. Chỉ là hình. */
   shock(c: Character, time: number, heavy: boolean, left: boolean) {
-    const s = this.sparks.reduce((x, y) => (x.at < y.at ? x : y)), p = s.line.geometry.getAttribute('position') as THREE.BufferAttribute, reach = heavy ? 1.7 : 1.3;
+    const s = this.sparks.reduce((x, y) => (x.at < y.at ? x : y)), p = s.line.geometry.getAttribute('position') as THREE.BufferAttribute, reach = clawRange('boss', heavy) - 0.35;
     let k = 0;
     for (let arc = 0; arc < 3; arc++) {
       const side = (heavy ? (arc % 2 ? 1 : -1) : left ? -1 : 1) * (0.42 + arc * 0.09);
@@ -100,28 +117,31 @@ export class InfectionVisuals {
       const next = () => {
         const a = this.cuts.reduce((x, y) => (x.at < y.at ? x : y));
         a.who = c; a.form = form;
-        a.at = time + from + (h - from) * BEAT.from;
-        a.dur = (h - from) * (BEAT.to - BEAT.from);
         return a;
+      };
+      const draw = (g: THREE.BufferGeometry) => {
+        const a = next(), dur = (h - from) * (BEAT.to - BEAT.from), [x, y] = (g.userData.part as [number, number] | undefined) ?? [0, 1];
+        a.ribbon = g; a.at = time + from + (h - from) * BEAT.from + x * dur; a.dur = Math.max(0.03, (y - x) * dur);
       };
       const useLeft = left !== (i % 2 === 1);
       if (form in HERO_LOOK) {
-        const heavy = hits.length === 1 && (kind === 'heavy' || (form === 'thunder' && kind === 'e'));
-        for (const arm of bladeArms(form as HeroId, kind, useLeft)) {
-          next().ribbon = ribbonGeometry(`tp:${form}:${kind}:${arm}:${heavy}`, (t) => bladeAt(form as HeroId, { k: 0.5 * (BEAT.from + (BEAT.to - BEAT.from) * t), hit: 0.5, heavy, arm, skill: kind === 'e' }, arm));
+        const heavy = kind === 'heavy', step = hits.length > 1 ? i : useLeft ? 1 : 0;
+        for (const arm of bladeArms(form as HeroId, kind, step)) {
+          const { range, arc } = HEROES[form as HeroId][kind], side = form === 'guardian' && kind === 'light' && useLeft ? 'L' : arm;   // Hộ Vệ: kiếm trong hai tay, chỉ đổi bên chém
+          draw(ribbonGeometry(`tp:${form}:${kind}:${arm}:${side}:${step}:${range}:${arc}`, reachOut((t) => bladeAt(form as HeroId, { k: 0.5 * (BEAT.from + (BEAT.to - BEAT.from) * t), hit: 0.5, heavy, arm: side, skill: kind === 'e', step }, arm), range / HERO_LOOK[form as HeroId].scale[2], arc)));
         }
-      } else for (const stroke of strokesOf(form, kind, useLeft)) {
-        const a = next();
-        a.ribbon = null; a.stroke = stroke; a.big = ZOMBIES[form as ZombieId].look.scale[1];
+      } else {
+        const id = form as ZombieId, heavy = kind === 'heavy', range = clawRange(id, heavy), { arms } = rakeStroke(id, heavy, useLeft, i);
+        for (const arm of arms) draw(rakeGeometry(`tp:${id}:${kind}:${arm}:${i}:${useLeft}:${range}`, 'tp', RAKE_WIDTH[id][heavy ? 1 : 0], rakeTrail(id, heavy, useLeft, i, arm, range / ZOMBIES[id].look.scale[2])));
       }
     });
   }
 
-  /** Vuốt / lưỡi vừa trúng: ngôi sao loé tại `at`, màu của bên đánh. */
-  impact(at: THREE.Vector3, form: FormId, heavy: boolean, time: number) {
+  /** Vuốt / lưỡi vừa trúng: ngôi sao loé tại `at`, màu của bên đánh. `mine`: chính mình đánh, chớp nhỏ lại cho khỏi che đối thủ. */
+  impact(at: THREE.Vector3, form: FormId, heavy: boolean, time: number, mine = false) {
     const h = this.hits.reduce((x, y) => (x.at < y.at ? x : y));
     h.at = time; h.mesh.position.copy(at);
-    paintImpact(h.mesh, form, heavy ? 0.85 : 0.6, (time * 7.3) % 1.57);
+    paintImpact(h.mesh, form, (heavy ? 0.85 : 0.6) * (mine ? 0.55 : 1), (time * 7.3) % 1.57);
   }
 
   /** `me`: đang nhìn bằng mắt người chơi trên máy này (vẽ đường ngắm ném). */
@@ -133,6 +153,9 @@ export class InfectionVisuals {
     this.updateAim(m, view, me);
     this.morphs.update(time, view.alive ? view : null);
     this.skills.update(m, time, view.alive ? view : null, calm, alpha);
+    this.shields.update(m, time, view.alive ? view : null, calm, alpha);
+    this.heroes.update(m, time, view.alive ? view : null, calm, alpha);
+    this.beasts.update(m, time, view.alive ? view : null, calm, alpha);
     for (const s of this.sparks) { const k = (time - s.at) / 0.14; s.line.visible = k >= 0 && k < 1; if (s.line.visible) s.line.material.color.setRGB(2.2 * (1 - k), 1.5 * (1 - k), 2.6 * (1 - k)); }
     this.crates.forEach((o, i) => {
       const b = list[i];
@@ -143,15 +166,9 @@ export class InfectionVisuals {
     this.cuts.forEach((a, i) => {
       const el = time - a.at, c = a.who;
       if (!c || el < 0 || el > a.dur + SLASH.fade || !c.alive) { a.mesh.visible = false; if (c && (!c.alive || el > 1)) a.who = null; return; }
-      if (a.ribbon) {
-        const S = HERO_LOOK[a.form as HeroId];
-        drawRibbon(a.mesh, a.ribbon, a.form, 'tp', Math.min(1, el / a.dur), Math.max(0, (el - a.dur) / SLASH.fade), i * 1.7);
-        a.pivot.position.set(c.pos.x, c.pos.y + (1.28 + (S.legs - 1) * 0.87 - 0.5 * c.crouchAmt) * S.scale[1], c.pos.z); a.pivot.rotation.set(-c.pitch * 0.5, c.yaw + Math.PI, 0, 'YXZ'); a.pivot.scale.set(...S.scale);
-        return;
-      }
-      a.pivot.rotation.set(0, 0, 0, 'YXZ');
-      drawSlash(a.mesh, a.stroke, a.form, 'tp', clawTravel(el / a.dur), Math.max(0, (el - a.dur) / SLASH.fade), i * 1.7);
-      a.pivot.position.set(c.pos.x, c.pos.y + c.height() * 0.68 * a.big, c.pos.z); a.pivot.rotation.y = c.yaw; a.pivot.scale.setScalar(a.big);
+      const hero = a.form in HERO_LOOK, legs = hero ? HERO_LOOK[a.form as HeroId].legs : 1, big = hero ? HERO_LOOK[a.form as HeroId].scale : ZOMBIES[a.form as ZombieId].look.scale;
+      if (a.ribbon) drawRibbon(a.mesh, a.ribbon, a.form, 'tp', Math.min(1, el / a.dur), Math.max(0, (el - a.dur) / SLASH.fade), i * 1.7);
+      a.pivot.position.set(c.pos.x, c.pos.y + (1.28 + (legs - 1) * 0.87 - 0.5 * c.crouchAmt) * big[1], c.pos.z); a.pivot.rotation.set(-c.pitch * 0.5, c.yaw + Math.PI, 0, 'YXZ'); a.pivot.scale.set(...big);
     });
   }
 
@@ -223,6 +240,13 @@ export class InfectionVisuals {
 }
 
 const _o = new THREE.Vector3(), _m = new THREE.Matrix4();
+/** Đường các đầu vuốt trong hệ ngực, nối dài ra trước cho vừa tới `reach` mét: vệt tới đâu là trúng tới đó. */
+function rakeTrail(form: ZombieId, heavy: boolean, left: boolean, step: number, arm: 'L' | 'R', reach: number): Trail<{ c: THREE.Vector3; across: THREE.Vector3 }> {
+  const { cut } = rakeStroke(form, heavy, left, step), at = reachOut((t) => { const c = clawAt(form, { k: 0.5 * (BEAT.from + (BEAT.to - BEAT.from) * t), hit: 0.5, heavy, arm: left ? 'L' : 'R', step }, arm)[1]; c.x += (arm === 'R' ? 1 : -1) * rakeFly(cut, 'tp', t); return [new THREE.Vector3(0, 0.05, 0), c]; }, reach, CLAW.arc);
+  const f: Trail<{ c: THREE.Vector3; across: THREE.Vector3 }> = (t) => { const [root, c] = at(t), v = at(Math.min(1, t + 0.02))[1].sub(at(Math.max(0, t - 0.02))[1]); return { c, across: v.cross(c.clone().sub(root)).normalize() }; };
+  f.part = at.part;
+  return f;
+}
 let parasite: THREE.BufferGeometry | null = null;
 /** Chùm bọng bám quanh ngực và lưng: hình dạng riêng, không chỉ khác màu. */
 function parasiteGeometry() {

@@ -16,8 +16,9 @@ interface Rename {
   single?: boolean;
   /** Biển chợ lớn: chữ lớn, dòng nhỏ. */
   market?: [string, string];
-  /** Băng rôn đỏ bên phải biển chợ. */
+  /** Băng rôn đỏ bên phải biển chợ, và băng rôn đen ngay dưới nó. */
   banner?: string;
+  banner2?: string;
   /** Dòng chữ nhỏ dưới biển quán, theo thứ tự ô. */
   subs?: Record<number, string>;
   /** 8 biển tên đường (null = giữ). */
@@ -28,9 +29,9 @@ const RENAMES: Record<string, Rename> = {
   ha_noi: {
     height: 2048, mats: ['sign', 'decal'],
     bigs: { 11: ['ĐỒ GIẤY'] },
-    market: ['CHỢ PHỐ CỔ', 'Họp từ 5 giờ sáng'], banner: 'CHÀO MỪNG ĐẾN PHỐ CỔ',
+    market: ['CHỢ PHỐ CỔ', 'Họp từ 5 giờ sáng'], banner: 'CHÀO MỪNG ĐẾN PHỐ CỔ', banner2: 'PHỐ RAY CŨ - CHÚ Ý TÀU QUA',
     subs: { 3: 'Bia hơi mát lạnh - Lạc rang', 4: 'Chả cá thì là - Bún', 12: 'Trang sức bạc - Chạm tay', 19: 'Bánh cuốn nóng - Chả quế', 25: 'Giày da - Dép cói', 39: 'Gốm men lam - Bình hoa' },
-    streets: ['PHỐ BẠC CHẠM', 'PHỐ ĐÈN GIẤY', 'PHỐ TƠ ĐÀO', null, null, null, 'PHỐ GAI LỤA', null],
+    streets: ['PHỐ BẠC CHẠM', 'PHỐ ĐÈN GIẤY', 'PHỐ TƠ ĐÀO', null, 'PHỐ RAY CŨ', null, 'PHỐ GAI LỤA', null],
   },
   sai_gon: {
     height: 2048, mats: ['sign', 'decal'],
@@ -74,6 +75,11 @@ function paint(g: CanvasRenderingContext2D, r: Rename) {
     const [cr, cg, cb] = g.getImageData(1034, 1418, 1, 1).data;
     g.fillStyle = `rgb(${cr},${cg},${cb})`; g.fillRect(1024, 1408, 1024, 128);
     text(r.banner, 1536, 1460, 56, '#f5d750', 960);
+  }
+  if (r.banner2) {
+    const [cr, cg, cb] = g.getImageData(1034, 1546, 1, 1).data;
+    g.fillStyle = `rgb(${cr},${cg},${cb})`; g.fillRect(1024, 1536, 1024, 128);
+    text(r.banner2, 1536, 1588, 56, '#f5d750', 960);
   }
   for (const [k, s] of Object.entries(r.subs ?? {})) {
     const i = Number(k), x = (i % 4) * 512, y = Math.floor(i / 4) * 128;

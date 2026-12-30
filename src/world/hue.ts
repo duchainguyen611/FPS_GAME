@@ -12,37 +12,37 @@ import { CELL, GRID, cx, cz, type MapData } from './mapData';
 
 /** Biển hiệu theo thứ tự ô trong ảnh (4 cột × 11 hàng, ô 512 × 128). null = giữ biển gốc. */
 const SIGNS: ([string, string] | null)[] = [
-  ['BÚN BÒ MỆ TƯ', 'Bún bò gia truyền'],            // bát phở
+  ['BÚN BÒ ĐẦU NGÕ', 'Bún bò gia truyền'],            // bát phở
   ['BÚN BÒ', 'Giò heo - Chả cua - Huyết'],
   ['CƠM HẾN', 'Cơm hến - Bún hến - Bánh tráng'],         // đĩa cơm
   ['BÁNH MÌ', 'Bánh mì thịt - Chả'],
-  ['CÀ PHÊ MUỐI', 'Cà phê muối - Bạc xỉu'],
-  ['ĐẶC SẢN CỐ ĐÔ', 'Mè xửng - Tôm chua - Mắm ruốc'],      // kệ chai lọ
+  ['CÀ PHÊ', 'Cà phê sữa - Bạc xỉu'],
+  ['ĐẶC SẢN CỐ ĐÔ', 'Kẹo mè - Mứt gừng - Trà sen'],      // kệ chai lọ
   null,                                                  // sửa xe máy
   null,                                                  // hớt tóc
   ['THUỐC NAM - ĐÔNG Y', 'Thuốc bắc - Cao dán'],
-  ['TIỆM VÀNG KIM PHÚC', 'Mua bán - Cầm đồ'],
+  ['TIỆM VÀNG', 'Mua bán - Cầm đồ'],
   null,                                                  // sim thẻ cào
   null,                                                  // photocopy
   ['CA TRÊN SÔNG', 'Đờn ca - Trà - Bánh'],                  // loa + micro
-  ['HOMESTAY CỐ ĐÔ', 'Gần Nội Thành - Giá rẻ'],            // giường
-  ['BIA TƯƠI', 'Bia cố đô - Mồi nhậu các loại'],
+  ['NHÀ TRỌ', 'Phòng sạch - Giá rẻ'],            // giường
+  ['BIA TƯƠI', 'Bia lạnh - Mồi nhậu các loại'],
   ['LẨU HẢI SẢN', 'Hải sản biển tươi sống'],         // nồi lẩu
   ['BÁNH BÈO - NẬM - LỌC', 'Đặc sản cố đô'],             // bát + đĩa
-  ['MẮM RUỐC - TÔM CHUA', 'Quà cố đô đóng hộp'],           // bao + chai
+  ['DƯA MÓN - TƯƠNG ỚT', 'Đồ chua nhà làm'],           // bao + chai
   null,                                                  // điện nước
   ['ÁO DÀI MAY ĐO', 'Áo dài tím - Khăn vấn'],        // áo
   null,                                                  // vật liệu xây dựng
   null,                                                  // rửa xe
   null,                                                  // làm chìa khóa
   ['GIÀY DÉP', 'Giày da - Dép quai'],                    // giày dép
-  ['TRÀ CUNG ĐÌNH', 'Trà thảo mộc - Nước sâm'],          // ly trà
+  ['TRÀ SEN', 'Trà thảo mộc - Nước sâm'],          // ly trà
   ['NƯỚC MÍA', 'Nước mía - Rau má'],
   ['BÁNH ƯỚT THỊT NƯỚNG', 'Bánh ướt - Thịt nướng than'],                   // đĩa bánh cuốn
-  ['CHÈ HẺM', 'Chè 36 món'],                         // ly chè
+  ['CHÈ NGỌT', 'Chè đậu - Chè hạt sen'],                         // ly chè
   ['BÁNH CANH BỘT LỌC', 'Bánh canh - Bánh quẩy'],        // bát + quẩy
   null,                                                  // đồ sơn
-  ['NÓN LÁ - LỤA TÍM', 'Nón bài thơ - Áo dài'],          // quần áo treo
+  ['NÓN LÁ - LỤA TÍM', 'Nón lá - Áo dài'],          // quần áo treo
   ['ỐC - HẾN BẾN SÔNG', 'Ốc hút - Hến xúc bánh tráng'],
   ['BÚN THỊT NƯỚNG', 'Bún nướng - Nước lèo'],            // bát
   ['BÚN HẾN', 'Hến xúc - Nước lèo'],                            // bát
@@ -51,13 +51,13 @@ const SIGNS: ([string, string] | null)[] = [
   null,                                                  // đồng hồ
   null,                                                  // kính mắt
   ['BÁNH KHOÁI', 'Bánh khoái - Nước lèo'],               // bánh xèo
-  null,                                                  // vé số
+  ['VÉ SỐ', 'Dò số mỗi chiều'],                          // vé số
   null,                                                  // internet
   null,                                                  // nha khoa
 ];
 
-/** Biển tên đường (8 ô 256 × 64 ở hàng y = 1664). Huế gọi hẻm là "kiệt". */
-const STREETS = ['ĐƯỜNG BẾN ĐÒ', 'KIỆT 42', 'KIỆT CHỢ', 'ĐƯỜNG HOA SEN', 'KIỆT 42/7', 'ĐƯỜNG THÀNH CỔ', 'KIỆT 15', 'ĐƯỜNG LIỄU RỦ'];
+/** Biển tên đường (8 ô 256 × 64 ở hàng y = 1664), tên hư cấu. */
+const STREETS = ['ĐƯỜNG BẾN ĐÒ', 'NGÕ SEN', 'NGÕ CHỢ', 'ĐƯỜNG HOA SEN', 'NGÕ LỤA', 'ĐƯỜNG THÀNH CỔ', 'NGÕ ĐÈN', 'ĐƯỜNG LIỄU RỦ'];
 
 const FONT = "'Segoe UI', Arial, sans-serif";
 
@@ -81,11 +81,11 @@ export function paintAtlas(g: CanvasRenderingContext2D) {
   });
   // Băng rôn lớn bên trái: tên chợ
   g.fillStyle = 'rgb(150,30,26)'; g.fillRect(16, 1424, 992, 224);
-  text('CHỢ BẾN ĐÒ', 512, 1515, 150, '#f0c850', 960);
+  text('CHỢ MÁI', 512, 1515, 150, '#f0c850', 960);
   text('Mở cửa 5 giờ - 19 giờ hằng ngày', 512, 1610, 36, '#f2dcc0', 960);
   // Băng rôn bên phải: đặc sản
   g.fillStyle = 'rgb(160,32,28)'; g.fillRect(1024, 1408, 1024, 256);
-  text('MÈ XỬNG - TÔM CHUA - MẮM RUỐC', 1536, 1470, 66, '#f5d750', 980);
+  text('KẸO MÈ - MỨT GỪNG - TRÀ SEN', 1536, 1470, 66, '#f5d750', 980);
   text('ĐẶC SẢN CỐ ĐÔ', 1536, 1595, 84, '#f5d750', 980);
   // Biển tên đường
   STREETS.forEach((s, i) => {
@@ -114,7 +114,7 @@ function hueAtlas(src: THREE.Texture): THREE.Texture | null {
     const t = document.createElement('canvas');
     t.width = t.height = 2048;
     const tg = t.getContext('2d', { willReadFrequently: true })!;
-    tg.translate(0, 2048); tg.scale(1, -1); tg.drawImage(c, 0, 0);
+    tg.translate(0, 2048); tg.scale(1, -1); tg.drawImage(c, 0, 0); tg.setTransform(1, 0, 0, 1, 0, 0);
     paintAtlas(tg);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, 2048, 2048);
@@ -131,14 +131,17 @@ function hueAtlas(src: THREE.Texture): THREE.Texture | null {
   return tex;
 }
 
-/** Thay ảnh biển hiệu trong .glb bằng bản Huế (vật liệu 'sign' và 'decal' dùng chung ảnh này). */
+/**
+ * Thay ảnh biển hiệu trong .glb bằng bản tên hư cấu: ảnh gốc còn tên chợ, tên đường có thật (người dùng 2026-12-30).
+ * Biển chợ của bản v4 dùng vật liệu 'hue-shop'; 'sign' và 'decal' là tên của các bản cũ.
+ */
 export function applyHueSigns(glb: THREE.Object3D) {
   glb.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
       const sm = mt as THREE.MeshStandardMaterial;
-      if ((sm.name !== 'sign' && sm.name !== 'decal') || !sm.map) continue;
+      if (!['hue-shop', 'sign', 'decal'].includes(sm.name) || !sm.map) continue;
       const src = (sm.userData.hueSrc as THREE.Texture | undefined) ?? sm.map;
       const t = hueAtlas(src);
       if (!t) continue;

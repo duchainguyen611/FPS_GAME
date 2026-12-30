@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { dauThietTru } from './bosses/thiet_giac_dau';
+import { armBands, chestRelief, girdle, emberFace } from './bosses/hac_long_giap';
 import { hash } from '../../world/saPa/kit';
-import { drumArc, drumFace, glow, joint, type XYZ } from './sculpt';
+import { glow, joint, type XYZ } from './sculpt';
 
 /**
  * Mẫu gốc của Thiết Giác và Hắc Long (chế độ Vượt ải), nặn bằng code theo tranh trong gói đặc tả.
@@ -13,7 +15,7 @@ const both = <T>(f: (s: 1 | -1) => T): [T, T] => [f(-1), f(1)];
 
 // ───────────────────────── Thiết Giác ─────────────────────────
 
-export interface BoarModel { root: THREE.Group; body: THREE.Group; head: THREE.Group; legs: THREE.Group[]; plates: THREE.Group[]; fans: THREE.Group[]; eyes: Glow; vents: Glow; ember: Glow }
+export interface BoarModel { root: THREE.Group; body: THREE.Group; head: THREE.Group; jaw: THREE.Group; gape: (angle: number) => void; legs: THREE.Group[]; plates: THREE.Group[]; fans: THREE.Group[]; eyes: Glow; vents: Glow; ember: Glow }
 const tau = 2 * Math.PI, X: XYZ = [1, 0, 0], Y: XYZ = [0, 1, 0];
 const vec = (p: XYZ) => new THREE.Vector3(...p);
 type Knot = [number, number, number, number, number?]; // tâm, bán trục ngang và dày
@@ -56,8 +58,11 @@ export function armorCarving(name: string) {
       #ifdef BOAR_ARMOR
         float grit = grain(floor(vStone * 41.0)) * 0.42 + grain(floor(vStone * 13.0)) * 0.58;
         float chips = smoothstep(0.73, 0.96, grit + fleck * 0.18);
-        outgoingLight = mix(outgoingLight, vec3(0.12,0.074,0.051) * (0.65 + sky), chips * 0.9);
-        outgoingLight *= 0.72 + grit * 0.51;
+        outgoingLight = mix(outgoingLight, vec3(0.12,0.074,0.051) * (0.65 + sky), chips * 0.24);
+        float hair = grain(floor(vec3(vStone.x * 174., (vStone.y - 0.3 * vStone.z) * 65., vStone.z * 10.)));
+        float fur = 1. - smoothstep(.04,.16, diffuseColor.r);
+        outgoingLight *= mix(.86 + grit * .29, .53 + .29 * hair, fur);
+        outgoingLight += vec3(.56,.152,.034) * grazing * grazing * (1. - sky) * .33;
       #endif
       #include <opaque_fragment>
     `);
@@ -144,11 +149,11 @@ export function armorCarving(name: string) {
 }
 
 export function boarModel(): BoarModel {
-  const eyes = glow(0xffa11f), vents = glow(0xff8213), ember = glow(0xff460d, 0.5);
+  const eyes = glow(0xff991f), vents = glow(0xff8213), ember = glow(0xff460d, 0.5);
   const Carving = armorCarving('thiet-giac');
   type Part = InstanceType<typeof Carving>;
-  const hide = 0x493934, sinew = 0x64514a, coal = 0x25252b, rock = 0x41424b;
-  const iron = 0x53535a, worn = 0x938575, rust = 0x805137, black = 0x141318, ochre = 0xe79715;
+  const hide = 0x2b2530, sinew = 0x493d49, coal = 0x25252b, rock = 0x41424b;
+  const iron = 0x393440, worn = 0xd59d61, rust = 0x985329, black = 0x141318, ochre = 0xe79715;
   const shell = new Carving(), heat = new Carving();
   const sphere = (s: Part, c: number, at: XYZ, radii: XYZ, roll = 0) =>
     s.add(new THREE.SphereGeometry(1, 14, 10).scale(...radii).rotateZ(roll).translate(...at), c);
@@ -168,7 +173,7 @@ export function boarModel(): BoarModel {
     const inset = corners.map((a) => a.clone().lerp(center, 0.114).addScaledVector(n, 0.21 * thick));
     const base = corners.map((a) => a.clone().addScaledVector(n, -thick));
     for (let i = 0; i < corners.length; i++) {
-      const j = (i + 1) % corners.length, a = corners[i], b = corners[j], bevel = hash(seed, i, 8) > 0.68 ? worn : STEEL;
+      const j = (i + 1) % corners.length, a = corners[i], b = corners[j], bevel = hash(seed, i, 8) > 0.68 ? worn : 0x92705b;
       s.triangle(center, inset[j], inset[i], color);
       s.triangle(inset[i], inset[j], a, bevel);
       s.triangle(a, inset[j], b, bevel);
@@ -230,18 +235,22 @@ export function boarModel(): BoarModel {
     disc(fire, 0xffffff, 0.742, 0.038, [0, 0, 0.059], 32);
     for (const [r, tube, z, color] of [[0.9, 0.115, 0.01, iron], [0.832, 0.098, 0.124, coal],
       [0.734, 0.032, 0.175, worn], [0.93, 0.03, 0.118, rust]]) rim.ring(color, r, tube, [0, 0, z], 32);
-    for (let i = 0; i < 12; i++) {
-      const a = tau * i / 12, x = Math.cos(a), y = Math.sin(a);
-      disc(rim, worn, 0.061, 0.065, [0.84 * x, 0.84 * y, 0.215], 6);
-      disc(rim, coal, 0.029, 0.02, [0.84 * x, 0.84 * y, 0.25], 6);
+    // Bảy cánh quạt lưỡi liềm và năm bu lông lớn: nhìn ra ngay cái tuabin, không giống mặt trống
+    for (let i = 0; i < 5; i++) {
+      const a = tau * i / 5 + 0.3, x = Math.cos(a), y = Math.sin(a);
+      disc(rim, worn, 0.1, 0.075, [0.84 * x, 0.84 * y, 0.215], 6);
+      disc(rim, coal, 0.05, 0.02, [0.84 * x, 0.84 * y, 0.256], 6);
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = tau * i / 7;
       const blade = new THREE.Shape();
-      blade.moveTo(0.22, -0.073);
-      blade.quadraticCurveTo(0.45, -0.03, 0.715, 0.116);
-      blade.lineTo(0.676, 0.285);
-      blade.quadraticCurveTo(0.49, 0.132, 0.22, 0.041);
+      blade.moveTo(0.22, -0.1);
+      blade.quadraticCurveTo(0.5, -0.1, 0.69, 0.22);
+      blade.lineTo(0.55, 0.47);
+      blade.quadraticCurveTo(0.46, 0.2, 0.2, 0.09);
       blade.closePath();
       const g = new THREE.ExtrudeGeometry(blade, { depth: 0.039, curveSegments: 3, bevelSegments: 1, bevelSize: 0.009, bevelThickness: 0.009 });
-      rotor.add(g.rotateZ(a).translate(0, 0, 0.13), i % 2 ? 0x765345 : 0x534138);
+      rotor.add(g.rotateZ(a).translate(0, 0, 0.13), i % 2 ? 0xb96121 : 0x7d3915);
     }
     rotor.ring(rust, 0.257, 0.051, [0, 0, 0.175], 20);
     disc(fire, 0xffffff, 0.219, 0.066, [0, 0, 0.186]);
@@ -263,76 +272,12 @@ export function boarModel(): BoarModel {
       color.setXYZ(j, 2.25 - 2.04 * radius, 2.55 * (1 - radius) ** 2, 1 - radius);
     }
     const housing = joint([k * 1.76, 3.81, -1.24], rim.mesh(), fan, flame);
-    housing.rotation.set(-0.17, k * (Math.PI / 2 + 0.38), 0, 'YXZ');
+    housing.rotation.set(-0.17, k * (Math.PI / 2 + 0.62), 0, 'YXZ');
     housing.userData.fan = fan;
     return housing;
   });
 
-  // Hộp sọ nêm, gò má gồ, mắt nằm trong hốc dưới chân mày. Mặt nạ ghép vòng thép.
-  const mask = new Carving(), iris = new Carving();
-  mask.sweep(hide, [[0, 0.17, 0.61, 0.88], [0, 0.075, -0.25, 1.21, 1.25], [0, -0.02, -0.87, 1.12, 1.07],
-    [0, -0.17, -1.38, 0.79, 0.77], [0, -0.43, -1.79, 0.62, 0.61]], X, 18, 3, 0.063);
-  sphere(mask, coal, [0, -0.81, -1], [0.78, 0.405, 0.82]);
-  for (const k of [-1, 1]) {
-    sphere(mask, sinew, [k * 0.72, -0.2, -0.79], [0.49, 0.54, 0.59], 0.27 * k);
-    sphere(mask, black, [k * 0.61, 0.265, -1.38], [0.31, 0.185, 0.128], k * 0.41);
-    sphere(iris, 0xffffff, [k * 0.636, 0.243, -1.474], [0.157, 0.088, 0.077], k * 0.34);
-    sphere(mask, black, [k * 0.638, 0.243, -1.546], [0.029, 0.065, 0.018]);
-    mask.sweep(hide, [[k * 0.12, 0.26, -1.51, 0.115], [k * 0.46, 0.388, -1.49, 0.164],
-      [k * 0.81, 0.56, -1.29, 0.22], [k * 1.19, 0.88, -0.91, 0.17], [k * 1.37, 1.19, -0.54, 0.012]], Y, 10, 3, 0.16);
-    mask.scale(rock, [k * 0.21, 0.239, -1.59], [k * 1.08, 0.49, 0.33], [0, 0.17, -1], 0.19, 0.134);
-    mask.sweep(worn, [[k * 0.29, 0.22, -1.62, 0.024], [k * 0.67, 0.369, -1.568, 0.034],
-      [k * 0.89, 0.487, -1.49, 0.023], [k * 1.24, 0.724, -1.39, 0.005]], Y);
-    mask.sweep(hide, [[k * 0.33, 0.17, -1.46, 0.055], [k * 0.65, 0.12, -1.425, 0.087], [k * 0.93, 0.234, -1.17, 0.126], [k * 1.19, 0.53, -0.89, 0.02]], Y);
-    for (let i = 0; i < 3; i++) {
-      const y = 0.08 - i * 0.136;
-      mask.sweep(i === 0 ? sinew : hide, [[k * 0.41, y, -1.44, 0.055], [k * 0.78, y - 0.07, -1.36, 0.077],
-        [k * 1.09, y, -1.08, 0.088], [k * 1.32, y + 0.09, -0.51, 0.01]], Y, 7, 3, 0.11);
-      slab(mask, [k * (0.53 + i * 0.17), 0.76 - i * 0.23, -1.27 + i * 0.26],
-        [k * 0.78, 0.52 - 0.21 * i, 0.83], [k * 0.64, 0.67, -0.41], 0.53, 0.117, 45 + i);
-    }
-    // Đế nanh có đai và bu lông. Sọc cảnh báo chạy theo đường cong của nanh.
-    for (const [x, r, h, c] of [[0.77, 0.47, 0.36, iron], [0.64, 0.49, 0.1, rust], [0.951, 0.432, 0.075, worn]]) {
-      mask.add(new THREE.CylinderGeometry(r, r, h, 20).rotateZ(Math.PI / 2).translate(k * x, -0.51, -1.51), c);
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = i * tau / 8;
-      mask.add(new THREE.CylinderGeometry(0.041, 0.041, 0.085, 6).rotateZ(Math.PI / 2).translate(k * 0.99, -0.51 + Math.cos(a) * 0.376, -1.51 + Math.sin(a) * 0.376), rust);
-    }
-    mask.sweep((t) => t > 0.62 ? 0xb7ac97 : Math.floor(t * 11) % 2 === 0 ? black : ochre,
-      [[k * 0.87, -0.51, -1.51, 0.37], [k * 1.19, -0.46, -1.64, 0.364], [k * 1.56, -0.235, -1.77, 0.31],
-        [k * 1.76, 0.19, -1.86, 0.246], [k * 1.72, 0.735, -1.89, 0.14], [k * 1.43, 1.26, -1.81, 0.008]], Y, 14, 7, 0.047);
-    mask.sweep(worn, [[k * 0.82, -0.26, -1.81, 0.054], [k * 0.73, -0.57, -1.95, 0.063], [k * 0.51, -0.86, -2.02, 0.047]], X);
-  }
-  for (let i = 0; i < 4; i++) {
-    const y = 0.32 + i * 0.252, z = -1.61 + i * 0.28;
-    slab(mask, [0, y, z], [0, 0.495, 0.585], [0, 0.66, -0.77], 0.51 + i * 0.18, 0.135, i + 30);
-  }
-  for (const [x, y, z, w, len] of [[0, 3.67, -2.78, 0.87, 0.74], [-0.64, 3.65, -2.47, 0.91, 0.82], [0.64, 3.65, -2.47, 0.91, 0.82]]) {
-    slab(shell, [x, y, z], [x * 0.48, len, 1.02], [x * 0.42, 0.65, -0.56], w, 0.18, 68 + x);
-  }
-  // Cầu mũi bọc thép, vạch xước nổi tiếp nối sống trán.
-  for (let j = 0; j < 3; j++) {
-    const z = -1.96 + 0.16 * j, y = -0.015 + j * 0.057;
-    mask.sweep(j === 1 ? iron : coal, [[-0.57, y, z, 0.035], [-0.36, y + 0.183, z, 0.065],
-      [0, y + 0.26, z, 0.078], [0.36, y + 0.183, z, 0.065], [0.57, y, z, 0.035]], Y);
-  }
-  const muzzleY = -0.48;
-  disc(mask, iron, 0.675, 0.74, [0, muzzleY, -1.68], 28);
-  for (const [z, r, t, c] of [[-1.39, 0.7, 0.069, worn], [-1.57, 0.69, 0.039, coal], [-1.71, 0.68, 0.035, rust],
-    [-1.94, 0.675, 0.072, coal], [-2.04, 0.632, 0.069, worn], [-2.07, 0.479, 0.037, rust]]) mask.ring(c, r, t, [0, muzzleY, z]);
-  disc(mask, coal, 0.61, 0.065, [0, muzzleY, -2.035]);
-  disc(mask, black, 0.465, 0.025, [0, muzzleY, -2.075]);
-  for (let i = -3; i <= 3; i++) {
-    const x = i * 0.124, h = 2 * Math.sqrt(0.455 ** 2 - x * x);
-    mask.add(new THREE.BoxGeometry(0.056, h, 0.086).translate(x, muzzleY, -2.128), i % 2 ? 0x98703e : 0xb38543);
-  }
-  mask.add(new THREE.BoxGeometry(0.9, 0.086, 0.095).translate(0, muzzleY - 0.11, -2.163), iron);
-  for (let i = 0; i < 12; i++) {
-    const a = tau * i / 12, x = 0.558 * Math.cos(a), y = muzzleY + 0.558 * Math.sin(a);
-    disc(mask, worn, 0.045, 0.065, [x, y, -2.096], 6);
-  }
-  const head = joint([0, 2.75, -2.1], mask.mesh(), iris.mesh(eyes));
+  const { head, jaw, gape } = dauThietTru(Carving, eyes);
 
   // Chân nổi cơ, khớp gối dưới giáp vai, móng chẻ đôi.
   const legs = [[-1.12, -1.36], [1.12, -1.36], [-1.01, 2.28], [1.01, 2.28]].map(([x, z], i) => {
@@ -350,29 +295,41 @@ export function boarModel(): BoarModel {
       slab(shin, [k * 0.18 + r * dx, y, knee * (1 - j * 0.38) + r * dz], [dx * 0.135, -0.62, dz * 0.16 - 0.09],
         [dx, 0, dz], 0.62 - j * 0.053, 0.101, 22 * i + j * 4 + n);
     }
+    // Nẹp đồng có đinh tán và móng chẻ, mỗi ngón cong về trước.
+    for (const [y, r, dz] of [[-0.52, 0.722, knee - 0.05], [-1.23, 0.621, knee * 0.53 - 0.05], [-1.86, 0.553, -0.128]]) {
+      shin.add(new THREE.CylinderGeometry(r, r - 0.037, 0.22, 16, 1, true).translate(k * 0.184, y, dz), iron);
+      for (const e of [-1, 1]) shin.add(new THREE.TorusGeometry(r + e * 0.018, 0.036, 5, 16).rotateX(Math.PI / 2).translate(k * 0.184, y + 0.097 * e, dz), worn);
+      for (let j = -3; j <= 3; j++) shin.add(new THREE.OctahedronGeometry(0.067).rotateX(Math.PI / 4)
+        .translate(k * 0.184 + r * Math.sin(j * 0.55), y, dz - r * Math.cos(j * 0.55)), worn);
+    }
     for (const n of [-1, 1]) {
-      const hoof = new THREE.CylinderGeometry(0.52, 1, 0.48, 8);
-      shin.add(hoof.scale(0.271, 1, 0.522).rotateY(-n * 0.08).translate(k * 0.18 + n * 0.241, -2.21, -0.245), 0x423733);
+      const toe = k * 0.18 + n * 0.247;
+      shin.sweep(coal, [[toe, -2.16, 0.246, 0.036], [toe, -2.15, -0.069, 0.257, 0.302],
+        [toe, -2.18, -0.465, 0.243, 0.277], [toe + n * 0.043, -2.29, -0.702, 0.166, 0.147],
+        [toe + n * 0.078, -2.424, -0.85, 0.018]], X, 10, 3, 0.056);
     }
     return joint([x, 2.45, z], shin.mesh());
   });
   const body = root(shell.mesh(), heat.mesh(ember), ...plates, ...fans, head);
-  return { root: root(body, ...legs), body, head, legs, plates, fans, eyes, vents, ember };
+  return { root: root(body, ...legs), body, head, jaw, gape, legs, plates, fans, eyes, vents, ember };
 }
 
 // ───────────────────────── Hắc Long Địa Tâm ─────────────────────────
 
 export interface DragonModel {
-  root: THREE.Group; body: THREE.Group; head: THREE.Group; jaw: THREE.Group; halves: THREE.Group[]; core: THREE.Group; drum: THREE.Group; mane: THREE.Group;
-  /** Cung nhật luân gãy khi sang pha 2, và đĩa đen của Nhật thực. */ shard: THREE.Group; eclipse: THREE.Group;
+  root: THREE.Group; body: THREE.Group; head: THREE.Group; jaw: THREE.Group; halves: THREE.Group[]; core: THREE.Group; mane: THREE.Group;
+  /** Đĩa đen của Nhật thực. */ eclipse: THREE.Group;
   hands: THREE.Group[]; arms: { up: THREE.Mesh; low: THREE.Mesh; elbow: THREE.Mesh }[]; neckPlate: THREE.Mesh; coil: THREE.Mesh; lava: Glow; eyes: Glow; sun: THREE.MeshBasicMaterial;
 }
 /** Vai trong hệ của thân: tay nối từ đây tới bàn tay trên miệng giếng. */
 export const SHOULDER: XYZ = [3.1, 9.6, -0.6];
 export function dragonModel(): DragonModel {
-  const ink = 0x111421, basalt = 0x252a39, slate = 0x30374a, edge = 0x545a71;
-  const bronze = 0x734124, gold = 0xb27c44, gilt = 0xffca7e, horn = 0xf2d7ab;
-  const lava = glow(0xff330b), eyes = glow(0xfff4df);
+  const ink = 0x090e16, basalt = 0x181d27, slate = 0x282e39, edge = 0x464758;
+  const bronze = 0x7e4820, gold = 0xc58b42, gilt = 0xffda8a;
+  const horn = (t: number) => t < 0.3 ? 0x78402a : t < 0.55 ? 0xd4ac71 : 0xffebbf;
+  const talon = (t: number) => t < 0.18 ? 0x79411e : t < 0.69 ? 0xd59a4e : 0xffdf95;
+  const lava = glow(0xff330b), eyes = glow(0xff8d16);
+  eyes.vertexColors = true;
   const Carving = armorCarving('hac-long');
   // Tâm thân uốn chữ S. Vảy và vết rạn cùng lấy mẫu trên mặt thân để không lơ lửng.
   const hide = new Carving(), cracks = new Carving(), throat = new Carving(), underPlate = new Carving();
@@ -404,7 +361,7 @@ export function dragonModel(): DragonModel {
     const y = 14.3 - i * 0.94;
     if (y > 5 && y < 9) continue;
     const [x, , z] = surface(y, 0), [bx, , bz] = surface(y - 1.15, 0), w = y > 11 ? 1.17 : 1.6;
-    hide.scale(0x99776a, [x, y, z + 0.12], [bx - x, -1.56, bz - z - 0.14], [0, 0, -1], w, 0.19);
+    hide.scale(0x554237, [x, y, z + 0.12], [bx - x, -1.56, bz - z - 0.14], [0, 0, -1], w, 0.19);
     if (y > 11) {
       throat.scale(gold, [x, y, z - 0.1], [bx - x, -1.44, bz - z - 0.29], [0, 0, -1], 1.05, 0.17);
       underPlate.scale(0xffffff, [x, y, z - 0.1], [bx - x, -1.38, bz - z - 0.27], [0, 0, -1], 0.72, 0.17);
@@ -427,6 +384,7 @@ export function dragonModel(): DragonModel {
     }
   }
 
+  girdle(hide);
   // Mặt rồng nhìn về −Z. Trục mõm thoải xuống, gò má và cung mày hất ngược về gốc gạc.
   const skull = new Carving(), lower = new Carving(), hair = new Carving(), pupils = new Carving(), veins = new Carving();
   skull.sweep(basalt, [[0, 0.3, 0.94, 0.12], [0, 0.35, 0, 1.51, 1.48], [0, 0.46, -1.2, 1.45, 1.24],
@@ -447,8 +405,18 @@ export function dragonModel(): DragonModel {
     const face = (c: number, points: Knot[], side: XYZ = Y, n = 8, flute = 0) =>
       skull.sweep(c, points.map(([x, y, z, w, h]) => [x * k, y, z, w, h]), side, n, 3, flute);
     face(0x090912, [[0.33, 0.5, -2.49, 0.02], [0.86, 0.68, -2.02, 0.36, 0.205], [1.32, 1.02, -1.53, 0.19], [1.62, 1.27, -1.03, 0.02]]);
-    pupils.sweep(0xffffff, [[k * 0.43, 0.51, -2.5, 0.01], [k * 0.88, 0.665, -2.24, 0.137, 0.145],
-      [k * 1.18, 0.83, -1.975, 0.121, 0.119], [k * 1.43, 1.03, -1.61, 0.006]], Y, 10);
+    pupils.sweep((t) => t < 0.2 || t > 0.72 ? 0xff6010 : 0xffed79,
+      [[k * 0.44, 0.51, -2.5, 0.01], [k * 0.88, 0.665, -2.265, 0.154, 0.151],
+        [k * 1.18, 0.83, -1.975, 0.113, 0.119], [k * 1.46, 1.05, -1.61, 0.006]], Y, 12, 5);
+    // Đồng tử dọc, lông mày bạc vuốt ngược, viền mắt dưới ăn sâu vào gò má.
+    face(0x0a090a, [[0.965, 0.56, -2.292, 0.002], [0.95, 0.696, -2.408, 0.046], [0.943, 0.86, -2.338, 0.003]], X);
+    face(bronze, [[0.46, 0.47, -2.5, 0.008], [0.86, 0.47, -2.33, 0.05], [1.3, 0.66, -2.01, 0.055], [1.81, 1.13, -1.62, 0.004]]);
+    for (let j = 0; j < 4; j++) {
+      const d = j * 0.11;
+      face([0xf1e6d5, 0xacb2bf, 0xe2dfdd, 0x787787][j], [[0.41, 0.69 + d, -2.54 + d, 0.02],
+        [1.09, 1.12 + d, -2.09 + d, 0.13, 0.15], [1.8, 1.44 + d, -1.71 + d, 0.18, 0.13],
+        [2.41 - d, 1.57 + d * 1.8, -1.26, 0.087], [3.1 - d, 1.91 + d * 2.3, -0.83 - d, 0.003]], Y, 8, 0.28);
+    }
     face(gold, [[0.34, 0.55, -2.54, 0.02], [0.85, 0.89, -2.2, 0.16, 0.23], [1.35, 1.21, -1.76, 0.25, 0.22],
       [1.78, 1.45, -1.09, 0.15], [2.12, 1.94, -0.52, 0.005]], Y, 10, 0.2);
     face(gilt, [[0.45, 0.54, -2.57, 0.01], [0.95, 0.86, -2.31, 0.043], [1.46, 1.15, -1.77, 0.054], [2, 1.77, -0.7, 0.01]]);
@@ -466,8 +434,8 @@ export function dragonModel(): DragonModel {
     face(gold, [[0, -0.1, -3.85, 0.024], [0.75, -0.16, -3.54, 0.081], [0.89, -0.06, -2.88, 0.088], [1.12, -0.17, -1.81, 0.11], [1.69, 0.14, -0.97, 0.01]]);
     for (let i = 0; i < 9; i++) {
       const z = -1.57 - i * 0.263, x = (0.87 - 0.025 * i - Math.max(0, i - 6) * 0.13) * k;
-      const len = i === 6 ? 0.92 : i === 2 ? 0.63 : 0.34 + hash(i, 2) * 0.17;
-      skull.sweep(horn, [[x, -0.13, z, len * 0.23], [x * 1.04, -0.28 - len * 0.3, z - 0.04, len * 0.16], [x * 0.96, -0.25 - len, z + 0.13, 0.006]], X, 7, 2);
+      const len = i === 6 ? 1.04 : i === 2 ? 0.67 : 0.31 + hash(i, 2) * 0.16;
+      skull.sweep(horn, [[x, -0.13, z, len * 0.19], [x * 1.06, -0.29 - len * 0.28, z - 0.085, len * 0.14], [x * 0.91, -0.25 - len, z + 0.18, 0.006]], X, 9, 4);
       const lx = x * 0.87, lz = z + 0.9, tip = i === 7 ? 0.65 : 0.27 + hash(i, 0) * 0.12;
       lower.sweep(horn, [[lx, -0.09, lz, 0.109], [lx * 1.09, 0.13, lz - 0.04, 0.082], [lx, tip, lz + 0.055, 0.005]], X, 7, 2);
     }
@@ -485,8 +453,8 @@ export function dragonModel(): DragonModel {
       skull.scale(i === 2 ? basalt : slate, [k * 0.39, 0.56, z], [0.53 * k, -0.31, 0.53], [k * 0.7, 0.72, -0.15], 0.23, 0.105);
     }
     // Gạc đồng có sống xoắn, tách nhánh dần về sau.
-    face(bronze, [[0.75, 1.03, -0.97, 0.54], [1.24, 1.97, -0.54, 0.45], [2.29, 2.76, 0.27, 0.35],
-      [3.24, 3.1, 1, 0.25], [3.69, 3.87, 1.58, 0.18], [4.46, 4.4, 2.17, 0.11], [4.69, 5.01, 2.6, 0.009]], Y, 14, 0.28);
+    skull.sweep(talon, [[k * 0.75, 1.03, -0.97, 0.64], [k * 1.24, 1.97, -0.54, 0.56], [k * 2.29, 2.76, 0.27, 0.43],
+      [k * 3.24, 3.1, 1, 0.33], [k * 3.69, 3.87, 1.58, 0.24], [k * 4.46, 4.4, 2.17, 0.14], [k * 4.69, 5.01, 2.6, 0.009]], Y, 16, 4, 0.21);
     face(gold, [[0.61, 1.22, -1.31, 0.012], [1.05, 2.07, -0.86, 0.092], [1.97, 2.77, -0.27, 0.06], [2.89, 3.12, 0.53, 0.049], [3.44, 3.5, 1.08, 0.01]]);
     face(gilt, [[0.95, 1.34, -1.23, 0.03], [1.58, 2.02, -0.64, 0.079], [2.35, 2.59, 0.02, 0.055], [3.28, 3.01, 0.78, 0.036], [3.69, 3.86, 1.39, 0.008]]);
     face(bronze, [[1.73, 2.42, -0.13, 0.29], [1.69, 3.17, -0.16, 0.18], [1.31, 3.72, -0.23, 0.1], [1.36, 4.36, -0.48, 0.006]], X, 10, 0.16);
@@ -497,14 +465,21 @@ export function dragonModel(): DragonModel {
     // Bờm bạc: từng lớp lọn dẹt có rãnh dọc, đổi độ cong từ đỉnh đầu tới mép hàm.
     for (let i = 0; i < 24; i++) {
       const a = (i % 12) * 0.22, x = Math.sin(a) * k, y = Math.cos(a), layer = i < 12 ? 1 : 0.74;
-      const length = 3 + 2.66 * hash(i, 7), w = 0.35 + hash(i, 8) * 0.23, curl = hash(i, 12) - 0.5;
-      const c = [0xaebad0, 0x687a95, 0xe6eaf4, 0xc8ccdc][i % 4];
+      const length = 3.2 + 3.3 * hash(i, 7), w = 0.3 + hash(i, 8) * 0.21, curl = hash(i, 12) - 0.5;
+      const c = [0xc1bbbe, 0x787584, 0xefe8df, 0xd5cfd0][i % 4];
       hair.sweep(c, [[x * 1.02, 0.54 + y * 1.05, -1.07 + hash(i, 3), 0.17],
         [x * 1.94 * layer, 0.48 + y * 1.87 * layer, 0.05, w, 0.37],
         [x * 2.58 * layer, 0.42 + y * 2.45 * layer + curl, length * 0.24, w, 0.29],
         [x * 3.34 * layer, y * 2.69 * layer + curl - 0.2, length * 0.57, w * 0.74, 0.22],
-        [x * 3.83 * layer, y * 2.83 * layer - 0.66 + curl * 2, length * 0.82, w * 0.38, 0.14],
-        [x * (4.98 + curl) * layer, y * 3.16 * layer - 0.23 + curl * 2.3, length, 0.005]], [k * y, -Math.sin(a), 0], 10, 2, 0.26);
+        [x * 4.12 * layer, y * 2.83 * layer - 0.66 + curl * 2, length * 0.82, w * 0.38, 0.14],
+        [x * (5.38 + curl) * layer, y * 3.16 * layer - 0.23 + curl * 2.3, length, 0.005]], [k * y, -Math.sin(a), 0], 10, 3, 0.29);
+      if (i >= 5 && i <= 13) {
+        const h = (i - 5) / 8, f = 1.7 * curl;
+        hair.sweep(i % 2 ? 0xece6dc : 0xb3acb1, [[k * 1.28, 0.9 - h, -1.38, 0.09],
+          [k * 2.17, 0.8 - h * 1.93, -0.78, 0.25, 0.16], [k * 2.91, 1.1 - 3.3 * h, 0.21, 0.275, 0.16],
+          [k * 3.89, 0.67 - 3.9 * h + f, 1.24, 0.207, 0.09], [k * 4.57, 1 - 5 * h + f, 2.72, 0.112, 0.07],
+          [k * (5.49 + f), 1.55 - h * 5.85 + f, length, 0.004]], Y, 10, 4, 0.32);
+      }
       if (i < 12) hair.sweep(0xe4ecff, [[x, 0.51 + y, -0.9, 0.042], [x * 2.13, 0.57 + 2.18 * y, -0.13, 0.086],
         [x * 2.99, 0.54 + y * 2.73 + curl, length * 0.22, 0.076], [x * 3.51, y * 2.87 + curl - 0.18, length * 0.49, 0.053],
         [x * 4.16, y * 3.08 - 0.7 + curl * 2, length * 0.75, 0.025], [x * (5.12 + curl), y * 3.24 + 2.1 * curl, length, 0.002]], Y, 4, 2);
@@ -518,7 +493,7 @@ export function dragonModel(): DragonModel {
   const jaw = joint([0, -0.38, -0.92], lower.mesh()), mane = joint([0, 0, 0], hair.mesh());
   const head = joint([0, 15.28, -2.36], skull.mesh(), pupils.mesh(eyes), veins.mesh(lava), jaw, mane);
 
-  // Đĩa mặt trời nằm sau chốt. Phóng phần tâm của mặt trống để sao 14 cánh đọc được từ xa.
+  // Lõi lửa nằm sau chốt.
   const socket = new Carving();
   socket.add(new THREE.CylinderGeometry(1.84, 1.92, 0.93, 40).rotateX(Math.PI / 2).translate(0, 7, -2.62), bronze);
   for (const [r, w, c] of [[1.33, 0.085, gilt], [1.59, 0.12, bronze], [1.75, 0.055, gold]]) socket.ring(c, r, w, [0, 7, -3.18], 48);
@@ -527,37 +502,36 @@ export function dragonModel(): DragonModel {
     socket.add(new THREE.BoxGeometry(0.46, 0.25, 0.36).rotateZ(a).translate(x * 1.85, 7 + y * 1.85, -3.07), gold);
     socket.scale(gold, [x * 1.75, 7 + y * 1.75, -3.16], [x * 0.77, y * 0.77, 0.12], [0, 0, -1], 0.21, 0.13);
   }
-  const sun = new THREE.MeshBasicMaterial({ map: drumFace(), fog: false });
+  const sun = new THREE.MeshBasicMaterial({ map: emberFace(), fog: false });
   sun.name = 'light';
-  // Giữ nét khắc tối quanh ngôi sao khi có hiệu ứng quầng sáng.
+  // Giữ khe tối giữa các lưỡi lửa khi có hiệu ứng quầng sáng.
   sun.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       vec3 relief = texture2D(map, vMapUv).rgb;
       diffuseColor.rgb *= relief * mix(vec3(0.22), relief, 0.78);
     `);
   };
-  const discGeo = new THREE.CircleGeometry(1.27, 56), uv = discGeo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.22 + uv.getX(i) * 0.56, 0.22 + uv.getY(i) * 0.56);
-  const disc = new THREE.Mesh(discGeo, sun);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.27, 56), sun);
   disc.rotation.y = Math.PI;
   disc.userData.noBulletHoles = true;
   const core = joint([0, 7, -3.2], disc);
 
-  // Hai lá chắn ngọc ôm cong lồng ngực. Gân đồng lồng nhau, mây cuộn và khuyên tời.
+  // Hai nửa giáp đồng chạm lửa cuộn ôm lồng ngực.
   const halves = both((k) => {
     const plate = new Carving();
     const contour = new THREE.Shape();
-    contour.moveTo(0.12, 0);
-    contour.bezierCurveTo(0.08, 1.49, 1.55, 1.93, 0.87, 3.62);
-    contour.bezierCurveTo(2.23, 2.91, 3.59, 1.74, 3.8, 0.37);
-    contour.lineTo(3.45, 0.51);
-    contour.bezierCurveTo(3.51, -1.13, 2.28, -1.77, 1.12, -3.54);
-    contour.bezierCurveTo(1.35, -1.83, 0.08, -1.38, 0.12, 0);
+    contour.moveTo(0.112, -3.24);
+    contour.lineTo(0.112, 2.71);
+    contour.bezierCurveTo(1.14, 2.86, 1.92, 3.46, 2.34, 3.81);
+    contour.bezierCurveTo(2.74, 2.99, 3.89, 2.53, 4.2, 1.78);
+    contour.bezierCurveTo(3.73, 0.37, 3.75, -0.98, 3.3, -1.52);
+    contour.bezierCurveTo(2.35, -2.73, 0.98, -2.52, 0.112, -3.24);
     const jade = new THREE.ExtrudeGeometry(contour, { depth: 0.26, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 2, curveSegments: 10 });
-    const bend = (x: number) => x * x * 0.086;
+    const bend = (x: number) => x * x * 0.114;
     const pos = jade.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + bend(pos.getX(i)));
-    plate.add(jade, 0x214442);
+    jade.computeVertexNormals();
+    plate.add(jade, 0x17222a);
     const border = contour.getPoints(9);
     for (const [s, r, c, z] of [[1, 0.133, bronze, -0.08], [1, 0.046, gilt, -0.207], [0.9, 0.05, gold, -0.118]]) {
       plate.sweep(c, border.map((p) => {
@@ -565,14 +539,7 @@ export function dragonModel(): DragonModel {
         return [x, p.y * s, bend(x) + z, r];
       }), X, 6, 1);
     }
-    for (const [x, y, r, sign] of [[2.22, 1.02, 0.48, 1], [2.88, 0.6, 0.32, 1], [2.21, -0.99, 0.45, -1], [1.69, -1.69, 0.29, -1]]) {
-      const spiral: Knot[] = [];
-      for (let i = 0; i <= 16; i++) {
-        const a = 8.4 * i / 16, radius = r * (0.08 + i / 16), u = x + Math.cos(a) * radius;
-        spiral.push([u, y + Math.sin(a) * sign * radius, bend(u) - 0.1, 0.016 + 0.048 * i / 16]);
-      }
-      plate.sweep(0xc89a60, spiral, X, 6, 1);
-    }
+    chestRelief(plate, bend);
     const at: XYZ = [1.56, -0.07, 0];
     plate.add(new THREE.CylinderGeometry(0.77, 0.72, 0.54, 24).rotateX(Math.PI / 2).translate(...at), bronze);
     for (const [r, w, c, z] of [[0.73, 0.085, gold, -0.23], [0.55, 0.055, gilt, -0.28], [0.39, 0.105, bronze, -0.35]]) {
@@ -588,46 +555,17 @@ export function dragonModel(): DragonModel {
     return joint([0, 7, -3.85], leaf);
   });
 
-  // Vành trống vỡ có hai nẹp sáng ở mỗi mép. Lật mặt trước của cung về phía người chơi.
-  const dm = new THREE.MeshStandardMaterial({ map: drumFace(), color: 0xb4a596, roughness: 0.52, metalness: 0.5, emissive: 0xffc280, emissiveMap: drumFace(), emissiveIntensity: 0.27 });
-  dm.name = 'vucda-drum';
-  const drum = new THREE.Group(), whole = new Carving(), shard = new THREE.Group(), shardRim = new Carving(), BREAK = 2;
-  drum.position.set(0, 14.25, 2.4);
-  const arcs = [[0.05, 0.79], [0.88, 1.26], [1.34, 2.33], [2.45, 3.07], [3.16, 3.81], [4.16, 4.55], [4.88, 5.66], [5.78, 6.22]];
-  const inner = 5.83, outer = 8.42;
-  arcs.forEach(([a, b], i) => {
-    const geo = drumArc(a, b, inner, outer, 0.17);
-    const faces: number[] = [];
-    for (let j = 0; j < geo.attributes.position.count; j += 3) faces.push(j, j + 2, j + 1);
-    geo.setIndex(faces);
-    geo.computeVertexNormals();
-    const depth = (i % 3) * 0.39, rims = i === BREAK ? shardRim : whole;
-    const arc = new THREE.Mesh(geo, dm);
-    arc.position.z = depth;
-    arc.userData.noBulletHoles = true;
-    arc.castShadow = true;
-    (i === BREAK ? shard : drum).add(arc);
-    for (const [r, w] of [[inner, 0.078], [inner + 0.19, 0.031], [outer - 0.19, 0.068]]) {
-      rims.sweep(gold, Array.from({ length: 16 }, (_, j) => {
-        const u = a + (b - a) * j / 15;
-        return [Math.cos(u) * r, Math.sin(u) * r, depth - 0.2, w];
-      }), X, 6, 1);
-    }
-    for (const u of [a, b]) rims.sweep(bronze, [inner, outer - 0.19].map((r) => [Math.cos(u) * r, Math.sin(u) * r, depth - 0.17, 0.085]), Y, 6, 1);
-  });
-  shard.add(shardRim.mesh());
   // Nhật thực: đĩa đen khép kín lòng vành, viền cháy mảnh
   const eclipse = new THREE.Group(), black = new THREE.Mesh(new THREE.CircleGeometry(5.7, 56), new THREE.MeshBasicMaterial({ color: 0x030206, side: THREE.DoubleSide, fog: false }));
   const corona = new THREE.Mesh(new THREE.RingGeometry(5.6, 5.95, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a2a).multiplyScalar(2.6), side: THREE.DoubleSide, fog: false }));
   for (const o of [black, corona]) o.userData.noBulletHoles = true;
   corona.position.z = -0.05; eclipse.add(black, corona); eclipse.position.z = -0.35; eclipse.visible = false;
-  drum.add(whole.mesh(), shard, eclipse);
 
   // Hai đoạn tay giãn dọc +Z theo khớp khuỷu của DragonView.
   const arms = both((k) => {
     function limb(upper: boolean) {
       const shell = new Carving(), fissures = new Carving();
-      const radii = upper ? [1.42, 1.51, 1.29, 1.02, 1.15] : [1.14, 1.26, 1.04, 0.8, 0.73];
+      const radii = upper ? [1.56, 1.65, 1.53, 1.26, 1.19] : [1.2, 1.45, 1.27, 0.92, 0.79];
       // Nặn ở kích thước khi chống tay để độ dày, độ nghiêng của vảy đúng theo mét.
       const len = upper ? 7 : 9;
       shell.sweep(ink, radii.map((r, i) => [0, 0, i * len / 4, r]), X, 12, 2);
@@ -648,6 +586,7 @@ export function dragonModel(): DragonModel {
         }
         fissures.sweep(0xffffff, points, X, 4, 1);
       }
+      armBands(shell, upper);
       const arm = shell.mesh(), fire = fissures.mesh(lava);
       arm.geometry.scale(1, 1, 1 / len);
       fire.geometry.scale(1, 1, 1 / len);
@@ -673,13 +612,13 @@ export function dragonModel(): DragonModel {
       const x = i - 1.5, reach = 2.82 - Math.abs(x) * 0.085;
       palm.sweep(slate, [[x * 0.44, 0.96, -0.39, 0.46], [x * 0.76, 1.4, -1.12, 0.44],
         [x * 0.98, 1.24, -1.85, 0.33], [x, 1.16, -2.07, 0.23]], Y, 8, 3, 0.12);
-      palm.sweep(horn, [[x * 0.97, 1.175, -1.88, 0.264], [x, 0.97, -2.37, 0.19],
+      palm.sweep(talon, [[x * 0.97, 1.175, -1.88, 0.309], [x, 0.97, -2.37, 0.21],
         [x * 1.05, 0.68, -reach, 0.105], [x * 1.06, 0.04, -reach - 0.08, 0.006]], Y, 8, 3, 0.1);
       palm.scale(edge, [x * 0.56, 1.46, -0.43], [x * 0.38, -0.08, -1.25], [0, 1, 0], 0.4, 0.24);
     }
     palm.sweep(basalt, [[k * 0.61, 1.05, 0, 0.54], [k * 1.44, 1.02, -0.28, 0.45],
       [k * 2.1, 1.3, -0.91, 0.35], [k * 2.32, 1.19, -1.79, 0.265]], Y);
-    palm.sweep(horn, [[k * 2.29, 1.21, -1.69, 0.252], [k * 2.41, 1.02, -2.34, 0.187],
+    palm.sweep(talon, [[k * 2.29, 1.21, -1.69, 0.292], [k * 2.41, 1.02, -2.34, 0.215],
       [k * 2.34, 0.72, -2.59, 0.112], [k * 2.17, 0.23, -2.75, 0.006]], Y);
     const band = new Carving();
     band.add(new THREE.TorusGeometry(1.01, 0.108, 6, 20).rotateX(Math.PI / 2 + 0.41).translate(0, 1.71, 0.48), gilt);
@@ -700,13 +639,22 @@ export function dragonModel(): DragonModel {
       tail.scale(j % 2 ? slate : basalt, [x + nx * w, y + h * w, z + nz * w], [Math.cos(a) * 2.3, 0.27, -Math.sin(a) * 1.94], [nx, h, nz], w * 0.54, 0.31);
     }
   }
+  // Khúc nối từ thân lên vòng cuộn: lợp vảy kín quanh ống theo đúng đường cong, trước đây để trơn
+  const path = new THREE.CatmullRomCurve3(spiral.map(([x, y, z]) => new THREE.Vector3(x, y, z))), mid = new THREE.Vector3(), dir = new THREE.Vector3(), sideA = new THREE.Vector3(), sideB = new THREE.Vector3();
+  for (let row = 0; row < 11; row++) {
+    const knot = 0.75 + row * 0.42, w = 2.62 - Math.max(0, knot - 2) * 0.062; path.getPoint(knot / (spiral.length - 1), mid); path.getTangent(knot / (spiral.length - 1), dir); sideA.set(0, 1, 0).cross(dir).normalize(); sideB.crossVectors(dir, sideA);
+    for (let i = 0; i < 12; i++) {
+      const a = tau * (i + (row % 2) * 0.5) / 12, out = sideA.clone().multiplyScalar(Math.cos(a)).addScaledVector(sideB, Math.sin(a)), at = mid.clone().addScaledVector(out, w);
+      tail.scale(hash(row, i, 6) < 0.5 ? slate : basalt, at.toArray() as XYZ, dir.clone().multiplyScalar(1.9).addScaledVector(out, 0.1).toArray() as XYZ, out.toArray() as XYZ, 0.9, 0.3);
+    }
+  }
   tail.sweep(ink, spiral, Y, 12, 2);
   const coil = tail.mesh(), np = throat.mesh();
   tailFire.sweep(0xffffff, seam, X, 5, 2);
   coil.add(tailFire.mesh(lava));
   const wound = underPlate.mesh(weakLight);
   wound.name = 'neck';
-  const body = root(hide.mesh(), cracks.mesh(lava), socket.mesh(), core, ...halves, np, wound, head, drum);
-  return { root: root(body, coil), body, head, jaw, halves, core, drum, shard, eclipse, mane, hands, arms, neckPlate: np, coil, lava, eyes, sun };
+  const body = root(hide.mesh(), cracks.mesh(lava), socket.mesh(), core, ...halves, np, wound, head);
+  return { root: root(body, coil), body, head, jaw, halves, core, eclipse, mane, hands, arms, neckPlate: np, coil, lava, eyes, sun };
 }
 void STEEL;

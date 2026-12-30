@@ -1,7 +1,4 @@
 import * as THREE from 'three';
-import { PLANT_BOMB_FORWARD, cutPose, plantPose } from './fpBombHands';
-import { BOMB_BOTTOM, BOMB_CENTER_Z } from './bombModel';
-const _bw = new THREE.Vector3(), _bd = new THREE.Vector3(), _bu = new THREE.Vector3(), _bl = new THREE.Vector3(), _br = new THREE.Vector3(), _bk = new THREE.Vector3();
 import { characterFileOf, characterModel, disposeSkeletons, isSwatFile, outfitOf, showSuppressor, weaponInfo, weaponModel, type Outfit } from './assets';
 
 /** Vật liệu mảnh mỏng không dựng vỏ viền đỏ (xem dress()). */
@@ -13,10 +10,20 @@ const OUTLINE_SKIP = new Set(['decal', 'sleeve_badge', 'glass']);
  */
 export const OLD_HEAD_SCALE = { width: 0.95, height: 0.82 };
 import type { Character } from './character';
+import { bodyWorld } from './bodyGround';
+import { bodyParts } from './bodyShape';
+import { CORPSE, CorpseSolver, curlOf, endOf, seeded, type EndPose, type Rest, type Slab } from './corpsePose';
+import { turnBarrels } from './gunBarrels';
+import { TP_FIT } from './gunRigs';
 import { BOMB_IN_HAND, handBomb, updateHandBomb } from './infection/handBomb';
-import { BONES, creatureGeometry, creatureMaterial, creatureMesh, creaturePose, creatureTick, LEG_SPREAD, stretchLegs, type Bone } from './infection/creature';
+import { BandageClock } from './fpBandage';
+import { TpBandage } from './tpBandage';
+import { BONES, clawPush, creatureGeometry, creatureMaterial, creatureMesh, creaturePose, creatureTick, isHeroForm, LEG_SPREAD, stretchLegs, type Bone } from './infection/creature';
 import type { CreatureLook } from './infection/mode';
+import { TpBomb } from './tpBomb';
 import { TpHands, tpHandsOn } from './tpHands';
+import { TP_SEAT } from './tpSeat';
+import { lightUp, type LightKind } from './vucDa/lightGuns';
 import { WEAPONS, type WeaponId } from './weapons';
 
 /** Xương thân trên (tay, súng, đầu); còn lại (gốc, hông, chân) là thân dưới. */
@@ -143,52 +150,15 @@ function holdOf(id: WeaponId): string {
 }
 
 const _eu = new THREE.Euler(), _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0), _zAxis = new THREE.Vector3(0, 0, 1);
+const _see = new THREE.Matrix4();
 const FADE = 0.15;
-const _z = new THREE.Vector3(0, 0, 1);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const smooth = (t: number) => t * t * (3 - 2 * t);
-/** Đặt / gỡ bom người thứ ba: cúi ngực, hạ cánh tay (radian, xoay thêm quanh trục ngang của xương), nhịp gõ của cẳng tay phải. */
-const TP_BEND = -0.45, TP_ARM_DOWN = -0.6, TP_TAP = 0.35;
-/** Quả bom dưới đất khi đặt: cách người bao xa về phía trước (toạ độ của root). */
-const TP_PLANT_BOMB_Z = -PLANT_BOMB_FORWARD;   // cùng chỗ bom thật (fpBombHands.plantSpot)
 /**
  * Rút vũ khí ở góc nhìn người thứ ba (tp_animations không có clip Draw): trong phần đầu của def.drawTime
  * vật cầm tay chưa hiện (đang lấy ra), sau đó mới hiện trên tay — đổi từng quả lựu cũng thấy quả mới xuất hiện.
  * TP_DRAW_HIDE: tỉ lệ thời gian rút mà vật cầm còn ẩn.
  */
 const TP_DRAW_HIDE = 0.4;
-
-/** Vật liệu kìm/hộp gỡ bom dùng chung giữa các nhân vật (tạo một lần, không tạo lại khi bot hồi sinh). */
-const TOOL_MATS = new Map<number, THREE.MeshStandardMaterial>();
-
-/** Kìm cắt dây và hộp gỡ bom (dựng bằng khối, đơn vị mét) gắn vào tay phải. */
-function buildTool(socket: THREE.Object3D) {
-  const m = (color: number, metal = false) => {
-    const k = color * 2 + (metal ? 1 : 0);
-    let mt = TOOL_MATS.get(k);
-    if (!mt) { mt = new THREE.MeshStandardMaterial({ color, metalness: metal ? 0.7 : 0, roughness: metal ? 0.4 : 0.75 }); TOOL_MATS.set(k, mt); }
-    return mt;
-  };
-  const add = (g: THREE.Group, mt: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mt);
-    b.position.set(x, y, z);
-    b.castShadow = true;
-    g.add(b);
-  };
-  const pliers = new THREE.Group();
-  const red = m(0xb03030), steel = m(0x8a8d92, true);
-  add(pliers, red, 0.014, 0.014, 0.09, -0.008, 0, 0);
-  add(pliers, red, 0.014, 0.014, 0.09, 0.008, 0, 0);
-  add(pliers, steel, 0.02, 0.012, 0.06, 0, 0, 0.07);
-  const kit = new THREE.Group();
-  add(kit, m(0xd8a520), 0.08, 0.04, 0.11, 0, 0, 0.03);
-  add(kit, new THREE.MeshBasicMaterial({ color: 0x40ff70 }), 0.05, 0.004, 0.03, 0, 0.022, 0.02);
-  add(kit, m(0x222222), 0.006, 0.006, 0.07, -0.02, 0, 0.11);
-  add(kit, m(0x222222), 0.006, 0.006, 0.07, 0.02, 0, 0.11);
-  pliers.visible = kit.visible = false;
-  socket.add(pliers, kit);
-  return { pliers, kit };
-}
 
 /**
  * Viền đỏ mảnh quanh địch đang nằm dưới tâm ngắm (kiểu Valorant): vỏ ngoài (mặt sau) phồng ra theo pháp tuyến
@@ -260,14 +230,10 @@ export class GlbCharacterModel {
   private socket!: THREE.Object3D;
   private socketL: THREE.Object3D | null = null;
   private chest: THREE.Object3D | null = null;
-  private armR: THREE.Object3D | null = null;
-  private handR: THREE.Object3D | null = null;
   private upperArmR: THREE.Object3D | null = null;
   private upperArmL: THREE.Object3D | null = null;
-  /** Đặt bom: quả bom nằm dưới đất trước mặt trong lúc gõ mã (bom trên tay ẩn đi). */
-  private groundBomb: THREE.Object3D | null = null;
-  /** Dụng cụ gỡ bom trên tay phải: kìm (không có bộ gỡ) / hộp gỡ bom. */
-  private tool: { pliers: THREE.Group; kit: THREE.Group } | null = null;
+  /** Quỳ đặt / gỡ bom: dáng người, quả bom đang đặt, dụng cụ gỡ (tpBomb.ts). */
+  private work: TpBomb | null = null;
   private guns = new Map<WeaponId, { g: THREE.Object3D; left: THREE.Object3D | null }>();
   private shownGun: WeaponId | null = null;
   private backpack: THREE.Object3D | null = null;
@@ -297,7 +263,10 @@ export class GlbCharacterModel {
   /** Trả các xương đã chỉnh về tư thế hoạt ảnh (gọi ngay trước mixer.update). */
   private untweak() {
     this.tpHands?.restore();
+    this.work?.restore();
+    if (this.hipsBase) { this.hipsBone?.position.copy(this.hipsBase); this.hipsBase = null; }
     for (const [bone, base] of this.tweaked) bone.quaternion.copy(base);
+    for (const a of [this.upperArmL, this.upperArmR]) if (a) a.position.z = a.userData.restZ;
     this.tweaked.clear();
   }
 
@@ -324,6 +293,8 @@ export class GlbCharacterModel {
   creatureFar = false;
   private skin: { mesh: THREE.SkinnedMesh; hull: THREE.SkinnedMesh; hidden: THREE.Object3D[]; form: string } | null = null;
 
+  /** Lưới thân zombie / Hero đang vẽ (bóng mờ của Lưỡi Kiếm chép dáng từ đây); null khi là người thường. */
+  get creatureSkin(): THREE.SkinnedMesh | null { return this.skin?.mesh ?? null; }
   /** Đổi thân người ↔ thân zombie / Hero: ẩn lưới gốc, gắn lưới mới vào cùng bộ xương (hoạt ảnh giữ nguyên). */
   private wearCreature() {
     const k = this.creature, body = this.body!;
@@ -389,7 +360,7 @@ export class GlbCharacterModel {
   private poseCreature(c: Character, k: CreatureLook, time: number) {
     creatureTick(time);
     const a = this.low, step = a ? (a.time / Math.max(0.01, a.getClip().duration)) * Math.PI * 2 : 0;
-    const pose = creaturePose({ form: k.form, time, step, run: clamp(c.hSpeed() / 6, 0, 1), air: !c.onGround, pitch: c.pitch, swing: k.swing, cast: k.cast, guard: k.guard, seed: c.id, bomb: k.bomb });
+    const pose = creaturePose({ form: k.form, time, step, run: clamp(c.hSpeed() / 6, 0, 1), air: !c.onGround, pitch: c.pitch, swing: k.swing, cast: k.cast, guard: k.guard, dash: k.dash, seed: c.id, bomb: k.bomb });
     this.holdBomb(k, time);
     for (const b of BONES) {
       const r = pose[b as Bone], o = r && this.body!.getObjectByName(b);
@@ -397,6 +368,7 @@ export class GlbCharacterModel {
       if (!this.tweaked.has(o)) this.tweaked.set(o, o.quaternion.clone());
       o.quaternion.setFromEuler(_eu.set(r[0], r[1], r[2]));
     }
+    if (k.swing && !k.bomb && !isHeroForm(k.form)) for (const [s, arm] of [['L', this.upperArmL], ['R', this.upperArmR]] as const) if (arm) arm.position.z = arm.userData.restZ + clawPush(k.form, k.swing, s);   // vai rướn theo nhát cào
     for (const [s, side] of [['L', 1], ['R', -1]] as const) {   // choãi chân, bàn chân vẫn đặt phẳng
       const leg = this.body!.getObjectByName(`UpperLeg_${s}`), foot = this.body!.getObjectByName(`Foot_${s}`);
       if (leg) this.tweakFirst(leg, _q.setFromAxisAngle(_zAxis, side * LEG_SPREAD[k.form]));
@@ -410,6 +382,7 @@ export class GlbCharacterModel {
 
   /** Dựng (lại) thân nhân vật theo trang phục của phe. */
   dispose() {
+    GlbCharacterModel.crowd.delete(this.place);
     if (!this.body) return;
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.body);
@@ -435,7 +408,7 @@ export class GlbCharacterModel {
       const o = new THREE.Mesh(g, outlineMaterial());
       o.castShadow = o.receiveShadow = false;
       return o;
-    }) : null;
+    }, TP_SEAT.torso[outfit]) : null;
     const skinned: THREE.SkinnedMesh[] = [];
     m.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
     for (const sm of skinned) {
@@ -452,6 +425,10 @@ export class GlbCharacterModel {
       this.outlines.push(hull);
     }
     this.root.add(m.scene);
+    this.culled = skinned.filter((o) => o.frustumCulled);
+    this.hipsBone = m.scene.getObjectByName('Hips') ?? null; this.hipsBase = null;
+    this.standUp();
+    GlbCharacterModel.crowd.add(this.place);
     this.mixer = new THREE.AnimationMixer(m.scene);
     this.clips = clipsOf(m.animations);
     this.actions.clear();
@@ -461,16 +438,18 @@ export class GlbCharacterModel {
     this.socket = m.scene.getObjectByName('WeaponSocket') ?? m.scene;
     this.socketL = m.scene.getObjectByName('WeaponSocket_L') ?? null;
     this.chest = m.scene.getObjectByName('Chest') ?? null;
-    this.armR = m.scene.getObjectByName('LowerArm_R') ?? null;
-    this.handR = m.scene.getObjectByName('Hand_R') ?? null;
     this.upperArmR = m.scene.getObjectByName('UpperArm_R') ?? null;
     this.upperArmL = m.scene.getObjectByName('UpperArm_L') ?? null;
+    for (const a of [this.upperArmL, this.upperArmR]) if (a) a.userData.restZ = a.position.z;
     // Mẫu cũ (5 cảnh sát cũ + 5 khủng bố) đầu to hơn cảnh sát đặc nhiệm → thu nhỏ xương Head cho đồng bộ.
     // Clip trong tp_animations không có kênh scale nên tỉ lệ này giữ nguyên khi chạy hoạt ảnh.
     if (!isSwatFile(characterFileOf(outfit, this.variant))) m.scene.getObjectByName('Head')?.scale.set(OLD_HEAD_SCALE.width, OLD_HEAD_SCALE.height, OLD_HEAD_SCALE.width);
-    this.tool = null;
+    this.work?.dispose();
+    this.work = this.tpHands && TpBomb.from(this.root, m.scene);
     this.guns.clear();
     this.shownGun = null;
+    this.bandage?.dispose();
+    this.bandage = null;
     // Bom đeo sau lưng người mang (mặt sau ngực là −Z của mô hình)
     this.backpack = weaponModel('bom');
     if (this.backpack && this.chest) {
@@ -480,6 +459,7 @@ export class GlbCharacterModel {
     }
     this.fallback.position.set(0, 1.4, 0.6);
     m.scene.add(this.fallback);
+    this.shape();   // đo hình khối của mẫu này ngay lúc dựng (nhớ theo lưới), để lần ngã đầu không phải đo giữa trận
   }
 
   private action(name: string, part: 'up' | 'low' | 'full'): THREE.AnimationAction | null {
@@ -519,58 +499,42 @@ export class GlbCharacterModel {
     this.root.rotation.y = c.yaw;
     const def = c.weapon.def;
     this.showGun(def.id);
+    if (def.spinUp?.hold) turnBarrels(this.guns.get(def.id)?.g, c.spin, dt);
     const weaponModelInHand = this.guns.get(def.id);
     if (weaponModelInHand) showSuppressor(weaponModelInHand.g, def.id, c.weapon.suppressorOff);
+    if (weaponModelInHand) { lightUp(weaponModelInHand.g, this.light, time); if (weaponModelInHand.left) lightUp(weaponModelInHand.left, this.light, time); }
     if (this.backpack) this.backpack.visible = c.hasBomb && def.kind !== 'bomb';
-    // Gỡ bom: cất súng, tay phải cầm kìm hoặc bộ gỡ bom
-    const defusing = c.alive && c.action?.kind === 'defuse';
+    // Đặt / gỡ bom: quỳ xuống, cất súng, hai tay làm việc trên quả bom (đứng dậy dần khi xong)
+    this.work?.step(c, GlbCharacterModel.bombWorld, time, dt);
+    const working = c.alive && !!this.work && (!!c.action || this.work.hides(def.kind === 'bomb'));
     const shown = this.shownGun ? this.guns.get(this.shownGun) : null;
     const drawing = !c.action && def.drawTime > 0 && time < c.drawEnd && (c.drawEnd - time) / def.drawTime > 1 - TP_DRAW_HIDE;
-    // Đặt bom: sau khi cúi xuống (22% đầu) bom rời tay, nằm dưới đất trước mặt tới khi đặt xong
-    const plantP = c.alive && c.action?.kind === 'plant' ? clamp((time - c.action.start) / Math.max(1e-3, c.action.end - c.action.start), 0, 1) : -1;
-    const onGround = plantP >= 0.22;
-    if (onGround && !this.groundBomb) {
-      this.groundBomb = weaponModel('bom');
-      if (this.groundBomb) this.root.add(this.groundBomb);
-    }
-    if (this.groundBomb) {
-      this.groundBomb.visible = onGround;
-      // Trước mặt (−Z của root theo hướng nhìn), nằm phẳng, mặt phím quay về người đặt
-      // Cùng chỗ, cùng hướng quả bom thật (plantSpot, rotation.y = yaw người đặt): gốc bom ở giữa đáy, nằm trên đất
-      this.groundBomb.position.set(0, 0, TP_PLANT_BOMB_Z);
-      this.groundBomb.rotation.set(0, 0, 0);
-    }
-    if (shown) { shown.g.visible = !defusing && !drawing && !onGround; if (shown.left) shown.left.visible = !defusing && !drawing; }
+    // Tự băng bó (Vượt ải): cất súng, hai tay quấn băng (tpBandage.ts)
+    const wrapping = this.bandageClock.step(this.bandageEnd, time, dt) && c.alive && !c.action && !this.skin, wrapW = wrapping ? 1 - this.bandageClock.sink : 0;
+    if (shown) { shown.g.visible = !working && !drawing && wrapW <= 0; if (shown.left) shown.left.visible = !working && !drawing && wrapW <= 0; }
     if (this.skin && shown) { shown.g.visible = false; if (shown.left) shown.left.visible = false; if (this.backpack) this.backpack.visible = false; }
-    if (defusing && !this.tool) this.tool = buildTool(this.socket);
-    if (this.tool) { this.tool.pliers.visible = defusing && !c.kit; this.tool.kit.visible = defusing && c.kit; }
     const hold = holdOf(def.id);
-    if (!this.skin) this.tpHands?.setHold(hold, c.alive);
+    if (!this.skin && !(working && c.action)) this.tpHands?.setHold(wrapW > 0 ? 'Bandage' : hold, c.alive);
+    if (wrapW <= 0) this.bandage?.hide();
 
     if (!c.alive) {
       // Chết: cả người ngã (hoạt ảnh chạy một lần rồi nằm yên)
-      if (!this.dead) {
-        this.dead = true;
-        // Kiểu ngã ngẫu nhiên (ngửa / úp, vặn trái / phải); thiếu thì dùng clip gốc
-        const name = DEATH_CLIPS[Math.floor(Math.random() * DEATH_CLIPS.length)];
-        this.play('low', this.clips.has(name) ? name : 'Death', 'full', true);
-        this.up?.fadeOut(FADE);
-        this.up = null;
-      }
+      if (!this.dead) { this.dead = true; this.standUp(); this.tpHands?.unseat(); }
       // Súng đã rơi xuống đất (vật phẩm riêng): không để súng dính trên tay xác
       if (shown) { shown.g.visible = false; if (shown.left) shown.left.visible = false; }
       if (this.backpack) this.backpack.visible = false;
-      this.untweak();
-      this.mixer.update(dt);
+      this.fall(c, dt, time);
       return;
     }
+    this.place.x = c.pos.x; this.place.y = c.pos.y; this.place.z = c.pos.z; this.place.alive = true; this.place.seen = time;
     if (this.dead) {
       this.dead = false;
+      this.standUp();
       this.low?.stop(); this.low = null;
     }
 
-    if (c.action) {
-      // Đặt / gỡ bom: quỳ xuống (cả người)
+    if (c.action && !this.work) {
+      // Tắt bàn tay 5 ngón (tuỳ chọn để so sánh): chỉ có clip quỳ gốc
       this.play('low', 'Plant', 'full', true);
       this.up?.fadeOut(FADE);
       this.up = null;
@@ -611,8 +575,8 @@ export class GlbCharacterModel {
         const name = `Reload_${hold}`;
         // Súng săn nạp từng viên: lặp động tác nhét đạn; còn lại co giãn cho khớp thời gian nạp
         const dur = this.clips.get(name)?.full.duration ?? 1;
-        if (def.shellReload) this.play('up', name, 'up', false, dur / def.reloadTime);
-        else this.play('up', name, 'up', true, dur / def.reloadTime);
+        if (def.shellReload) this.play('up', name, 'up', false, dur / c.loadTime(def));
+        else this.play('up', name, 'up', true, dur / c.loadTime(def));
       } else if (fire && since < fireDur) {
         const a = this.action(fire, 'up');
         if (a && a === this.up && newShot) a.reset();   // bắn liên tục: chạy lại động tác giật
@@ -626,95 +590,135 @@ export class GlbCharacterModel {
     if (this.creature) { this.poseCreature(c, this.creature, time); return; }
     // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
     // Cầm / ném lựu: người đứng thẳng, không ngửa ra sau khi ném xa hay cúi khi ném xuống thấp
-    if (!c.action && hold !== 'Grenade') this.tweak(this.chest, _q.setFromAxisAngle(_x, -c.pitch * 0.7));
-    // Đặt bom (trên nền clip Plant quỳ): cúi người, hai tay đưa bom xuống đất; tay phải gõ 7 nhịp khớp 7 chữ số; cuối thẳng lưng
-    if (plantP >= 0) {
-      const down = smooth(clamp(plantP / 0.22, 0, 1)), up = smooth(clamp((plantP - 0.9) / 0.1, 0, 1));
-      const bend = down * (1 - up);
-      this.tweak(this.chest, _q.setFromAxisAngle(_x, TP_BEND * bend));
-      this.tweak(this.upperArmR, _q.setFromAxisAngle(_x, TP_ARM_DOWN * bend));
-      this.tweak(this.upperArmL, _q.setFromAxisAngle(_x, TP_ARM_DOWN * bend));
-      if (plantP > 0.24 && plantP < 0.9) {
-        const beat = (plantP - 0.24) / 0.66 * 7;
-        const tap = Math.pow(Math.abs(Math.sin(beat * Math.PI)), 0.6);
-        this.tweak(this.armR, _q.setFromAxisAngle(_x, TP_TAP * (1 - tap)));
-        this.tweak(this.handR, _q.setFromAxisAngle(_x, TP_TAP * 0.6 * (1 - tap)));
-      }
-    }
-    // Gỡ bom: cúi sâu hơn đặt bom; tay trái giữ bom, tay phải cầm kìm cắt 3 lần (mỗi dây 1/3 thời gian) hoặc giữ hộp gỡ rung nhẹ
-    if (defusing) {
-      const a = c.action!;
-      const p = clamp((time - a.start) / Math.max(1e-3, a.end - a.start), 0, 1);
-      const inP = smooth(clamp(p / 0.1, 0, 1));
-      this.tweak(this.chest, _q.setFromAxisAngle(_x, TP_BEND * 1.25 * inP));
-      this.tweak(this.upperArmL, _q.setFromAxisAngle(_x, TP_ARM_DOWN * 1.1 * inP));
-      this.tweak(this.upperArmR, _q.setFromAxisAngle(_x, TP_ARM_DOWN * 1.1 * inP));
-      if (c.kit) {
-        this.tweak(this.handR, _q.setFromAxisAngle(_z, Math.sin(time * 9) * 0.05));
-      } else {
-        // Mỗi dây: đưa tay tới (lắc dò), bóp kìm mạnh ở 85% đoạn
-        const local = (clamp((p - 0.12) / 0.86, 0, 0.999) * 3) % 1;
-        const snip = local > 0.8 && local < 0.92 ? Math.sin((local - 0.8) / 0.12 * Math.PI) : 0;
-        this.tweak(this.armR, _q.setFromAxisAngle(_x, Math.sin(time * 5) * 0.08 + TP_TAP * 0.8 * snip));
-        this.tweak(this.handR, _q.setFromAxisAngle(_z, snip * 0.5));
-      }
-    }
+    if (!c.action && hold !== 'Grenade') this.tweak(this.chest, _q.setFromAxisAngle(_x, -c.pitch * 0.7 * (1 - wrapW) + 0.16 * wrapW));
+    this.work?.poseBody(time);
     // Bàn tay 5 ngón bám súng như góc nhìn thứ nhất (IK sau hoạt ảnh); nạp đạn: tay trái theo clip
     if (this.tpHands) {
       const gunHold = hold !== 'Knife' && hold !== 'Grenade' && def.kind !== 'bomb';
       const wantR = gunHold && !c.action && !drawing && !!shown?.g.visible;
       this.tpHands.solve(this.root, shown?.g ?? null, shown?.left ?? null, def.id, hold, wantR, wantR && !c.isReloading(time), dt);
-      // Đặt / gỡ bom: hai tay đặt lên quả bom dưới đất như góc nhìn thứ nhất (cùng nhịp tiến độ)
-      if (plantP >= 0 && this.groundBomb?.visible) this.bombHandsTP(this.groundBomb, 'plant', plantP, false);
-      else if (defusing && GlbCharacterModel.bombWorld?.visible) {
-        const a = c.action!;
-        this.bombHandsTP(GlbCharacterModel.bombWorld, 'defuse', clamp((time - a.start) / Math.max(1e-3, a.end - a.start), 0, 1), c.kit);
-      }
+      this.work?.poseHands(c, this.tpHands, GlbCharacterModel.bombWorld?.visible ? GlbCharacterModel.bombWorld : null, def.kind === 'bomb' ? shown?.g ?? null : null, time);
+      if (wrapW > 0) { this.prepareBandage(); this.bandage?.pose(this.tpHands, this.bandageClock.f, wrapW); }
     }
+  }
+
+  // ---------- Ngã xuống và nằm (corpsePose.ts) ----------
+  /** Mọi nhân vật đang được vẽ: chỗ người sống đứng và chỗ xác nằm, để người ngã sau tránh ra hoặc gác lên. */
+  private static crowd = new Set<{ x: number; y: number; z: number; alive: boolean; seen: number; slabs: Slab[] }>();
+  /** Thời gian giải chỗ nằm đã dùng trong khung hình này (mọi xác chung một mức, CORPSE.budget): nhiều người chết cùng lúc thì chia ra. */
+  private static used = { at: -1, ms: 0 };
+  /** Mỗi lúc chỉ một người được giải, để người sau thấy chỗ người trước đã nằm. */
+  private static turn: GlbCharacterModel | null = null;
+  /** Để đo: tổng mili giây giải của người vừa ngã, bước lâu nhất, và phần giữ khỏi lún mỗi khung hình lúc đang ngã. */
+  static fallCost = { total: 0, step: 0, guard: 0 };
+  private place = { x: 0, y: 0, z: 0, alive: false, seen: -1, slabs: [] as Slab[] };
+  /** Đang giải (chưa xong) và đã chọn được kiểu ngã chưa. */
+  private job: Generator<string, Rest | null> | null = null;
+  private solver: CorpseSolver | null = null;
+  private fallen = false; private lying = false;
+  private rest: Rest | null = null; private restW = 0;
+  private hipsBone: THREE.Object3D | null = null; private hipsBase: THREE.Vector3 | null = null;
+  private diedAt = new THREE.Vector3();
+
+  /**
+   * Khối bao để máy quay biết có cần vẽ không (hệ gốc nhân vật): cả người ở mọi dáng đứng, ngồi, quỳ; và cả người lúc ngã, nằm. three.js chỉ
+   * tính khối bao của lưới có xương một lần theo dáng đầu tiên, nên nhìn gần xác nằm hay người quỳ thì đầu, mũ, có khi cả người biến mất.
+   */
+  static readonly SEEN = { up: new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35), down: new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 2.2) } as const;
+  private culled: THREE.SkinnedMesh[] = [];
+  private seeAll(as: 'up' | 'down') {
+    this.root.updateWorldMatrix(true, true);
+    for (const o of this.culled) (o.boundingSphere ??= new THREE.Sphere()).copy(GlbCharacterModel.SEEN[as]).applyMatrix4(_see.copy(o.matrixWorld).invert().multiply(this.root.matrixWorld));
+  }
+
+  private standUp() { this.seeAll('up'); if (GlbCharacterModel.turn === this) GlbCharacterModel.turn = null; this.fallen = this.lying = false; this.rest = this.job = this.solver = null; this.place.slabs = []; }
+
+  /** Chọn chỗ nằm (một lần), rồi ngã dần vào đó; nằm yên rồi thì không tính gì nữa. */
+  private fall(c: Character, dt: number, time: number) {
+    this.place.alive = false; this.place.seen = time;
+    if (this.fallen && this.diedAt.distanceToSquared(c.pos) > 0.25) this.standUp();   // bị dời đi chỗ khác khi đã chết: nằm lại từ đầu
+    const since = time - c.deathTime;
+    if (!this.fallen) {
+      this.untweak(); this.seeAll('down');
+      this.fallen = true; this.restW = 0; this.diedAt.copy(c.pos);
+      this.low?.fadeOut(FADE); this.up?.fadeOut(FADE); this.low = this.up = null;
+      this.job = this.planRest(c);
+    }
+    if (this.job) this.think(time, since > CORPSE.late ? CORPSE.rush : CORPSE.budget);
+    if (!this.low && since > CORPSE.wait) this.topple(DEATH_CLIPS[c.id % DEATH_CLIPS.length]);   // còn chờ tới lượt giải (nhiều người chết một lúc): khuỵu xuống trước
+    const r = this.rest;
+    if (r) {
+      // Giải xong muộn vài khung hình thì vẫn vào chỗ nằm êm, không nhảy
+      const w = clamp((since - CORPSE.from) / (CORPSE.to - CORPSE.from), 0, 1);
+      this.restW = Math.min(w, this.restW + dt * 3);
+    }
+    const e = this.restW * this.restW * (3 - 2 * this.restW);
+    if (r) { this.root.position.lerp(r.at, e); this.root.rotation.y = c.yaw + Math.atan2(Math.sin(r.yaw - c.yaw), Math.cos(r.yaw - c.yaw)) * e; }
+    if (this.lying || !this.low) return;   // đã nằm yên, hoặc chưa chọn xong kiểu ngã
+    this.untweak();
+    this.mixer.update(dt);
+    if (!r) return;
+    for (const [n, q] of r.q) { const b = this.solver!.bone(n); this.tweaked.set(b, b.quaternion.clone()); b.quaternion.slerp(q, e); }
+    this.hipsBase = this.hipsBone!.position.clone();
+    this.hipsBone!.position.lerp(r.hips, e);
+    if (this.restW >= 1 && since > CORPSE.still) { this.lying = true; this.solver = null; return; }
+    if (this.restW < 1) { const t0 = performance.now(); this.solver!.guard(this.root); GlbCharacterModel.fallCost.guard = performance.now() - t0; }
+  }
+
+  /** Chạy hoạt ảnh ngã; đổi kiểu ngã giữa chừng thì nối tiếp đúng mốc thời gian. */
+  private topple(name: string) {
+    const was = this.low, t = was?.time ?? 0;
+    this.play('low', this.clips.has(name) ? name : 'Death', 'full', true);
+    if (this.low && this.low !== was) this.low.time = t;
+  }
+
+  /** Giải tiếp phần còn dở, tối đa `budget` mili giây trong khung hình này (tính chung mọi xác). */
+  private think(time: number, budget: number) {
+    const G = GlbCharacterModel, B = G.used;
+    if (B.at !== time) { B.at = time; B.ms = 0; }
+    if (G.turn && G.turn !== this && time - G.turn.place.seen < 0.2 && G.turn.job) return;
+    if (G.turn !== this) { G.turn = this; G.fallCost = { total: 0, step: 0, guard: 0 }; }
+    while (this.job && B.ms < budget) {
+      const t0 = performance.now(), n = this.job.next(), ms = performance.now() - t0;
+      B.ms += ms; G.fallCost.total += ms; G.fallCost.step = Math.max(G.fallCost.step, ms);
+      if (n.done) {
+        this.job = null; G.turn = null; this.rest = n.value; this.place.slabs = n.value?.slabs ?? [];
+        if (!n.value) this.solver = null;
+        this.topple(n.value?.clip ?? 'Death');
+      } else if (n.value) this.topple(n.value);
+    }
+  }
+
+  private *planRest(c: Character): Generator<string, Rest | null> {
+    const poses: EndPose[] = DEATH_CLIPS.flatMap((n) => { const k = this.clips.get(n); return k ? [endOf(k.full)] : []; });
+    if (!poses.length || !this.body) return null;
+    poses.push(curlOf(poses[0], -1), curlOf(poses[1], 1));
+    const parts = this.shape(); yield '';
+    this.solver = new CorpseSolver(this.root, this.body, parts); yield '';
+    const slabs: Slab[] = [], people = [], now = this.place.seen;
+    for (const p of GlbCharacterModel.crowd) { if (p === this.place || now - p.seen > 0.5) continue; if (p.alive) people.push(p); else slabs.push(...p.slabs); }
+    return yield* this.solver.plan(bodyWorld, c.pos.x, c.pos.y, c.pos.z, c.yaw, poses, slabs, people, seeded(c.id * 7919 + Math.round(c.deathTime * 1000)));
+  }
+
+  /** Hình khối từng khúc thân. Khối tay cũ đã dồn về một điểm khi có bàn tay 5 ngón: không tính. */
+  private shape() { return bodyParts(this.body!, (n) => !!this.tpHands && !this.skin && /^Hand_/.test(n)); }
+
+  /** Giây trận băng bó xong, −1 khi không băng (Game gán mỗi khung hình, chỉ Vượt ải). */
+  bandageEnd = -1;
+  private bandageClock = new BandageClock();
+  private bandage: TpBandage | null = null;
+  /** Dựng sẵn cuộn băng và dáng ngón tay (gọi lúc vào trận Vượt ải để lần băng đầu không dựng giữa trận). */
+  prepareBandage() {
+    if (this.bandage || !this.body || !this.tpHands) return;
+    this.bandage = TpBandage.from(this.root, this.body);
+    this.tpHands.setHold('Bandage', true);
   }
 
   /** Quả bom đã đặt (thế giới, game.ts gán): người thứ ba gỡ bom đặt tay lên đúng quả này. */
   static bombWorld: THREE.Object3D | null = null;
 
-  /**
-   * Tay người thứ ba trên quả bom (hệ bombObject: gốc giữa đáy, −z phía xa), khớp nhịp tay góc nhìn thứ nhất:
-   * - đặt: tay trái giữ mép trái; tay phải ngón trỏ gõ phím theo plantPose (cùng phím, cùng nhịp ấn); buông ở 90–100%;
-   * - gỡ: tay trái giữ mép trái; tay phải (kìm) lần lượt tới 3 dây ở bên phải bảng dây / hoặc đặt bộ gỡ bên phải.
-   * Cổ tay đặt lùi về phía người 8 cm và cao hơn điểm chạm 5 cm (bàn tay dài ~ 8–9 cm) → không bắt chéo, không xuyên bom.
-   */
-  private bombHandsTP(bomb: THREE.Object3D, kind: 'plant' | 'defuse', p: number, kit: boolean) {
-    const h = this.tpHands!;
-    bomb.updateWorldMatrix(true, false);
-    this.root.getWorldPosition(_bw);
-    const at = (x: number, y: number, z: number, out: THREE.Vector3) => {
-      out.set(x, y, z).applyMatrix4(bomb.matrixWorld);
-      _bd.set(_bw.x - out.x, 0, _bw.z - out.z).normalize();
-      return out.addScaledVector(_bd, 0.08).add(_bu.set(0, 0.05, 0));
-    };
-    if (kind === 'plant') {
-      const lift = smooth(clamp((p - 0.9) / 0.1, 0, 1));
-      const w = smooth(clamp((p - 0.2) / 0.06, 0, 1)) * (1 - lift);
-      h.reachWorld('L', at(-0.12, 0.06, 0, _bl), w);
-      const f = plantPose(p, _bk);
-      // keyPos là hệ thân bom → hệ bombObject: + (0, BOMB_BOTTOM, BOMB_CENTER_Z); ấn thì hạ 1,2 cm
-      at(_bk.x, _bk.y + BOMB_BOTTOM + 0.012 * (1 - f.press), _bk.z + BOMB_CENTER_Z, _br);
-      h.reachWorld('R', _br, w * Math.max(f.reach, 0.6));
-      return;
-    }
-    const inP = smooth(clamp(p / 0.1, 0, 1)), out = smooth(clamp((p - 0.97) / 0.03, 0, 1));
-    const w = inP * (1 - out);
-    h.reachWorld('L', at(-0.12, 0.06, 0, _bl), w);
-    if (kit) at(0.07, 0.1, 0.02, _br);
-    else {
-      const work = clamp((p - 0.12) / 0.86, 0, 0.999), seg = Math.floor(work * 3);
-      const cut = cutPose(work * 3 - seg);
-      at(-0.06 + seg * 0.04 + 0.03, 0.1 + 0.02 * cut.squeeze, 0, _br);
-    }
-    // Kìm / bộ gỡ đi từ trên xuống (như góc nhìn thứ nhất): lúc đưa vào tay phải ở cao hơn chỗ làm 15 cm rồi hạ xuống
-    _br.y += 0.15 * (1 - smooth(clamp((p - 0.06) / 0.08, 0, 1)));
-    h.reachWorld('R', _br, w);
-  }
-
+  /** Ấn ánh sáng của Vượt ải đang chạy trên súng chính (lightGuns.ts); null: súng thường. */
+  light: LightKind | null = null;
   private showGun(id: WeaponId) {
     if (this.shownGun === id) return;
     if (this.shownGun) {
@@ -732,6 +736,8 @@ export class GlbCharacterModel {
         left.position.set(0, 0, 0);
         this.socketL.add(left);
       } else left = null;
+      const fit = TP_FIT[id], hold = g.getObjectByName('LeftHandGrip');
+      if (fit) { g.position.z += fit.fwd ?? 0; if (hold) hold.position.z += fit.left ?? 0; }
       o = { g, left };
       this.guns.set(id, o);
       this.socket.add(g);

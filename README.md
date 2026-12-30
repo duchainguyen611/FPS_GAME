@@ -1,6 +1,6 @@
 # Điểm Nóng — FPS chiến thuật 5v5 trên web
 
-Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt bom / Gỡ bom**, trên bốn bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn, Đà Nẵng**. Ngoài ra có chế độ **Tử chiến tự do** (chết thì hồi sinh sau vài giây). Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
+Game bắn súng góc nhìn thứ nhất theo vòng, chạy thẳng trên trình duyệt (Three.js + TypeScript, đóng gói bằng Vite). Bạn cùng 4 đồng đội đấu với 5 đối thủ trong chế độ **Đặt lõi / Gỡ lõi** (Lõi Nóng: khối năng lượng, quá nhiệt thì nổ), trên bốn bản đồ đô thị Việt Nam: **Huế, Hà Nội, Sài Gòn, Đà Nẵng**. Ngoài ra có chế độ **Tử chiến tự do** (chết thì hồi sinh sau vài giây). Có thể chơi một mình với bot hoặc chơi online cùng bạn bè.
 
 Tên khu, tên phố và biển hiệu trong các bản đồ đều là tên hư cấu, chỉ lấy cảm hứng từ các thành phố thật.
 
@@ -11,10 +11,10 @@ Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
 ## Lối chơi
 
-- **Hai phe:** Tấn công (màu cam, **Khủng bố**) và Phòng thủ (màu xanh, **Đặc nhiệm**). Mỗi phe có 5 nhân vật dùng mô hình 3D (.glb) có hoạt ảnh. Đặc nhiệm mặc đồng phục giống nhau như lực lượng chống khủng bố thật. Ở Tử chiến, 5 khủng bố khác màu thay cho đặc nhiệm cũ.
-- **Luật vòng:** Tấn công thắng khi hạ hết đối thủ hoặc bom nổ (40 giây sau khi đặt). Phòng thủ thắng khi hạ hết đối thủ trước khi bom được đặt, gỡ được bom, hoặc hết giờ mà bom chưa đặt. Đặt bom mất 3 giây, gỡ mất 10 giây (5 giây nếu có bộ gỡ). Mỗi người có 1 mạng mỗi vòng. Đội thắng 7 vòng trước thì thắng trận, và hai đội đổi phe sau vòng 6.
-- **Kinh tế:** bắt đầu với 800, tối đa 16.000. Thắng vòng được 3.250 hoặc 3.500. Thua được 1.400, cộng thêm 500 cho mỗi vòng thua liên tiếp (tối đa 3.400). Hạ địch được thưởng theo loại súng. Đặt hoặc gỡ bom được +300.
-- **Vũ khí:** 36 loại gồm súng trường, tiểu liên, súng săn, súng máy, bắn tỉa, súng lục, dao và bom. Mỗi súng có tên riêng (Cọp Vằn, Gấu Ngựa, Diều Hâu, Chào Mào…), mẫu giật cố định và sức xuyên riêng. Có 4 loại lựu: nổ, khói, chớp, cháy. Ngoài ra có giáp, mũ giáp và bộ gỡ bom.
+- **Hai phe:** **Phe tấn công** (màu cam) và **Phe phòng thủ** (màu xanh). Mỗi phe có 5 nhân vật dùng mô hình 3D (.glb) có hoạt ảnh. Phe phòng thủ mặc đồng phục giống nhau. Ở Tử chiến, 5 nhân vật phe tấn công khác màu thay cho phe phòng thủ.
+- **Luật vòng:** Tấn công thắng khi hạ hết đối thủ hoặc lõi nổ (40 giây sau khi đặt). Phòng thủ thắng khi hạ hết đối thủ trước khi lõi được đặt, gỡ được lõi, hoặc hết giờ mà lõi chưa đặt. Đặt lõi mất 3 giây, gỡ mất 10 giây (5 giây nếu có bộ gỡ). Mỗi người có 1 mạng mỗi vòng. Đội thắng 7 vòng trước thì thắng trận, và hai đội đổi phe sau vòng 6.
+- **Kinh tế:** bắt đầu với 800, tối đa 16.000. Thắng vòng được 3.250 hoặc 3.500. Thua được 1.400, cộng thêm 500 cho mỗi vòng thua liên tiếp (tối đa 3.400). Hạ địch được thưởng theo loại súng. Đặt hoặc gỡ lõi được +300.
+- **Vũ khí:** 36 loại gồm súng trường, tiểu liên, súng săn, súng máy, bắn tỉa, súng lục, dao và lõi. Mỗi súng có tên riêng (Cọp Vằn, Gấu Ngựa, Diều Hâu, Chào Mào…), mẫu giật cố định và sức xuyên riêng. Có 4 loại lựu: nổ, khói, chớp, cháy. Ngoài ra có giáp, mũ giáp và bộ gỡ lõi.
 - **Cảm giác bắn kiểu CS:** đứng yên hoặc ngồi bắn chuẩn hơn chạy. Sát thương theo vùng trúng (đầu ×4). Đạn xuyên được vật mỏng như ván gỗ hay thùng. Có dấu trúng, biểu tượng trúng đầu và chỉ báo hướng bị bắn.
 - **Bắn trúng đồng đội** (tùy chọn): gây nửa sát thương, và hạ đồng đội bị trừ 300.
 
@@ -22,24 +22,24 @@ Thiết kế đầy đủ: [Thiet-ke-game-FPS-5v5.md](Thiet-ke-game-FPS-5v5.md).
 
 | Bản đồ | Đặc điểm |
 | --- | --- |
-| **Cố Đô** | Phố cổ, chợ, hào thành; biển hiệu và biển tên "kiệt". 2 khu bom: A · Sân Điện (chính điện mái ngói), B · Chợ Mái. Phía xa là kinh thành, cầu sắt qua sông, lăng tẩm |
-| **Thủ Đô** | Phố cổ, phố đường tàu, chợ. 2 khu bom: A · Chợ, B · Hồ Sen (quanh hồ có đảo và cầu đỏ, dưới nước không đặt bom được), giữa là Cây đa. Phía xa là cầu sắt, tháp cờ, nhà hát, nhà thờ |
-| **Thành Phố** | Bản đồ lớn nhất, có **3 khu bom**: A · Bến Cảng Sông, B · Chợ, C · Bến Kênh. Phía xa là tòa tháp cao, nhà thờ, chợ, bưu điện, đặt cách nhau không chạm nhau |
-| **Phố Biển** | Phố ven kênh có cầu, ghe và thúng chai. 2 khu bom: A · Tháp Gạch, B · Chợ Sông, giữa là Cầu Kỳ Lân. Phía xa là núi có tượng Quan Âm, chùa trên đồi, cầu bàn tay |
+| **Cung Đình** | Phố cổ, chợ, hào thành; biển hiệu và biển tên "kiệt". 2 khu đặt lõi: A · Sân Điện (chính điện mái ngói), B · Chợ Mái. Phía xa là kinh thành, cầu sắt qua sông, lăng tẩm |
+| **Ngõ Nhỏ** | Phố cổ, phố đường tàu, chợ. 2 khu đặt lõi: A · Chợ, B · Hồ Sen (quanh hồ có đảo và cầu đỏ, dưới nước không đặt lõi được), giữa là Cây đa. Phía xa là cầu sắt, tháp cờ, nhà hát, nhà thờ |
+| **Thành Phố** | Bản đồ lớn nhất, có **3 khu đặt lõi**: A · Bến Cảng Sông, B · Chợ, C · Bến Kênh. Phía xa là tòa tháp cao, nhà thờ, chợ, bưu điện, đặt cách nhau không chạm nhau |
+| **Phố Biển** | Phố ven kênh có cầu, ghe và thúng chai. 2 khu đặt lõi: A · Tháp Gạch, B · Chợ Sông, giữa là Cầu Kỳ Lân. Phía xa là núi có tượng Quan Âm, chùa trên đồi, cầu bàn tay |
 
 Trong khu chơi không cắm cờ (`FLAGS_IN_PLAY` ở `src/world/wallFlags.ts`), chỉ còn cờ trên công trình ngoài map. Cờ và công trình phía xa không bị dính vết đạn, vết dao.
 
-Mô hình bản đồ nằm ở `public/assets/map/*.glb`. Dữ liệu chơi của từng bản đồ (khu bom, vùng mua, lưới đi lại, hộp va chạm) nằm ở `src/world/maps/*.json`, sinh từ mô hình bằng `scripts/import-map.mjs`.
+Mô hình bản đồ nằm ở `public/assets/map/*.glb`. Dữ liệu chơi của từng bản đồ (khu đặt lõi, vùng mua, lưới đi lại, hộp va chạm) nằm ở `src/world/maps/*.json`, sinh từ mô hình bằng `scripts/import-map.mjs`.
 
 ### Bot AI
 
 - **Vai trò theo tính cách:** mở đường, yểm trợ (mang khói, chớp, lửa), bắn tỉa, đánh lén, linh hoạt.
 - **Đọc bản đồ như người:** bot xem radar và bản đồ lớn. Thấy từ 2 địch trở lên ở một khu thì cả đội kéo về, kể cả khi người chơi mải bắn không ping. Bên thủ thấy địch là có người tới yểm trợ.
-- **Phối hợp đội:** tập kết rồi ập vào khu cùng lúc, ném lựu theo bài của từng khu. Bot tính đường bay đúng vật lý của lựu, đọc từ kho điểm ném của mỗi bản đồ (`src/ai/lineups_*.json`). Bot còn biết chiếm lại khu (ít người hơn thì đi bộ lặng lẽ, đã nổ súng hoặc đông bằng thì chạy; hạ hết địch thì chạy thẳng vào gỡ bom), đổi mạng cho đồng đội, nhặt AWP của đồng đội đã chết, rút lui giữ súng và chạy khỏi bom sắp nổ.
-- **Nhìn, nghe, nhớ:** bot nghe tiếng bước chân, tiếng súng, tiếng gỡ bom; nhớ vị trí địch; ló góc kiểm tra; phản xạ nhanh hơn khi đứng canh với tâm đặt sẵn.
+- **Phối hợp đội:** tập kết rồi ập vào khu cùng lúc, ném lựu theo bài của từng khu. Bot tính đường bay đúng vật lý của lựu, đọc từ kho điểm ném của mỗi bản đồ (`src/ai/lineups_*.json`). Bot còn biết chiếm lại khu (ít người hơn thì đi bộ lặng lẽ, đã nổ súng hoặc đông bằng thì chạy; hạ hết địch thì chạy thẳng vào gỡ lõi), đổi mạng cho đồng đội, nhặt AWP của đồng đội đã chết, rút lui giữ súng và chạy khỏi lõi sắp nổ.
+- **Nhìn, nghe, nhớ:** bot nghe tiếng bước chân, tiếng súng, tiếng gỡ lõi; nhớ vị trí địch; ló góc kiểm tra; phản xạ nhanh hơn khi đứng canh với tâm đặt sẵn.
 - **Tự học:** sau mỗi vòng, bot chấm điểm lối đánh vừa dùng (lấy mẫu Thompson, multi-armed bandit). Bot có trí nhớ dài hạn lưu trên máy và trí nhớ riêng trong trận. Đội nào thua 2 vòng liền thì bắt buộc đổi chiến thuật.
 - **Kinh tế đội:** bot mua theo tiền cả đội (mua đủ, mua liều) và nhờ đồng đội giàu mua hộ.
-- **Bộ đàm và ping:** giọng nói tiếng Anh, chữ trên thanh bộ đàm tiếng Việt (ví dụ ném lựu: "Fire in the hole!"). Bot chỉ ping tin thật (địch, bom, lựu, súng rơi), không báo giả, và đáp lại ping của bạn.
+- **Bộ đàm và ping:** giọng nói tiếng Anh, chữ trên thanh bộ đàm tiếng Việt (ví dụ ném lựu: "Fire in the hole!"). Bot chỉ ping tin thật (địch, lõi, lựu, súng rơi), không báo giả, và đáp lại ping của bạn.
 - **3 mức độ khó:** Dễ, Thường, Khó. Chơi online luôn dùng bot Khó.
 
 ### Chơi online với bạn bè
@@ -58,21 +58,21 @@ Có 4 mức chất lượng: **Thấp, Trung bình, Cao, Cực cao**.
 
 ### Âm thanh
 
-Âm thanh 3D có hướng gồm tiếng súng, bước chân, đặt và gỡ bom. Có tiếng phố làm nền, nhạc khi mua đồ, cuối vòng và khi có MVP. Giọng báo tiếng Việt dùng giọng có sẵn trong máy.
+Âm thanh 3D có hướng gồm tiếng súng, bước chân, đặt và gỡ lõi. Có tiếng phố làm nền, nhạc khi mua đồ, cuối vòng và khi có MVP. Giọng báo tiếng Việt dùng giọng có sẵn trong máy.
 
 ## Điều khiển
 
 | Phím | Chức năng |
 | --- | --- |
 | WASD · Space · Ctrl/C · Shift | Di chuyển · nhảy · ngồi · đi chậm không tiếng |
-| Chuột trái | Bắn / ném lựu xa / đặt bom (khi cầm bom) |
+| Chuột trái | Bắn / ném lựu xa / đặt lõi (khi cầm lõi) |
 | Chuột phải | Ống ngắm · bắn loạt (súng có chế độ này) · ném lựu gần (bấm cả hai nút để ném vừa) |
-| 1 2 3 4 5 | Súng chính, súng lục, dao, lựu (bấm lại để đổi loại), bom |
+| 1 2 3 4 5 | Súng chính, súng lục, dao, lựu (bấm lại để đổi loại), lõi |
 | Q · R · G | Đổi nhanh · nạp đạn (hết băng thì tự nạp) · vứt vũ khí (đứng trên súng thì đổi lấy khẩu dưới chân) |
-| E (giữ) | Đặt bom trong khu, gỡ bom |
+| E (giữ) | Đặt lõi trong khu, gỡ lõi |
 | B | Menu mua đồ (R mua lại như vòng trước, F1 mua đủ bộ) |
 | Z / X | Ping: báo địch (đỏ) hoặc đánh dấu chỗ cần chú ý (vàng) |
-| M (giữ) | Bản đồ lớn. Click để báo địch hoặc gọi đồng đội tới, ping vào khu bom thì cả đội đánh khu đó |
+| M (giữ) | Bản đồ lớn. Click để báo địch hoặc gọi đồng đội tới, ping vào khu đặt lõi thì cả đội đánh khu đó |
 | Tab · Esc · F3 | Bảng điểm (có tiền của đồng đội) · tạm dừng · thông tin card đồ họa |
 
 ## Cài đặt trong game
@@ -90,8 +90,8 @@ Cài đặt mở được ở màn hình chính và khi tạm dừng, và đư�
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173 (trang giới thiệu) · /play/ (game) · /app/ (launcher)
-npm test             # kiểm thử Vitest: luật trận, bom, kinh tế, sát thương, bản đồ, đường ném lựu, AI
+npm run dev          # http://localhost:5173 (tự chuyển vào game) · /play/ (game) · /app/ (launcher)
+npm test             # kiểm thử Vitest: luật trận, lõi, kinh tế, sát thương, bản đồ, đường ném lựu, AI
 npm run build        # kiểm kiểu, đóng gói vào dist/, tạo manifest.json
 npm run preview      # chạy thử bản đóng gói
 npm run sim          # mô phỏng trận bot đấu bot trên trình duyệt (Playwright)
@@ -120,7 +120,7 @@ Máy chủ kiểm thử chỉ lắng nghe ở `127.0.0.1`. Công cụ chạy AI,
 Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối nên đặt ở đâu cũng chạy được.
 
 - **GitHub Pages:** đẩy code lên nhánh `main`. Workflow [deploy.yml](.github/workflows/deploy.yml) chạy kiểm thử, đóng gói và xuất bản.
-  - `/`: trang giới thiệu, có nút cài launcher và nút chơi ngay.
+  - `/`: tự chuyển vào `/play/`. Nút cài launcher nằm ở cuối sảnh game.
   - `/play/`: game chạy thẳng trên trình duyệt, luôn là bản mới nhất.
   - `/app/`: launcher cài bằng Chrome hoặc Edge (PWA), có nút CÀI ĐẶT, CẬP NHẬT và CHƠI. Game được tải về bộ nhớ của ứng dụng (chỉ những file đã đổi, có kiểm tra mã băm) và chạy qua service worker [public/app/sw.js](public/app/sw.js), nên chơi được khi mất mạng.
   - `/manifest.json`: danh sách file kèm mã băm, để launcher biết có bản mới.
@@ -132,7 +132,7 @@ Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối n�
 | Thư mục / file | Nội dung |
 | --- | --- |
 | `src/main.ts` | Khởi động, màn hình chính, cài đặt, chọn bản đồ, nối chơi online |
-| `src/game/game.ts` | Vòng lặp game: điều khiển, bắn, bom, mua đồ, vẽ |
+| `src/game/game.ts` | Vòng lặp game: điều khiển, bắn, lõi, mua đồ, vẽ |
 | `src/game/weapons.ts`, `damage.ts` | Bảng thông số vũ khí, cách tính sát thương |
 | `src/game/match.ts`, `economy.ts` | Luật vòng, đổi phe, tiền thưởng |
 | `src/game/grenades.ts`, `grenadePhysics.ts`, `items.ts` | Lựu đạn, khói, lửa, súng nằm dưới đất |
@@ -145,7 +145,7 @@ Bản đóng gói `dist/` là web tĩnh, dùng đường dẫn tương đối n�
 | `src/net/` | Chơi online: phòng, gửi phím, đồng bộ trận |
 | `src/ui/` | HUD, menu mua đồ, ping, chat |
 | `src/audio/` | Âm thanh 3D, giọng báo |
-| `src/app/`, `src/site/` | Launcher PWA và trang giới thiệu |
+| `src/app/` | Launcher PWA |
 | `public/assets/` | Mô hình .glb của bản đồ, nhân vật, súng và tay góc nhìn thứ nhất |
 | `scripts/` | Nhập bản đồ, sinh kho điểm ném, tạo manifest, mô phỏng trận |
 | `tests/` | Kiểm thử Vitest |

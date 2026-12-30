@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/job-b-2026-12-25';
+const dir = process.env.OUT ?? 'production/qa/evidence/job-b-2026-12-25';
 mkdirSync(dir, { recursive: true });
 const want = process.argv.slice(2).length ? process.argv.slice(2) : ['gg', 'dm', 'tdm', 'nuoc', 'inf', 'online'];
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
@@ -78,11 +78,11 @@ async function tab(page, name, file) {
   await page.evaluate(() => { const i = window.__game.input, old = i.isDown.bind(i); i.isDown = (k) => k === 'Tab' || old(k); });
   await page.waitForTimeout(600);
   await shot(page, file);
-  const tables = await page.evaluate(() => [...document.querySelectorAll('#scoreboard table, .tdm-board, .ffa-table')].filter((t, i, a) => a.indexOf(t) === i && t.offsetParent && !t.querySelector('table')).map((t) => [...t.querySelectorAll('tbody tr')].map((r) => [...r.cells].map((x) => x.textContent))));
+  const tables = await page.evaluate(() => [...document.querySelectorAll('#scoreboard')].filter((t) => t.offsetParent).flatMap((t) => { const cols = [...t.querySelectorAll('.bl')].map((c) => [...c.querySelectorAll('.br[data-id]')].map((r) => ({ hang: +r.querySelector('.rk').textContent, ha: +r.querySelector('.num.k').textContent, chet: +r.querySelectorAll('.num')[1].textContent, st: r.querySelector('.dg') ? +r.querySelector('.dg').textContent.replace(/\./g, '') : null }))); return cols[1]?.[0]?.hang === 1 ? cols : [cols.flat()]; }));
   await page.evaluate(() => { delete window.__game.input.isDown; });
   for (const rows of tables) {
-    const dmg = rows[0].length - 1, k = rows.map((r) => [+r[2], -r[3], +r[dmg]]);
-    ok(rows.length >= 8 && rows.every((r, i) => +r[0] === i + 1), `${name}: ${rows.length} người, hạng 1…${rows.length} không trùng`);
+    const k = rows.map((r) => [r.ha, -r.chet, r.st ?? 0]);
+    ok(rows.length >= 8 && rows.every((r, i) => r.hang === i + 1), `${name}: ${rows.length} người, hạng 1…${rows.length} không trùng`);
     ok(k.every((v, i) => !i || (k[i - 1][0] - v[0] || k[i - 1][1] - v[1] || k[i - 1][2] - v[2]) >= 0), `${name}: đúng thứ tự mạng → chết ít → sát thương`);
   }
   ok(tables.length > 0, `${name}: đọc được bảng Tab`);

@@ -35,6 +35,18 @@ describe('hộp trúng đạn khi ngồi', () => {
       for (let i = 0; i < hb.length - 1; i++) expect(hb[i].box.minY).toBeCloseTo(hb[i + 1].box.maxY);
     }
   });
+  it('đặc nhiệm và khủng bố có vùng trúng đạn giống hệt nhau (đứng, ngồi)', () => {
+    for (const k of [0, 0.5, 1]) {
+      const [a, b] = (['blue', 'orange'] as const).map((team) => {
+        const c = new Character('Test', team, false, 1);
+        c.prepareRound(team === 'blue' ? 'defend' : 'attack', false);
+        c.pos.set(2, 0.5, -3);
+        c.crouchAmt = k;
+        return c.hitboxes();
+      });
+      expect(a).toEqual(b);
+    }
+  });
   it('headCenterY khớp tâm hộp đầu', () => {
     for (const k of [0, 0.5, 1]) {
       const b = head(make(k));

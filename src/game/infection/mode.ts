@@ -16,9 +16,10 @@ import { computeDamage, type HitGroup } from '../damage';
 import type { Game, Human } from '../game';
 import { WEAPONS, type GrenadeId, type GunId, type WeaponDef, type WeaponId } from '../weapons';
 import { InfectionBots } from './bots';
+import { HERO_TALL, HIT_FIT } from './hitFit';
 import { launch, stepOrb, type Orb, type OrbKind } from './orbs';
 import {
-  balanceFlags, CHASE, CLAW, clawOf, flag, HERO_LIST, HERO_LOOK, HERO_REACH_Y, HEROES, heroSpeed, setBalance, V42, HUMAN_SPEED, IMPULSE, INFECTION, infectionVersion, KNOCKBACK, PARASITE, pickGrenade, REGEN, SCORE, setInfectionVersion, SKILL, SUPPLY, THROW, ZOMBIES, ZOMBIE_SPAWN,
+  balanceFlags, CHASE, CLAW, clawOf, clawRange, flag, HERO_LIST, HERO_LOOK, HERO_REACH_Y, HEROES, heroSpeed, setBalance, V42, HUMAN_SPEED, IMPULSE, INFECTION, infectionVersion, KNOCKBACK, PARASITE, pickGrenade, REGEN, SCORE, setInfectionVersion, SKILL, SUPPLY, THROW, ZOMBIES, ZOMBIE_SPAWN,
   type HeroHit, type HeroId, type InfVersion, type ZombieId,
 } from './config';
 import { InfectionRules, type DownCause, type InfEvent, type InfSlot, type Role, type RoundWinner } from './rules';
@@ -39,13 +40,19 @@ export function reserveFrac(c: Character): number {
 /** Một nhát sẽ trúng ở `at`. Các nhát của cùng một đòn chung `id` và danh sách người đã xét lây. */
 interface Swing { at: number; kind: 'light' | 'heavy' | 'skill'; id: number; index: number; checked: Set<number> }
 /** Mọi thứ phần vẽ cần để dựng một zombie / Hero ở khung này (creature.ts, vmCreature.ts). */
-export interface CreatureLook { form: FormId; scale: [number, number, number]; arm: number; head: number; finish: Finish; swing: SwingPose | null; cast: number; guard: boolean; bomb?: BombLook | null }
+export interface CreatureLook { form: FormId; scale: [number, number, number]; arm: number; head: number; finish: Finish; swing: SwingPose | null; cast: number; guard: boolean; /** Lưỡi Kiếm đang lướt: 0 → 1 → 0. */ dash?: number; bomb?: BombLook | null }
 /** Quả bom của Dược Thi / Cuồng Thi trên tay phải. Còn vẽ trên tay khi `thrown` = 0; > 0 là quả đã rời tay, tay còn vươn theo đà. */
 export interface BombLook { kind: OrbKind; /** Đang ngắm (giữ chuột trái). */ aim: boolean; /** 0 → 1 lúc đang rút lên. */ draw: number; /** 1 → 0 ngay sau khi ném. */ thrown: number; /** Ném gần: vung tay thấp từ dưới lên. */ low?: boolean }
 /** held: cầm trên tay; on: đang ngắm; sent: máy khách vừa ném, chờ máy chủ phòng báo; off: vừa cất, chờ nhả chuột để khỏi cào nhầm. */
 interface Hold { st: 'held' | 'on' | 'sent' | 'off'; /** Lúc bắt đầu rút (hoặc lúc gửi). */ at: number; /** Chuột trái đã nhả từ lúc rút; đã bấm để ngắm. */ up: boolean; want: boolean; /** Lực ném đang chọn; từ lúc nào chỉ còn giữ một nút. */ power: number; single?: number }
+/** Vai cao bằng chừng này phần chiều cao người. */
+const SHOULDER_AT = 0.75;
 /** Độ dài hoạt ảnh vung [nhẹ, mạnh] của zombie và phần đuôi sau nhát cuối của Hero (giây); chỉ là hình, nhịp trúng nằm ở CLAW / HEROES. */
-const ZOMBIE_ANIM: [number, number] = [0.52, 0.85], HERO_TAIL = 0.35;
+const ZOMBIE_ANIM: [number, number] = [0.52, 0.85], HERO_TAIL = { blade: 0.45, thunder: 0.7 } as const;
+/** Hết lướt thì hai kiếm khép về trong bao lâu (giây). */
+const DASH_OUT = 0.16;
+/** Đại kiếm nặng: thu về chậm hơn cho thấy sức nặng, vẫn xong trước đòn kế (giây sau lúc trúng). */
+const GUARDIAN_TAIL = { light: 0.5, heavy: 0.68, e: 0.6 } as const;
 /** Nghỉ tay lâu hơn chừng này (giây) thì nhát sau bắt đầu lại từ tay phải. */
 const SWING_COMBO = 1.2;
 /** Số thứ tự nhát mới (lẻ: tay phải, chẵn: tay trái): cào nhẹ liên tiếp thì phải rồi trái; nghỉ lâu, vừa cào mạnh / ném bom, hay `fresh` (hai tay, ném) thì về tay phải. */
@@ -56,7 +63,7 @@ export function nextSwing(last: { at: number; heavy: boolean; n: number; toss?: 
 /** Hiệu ứng nhìn / nghe của một đòn, kỹ năng (gửi cho mọi máy). */
 export type InfFx = { k: 'swing'; heavy: boolean }
   /** Chạm tường: [x, y, z, nx, ny, nz, loại mặt]. Không có hero là vết vuốt. */
-  | { k: 'scratch'; heavy: boolean; left: boolean; hero?: HeroId; skill?: boolean; at: (number | string)[] }
+  | { k: 'scratch'; heavy: boolean; left: boolean; hero?: HeroId; skill?: boolean; /** Nhát thứ mấy của đòn (Chiến Giáp). */ step?: number; at: (number | string)[] }
   | { k: 'skill'; key: 'E' | 'Q'; /** Bom ném gần: vung tay thấp. */ low?: 1 } | /** Vừa rút bom ra tay (chỉ máy của người cầm, không gửi mạng). */ { k: 'hold' } | { k: 'parry' } | /** Nhát cào / chém vừa trúng người này; `by`: người đánh. */ { k: 'hit'; by: number; heavy: boolean } | { k: 'orb'; what: 'land' | 'boom' | 'fizz'; kind: OrbKind; x: number; y: number; z: number };
 /** Việc người chơi yêu cầu (giao diện hoặc mạng); máy chủ kiểm tra lại hết. */
 export type InfAction = 'equip' | 'class' | 'hero';
@@ -129,6 +136,8 @@ export class InfectionMode {
   private netOrbs = false;
   private netMists = '';
   private netHolds = '[]';
+  /** Sát thương gây ra trong nhịp này, gộp theo người đánh và người trúng (shotgun nhiều viên thành một số). */
+  private dealt = new Map<string, { att: Character; vic: Character; dmg: number; head: boolean }>();
 
   constructor(readonly g: Game, readonly client = false, ids: number[] = g.chars.map((c) => c.id), rounds: number = INFECTION.rounds) {
     this.rules = new InfectionRules(ids, () => Math.random(), SUPPLY.clustered ? SUPPLY_CLUSTERS : SUPPLY_POINTS, rounds);
@@ -180,7 +189,19 @@ export class InfectionMode {
     if (this.rules.combat) { this.pickSupplies(); this.regen(); }
     this.rules.tick(dt);
     this.flush();
+    this.sendDamage();
     this.syncMatch();
+  }
+
+  /** Ghi một đòn để hiện số sát thương cho người đánh (người dùng 2026-12-28: như Vượt ải). */
+  private noteDamage(att: Character, vic: Character, dmg: number, head: boolean) {
+    if (!att.human || !(dmg > 0)) return;
+    const key = `${att.id}:${vic.id}`, d = this.dealt.get(key);
+    if (d) { d.dmg += dmg; d.head ||= head; } else this.dealt.set(key, { att, vic, dmg, head });
+  }
+  private sendDamage() {
+    for (const { att, vic, dmg, head } of this.dealt.values()) this.g.ui(att, 'damage', { x: r2(vic.pos.x), y: r2(vic.pos.y + vic.height() * vic.hitScale[1] * (head ? 0.92 : 0.66)), z: r2(vic.pos.z), head, rank: 'mob' }, Math.round(dmg));
+    this.dealt.clear();
   }
 
   /** Hồi tĩnh cho từng zombie (mục 2.2), sau mọi đòn đánh của nhịp. */
@@ -245,9 +266,9 @@ export class InfectionMode {
         break;
       }
       case 'turned': {
-        const c = this.char(e.id)!, look = ZOMBIES[this.slot(c).cls].look;
+        const c = this.char(e.id)!;
         c.health = this.maxHp(c);
-        c.hitScale = [look.scale[0], look.scale[1]];
+        this.fitBody(c);
         c.spawnProtectedUntil = 0;
         c.drawEnd = c.nextFire = this.g.time + 0.35;
         this.bots.turned(c);
@@ -335,7 +356,7 @@ export class InfectionMode {
   private makeHuman(c: Character) {
     c.team = 'blue';
     c.prepareRound(c.side, false);
-    c.hitScale = [1, 1];
+    this.fitBody(c, 'human');
     c.speedMul = c.jumpMul = c.jumpForward = 1;
     c.armor = INFECTION.humanArmor;
     c.helmet = INFECTION.humanArmor > 0;
@@ -373,13 +394,19 @@ export class InfectionMode {
   setNades(c: Character, list: GrenadeId[]) { this.nades.set(c.id, list.slice(0, INFECTION.grenadeSlots)); }
   private gun(id: GunId): WeaponState { const w = newWeapon(id); w.reserve = fullReserve(w.def); return w; }
 
+  /** Hộp trúng đạn theo hình đang mang (host và máy khách như nhau). */
+  private fitBody(c: Character, role: Role = this.slot(c).role) {
+    const s = this.slot(c), form: FormId | null = role === 'zombie' ? s.cls : role === 'hero' ? s.hero : null, look = ZOMBIES[s.cls].look.scale;
+    c.hitScale = role === 'zombie' ? [look[0], look[1]] : form ? [...HERO_TALL] : [1, 1];
+    c.hitFit = form ? HIT_FIT[form] : null;
+  }
+
   private makeZombie(c: Character, respawned: boolean) {
     this.strip(c);
-    const s = this.slot(c), look = ZOMBIES[s.cls].look;
     c.team = 'orange';
     c.alive = true;
     c.health = this.maxHp(c);
-    c.hitScale = [look.scale[0], look.scale[1]];
+    this.fitBody(c, 'zombie');
     c.spawnProtectedUntil = respawned ? this.g.time + INFECTION.spawnProtectionSeconds : 0;
     this.updateSpeeds();
   }
@@ -396,7 +423,7 @@ export class InfectionMode {
     this.strip(c);
     c.health = this.maxHp(c);
     c.spawnProtectedUntil = 0;
-    c.hitScale = [1, 1];
+    this.fitBody(c, 'hero');
     this.updateSpeeds();
     this.bots.changed(c);
   }
@@ -539,7 +566,7 @@ export class InfectionMode {
   equip(c: Character, v: unknown): boolean {
     if (this.rules.phase !== 'prep' || this.rules.timeLeft <= 0 || !this.isHuman(c)) return false;
     const def = typeof v === 'string' && Object.hasOwn(WEAPONS, v) ? WEAPONS[v as WeaponId] : null;
-    if (!def || def.kind === 'bomb') return false;
+    if (!def || def.kind === 'bomb' || def.forge) return false;   // súng lò rèn chỉ có trong Vượt ải
     if (def.kind === 'knife') { this.g.switchWeapon(c, 'knife'); return true; }
     if (def.kind === 'grenade') {
       const id = def.id as GrenadeId, held = c.current === 'grenade';
@@ -688,7 +715,10 @@ export class InfectionMode {
     this.g.emit({ t: 'infx', c: c.id, fx });
   }
   presentFx(c: Character, fx: InfFx) {
-    const swing = (heavy: boolean, toss = false, low = false) => this.lastSwing.set(c.id, { at: this.g.time, heavy, n: nextSwing(this.lastSwing.get(c.id), this.g.time, heavy || toss), toss, low });
+    const swing = (heavy: boolean, toss = false, low = false) => {
+      const last = this.lastSwing.get(c.id), both = !heavy && !toss && this.slot(c).hero === 'guardian';   // Hộ Vệ: chém thường luôn đổi bên, kể cả khi nghỉ tay lâu
+      this.lastSwing.set(c.id, { at: this.g.time, heavy, n: both ? (last?.n ?? 0) + 1 : nextSwing(last, this.g.time, heavy || toss), toss, low });
+    };
     if (fx.k === 'swing') swing(fx.heavy);
     else if (fx.k === 'skill') { if (this.throws(c)) { swing(false, true, !!fx.low); this.aim.delete(c.id); } else this.lastCast.set(c.id, { at: this.g.time, key: fx.key }); }   // ném: dùng động tác vung tay sẵn có
     this.onFx(c, fx);
@@ -704,16 +734,17 @@ export class InfectionMode {
     let swing: SwingPose | null = null;
     if (hero) {
       const h = HEROES[s.hero!], e = cast?.key === 'E' && ce < el ? h.e : null, a: HeroHit = e ?? h[last?.heavy ? 'heavy' : 'light'];
-      swing = swingPose(e ? ce : el, a.hits, Math.min(a.interval, a.hits.at(-1)! + HERO_TAIL), form !== 'guardian' && a.hits.length === 1 && a !== h.light, e || a.hits.length > 1 ? 1 : last?.n ?? 0);
-      if (swing && form === 'guardian') { swing.heavy = a === h.heavy; swing.arm = 'R'; }
+      swing = swingPose(e ? ce : el, a.hits, Math.min(a.interval, a.hits.at(-1)! + (form === 'guardian' ? GUARDIAN_TAIL[e ? 'e' : last?.heavy ? 'heavy' : 'light'] : HERO_TAIL[form as 'blade' | 'thunder'])), a === h.heavy, e || a.hits.length > 1 ? 1 : last?.n ?? 0);
+      if (swing && form === 'guardian' && a !== h.light) swing.arm = 'R';   // chém thường đổi bên, hai đòn kia chỉ một kiểu
       if (swing && e) swing.skill = true;
     } else if (last) { const a = clawOf(s.boss, last.heavy); swing = swingPose(el, a.hits, a.hits.length > 1 ? a.interval : ZOMBIE_ANIM[last.heavy ? 1 : 0], last.heavy, last.n); }
     if (swing && last?.toss) swing.arm = 'R';   // bom luôn ở tay phải
     const low = !hero && c.alive && !this.turning(c) && c.health < this.maxHp(c) * INFECTION.lowFrac && (t * INFECTION.lowHz) % 1 < 0.5;
     const blink = this.finishable(c) && (t * INFECTION.blinkHz) % 1 < 0.5;
     const on = this.rules.skillActive(c.id), guard = hero && this.rules.skillActive(c.id, 'Q');
+    const D = hero && HEROES[s.hero!].q.kind === 'dash' ? HEROES[s.hero!].q.duration : 0, gone = D && s.activeQ > 0 ? this.rules.time - s.activeQ + D : -1;   // giây từ lúc bật Lướt né
     return { form, scale: hero ? [...HERO_LOOK[form as HeroId].scale] : ZOMBIES[s.cls].look.scale, arm: hero ? HERO_LOOK[form as HeroId].arm : ZOMBIES[s.cls].look.arm, head: hero ? 1 : ZOMBIES[s.cls].look.head,
-      finish: this.hidden(c) ? 'veil' : blink ? 'weak' : on || guard || low ? 'active' : 'base', swing, cast: hero ? Math.max(0, 1 - (t - (this.formedAt.get(c.id) ?? -9)) / 0.9) : Math.max(0, 1 - ce / 0.7), guard, bomb: hero ? null : this.bombLook(c) };
+      finish: this.hidden(c) ? 'veil' : blink ? 'weak' : on || guard || low ? 'active' : 'base', swing, cast: hero ? Math.max(0, 1 - (t - (this.formedAt.get(c.id) ?? -9)) / 0.9) : Math.max(0, 1 - ce / 0.7), guard, dash: gone >= 0 ? Math.min(1, gone / 0.05) * Math.max(0, 1 - Math.max(0, gone - D) / DASH_OUT) : 0, bomb: hero ? null : this.bombLook(c) };
   }
   /** Bom trên tay để vẽ, mọi máy: rút lên → cầm / ngắm → vung (quả rời tay ở đỉnh động tác) → tay còn vươn theo đà. */
   private bombLook(c: Character): BombLook | null {
@@ -747,15 +778,17 @@ export class InfectionMode {
   /**
    * Kẻ địch trong tầm, trong góc quét, không bị tường chắn; gần nhất trước. Góc quét tính theo hướng nhìn thật (cả ngẩng, cúi) tới chỗ thân địch
    * gần đường nhìn nhất; chiều cao thân theo dáng đang đứng / ngồi và vóc chủng, nên khớp hình đang thấy (người dùng 2026-12-27).
+   * Tay với ra từ vai: thân địch nằm cao hoặc thấp hơn vai thì tầm ngang ngắn lại, nên cào trên không không trúng người dưới đất ngoài tầm tay (2026-12-29).
    */
   inReach(c: Character, range: number, arcDeg: number, reachY: number, foe: 'blue' | 'orange'): Character[] {
-    const look = dirFromAngles(c.yaw, c.pitch, _dir), slope = Math.tan(c.pitch), out: { o: Character; d: number }[] = [];
+    const look = dirFromAngles(c.yaw, c.pitch, _dir), slope = Math.tan(c.pitch), arm = c.pos.y + c.height() * c.hitScale[1] * SHOULDER_AT, out: { o: Character; d: number }[] = [];
     c.eye(_a);
     for (const o of this.g.chars) {
       if (o === c || !o.alive || o.team !== foe) continue;
       const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z, d = Math.hypot(dx, dz);
-      if (d - (CLAW.edge ? RADIUS * o.hitScale[0] : 0) > range + CLAW.pad || Math.abs(o.pos.y - c.pos.y) > reachY) continue;
-      const tall = o.height() * o.hitScale[1], y = Math.min(o.pos.y + tall, Math.max(o.pos.y + 0.2, _a.y + slope * d)) - _a.y;
+      const tall = o.height() * o.hitScale[1], off = CLAW.edge ? Math.max(0, o.pos.y - arm, arm - o.pos.y - tall) : 0;
+      if (Math.hypot(Math.max(0, d - (CLAW.edge ? RADIUS * o.hitScale[0] : 0)), off) > range + CLAW.pad || Math.abs(o.pos.y - c.pos.y) > reachY) continue;
+      const y = Math.min(o.pos.y + tall, Math.max(o.pos.y + 0.2, _a.y + slope * d)) - _a.y;
       if (d > 0.45 && (dx * look.x + y * look.y + dz * look.z) / Math.hypot(d, y) < Math.cos(arcDeg * DEG + Math.asin(Math.min(1, (RADIUS * o.hitScale[0]) / d)))) continue;   // quét chạm mép thân là trúng, như tầm đo tới mép
       const chest = o.pos.y + tall * 0.64;
       if (!lineOfSight(this.g.boxes, _a, _b.set(o.pos.x, chest, o.pos.z)) && !lineOfSight(this.g.boxes, _a, _b.set(o.pos.x, o.pos.y + tall * 0.89, o.pos.z))) continue;
@@ -766,13 +799,13 @@ export class InfectionMode {
   }
 
   private clawHit(c: Character, sw: Swing) {
-    const s = this.slot(c), a = clawOf(s.boss, sw.kind === 'heavy');
+    const s = this.slot(c), a = clawOf(s.boss, sw.kind === 'heavy'), range = clawRange(s.boss ? 'boss' : s.cls, sw.kind === 'heavy');
     // Người thường chỉ bị xét một lần mỗi đòn, dù đòn có nhiều nhát
-    const v = this.inReach(c, a.range, CLAW.arc, CLAW.reachY, 'blue').find((o) => !sw.checked.has(o.id));
+    const v = this.inReach(c, range, CLAW.arc, CLAW.reachY, 'blue').find((o) => !sw.checked.has(o.id));
     if (!v) {
       // Cào hụt mà vuốt chạm tường, vật: để lại vết (một vết mỗi nhát)
-      const at = sw.checked.size ? null : this.g.wallMark(c, a.range);
-      if (at && at[6] !== 'water') this.fx(c, { k: 'scratch', heavy: sw.kind === 'heavy', left: (this.lastSwing.get(c.id)?.n ?? 0) % 2 === 0, at });
+      const at = sw.checked.size ? null : this.g.wallMark(c, range);
+      if (at && at[6] !== 'water') this.fx(c, { k: 'scratch', heavy: sw.kind === 'heavy', left: (this.lastSwing.get(c.id)?.n ?? 0) % 2 === 0, step: sw.index, at });
       return;
     }
     const hero = this.isHero(v), r = this.rules.claw(c.id, v.id, true);
@@ -786,6 +819,7 @@ export class InfectionMode {
     if (r === 'hero') {
       const h = HEROES[this.slot(v).hero!], guard = this.rules.skillActive(v.id, 'Q') ? h.q.takenMul : 1;
       const dmg = Math.round(this.rules.heroDamage(v.id, c.id, a.dmg) * guard);
+      this.noteDamage(c, v, Math.min(dmg, v.health), false);
       v.health -= dmg;
       c.damageDealt += dmg;
       this.g.ui(c, 'hit', false, v.health <= 0, false, Math.min(60, dmg / 20));
@@ -813,7 +847,7 @@ export class InfectionMode {
       if (!at || at[6] === 'water') return;
       // Liên trảm có thể xử lý nhiều nhát trong một khung. Lấy tay theo thứ tự nhát, không theo hình đang vẽ.
       const left = a.hits.length > 1 ? sw.index % 2 === 1 : (this.lastSwing.get(c.id)?.n ?? 1) % 2 === 0;
-      this.fx(c, { k: 'scratch', hero: id, heavy: sw.kind !== 'light', skill: sw.kind === 'skill', left, at });
+      this.fx(c, { k: 'scratch', hero: id, heavy: sw.kind !== 'light', skill: sw.kind === 'skill', left, step: sw.index, at });
       return;
     }
     for (const v of targets) {
@@ -981,7 +1015,7 @@ export class InfectionMode {
     let dmg = raw ? base : computeDamage({ base, armorPen, rangeMod: def.rangeMod, distance: dist, group, armor: 0, helmet: false }).health;
     if (def.kind === 'grenade') dmg *= INFECTION.grenadeVsZombie;
     else if (def.kind === 'knife') dmg *= INFECTION.knifeVsZombie;
-    else dmg *= this.rules.gunBuff * INFECTION.gunVsZombie;
+    else dmg *= this.rules.gunBuff * INFECTION.gunVsZombie * (def.monster ?? 1);
     const knife = def.kind === 'knife', sure = knife && this.finishable(vic);   // đang nhấp nháy: một nhát là xong, kể cả đang bật khiên
     this.hurtZombie(att, vic, sure ? vic.health * 9 : dmg, knife ? 'knife' : 'gun', def, group === 'head' && !raw, wallbang, raw);
   }
@@ -995,6 +1029,7 @@ export class InfectionMode {
     this.rules.interrupt(vic.id);
     if (SKILL.shadeReveal && this.hidden(vic)) s.revealUntil = this.rules.time + SKILL.shadeReveal;
     const dealt = Math.min(dmg, vic.health);
+    this.noteDamage(att, vic, dealt, head);
     vic.health -= dmg;
     vic.lastHurtTime = this.g.time;
     vic.lastHurtFrom.copy(att.pos);
@@ -1112,8 +1147,7 @@ export class InfectionMode {
       const c = this.char(s.id);
       if (c) {
         c.team = r.isZombieSide(s) ? 'orange' : 'blue';
-        const k: readonly number[] = s.role === 'zombie' ? ZOMBIES[s.cls].look.scale : [1, 1];
-        c.hitScale = [k[0], k[1]];
+        this.fitBody(c);
       }
     }
     if (n.a) {
@@ -1140,5 +1174,5 @@ function swingPose(el: number, hits: number[], dur: number, heavy: boolean, n: n
   while (i < hits.length - 1 && el >= swingStart(hits, i + 1)) i++;
   const from = swingStart(hits, i), to = i < hits.length - 1 ? swingStart(hits, i + 1) : dur, at = hits[i];
   // Giữ thời gian tuyến tính cả sau khi trúng để phần vung tiếp khớp vệt nhìn từ ngoài.
-  return { k: (el - from) / (to - from), hit: (at - from) / (to - from), heavy, arm: (n + i) % 2 ? 'R' : 'L' };
+  return { k: (el - from) / (to - from), hit: (at - from) / (to - from), heavy, arm: (n + i) % 2 ? 'R' : 'L', step: i };
 }

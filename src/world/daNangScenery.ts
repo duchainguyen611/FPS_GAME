@@ -3,6 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Kit } from './landmarks';
 
 /**
+ * Từ 2026-12-30 game chỉ còn dùng đồ bãi biển ở đây ({@link buildBeachProps}, đặt bởi outside/coast.ts): Phố Biển ngoài phố toàn
+ * biển, không còn tượng, chùa, cầu. Phần di tích giữ lại để tra cứu.
+ *
  * Cảnh nền riêng của map Đà Nẵng (ngoài vùng chơi, không va chạm), dựng thay phần tương ứng trong DaNang.glb
  * (importer bỏ node QuanAm_LinhUng, Chua_LinhUng_Thap, BaNa_CauVang — người dùng 2026-12-13):
  * - tượng Quan Âm trên đồi Sơn Trà (phía bắc, sau phe Thủ), đứng riêng;
@@ -55,6 +58,18 @@ function stallUmbrellas(k: Kit) {
     }
     k.sph(u.x, u.y + lift + H + 0.03, u.z, 0.06, 0xe8e8e0);
   }
+}
+
+/** Đồ bãi biển của cảnh ngoài Phố Biển (outside/coast.ts): một mesh, chịu nắng và bóng như đồ trong phố. */
+export function buildBeachProps(): THREE.Mesh {
+  const k = new Kit();
+  k.place(0, 0, 1, 0, 0);
+  beachProps(k);
+  k.place(0, 8, 1, 180, 0);   // bãi trước đầu phố bắc: cùng bộ dù, ghế, chòi, quay mặt ra biển bắc, chỉ lấy đoạn |x| ≤ 44
+  beachProps(k, 44);
+  const m = new THREE.Mesh(mergeGeometries(k.geos)!, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.name = 'dn-beach'; m.userData.noBulletHoles = true;
+  return m;
 }
 
 /** Chỗ đặt (thế giới) và độ phóng to các công trình — chỉnh ở đây. */
@@ -406,10 +421,17 @@ function beach(k: Kit) {
     coconut(k, x, B.sand, z, 7 + h(i, 3) * 4, 2 + h(i, 4) * 2.5, i);
   }
   for (let i = 0; i < 8; i++) coconut(k, -70 + i * 20 + h(i, 9) * 6, B.sand, B.z0 + 15 + h(i, 8) * 5, 6 + h(i, 7) * 3, 3, i + 40);
+  beachProps(k);
+}
+
+/** Đồ trên bãi cát: ghế nằm, dù, khăn tắm, phao, chòi cứu hộ. */
+/** `half`: chỉ dựng đồ trong |x| ≤ half. */
+function beachProps(k: Kit, half = Infinity) {
+  const B = DN_SCENE.beach, W = B.sea;
   // dãy ghế nằm + dù, mỗi dù hai ghế; khăn tắm, phao bơi trên cát
   for (let i = 0; i < 18; i++) {
     const x = -B.xMax + 6 + i * ((2 * B.xMax - 12) / 17), z = B.z0 + 13 + (i % 2) * 1.5;
-    if (x > 60 && z > 88) continue;                                                       // chân núi Ngũ Hành Sơn
+    if ((x > 60 && z > 88) || Math.abs(x) > half) continue;                                                       // chân núi Ngũ Hành Sơn
     const col = i % 4 === 3 ? 0xb08a50 : UMB[i % UMB.length];
     umbrella(k, x, B.sand, z, col);
     lounger(k, x - 0.9, B.sand, z + 0.6, i % 3 ? 0xf4f2ea : 0x2f86d0);
@@ -419,15 +441,16 @@ function beach(k: Kit) {
   }
   // phao bơi nổi trên mặt nước gần bờ, phao tiêu bơi đỏ trắng
   for (let i = 0; i < 16; i++) {
-    const x = -80 + i * 10.5 + (h(i, 11) - 0.5) * 5, z = B.z1 + 4 + h(i, 12) * 16;
+    const x = -80 + i * 10.5 + (h(i, 11) - 0.5) * 5, z = B.z1 + 4 + h(i, 12) * 16; if (Math.abs(x) > half) continue;
     k.torus(x, W + 0.04, z, 0.5, 0.17, RING[i % RING.length]);
   }
   for (let i = 0; i < 12; i++) {
-    const x = -88 + i * 16, z = B.z1 + 34;
+    const x = -88 + i * 16, z = B.z1 + 34; if (Math.abs(x) > half) continue;
     k.sph(x, W, z, 0.45, i % 2 ? 0xe8402f : 0xf4f4f0, 0.8, 8);
   }
   // chòi cứu hộ: bốn chân, sàn, mái đỏ, thang
   for (const x of [-48, 30]) {
+    if (Math.abs(x) > half) continue;
     const z = B.z1 - 7, y = B.sand;
     for (const a of [-1, 1]) for (const b of [-1, 1]) k.rod(x + a * 1.2, y, z + b * 1.2, x + a * 0.9, y + 3, z + b * 0.9, 0.09, 0xf4f4f0);
     k.box(x, y + 3, z, 2.4, 0.2, 2.4, 0xc8a070);

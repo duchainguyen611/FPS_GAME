@@ -34,7 +34,6 @@ const quit = async () => { await ev(() => { document.exitPointerLock(); window._
 
 // 1. Đấu đội
 await page.click('#tab-fun'); await page.click('#teamdeathmatch');
-ok(!(await page.isVisible('#fun-side')), 'Đấu đội: không có ô chọn phe');
 await page.waitForTimeout(3000);
 await page.screenshot({ path: `${dir}/10_sanh_dong_doi_cung_phe.png` });
 await page.click('#dm-start'); await started();
@@ -62,11 +61,10 @@ console.log('Câu chat:', talk.chat.map((x) => `${x.sc}: ${x.tx}`).join(' | '));
 const untr = await ev(async (l) => { const { radioVi } = await import('/src/ai/radioVi.ts'); return [...new Set(l.filter((x) => !x.vi && radioVi(x.en) === x.en).map((x) => x.en))]; }, talk.radio);
 ok(untr.length === 0, `mọi câu bộ đàm có chữ tiếng Việt ${untr}`);
 
-// 2. Tử chiến: chọn Khủng bố → là khủng bố; bot vẫn im bộ đàm
+// 2. Tử chiến: bot vẫn im bộ đàm
 await quit();
-await page.click('#tab-fun'); await page.click('#deathmatch'); await page.click('#fun-side button[data-v="attack"]');
+await page.click('#tab-fun'); await page.click('#deathmatch');
 await page.click('#dm-start'); await started();
-ok((await me()).side === 'attack', `Tử chiến chọn Khủng bố: ${(await me()).me}`);
 await ev(() => { const g = window.__game; g.__n = 0; const r = g.hud.radio; g.hud.radio = function (...a) { g.__n++; return r.apply(this, a); }; for (let i = 0; i < 60 * 40; i++) g.tick(1 / 60); });
 ok(await ev(() => window.__game.__n) === 0, 'Tử chiến 40 giây: bot không nói bộ đàm (như cũ)');
 

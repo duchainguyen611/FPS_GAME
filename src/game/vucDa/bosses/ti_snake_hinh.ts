@@ -1,20 +1,23 @@
 import * as THREE from 'three';
-import { buou, dai, Khung, SIDES, tien, vong, type Bind } from './ty_rat_khung';
+import { buou, dai, Khung, mix, SIDES, tien, vong, type Bind } from './ty_rat_khung';
 import { dau, mien, ngoc } from './ti_snake_dau';
 
 export const DOT = 36, KHUC = 0.6, LINH = 14, LK = 0.55;
+export const SUON = 6, SN = 0.5, GOC = 0.2;
 const GOLD = 0xbd873e, EDGE = 0xffdc8e, BRONZE = 0x73491e, JADE = 0x164638, DARK = 0x071c17;
 const TAU = 2 * Math.PI;
 const G: [number, number][] = [[0, 0.44], [1, 0.51], [3, 0.57], [6, 0.66], [9, 0.67], [12, 0.62], [15, 0.46], [18, 0.27], [20.6, 0.12], [21.6, 0.07]];
 /** Bán kính thân cách đầu `s` mét. */
 export const day = (s: number) => { for (let i = 1; i < G.length; i++) if (s <= G[i][0]) { const [a, r] = G[i - 1], [b, q] = G[i]; return r + ((q - r) * (s - a)) / (b - a); } return 0.07; };
+/** Mang bành: {@link SUON} khúc xương mỗi bên trên trục cổ (b), ba khuyên ngọc (k). */
+const mangXuong = (d: 'L' | 'R'): Bind => ({ ...Object.fromEntries(Array.from({ length: SUON }, (_, i) => ['b' + d + i, [0, 0, i * SN] as [number, number, number]])), ...Object.fromEntries([0, 1, 2].map((i) => ['k' + d + i, [d === 'L' ? -12 : 12, -8, i * 2] as [number, number, number]])) });
 const linh = (n: string, e: number): Bind => ({ ...Object.fromEntries(Array.from({ length: LINH }, (_, i) => [n + i, [e * 8, 0, i * LK] as [number, number, number]])), [n + 'H']: [e * 8, 0, 0], [n + 'J']: [e * 8, -0.21, -0.05, n + 'H'] });
 export const BONES: Bind = {
   ...Object.fromEntries(Array.from({ length: DOT }, (_, i) => ['c' + i, [0, 0, i * KHUC] as [number, number, number]])),
 
   head: [0, 0.05, -0.1], jaw: [0, -0.16, -0.15, 'head'], hong: [0, -0.16, -0.15, 'head'],
   luoi: [0, -0.06, -0.79, 'jaw'], mu: [0, 0.51, -0.36, 'head'],
-  bL: [0, 0, 0], bR: [0, 0, 0],
+  ...mangXuong('L'), ...mangXuong('R'),
   y1: [0, 0, 0], y2: [0, 0, 0], y3: [0, 0, 0],
   ...linh('l', -1), ...linh('r', 1),
 };
@@ -55,59 +58,79 @@ function than(k: Khung) {
   tip.sweep(JADE, [[0, 0, 0.4, 0.095], [0, 0, 0.8, 0.072], [0, 0.057, 1.25, 0.004]], [1, 0, 0], 9, 3);
 }
 
-/** Mang khum hai bên gáy. Viền đồng, đường thêu và hạt châu đều lấy tọa độ từ cùng mặt cong. */
-function mang(k: Khung, d: number) {
-  const s = k.part('than', d < 0 ? 'bL' : 'bR');
-  const point = (a: number, u: number, depth: number, r: number): Knot => {
-    const w = 0.56 + 1.39 * Math.sin(a) + 0.19 * Math.sin(2 * a);
-    const y = 1.19 * Math.cos(a) - 0.29 * u + 0.14 * Math.sin(a * 3) * u;
-    return [d * (0.13 + w * u), y, 0.22 * Math.sin(2.8 * u) - 0.31 * u * u + 0.12 * y + depth, r];
-  };
-  const shell = (a: number, u: number, z: number) => {
-    const [x, y, f] = point(a, u, z, 0); return new THREE.Vector3(x, y, f);
-  };
-  for (const face of SIDES) {
-    const geo = new THREE.BufferGeometry(), pos: number[] = [], indices: number[] = [];
-    for (let i = 0; i <= 24; i++) for (let j = 0; j <= 12; j++) {
-      const a = Math.PI * i / 24, u = j / 12, v = shell(a, u, face * (0.044 + 0.024 * Math.cos(14 * a) * u));
-      pos.push(v.x, v.y, v.z);
-      if (!i || !j) continue;
-      const n = i * 13 + j;
-      if (d * face < 0) indices.push(n - 14, n - 13, n, n, n - 1, n - 14);
-      else indices.push(n, n - 13, n - 14, n - 14, n - 1, n);
+/**
+ * Mang bành mọc liền từ cổ như hổ mang thật: mỗi bên {@link SUON} khúc xương nằm đúng trên trục cổ, nối tiếp nhau từ gáy xuống ngực.
+ * Mép trong của mang nằm ở {@link GOC} (sâu trong thịt cổ) nên cổ uốn kiểu nào, mang gập hay xòe thế nào cũng không hở.
+ * Hệ nặn: x ra hai bên, −y phía bụng (mặt trước), +z đi từ gáy xuống ngực.
+ */
+const DAI = SUON * SN;
+/** Nửa bề rộng mang: phình nhanh sau gáy, thon dần rồi chìm hẳn vào thân ở ngực. */
+const rong = (a: number) => 0.36 - 0.13 * a ** 6 + 1.62 * Math.sin(Math.PI * a ** 0.7) ** (a < 0.37 ? 0.8 : 1.2);
+/** Điểm trên màng: `a` dọc cổ, `u` từ trong cổ (0) ra viền (1), `mat` 1 mặt trước, −1 mặt sau, 0 giữa màng; `noi` nhô khỏi mặt. */
+const diem = (d: number, a: number, u: number, mat = 0, noi = 0, r = 0): Knot => {
+  const than = 0.036 + 0.27 * (1 - u) ** 2.4;   // gốc dày liền thịt cổ, ra viền mỏng dần
+  const gan = 0.012 * Math.cos(a * 46) * u * u;
+  return [d * mix(GOC, rong(a), u), -0.34 * u * u * Math.sin(Math.PI * a) + gan - mat * (than + noi), a * DAI - 0.5 * u * u * (1 - a) ** 2, r];
+};
+const diemV = (...p: Parameters<typeof diem>) => { const [x, y, z] = diem(...p); return new THREE.Vector3(x, y, z); };
+/** Ba chỗ treo khuyên trên viền, mỗi chỗ nằm giữa một khúc xương: khúc nào, và toạ độ trong khúc đó (bên phải). */
+export const TREO = [2, 3, 4].map((khuc) => {
+  let lo = 0, hi = 1; const z = (khuc + 0.5) * SN; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (diem(1, m, 1)[2] < z) lo = m; else hi = m; }
+  const [x, y] = diem(1, lo, 1); return { khuc, at: new THREE.Vector3(x, y, SN / 2) };
+});
+
+/** Da mang chuyển mềm giữa hai khúc xương trong khoảng này (m); phần trọng số của khúc trước, chính, sau tại chỗ treo. */
+const MEM = 0.38, KE = ((k) => k * k * (3 - 2 * k))((1 - SN / 2 / MEM) / 2);
+export const TRON: [number, number][] = [[-1, KE], [0, 1 - 2 * KE], [1, KE]];
+
+function mang(k: Khung, d: 1 | -1) {
+  const s = k.part('than', Array.from({ length: SUON }, (_, i) => (d < 0 ? 'bL' : 'bR') + i), { at: [0, 0, 0], r: MEM });
+  const NA = 40, NU = 12, pos: number[] = [], idx: number[] = [];
+  for (const mat of [1, -1]) for (let i = 0; i <= NA; i++) for (let j = 0; j <= NU; j++) {
+    pos.push(...diemV(d, i / NA, (j / NU) ** 0.85, mat).toArray()); if (!i || !j) continue;
+    const n = pos.length / 3 - 1, w = NU + 1; if (d * mat > 0) idx.push(n - w - 1, n - w, n, n - w - 1, n, n - 1); else idx.push(n, n - w, n - w - 1, n - 1, n, n - w - 1);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); s.add(geo, 0x123429);
+
+  // Vảy lợp tiếp từ cổ ra, mặt sau cùng màu lưng, mặt trước sẫm hơn cho nét vàng nổi lên.
+  const mau = { [-1]: [0x164534, 0x245943, 0x123b31, 0x1f5039, 0x103327, 0x1a493e], [1]: [0x0f3027, 0x18463a, 0x12382d, 0x1d4f3d] } as Record<number, number[]>;
+  for (const mat of [1, -1]) for (let i = 0; i < 17; i++) {
+    const a = 0.03 + i * 0.055, W = rong(a) - 0.2, nhip = 0.235;
+    for (let j = 0, x = 0.34 + (i % 2) * nhip / 2; x < W; j++, x += nhip) {
+      const u = (x - GOC) / (rong(a) - GOC), p = diemV(d, a, u, mat), doc = diemV(d, a + 0.02, u, mat).sub(p), ngang = diemV(d, a, u + 0.02, mat).sub(p), n = ngang.clone().cross(doc).normalize(); if (n.y * mat > 0) n.negate();
+      doc.normalize().multiplyScalar(0.3); s.scale((i * 7 + j * 11) % 23 === 5 ? GOLD : mau[mat][(i * 5 + j * 3 + i * j) % mau[mat].length], p.toArray(), doc.toArray(), n.toArray(), 0.152, 0.03);
     }
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(indices);
-    s.add(geo, face < 0 ? 0x0e2a23 : JADE);
   }
-  for (let i = 1; i < 12; i++) for (let j = 1; j < 7; j++) {
-    const a = i * Math.PI / 13, u = 0.11 + 0.124 * j + (i % 2) * 0.056;
-    const [x, y, z] = point(a, u, -0.061, 0);
-    s.scale((i + j) % 3 ? 0x0d251f : 0x13382e, [x, y, z], [-d * 0.042, -0.326, -0.042], [-d * 0.23, 0, -1], 0.145, 0.023);
+
+  // Viền đồng chạm: hai gờ nổi ôm mép, giữa là dải đồng đính hạt; hai đầu viền chui vào cổ.
+  const doc = (f: (t: number) => Knot, n = 48) => knots(n, f);
+  s.sweep(GOLD, doc((a) => diem(d, a, 1, 0, 0, 0.064)), [0, 1, 0], 8, 1);
+  for (const mat of [1, -1]) {
+    const dai: number[] = [], ix: number[] = [];
+    for (let i = 0; i <= 48; i++) for (const u of [0.89, 0.995]) { dai.push(...diemV(d, i / 48, u, mat, 0.016).toArray()); const n = dai.length / 3 - 1; if (i && u > 0.9) { if (d * mat > 0) ix.push(n - 3, n - 2, n, n - 3, n, n - 1); else ix.push(n, n - 2, n - 3, n - 1, n, n - 3); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(dai, 3)); g.setIndex(ix); s.add(g, BRONZE);
+    s.sweep(EDGE, doc((a) => diem(d, a, 0.885, mat, 0.02, 0.023)), [0, 1, 0], 6, 1);
+    for (let i = 0; i < 17; i++) { const a = 0.06 + i * 0.052, [x, y, z] = diem(d, a, 0.945, mat, 0.026); buou(s, i % 2 ? EDGE : GOLD, [x, y, z], i % 2 ? [0.026, 0.024, 0.026] : [0.036, 0.022, 0.05], [0, 0, 0], 6); }
   }
-  for (const u of [0.93, 1]) s.sweep(u === 1 ? GOLD : EDGE, knots(30, t => point(t * Math.PI, u, -0.052, u === 1 ? 0.058 : 0.017)), [0, 0, 1], 7, 1);
-  // Viền chạy về sát cổ ở mép trên và mép dưới của mang.
-  for (const a of [0, Math.PI]) s.sweep(GOLD, knots(12, u => point(a, u, -0.062, 0.042)), [0, 1, 0], 6, 1);
-  for (let i = 0; i < 14; i++) {
-    const a = Math.PI * (i + 0.42) / 14;
-    const [x, y, z] = point(a, 0.979, -0.115, 0);
-    buou(s, EDGE, [x, y, z], [0.034, 0.034, 0.026], [0, 0, 0], 6);
+
+  // Đôi rắn vàng uốn hình chữ S trên mặt trước, có gai lưng; mặt sau một nét gân vàng chẻ nhánh.
+  const net = (t: number, lech: number, r: number) => diem(d, 0.15 + 0.6 * t, 0.56 + 0.19 * Math.sin(t * TAU - 0.45) + lech, 1, 0.045, r);
+  s.sweep(GOLD, knots(30, (t) => net(t, 0, 0.066 * (1 - t * t) + 0.005)), [0, 1, 0], 7, 1);
+  s.sweep(EDGE, knots(30, (t) => net(t, 0.045 * (1 - t), 0.017)), [0, 1, 0], 5, 1);
+  for (let i = 0; i < 11; i++) { const t = i * 0.077 + 0.07; s.sweep(0xe0a648, [net(t, 0, 0.03), net(t - 0.078, -0.07, 0.002)], [0, 1, 0], 5, 1); }
+  const [x, y, z] = net(0, 0, 0);
+  buou(s, GOLD, [x - d * 0.05, y, z - 0.04], [0.13, 0.066, 0.105], [0, d * 0.4, 0], 10);
+  buou(s, EDGE, [x - d * 0.09, y - 0.06, z - 0.05], [0.026, 0.02, 0.026], [0, 0, 0], 6);
+  for (const [a0, u0, r0, q] of [[0.3, 0.7, 0.19, 1], [0.52, 0.36, 0.15, -1], [0.62, 0.68, 0.15, 1]]) {
+    const xoay = (t: number): Knot => { const g = t * 8.2 * q + 0.6, r = r0 * (1 - 0.82 * t); return diem(d, a0 + (r * Math.sin(g)) / DAI, u0 + (r * Math.cos(g)) / rong(a0), 1, 0.03, 0.02 * (1 - 0.6 * t)); };
+    s.sweep(GOLD, knots(26, xoay), [0, 1, 0], 5, 1); const [bx, by, bz] = xoay(1); buou(s, EDGE, [bx, by, bz], [0.03, 0.022, 0.03], [0, 0, 0], 6);
   }
-  // Đôi rắn vàng uốn hình chữ S, thân có sống vảy và vây nhọn như nét thêu trong tranh.
-  const motif = (t: number, offset: number, r: number) => point(0.69 + 1.79 * t, 0.626 + 0.162 * Math.sin(t * TAU - 0.45) + offset, -0.155, r);
-  s.sweep(GOLD, knots(30, t => motif(t, 0, 0.064 * (1 - t * t) + 0.004)), [0, 0, 1], 6, 1);
-  s.sweep(EDGE, knots(30, t => motif(t, 0.062 * (1 - t), 0.016)), [0, 0, 1], 5, 1);
-  for (let i = 0; i < 11; i++) {
-    const t = i * 0.077 + 0.07;
-    s.sweep(0xe0a648, [motif(t, 0, 0.03), motif(t - 0.078, -0.107, 0.002)], [0, 0, 1], 5, 1);
-  }
-  const [x, y, z] = motif(0, 0, 0);
-  buou(s, GOLD, [x - d * 0.066, y, z], [0.155, 0.079, 0.061], [0, 0, d * 0.2], 10);
-  buou(s, EDGE, [x - d * 0.113, y + 0.02, z - 0.057], [0.025, 0.026, 0.02], [0, 0, 0], 6);
-  for (const a of [1.6, 2.13, 2.61]) {
-    const [x, y, z] = point(a, 1, -0.06, 0);
-    vong(s, GOLD, 0.073, 0.019, [x, y - 0.07, z], [0, 0, 1], 12, 5);
-    ngoc(s, x, y - 0.31, z, a === 1.6 ? 0.108 : 0.087);
-  }
+  const song = (a: number, r: number) => diem(d, a, 0.52 + 0.12 * Math.sin(a * 7), -1, 0.035, r);
+  s.sweep(GOLD, knots(30, (t) => song(0.08 + 0.74 * t, 0.034 * Math.sin(Math.PI * (0.12 + 0.86 * t)) + 0.004)), [0, 1, 0], 6, 1);
+  for (let i = 0; i < 5; i++) { const a = 0.18 + i * 0.12, b = 0.52 + 0.12 * Math.sin(a * 7); s.sweep(GOLD, knots(6, (t) => diem(d, a + 0.07 * t * t, mix(b, 0.87, t), -1, 0.035, 0.024 * (1 - 0.7 * t))), [0, 1, 0], 5, 1); }
+
+  // Khuyên ngọc: xương riêng, luôn rủ thẳng xuống từ đúng điểm trên viền.
+  TREO.forEach((_, i) => { const p = k.part('than', (d < 0 ? 'kL' : 'kR') + i); vong(p, GOLD, 0.078, 0.02, [0, -0.07, 0], [0, 0, 1], 12, 5); ngoc(p, 0, -0.31, 0, i ? 0.09 : 0.11); });
 }
 
 /** Ống nọc, ba phiến bụng và mắt dọc nằm giữa các hộp điểm yếu. */

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { bodyWorld, clearAhead, groundY, type BodyWorld } from './bodyGround';
+import { KNEEL_REACH, type KneelSpot } from './kneel';
 import { HAND, LIMIT, POSES, clonePose, findHand, mixPose, setPose, type FingerHand, type HandPose, type Side } from './fpHand';
 
 /**
@@ -289,6 +291,28 @@ export class BombArms {
     a.hand.quaternion.copy(_ql).invert().multiply(_qh);
     setPose(a.fh, pose);
   }
+  /**
+   * Đặt tay theo hướng khuỷu cho sẵn (băng bó: cẳng tay nằm ngang trước mặt, không theo trục bàn tay như place).
+   * `m`: ma trận bàn tay (gốc = cổ tay); `elbow`: điểm cẳng tay hướng về; `shoulder`: điểm bắp tay hướng về. Hệ nhóm chứa cảnh;
+   * chiều dài hai đoạn giữ đúng của xương.
+   */
+  placeAt(side: Side, m: THREE.Matrix4, pose: HandPose, elbow: THREE.Vector3, shoulder: THREE.Vector3) {
+    const a = this.arms[side];
+    _m.multiplyMatrices(this.rootInv, m).decompose(_w, _qh, _sc);
+    const lo = _t1.subVectors(_w, _s.copy(elbow).applyMatrix4(this.rootInv)).normalize();
+    const E = _el.copy(_w).addScaledVector(lo, -a.l2);
+    const up = _t2.subVectors(E, _s.copy(shoulder).applyMatrix4(this.rootInv)).normalize();
+    const xh = _xh.set(1, 0, 0).applyQuaternion(_qh);
+    boneQ(_ql, lo, xh);
+    boneQ(_qu, up, xh);
+    a.upper.position.copy(E).addScaledVector(up, -a.l1);
+    a.upper.quaternion.copy(_qu);
+    a.lower.quaternion.copy(_qu).invert().multiply(_ql);
+    a.hand.quaternion.copy(_ql).invert().multiply(_qh);
+    setPose(a.fh, pose);
+  }
+  /** Xương cẳng tay / bàn tay để gắn vật (băng quấn, cuộn băng). */
+  bone(side: Side, part: 'lower' | 'hand') { return this.arms[side][part]; }
 }
 
 // ---------- Bom ----------
@@ -313,23 +337,23 @@ export const PLIER_BOXES: readonly Box[] = [bx(-0.026, -0.012, -0.006, 0.026, 0.
 export const KIT_BOXES: readonly Box[] = [bx(-0.04, -0.0175, -0.055, 0.04, 0.0175, 0.055)];
 
 /** Tay mở hờ làm điểm xuất phát cho ngón co tới khi chạm vật (ngón hơi duỗi ngửa để không kẹt vào vật ngay từ đầu). */
-const OPEN: HandPose = { t: [0.15, 0.6, 0.45, 0, 0], f: [[0.04, -0.1, 0, 0], [0.01, -0.1, 0, 0], [-0.02, -0.1, 0, 0], [-0.05, -0.1, 0, 0]] };
+export const OPEN: HandPose = { t: [0.15, 0.6, 0.45, 0, 0], f: [[0.04, -0.1, 0, 0], [0.01, -0.1, 0, 0], [-0.02, -0.1, 0, 0], [-0.05, -0.1, 0, 0]] };
 /**
  * Như OPEN, cho tay ôm mặt đầu khối bom: ngón cái dạng cao (0,9 rad) trong mặt phẳng lòng bàn tay, xoay ít (0,3 rad).
  * Đốt gốc ngón cái vượt lên khỏi mép trên rồi hai đốt sau mới gập xuống, nằm trên mặt trên khối (bên phải: trên bó dây).
  * Dạng ít thì ngón cái dựng đứng bên cạnh mép trên, lơ lửng ngoài khối.
  */
-const HOLD: HandPose = { t: [0, 0.3, 0.9, 0, 0], f: OPEN.f };
+export const HOLD: HandPose = { t: [0, 0.3, 0.9, 0, 0], f: OPEN.f };
 /** Tay phải bấm phím: ngón trỏ duỗi, ba ngón còn lại nắm lại, ngón cái gập ép bên ngón giữa. */
 /** Ngón trỏ cong nhẹ ba khớp (như người bấm phím thật, không duỗi cứng như que). */
-const TYPE: HandPose = { t: [0.75, 0.85, 0.15, 0.45, 0.5], f: [[0, 0.14, 0.2, 0.12], [0, 1.45, 1.6, 1.0], [-0.02, 1.45, 1.6, 1.0], [-0.05, 1.4, 1.55, 1.0]] };
+export const TYPE: HandPose = { t: [0.75, 0.85, 0.15, 0.45, 0.5], f: [[0, 0.14, 0.2, 0.12], [0, 1.45, 1.6, 1.0], [-0.02, 1.45, 1.6, 1.0], [-0.05, 1.4, 1.55, 1.0]] };
 
 /**
  * Cầm bom: lòng bàn tay áp hai mặt đầu khối, ngón cái vắt lên mặt trên, bốn ngón ôm lên mép trước và quặp vào mặt
  * trước. Trục bàn tay gần nằm ngang, chếch lên một chút, song song mặt đầu khối. Bàn tay ở hai bên nên mắt thấy rõ,
  * hai cánh tay thẳng chìa ra từ hai góc dưới màn hình. Lòng bàn tay đỡ dưới đáy thì bị chính khối bom che khuất.
  */
-const CARRY: Record<Side, Grip> = {
+export const CARRY: Record<Side, Grip> = {
   R: { H: V(0, 0.12, -1), N: V(-1, 0, 0), C: V(0.125, -0.008, -0.055) },
   L: { H: V(0, 0.12, -1), N: V(1, 0, 0), C: V(-0.125, -0.008, -0.055) },
 };
@@ -457,9 +481,9 @@ export class BombHands {
  * và về phía hàm: theo hướng kìm lúc cắt, trong hệ camera đó là phía trước, hơi lên, chếch trái. Vì vậy cánh tay
  * thẳng vào từ góc dưới phải.
  */
-const PLIER_GRIP: Grip = { H: V(-0.07, 0.72, -0.69), N: V(-1, 0, 0), C: V(0.026, -0.004, 0.05) };
+export const PLIER_GRIP: Grip = { H: V(-0.07, 0.72, -0.69), N: V(-1, 0, 0), C: V(0.026, -0.004, 0.05) };
 /** Cách cầm bộ gỡ bom (hệ nhóm bộ gỡ): lòng bàn tay áp mặt phải hộp, ngón cái phía trên, bốn ngón quặp mặt dưới. */
-const KIT_GRIP: Grip = { H: V(0, -0.75, -0.66), N: V(-1, 0, 0), C: V(0.04, 0, 0.012) };
+export const KIT_GRIP: Grip = { H: V(0, -0.75, -0.66), N: V(-1, 0, 0), C: V(0.04, 0, 0.012) };
 
 /** Tay gỡ bom: tay trái giữ mép trái thân bom, tay phải cầm kìm hoặc bộ gỡ. */
 export class DefuseHands {
@@ -504,14 +528,41 @@ export const keyPos = (k: number, out: THREE.Vector3) => out.set(-0.06 + (k % 3)
 
 /**
  * Bom đặt xong nằm trước mũi chân người đặt PLANT_BOMB_FORWARD mét (cùng chỗ bom dưới đất của mô hình người thứ ba,
- * TP_PLANT_BOMB_Z ở glbCharacter.ts). Chỉ là chỗ vẽ: vị trí luật của bom (bán kính gỡ, nổ) vẫn là chỗ người đứng.
+ * tpBomb.ts). Chỉ là chỗ vẽ: vị trí luật của bom (bán kính gỡ, nổ) vẫn là chỗ người đứng.
  */
 export const PLANT_BOMB_FORWARD = 0.35;
 /** Lúc quỳ đặt / gỡ bom camera quay dần nhìn vào bom dưới đất, bom nằm thấp hơn tâm màn hình ngần này (rad). Chỉ là hình. */
 export const PLANT_LOOK_BELOW = 0.42;
-/** Chỗ bom nằm dưới đất (thế giới) khi người đứng ở `pos` (chân), quay mặt `yaw`. */
+/** Người quỳ cần bấy nhiêu mét trống trước mặt cho đầu, tay và quả bom. */
+export const PLANT_ROOM = 0.54;
+/** Đặt bom sát tường: cả người (hình) lẫn bom lùi lại bấy nhiêu (thế giới, m) để đầu và bom không thò vào tường. */
+export function plantBack(pos: { x: number; y: number; z: number }, yaw: number, out: THREE.Vector3, w: BodyWorld = bodyWorld): THREE.Vector3 {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), back = PLANT_ROOM - clearAhead(w, pos.x, pos.y, pos.z, fx, fz, PLANT_ROOM, 0.13, 0.6);
+  if (back <= 0) return out.set(0, 0, 0);
+  const s = Math.min(back, clearAhead(w, pos.x, pos.y, pos.z, -fx, -fz, back, 0.25));
+  return out.set(-fx * s, 0, -fz * s);
+}
+/**
+ * Chỗ quỳ của người ở `pos` (chân), quay mặt `yaw`. Gỡ bom (`bomb`: chỗ quả bom nằm): quay về bom, nhích tới vừa tầm tay nếu lối đi
+ * trống, đứng sát quá thì lùi lại. Đặt bom (`bomb` null): lùi khỏi tường trước mặt. Hình và vùng trúng đạn cùng quỳ ở đây.
+ */
+export function kneelSpot(w: BodyWorld, pos: { x: number; y: number; z: number }, yaw: number, bomb: { x: number; z: number } | null): KneelSpot {
+  const { x, y, z } = pos, out: KneelSpot = { x: 0, y: 0, z: 0, yaw };
+  if (bomb) {
+    const bx = bomb.x - x, bz = bomb.z - z, R = KNEEL_REACH;
+    if (Math.hypot(bx, bz) > 0.12) out.yaw = Math.atan2(-bx, -bz);   // giẫm ngay trên bom thì khỏi quay, chỉ lùi lại
+    const fx = -Math.sin(out.yaw), fz = -Math.cos(out.yaw), d = bx * fx + bz * fz;
+    const go = d < R.near ? -clearAhead(w, x, y, z, -fx, -fz, Math.min(R.near - d, R.back), 0.3) : d > R.far ? clearAhead(w, x, y, z, fx, fz, Math.min(d - R.far, R.max), 0.2) : 0;
+    out.x = fx * go; out.z = fz * go;
+  } else { const b = plantBack(pos, yaw, new THREE.Vector3(), w); out.x = b.x; out.z = b.z; }
+  out.y = clamp((groundY(w, x + out.x, y, z + out.z) ?? y) - y, -0.3, 0.3);
+  return out;
+}
+/** Chỗ bom nằm dưới đất (thế giới) khi người đứng ở `pos` (chân), quay mặt `yaw`: nằm trên mặt đất thật, không thò vào tường trước mặt. */
 export function plantSpot(pos: { x: number; y: number; z: number }, yaw: number, out: THREE.Vector3): THREE.Vector3 {
-  return out.set(pos.x - Math.sin(yaw) * PLANT_BOMB_FORWARD, pos.y, pos.z - Math.cos(yaw) * PLANT_BOMB_FORWARD);
+  plantBack(pos, yaw, out);
+  const x = pos.x + out.x - Math.sin(yaw) * PLANT_BOMB_FORWARD, z = pos.z + out.z - Math.cos(yaw) * PLANT_BOMB_FORWARD;
+  return out.set(x, pos.y + clamp((groundY(bodyWorld, x, pos.y, z) ?? pos.y) - pos.y, -0.25, 0.25), z);
 }
 
 /** Một khung hình đặt bom. */

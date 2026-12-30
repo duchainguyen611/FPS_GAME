@@ -130,7 +130,7 @@ describe('Đại Dịch — lây nhiễm và huyết thanh', () => {
   });
   it('tiến hoá ở 1/3/5 người, Boss có trần riêng, buff súng tối đa +100%', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 9].map(levelFor)).toEqual([1, 2, 2, 3, 3, 4, 4, 4]);
-    expect(zombieMaxHp('mutant', 4)).toBe(9000);
+    expect(zombieMaxHp('mutant', 4)).toBe(10800);
     expect(zombieMaxHp('boss', 4)).toBe(15600);
     const r = active();
     thin(r, 1);
@@ -383,6 +383,18 @@ describe('Đại Dịch V4.1.1 — bom ký sinh', () => {
     a.serum = false; r.expose(z.id, a.id);
     expect([r.rescueHit(a.id, a.id, 9), r.cleanse(a.id, a.id), r.marked(a.id)]).toEqual([false, false, true]);
     expect([r.cleanse(a.id, h.id), r.marked(a.id)]).toEqual([true, false]);
+  });
+});
+
+describe('Đại Dịch — dính ký sinh rồi biến Chiến Giáp (người dùng 2026-12-28)', () => {
+  it('còn dấu vẫn biến được, biến xong hết dấu và không hoá quái vật nữa', () => {
+    const r = active(), z = of(r, 'zombie')[0];
+    thin(r, 2); r.tick(DT);
+    const h = of(r, 'human')[0];
+    h.serum = false; r.expose(z.id, h.id);
+    expect([r.marked(h.id), h.offer, r.chooseHero(h.id, 'blade'), r.marked(h.id)]).toEqual([true, true, true, false]);
+    run(r, PARASITE.seconds + 1);
+    expect(h.role).toBe('hero');
   });
 });
 

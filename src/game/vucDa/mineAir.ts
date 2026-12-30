@@ -1,30 +1,34 @@
 import * as THREE from 'three';
 import { hash } from '../../world/saPa/kit';
-import { gorgeOf, holes, pieceRect, room, toWorld } from '../../world/kheVong/layout';
+import { holes, pieceRect, room, toWorld } from '../../world/kheVong/layout';
 import { LIGHTING } from '../graphics';
 import { PREMUL, pointScale } from './caveFx';
 
 /**
- * Không khí mỏ: bụi than lơ lửng quanh máy quay, hơi nước bốc từ khe ải 4, tàn than từ giếng ải 5 (một lệnh vẽ, đường
+ * Không khí mỏ: bụi than lơ lửng quanh máy quay, tàn than từ giếng ải cuối (một lệnh vẽ, đường
  * bay do card đồ họa tính theo giờ), và vài luồng nắng xiên qua đỉnh vách (một lệnh vẽ). Mức Thấp không vẽ gì.
- * Chỉ dựng hạt của khe / sân đang đánh: gọi {@link MineAir.enter} khi đổi sân. Tám sân thêm có thứ rơi riêng ({@link FALL}).
+ * Chỉ dựng hạt của khe / sân đang đánh: gọi {@link MineAir.enter} khi đổi sân. Mỗi sân có thứ bay và số luồng nắng riêng ({@link FALL}).
  */
-/** Thứ bay trong không khí từng sân thêm: số hạt quanh máy quay, vận tốc gió (m/s), màu, cỡ (m), `flat`: phiến mỏng lật qua lật lại (lá, cánh hoa); `fire`: tàn lửa bốc từ khối tên này, bao nhiêu hạt. */
-export const FALL: Record<number, { n: number; wind: [number, number, number]; color: number; size: number; flat?: boolean; fire?: [string, number]; shafts?: number }> = {
-  6: { n: 130, wind: [0.3, -0.28, 0.12], color: 0xa3b8a6, size: 0.035 },              // tro lạnh
-  7: { n: 90, wind: [0.7, -0.12, 0.25], color: 0x4a4440, size: 0.04, fire: ['block', 60] },   // than bay, tàn lò
-  8: { n: 80, wind: [0.75, -0.7, 0.3], color: 0xa85a3c, size: 0.1, flat: true },       // lá trúc
-  9: { n: 80, wind: [0.4, -0.38, 0.22], color: 0xb99fdc, size: 0.07, flat: true },     // cánh hoa tím
-  10: { n: 60, wind: [0.5, 0.25, 0.2], color: 0x5a4a3e, size: 0.035, fire: ['obelisk', 80] },  // khói sém, tàn lửa
-  11: { n: 330, wind: [1.7, -1.7, 0.7], color: 0xe6eef4, size: 0.034 },                 // tuyết xiên
-  12: { n: 150, wind: [2.6, -0.12, 1.0], color: 0x9a948c, size: 0.045 },                // bụi giông khô
+/** Thứ bay trong không khí từng sân: số hạt quanh máy quay, vận tốc gió (m/s), màu, cỡ (m), `flat`: phiến mỏng lật qua lật lại (lá, cánh hoa); `fire`: tàn lửa bốc từ khối tên này, bao nhiêu hạt. */
+export const FALL: Record<number, { n: number; wind: [number, number, number]; color: number; size: number; flat?: boolean; fire?: [string, number]; /** Số luồng nắng xiên qua đỉnh vách. */ shafts: number }> = {
+  1: { n: 60, wind: [0.45, -0.1, 0.2], color: 0x6a5c4c, size: 0.03, shafts: 3 },        // bụi đường đất
+  2: { n: 130, wind: [1.1, -0.06, 0.4], color: 0x8a7a6a, size: 0.036, shafts: 0 },      // bụi quặng bay ngang
+  3: { n: 220, wind: [0.2, -5.2, 0.1], color: 0xa9bcc0, size: 0.022, shafts: 2 },       // mưa bụi, nước rỏ
+  5: { n: 50, wind: [0.2, 0.2, 0.1], color: 0xd8b070, size: 0.026, shafts: 6 },         // bụi vàng trên giếng
+  6: { n: 130, wind: [0.3, -0.28, 0.12], color: 0xa3b8a6, size: 0.035, shafts: 3 },              // tro lạnh
+  7: { n: 90, wind: [0.7, -0.12, 0.25], color: 0x4a4440, size: 0.04, fire: ['block', 60], shafts: 2 },   // than bay, tàn lò
+  8: { n: 80, wind: [0.75, -0.7, 0.3], color: 0xa85a3c, size: 0.1, flat: true, shafts: 8 },       // lá trúc
+  9: { n: 80, wind: [0.4, -0.38, 0.22], color: 0xb99fdc, size: 0.07, flat: true, shafts: 0 },     // cánh hoa tím
+  10: { n: 60, wind: [0.5, 0.25, 0.2], color: 0x5a4a3e, size: 0.035, fire: ['obelisk', 80], shafts: 0 },  // khói sém, tàn lửa
+  11: { n: 330, wind: [1.7, -1.7, 0.7], color: 0xe6eef4, size: 0.034, shafts: 0 },                 // tuyết xiên
+  12: { n: 150, wind: [2.6, -0.12, 1.0], color: 0x9a948c, size: 0.045, shafts: 0 },                // bụi giông khô
   13: { n: 60, wind: [0.2, -0.05, 0.1], color: 0xe8c88a, size: 0.026, shafts: 7 },     // bụi vàng trong nắng
 };
 export const AIR = {
   /** Số hạt bụi quanh máy quay và nửa cạnh khối bụi (m). */
   motes: 230, box: [13, 5, 13],
-  /** Số cột hơi nước ở khe ải 4, số tàn than ở giếng ải 5. */
-  steam: 56, embers: 90,
+  /** Số tàn than ở giếng sân 5. */
+  embers: 90,
   /** Độ đậm của bụi, hơi nước, luồng nắng. */
   mote: 0.5, vapour: 0.13, shaft: 0.055,
 } as const;
@@ -99,26 +103,24 @@ export class MineAir {
     const shafts = this.shafts = new THREE.Mesh(new THREE.BufferGeometry(), sm); this.keep(shafts); shafts.renderOrder = 8;
     this.enter(1);
   }
-  /** Chuyển sang không khí của sân `stage`: chỉ thay vài trăm đỉnh, không tạo vật liệu. Năm sân đầu dùng chung một bộ. */
+  /** Chuyển sang không khí của sân `stage`: chỉ thay vài trăm đỉnh, không tạo vật liệu. */
   enter(stage: number) {
-    const gorge = gorgeOf(stage), fall = FALL[stage], key = fall || stage === 5 ? String(stage) : 'goc'; if (key === this.at) return; this.at = key;
+    const fall = FALL[stage], key = String(stage); if (key === this.at) return; this.at = key;
     const P: number[] = [], S: number[] = [], K: number[] = [], add = (k: number, x: number, y: number, z: number, i: number) => { P.push(x, y, z); S.push(hash(i, 1, k), hash(i, 2, k), hash(i, 3, k), hash(i, 4, k)); K.push(k); };
     for (let i = 0; i < AIR.motes; i++) add(0, 0, 0, 0, i);
-    if (fall) {
+    {
       for (let i = 0; i < fall.n; i++) add(3, 0, 0, 0, i);
       const from = fall.fire ? room(stage).pieces.filter((p) => p.name === fall.fire![0]).map((p) => ({ ...pieceRect(stage, p), y: p.top + 0.5 })) : []; for (let i = 0; i < (from.length ? fall.fire![1] : 0); i++) { const q = from[i % from.length], u = 0.35 + hash(i, 7) * 0.3, v = 0.35 + hash(i, 8) * 0.3; add(2, q.minX + (q.maxX - q.minX) * u, q.y, q.minZ + (q.maxZ - q.minZ) * v, i); }
       const u = this.points.material.uniforms; u.uWind.value.set(...fall.wind); u.uFall.value.setHex(fall.color); u.uGrain.value.set(fall.size, fall.flat ? 1 : 0);
-    } else {
-    const all = holes(), well = all.find((h) => h.maxX - h.minX > 10)!, rifts = all.filter((h) => h !== well);
-    for (let i = 0; i < AIR.steam; i++) { const h = rifts[i % rifts.length]; add(1, h.minX + hash(i, 5) * (h.maxX - h.minX), -5.5, h.minZ + hash(i, 6) * (h.maxZ - h.minZ), i); }
-    for (let i = 0; i < AIR.embers; i++) add(2, well.minX + 1 + hash(i, 7) * (well.maxX - well.minX - 2), -6.6, well.minZ + 1 + hash(i, 8) * (well.maxZ - well.minZ - 2), i);
     }
+    const [well] = holes();
+    if (stage === 5) for (let i = 0; i < AIR.embers; i++) add(2, well.minX + 1 + hash(i, 7) * (well.maxX - well.minX - 2), -6.6, well.minZ + 1 + hash(i, 8) * (well.maxZ - well.minZ - 2), i);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 4)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1));
     this.points.geometry.dispose(); this.points.geometry = g;
     // Luồng nắng: vài dải mỗi sân, chân ở phía vách khuất nắng
     const V: number[] = [], A: number[] = [], U: number[] = [];
-    for (const r of fall ? [room(stage)] : gorge.rooms.filter((q) => !FALL[q.id])) for (let i = 0; i < (fall?.shafts ?? (r.id === 4 ? 6 : 4)); i++) {
-      const n = fall?.shafts ?? (r.id === 4 ? 6 : 4), p = toWorld(r.id, r.width * (0.3 + hash(i, r.id, 1) * 0.6), room(r.id).depth * ((i + 0.3 + hash(i, r.id, 2) * 0.4) / n)), w = 1.1 + hash(i, r.id, 3) * 1.7, l = 26 + hash(i, r.id, 4) * 8;
+    const r = room(stage), n = fall.shafts; for (let i = 0; i < n; i++) {
+      const p = toWorld(r.id, r.width * (0.3 + hash(i, r.id, 1) * 0.6), room(r.id).depth * ((i + 0.3 + hash(i, r.id, 2) * 0.4) / n)), w = 1.1 + hash(i, r.id, 3) * 1.7, l = 26 + hash(i, r.id, 4) * 8;
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { V.push(p.x, 0, p.z); A.push(w, l, hash(i, r.id, 5) * 10, 0); U.push(u, v); }
     }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); sg.setAttribute('aShaft', new THREE.Float32BufferAttribute(A, 4)); sg.setAttribute('aUv', new THREE.Float32BufferAttribute(U, 2));

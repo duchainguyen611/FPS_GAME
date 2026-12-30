@@ -59,7 +59,7 @@ export function roof(k: Kit, r: Roof) {
     const beam = (o0: number, o1: number, ya: number, yb: number, d: number, hex: number) => (X ? k.box('lacquer', Math.min(e, e + dir * d), ya, mid + o0, Math.max(e, e + dir * d), yb, mid + o1, hex, { rot: o1 - o0 > yb - ya, skip: dir < 0 ? 'e' : 'w' }) : k.box('lacquer', mid + o0, ya, Math.min(e, e + dir * d), mid + o1, yb, Math.max(e, e + dir * d), hex, { rot: o1 - o0 > yb - ya, skip: dir < 0 ? 's' : 'n' }));
     for (const t of rise > 1.6 ? [0.02, 0.36, 0.64] : [0.02, 0.5]) { const o = half * (1 - t) - 0.18; beam(-o, o, y0 + rise * t * 0.94, y0 + rise * t * 0.94 + 0.13, 0.035, 0xd0bcb0); }
     for (const s of [-1, 1]) beam(s * half * 0.42 - 0.06, s * half * 0.42 + 0.06, y0 + 0.12, y0 + rise * 0.36, 0.03, 0xc0aca0);
-    if (rise > 0.9) { const d = Math.min(1.1, rise * 0.42), c = V(0, 0, 0); k.panel('atlas', f, c[0], c[2], y0 + rise * 0.5 - d / 2, y0 + rise * 0.5 + d / 2, d, 0.045, ATLAS.drum); }
+    if (rise > 0.9) { const d = Math.min(1.1, rise * 0.42), c = V(0, 0, 0); k.panel('atlas', f, c[0], c[2], y0 + rise * 0.5 - d / 2, y0 + rise * 0.5 + d / 2, d, 0.045, ATLAS.lotus); }
   }
   // Bờ nóc: thân vữa vôi xám, hai đầu cong lên, úp ngói; cuộn mây ở đầu
   const R = (s: number) => { const e = 1 - Math.min(1, Math.max(0, Math.min(s - lo, hi - s)) / (reach * 1.15)); return e * e * (high ? 0.34 : 0.14); }, V = (s: number, o: number, y: number): V3 => (X ? [s, y, mid + o] : [mid + o, y, s]), M = Math.max(8, Math.round((hi - lo) / 1.3)), bh = high ? 0.36 : 0.26, tint = 0xd8d2c0;

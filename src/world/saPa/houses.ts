@@ -131,7 +131,7 @@ function windowUnit(k: Mold, w: Wall, c: number, r: Rect2, post: number, lit: bo
   w.bar('planks', a0, a0 + s, y0, y1, i0, i1, paint); w.bar('planks', a1 - s, a1, y0, y1, i0, i1, paint); w.bar('planks', a0 + s, a1 - s, y0, y0 + s, i0, i1, paint); w.bar('planks', a0 + s, a1 - s, y1 - s, y1, i0, i1, paint);
   w.bar('planks', cx - 0.03, cx + 0.03, y0 + s, y1 - s, i0, i1 + 0.012, paint); for (const t of [0.36, 0.68]) w.bar('planks', a0 + s, a1 - s, y0 + H * t - 0.014, y0 + H * t + 0.014, i0, i1 - 0.012, paint);
   const t = 0.09;
-  w.bar('planks', a0 - t, a0, y0, y1 + t, -0.01, T, post); w.bar('planks', a1, a1 + t, y0, y1 + t, -0.01, T, post); w.bar('planks', a0 - t - 0.04, a1 + t + 0.04, y1, y1 + t + 0.02, -0.01, T + 0.012, post);
+  w.bar('planks', a0 - t, a0, y0, y1 + t, 0, T, post); w.bar('planks', a1, a1 + t, y0, y1 + t, 0, T, post); w.bar('planks', a0 - t - 0.04, a1 + t + 0.04, y1, y1 + t + 0.02, 0, T + 0.012, post);
   w.bar('planks', a0 - t - 0.05, a1 + t + 0.05, y0 - 0.075, y0, -D * 0.5, 0.075, post);
   snowSill(k, w, a0 + 0.01, a1 - 0.01, y0, -D + 0.05, 0.07, seed);
   if (shut > 0.1) for (const e of [-1, 1]) {
@@ -162,7 +162,7 @@ function doorUnit(k: Mold, w: Wall, r: Rect2, post: number, seed: number) {
     w.bar('plain', hx - 0.018, hx + 0.018, 1.03, 1.066, -D + 0.04, -D + 0.072, IRON);
   }
   const t = 0.1;
-  w.bar('planks', a0 - t, a0, 0.02, y1 + t, -0.01, T, post); w.bar('planks', a1, a1 + t, 0.02, y1 + t, -0.01, T, post); w.bar('planks', a0 - t - 0.05, a1 + t + 0.05, y1, y1 + t + 0.03, -0.01, T + 0.01, post);
+  w.bar('planks', a0 - t, a0, 0.02, y1 + t, 0, T, post); w.bar('planks', a1, a1 + t, 0.02, y1 + t, 0, T, post); w.bar('planks', a0 - t - 0.05, a1 + t + 0.05, y1, y1 + t + 0.03, 0, T + 0.01, post);
   w.bar('granite', a0 - 0.06, a1 + 0.06, 0, 0.055, -D, 0.075, 0xd2cdc4);
   // Giấy đỏ dán lanh tô ngày Tết
   for (let i = 0; i < 3; i++) { const a = cx + (i - 1) * 0.24 + (hash(seed, i, 8) - 0.5) * 0.02; w.flat('plain', a - 0.075, a + 0.075, y1 + 0.022 + hash(seed, i, 9) * 0.012, y1 + 0.112, T + 0.013, i === 1 ? 0xb83226 : 0xa62a22, 0.9, 1); w.flat('plain', a - 0.03, a + 0.03, y1 + 0.045, y1 + 0.09, T + 0.0155, 0xd8a640); }
@@ -255,7 +255,7 @@ function counter(k: Mold, w: Wall, r: Rect2, post: number, seed: number) {
     else { k.lathe('straw', p[0], p[1], p[2], [[R, 0], [R * 1.35, 0.075 * s]], 9, 0xc8a270); k.lathe('plain', p[0], p[1] + 0.055 * s, p[2], [[R * 1.25, 0], [R * 0.8, 0.045 * s], [0, 0.06 * s]], 7, [0xb8452c, 0xd8a03c, 0x7c8c4a][i % 3]); }
   }
   w.bar('planks', a0 - 0.12, a1 + 0.12, y0 - 0.07, y0, -0.05, 0.078, post); const t = 0.1;
-  w.bar('planks', a0 - t, a0, y0, y1 + t, -0.01, 0.06, post); w.bar('planks', a1, a1 + t, y0, y1 + t, -0.01, 0.06, post); w.bar('planks', a0, a1, y1, y1 + t, -0.01, 0.06, post);
+  w.bar('planks', a0 - t, a0, y0, y1 + t, 0, 0.06, post); w.bar('planks', a1, a1 + t, y0, y1 + t, 0, 0.06, post); w.bar('planks', a0, a1, y1, y1 + t, 0, 0.06, post);
   w.image('atlas', c - 2.3, c + 2.3, 0.34, 0.92, 0.062, ATLAS.brocade[Math.floor(hash(seed, 7) * 4)]);
 }
 

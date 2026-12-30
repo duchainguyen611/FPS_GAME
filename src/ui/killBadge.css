@@ -1,0 +1,30 @@
+/* Huy hiệu hạ gục dưới tâm ngắm (killBadge.ts) */
+#killbanner { --w: clamp(118px, 22.5vh, 270px); --u: calc(var(--w) / 200); position: absolute; left: 50%; top: calc(50% + 70px); width: var(--w); transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 5px rgba(0,0,0,.5)); }
+#killbanner svg { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 49%; }
+#killbanner text { font-family: var(--hub-head); font-weight: 800; }
+#killbanner .gl { opacity: .62; }
+#killbanner .sh { opacity: 0; }
+#killbanner > b { display: block; margin: calc(5 * var(--u)) -40% 0; font: 800 calc(20 * var(--u))/1.15 var(--hub-head); letter-spacing: .16em; text-indent: .16em; white-space: nowrap; color: var(--t); text-shadow: 0 0 calc(11 * var(--u)) color-mix(in srgb, var(--t) 70%, transparent), 0 1px 3px #000, 0 0 2px rgba(0,0,0,.8); }
+#killbanner > i { display: block; font: 800 calc(13 * var(--u))/1.2 var(--hub-head); letter-spacing: .2em; text-indent: .2em; color: #ff6b5b; text-shadow: 0 0 calc(9 * var(--u)) rgba(255,74,58,.65), 0 1px 3px #000, 0 0 2px rgba(0,0,0,.8); }
+#killbanner.show { opacity: 1; }
+#killbanner.off { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(.95); transition: opacity .23s ease-in, transform .23s ease-in; }
+#killbanner :is(.nb, .ch) { transform-box: view-box; transform-origin: 100px 60px; }
+#killbanner.in svg { animation: kbIn .22s cubic-bezier(.2,.9,.25,1); }
+#killbanner.in .ar { animation: kbAr .24s cubic-bezier(.15,.9,.3,1) backwards; animation-delay: calc(70ms + var(--i) * 30ms); }
+#killbanner.in .gl { animation: kbGl .55s ease-out; }
+#killbanner.in .sh { animation: kbSh .42s ease-out .14s; }
+#killbanner.in > :is(b, i) { animation: kbTx .2s ease-out .1s backwards; }
+#killbanner.in .ch { animation: kbCh .28s cubic-bezier(.2,.9,.3,1) .05s backwards; }
+/* Hạ tiếp khi huy hiệu còn hiện: khung đứng yên, số nảy lên, cặp mũi tên mới bung ra */
+#killbanner.more .nb { animation: kbNb .2s cubic-bezier(.2,.9,.3,1); }
+#killbanner.more .gl { animation: kbGl .5s ease-out; }
+#killbanner.more .sh { animation: kbSh .42s ease-out; }
+#killbanner.more .ar.new { animation: kbAr .24s cubic-bezier(.15,.9,.3,1) backwards; }
+#killbanner.more .ch { animation: kbCh .28s cubic-bezier(.2,.9,.3,1) backwards; }
+@keyframes kbIn { 0% { opacity: 0; transform: scale(1.5); } 65% { opacity: 1; transform: scale(.97); } 100% { transform: none; } }
+@keyframes kbAr { 0% { opacity: 0; transform: translateX(var(--dx)); } 100% { opacity: 1; transform: none; } }
+@keyframes kbGl { 0% { opacity: 1; } 100% { opacity: .62; } }
+@keyframes kbSh { 0% { opacity: .5; transform: translateX(0) skewX(-16deg); } 100% { opacity: 0; transform: translateX(120px) skewX(-16deg); } }
+@keyframes kbTx { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+@keyframes kbCh { 0% { opacity: 0; transform: rotate(-45deg) scale(1.35); } 100% { opacity: 1; transform: none; } }
+@keyframes kbNb { 0% { transform: scale(1.4); } 100% { transform: none; } }

@@ -49,7 +49,7 @@ function contourOf(areas: Area[]): Seg[] {
   return out;
 }
 /** Gò đất vùi hai đầu cầu băng tải bắc ngang trời (rooms.ts, `over`): [ải, y, cao đầu trái, cao đầu phải], đầu cầu cách mép sân 9 m. */
-const MOUNDS: readonly (readonly [number, number, number, number])[] = [[1, 25, 10.6, 14.2], [4, 29.6, 9.8, 12.4], [4, 78, 12.2, 9.8]];
+const MOUNDS: readonly (readonly [number, number, number, number])[] = [[1, 25, 10.6, 14.2]];
 interface Site { salt: number; areas: Area[]; contour: Seg[]; len: number; mounds: { x: number; z: number; h: number }[] }
 const sites = GORGES.map((g: Gorge): Site => {
   const areas = g.rooms.map((r, i) => ({ w: r.width / 2, za: toWorld(r.id, 0, 0).z, zb: toWorld(r.id, r.width, r.depth).z, id: r.id, more: i + 1 < g.rooms.length || crosses(r.id, 'exit'), pre: crosses(r.id, 'entry'), top: TOP[r.id - 1] })), contour = contourOf(areas);
@@ -93,28 +93,36 @@ export function height(x: number, z: number, d: number) {
   return mix(rim + hill, -4, sm(74, 116, d));
 }
 /**
- * Sắc riêng của vách đá, cây cỏ quanh tám sân thêm (năm sân gốc không có): `rock` nhân vào màu đá, `top` phủ mặt ngửa
- * đậm `k` (tro, lá rụng, tuyết, cát), `leaf` màu lá và cỏ. Giữa hai sân màu chuyển dần dọc hành lang nối.
+ * Sắc và chất của vách, đồi quanh từng sân. `rock`: hệ số nhân lên ảnh đá; `top`, `k`: lớp phủ mặt ngửa và độ dày; `leaf`, `mix`: màu cây cỏ;
+ * `band`: độ rõ của tầng đá sáng tối; `rust`: vệt ố rỉ; `moss`: rêu; `seam`: màu vỉa chạy ngang vách (than, thạch anh, băng, quặng…).
  */
-export interface Cast { rock: number[]; top: number[]; k: number; leaf: number[][]; mix: number }
-const rgb = (hex: number) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+export interface Cast { rock: number[]; top: number[]; k: number; leaf: number[][]; mix: number; band: number; rust: number; moss: number; seam: number[] }
+const rgb = (h: number) => { const l = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return [l((h >> 16) / 255), l(((h >> 8) & 255) / 255), l((h & 255) / 255)]; };
+type Row = [number, number[], number, number, number[], number, number, number, number, number];
 const CASTS: Record<number, Cast> = Object.fromEntries(([
-  [6, [0.84, 0.93, 0.86], 0x59655a, 0.55, [0x465a3a, 0x54683f, 0x5e6844, 0x3f5140], 0.8],   // tro lạnh, rêu sẫm
-  [7, [1.0, 0.95, 0.9], 0x6d6660, 0.4, [0x6a7a3c, 0x7a843d, 0x8a8648, 0x5c6f38], 0.35],   // bụi than
-  [8, [0.98, 0.84, 0.78], 0x7d3a2c, 0.6, [0xa23a28, 0xb84c2c, 0x8c2f26, 0xc26a34], 1],   // lá đỏ phủ đá
-  [9, [0.92, 0.9, 1.04], 0x8d86a4, 0.45, [0x6e5a92, 0x8a70ae, 0x4c5c5c, 0x5a6e58], 0.85],   // hoa tím
-  [10, [1.0, 0.85, 0.72], 0x5e4438, 0.55, [0x8a6a30, 0x9c7636, 0x74502c, 0x6e6a38], 0.85],   // đá nung, cỏ cháy
-  [11, [0.9, 0.99, 1.1], 0xe6eef6, 0.96, [0xb8c8cc, 0x8fa6a4, 0xd4dee4, 0x6f8a84], 0.85],   // tuyết phủ
-  [12, [0.82, 0.86, 0.98], 0x5c6070, 0.45, [0x4c5a48, 0x59664e, 0x646a50, 0x3e4c48], 0.8],   // đá ướt giông
-  [13, [1.1, 0.99, 0.84], 0xcaa873, 0.4, [0xa08c3c, 0x8a8a3e, 0xb89a44, 0x748044], 0.75],   // nắng vàng
-] as [number, number[], number, number, number[], number][]).map(([id, rock, top, k, leaf, m]) => [id, { rock, top: rgb(top).map((c) => c * (k > 0.9 ? 1.7 : 1)), k, leaf: leaf.map(rgb), mix: m }]));
-const blend: Cast = { rock: [1, 1, 1], top: [0, 0, 0], k: 0, leaf: [], mix: 0 };
-/** Sắc của vách ở độ sâu `z` trong khe đang dựng; null ở khe 0. */
-export function castAt(z: number): Cast | null {
-  const i = areaOf(z), a = areas[i], c = CASTS[a.id]; if (!c) return null;
+  // sân, đá, lớp phủ, dày, lá, tỉ lệ lá riêng, tầng, ố rỉ, rêu, vỉa
+  [1, [0.96, 0.99, 1.0], 0x8d8474, 0.3, [0x8a8a48, 0x9a9452, 0x77803e, 0x6a7a3a], 0.6, 0.75, 0.35, 0.5, 0x3a3d43],   // đá phiến vỉa than, cỏ khô
+  [2, [0.98, 0.96, 0.95], 0x6e6a66, 0.35, [0x6e7440, 0x857c48, 0x5e6438, 0x8f8650], 0.5, 0.5, 0.7, 0.2, 0x2c2e33],   // đá phiến đen, gỉ sắt
+  [3, [0.9, 1.0, 0.98], 0x5f7254, 0.55, [0x4c7038, 0x5c8240, 0x3f6236, 0x6e8c48], 0.9, 0.25, 0.15, 1.2, 0x6f8078],   // đá ẩm rêu xanh quanh nhà bơm
+  [4, [1.02, 0.99, 0.94], 0x84796a, 0.3, [0x4c6638, 0x3f5a34, 0x5f6f3c, 0x747c42], 0.6, 0.45, 0.3, 0.5, 0x35373c],   // đá xếp lớp nâu xám
+  [5, [0.94, 0.98, 1.02], 0x9a8a5e, 0.35, [0x6d7a3a, 0x8a8440, 0x5a6c36, 0xa08c44], 0.7, 0.3, 0.25, 0.5, 0x7a6a34],   // vách giếng thiêng, vỉa đồng
+  [6, [0.86, 0.92, 0.88], 0x59655a, 0.45, [0x465a3a, 0x54683f, 0x5e6844, 0x3f5140], 0.8, 0.25, 0.05, 1, 0x7c8a78],   // tro lạnh, rêu sẫm
+  [7, [1.02, 0.96, 0.9], 0x5a5450, 0.45, [0x6a7a3c, 0x7a843d, 0x8a8648, 0x5c6f38], 0.35, 0.35, 0.55, 0.1, 0x27262a],   // đá đen bụi than
+  [8, [0.86, 0.84, 0.86], 0x7d3a2c, 0.5, [0xa23a28, 0xb84c2c, 0x8c2f26, 0xc26a34], 1, 0.35, 0.1, 0.3, 0x5c2c26],   // lá đỏ phủ đá
+  [9, [0.93, 0.92, 1.04], 0x8d86a4, 0.4, [0x6e5a92, 0x8a70ae, 0x4c5c5c, 0x5a6e58], 0.85, 0.2, 0, 0.3, 0xbab2d0],   // đá mây trắng, vỉa thạch anh, hoa tím
+  [10, [1.04, 0.86, 0.74], 0x5e4438, 0.5, [0x8a6a30, 0x9c7636, 0x74502c, 0x6e6a38], 0.85, 0.3, 0.6, 0, 0x2a2422],   // đá nung, cỏ cháy
+  [11, [0.95, 1.0, 1.06], 0xe6eef6, 0.96, [0xb8c8cc, 0x8fa6a4, 0xd4dee4, 0x6f8a84], 0.85, 0.2, 0, 0, 0x9cc8de],   // tuyết phủ, vỉa băng
+  [12, [1.04, 0.92, 0.88], 0x5c6070, 0.4, [0x4c5a48, 0x59664e, 0x646a50, 0x3e4c48], 0.8, 0.2, 0.2, 0.2, 0x40586e],   // đá xanh ướt giông
+  [13, [0.88, 0.94, 1.02], 0xcaa873, 0.35, [0xa08c3c, 0x8a8a3e, 0xb89a44, 0x748044], 0.75, 0.6, 0.1, 0, 0x9c8b70],   // sa thạch nắng vàng
+] as Row[]).map(([id, rock, top, k, leaf, m, band, rust, moss, seam]) => [id, { rock, top: rgb(top).map((c) => c * (k > 0.9 ? 1.7 : 1)), k, leaf: leaf.map(rgb), mix: m, band, rust, moss, seam: rgb(seam) }]));
+const blend: Cast = { rock: [1, 1, 1], top: [0, 0, 0], k: 0, leaf: [], mix: 0, band: 0, rust: 0, moss: 0, seam: [0, 0, 0] };
+/** Sắc của vách ở độ sâu `z` trong khe đang dựng; ở hành lang nối thì pha dần sang sân bên cạnh. Dùng chung một ô nhớ. */
+export function castAt(z: number): Cast {
+  const i = areaOf(z), a = areas[i], c = CASTS[a.id];
   const far: Area | undefined | null = z < a.zb ? areas[i + 1] : z > a.za && i ? areas[i - 1] : null, o = far && CASTS[far.id]; if (!o) return c;
   const t = 0.5 * sm(0, LINK.len / 2, z < a.zb ? a.zb - z : z - a.za);
-  for (let v = 0; v < 3; v++) { blend.rock[v] = mix(c.rock[v], o.rock[v], t); blend.top[v] = mix(c.top[v], o.top[v], t); } blend.k = mix(c.k, o.k, t); blend.leaf = c.leaf; blend.mix = c.mix; return blend;
+  for (let v = 0; v < 3; v++) { blend.rock[v] = mix(c.rock[v], o.rock[v], t); blend.top[v] = mix(c.top[v], o.top[v], t); blend.seam[v] = mix(c.seam[v], o.seam[v], t); }
+  for (const n of ['k', 'band', 'rust', 'moss'] as const) blend[n] = mix(c[n], o[n], t); blend.leaf = c.leaf; blend.mix = c.mix; return blend;
 }
 /** Sân gần nhất theo z: số thứ tự trong khe, từ 0. */
 export const areaOf = (z: number) => { for (let i = 0; i < areas.length; i++) if (z >= areas[i].zb - LINK.len / 2) return i; return areas.length - 1; };

@@ -1,6 +1,7 @@
 /** Kinh tế giữa các vòng + quy tắc mua đồ (logic thuần, kiểm thử được). */
 import type { RoundReason } from './match';
-import { GRENADE_LIMIT, GRENADE_MAX, priceOf, WEAPONS, type GrenadeId, type WeaponId } from './weapons';
+import { isFunGun } from './gunRigs';
+import { GRENADE_LIMIT, GRENADE_MAX, isGun, priceOf, WEAPONS, type GrenadeId, type WeaponId } from './weapons';
 
 export const ECON = {
   start: 800,
@@ -69,7 +70,7 @@ export const BUY_ITEMS: BuyItem[] = [
   gun('awp', 'sniper', 'both'),
   { id: 'vest', name: 'Giáp thân', group: 'gear', side: 'both' },
   { id: 'vestHelmet', name: 'Giáp + mũ', group: 'gear', side: 'both' },
-  { id: 'kit', name: 'Bộ gỡ bom', group: 'gear', side: 'defend' },
+  { id: 'kit', name: 'Bộ gỡ lõi', group: 'gear', side: 'defend' },
   { id: 'luuChop', name: 'Lựu chớp', group: 'grenade', side: 'both' },
   { id: 'luuKhoi', name: 'Lựu khói', group: 'grenade', side: 'both' },
   { id: 'luuNo', name: 'Lựu nổ', group: 'grenade', side: 'both' },
@@ -81,6 +82,8 @@ export const BUY_ITEMS: BuyItem[] = [
 export interface Buyer {
   money: number;
   side: 'attack' | 'defend';
+  /** Đang ở chế độ giải trí: mua được cả súng chỉ có ở đó. */
+  fun?: boolean;
   armor: number;
   helmet: boolean;
   kit: boolean;
@@ -98,14 +101,19 @@ export function costOf(id: BuyId, b: Pick<Buyer, 'side' | 'armor' | 'helmet'>): 
   return priceOf(id, b.side);
 }
 
+/** Mã món có thật, dùng cho lệnh mua gửi qua mạng: món của menu Đặt bom hoặc bất kỳ khẩu súng nào (bán hay không do checkBuy xét theo chế độ). */
+export const isBuyId = (id: unknown): id is BuyId => typeof id === 'string' && (BUY_ITEMS.some((i) => i.id === id) || (Object.hasOwn(WEAPONS, id) && isGun(WEAPONS[id as WeaponId])));
+
 export function checkBuy(id: BuyId, b: Buyer): BuyCheck {
-  const item = BUY_ITEMS.find((i) => i.id === id);
-  if (!item) return { ok: false, cost: 0, reason: 'Không bán' };
+  // Chế độ giải trí bán mọi súng cho cả hai phe (người dùng 2026-12-29: Tử chiến không cần chọn phe)
+  const item = BUY_ITEMS.find((i) => i.id === id) ?? (b.fun && isWeaponBuy(id) && isGun(WEAPONS[id]) && !WEAPONS[id].forge ? gun(id, 'gear', 'both') : undefined);
+  if (isWeaponBuy(id) && WEAPONS[id].forge) return { ok: false, cost: 0, reason: 'Chỉ rèn được trong Vượt ải' };
+  if (!item) return { ok: false, cost: 0, reason: isWeaponBuy(id) && isFunGun(id) ? 'Chỉ có ở chế độ giải trí' : 'Không bán' };
   const cost = costOf(id, b);
-  if (item.side !== 'both' && item.side !== b.side) return { ok: false, cost, reason: 'Không dành cho phe này' };
+  if (!b.fun && item.side !== 'both' && item.side !== b.side) return { ok: false, cost, reason: 'Không dành cho phe này' };
   if (id === 'vest' && b.armor >= 100) return { ok: false, cost, reason: 'Đã có giáp' };
   if (id === 'vestHelmet' && b.armor >= 100 && b.helmet) return { ok: false, cost, reason: 'Đã có giáp và mũ' };
-  if (id === 'kit' && b.kit) return { ok: false, cost, reason: 'Đã có bộ gỡ bom' };
+  if (id === 'kit' && b.kit) return { ok: false, cost, reason: 'Đã có bộ gỡ lõi' };
   if (item.group === 'grenade') {
     const g = id as GrenadeId;
     if (b.grenades.filter((x) => x === g).length >= GRENADE_LIMIT[g]) return { ok: false, cost, reason: 'Đã đủ loại lựu này' };

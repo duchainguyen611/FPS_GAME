@@ -4,7 +4,8 @@ import { LINK, type Piece } from './layout';
 import { localRect } from './local';
 import { CRETE, IRON, LUMP, PAINT, TIN, WOOD, YELLOW } from './parts';
 import { cane, coil, COPPER, courses, crystal, dim, flame, insulator, moonDisc, plume, sunDisc, VOLT } from './relics';
-import { board, HALF, ringOf } from './structures';
+import { board, crestOn, HALF, ringOf } from './structures';
+import type { Own } from './own/types';
 import type { Yard } from './yard';
 
 /**
@@ -52,7 +53,7 @@ export const STYLE: Record<number, Style> = {
       both((m) => { const c = m * (A + 0.34); f.block(CRETE, c - 0.42, 0, -0.52, c + 0.42, 0.6, 0.52, 0.08, 0x737d75, { ao: 0.5, rough: 0.05, seed: m + 3 }); for (let i = 0; i < 5; i++) f.block(CRETE, c - 0.33, 0.58 + i * 0.94, -0.42, c + 0.33, 1.53 + i * 0.94, 0.42, 0.05, [0x88928a, 0x7d877f, 0x929c92][(i + 3) % 3], { rough: 0.03, seed: m + i * 3 }); f.block(CRETE, m * (A + 2.2) - 0.3, 3.9, -0.36, m * (A + 2.2) + 0.3, 6.0, 0.36, 0.06, 0x88928a, { seed: m }); f.at(m * (A + 1.75), 0, 0, 0, () => eave(f, 1.35, 5.95, 0.85, 0.62, 0x66706a)); f.box(CRETE, m > 0 ? A : -A - 2.4, 5.3, -0.28, m > 0 ? A + 2.4 : -A, 5.85, 0.28, 0x7b857d); lantern(f, m * 3.35, 4.2, 0.55, 0.2, 0.42, 0x46d8c8, 0x2c3230); });
       f.block(CRETE, -A - 0.5, 4.2, -0.38, A + 0.5, 5.3, 0.36, 0.06, 0x7f8981, { rough: 0.04, seed: 8 }); f.block(CRETE, -A - 0.7, 5.28, -0.46, A + 0.7, 5.62, 0.46, 0.06, 0x949e94, { seed: 9 }); for (let i = 0; i < 9; i++) f.box('glow', -3.2 + i * 0.8 - 0.05, 5.38, 0.455, -3.2 + i * 0.8 + 0.05, 5.52, 0.47, 0x46d8c8, { skip: 'nb' }); both((m) => f.block(CRETE, m * 2.7 - 0.3, 5.6, -0.34, m * 2.7 + 0.3, 6.6, 0.34, 0.05, 0x88928a)); f.box(CRETE, -2.4, 5.6, -0.2, 2.4, 6.6, 0.2, 0x5e6862); eave(f, 4.3, 6.55, 1.15, 0.95, 0x66706a); f.lathe('bronze', 0, 7.5, 0, [[0.3, 0], [0.4, 0.2], [0.16, 0.5], [0.2, 0.62], [0, 0.95]], 8, 0x77806a);
     },
-    leaf: (f) => { both((m) => { f.block(CRETE, m > 0 ? 0.03 : -A, 0, -0.3, m > 0 ? A : -0.03, 4.2, 0.0, 0.06, 0x6d776f, { ao: 0.5, rough: 0.03, seed: m + 1 }); for (const [a, b, c, d] of [[0.4, 0.4, 3.6, 0.55], [0.4, 3.6, 3.6, 3.75], [0.4, 0.4, 0.55, 3.75], [3.45, 0.4, 3.6, 3.75]]) f.box(CRETE, m > 0 ? a : -c, b, -0.02, m > 0 ? c : -a, d, 0.05, 0x8f998f, { skip: 'n' }); f.drum('bronze', [m * 0.62, 2.0, 0.02], [m * 0.62, 2.0, 0.09], 0.22, 10, 0x77806a); }); sunDisc(f, 0, 2.6, 0.02, 0.01, 4); ringOf(f, 0, 2.55, 0.02, 1.25, 0.08, 28, 0x8b957f, 0.06); ringOf(f, 0, 2.55, 0.02, 0.75, 0.05, 24, 0x8b957f, 0.05); f.box('glow', -0.025, 0.1, -0.06, 0.025, 4.1, 0.012, 0x46d8c8, { skip: 'nb' }); },
+    leaf: (f) => { both((m) => { f.block(CRETE, m > 0 ? 0.03 : -A, 0, -0.3, m > 0 ? A : -0.03, 4.2, 0.0, 0.06, 0x6d776f, { ao: 0.5, rough: 0.03, seed: m + 1 }); for (const [a, b, c, d] of [[0.4, 0.4, 3.6, 0.55], [0.4, 3.6, 3.6, 3.75], [0.4, 0.4, 0.55, 3.75], [3.45, 0.4, 3.6, 3.75]]) f.box(CRETE, m > 0 ? a : -c, b, -0.02, m > 0 ? c : -a, d, 0.05, 0x8f998f, { skip: 'n' }); f.drum('bronze', [m * 0.62, 1.05, 0.02], [m * 0.62, 1.05, 0.09], 0.2, 10, 0x77806a); }); crestOn(f, 0, 2.62, 0.02, 1.2, 0x8b957f, 0x46d8c8, 0.1); f.box('glow', -0.025, 0.1, -0.06, 0.025, 4.1, 0.012, 0x46d8c8, { skip: 'nb' }); },
   },
   // ───── 7 Lò Trên Mây: gạch chịu lửa đai thép; cổng lò treo búa máy; giỏ lửa trên trụ gạch ─────
   7: {
@@ -145,6 +146,21 @@ export function ownWall(yd: Yard, p: Piece) {
   const st = STYLE[yd.id], r = localRect(yd.id, p), long = p.d > p.w, q = Math.round(p.x * 7 + p.y * 3 + yd.id * 100), H = p.top;
   if (long) { const left = p.x < yd.W / 2, f = yd.base(p.y), y = left ? p.y - p.d / 2 : p.y + p.d / 2; f.at(left ? r.maxX : r.minX, 0, yd.wz(y), left ? HALF : -HALF, () => st.wall(f, p.d, H, p.w, q)); return; }
   const front = p.y > yd.D / 2, f = yd.base(p.y); f.at(front ? r.minX : r.maxX, 0, front ? r.maxZ : r.minZ, front ? 0 : Math.PI, () => st.wall(f, p.w, H, p.d, q));
+}
+/** Tường của sân theo hàm vẽ `draw` (own/types.ts); tường dài cắt khúc 25 m theo khúc sân. Khung: x dọc tường từ 0, mặt nhìn từ sân là z = 0. */
+export function drawWall(yd: Yard, p: Piece, draw: NonNullable<Own['wall']>) {
+  const r = localRect(yd.id, p), long = p.d > p.w, q = Math.round(p.x * 7 + p.y * 3 + yd.id * 100), H = p.top, put = (y: number, x: number, z: number, yaw: number, L: number, T: number, k: number) => { const f = yd.base(y), s = yd.small(y); f.at(x, 0, z, yaw, () => s.at(x, 0, z, yaw, () => draw(f, s, L, H, T, k))); };
+  if (!long) { const front = p.y > yd.D / 2; put(p.y, front ? r.minX : r.maxX, front ? r.maxZ : r.minZ, front ? 0 : Math.PI, p.w, p.d, q); return; }
+  const left = p.x < yd.W / 2, n = Math.max(1, Math.ceil(p.d / 25));
+  for (let i = 0; i < n; i++) { const a = p.y - p.d / 2 + (p.d * i) / n, b = a + p.d / n; put((a + b) / 2, left ? r.maxX : r.minX, yd.wz(left ? a : b), left ? HALF : -HALF, b - a, p.w, q + i * 17); }
+}
+/** Khung cổng theo hàm vẽ `draw` (own/types.ts), kèm biển tên sân kế và khối đổ bóng. */
+export function drawGate(yd: Yard, y: number, sign: string | null, draw: NonNullable<Own['gate']>) {
+  const f = yd.base(y), s = yd.small(y), Z = yd.wz(y);
+  f.at(0, 0, Z, 0, () => s.at(0, 0, Z, 0, () => {
+    draw(f, s); if (sign) board(f, sign, 0, 4.76, 0.46, 7.0);
+    f.shade(() => { for (const m of [-1, 1]) f.box(CRETE, m > 0 ? A + 0.06 : -A - 0.58, 0, -0.3, m > 0 ? A + 0.58 : -A - 0.06, 5.6, 0.3, 0, { skip: 'b' }); f.box(CRETE, -A, 4.3, -0.28, A, 5.3, 0.28, 0); });
+  }));
 }
 /** Khung cổng riêng của sân thêm ở độ sâu `y`; `sign`: biển tên sân kế; `shut`: cổng đóng kín ở đầu khe, mặt trước quay vào sân. */
 export function ownGate(yd: Yard, y: number, sign: string | null, shut = false) {

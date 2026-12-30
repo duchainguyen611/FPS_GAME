@@ -30,10 +30,10 @@ describe('Keybinds', () => {
   it('trùng phím: đổi chỗ hai hành động và báo rõ', () => {
     const kb = new Keybinds(memStore());
     const r = kb.set('reload', 0, 'KeyT');
-    expect(r.swappedWith).toBe('addEnemy');
-    expect(r.message).toContain('Thêm bia địch');
+    expect(r.swappedWith).toBe('aimRestart');
+    expect(r.message).toContain('Làm lại lượt tập');
     expect(kb.get('reload')[0]).toBe('KeyT');
-    expect(kb.get('addEnemy')[0]).toBe('KeyR');
+    expect(kb.get('aimRestart')[0]).toBe('KeyR');
     expect(kb.translate('KeyT')).toBe('KeyR');
     expect(kb.translate('KeyR')).toBe('KeyT');
   });
@@ -50,7 +50,7 @@ describe('Keybinds', () => {
     kb.set('reload', 0, 'KeyT');
     kb.reset('reload');
     expect(kb.get('reload')[0]).toBe('KeyR');
-    expect(kb.get('addEnemy')[0]).toBe('KeyT');
+    expect(kb.get('aimRestart')[0]).toBe('KeyT');
     kb.set('jump', 0, 'KeyV');
     kb.reset();
     expect(kb.isDefault()).toBe(true);

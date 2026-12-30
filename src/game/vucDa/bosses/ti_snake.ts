@@ -1,11 +1,16 @@
 import * as THREE from 'three';
+import { singing, type Voice } from '../mouth';
 import { XaFx } from './ti_snake_fx';
 import type { BossPose, BossView } from '../zodiac';
 import { clamp, damp, Hinh, mix, nhip, quay, SIDES, So, span, wrap, type Khung } from './ty_rat_khung';
-import { day, DOT, KHUC, LINH, LK, xaHinh } from './ti_snake_hinh';
+import { day, DOT, KHUC, LINH, LK, SN, SUON, TREO, TRON, xaHinh } from './ti_snake_hinh';
 
-const TAU = Math.PI * 2, HA = 25, V = () => new THREE.Vector3(), _a = V(), _b = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4();
+const TAU = Math.PI * 2, HA = 25, V = () => new THREE.Vector3(), _a = V(), _b = V(), _c = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), TRUC = new THREE.Vector3(0, 0, 1);
 /** Độ cao giáp ngực và đỉnh đầu theo pha, khớp hộp trong ti_snake.body.ts (yếu: pha 1 y 1,8–2,9; pha 2, 3 y 2,6–4,1; z −1,9…−1,5). */
+/** Đốt thân nằm theo mặt sàn: bậc cao hoặc thấp hơn chỗ đứng tới chừng này mét (cao hơn thì BossRoom đã đẩy cả thân ra), dốc lên mỗi mét thân, và khoảng thân nằm ngang trước mép bậc. */
+const BAC = 0.7, DOC = 1.1, HIEN = 0.35;
+/** Giáp ngực và khúc cổ gục phủ lên các điểm này: nằm trên chỗ cao nhất. */
+const NAM = [[0.45, -1.84], [0.45, -1.2], [0.45, -2.5], [1, -1.84], [-0.1, -1.84]] as const;
 const NGUC = [2.36, 3.32, 3.35], DAU = [3.79, 5.39, 5.62];
 
 /** Đường cong hai đoạn đi từ đầu qua giữa cổ xuống gốc, tra theo độ dài. */
@@ -36,13 +41,15 @@ class XaView extends Hinh implements BossView {
   readonly e = new So({ ...REST });
   private readonly c = new Cong(); private readonly sc = [new Cong(), new Cong()];
   private readonly pos = Array.from({ length: DOT }, V); private readonly ups = Array.from({ length: DOT }, V); private readonly sp = Array.from({ length: LINH }, V);
+  /** Các điểm trên trục cổ mà xương mang bám vào. */ private readonly moc = Array.from({ length: SUON + 1 }, V);
+  /** Mặt sàn dưới từng đốt so với chỗ đứng, và phần của đốt đi theo nó (cổ dựng cao: 0, thân cuộn: 1). */ private readonly san = new Float32Array(DOT); private readonly theo = new Float32Array(DOT);
   private dist = 0; private go = 0; private px = 0; private pz = 0; private pyaw = 0; private turn = 0; private on = false; private who = 1;
   constructor() { super(); this.root = this.k.root; this.reset(); }
   reset() { super.reset(); this.on = false; this.dist = 0; this.go = this.turn = 0; }
   /** Miệng đang phun: chiêu ba đầu thì là đầu tới lượt. */
   mouth(out: THREE.Vector3) { return this.k.bone[this.who === 0 ? 'lH' : this.who === 2 ? 'rH' : 'head'].localToWorld(out.set(0, -0.2, -1.45)); }
 
-  update(b: BossPose, t: number, dt: number, floorAt?: (x: number, z: number) => number) {
+  update(b: BossPose, t: number, dt: number, floorAt?: (x: number, z: number) => number, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { e, k } = this, g = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t), sw = Math.sin(t * 1.15), br = Math.sin(t * 1.9); let rate = 7, shake = 0;
     const lv = this.m2 + this.m3, H = lv < 1 ? mix(DAU[0], DAU[1], lv) : mix(DAU[1], DAU[2], lv - 1), M = lv < 1 ? mix(NGUC[0], NGUC[1], lv) : mix(NGUC[1], NGUC[2], lv - 1);
     e.home();
@@ -123,7 +130,7 @@ class XaView extends Hinh implements BossView {
       const buckle = span(el, 0.76, 1.94), drop = span(el, 1.16, 2.19);
       const bounce = span(el, 2.2, 2.34) - span(el, 2.34, 2.6);
       const still = span(el, 2.24, 3.51);
-      rate = 18; g.my = mix(M, 0.64, buckle); g.mz = mix(-0.98, -1.84, buckle);
+      rate = 18; g.my = mix(M, 0.64 + Math.max(...NAM.map(([x, z]) => this.ground(b, floorAt, x, z))), buckle); g.mz = mix(-0.98, -1.84, buckle);
       g.mx = 0.33 + 0.12 * buckle; g.lean = mix(0.25, 1.45, buckle);
       g.hx = mix(-0.28 - 0.42 * recoil, 1.48, drop);
       g.hy = mix(H + 0.48 * recoil, 0.715 + this.ground(b, floorAt, 1.78, -3.95), drop) + 0.16 * bounce;
@@ -154,8 +161,8 @@ class XaView extends Hinh implements BossView {
     const arch = (1 - this.m2) * (1 - span(this.dead, 0.72, 1.87)) * (1 - span(q.low, 0, 0.53));
     for (let i = 0; i < DOT; i++) {
       const s = i * KHUC, p = pos[i], R = day(s);
-      if (s <= c.len) { c.at(s, p); continue; }
-      const u = s - c.len, n = clamp(phi / TAU), rr = mix(r0, 1.97 * q.cr, clamp(n * 1.15)), step = was ? KHUC : u; phi += step / rr; was = 1;
+      this.theo[i] = 0; if (s <= c.len) { c.at(s, p); continue; }
+      const u = s - c.len, n = clamp(phi / TAU), rr = mix(r0, 1.97 * q.cr, clamp(n * 1.15)), step = was ? KHUC : u; phi += step / rr; was = 1; this.theo[i] = span(phi, 0, 1.4);
       // Xoay cuộn: vòng dưới quay nhiều, chỗ nối cổ đứng yên.
       const f = phi + spin * span(phi, 0, 8), y = mix(y0, R, clamp(phi / (TAU * 0.92))) + 0.03 * Math.sin(t * 1.9 - i * 0.5) * (1 - clamp(n));
       // Pha đầu, khúc sau nhô cao phía sau gáy, vòng trước ngập một phần trong nước.
@@ -167,6 +174,7 @@ class XaView extends Hinh implements BossView {
         const j = i - HA, o = pos[i - 1]; if (j === 1) { _b.subVectors(o, pos[i - 2]); this.tailYaw = Math.atan2(_b.x, _b.z); } const yaw = this.tailYaw + q.ta * Math.min(1, j / 2.5) + q.tc * j + 0.07 * Math.sin(t * 1.6 - j * 0.6), pit = q.tp * Math.min(1, j / 3) + q.tq * j + 0.03 * Math.sin(t * 2.1 - j * 0.5), cp = Math.cos(pit); _a.set(o.x + Math.sin(yaw) * cp * KHUC, Math.max(R, o.y + Math.sin(pit) * KHUC), o.z + Math.cos(yaw) * cp * KHUC); p.lerp(_a, 1 - go);
       }
     }
+    if (floorAt) this.drape(b, floorAt, 1 - span(q.low, 0, 0.53));
     // Chót đuôi rung khi lấy đà.
     if (st === 'warn' || st === 'shift') pos[DOT - 1].y += 0.05 * Math.sin(t * 50);
     // Hướng lưng truyền dần từ giữa cuộn lên đầu và ra đuôi.
@@ -174,7 +182,7 @@ class XaView extends Hinh implements BossView {
 
     // Đầu nhìn thẳng tới mục tiêu, không phụ thuộc cổ cong thế nào.
     B.head.position.copy(pos[0]); quay(B.head.quaternion, q.hp + 0.02 * Math.sin(t * 1.9), q.yaw, q.rol); _a.set(0, 0.05, -0.1).applyQuaternion(B.head.quaternion); B.head.position.add(_a); k.holdAll();
-    const angle = q.jaw * 0.97;
+    q.jaw = singing(b.kind, q.jaw, voice); const angle = q.jaw * 0.97;
     k.nudge('jaw', 0, 0, 0, -angle); k.tow('jaw');
     k.nudge('hong', 0, 0, 0, -angle * 0.5).scale.set(1, 0.26 + Math.sin(angle * 0.5) * 1.51, Math.cos(angle * 0.5));
     k.nudge('luoi', 0, 0, 0.42 * (1 - q.tong), angle * 0.68 + 0.09 * Math.sin(t * 13) * q.tong, 0.15 * Math.sin(t * 7) * q.tong);
@@ -202,16 +210,43 @@ class XaView extends Hinh implements BossView {
     this.fx.update(t, this.m2, this.m3, this.open, st === 'intro' ? b.introT : -1, this.dead, q.low, q.ngoc);
   }
 
+  /**
+   * Mang mọc từ cổ: từng khúc xương nằm đúng trên trục cổ, hướng theo dây cung giữa hai điểm cổ liền nhau, nên cổ uốn thế nào gốc mang cũng chìm trong thân.
+   * `gap` 0: xòe hết; lớn dần: xương sườn cụp lại, mang hẹp đi và ngả ra sau. Khuyên ngọc rủ thẳng từ viền.
+   */
   private hood(t: number, br: number) {
-    const q = this.e.q, B = this.k.bone, fold = span(this.dead, 1.15, 2.25);
-    const spread = 0.69 + 0.37 * this.m2 + 0.08 * this.m3;
-    for (const s of SIDES) {
-      const hood = B[s < 0 ? 'bL' : 'bR'];
-      hood.position.lerpVectors(this.c.h, this.c.m, 0.43);
-      hood.position.z += 0.47; hood.position.y += 0.28 * (1 - fold);
-      const flex = 0.03 * br + 0.047 * Math.sin(t * 30) * q.flap;
-      quay(hood.quaternion, mix(0.05, -1.38, fold), -s * (q.gap * 0.76 + flex) * (1 - fold), -s * 0.11 * q.gap);
-      hood.scale.set(spread, 0.78 + 0.27 * this.m2, 1);
+    const q = this.e.q, B = this.k.bone, p = this.moc, len = clamp(this.c.l[16] * 1.06, 1.7, 3.3), top = 0.2, step = len / SUON;
+    const cup = clamp(q.gap / 1.35, -0.1, 1), rongRa = (0.84 + 0.24 * this.m2 + 0.05 * this.m3) * mix(1, 0.4, Math.max(0, cup) ** 1.6) * (1 + 0.012 * br);
+    for (let i = 0; i <= SUON; i++) { const s = (top + i * step) / KHUC, j = Math.floor(s); p[i].lerpVectors(this.pos[j], this.pos[j + 1], s - j); }
+    // Cổ bè ngang theo mang cho liền khối.
+    for (let i = 1; i <= 5; i++) B['c' + i].scale.x = 1 + 0.2 * (1 - cup) * Math.sin((Math.PI * i) / 6);
+    for (let i = 0; i < SUON; i++) {
+      const j = Math.round((top + (i + 0.5) * step) / KHUC); _z.subVectors(p[i + 1], p[i]); const dai = _z.length(); _z.divideScalar(dai);
+      // Cổ cong gắt thì viền mang chỉ cong bớt cho tròn, khỏi gãy góc; tâm khúc vẫn nằm đúng giữa cổ.
+      _z.lerp(_a.subVectors(p[SUON], p[0]).normalize(), 0.45).normalize(); _c.addVectors(p[i], p[i + 1]).multiplyScalar(0.5).addScaledVector(_z, -dai / 2);
+      // Cổ vặn thì mang chỉ vặn theo một nửa: gốc nằm trên trục nên xoay quanh trục không làm hở, hai bên vẫn cân.
+      _x.crossVectors(this.ups[j], _z).normalize(); _a.set(1, 0, 0).addScaledVector(_z, -_z.x); if (_a.lengthSq() > 0.05) _x.lerp(_a.normalize(), 0.5).normalize(); _y.crossVectors(_z, _x); _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+      for (const d of SIDES) {
+        const o = B[(d < 0 ? 'bL' : 'bR') + i], rung = 0.02 * br + 0.05 * Math.sin(t * 30 - i * 0.9) * q.flap;
+        o.position.copy(_c); o.quaternion.copy(_q).multiply(_r.setFromAxisAngle(TRUC, d * (0.5 * Math.max(0, cup) + rung))); o.scale.set(rongRa, 1, dai / SN);
+      }
+    }
+    for (const d of SIDES) TREO.forEach(({ khuc, at }, i) => {
+      // Đúng điểm trên viền như da mang: trộn khúc xương giữ chỗ treo với hai khúc kề.
+      const o = B[(d < 0 ? 'kL' : 'kR') + i]; o.position.set(0, 0, 0);
+      for (const [j, w] of TRON) { const g = B[(d < 0 ? 'bL' : 'bR') + (khuc + j)]; o.position.addScaledVector(_a.set(at.x * d, at.y, at.z - j * SN).multiply(g.scale).applyQuaternion(g.quaternion).add(g.position), w); }
+      quay(o.quaternion, 0.07 * Math.sin(t * 2.3 + i * 1.7), this.e.q.yaw * 0.3 - d * 0.25, d * (0.05 + 0.07 * Math.sin(t * 1.9 + i)));
+    });
+  }
+
+  /** Thân dài hơn chỗ nó đứng: đốt nào gác qua mép thềm thì nằm trên thềm, các đốt kề dốc dần lên nên không khúc nào chìm vào đá. `k` 0: còn lặn dưới nước. */
+  private drape(b: BossPose, floorAt: NonNullable<Parameters<BossView['update']>[3]>, k: number) {
+    const { pos, san, theo } = this; let flat = true;
+    for (let i = 0; i < DOT; i++) { const g = this.ground(b, floorAt, pos[i].x, pos[i].z); san[i] = Math.abs(g) > BAC ? 0 : g * k; if (Math.abs(san[i]) > 0.01) flat = false; }
+    if (flat) return;
+    for (let i = 0; i < DOT; i++) {
+      let up = san[i]; for (let j = Math.max(0, i - 3); j <= Math.min(DOT - 1, i + 3); j++) up = Math.max(up, san[j] - DOC * Math.max(0, Math.abs(i - j) * KHUC - HIEN));
+      const p = pos[i]; p.y = Math.max(day(i * KHUC) + up, p.y + up * theo[i]);
     }
   }
 

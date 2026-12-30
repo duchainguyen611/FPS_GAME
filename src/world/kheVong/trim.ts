@@ -8,7 +8,7 @@ import { PAVES } from './paves';
 import { heap, outfit, pennants, wallAt, wire, type Own, type Side } from './props';
 import { brazier, cane, coil, courses, COPPER, crystal, dim, flame, insulator, mast, moonDisc, plume, stele, sunDisc, VOLT } from './relics';
 import type { Work } from './slice';
-import { HALF, ringOf } from './structures';
+import { crestOn, HALF, ringOf } from './structures';
 import { lantern, ownLamp } from './style';
 import { smooth } from './textures';
 import { KIT, LOW } from './wares';
@@ -161,7 +161,7 @@ export const TRIM: Record<number, (yd: Yard) => Work<Pool[]>> = {
   // Sân Mặt Trời: ray vàng nắng, gương đồng trên tường, cổng mặt trời đóng cuối khe
   13: function* (yd) {
     const T = [0xb8a888, 0xa39474, 0xc6b692, 0x948666]; paving(yd, 17.2, 0.8, 22.8, 37.4, 1.4, T, 0.16, 97, (x, y) => Math.hypot(x - 20, y - 19.4) > 3.3); PAVES[13](yd); for (const y of [11, 24]) { railPath(yd, [[4.6, y], [10, y], [16, y]], false, y); railPath(yd, [[24, y], [30, y], [35.4, y]], false, y + 1); }
-    { const f = yd.base(19); f.at(0, 0.03, yd.wz(19.4), 0, () => { ringOf(f, 0, 0, 0, 2.35, 0.08, 36, 0xa88a56, 0.012); ringOf(f, 0, 0, 0, 1.55, 0.05, 30, 0xa88a56, 0.012); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28319, w = 0.12, P = (t: number, r: number): V3 => [Math.sin(t) * r, Math.cos(t) * r, 0.01]; f.tri('bronze', P(a - w, 1.62), P(a + w, 1.62), P(a, i % 2 ? 2.0 : 2.24), [0, 0], [1, 0], [0, 1], 0xa88a56); f.tri('bronze', P(a + w, 1.62), P(a - w, 1.62), P(a, i % 2 ? 2.0 : 2.24), [0, 0], [1, 0], [0, 1], 0xa88a56); } }, -HALF); }
+    { const f = yd.base(19); f.at(0, 0.03, yd.wz(19.4), 0, () => { ringOf(f, 0, 0, 0, 2.35, 0.08, 36, 0xa88a56, 0.012); crestOn(f, 0, 0, 0, 1.8, 0xa88a56, 0xffd870, 0.012); }, -HALF); }
     finale(yd, (f) => {
       for (const m of [-1, 1]) { f.block(CRETE, m * 3.95 - 0.55, 0, -0.6, m * 3.95 + 0.55, 6.6, 0.24, 0.12, 0xb09f7e, { ao: 0.6, rough: 0.04, seed: m + 4 }); for (const y of [1.2, 3.2, 5.2]) f.box('bronze', m * 3.95 - 0.57, y, -0.3, m * 3.95 + 0.57, y + 0.2, 0.275, 0x9a7c4c); f.block(CRETE, m * 3.95 - 0.7, 6.5, -0.7, m * 3.95 + 0.7, 6.9, 0.36, 0.1, 0xc0b08c, { seed: 6 }); }
       f.box('bronze', -3.45, 0, -0.1, 3.45, 6.7, 0.03, 0x6f5a38, { skip: 'n', ao: 0.7 }); f.box(IRON, -0.05, 0, 0.0, 0.05, 6.7, 0.07, 0x4b3d2c, { skip: 'n' }); for (const y of [0.5, 5.9]) f.box('bronze', -3.45, y, 0, 3.45, y + 0.22, 0.09, 0x9a7c4c, { skip: 'n' }); for (let i = 0; i < 12; i++) for (const y of [0.61, 6.01]) f.lathe('bronze', -3.2 + i * 0.582, y - 0.06, 0.09, [[0.07, 0], [0.05, 0.1], [0, 0.12]], 6, 0xc9a566);

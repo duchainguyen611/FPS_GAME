@@ -3,7 +3,7 @@ import { SOLIDS, solidBoxes } from '../src/world/coLang/layout';
 import { curbTop } from '../src/world/coLang/build';
 
 // Lỗi 2026-12-25 "thanh hành lang tàng hình": mặt trên thành cầu thang quay xuống nên bị ẩn, còn hộp va chạm vẫn chặn.
-describe('thành cầu thang và bia Di Tích Cổ nhìn thấy được', () => {
+describe('thành cầu thang và bi đình Di Tích Cổ', () => {
   it('mặt trên mọi thành cầu thang ngửa lên trời', () => {
     const curbs = SOLIDS.filter((s) => s.stairs && s.lift);
     expect(curbs.length).toBeGreaterThan(0);
@@ -13,15 +13,10 @@ describe('thành cầu thang và bia Di Tích Cổ nhìn thấy được', () =>
       expect(u[1] * v[0] - u[0] * v[1], JSON.stringify(s)).toBeGreaterThan(0);
     }
   });
-  it('hộp va chạm bia đá ôm theo tấm bia, không phình ra khoảng trống hai bên', () => {
-    const steles = SOLIDS.filter((s) => s.shape === 'stele');
-    expect(steles.length).toBe(2);
-    for (const s of steles) {
-      const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, tall = solidBoxes(s).filter((b) => b.maxY > 1);
-      const hit = (px: number, pz: number) => tall.some((b) => px > b.minX && px < b.maxX && pz > b.minZ && pz < b.maxZ);
-      expect(hit(x, z)).toBe(true);
-      expect(hit(x, z + 0.4)).toBe(false);
-      expect(hit(x + 0.72, z)).toBe(false);
+  it('hai bi đình để trống: không còn bia, đứng và đi xuyên giữa bốn cột được', () => {
+    for (const [x0, z0, x1, z1] of [[-26, -14, -21, -9], [18, -21, 23, -16]]) {
+      const inside = SOLIDS.flatMap(solidBoxes).filter((b) => b.maxY > 0.05 && b.minY < 2 && b.maxX > x0 + 0.6 && b.minX < x1 - 0.6 && b.maxZ > z0 + 0.6 && b.minZ < z1 - 0.6);
+      expect(inside).toEqual([]);
     }
   });
 });

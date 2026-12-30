@@ -1,0 +1,74 @@
+{
+  "ty_rat": [
+    ["Your names are in my book of the dead!", "Tên các ngươi đã nằm trong sổ tử của ta!"],
+    ["Rise, my dead! Drag them under!", "Dậy đi, lũ vong hồn! Lôi chúng xuống đất!"],
+    ["Ten thousand souls, return to me!", "Vạn hồn, quy về với ta!"],
+    ["The book is closed.", "Sổ tử khép lại rồi."]
+  ],
+  "suu": [
+    ["I carry mountains. You are only dust!", "Ta cõng cả núi. Các ngươi chỉ là hạt bụi!"],
+    ["My hammer will bury you!", "Búa của ta sẽ chôn vùi các ngươi!"],
+    ["Let the temple fall on us all!", "Cho đền thờ sập xuống hết đi!"],
+    ["The mountain has fallen.", "Núi đổ mất rồi."]
+  ],
+  "dan": [
+    ["You walked into my forest. Now bleed!", "Đã bước vào rừng của ta thì phải đổ máu!"],
+    ["Four claws! No escape!", "Bốn vuốt cùng ra! Hết đường thoát!"],
+    ["Kneel for my judgment!", "Quỳ xuống nghe ta phán quyết!"],
+    ["A king never kneels.", "Vua không bao giờ quỳ."]
+  ],
+  "mao": [
+    ["The moon is mine, and so are you!", "Vầng trăng là của ta, các ngươi cũng vậy!"],
+    ["Which one of me is real?", "Đâu mới là ta thật?"],
+    ["I will devour the moon itself!", "Ta sẽ nuốt luôn cả mặt trăng!"],
+    ["The moon is full again.", "Trăng lại tròn rồi."]
+  ],
+  "hac_long_dia_tam": [
+    ["You woke the dragon. Now you burn!", "Các ngươi đã đánh thức rồng. Cháy hết đi!"],
+    ["Taste my fire!", "Nếm lửa của ta đi!"],
+    ["Today, the sun dies!", "Hôm nay, mặt trời sẽ tắt!"],
+    ["The deep well takes me back.", "Giếng sâu đón ta về."]
+  ],
+  "ti_snake": [
+    ["Come closer. My venom is waiting!", "Lại gần đây. Nọc độc của ta đang chờ!"],
+    ["I will crush your bones!", "Ta sẽ siết nát xương các ngươi!"],
+    ["Three heads! One poison!", "Ba cái đầu! Một dòng độc!"],
+    ["My crown is broken.", "Vương miện của ta vỡ rồi."]
+  ],
+  "ngo": [
+    ["Run! Nothing outruns my fire!", "Chạy đi! Không ai nhanh hơn lửa của ta!"],
+    ["My wheels will grind you down!", "Bánh xe của ta sẽ nghiền nát các ngươi!"],
+    ["The whole sky burns with me!", "Cả bầu trời sẽ cháy cùng ta!"],
+    ["My fire has gone cold.", "Lửa của ta nguội mất rồi."]
+  ],
+  "mui": [
+    ["No one leaves my mountain alive!", "Không ai sống sót rời khỏi núi của ta!"],
+    ["Let the ice rain down!", "Mưa băng, trút xuống!"],
+    ["Fortress of ice, crush them all!", "Thành băng, nghiền nát hết chúng nó!"],
+    ["The ice is melting.", "Băng đang tan."]
+  ],
+  "than": [
+    ["Six arms to tear you apart!", "Sáu cánh tay này sẽ xé xác các ngươi!"],
+    ["Catch this, little humans!", "Đỡ lấy này, lũ người tí hon!"],
+    ["Hear my drums of war!", "Nghe trống trận của ta đây!"],
+    ["The thunder is silent.", "Sấm tắt rồi."]
+  ],
+  "dau": [
+    ["Dawn will never come again!", "Bình minh sẽ không bao giờ trở lại!"],
+    ["Face my blade of jade!", "Đỡ lưỡi đao ngọc của ta!"],
+    ["I am the last sun!", "Ta chính là mặt trời cuối cùng!"],
+    ["The dawn has come.", "Bình minh tới rồi."]
+  ],
+  "tuat": [
+    ["Three heads, and all of them are hungry!", "Ba cái đầu, đầu nào cũng đói!"],
+    ["My chains are broken!", "Xích của ta đứt hết rồi!"],
+    ["The gates of hell are open!", "Cửa địa phủ đã mở!"],
+    ["Silence, at last.", "Cuối cùng cũng yên lặng."]
+  ],
+  "thiet_giac": [
+    ["This mine will be your grave!", "Hầm mỏ này sẽ là mồ của các ngươi!"],
+    ["Blades of iron, burn!", "Kiếm sắt, bừng cháy!"],
+    ["I will blow up this whole mine!", "Ta sẽ cho nổ tung cả khu mỏ này!"],
+    ["The furnace is dead.", "Lò lửa tắt rồi."]
+  ]
+}

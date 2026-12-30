@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { GUN_PAINT, GUN_PATTERN, paintGun, paintRole, patternGun } from '../../../src/game/gunPaint';
-import { BUY_ITEMS, isWeaponBuy } from '../../../src/game/economy';
-import { WEAPONS } from '../../../src/game/weapons';
+import { GUN_GLOW, GUN_PAINT, GUN_PATTERN, paintGun, paintRole, patternGun } from '../../../src/game/gunPaint';
+import { isGun, WEAPONS } from '../../../src/game/weapons';
 
-/** Súng bán trong cửa hàng (không tính lựu). */
-const SHOP_GUNS = BUY_ITEMS.map((i) => i.id).filter((id) => isWeaponBuy(id) && WEAPONS[id].kind !== 'grenade');
+/** Mọi khẩu súng lấy được trong cửa hàng của các chế độ. */
+const SHOP_GUNS = Object.values(WEAPONS).filter(isGun).map((d) => d.id);
 
 /** Mesh 3 đỉnh với màu đỉnh cho sẵn (sRGB hex) và vật liệu tên `mat`. */
 function mesh(name: string, mat: string, hexes: string[]) {
@@ -39,6 +38,18 @@ describe('paintRole', () => {
     expect(paintRole(mesh('decoy_detail', 'metal', ['#808080']), 'metal')).toBeNull();
     expect(paintRole(mesh('Pump', 'poly', ['#808080']), 'poly')).toBe('pump');
     expect(paintRole(mesh('fp', 'skin', ['#808080']), 'skin')).toBeNull();
+  });
+});
+
+describe('súng lò rèn: thếp vàng và phần sáng', () => {
+  it('giữ màu riêng dù nằm trong băng đạn; mỗi khẩu đủ hai màu này và tự phát sáng', () => {
+    const g = new THREE.Group(); g.name = 'Magazine';
+    const band = mesh('x', 'gold', ['#808080']), core = mesh('y', 'gem', ['#808080']); g.add(band, core);
+    expect(paintRole(band, 'gold')).toBe('gold');
+    expect(paintRole(core, 'gem')).toBe('gem');
+    const forge = Object.values(WEAPONS).filter((d) => d.forge).map((d) => d.id);
+    expect(forge).toHaveLength(5);
+    for (const id of forge) { expect(GUN_PAINT[id], id).toMatchObject({ gold: expect.any(String), gem: expect.any(String) }); expect(GUN_GLOW[id]?.on, id).toBe('gem'); }
   });
 });
 

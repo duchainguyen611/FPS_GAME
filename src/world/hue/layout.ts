@@ -22,7 +22,7 @@ import { WATERSIDE, watersideBoxes } from './waterside';
  * là lối có trần (hầm): nhà phía trên giữ lại làm trần. Vật cản riêng (SOLIDS) vẽ đúng bằng hộp va chạm.
  * Di tích (hồ sen, cầu đá, bình phong, Cổng Rồng, Cổng gỗ, Chợ Mái, đình, cây cảnh, hào) giữ nguyên hình từ bản
  * Huế cũ, chỉ dời chỗ: hình trong map_hue.glb, hộp va chạm trong monuments.json (world/hue/monuments.ts).
- * Chính điện dựng lại theo Thế Miếu (Đại Nội Huế) ở temple.ts; hàng bày trên sạp chợ ở goods.ts.
+ * Chính điện (kiểu dáng hư cấu) ở temple.ts; hàng bày trên sạp chợ ở goods.ts.
  */
 
 /** Cột c của bản vẽ → x mép tây ô. */
@@ -148,13 +148,13 @@ export const WATER = [
 
 /**
  * Đồ Huế đặt sát tường các lối đi (thay thùng gỗ, không chắn giữa đường), kích thước thật, mỗi chỗ một kiểu:
- * vạc đồng, cụm chum sành, chậu sứ cây cảnh, bia đá, nghê đá, đèn đá, đò sông Hương. Hình ở relics.ts.
+ * bể sen đá, cụm chum sành, chậu sứ cây cảnh, bia đá, nghê đá, đèn đá, đò gỗ. Hình ở relics.ts.
  * Khung riêng của mỗi món: u dọc tường, v từ tường ra lối đi, tâm đáy ở gốc.
  */
-export type RelicKind = 'vac' | 'chum' | 'chau' | 'bia' | 'nghe' | 'den' | 'do' | 'binhPhong' | 'cuuDinh';
+export type RelicKind = 'beSen' | 'chum' | 'chau' | 'bia' | 'nghe' | 'den' | 'do' | 'binhPhong' | 'huSen';
 /** Kích thước: w dọc tường, d ra lối đi, h cao (m). */
 export const RELIC_DIM: Record<RelicKind, { w: number; d: number; h: number; gap: number }> = {
-  vac: { w: 1.9, d: 1.9, h: 1.25, gap: 0.35 },
+  beSen: { w: 1.9, d: 1.9, h: 1.25, gap: 0.35 },
   chum: { w: 2.85, d: 0.95, h: 1.0, gap: 0.08 },
   chau: { w: 1.1, d: 1.1, h: 1.05, gap: 0.25 },
   bia: { w: 1.3, d: 0.6, h: 2.1, gap: 0.15 },
@@ -162,26 +162,26 @@ export const RELIC_DIM: Record<RelicKind, { w: number; d: number; h: number; gap
   den: { w: 0.7, d: 0.7, h: 2.0, gap: 0.3 },
   do: { w: 4.6, d: 1.4, h: 1.4, gap: 0.1 },
   binhPhong: { w: 7, d: 0.9, h: 4.5, gap: 0 },
-  cuuDinh: { w: 7.8, d: 1.5, h: 2.75, gap: 0 },
+  huSen: { w: 7.8, d: 1.5, h: 2.75, gap: 0 },
 };
 /** Một món: tâm đáy (cx, cz), pháp tuyến (nx, nz) từ tường ra lối đi. */
 export interface Relic { kind: RelicKind; cx: number; cz: number; nx: number; nz: number; /** Độ cao nền chỗ đặt (mặc định 0). */ y?: number }
-/** Hàng đỉnh đồng: bệ đá cao `base`, hai cánh dài `wing` rộng `wingW`, ba đỉnh bán kính `r` cách nhau `gap`. */
-export const CUU_DINH = { base: 1.3, wing: 2.4, wingW: 0.9, r: 0.82, gap: 2.2 } as const;
+/** Hàng hũ sen: bệ đá cao `base`, hai cánh dài `wing` rộng `wingW`, ba hũ bán kính `r` cách nhau `gap`. */
+export const LOTUS_JARS = { base: 1.3, wing: 2.4, wingW: 0.9, r: 0.82, gap: 2.2 } as const;
 type LBox = [number, number, number, number, number, number];
 /** Hộp va chạm trong khung riêng [u0, y0, v0, u1, y1, v1] (tán cây cảnh không chặn). */
 export function relicLocalBoxes(kind: RelicKind): LBox[] {
   const D = RELIC_DIM[kind], hw = D.w / 2, hd = D.d / 2;
   switch (kind) {
-    case 'vac': { const r = hw * 0.95, k = r * 0.65; return [[-r, 0, -k, r, D.h, k], [-k, 0, -r, k, D.h, r]]; }
+    case 'beSen': { const r = hw * 0.95, k = r * 0.65; return [[-r, 0, -k, r, D.h, k], [-k, 0, -r, k, D.h, r]]; }
     case 'chum': return [-0.95, 0, 0.95].map((u) => [u - 0.42, 0, -0.42, u + 0.42, D.h, 0.42] as LBox);
     case 'chau': return [[-hw, 0, -hd, hw, D.h, hd]];
     case 'bia': return [[-hw, 0, -hd, hw, 0.4, hd], [-0.5, 0.4, -0.12, 0.5, D.h, 0.12]];
     case 'nghe': return [[-hw, 0, -hd, hw, 0.6, hd], [-0.3, 0.6, -0.55, 0.3, D.h, 0.6]];
     case 'den': return [[-hw, 0, -hd, hw, 0.25, hd], [-0.3, 0.25, -0.3, 0.3, D.h, 0.3]];
     case 'binhPhong': return [[-hw, 0, -hd, hw, D.h, hd]];
-    case 'cuuDinh': {
-      const Q = CUU_DINH, k = Q.r * 0.65;
+    case 'huSen': {
+      const Q = LOTUS_JARS, k = Q.r * 0.65;
       return [[-hw, 0, -hd, hw, Q.base, hd], [-hw, 0, hd, -hw + Q.wingW, Q.base, hd + Q.wing], [hw - Q.wingW, 0, hd, hw, Q.base, hd + Q.wing],
         ...[-Q.gap, 0, Q.gap].flatMap((u): LBox[] => [[u - Q.r, Q.base, -k, u + Q.r, D.h, k], [u - k, Q.base, -Q.r, u + k, D.h, Q.r]])];
     }
@@ -226,15 +226,15 @@ export const BRIDGE_SCREEN = { x: -9, z: -4.4 };
 const placed = (rel: Relic): Solid[] => { RELICS.push(rel); return relicSolids(rel); };
 const bridgeScreen = () => placed({ kind: 'binhPhong', cx: BRIDGE_SCREEN.x, cz: BRIDGE_SCREEN.z, nx: 0, nz: 1 });
 /**
- * Khu A: hàng đỉnh đồng trên bệ đá như sân Thế Miếu (người dùng 2026-12-26: một người đặt bom không có chỗ an toàn). Bệ và hai
+ * Khu A: hàng hũ sứ men lam trên bệ đá (người dùng 2026-12-26: một người đặt bom không có chỗ an toàn). Bệ và hai
  * cánh cao 1,3 m che người quỳ khỏi phía Thủ (nam, đông, tây), mở về bắc nơi Công đi vào; đứng thì vẫn bắn nhau qua được.
  */
 export const SITE_A_COVER = { x: 36, z: 23.6 };
-const siteACover = () => placed({ kind: 'cuuDinh', cx: SITE_A_COVER.x, cz: SITE_A_COVER.z, nx: 0, nz: -1, y: Y.terrace });
+const siteACover = () => placed({ kind: 'huSen', cx: SITE_A_COVER.x, cz: SITE_A_COVER.z, nx: 0, nz: -1, y: Y.terrace });
 /** Tâm ô bản vẽ (hàng r0..r1, cột c0..c1). */
 const at = (r0: number, r1: number, c0: number, c1: number): [number, number] => [(cellX(c0) + cellX(c1 + 1)) / 2, (cellZ(r0) + cellZ(r1 + 1)) / 2];
 
-/** Chỗ đặt Chính điện (kiểu Thế Miếu, temple.ts): giữa bệ đá, mặt bệ 3,6 m. */
+/** Chỗ đặt Chính điện (temple.ts): giữa bệ đá, mặt bệ 3,6 m. */
 export const TEMPLE_AT = { x: (cellX(84) + cellX(92)) / 2, y: Y.plinth, z: (cellZ(51) + cellZ(64)) / 2 };
 
 // ── Sân Điện (A): nền đá +2 m, Chính điện (bệ đá đặc +1,6 m). Chỗ nấp trên sân là ba khẩu đại bác và hai bình
@@ -258,7 +258,7 @@ const siteA: Solid[] = [
   SC(44, 45, 80, 81, 0, Y.terrace, 'wall', 'stone', { floor: true }),
   S(cellX(82), Y.terrace, cellZ(46), cellX(88), Y.terrace + 1, cellZ(46) + 0.35, 'planter', 'stone'),
   S(cellX(82), Y.terrace + 1, cellZ(46), cellX(88), Y.terrace + 4, cellZ(46) + 0.35, 'planter', 'stone', { noShot: true, hidden: true }),
-  // Chính điện kiểu Thế Miếu trên bệ (hình ở temple.ts): thân điện + hai tầng mái, chỉ là hộp va chạm
+  // Chính điện trên bệ (hình ở temple.ts): thân điện + hai tầng mái, chỉ là hộp va chạm
   ...templeBoxes(TEMPLE_AT.x, TEMPLE_AT.y, TEMPLE_AT.z).map((b) => S(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, 'wall', 'lacquer', { hidden: true })),
 ];
 
@@ -317,12 +317,12 @@ const moat: Solid[] = [
 const props: Solid[] = [
   ...relic('do', ...at(8, 9, 36, 37)), ...relic('chum', ...at(9, 10, 50, 51)),     // Bến sông
   ...relic('chau', ...at(6, 7, 24, 25)),                                           // Phố cổ
-  ...relic('bia', ...at(6, 7, 62, 63)), ...relic('vac', ...at(12, 13, 77, 79)),    // Đường hào
+  ...relic('bia', ...at(6, 7, 62, 63)), ...relic('beSen', ...at(12, 13, 77, 79)),    // Đường hào
   ...relic('chum', ...at(14, 15, 9, 11)),                                          // Hầm trên
   ...relic('nghe', ...at(28, 29, 31, 32)), ...relic('den', ...at(37, 38, 53, 54)), // Sân Hồ sen
   ...relic('bia', ...at(32, 33, 67, 68)),                                          // Đường dài
-  ...relic('vac', ...at(52, 53, 40, 42)), ...relic('chau', ...at(58, 59, 45, 46)), // Đường giữa
-  ...relic('vac', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Rồng (vạc giữa mép nam, đối diện Cổng Rồng)
+  ...relic('beSen', ...at(52, 53, 40, 42)), ...relic('chau', ...at(58, 59, 45, 46)), // Đường giữa
+  ...relic('beSen', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Rồng (bể sen giữa mép nam, đối diện Cổng Rồng)
   ...relic('den', ...at(78, 79, 60, 61)), ...relic('chau', ...at(81, 82, 76, 77)), // Đại Nội, hành lang Thềm
   ...bridgeScreen(), ...siteACover(),
   // Lư hương đồng giữa Đường giữa (bệ đá, hình vẽ riêng ở decor)

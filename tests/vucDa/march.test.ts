@@ -5,8 +5,8 @@ import { followOf, inRoom, jointShift, ROUTE, room, toWorld } from '../../src/wo
 import { bench } from './drive';
 
 describe('Vượt ải: đi bộ từ sân này sang sân kế', () => {
-  it('tuyến đi qua đủ 13 sân, mỗi sân một lần, rồng ở cuối', () => {
-    expect(ROUTE).toEqual([1, 2, 3, 4, 13, 6, 7, 8, 9, 10, 11, 12, 5]);
+  it('tuyến đi qua đủ 12 sân, mỗi sân một lần, rồng ở cuối', () => {
+    expect(ROUTE).toEqual([1, 2, 3, 13, 6, 7, 8, 9, 10, 11, 12, 5]);
     expect(followOf(5)).toBeNull();
   });
   it('hai đầu hầm nối khớp nhau', () => {

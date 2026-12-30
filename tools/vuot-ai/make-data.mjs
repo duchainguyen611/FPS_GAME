@@ -10,7 +10,7 @@ const read = (f) => JSON.parse(fs.readFileSync(path.join(src, f), 'utf8')), out 
 const rename = (v) => JSON.parse(JSON.stringify(v).replaceAll('Khe Vọng', 'Vượt Ải'));
 const z = read('zodiac.json'), e = read('enemies.json'), r = read('rewards.json');
 save('zodiac', rename({ ...z, bosses: undefined, list: undefined, thresholds: z.thresholds, safety: z.safety, bosses: (Array.isArray(z.bosses) ? z.bosses : Object.values(z.bosses)).map(({ look, myth, breakAnimation, ...b }) => b) }));
-save('enemies', rename(e)); save('rewards', rename(r));
+save('enemies', rename(e)); save('rewards', { version: r.version, baseHP: r.baseHP, perSeal: r.perSeal });   // 74 ấn được chọn nằm ở an.json, viết tay
 const make = (f, s) => { if (!fs.existsSync(f)) { fs.writeFileSync(f, s); console.log('tạo', f); } };
 for (const [id, list] of Object.entries(e.families)) {
   const h = { N1: [0.9, 0.42], N2: [1, 0.42], V1: [2.1, 0.55], V2: [2.3, 0.7], E: [3.1, 0.9] };

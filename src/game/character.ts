@@ -1,14 +1,15 @@
 import { Vector3 } from 'three';
-import { clamp, lerp } from '../core/math';
+import { clamp, lerp, wrapAngle } from '../core/math';
 import { inWater, moveCharacter, WADE, type AABB } from '../world/collision';
 import type { HitGroup } from './damage';
+import { KNEEL_TOP, KNEEL_ZONES, kneelEase, WorkBreak, type KneelSpot } from './kneel';
 import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 
 export type Team = 'blue' | 'orange';
 export type Side = 'attack' | 'defend';
 
-/** Tên đội theo phe đang chơi: phe Tấn công luôn là khủng bố, phe Phòng thủ luôn là cảnh sát. */
-export const SIDE_NAME: Record<Side, string> = { attack: 'Khủng bố', defend: 'Đặc nhiệm' };
+/** Tên đội theo phe đang chơi. Không dùng "Khủng bố" / "Đặc nhiệm" (người dùng 2026-12-30). */
+export const SIDE_NAME: Record<Side, string> = { attack: 'Phe tấn công', defend: 'Phe phòng thủ' };
 
 /** Món mua trong vòng: còn trong thời gian mua thì bán lại / đổi được, hoàn tiền cho người trả. */
 /** prev: giáp / mũ trước khi mua giáp (chỉ máy chủ phòng giữ) — bán lại thì trả về đúng như cũ. */
@@ -52,6 +53,15 @@ export const HIT_ZONES: readonly HitZone[] = [
   { group: 'legs', stand: [0, 0.82], crouch: [0, 0.49], hw: 0.2 },
 ];
 
+/**
+ * Khuôn trúng đạn riêng của một mô hình không đứng thẳng như người (quái vật, Chiến Giáp Đại Dịch), đơn vị m. `head`, `headCrouch`: đáy và nóc đầu khi đứng, khi ngồi;
+ * `lean`: đầu chìa ra trước bao xa [đứng, ngồi]; `headW`, `torsoW`, `legW`: nửa bề ngang; `legD`: nửa bề dày của chân;
+ * `run`: chạy hết tốc độ thì đầu [ra trước, hạ xuống] thêm bao nhiêu, khi khác mức chung (con lướt đi thì không chúi).
+ */
+export interface BodyFit { head: [number, number]; headCrouch: [number, number]; lean: [number, number]; headW: number; torsoW: number; legW: number; legD: number; run?: [number, number] }
+/** Chạy hết tốc độ (m/s) thì người chúi thêm: đầu ra trước và hạ xuống (m); ngồi thì chân gập trải từ gót tới đầu gối: tâm nhích ra trước, nửa chiều dài (m). */
+const RUN_LEAN = 0.06, RUN_DIP = 0.06, RUN_SPEED = 6, KNEE = 0.12, SQUAT = 0.34;
+
 /** Độ cao (m, từ chân) của tâm hộp đầu ở mức ngồi `crouchAmt` (0 = đứng, 1 = ngồi hẳn). */
 export function headCenterY(crouchAmt: number): number {
   const h = HIT_ZONES[0];
@@ -84,6 +94,10 @@ export class Character {
   alive = true;
   onGround = true;
   crouchAmt = 0;
+  /** Quỳ đặt / gỡ bom: mức quỳ (0 đứng … 1 quỳ hẳn) và chỗ quỳ; vùng trúng đạn đi theo. Game cập nhật mỗi nhịp (máy chủ phòng). */
+  kneel = 0;
+  kneelAt: KneelSpot = { x: 0, y: 0, z: 0, yaw: 0 };
+  readonly workBreak = new WorkBreak();
   /** Vai trò trong đội (bot), hiện ở bảng điểm của đội mình. */
   roleName = '';
   wantCrouch = false;
@@ -151,8 +165,12 @@ export class Character {
   speedMul = 1;
   /** Độ bám sàn: dưới 1 thì trượt thêm một đoạn khi thả phím (băng ở Vượt ải). */
   slip = 1;
+  /** Thời gian nạp đạn còn bấy nhiêu phần (Vượt ải: ấn nạp nhanh). */
+  reloadMul = 1;
   /** Đại Dịch: hộp trúng đạn to nhỏ theo dáng zombie [bề ngang, chiều cao]. */
   hitScale: [number, number] = [1, 1];
+  /** Đại Dịch: khuôn trúng đạn vừa theo mô hình đang mang; null: hộp người thường. */
+  hitFit: BodyFit | null = null;
   /** Hệ số trọng lực từ luật chế độ (Vua súng: sự kiện Trọng lực thấp). */
   gravityMul = 1;
   /** Hệ số vận tốc bật nhảy và tốc độ ngang lúc bật (Đại Dịch: Ẩn Ảnh, Vượn Dịch). */
@@ -235,6 +253,7 @@ export class Character {
     this.spawnProtectedUntil = 0;
     this.vel.set(0, 0, 0);
     this.crouchAmt = 0;
+    this.kneel = 0;
     this.wantCrouch = false;
     this.walking = false;
     this.recoil = 0;
@@ -319,10 +338,29 @@ export class Character {
     this.rescopeLevel = 0;
     this.burstLeft = 0;
     this.pinPulled = false;
+    this.spin = 0; this.trigAt = -1; this.spinning = false;
     this.drawEnd = time + this.weapon.def.drawTime;
     this.nextFire = Math.max(this.nextFire, this.drawEnd);
   }
 
+  /** Lần cuối bóp cò súng 6 nòng (giây trận), và nòng đang được quay hay đang chậm lại. */
+  trigAt = -1;
+  spinning = false;
+  /**
+   * Súng 6 nòng ({@link WeaponDef.spinUp}.hold): còn giữ cò thì `spin` lên 1 trong `time` giây, thả cò thì chậm dần (lâu gấp rưỡi).
+   * Bot bắn từng loạt nên được giữ đà lâu hơn. Trả về lúc nòng bắt đầu quay / bắt đầu dừng để phát tiếng.
+   */
+  tickSpin(time: number, dt: number): 'spinUp' | 'spinDown' | null {
+    const s = this.weapon.def.spinUp;
+    if (!s?.hold) return null;
+    const on = this.trigAt >= 0 && time - this.trigAt < (this.human ? 0.15 : 0.9) && !this.isReloading(time) && time >= this.drawEnd, was = this.spinning;
+    this.spinning = on;
+    this.spin = Math.min(1, Math.max(0, this.spin + (on ? dt / s.time : -dt / (s.time * 1.5))));
+    return on === was ? null : on ? 'spinUp' : 'spinDown';
+  }
+
+  /** Giây nạp khẩu này (súng nạp từng viên: mỗi viên), đã tính ấn nạp nhanh. */
+  loadTime(def: { reloadTime: number }) { return def.reloadTime * this.reloadMul; }
   startReload(time: number): boolean {
     const w = this.weapon;
     if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
@@ -330,7 +368,7 @@ export class Character {
     if (w.mag >= magOf(w) || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
     this.scope = 0;
     this.rescopeLevel = 0;
-    this.reloadEnd = time + w.def.reloadTime + (w.def.shellReload ? 0.3 : 0);
+    this.reloadEnd = time + this.loadTime(w.def) + (w.def.shellReload ? 0.3 : 0);
     return true;
   }
 
@@ -342,7 +380,7 @@ export class Character {
       if (w.def.shellReload) {
         // Nạp từng viên — bắn được ngay giữa chừng
         if (w.mag < magOf(w) && w.reserve > 0) { w.mag++; w.reserve--; }
-        if (w.mag < magOf(w) && w.reserve > 0 && !firing) this.reloadEnd = time + w.def.reloadTime;
+        if (w.mag < magOf(w) && w.reserve > 0 && !firing) this.reloadEnd = time + this.loadTime(w.def);
         else { this.reloadEnd = 0; finished = true; }
       } else {
         const take = Math.min(magOf(w) - w.mag, w.reserve);
@@ -440,8 +478,54 @@ export class Character {
     this.vel.z += acc * dz;
   }
 
+  /** Đầu chìa ra trước chân bao xa lúc này (m, theo hướng nhìn). */
+  headLean() { const f = this.hitFit; return f ? lerp(f.lean[0], f.lean[1], this.crouchAmt) + (f.run?.[0] ?? RUN_LEAN) * this.runFrac() : 0; }
+  private runFrac() { return Math.min(1, this.hSpeed() / RUN_SPEED); }
+  /** Hộp vừa theo mô hình: đầu đặt đúng chỗ khuôn mặt, chân đứng dạng là hai hộp cạnh nhau, ngồi thì một hộp ở gót, một hộp ở đầu gối. */
+  private fittedBoxes(f: BodyFit): HitBox[] {
+    const k = this.crouchAmt, { x, y, z } = this.pos, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), sh = this.hitScale[1], out: HitBox[] = [];
+    const add = (group: HitGroup, lo: number, hi: number, hw: number, ahead: number, side: number) => {
+      const cx = x - sin * ahead + cos * side, cz = z - cos * ahead - sin * side;
+      out.push({ group, box: { minX: cx - hw, maxX: cx + hw, minZ: cz - hw, maxZ: cz + hw, minY: y + lo, maxY: y + hi, kind: 'crate' } });
+    };
+    const dip = (f.run?.[1] ?? RUN_DIP) * sh * this.runFrac() * (1 - k), neck = lerp(f.head[0], f.headCrouch[0], k) - dip, lean = this.headLean(), zone = (i: number) => lerp(HIT_ZONES[i].stand[0], HIT_ZONES[i].crouch[0], k) * sh, waist = zone(1), hip = zone(2);
+    add('head', neck, lerp(f.head[1], f.headCrouch[1], k) - dip, f.headW, lean, 0);
+    add('chest', waist, neck, f.torsoW, lean * 0.4, 0);
+    add('stomach', hip, waist, f.torsoW, 0, 0);
+    const hw = lerp(f.legD, f.legW, k), off = f.legW - hw, mid = KNEE * k * sh, half = Math.max(0, SQUAT * sh - f.legW) * k;
+    add('legs', 0, hip, hw, mid + half, off); add('legs', 0, hip, hw, mid - half, -off);
+    return out;
+  }
+
   /** Các hộp trúng đạn theo vùng (đầu, ngực, bụng, chân). */
   hitboxes(): HitBox[] {
+    const up = this.hitFit ? this.fittedBoxes(this.hitFit) : this.uprightBoxes();
+    return this.kneel > 0 ? this.kneelBoxes(up) : up;
+  }
+
+  /** Đang quỳ đặt / gỡ bom: từng hộp hạ dần từ dáng đứng hoặc ngồi (`up`) xuống dáng quỳ, nằm đúng chỗ hình đang quỳ. */
+  private kneelBoxes(up: HitBox[]): HitBox[] {
+    const e = kneelEase(this.kneel), s = this.kneelAt, yaw = this.yaw + wrapAngle(s.yaw - this.yaw) * e, sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const x = this.pos.x + s.x * e, y = this.pos.y + s.y * e, z = this.pos.z + s.z * e;
+    return KNEEL_ZONES.map(({ group, from, ahead, side, hw, y: [lo, hi] }) => {
+      const b = up[from].box, r = lerp((b.maxX - b.minX) / 2, hw, e), cx = x + (cos * side - sin * ahead) * e, cz = z - (cos * ahead + sin * side) * e;
+      return { group, box: { minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, minY: y + lerp(b.minY - this.pos.y, lo, e), maxY: y + lerp(b.maxY - this.pos.y, hi, e), kind: 'crate' } };
+    });
+  }
+
+  /** Chỗ chân và chiều cao để mắt bot dò người này: đang quỳ đặt / gỡ bom thì là chỗ thân đang cúi thấp, không phải chỗ đứng. */
+  sightFeet(out: Vector3): Vector3 {
+    if (this.kneel <= 0) return out.copy(this.pos);
+    this.aimAt('chest', out); return out.setY(this.pos.y + this.kneelAt.y * kneelEase(this.kneel));
+  }
+  sightHeight() { return lerp(this.height(), KNEEL_TOP, kneelEase(this.kneel)); }
+  /** Tâm hộp đầu hoặc ngực lúc này (thế giới). */
+  aimAt(group: 'head' | 'chest', out: Vector3): Vector3 {
+    const { box: b } = this.hitboxes().find((h) => h.group === group)!;
+    return out.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
+  }
+
+  private uprightBoxes(): HitBox[] {
     const k = this.crouchAmt;
     const { x, y, z } = this.pos, [sw, sh] = this.hitScale;
     return HIT_ZONES.map(({ group, stand, crouch, hw }) => ({

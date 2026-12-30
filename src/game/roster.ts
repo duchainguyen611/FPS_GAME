@@ -75,7 +75,7 @@ function shuffledSlots(seed: number, n: number): number[] {
 }
 
 /**
- * Mẫu của `n` người đầu một đội theo hạt giống trận: sảnh Đấu thường dựng đúng đội hình sẽ ra trận.
+ * Mẫu của `n` người đầu một đội theo hạt giống trận: sảnh Đặt bom dựng đúng đội hình sẽ ra trận.
  * @example teamLineup(seed, 'blue', 5) // [3, 0, 7, 1, 5]
  */
 export function teamLineup(seed: number, team: Team, n: number): number[] {

@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { bulletHoleTexture, muzzleFlashTexture } from './graphics';
+import type { WallMark } from './infection/wallMarks';
 import { SurfaceGrid } from './surfaceGrid';
+import { ArcFx } from './arcFx';
+
+/** Màu vệt đạn thường. */
+const TRACER_COLOR = 0xffe6a0;
 
 /** Kiểu hạt khi đạn trúng từng loại vật liệu. */
 interface ImpactStyle { color: number; count: number; speed: number; size: number; life: number; gravity: number; decal: boolean; spark?: number }
@@ -11,7 +16,7 @@ export const IMPACT: Record<string, ImpactStyle> = {
   wood: { color: 0x9b6b3c, count: 7, speed: 3.2, size: 0.045, life: 0.6, gravity: 11, decal: true },     // mảnh gỗ
   crate: { color: 0x8a5a2b, count: 7, speed: 3.2, size: 0.045, life: 0.6, gravity: 11, decal: true },
   stall: { color: 0x8a5a2b, count: 6, speed: 2.8, size: 0.04, life: 0.5, gravity: 11, decal: true },
-  foliage: { color: 0x3f6b2e, count: 8, speed: 2.2, size: 0.05, life: 0.7, gravity: 4, decal: true },   // lá vụn
+  foliage: { color: 0x3f6b2e, count: 8, speed: 2.2, size: 0.05, life: 0.7, gravity: 4, decal: false },   // lá vụn, không để vết
   planter: { color: 0x6b5a40, count: 6, speed: 2, size: 0.05, life: 0.5, gravity: 9, decal: true },    // đất
   car: { color: 0xffd27a, count: 7, speed: 6.5, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 }, // tia lửa kim loại
   truck: { color: 0xffd27a, count: 7, speed: 6.5, size: 0.022, life: 0.28, gravity: 14, decal: true, spark: 0xfff0b0 },
@@ -374,11 +379,7 @@ function clawTexture() {
   return tex;
 }
 
-const _zAxis = new THREE.Vector3(0, 0, 1), _mark = new THREE.Vector3();
-/** Chùm rãnh của một nhát cào: `side` lệch sang phải (m, âm là trái), `angle` độ nghiêng (rad): tay phải kéo từ trên phải xuống trái. */
-export const clawMarks = (heavy: boolean, left: boolean): { side: number; angle: number }[] =>
-  heavy ? [{ side: -0.27, angle: -1.3 }, { side: 0.27, angle: 1.3 }] : [left ? { side: -0.16, angle: -1.04 } : { side: 0.16, angle: 1.04 }];
-
+const _zAxis = new THREE.Vector3(0, 0, 1), _mark = new THREE.Vector3(), _markX = new THREE.Vector3(), _markY = new THREE.Vector3(), _markQ = new THREE.Quaternion();
 /** Vết đạn, tia lửa/mảnh vụn, đường đạn, lửa đầu nòng (gom pool để không tạo rác). */
 export class Effects {
   /** Vết đạn: 1 InstancedMesh = 1 lệnh vẽ cho cả 150 vết. */
@@ -400,6 +401,8 @@ export class Effects {
   private pGrav: Float32Array;
   private pIdx = 0;
   private readonly P = 400;
+  /** Tia điện nảy của Lươn Điện. */
+  readonly arcs = new ArcFx();
   private tracers: { line: THREE.Line; life: number }[] = [];
   private tracerIdx = 0;
   private flashes: { mesh: THREE.Mesh; life: number }[] = [];
@@ -477,9 +480,9 @@ export class Effects {
       this.particles.setMatrixAt(i, this.m4.makeScale(0, 0, 0));
       this.particles.setColorAt(i, this.col.set(0xffffff));
     }
-    scene.add(this.particles);
+    scene.add(this.particles, this.arcs.mesh);
 
-    const tMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(2.5), transparent: true, opacity: 0.6 });
+    const tMat = new THREE.LineBasicMaterial({ color: new THREE.Color(TRACER_COLOR).multiplyScalar(2.5), transparent: true, opacity: 0.6 });
     for (let i = 0; i < 40; i++) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -582,7 +585,11 @@ export class Effects {
     }
     const o = this._po.copy(a).addScaledVector(d, -m);
     const t = grid.along(o, d, len + 2 * m, this._pn);
-    if (t === null) return;   // đạn lọt qua khoảng trống giữa các phần của vật (tán cây nhiều tầng)
+    if (t === null) {   // chỉ qua tán lá: vụn lá bay, không để vết; lọt khoảng trống thì không có gì
+      const leaf = grid.along(o, d, len + 2 * m, this._pn, true);
+      if (leaf !== null) this.leaves(this._pp.copy(o).addScaledVector(d, leaf), this._pn);
+      return;
+    }
     this.impact(this._pp.copy(o).addScaledVector(d, t), this._pn, kind, true, true);
     if (!exit) return;
     const o2 = this._po.copy(b).addScaledVector(d, m), back = this._pb.copy(d).negate();
@@ -597,6 +604,10 @@ export class Effects {
       this.burst(p, n, 0xc9ebf4, 12, 2.6, 0.035, 0.48, 12);
       return;
     }
+    // Cây (người dùng 2026-12-30): thân cây có vết như trên gỗ, tán lá thì không có vết đạn, vết dao
+    const on = this.surfaces?.what(p, n) ?? null;
+    if (on === 'leaf' || (kind === 'foliage' && on === null)) { this.leaves(p, n); return; }
+    if (on === 'bark' || kind === 'foliage') kind = 'wood';
     const st = IMPACT[kind] ?? IMPACT.wall;
     if (this.fancy) {
       const k = HOLE_OF[kind] ?? 'plaster';
@@ -624,38 +635,50 @@ export class Effects {
     if (st.spark) this.burst(p, n, st.spark, 3, st.speed * 1.4, 0.015, 0.15, 6);
   }
 
+  /** Trúng tán lá: vài mảnh lá bay ra. */
+  private leaves(p: THREE.Vector3, n: THREE.Vector3) { const st = IMPACT.foliage; this.burst(p, n, st.color, st.count, st.speed, st.size, st.life, st.gravity); }
+  /** Chỗ chém là tán lá (không để vết)? */
+  private onLeaves(p: THREE.Vector3, n: THREE.Vector3, kind: string) { const on = this.surfaces?.what(p, n) ?? null; return on === 'leaf' || (kind === 'foliage' && on === null); }
+
   /** Dao chém vào tường: vết khía (nhẹ = vệt dài chéo, đâm = vết ngắn sâu) + vụn vật liệu. */
   slash(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean) {
     if (this.noMark(p)) return;
+    if (this.onLeaves(p, n, kind)) { this.leaves(p, n); return; }
     this.scar(p, n, heavy ? Math.PI / 2 : -0.35, heavy ? 0.6 : 0.4, heavy ? 0.14 : 0.42, heavy ? 0.06 : 0.1, this.slashMaterial);
     this.impact(p, n, kind, false, true);
   }
   /**
-   * Quái vật cào vào tường: bốn rãnh chéo theo đúng tay vung, lệch sang bên tay đó; đòn mạnh hai tay để lại hai chùm khép vào giữa
-   * (người dùng 2026-12-27).
+   * Quái vật cào vào tường: mỗi bàn tay một chùm bốn rãnh, đúng chỗ và đúng độ nghiêng của nhát vừa cào (`wallMarks` trong infection/wallMarks.ts).
+   * `right`: bên phải của người đánh.
    */
-  claw(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, left: boolean) {
+  claw(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, marks: readonly WallMark[], right: THREE.Vector3) {
     if (this.noMark(p)) return;
-    for (const m of clawMarks(heavy, left)) {
-      // "Phải" của người đang nhìn mặt tường, nằm trên mặt đó; sàn và trần thì theo hướng quay của vết
-      const d = this.dummy; d.position.copy(p); d.lookAt(this.v.copy(p).add(n));
-      this.scar(_mark.set(m.side, 0, 0).applyQuaternion(d.quaternion).add(p), n, m.angle, 0.12, heavy ? 0.82 : 0.62, heavy ? 0.38 : 0.34, this.clawMaterial);
-    }
+    if (this.onLeaves(p, n, kind)) { this.leaves(p, n); return; }
+    this.scars(p, n, marks, right, heavy ? 0.38 : 0.34, this.clawMaterial);
     this.impact(p, n, kind, false, true);
   }
   /** Chiến Giáp: mỗi lưỡi khía một rãnh. Chỉ bung bụi một lần, chừa chỗ cho chớp và tia sáng ở tâm. */
-  sword(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, angles: number[]) {
+  sword(p: THREE.Vector3, n: THREE.Vector3, kind: string, heavy: boolean, marks: readonly WallMark[], right: THREE.Vector3) {
     if (this.noMark(p)) return;
-    for (const angle of angles) this.scar(p, n, angle, 0.08, heavy ? 1.05 : 0.78, heavy ? 0.24 : 0.16, this.slashMaterial);
+    if (this.onLeaves(p, n, kind)) { this.leaves(p, n); return; }
+    this.scars(p, n, marks, right, heavy ? 0.24 : 0.16, this.slashMaterial);
     if (this.fancy) this.impactFancy(p, n, HOLE_OF[kind] ?? 'plaster');
   }
   meleeSparks(p: THREE.Vector3, n: THREE.Vector3, color: number, heavy: boolean) {
     this.sparks.emit(p, n, heavy ? 16 : 10, heavy ? 4.6 : 3.6, new THREE.Color(color));
   }
-  private scar(p: THREE.Vector3, n: THREE.Vector3, angle: number, jitter: number, w: number, h: number, material: THREE.MeshBasicMaterial) {
+  /** Các vết của một nhát, đặt theo mắt người đánh: `side`, `up` đo trên mặt bị đánh, nên tường xiên hay sàn, trần đều đúng chiều vung. */
+  private scars(p: THREE.Vector3, n: THREE.Vector3, marks: readonly WallMark[], right: THREE.Vector3, h: number, material: THREE.MeshBasicMaterial) {
+    const x = _markX.copy(right).addScaledVector(n, -right.dot(n));
+    if (x.lengthSq() < 0.04) x.set(n.z, 0, -n.x);   // nhìn dọc theo mặt tường
+    const y = _markY.crossVectors(n, x.normalize());
+    _markQ.setFromRotationMatrix(this.m4.makeBasis(x, y, n));
+    for (const m of marks) this.scar(_mark.copy(p).addScaledVector(x, m.side).addScaledVector(y, m.up), n, m.angle, 0.05, m.long, h, material, _markQ);
+  }
+  private scar(p: THREE.Vector3, n: THREE.Vector3, angle: number, jitter: number, w: number, h: number, material: THREE.MeshBasicMaterial, turned?: THREE.Quaternion) {
     const d = this.dummy;
     d.position.copy(p);
-    d.lookAt(this.v.copy(d.position).add(n));
+    if (turned) d.quaternion.copy(turned); else d.lookAt(this.v.copy(d.position).add(n));
     d.rotateZ(angle + (Math.random() - 0.5) * jitter);
     const size = this.s.set(w, h, 0.09);
     const geometry = this.surfaces?.slashDecal(p, n, d.rotation, size);
@@ -691,8 +714,10 @@ export class Effects {
     if (this.particles.instanceColor) this.particles.instanceColor.needsUpdate = true;
   }
 
-  tracer(a: THREE.Vector3, b: THREE.Vector3) {
+  /** Vệt đạn; `color`: màu riêng của khẩu (Than Hồng, Lươn Điện). */
+  tracer(a: THREE.Vector3, b: THREE.Vector3, color = TRACER_COLOR) {
     const t = this.tracers[this.tracerIdx++ % this.tracers.length];
+    (t.line.material as THREE.LineBasicMaterial).color.set(color).multiplyScalar(2.5);
     const arr = t.line.geometry.attributes.position.array as Float32Array;
     arr[0] = a.x; arr[1] = a.y; arr[2] = a.z; arr[3] = b.x; arr[4] = b.y; arr[5] = b.z;
     t.line.geometry.attributes.position.needsUpdate = true;
@@ -780,6 +805,7 @@ export class Effects {
       pr.life -= dt;
       if (pr.life <= 0) pr.g.visible = false;
     }
+    this.arcs.update(dt);
     this.puffs.update(dt);
     this.sparks.update(dt);
     // Dựng dần lưới tam giác (~20 nghìn tam giác mỗi khung): mức Cao / Cực cao đặt mọi lỗ đạn lên mặt hình thật;

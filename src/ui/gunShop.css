@@ -1,0 +1,49 @@
+/* Bảng chọn súng chung của 5 chế độ giải trí (gunShop.ts), cùng kiểu với sảnh: chữ --hub-head, khối vuông, một màu nhấn. */
+/* --gs-row: cao một thẻ, đủ ba hàng trọn vẹn trên mọi cỡ màn hình */
+.gshop { --gs-hi: #ffc23d; --gs-row: clamp(80px, 14.2vh, 122px); --gs-gap: 10px; width: min(1060px, 92vw); font-family: var(--hub-head); color: #eef1f5; pointer-events: auto; text-shadow: none; }
+/* Khung của mọi chế độ bằng hệt khung Tử chiến (người dùng 2026-12-29): cùng cỡ, cùng viền; cảnh phía sau tối nhẹ đi */
+#buymenu.bm-solo, .inf-panel:has(.gshop), .vd-panel:has(.gshop), #gg-hud .gg-picker:has(.gshop) { width: auto; height: auto; max-width: none; max-height: none; padding: 0; overflow: hidden; background: #14171d; border: 0; border-top: 3px solid #ffc23d; border-radius: 2px; box-shadow: 0 0 0 100vmax rgba(6, 8, 12, .3), 0 26px 70px rgba(0, 0, 0, .6); backdrop-filter: none; animation: panel-pop 0.16s ease-out; }
+#inf-hud:has(.inf-panel:not(.hidden) .gshop) .inf-note { visibility: hidden; }
+
+.gshop .gs-head { display: flex; align-items: stretch; gap: 0; height: 58px; margin: 0; background: #0e1116; }
+.gs-tabs { flex: 1; min-width: 0; display: flex; }
+.gshop .gs-tabs button { flex: 1 1 auto; padding: 0 12px; font: 700 23px/1 var(--hub-head); color: #b9c0cb; white-space: nowrap; cursor: pointer; background: none; border: 0; border-radius: 0; box-shadow: inset -1px 0 0 #242932; transition: color 0.12s, background-color 0.12s, box-shadow 0.12s; }
+.gshop .gs-tabs button:only-child { flex: none; padding: 0 26px; }
+.gshop .gs-tabs button.hover, .gshop .gs-tabs button:hover { color: #fff; background: #222732; box-shadow: inset 0 -3px 0 var(--gs-hi); }
+.gshop .gs-tabs button.on { color: #15120a; background: var(--gs-hi); box-shadow: none; }
+.gs-find { position: relative; flex: none; width: 224px; display: flex; cursor: text; background: #1b1f27; transition: background-color 0.12s, box-shadow 0.12s; }
+.gs-find > svg { position: absolute; left: 15px; top: 19px; width: 20px; height: 20px; fill: none; stroke: #9aa3b1; stroke-width: 2.4; stroke-linecap: round; pointer-events: none; }
+.gs-find input { width: 100%; box-sizing: border-box; padding: 0 44px 0 45px; font: 600 21px/1 var(--hub-head); color: #fff; background: none; border: 0; outline: none; }
+.gs-find input::placeholder { color: #9aa3b1; opacity: 1; }
+.gs-find.hover, .gs-find:hover { background: #262b36; } .gs-find:focus-within { background: #262b36; box-shadow: inset 0 -3px 0 var(--gs-hi); }
+.gshop .gs-x { position: absolute; right: 8px; top: 13px; width: 32px; height: 32px; padding: 7px; color: #b9c0cb; cursor: pointer; background: none; border: 0; border-radius: 2px; } .gshop .gs-x[hidden] { display: none; }
+.gs-x svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; } .gshop .gs-x.hover, .gshop .gs-x:hover { color: #15120a; background: var(--gs-hi); }
+
+/* Lề trên đúng bằng khe giữa hai hàng: lăn mỗi nấc một hàng thì hàng nào cũng nằm trọn */
+.gs-list { height: calc(3 * (var(--gs-row) + var(--gs-gap)) + var(--gs-gap)); overflow-y: scroll; }
+.gs-list::-webkit-scrollbar { width: 14px; } .gs-list::-webkit-scrollbar-track { background: #0e1116; } .gs-list::-webkit-scrollbar-thumb { background: #59616f; border: 4px solid #0e1116; border-radius: 7px; } .gs-list::-webkit-scrollbar-thumb:hover { background: var(--gs-hi); }
+@supports not selector(::-webkit-scrollbar) { .gs-list { scrollbar-color: #59616f #0e1116; } }
+.gs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gs-gap); padding: var(--gs-gap) 12px; }
+.gs-grid p { grid-column: 1 / -1; margin: 64px 0; font-size: 22px; font-weight: 600; text-align: center; color: #b9c0cb; }
+
+/* Thẻ súng: ánh nền theo màu khẩu súng (--c) để súng tối màu vẫn tách khỏi nền; tên nằm trên dải dưới, dải vàng là đang mang */
+.gshop .gs-grid button { position: relative; height: var(--gs-row); padding: 0; overflow: hidden; font: inherit; color: inherit; cursor: pointer; background: radial-gradient(ellipse 62% 78% at 50% 36%, color-mix(in srgb, var(--c) 38%, #4a5262), #252a34 100%); border: 0; border-radius: 2px; box-shadow: none; }
+/* Viền nằm trên cùng, không bị dải tên che cạnh dưới */
+.gs-grid button::before { content: ''; position: absolute; inset: 0; z-index: 1; border: 2px solid rgba(255, 255, 255, .06); border-radius: 2px; pointer-events: none; transition: border-color 0.12s; }
+.gs-grid img { position: absolute; inset: 9px 18px 41px; width: calc(100% - 36px); height: calc(100% - 50px); object-fit: contain; transition: scale 0.14s ease-out; }
+.gs-grid span, .gs-grid small { position: absolute; bottom: 0; height: 32px; box-sizing: border-box; line-height: 32px; white-space: nowrap; }
+.gs-grid span { left: 0; right: 0; padding: 0 12px; font-size: 21px; font-weight: 700; text-align: left; background: #222833; transition: background-color 0.12s; }
+.gs-grid small { right: 12px; font-size: 16px; font-weight: 700; color: #3b2a02; }
+.gs-grid button.hover::before, .gs-grid button:hover::before { border-color: #f3f5f8; } .gs-grid button.hover img, .gs-grid button:hover img { scale: 1.08; } .gs-grid button.hover span, .gs-grid button:hover span { background: #323a49; }
+.gs-grid button.on::before { border-color: var(--gs-hi); } .gs-grid button.on.hover::before, .gs-grid button.on:hover::before { border-color: #fff; } .gshop .gs-grid button.on.hover span, .gshop .gs-grid button.on:hover span { background: #ffd166; } .gs-grid button.on span { color: #15120a; background: var(--gs-hi); }
+.gshop .gs-grid button.took::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: gs-took 0.3s ease-out; } @keyframes gs-took { from { opacity: 0.5; } }
+
+.gshop .gs-end { display: flex; align-items: center; justify-content: space-between; gap: 22px; height: 48px; box-sizing: border-box; margin: 0; padding: 0 14px; font-size: 20px; font-weight: 600; color: #c6ccd6; background: #0e1116; }
+.gs-foot { flex: 1; display: flex; align-items: center; gap: 12px; } .gs-note { margin-right: auto; }
+.gs-right { flex: none; font-variant-numeric: tabular-nums; } .gs-right b { display: inline-block; min-width: 24px; font-size: 25px; line-height: 1; text-align: center; color: var(--gs-hi); } .gs-right b.hot { color: #ff6a4d; }
+.gshop .gs-end button { flex: none; height: 34px; padding: 0 14px; font: 700 19px/1 var(--hub-head); color: #fff; white-space: nowrap; cursor: pointer; background: #2b313d; border: 0; border-radius: 2px; }
+.gshop .gs-end button.vd-ready { margin-left: 0; color: #15120a; background: var(--gs-hi); } .gshop .gs-end button.vd-ready.on { color: #0c1f12; background: #74d58c; box-shadow: none; }
+#vd-hud .gs-end kbd { min-width: 0; margin: 0 0 0 6px; padding: 2px 7px; font: 700 16px/1.2 var(--hub-head); color: #ffd980; background: #15120a; border: 0; border-radius: 2px; }
+.gshop .gs-end button.hover, .gshop .gs-end button:hover { box-shadow: inset 0 0 0 2px #fff; }
+@media (max-width: 1180px) { .gshop .gs-tabs button { font-size: 19px; padding: 0 8px; } .gs-find { width: 180px; } }
+@media (prefers-reduced-motion: reduce) { #buymenu.bm-solo, .inf-panel:has(.gshop), .vd-panel:has(.gshop), #gg-hud .gg-picker:has(.gshop), .gshop *, .gshop *::before, .gshop *::after { animation: none !important; transition: none !important; } }

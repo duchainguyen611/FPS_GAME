@@ -4,12 +4,12 @@ import { lineOfSight, type AABB } from '../src/world/collision';
 import { BRIDGE_SCREEN, RELIC_DIM } from '../src/world/hue/layout';
 import { buildMapData } from '../src/world/mapData';
 
-// Người dùng 2026-12-26: Cố Đô không nhảy lên là thấy đối phương đi đâu; Thành Phố khu C có vật che giữa để Công dễ đặt bom.
+// Người dùng 2026-12-26: Cung Đình không nhảy lên là thấy đối phương đi đâu; Thành Phố khu C có vật che giữa để Công dễ đặt bom.
 const EYE = 1.65, JUMP = JUMP_V ** 2 / (2 * GRAVITY), BODY = 1.6, KNEEL = 1;
 const at = (x: number, y: number, z: number) => ({ x, y, z });
 const range = (a: number, b: number, step: number) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
 
-describe('bình phong đầu nam cầu Cố Đô', () => {
+describe('bình phong đầu nam cầu Cung Đình', () => {
   const { boxes } = buildMapData('hue'), D = RELIC_DIM.binhPhong;
   const isScreen = (b: AABB) => b.maxY === D.h && Math.abs((b.minX + b.maxX) / 2 - BRIDGE_SCREEN.x) < 0.01 && Math.abs((b.minZ + b.maxZ) / 2 - BRIDGE_SCREEN.z) < 0.01;
   /** Số cặp (chỗ nhảy ở Cổng Rồng, chỗ đứng ở Sân bình phong / trên cầu) nhìn thấy nhau. */

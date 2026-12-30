@@ -1,8 +1,9 @@
+import { CREST_LOW } from '../../../world/kheVong/crest';
 import type { SpeciesDef } from '../zodiac';
 import { banVuot, bong, chan, DA, dungChan, guong, khop, loai, Nan, nung, so, THEP, xoChan, type Vong } from './khungA';
 
 /**
- * Tầng Thìn: đàn của Hắc Long. Thân đá bazan xanh than phủ vảy, giáp đồng và viền vàng của vành trống, ngọc lục, mạch dung nham đỏ cam.
+ * Tầng Thìn: đàn của Hắc Long. Thân đá bazan xanh than phủ vảy, giáp đồng và viền vàng, ngọc lục, mạch dung nham đỏ cam.
  * Bộ phận ngắt chiêu của cả đàn sáng vàng ngọc để khác mạch đỏ.
  */
 const DEN = 0x1b1f2d, BAZAN = 0x2c3246, TIM = 0x3a435b, DA_XAM = 0x465068, VIEN = 0x7f8aa6, DONG = 0x7e4a28, VANG = 0xb27c44, SANG = 0xf0bd74, SUNG = 0xd9c39a, NGOC = 0x23574c, NGOC2 = 0x2e6f5f;
@@ -155,10 +156,10 @@ const longVe = loai({
   nan(sang) {
     const VAI = LUC, TE: Vong[] = [[0, -0.16, 0, 0.27, 0.2], [0, 0.06, 0, 0.26, 0.19], [0, 0.34, -0.02, 0.36, 0.25], [0, 0.6, -0.05, 0.5, 0.3], [0, 0.8, -0.02, 0.42, 0.26], [0, 0.93, 0, 0.19, 0.17]], m = new Nan().khoi(bong(TIM, BAZAN, BAZAN), TE, { n: 8 });
     for (const k of [0, 1]) { const g = (a: number) => (k ? 180 - a : a); m.khe(KHE, TE, [[0.76, g(52)], [0.66, g(30)], [0.57, g(36)], [0.46, g(14)]], 0.035, 1.08).khe(KHE, TE, [[0.66, g(30)], [0.62, g(8)], [0.54, g(-6)]], 0.03, 1.08); }
-    // Giáp ngực ngọc với mặt trống nhỏ; bụng phiến xếp lớp
+    // Giáp ngực ngọc với phiến đồng khắc huy hiệu Mắt Khe; bụng phiến xếp lớp
     m.doi((q) => { q.vay(NGOC, VANG, [0.04, 0.8, -0.2], [0.24, -0.34, -0.12], [0.35, 0.15, -1], 0.42, 0.06); q.vay(NGOC2, VANG, [0.12, 0.52, -0.29], [0.13, -0.26, 0.07], [0.45, 0, -1], 0.3, 0.045); });
     m.tien((t) => (t < 0.3 ? DONG : t < 0.6 ? SANG : VANG), [[0.2, -0.06], [0.2, 0], [0.165, 0.035], [0.15, 0.015], [0, 0.02]], 14, [0, 0.6, -0.36], [-Math.PI / 2 - 0.08, 0, 0]);
-    m.phien(0xffe2a0, SANG, Array.from({ length: 16 }, (_, i) => { const g = (i / 16) * Math.PI * 2, R = i % 2 ? 0.05 : 0.125; return [Math.cos(g) * R, Math.sin(g) * R] as [number, number]; }), 0.03, { at: [0, 0.6, -0.385], rot: [0.08, 0, 0] });
+    for (const q of CREST_LOW) m.phien(q.glow ? 0xfff2cc : 0xffe2a0, SANG, [...q.l, ...q.r.slice(1, -1).reverse()].map(([x, y]) => [x * 0.15, y * 0.15] as [number, number]), 0.03, { at: [0, 0.6, -0.385], rot: [0.08, 0, 0] });
     for (let r = 0; r < 2; r++) for (let i = -1; i <= 1; i++) m.vay((i + r) % 2 ? BAZAN : DA_XAM, VANG, [i * 0.14, 0.36 - r * 0.17, -0.25 + Math.abs(i) * 0.045 + r * 0.04], [i * 0.01, -0.22, 0.03], [i * 0.4, 0.1, -1], 0.18, 0.035);
     // Đai mặt thú và giáp váy phiến dài
     m.vong(DONG, 0.265, 0.05, [0, 0.0, 0], [Math.PI / 2, 0, 0], 10).vay(SANG, 0xffe2a0, [0, 0.1, -0.24], [0, -0.22, -0.02], [0, 0, -1], 0.22, 0.06);

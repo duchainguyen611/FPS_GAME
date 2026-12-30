@@ -1,7 +1,9 @@
 import { BUY_ITEMS, checkBuy, costOf, type BuyCheck, type BuyGroup, type BuyId, type Buyer } from '../game/economy';
 import { computeDamage, RANGE_UNIT, type HitGroup } from '../game/damage';
-import { WEAPONS, type WeaponId } from '../game/weapons';
+import { GRENADE_LIMIT, WEAPONS, type GrenadeId, type WeaponId } from '../game/weapons';
 import { keybinds } from '../core/keybinds';
+import { GunShop } from './gunShop';
+import { GUN_TABS, iconClass, listsOf } from './gunTabs';
 import { GEAR_SVG as ALL_SVG, colorIconUrl as weaponIconUrl } from '../game/weaponIcons';
 
 /** Hình vẽ tay chỉ còn cho áo giáp/bộ gỡ; lựu đạn chụp từ mô hình 3D đã sơn (giống hệt lựu cầm tay). */
@@ -44,9 +46,26 @@ const DESC: Partial<Record<BuyId, string>> = {
   ssg08: 'Bắn tỉa nhẹ, 1 phát vào đầu là hạ, nhảy vẫn chính xác',
   g3sg1: 'Bắn tỉa bán tự động 20 viên, chạy rất chậm',
   scar20: 'Bắn tỉa bán tự động 20 viên, chạy rất chậm',
+  scar_l: 'Nhẹ, chuẩn, bắn nhanh nên mau cạn băng · chuột phải: kính điểm đỏ',
+  scar_h: 'Đạn 7,62 mạnh từng viên, băng 20, giật mạnh',
+  xm8: 'Ống ngắm liền thân · chuột phải: ngắm',
+  ktr08: 'Băng 35 viên, thay đạn nhanh nhất nhóm súng trường',
+  ar70: 'Giật vừa · chuột phải: bắn loạt 3 viên',
+  kriss: 'Bắn rất nhanh mà giật nhẹ, xa là đuối',
+  kriss_mk5: 'Băng 45 viên, kính điểm đỏ, vệt đạn hổ phách, nặng hơn bản thường',
+  kriss_dual: 'Hai khẩu hai tay, 70 viên, xả nhanh nhất, tản rộng',
+  thompson: 'Băng trống 50 viên, mạnh ở gần, xa là đuối',
+  kar98k: 'Bắn tỉa nhẹ, 5 viên, rút nhanh · 1 phát vào ngực không giáp gần như chắc hạ',
+  vsk94: 'Bắn tỉa liên thanh có giảm thanh, 20 viên, sát thương từng viên thấp',
+  m200: 'Bắn tỉa có giảm thanh, xa mấy cũng không yếu đi, 7 viên',
+  barrett: 'Đạn xuyên cả tường đặc, trúng tay chân cũng hạ · nặng nhất, lên đạn và nạp chậm',
+  rpk: 'Súng máy nhẹ, băng 75 viên, nạp nhanh',
+  m240b: 'Súng máy đạn nặng, 100 viên, giật mạnh',
+  m240_tesla: 'Súng máy điện, 100 viên · Đại Dịch và Vượt ải: điện nảy sang tối đa 3 quái đứng gần',
+  gatling: 'Sáu nòng, 200 viên: giữ cò gần 1 giây cho nòng quay đủ mới ra đạn, chạy chậm nhất',
   vest: 'Giảm sát thương vào thân',
   vestHelmet: 'Giáp thân + mũ chặn phát vào đầu của súng lục thường',
-  kit: 'Gỡ bom trong 5 giây thay vì 10',
+  kit: 'Gỡ lõi trong 5 giây thay vì 10',
   luuNo: 'Sát thương vùng · chuột trái ném xa, phải ném gần',
   luuKhoi: 'Che tầm nhìn khoảng 18 giây',
   luuChop: 'Làm lóa mắt người nhìn vào (tối đa 2)',
@@ -62,6 +81,8 @@ const COLS: { title: string; groups: BuyGroup[] }[] = [
   { title: 'Súng trường', groups: ['rifle', 'sniper'] },
   { title: 'Lựu đạn', groups: ['grenade'] },
 ];
+/** Tử chiến: mọi súng và lựu đạn, không chia theo phe (người dùng 2026-12-29). */
+export const SOLO_SHOP = listsOf([...GUN_TABS, { name: 'Lựu đạn', has: (d) => d.kind === 'grenade' }]);
 
 /** Một người trong đội trên bảng bên trái menu mua. */
 export interface TeamCard {
@@ -108,13 +129,16 @@ export class BuyMenu {
   private cardNames = new Map<number, string>();
   /** Đang mua cho đồng đội này (id nhân vật), null = mua cho mình. */
   target: number | null = null;
-  /** Tử chiến: không có đồng đội — ẩn bảng đội, tắt nhờ mua và mua hộ. */
-  private solo = false;
+  /** Tử chiến: không có đồng đội, súng miễn phí nên thay cả menu bằng bảng súng chung của các chế độ giải trí. */
+  solo = false;
+  private shop = new GunShop();
   setSolo(on: boolean) {
     this.solo = on;
     this.root.classList.toggle('bm-solo', on);
     if (on) this.setTarget(null);
   }
+  /** Bảng còn mở không: cho nơi đọc phím chung của các bảng súng (Game.panelKeys). */
+  get panel() { return this.open; }
   onBuy: (id: BuyId) => void = () => {};
   /** Mua súng cho đồng đội (mình trả tiền). */
   onBuyFor: (target: number, id: BuyId) => void = () => {};
@@ -144,6 +168,8 @@ export class BuyMenu {
       cols.appendChild(col);
       this.colEls.push(col);
     });
+    this.root.append(this.shop.root);
+    this.shop.onTake = (id) => { if (!this.carried.includes(id)) this.onBuy(id); };
     const item = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.bm-item')?.dataset.id as BuyId | undefined;
     cols.addEventListener('click', (e) => { const id = item(e); if (id) this.buyItem(id); });
     // Chuột phải: nhờ đồng đội mua (lựu, giáp vừa mua thì trả lại)
@@ -172,7 +198,6 @@ export class BuyMenu {
   }
   /** Phím E: lần lượt chọn từng đồng đội còn sống để mua cho họ, hết lượt thì về mình. */
   nextMate() {
-    if (this.solo) return;
     const ids = [...this.teamEl.querySelectorAll<HTMLElement>('.bm-card:not(.me):not(.dead)')].map((c) => Number(c.dataset.tid));
     this.setAsking(false);
     this.setTarget(ids[this.target === null ? 0 : ids.indexOf(this.target) + 1] ?? null);
@@ -202,6 +227,7 @@ export class BuyMenu {
 
   /** Bảng đội bên trái: mình ở trên, đồng đội ở dưới. Chỉ vẽ lại thẻ nào đổi. */
   team(cards: TeamCard[], myMoney: number) {
+    if (this.solo) return;
     const ids = cards.map((c) => c.id).join(',');
     if (this.teamEl.dataset.ids !== ids) {
       this.teamEl.dataset.ids = ids;
@@ -252,7 +278,7 @@ export class BuyMenu {
     for (const [id, b] of this.buttons) {
       if (GEAR_SVG[id] || b.dataset.icon) continue;
       const url = WEAPONS[id as WeaponId] ? weaponIconUrl(id as WeaponId) : null;
-      if (url) { (b.querySelector('.bm-ic') as HTMLElement).innerHTML = `<img src="${url}" alt="">`; b.dataset.icon = '1'; }
+      if (url) { (b.querySelector('.bm-ic') as HTMLElement).innerHTML = `<img class="${iconClass(id)}" src="${url}" alt="">`; b.dataset.icon = '1'; }
       else all = false;
     }
     this.iconsDone = all;
@@ -271,7 +297,7 @@ export class BuyMenu {
     const def = show ? WEAPONS[show as WeaponId] : undefined;
     const name = it?.name ?? def?.name;
     if (!show || !name) { el.innerHTML = '<div class="bm-empty">Chọn một món để xem sát thương</div>'; return; }
-    const icon = GEAR_SVG[show] ?? (def ? (() => { const u = weaponIconUrl(show as WeaponId); return u ? `<img src="${u}" alt="">` : ''; })() : '');
+    const icon = GEAR_SVG[show] ?? (def ? (() => { const u = weaponIconUrl(show as WeaponId); return u ? `<img class="${iconClass(show)}" src="${u}" alt="">` : ''; })() : '');
     el.innerHTML = `${id ? '' : '<div class="bm-tag">Súng đang cầm</div>'}<div class="bm-name">${name}</div><div class="bm-big">${icon}</div><div class="bm-desc">${DESC[show] ?? ''}</div>`;
     el.appendChild(damagePanel(show));
   }
@@ -292,7 +318,8 @@ export class BuyMenu {
     this.setAsking(false);
     this.pick(null);
     this.setTarget(null);
-    if (v) { this.drawIcons(); this.shownInfo = undefined; this.info(null); }
+    if (this.solo) { if (v) this.shop.open(); else this.shop.close(); }
+    else if (v) { this.drawIcons(); this.shownInfo = undefined; this.info(null); }
   }
 
   private pick(ci: number | null) {
@@ -304,7 +331,7 @@ export class BuyMenu {
   /** Phím số: lần đầu chọn cột, lần hai mua món có số đó trong cột. */
   pressNumber(n: number) {
     if (this.picked === null) {
-      if (n >= 1 && n <= COLS.length && this.visible[n - 1].length) this.pick(n - 1);
+      if (this.visible[n - 1]?.length) this.pick(n - 1);
       return;
     }
     const id = this.visible[this.picked][n - 1];
@@ -314,11 +341,23 @@ export class BuyMenu {
     this.pick(null);
   }
 
-  /** Backspace: bỏ chọn cột, rồi bỏ chế độ mua cho đồng đội. */
-  back() { if (this.picked !== null) this.pick(null); else { this.setAsking(false); this.setTarget(null); } }
+  /** Backspace: bỏ chọn cột, rồi bỏ chế độ mua cho đồng đội. Tử chiến: bỏ chữ đang tìm. */
+  back() { if (this.solo) this.shop.back(); else if (this.picked !== null) this.pick(null); else { this.setAsking(false); this.setTarget(null); } }
+
+  /** Súng Tử chiến đang mang: bấm lại thì thôi, không bán. */
+  private carried: (WeaponId | null)[] = [];
+  private drawSolo(b: Buyer) {
+    this.carried = [b.primaryId, b.secondaryId];
+    const count = (id: WeaponId) => b.grenades.filter((g) => g === id).length;
+    this.shop.draw({
+      lists: SOLO_SHOP, own: (id) => this.carried.includes(id) || count(id) > 0,
+      badge: (id) => (WEAPONS[id].kind === 'grenade' ? `Mang ${count(id)}/${GRENADE_LIMIT[id as GrenadeId]}` : 'Đang mang'),
+    });
+  }
 
   /** refund(id) > 0: món mua trong vòng này, chọn lần nữa để bán lại. */
   refresh(b: Buyer, timeLeft: number | null, owned: (id: BuyId) => boolean, refund: (id: BuyId) => number = () => 0, check: (id: BuyId) => BuyCheck = (id) => checkBuy(id, b)) {
+    if (this.solo) { this.drawSolo(b); return; }
     $('bm-money').textContent = `$${b.money}`;
     $('bm-time').textContent = timeLeft === null ? 'Mua đồ bất cứ lúc nào' : `Còn ${Math.max(0, Math.ceil(timeLeft))} giây để mua`;
     const visible = (i: (typeof BUY_ITEMS)[number]) => i.side === 'both' || i.side === b.side;
@@ -400,7 +439,7 @@ function damagePanel(id: BuyId): DocumentFragment {
     <div class="bm-stats">
       <div><span>Giá</span><b>$${def.price}</b></div>
       <div><span>Băng đạn</span><b>${def.mag} / ${def.reserve}</b></div>
-      <div><span>Tốc độ bắn</span><b>${def.spinUp ? `${def.spinUp.rpmStart}→${def.rpm}` : def.rpm}/phút</b></div>
+      <div><span>Tốc độ bắn</span><b>${def.spinUp && def.spinUp.rpmStart < def.rpm ? `${def.spinUp.rpmStart}→${def.rpm}` : def.rpm}/phút</b></div>
       <div><span>Xuyên giáp</span><b>${Math.round(def.armorPen * 100)}%</b></div>
       <div><span>Giảm cự ly</span><b>~${lossPer10}%/10 m</b></div>
       <div><span>Tốc độ chạy</span><b>${def.speed.toFixed(1)} m/s</b></div>

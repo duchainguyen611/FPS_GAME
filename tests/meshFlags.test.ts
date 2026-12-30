@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addFlagWaveToOverride, buildMeshFlags, FLAG_WIND, flagFrame, flagGeometry, type MeshFlag } from '../src/world/meshFlags';
-import { buildLandmarks } from '../src/world/landmarks';
 import { buildMapData } from '../src/world/mapData';
+import { streetPalmBoxes } from '../src/world/fiction/palmSpots';
 import { buildWallFlags, shownMapFlags, shownWallFlags, WALL_FLAGS, wallFlagSpecs, wallOut } from '../src/world/wallFlags';
 
 const map = buildMapData('da_nang');
@@ -95,16 +95,22 @@ describe('cờ Đà Nẵng', () => {
   });
 
   it('lets bullets pass through the flags: no collision box where the cloth hangs', () => {
-    const inSolid = (x: number, y: number, z: number) =>
-      map.boxes.some((b) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && z > b.minZ && z < b.maxZ);
+    // lá cờ còn hiện trong game thì không vật nào được chắn; lá đã tắt (2026-12-26) thì cây dừa được ngả qua chỗ cũ của nó
+    const key = (b: { minX: number; minY: number; minZ: number; maxY: number }) => [b.minX, b.minY, b.minZ, b.maxY].join();
+    const palms = new Set(streetPalmBoxes().map(key)), shown = new Set(shownMapFlags('da_nang', flags));
+    const noPalms = map.boxes.filter((b) => !palms.has(key(b)));
+    expect(map.boxes.length - noPalms.length).toBe(palms.size);
+    const inSolid = (boxes: typeof map.boxes, x: number, y: number, z: number) =>
+      boxes.some((b) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY && z > b.minZ && z < b.maxZ);
     // cờ mặt tiền (cột chéo): tấm cờ treo giữa phố, ngoài tường. (Ba lá cờ cột cao của mô hình cắm lẹm
     // vào nhà thật nên không xét.)
     // (lá cờ đặt theo dáng game vẽ — flagFrame; cột điện dời ra khỏi nhà có thể đứng chỗ tấm cờ mô hình cũ)
+    expect(shown.has(flags.find((f) => f.top.join(', ') === '-60.1, 9.78, -10.15')!)).toBe(false);
     const blocked = flags.filter((f) => !upright(f)).filter((f) => {
       const fr = flagFrame(f);
       for (let u = 0.3; u <= 0.9; u += 0.3) for (let v = 0.3; v <= 0.7; v += 0.4) {
         const q = fr.top.clone().addScaledVector(fr.fly, u * fr.w).addScaledVector(fr.down, v * fr.h);
-        if (inSolid(q.x, q.y, q.z)) return true;
+        if (inSolid(shown.has(f) ? map.boxes : noPalms, q.x, q.y, q.z)) return true;
       }
       return false;
     });
@@ -156,18 +162,6 @@ describe('cờ Đà Nẵng', () => {
     addFlagWaveToOverride(m);
     expect(m.side).toBe(THREE.DoubleSide);
   });
-});
-
-describe('cờ ở Hà Nội, Sài Gòn, Huế', () => {
-  for (const id of ['ha_noi', 'sai_gon', 'hue'] as const) {
-    it(`builds the ${id} flags with the same cloth as Đà Nẵng`, () => {
-      const lm = buildLandmarks(id)!;
-      const cloth = lm.flags.children.find((o) => o.name === 'mesh-flags') as THREE.Mesh | undefined;
-      expect(cloth).toBeTruthy();
-      expect((cloth!.material as THREE.Material).name).toBe('flag-cloth');
-      expect(cloth!.castShadow).toBe(true);
-    });
-  }
 });
 
 describe('cờ mặt phố ở Hà Nội, Sài Gòn, Huế', () => {

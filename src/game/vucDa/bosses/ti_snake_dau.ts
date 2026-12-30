@@ -2,6 +2,22 @@ import { buou, SIDES, tien, vong, type Khung, type Nan } from './ty_rat_khung';
 
 const JADE = 0x164638, BLACK = 0x061914, GOLD = 0xc78b38, EDGE = 0xffdf8a, IVORY = 0xffedc9;
 
+/** Da gáy nối sọ vào cổ: nửa trước theo đầu, nửa sau theo hai đốt cổ, nên đầu cúi hay quay cũng không lộ khe sau sọ. */
+function gay(k: Khung, so: Nan) {
+  const da = k.part('than', ['head', 'c0', 'c1'], { at: [0, 0, 0], r: 0.36 });
+  // Bụng da gáy nằm chìm trong cổ để không che tấm bụng.
+  const V: [number, number, number, number][] = [[-0.3, 0.17, 0.66, 0.38], [-0.05, 0.13, 0.62, 0.385], [0.2, 0.09, 0.56, 0.41], [0.45, 0.05, 0.51, 0.43], [0.7, 0.03, 0.495, 0.445], [0.95, 0, 0.44, 0.42]];
+  da.sweep(JADE, V.map(([z, y, rx, ry]) => [0, y, z, rx, ry] as [number, number, number, number, number]), [1, 0, 0], 24, 3);
+  const o = (z: number) => { let i = 1; while (i < V.length - 1 && z > V[i][0]) i++; const p = V[i - 1], q = V[i], u = (z - p[0]) / (q[0] - p[0]); return [1, 2, 3].map((c) => p[c] + (q[c] - p[c]) * u); };
+  const mau = [0x164534, 0x245943, 0x123b31, 0x1f5039, 0x1a493e];
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) {
+    const z = -0.02 + r * 0.15, a = (c - 4 + (r % 2) / 2) * 0.34, [y, rx, ry] = o(z), [y2, rx2, ry2] = o(z + 0.3), x = Math.sin(a), h = Math.cos(a);
+    da.scale(mau[(r * 3 + c * 2 + r * c) % mau.length], [x * rx, y + h * ry, z], [x * (rx2 - rx), y2 - y + h * (ry2 - ry), 0.3], [x / rx, h / ry, 0], 0.125, 0.032);
+  }
+  // Bít đáy sọ, phần này luôn nằm trong thịt cổ.
+  buou(so, JADE, [0, 0.03, 0.42], [0.36, 0.31, 0.24]);
+}
+
 /** Cùng một đường hàm cho Xà Hậu và hai lớp da lột. Mặt nhìn về -Z, hàm dưới xoay quanh khóe miệng. */
 export function dau(k: Khung, pre: '' | 'l' | 'r') {
   const ghost = !!pre, layer = ghost ? 'linh' : 'than', skull = pre ? pre + 'H' : 'head';
@@ -20,6 +36,7 @@ export function dau(k: Khung, pre: '' | 'l' | 'r') {
     [0, -0.025, -1.31, 0.285, 0.095], [0, 0, -1.42, 0.04, 0.035]], [1, 0, 0], n, 2);
 
   if (!ghost) {
+    gay(k, s);
     buou(s, 0x511424, [0, -0.182, -0.84], [0.43, 0.108, 0.69], [0.09, 0, 0], 18);
     buou(j, 0x722336, [0, -0.013, -0.67], [0.39, 0.084, 0.67], [0.07, 0, 0], 18);
     // Vòm họng và màng đàn hồi nối hai hàm. Xương họng xoay nửa góc há.

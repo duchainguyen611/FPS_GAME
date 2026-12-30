@@ -36,14 +36,14 @@ const rolls = (setup, again, start, n) => page.evaluate(async ({ setup, again, s
   return window.__pick;
 }, { setup, again, start, n });
 const sum = (a) => ({ side: [...new Set(a.map((x) => x.split('-')[0]))].sort().join('+'), kinds: new Set(a).size, n: a.length });
-// Đấu thường: đội đứng ở sảnh đổi mỗi lần mở màn, vào trận thật thì đúng đội hình đó
+// Đặt bom: đội đứng ở sảnh đổi mỗi lần mở màn, vào trận thật thì đúng đội hình đó
 const crews = await page.evaluate(async () => {
   document.querySelector('[data-key="side"] [data-v="attack"]').click();
   const out = [];
   for (let i = 0; i < 12; i++) { document.querySelector('#tab-normal').click(); out.push(window.__game.lobbySpec.map((s) => s.variant).join()); await new Promise((r) => setTimeout(r, 30)); }
   return out;
 });
-ok(new Set(crews).size > 8 && crews.every((c) => new Set(c.split(',')).size === 5), `Đấu thường: sảnh bốc 5 mẫu khác nhau, đổi mỗi lần mở: ${crews.slice(0, 4).join(' | ')}`);
+ok(new Set(crews).size > 8 && crews.every((c) => new Set(c.split(',')).size === 5), `Đặt bom: sảnh bốc 5 mẫu khác nhau, đổi mỗi lần mở: ${crews.slice(0, 4).join(' | ')}`);
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'production/qa/evidence/lobby16/dau_thuong_ngau_nhien.png' });
 const real = await page.evaluate(async () => {
@@ -55,19 +55,18 @@ const real = await page.evaluate(async () => {
   const team = g.chars.filter((c) => c.team === g.player.team);
   return { lobby, match: team.map((c) => rosterOf('thief', c.id).id), first: team[0] === g.player, side: g.player.side };
 });
-ok(real.first && real.side === 'attack' && real.lobby.join() === real.match.join(), `Đấu thường vào trận đúng đội ở sảnh: ${JSON.stringify(real)}`);
+ok(real.first && real.side === 'attack' && real.lobby.join() === real.match.join(), `Đặt bom vào trận đúng đội ở sảnh: ${JSON.stringify(real)}`);
 await page.waitForTimeout(2500);
 await page.screenshot({ path: 'production/qa/evidence/lobby16/dau_thuong_vao_tran.png' });
 await page.evaluate(() => { document.querySelector('#quit').click(); window.__game.startMatch = window.__stub; });
 await page.waitForFunction(() => !window.__game.running);
 let r;
-r = sum(await rolls(['#tab-fun', '#deathmatch', '#fun-side [data-v="defend"]'], '#deathmatch', '#dm-start', 80));
-ok(r.side === 'defend' && r.kinds === 8, `Tử chiến chọn Đặc nhiệm: ${JSON.stringify(r)}`);
+r = sum(await rolls(['#tab-fun', '#deathmatch'], '#deathmatch', '#dm-start', 140));
+ok(r.side === 'attack+defend' && r.kinds === 16, `Tử chiến: ${JSON.stringify(r)}`);
 r = sum(await rolls(['#tab-fun', '#gungame'], '#gungame', '#dm-start', 140));
 ok(r.side === 'attack+defend' && r.kinds === 16, `Vua súng: ${JSON.stringify(r)}`);
 r = sum(await rolls(['#tab-fun', '#teamdeathmatch'], '#teamdeathmatch', '#dm-start', 140));
 ok(r.side === 'attack+defend' && r.kinds === 16, `Đấu đội: ${JSON.stringify(r)}`);
-ok(await page.evaluate(() => window.__game.settings.dmSide) === 'defend', 'lựa chọn phe của Tử chiến không bị chế độ khác ghi đè');
 // Màu giao diện khi trúng khủng bố
 await page.evaluate(async () => { window.__restore(); const x = Math.random; Math.random = () => 0.2; document.querySelector('#teamdeathmatch').click(); Math.random = x; document.querySelector('#dm-start').click(); });
 await page.waitForFunction(() => window.__game.running && window.__game.match.phase === 'live' && window.__game.match.score.blue + window.__game.match.score.orange > 2);

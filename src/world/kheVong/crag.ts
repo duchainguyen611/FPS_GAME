@@ -4,7 +4,7 @@ import type { Piece } from './layout';
 import { CRETE } from './parts';
 import { RockMesh, TONE } from './rockMesh';
 import type { Work } from './slice';
-import { cliffMaterials } from './rockTextures';
+import { rockMaterial } from './rockTextures';
 import { n2, n3, rnd, sm } from './terrain';
 import type { Yard } from './yard';
 
@@ -62,6 +62,6 @@ export class Crag {
   boulder(x: number, h: number, y: number, r: number, seed: number, flat = 1) { this.m.boulder(this.yd.wx(x), h, this.yd.wz(y), r, seed, 0, { soil: 0.12, flat }); }
   *build(): Work<THREE.Mesh | null> {
     const g = (yield* this.m.finishing()).rock[0]; if (!g) return null;
-    const q = new THREE.Mesh(g, cliffMaterials().rock); q.name = this.m.names[0]; q.receiveShadow = true; return q;
+    const q = new THREE.Mesh(g, rockMaterial(this.yd.id)); q.name = this.m.names[0]; q.receiveShadow = true; return q;
   }
 }

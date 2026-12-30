@@ -75,8 +75,7 @@ export class XaFx {
       const pos = mesh.geometry.getAttribute('position');
       let index = 0;
       for (const d of [-1, 1]) {
-        const hood = B[d < 0 ? 'bL' : 'bR'];
-        anchor.set(d * 1.69, -0.96, -0.15).multiply(hood.scale).applyQuaternion(hood.quaternion).add(hood.position);
+        anchor.copy(B[d < 0 ? 'kL2' : 'kR2'].position);   // khuyên dưới cùng trên viền mang
         for (let i = 0; i <= N; i++) {
           const u = i / N, a = u * 6.62 - 0.32 * Math.sin(t * 2) + 0.84 * m3;
           const wave = Math.sin(u * 8.7 - t * 2.86 + d) * 0.21 * u;

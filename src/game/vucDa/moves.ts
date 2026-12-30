@@ -150,6 +150,26 @@ export const MOVES: Record<BossKind, Record<Exclude<Skill, 'X' | 'Y'>, Move>> = 
     F: { beats: [{ active: 0.5, zones: (k) => { const y = to(k, k.t); return [-1, 0, 1].map((i) => strip(go(k, y, 1, i * 8), y, 12, 3)); } }] },
   },
 };
+/** Số giây một cú vồ xa `d` mét bay trên không: vồ xa thì bay lâu và cao hơn, không vọt cả sân trong nháy mắt. */
+export const leapSecs = (d: number) => Math.min(1.15, Math.max(0.45, d / 24));
+/** Chiêu mà boss đã đứng hai chân lại hạ xuống bốn chân: thân dài ra như pha 1. */
+export const ON_FOURS: Partial<Record<BossKind, readonly Skill[]>> = { dan: ['A', 'D', 'C'], mao: ['A', 'B'], ty_rat: ['A', 'D'] };
+/**
+ * Phần thò ra ngoài vùng trúng đạn mà vẫn phải chừa chỗ: gương bay của Mão, đầu Sửu lúc cúi bổ, đuôi xích của Tuất (quật thì vòng ra trước), móc xích và hai cột nằm đất của Thân, cú quét cả vòng của Tý.
+ * Cùng dạng khối với BOSS_BODY.
+ */
+export const TRAIL: Partial<Record<BossKind, (phase: number, a: Skill | '') => readonly (readonly [number, number, number, number, number, number])[]>> = {
+  mao: (p) => (p ? [[-4.2, 1.6, -1.9, 4.2, 3.6, 0.8]] : []),
+  suu: (p, a) => (p && (a === 'D' || a === 'F') ? [[-1.8, 0.4, -5.4, 1.8, 2.9, -2]] : []),   // đứng hai chân mà cúi gập xuống bổ: đầu và ức chúi ra trước
+  tuat: (_p, a) => [[-0.5, 1.9, 1.9, 0.5, 3.3, 5.4], ...(a === 'D' ? [[-0.5, 1.9, -5.4, 0.5, 3.3, -1.9], [-3.2, 0.5, -3.2, 3.2, 4.2, 3.2]] as const : [])],   // chiêu D quay cả lưng lại rồi mới quật
+  than: (p, a) => [[1.4, 0, -1.1, 3.9, 0.9, 0.2], ...(p === 2 && a === 'C' ? [[-4.5, 0, -0.8, 4.5, 1, 3.5]] as const : [])],   // móc xích kéo lê bên phải; lộ yếu pha 3 thì hai cột nằm hai bên
+  ty_rat: (p, a) => (p === 2 && a === 'C' ? [[-5.8, 1, -5.8, 5.8, 4, 5.8]] : []),
+};
+/** Khoảng sàn cả thân chiếm từ lúc trúng đòn cuối tới lúc nằm yên, quanh chỗ đứng: [x0, y0, z0, x1, y1, z1], mặt boss nhìn về −Z. */
+export const FALLEN: Record<BossKind, readonly [number, number, number, number, number, number]> = {
+  ty_rat: [-2.7, 0, -5.5, 5.5, 5, 3.1], suu: [-2.8, 0, -5.5, 4.4, 5, 2.8], dan: [-2.9, 0, -4.4, 3, 5, 2.4], mao: [-5, 0, -3.6, 5, 5, 4.4], hac_long_dia_tam: [-3, 0, -5, 3, 5, 5], ti_snake: [-3.3, 0, -5.4, 2.6, 5, 3.9],
+  ngo: [-3.4, 0, -6, 3.8, 5, 3.7], mui: [-3, 0, -6.3, 4.1, 5, 2.4], than: [-6.2, 0, -3.2, 6.2, 5, 3.3], dau: [-3, 0, -3, 3, 5, 2.4], tuat: [-2.8, 0, -4.1, 2.9, 5, 5], thiet_giac: [-2.7, 0, -4.4, 4, 5, 3.8],
+};
 /** Đòn dự phòng khi không chọn được chiêu: quật gần, ném quặng xa. */
 export const SPARE: Record<'X' | 'Y', Move> = { X: { beats: [{ zones: front(4.4, 100) }] }, Y: { beats: [{ zones: (k) => [circle(k.t, 2)] }] } };
 /** Vòng chiêu theo pha; Dậu có lịch riêng (pha 3 đổi bộ chiêu). */

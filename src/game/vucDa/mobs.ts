@@ -74,6 +74,8 @@ export interface Mob {
   /** Được giảm sát thương tới lúc này (Xà Y); đi chậm tới lúc này và hệ số; chiêu nổ lần cuối. */ shield: number; chill: number; chillMul: number; struck: number;
   /** Gà Canh đã gáy. */ called: boolean;
   /** Bóng dụ của Chuông Ảo Ảnh: tới lúc này thì đuổi theo bóng. */ fooled: number;
+  /** Đang cháy vì Họng Lửa: tới lúc này, nhịp kế, ai đốt, sát thương mỗi giây. */ burn?: number; burnNext?: number; burnBy?: number; burnDps?: number;
+  /** Số phát trúng đang đếm cho Đinh Lôi, theo từng người bắn. */ pins?: Record<number, { n: number; at: number; last: number }>;
 }
 
 const RUN = 12;
@@ -119,7 +121,11 @@ export class Mobs {
     return { real, cut };
   }
   /** Ngắt chiêu đang báo: huỷ vùng, choáng. */
-  interrupt(o: Mob) { this.stop(o); o.state = 'stun'; o.at = this.m.time; o.until = this.m.time + RULES.stun[MOBS[o.kind].size]; o.next = o.until + this.m.pause(MOBS[o.kind].cool); this.m.stats.cuts++; this.m.fx({ k: 'stun', x: o.x, y: o.y + MOBS[o.kind].height * 0.8, z: o.z }); }
+  interrupt(o: Mob) { this.stun(o, RULES.stun[MOBS[o.kind].size]); o.next = o.until + this.m.pause(MOBS[o.kind].cool); this.m.stats.cuts++; }
+  /** Choáng tại chỗ `secs` giây, đòn đang báo bị huỷ. */
+  stun(o: Mob, secs: number) { if (o.state === 'leave') return; const until = Math.max(this.m.time + secs, o.state === 'stun' ? o.until : 0); this.stop(o); o.state = 'stun'; o.at = this.m.time; o.until = until; this.m.fx({ k: 'stun', x: o.x, y: o.y + MOBS[o.kind].height * 0.8, z: o.z }); }
+  /** Đi chậm còn `mul` lần trong `secs` giây; đang chậm hơn thì giữ mức cũ. */
+  slow(o: Mob, mul: number, secs: number) { const t = this.m.time; if (t < o.chill && o.chillMul < mul) return; o.chill = t + secs; o.chillMul = mul; }
   private stop(o: Mob) { o.run = []; this.m.cancelStrikes((s) => s.owner === o.id && s.fire > this.m.time); }
   private die(o: Mob) {
     const i = this.list.indexOf(o);
@@ -201,16 +207,17 @@ export class Mobs {
   }
   private face(o: Mob, yaw: number, dt: number) { const d = wrap(yaw - o.yaw), k = MOBS[o.kind].turn * dt; o.yaw = wrap(o.yaw + Math.max(-k, Math.min(k, d))); }
 
-  /** Người bị nhắm: N1 người gần nhất, N2 và V1 người ở sau, V2 nơi đông người, E gần nhất; người dính phấn thì Cầy Gai đuổi trước; người trong khói lam không bị chọn mới từ ngoài. */
+  /** Người bị nhắm: N1 người gần nhất, N2 và V1 người ở sau, V2 nơi đông người, E gần nhất; người dính phấn thì Cầy Gai đuổi trước; người trong khói lam thì quái thường ở ngoài không thấy. */
   private pickTarget(o: Mob): Character | null {
     const m = this.m, cur = m.char(o.target), role = MOBS[o.kind].role;
     if (o.state !== 'walk') return cur;   // đòn đã khoá thì không đổi mục tiêu
-    if (cur && m.standing(cur) && m.time < o.retarget) return cur;
+    const lost = (c: Character) => MOBS[o.kind].size !== 'elite' && m.smoked(c.pos) && !m.smoked(o);   // khói lam: quái thường ở ngoài mất dấu cả người đang đuổi
+    if (cur && m.standing(cur) && m.time < o.retarget && !lost(cur)) return cur;
     o.retarget = m.time + 1.6 + o.seed;
     let best: Character | null = null, bv = Infinity;
     const up = m.up(), mid = role === 'V2' ? up.reduce((s, c) => ({ x: s.x + c.pos.x / up.length, z: s.z + c.pos.z / up.length }), { x: 0, z: 0 }) : null;
     for (const c of up) {
-      if (c !== cur && m.smoked(c.pos) && !m.smoked(o)) continue;
+      if (lost(c)) continue;
       const d = dist(c.pos, o);
       let v = (role === 'N2' || role === 'V1' ? -Math.min(d, MOBS[o.kind].range * 1.4) * 0.6 + Math.max(0, d - MOBS[o.kind].range * 1.4) : d) + this.list.filter((x) => x !== o && x.target === c.id).length * 1.8 - (c.id === o.target ? 2 : 0);
       if (mid) v += dist(c.pos, mid) * 0.6;

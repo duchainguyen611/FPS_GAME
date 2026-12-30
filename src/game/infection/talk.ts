@@ -45,6 +45,13 @@ export const RADIO = {
   pingZombie: [['Got it!', 'Biết rồi!'], ['I smell them too!', 'Tôi cũng đánh hơi thấy!']],
 } as const satisfies Record<string, readonly Pair[]>;
 
+/** Hết giờ đếm ngược: giọng quái vật vang khắp phòng, chữ hiện ở bộ đàm của mọi người (người dùng 2026-12-29). `file` trong announcer_v2. */
+export const OPENING = { file: 'hunt_begin', en: 'Let the hunt begin!', vi: 'Bắt đầu đi săn!' } as const;
+
+/** Những câu quái vật nói; giọng quái vật thu sẵn cho đủ từng câu (tools/creature-voices), {n} là số người còn lại. */
+const HORDE = ['hunt', 'bitten', 'fewPrey', 'lastPrey', 'heroFoe', 'heroSlain', 'pingZombie'] as const;
+export const HORDE_LINES: readonly string[] = HORDE.flatMap((k) => (RADIO[k] as readonly Pair[]).flatMap(([en]) => (en.includes('{n}') ? Array.from({ length: TALK.few - 1 }, (_, i) => en.replace('{n}', String(i + 2))) : [en])));
+
 /** Câu chat gõ. */
 export const CHAT = {
   start: ['chào cả phòng', 'glhf', 'ai hoá quái thì nhẹ tay nhé 😅', 'mong đừng trúng tôi'],
@@ -87,12 +94,12 @@ export class InfectionTalk {
     const out: TalkLine[] = [], who = (id: number | null) => v.members.find((m) => m.id === id);
     const bots = (side?: TalkSide, not: number | null = null) => v.members.filter((m) => m.bot && m.id !== not && (!side || m.side === side));
     /** must: tin quan trọng, không đợi khoảng cách. from: người nên nói (là bot còn sống thì nói, không thì bot khác cùng phe). */
-    const radio = (side: TalkSide, line: keyof typeof RADIO, o: { from?: number | null; not?: number | null; n?: string; h?: HeroId; must?: boolean; chance?: number } = {}) => {
+    const radio = (side: TalkSide, line: keyof typeof RADIO, o: { from?: number | null; not?: number | null; n?: string; h?: HeroId; must?: boolean; chance?: number; wait?: number } = {}) => {
       const pool = bots(side, o.not).filter((m) => m.alive), first = pool.find((m) => m.id === o.from), by = first ?? (pool.length ? this.pick(pool) : null);
       if (!by || (o.chance !== undefined && this.rnd() >= o.chance)) return;
       if (o.must) this.radioAt[side] = v.time; else if (!this.radioFree(side, v.time)) return;
       const [en, vi] = this.pick<Pair>(RADIO[line]);
-      out.push({ k: 'radio', by: by.id, side, delay: this.between(TALK.radioDelay), en: en.replace('{n}', o.n === 'Bạn' ? 'our teammate' : o.n ?? '').replace('{h}', o.h ? HERO_EN[o.h] : ''), vi: vi.replace('{n}', o.n ?? '').replace('{h}', o.h ? HEROES[o.h].name : '') });
+      out.push({ k: 'radio', by: by.id, side, delay: (o.wait ?? 0) + this.between(TALK.radioDelay), en: en.replace('{n}', o.n === 'Bạn' ? 'our teammate' : o.n ?? '').replace('{h}', o.h ? HERO_EN[o.h] : ''), vi: vi.replace('{n}', o.n ?? '').replace('{h}', o.h ? HEROES[o.h].name : '') });
     };
     const chat = (by: TalkMember | undefined, line: keyof typeof CHAT, must = false) => {
       if (!by || !by.bot || (!must && v.time < this.chatNext)) return;
@@ -107,7 +114,7 @@ export class InfectionTalk {
         this.said.clear();
         if (!this.greeted) { this.greeted = true; chat(any(bots()), 'start', true); }
         break;
-      case 'selected': radio('human', 'outbreak', { must: true }); radio('zombie', 'hunt', { must: true }); break;
+      case 'selected': radio('human', 'outbreak', { must: true, wait: TALK.outbreakWait }); radio('zombie', 'hunt', { must: true, wait: TALK.outbreakWait }); break;
       case 'infected': {
         const vic = who(e.id), n = v.survivors;
         if (!vic) break;

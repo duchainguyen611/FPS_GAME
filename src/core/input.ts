@@ -21,8 +21,10 @@ export class Input {
   locked = false;
   /** Phím vật lý chế độ chơi giữ riêng (kỹ năng Vượt ải): chỉ đọc được bằng rawPressed, không chạy hành động trong bảng phím. */
   reserved: readonly string[] = [];
-  /** Đang gõ chat: phím không điều khiển nhân vật, chuột không bắn. */
+  /** Đang gõ chat hoặc ô tìm súng: phím không điều khiển nhân vật. */
   private typing = false;
+  /** Gõ chat thì chuột cũng không bắn; gõ ô tìm súng thì chuột vẫn bấm được trong bảng. */
+  private mouseOff = false;
   private lastMoveSmall = true;
   onLockChange: (locked: boolean) => void = () => {};
 
@@ -63,7 +65,7 @@ export class Input {
       this.mouseDY += e.movementY;
     });
     document.addEventListener('mousedown', (e) => {
-      if (!this.locked || this.typing) return;
+      if (!this.locked || this.mouseOff) return;
       if (e.button === 0) { this.mouseLeft = true; this.clickPressed = true; }
       if (e.button === 2) { this.mouseRight = true; this.rightPressed = true; }
       if (e.button === 1) { this.middlePressed = true; e.preventDefault(); }
@@ -113,8 +115,9 @@ export class Input {
     }
   }
 
-  setTyping(on: boolean) {
+  setTyping(on: boolean, keepMouse = false) {
     this.typing = on;
+    this.mouseOff = on && !keepMouse;
     if (on) { this.releaseAll(); this.pressed.clear(); this.rawPress.clear(); this.mouseLeft = this.mouseRight = false; }
   }
 

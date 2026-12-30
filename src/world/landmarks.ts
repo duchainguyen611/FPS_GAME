@@ -6,6 +6,9 @@ import { buildMeshFlags, FLAG, type MeshFlag } from './meshFlags';
 import { daNangScenery } from './daNangScenery';
 
 /**
+ * KHÔNG CÒN DÙNG TRONG GAME từ 2026-12-30 (người dùng: bỏ các di tích ngoài map): cảnh ngoài 4 map đặt bom nay là thiên nhiên,
+ * dựng ở outside/. Giữ mã để tra cứu; chỉ {@link Kit} còn được dùng (đồ bãi biển, cầu thang Phố Biển).
+ *
  * Cảnh nền ngoài bản đồ: các công trình, khu du lịch nổi tiếng của Hà Nội / Sài Gòn / Huế dựng bằng khối đơn giản
  * (không va chạm, chịu sương chiều như dãy nhà phía xa). Bản đồ bị bao kín bởi nhà 10–14 m nên công trình
  * được phóng to vừa phải để nhô lên khỏi mái nhà khi nhìn từ trong trận.

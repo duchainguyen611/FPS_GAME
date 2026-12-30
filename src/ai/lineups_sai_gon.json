@@ -3762,113 +3762,6 @@
   "site": "B",
   "side": "T",
   "from": {
-   "x": 36,
-   "y": 0,
-   "z": 13.5
-  },
-  "yaw": -1.7987,
-  "pitch": 0.7854,
-  "strength": 0.181,
-  "throwKind": "Lob",
-  "target": {
-   "x": 44.45,
-   "y": 0,
-   "z": 15.46
-  },
-  "land": {
-   "x": 44.3,
-   "y": 0.06,
-   "z": 15.42
-  },
-  "flightTime": 2.02,
-  "tags": [
-   "execute",
-   "Chợ"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_ch_B#1",
-  "purpose": "smoke_ch_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "T",
-  "from": {
-   "x": 57,
-   "y": 0,
-   "z": 6
-  },
-  "yaw": 2.2167,
-  "pitch": 0.0831,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": 44.45,
-   "y": 0,
-   "z": 15.46
-  },
-  "land": {
-   "x": 44.58,
-   "y": 0.06,
-   "z": 15.36
-  },
-  "flightTime": 1.17,
-  "tags": [
-   "execute",
-   "Chợ",
-   "exposed"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_ch_B#2",
-  "purpose": "smoke_ch_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "T",
-  "from": {
-   "x": 51,
-   "y": 0.3790000081062317,
-   "z": 4.5
-  },
-  "yaw": 2.6029,
-  "pitch": -0.0766,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": 44.45,
-   "y": 0,
-   "z": 15.46
-  },
-  "land": {
-   "x": 44.54,
-   "y": 0.06,
-   "z": 15.31
-  },
-  "flightTime": 0.98,
-  "tags": [
-   "execute",
-   "Chợ",
-   "exposed"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_ch_B#0",
-  "purpose": "smoke_ch_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "T",
-  "from": {
    "x": 37.5,
    "y": 0,
    "z": 13.5
@@ -3961,6 +3854,112 @@
   "tags": [
    "execute",
    "Chợ"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_ch_B#0",
+  "purpose": "smoke_ch_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "T",
+  "from": {
+   "x": 37.5,
+   "y": 0,
+   "z": 15
+  },
+  "yaw": -1.6185,
+  "pitch": 1.1345,
+  "strength": 0.2212,
+  "throwKind": "Lob",
+  "target": {
+   "x": 44.41,
+   "y": 0,
+   "z": 15.33
+  },
+  "land": {
+   "x": 44.36,
+   "y": 0.06,
+   "z": 15.33
+  },
+  "flightTime": 2.5,
+  "tags": [
+   "execute",
+   "Chợ"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_ch_B#1",
+  "purpose": "smoke_ch_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "T",
+  "from": {
+   "x": 33,
+   "y": 0,
+   "z": 15
+  },
+  "yaw": -1.5997,
+  "pitch": 0.7854,
+  "strength": 0.2665,
+  "throwKind": "Lob",
+  "target": {
+   "x": 44.41,
+   "y": 0,
+   "z": 15.33
+  },
+  "land": {
+   "x": 44.2,
+   "y": 0.06,
+   "z": 15.32
+  },
+  "flightTime": 2.23,
+  "tags": [
+   "execute",
+   "Chợ"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_ch_B#2",
+  "purpose": "smoke_ch_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "T",
+  "from": {
+   "x": 57,
+   "y": 0,
+   "z": 6
+  },
+  "yaw": 2.2086,
+  "pitch": 0.0817,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": 44.41,
+   "y": 0,
+   "z": 15.33
+  },
+  "land": {
+   "x": 44.5,
+   "y": 0.06,
+   "z": 15.26
+  },
+  "flightTime": 1.17,
+  "tags": [
+   "execute",
+   "Chợ",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -4438,8 +4437,8 @@
    "y": 0,
    "z": 1.5
   },
-  "yaw": -2.3803,
-  "pitch": 0.5156,
+  "yaw": -2.3802,
+  "pitch": 0.5152,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
@@ -4448,11 +4447,11 @@
    "z": 29.733524419485477
   },
   "land": {
-   "x": 57.32,
+   "x": 57.33,
    "y": 0.96,
-   "z": 29.23
+   "z": 29.22
   },
-  "flightTime": 2.63,
+  "flightTime": 2.62,
   "tags": [
    "execute",
    "hold"
@@ -5674,321 +5673,6 @@
   "from": {
    "x": 51,
    "y": 0,
-   "z": 25.5
-  },
-  "yaw": 0.5485,
-  "pitch": 0.6109,
-  "strength": 0.5812,
-  "throwKind": "Lob",
-  "target": {
-   "x": 41.1,
-   "y": 0,
-   "z": 9.3
-  },
-  "land": {
-   "x": 40.89,
-   "y": 0.06,
-   "z": 8.96
-  },
-  "flightTime": 1.83,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_choke0_B#1",
-  "purpose": "molly_choke0_B",
-  "type": "luuChay",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 54,
-   "y": 0,
-   "z": 34.5
-  },
-  "yaw": 0.4731,
-  "pitch": 0.6109,
-  "strength": 0.7881,
-  "throwKind": "Throw",
-  "target": {
-   "x": 41.1,
-   "y": 0,
-   "z": 9.3
-  },
-  "land": {
-   "x": 40.89,
-   "y": 0.08,
-   "z": 8.89
-  },
-  "flightTime": 2.2,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_choke0_B#2",
-  "purpose": "molly_choke0_B",
-  "type": "luuChay",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 48,
-   "y": 0,
-   "z": 19.5
-  },
-  "yaw": 0.5948,
-  "pitch": 0.6109,
-  "strength": 0.3967,
-  "throwKind": "Lob",
-  "target": {
-   "x": 41.1,
-   "y": 0,
-   "z": 9.3
-  },
-  "land": {
-   "x": 40.85,
-   "y": 0.07,
-   "z": 8.92
-  },
-  "flightTime": 1.53,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_choke0_B#0",
-  "purpose": "smoke_choke0_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 46.5,
-   "y": 0,
-   "z": 28.5
-  },
-  "yaw": 0.1597,
-  "pitch": 0.636,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": 41.1,
-   "y": 0,
-   "z": 9.3
-  },
-  "land": {
-   "x": 41.44,
-   "y": 0.06,
-   "z": 9.3
-  },
-  "flightTime": 3.08,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_choke0_B#1",
-  "purpose": "smoke_choke0_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 51,
-   "y": 0,
-   "z": 19.5
-  },
-  "yaw": 0.7759,
-  "pitch": 0.6109,
-  "strength": 0.3807,
-  "throwKind": "Lob",
-  "target": {
-   "x": 41.1,
-   "y": 0,
-   "z": 9.3
-  },
-  "land": {
-   "x": 41.16,
-   "y": 0.06,
-   "z": 9.47
-  },
-  "flightTime": 2.6,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_choke0_B#2",
-  "purpose": "smoke_choke0_B",
-  "type": "luuKhoi",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 39,
-   "y": 0,
-   "z": 21
-  },
-  "yaw": -0.1656,
-  "pitch": 0.7854,
-  "strength": 0.3084,
-  "throwKind": "Lob",
-  "target": {
-   "x": 41.1,
-   "y": 0,
-   "z": 9.3
-  },
-  "land": {
-   "x": 40.95,
-   "y": 0.06,
-   "z": 9.33
-  },
-  "flightTime": 2.78,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "he_choke0_B#0",
-  "purpose": "he_choke0_B",
-  "type": "luuNo",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 57,
-   "y": 0,
-   "z": 34.5
-  },
-  "yaw": 0.5629,
-  "pitch": 0.7854,
-  "strength": 0.7878,
-  "throwKind": "Throw",
-  "target": {
-   "x": 41.1,
-   "y": 0.5,
-   "z": 9.3
-  },
-  "land": {
-   "x": 41.07,
-   "y": 0.1,
-   "z": 9.26
-  },
-  "flightTime": 2.65,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "he_choke0_B#1",
-  "purpose": "he_choke0_B",
-  "type": "luuNo",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 51,
-   "y": 0,
-   "z": 33
-  },
-  "yaw": 0.3957,
-  "pitch": 0.7854,
-  "strength": 0.7076,
-  "throwKind": "Throw",
-  "target": {
-   "x": 41.1,
-   "y": 0.5,
-   "z": 9.3
-  },
-  "land": {
-   "x": 41.09,
-   "y": 0.08,
-   "z": 9.27
-  },
-  "flightTime": 2.47,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "he_choke0_B#2",
-  "purpose": "he_choke0_B",
-  "type": "luuNo",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 54,
-   "y": 0,
-   "z": 37.5
-  },
-  "yaw": 0.429,
-  "pitch": 0.7854,
-  "strength": 0.8105,
-  "throwKind": "Throw",
-  "target": {
-   "x": 41.1,
-   "y": 0.5,
-   "z": 9.3
-  },
-  "land": {
-   "x": 41.08,
-   "y": 0.1,
-   "z": 9.26
-  },
-  "flightTime": 2.7,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_choke1_B#0",
-  "purpose": "molly_choke1_B",
-  "type": "luuChay",
-  "site": "B",
-  "side": "CT",
-  "from": {
-   "x": 51,
-   "y": 0,
    "z": 33
   },
   "yaw": 0.3788,
@@ -6016,8 +5700,8 @@
   }
  },
  {
-  "id": "molly_choke1_B#1",
-  "purpose": "molly_choke1_B",
+  "id": "molly_choke0_B#1",
+  "purpose": "molly_choke0_B",
   "type": "luuChay",
   "site": "B",
   "side": "CT",
@@ -6051,8 +5735,8 @@
   }
  },
  {
-  "id": "molly_choke1_B#2",
-  "purpose": "molly_choke1_B",
+  "id": "molly_choke0_B#2",
+  "purpose": "molly_choke0_B",
   "type": "luuChay",
   "site": "B",
   "side": "CT",
@@ -6086,8 +5770,8 @@
   }
  },
  {
-  "id": "smoke_choke1_B#0",
-  "purpose": "smoke_choke1_B",
+  "id": "smoke_choke0_B#0",
+  "purpose": "smoke_choke0_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "CT",
@@ -6096,8 +5780,8 @@
    "y": 0,
    "z": 24
   },
-  "yaw": 0.2109,
-  "pitch": 0.2208,
+  "yaw": 0.2114,
+  "pitch": 0.2218,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
@@ -6106,9 +5790,9 @@
    "z": 8.73
   },
   "land": {
-   "x": 40.88,
+   "x": 40.84,
    "y": 0.06,
-   "z": 8.44
+   "z": 8.51
   },
   "flightTime": 1.7,
   "tags": [
@@ -6121,8 +5805,8 @@
   }
  },
  {
-  "id": "smoke_choke1_B#1",
-  "purpose": "smoke_choke1_B",
+  "id": "smoke_choke0_B#1",
+  "purpose": "smoke_choke0_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "CT",
@@ -6156,8 +5840,8 @@
   }
  },
  {
-  "id": "smoke_choke1_B#2",
-  "purpose": "smoke_choke1_B",
+  "id": "smoke_choke0_B#2",
+  "purpose": "smoke_choke0_B",
   "type": "luuKhoi",
   "site": "B",
   "side": "CT",
@@ -6191,8 +5875,8 @@
   }
  },
  {
-  "id": "he_choke1_B#0",
-  "purpose": "he_choke1_B",
+  "id": "he_choke0_B#0",
+  "purpose": "he_choke0_B",
   "type": "luuNo",
   "site": "B",
   "side": "CT",
@@ -6226,8 +5910,8 @@
   }
  },
  {
-  "id": "he_choke1_B#1",
-  "purpose": "he_choke1_B",
+  "id": "he_choke0_B#1",
+  "purpose": "he_choke0_B",
   "type": "luuNo",
   "site": "B",
   "side": "CT",
@@ -6261,8 +5945,8 @@
   }
  },
  {
-  "id": "he_choke1_B#2",
-  "purpose": "he_choke1_B",
+  "id": "he_choke0_B#2",
+  "purpose": "he_choke0_B",
   "type": "luuNo",
   "site": "B",
   "side": "CT",
@@ -6286,6 +5970,321 @@
    "z": 8.77
   },
   "flightTime": 1.87,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_choke1_B#0",
+  "purpose": "molly_choke1_B",
+  "type": "luuChay",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 54,
+   "y": 0,
+   "z": 34.5
+  },
+  "yaw": 0.4712,
+  "pitch": 0.6109,
+  "strength": 0.7907,
+  "throwKind": "Throw",
+  "target": {
+   "x": 41.09,
+   "y": 0,
+   "z": 9.16
+  },
+  "land": {
+   "x": 40.89,
+   "y": 0.06,
+   "z": 8.78
+  },
+  "flightTime": 2.2,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_choke1_B#1",
+  "purpose": "molly_choke1_B",
+  "type": "luuChay",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 49.5,
+   "y": 0,
+   "z": 27
+  },
+  "yaw": 0.4405,
+  "pitch": 0.6109,
+  "strength": 0.5993,
+  "throwKind": "Lob",
+  "target": {
+   "x": 41.09,
+   "y": 0,
+   "z": 9.16
+  },
+  "land": {
+   "x": 40.91,
+   "y": 0.06,
+   "z": 8.78
+  },
+  "flightTime": 1.87,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_choke1_B#2",
+  "purpose": "molly_choke1_B",
+  "type": "luuChay",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 49.5,
+   "y": 0,
+   "z": 34.5
+  },
+  "yaw": 0.3204,
+  "pitch": 0.6309,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": 41.09,
+   "y": 0,
+   "z": 9.16
+  },
+  "land": {
+   "x": 40.95,
+   "y": 0.08,
+   "z": 8.74
+  },
+  "flightTime": 2.18,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_choke1_B#0",
+  "purpose": "smoke_choke1_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 52.5,
+   "y": 0,
+   "z": 21
+  },
+  "yaw": 0.7691,
+  "pitch": 0.6109,
+  "strength": 0.4333,
+  "throwKind": "Lob",
+  "target": {
+   "x": 41.09,
+   "y": 0,
+   "z": 9.16
+  },
+  "land": {
+   "x": 41.15,
+   "y": 0.06,
+   "z": 9.27
+  },
+  "flightTime": 2.75,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_choke1_B#1",
+  "purpose": "smoke_choke1_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 49.5,
+   "y": 0,
+   "z": 16.5
+  },
+  "yaw": 0.8532,
+  "pitch": 0.7854,
+  "strength": 0.2595,
+  "throwKind": "Lob",
+  "target": {
+   "x": 41.09,
+   "y": 0,
+   "z": 9.16
+  },
+  "land": {
+   "x": 41.2,
+   "y": 0.06,
+   "z": 9.25
+  },
+  "flightTime": 2.62,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_choke1_B#2",
+  "purpose": "smoke_choke1_B",
+  "type": "luuKhoi",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 45,
+   "y": 0,
+   "z": 31.5
+  },
+  "yaw": 0.0962,
+  "pitch": 0.3687,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": 41.09,
+   "y": 0,
+   "z": 9.16
+  },
+  "land": {
+   "x": 41.47,
+   "y": 0.06,
+   "z": 9.22
+  },
+  "flightTime": 2.48,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "he_choke1_B#0",
+  "purpose": "he_choke1_B",
+  "type": "luuNo",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 57,
+   "y": 0,
+   "z": 33
+  },
+  "yaw": 0.5885,
+  "pitch": 0.7854,
+  "strength": 0.7662,
+  "throwKind": "Throw",
+  "target": {
+   "x": 41.09,
+   "y": 0.5,
+   "z": 9.16
+  },
+  "land": {
+   "x": 41.07,
+   "y": 0.1,
+   "z": 9.14
+  },
+  "flightTime": 2.6,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "he_choke1_B#1",
+  "purpose": "he_choke1_B",
+  "type": "luuNo",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 52.5,
+   "y": 0,
+   "z": 33
+  },
+  "yaw": 0.4464,
+  "pitch": 0.7854,
+  "strength": 0.7226,
+  "throwKind": "Throw",
+  "target": {
+   "x": 41.09,
+   "y": 0.5,
+   "z": 9.16
+  },
+  "land": {
+   "x": 41.08,
+   "y": 0.08,
+   "z": 9.13
+  },
+  "flightTime": 2.5,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "he_choke1_B#2",
+  "purpose": "he_choke1_B",
+  "type": "luuNo",
+  "site": "B",
+  "side": "CT",
+  "from": {
+   "x": 49.5,
+   "y": 0,
+   "z": 27
+  },
+  "yaw": 0.4405,
+  "pitch": 0.7854,
+  "strength": 0.5775,
+  "throwKind": "Lob",
+  "target": {
+   "x": 41.09,
+   "y": 0.5,
+   "z": 9.16
+  },
+  "land": {
+   "x": 41.07,
+   "y": 0.09,
+   "z": 9.12
+  },
+  "flightTime": 2.18,
   "tags": [
    "stall",
    "choke"
@@ -7535,12 +7534,12 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 16.5,
-   "y": 0,
-   "z": 22.5
+   "x": -24,
+   "y": 0.7200000286102295,
+   "z": 33
   },
-  "yaw": 1.5049,
-  "pitch": 0.0715,
+  "yaw": -1.1422,
+  "pitch": 0.3418,
   "strength": 0.75,
   "throwKind": "Throw",
   "target": {
@@ -7549,11 +7548,11 @@
    "z": 21.49
   },
   "land": {
-   "x": 1.3,
+   "x": 1.49,
    "y": 0.06,
-   "z": 21.5
+   "z": 21.35
   },
-  "flightTime": 1.15,
+  "flightTime": 2.25,
   "tags": [
    "execute",
    "Cầu kênh"
@@ -7565,6 +7564,41 @@
  },
  {
   "id": "smoke_c_u_k_nh_C#1",
+  "purpose": "smoke_c_u_k_nh_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": 18,
+   "y": 0,
+   "z": 22.5
+  },
+  "yaw": 1.5108,
+  "pitch": 0.1147,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": 1.19,
+   "y": 0,
+   "z": 21.49
+  },
+  "land": {
+   "x": 1.32,
+   "y": 0.06,
+   "z": 21.5
+  },
+  "flightTime": 1.25,
+  "tags": [
+   "execute",
+   "Cầu kênh"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_c_u_k_nh_C#2",
   "purpose": "smoke_c_u_k_nh_C",
   "type": "luuKhoi",
   "site": "C",
@@ -7599,31 +7633,31 @@
   }
  },
  {
-  "id": "smoke_c_u_k_nh_C#2",
+  "id": "smoke_c_u_k_nh_C#0",
   "purpose": "smoke_c_u_k_nh_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
   "from": {
-   "x": 1.5,
-   "y": 0.11999999731779099,
-   "z": 3
+   "x": -24,
+   "y": 0.7200000286102295,
+   "z": 33
   },
-  "yaw": 3.1257,
-  "pitch": 0.6109,
-  "strength": 0.5028,
-  "throwKind": "Lob",
+  "yaw": -1.1792,
+  "pitch": 0.3502,
+  "strength": 0.75,
+  "throwKind": "Throw",
   "target": {
-   "x": 1.19,
+   "x": 1.84,
    "y": 0,
-   "z": 21.49
+   "z": 22.33
   },
   "land": {
-   "x": 1.23,
-   "y": 0.22,
-   "z": 20.24
+   "x": 2.2,
+   "y": 0.06,
+   "z": 22.18
   },
-  "flightTime": 2.78,
+  "flightTime": 2.28,
   "tags": [
    "execute",
    "Cầu kênh"
@@ -7634,7 +7668,7 @@
   }
  },
  {
-  "id": "smoke_c_u_k_nh_C#0",
+  "id": "smoke_c_u_k_nh_C#1",
   "purpose": "smoke_c_u_k_nh_C",
   "type": "luuKhoi",
   "site": "C",
@@ -7669,54 +7703,19 @@
   }
  },
  {
-  "id": "smoke_c_u_k_nh_C#1",
-  "purpose": "smoke_c_u_k_nh_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": 16.5,
-   "y": 0,
-   "z": 22.5
-  },
-  "yaw": 1.5592,
-  "pitch": 0.0505,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": 1.84,
-   "y": 0,
-   "z": 22.33
-  },
-  "land": {
-   "x": 1.98,
-   "y": 0.06,
-   "z": 22.33
-  },
-  "flightTime": 1.1,
-  "tags": [
-   "execute",
-   "Cầu kênh"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
   "id": "smoke_c_u_k_nh_C#2",
   "purpose": "smoke_c_u_k_nh_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
   "from": {
-   "x": -24,
+   "x": 19.5,
    "y": 0,
-   "z": 31.5
+   "z": 6
   },
-  "yaw": -1.2298,
-  "pitch": 0.2058,
-  "strength": 1,
+  "yaw": 2.3171,
+  "pitch": 1.1345,
+  "strength": 0.7106,
   "throwKind": "Throw",
   "target": {
    "x": 1.84,
@@ -7724,11 +7723,11 @@
    "z": 22.33
   },
   "land": {
-   "x": 2.14,
+   "x": 1.91,
    "y": 0.06,
-   "z": 22.22
+   "z": 22.26
   },
-  "flightTime": 1.67,
+  "flightTime": 4.38,
   "tags": [
    "execute",
    "Cầu kênh"
@@ -7749,21 +7748,21 @@
    "y": 0.3790000081062317,
    "z": 36
   },
-  "yaw": -1.2942,
-  "pitch": 0.2618,
-  "strength": 0.8082,
+  "yaw": -1.4384,
+  "pitch": -0.0954,
+  "strength": 0.75,
   "throwKind": "Throw",
   "target": {
-   "x": -7.95,
+   "x": -12.14,
    "y": 0,
-   "z": 30.59
+   "z": 34.42
   },
   "land": {
-   "x": -8.52,
-   "y": 1.46,
-   "z": 30.54
+   "x": -11.82,
+   "y": 0.06,
+   "z": 34.38
   },
-  "flightTime": 1.48,
+  "flightTime": 0.97,
   "tags": [
    "execute",
    "Bến kênh"
@@ -7780,25 +7779,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 16.5,
+   "x": -24,
    "y": 0,
-   "z": 22.5
+   "z": 31.5
   },
-  "yaw": 1.8903,
-  "pitch": 1.1345,
-  "strength": 0.7415,
+  "yaw": -1.8122,
+  "pitch": -0.0228,
+  "strength": 0.75,
   "throwKind": "Throw",
   "target": {
-   "x": -7.95,
+   "x": -12.14,
    "y": 0,
-   "z": 30.59
+   "z": 34.42
   },
   "land": {
-   "x": -6.81,
+   "x": -11.92,
    "y": 0.06,
-   "z": 30.42
+   "z": 34.48
   },
-  "flightTime": 4.47,
+  "flightTime": 0.97,
   "tags": [
    "execute",
    "Bến kênh"
@@ -7815,25 +7814,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 21,
+   "x": 0,
    "y": 0,
-   "z": 21
+   "z": 10.5
   },
-  "yaw": 1.8907,
-  "pitch": 0.9599,
-  "strength": 0.7115,
+  "yaw": 2.6823,
+  "pitch": 0.4363,
+  "strength": 0.701,
   "throwKind": "Throw",
   "target": {
-   "x": -7.95,
+   "x": -12.14,
    "y": 0,
-   "z": 30.59
+   "z": 34.42
   },
   "land": {
-   "x": -6.96,
+   "x": -11.98,
    "y": 0.06,
-   "z": 30.33
+   "z": 34.72
   },
-  "flightTime": 4,
+  "flightTime": 2.35,
   "tags": [
    "execute",
    "Bến kênh"
@@ -7850,23 +7849,23 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 6
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
   },
-  "yaw": 3.0962,
+  "yaw": -1.4773,
   "pitch": 0.4363,
-  "strength": 0.9693,
+  "strength": 0.9491,
   "throwKind": "Throw",
   "target": {
-   "x": 0,
+   "x": 8,
    "y": 0,
-   "z": 39
+   "z": 33
   },
   "land": {
-   "x": 0,
-   "y": 0.09,
-   "z": 38.98
+   "x": 8.4,
+   "y": 0.06,
+   "z": 32.96
   },
   "flightTime": 1.95,
   "tags": [
@@ -7885,25 +7884,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 0,
+   "x": -24,
    "y": 0,
-   "z": 10.5
+   "z": 31.5
   },
-  "yaw": -3.1416,
-  "pitch": 0.3154,
-  "strength": 1,
+  "yaw": -1.6176,
+  "pitch": 0.4363,
+  "strength": 0.9607,
   "throwKind": "Throw",
   "target": {
-   "x": 0,
+   "x": 8,
    "y": 0,
-   "z": 39
+   "z": 33
   },
   "land": {
-   "x": 0,
-   "y": 0.06,
-   "z": 38.83
+   "x": 8.51,
+   "y": 0.08,
+   "z": 33.02
   },
-  "flightTime": 1.55,
+  "flightTime": 1.93,
   "tags": [
    "execute",
    "deep C"
@@ -7920,25 +7919,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -24,
-   "y": 0.7200000286102295,
-   "z": 33
-  },
-  "yaw": -1.8158,
-  "pitch": 0.2618,
-  "strength": 0.9407,
-  "throwKind": "Throw",
-  "target": {
    "x": 0,
    "y": 0,
-   "z": 39
+   "z": 6
+  },
+  "yaw": -2.8535,
+  "pitch": 0.4363,
+  "strength": 0.8631,
+  "throwKind": "Throw",
+  "target": {
+   "x": 8,
+   "y": 0,
+   "z": 33
   },
   "land": {
-   "x": 0.37,
-   "y": 0.06,
-   "z": 39.09
+   "x": 8,
+   "y": 0.09,
+   "z": 33
   },
-  "flightTime": 1.42,
+  "flightTime": 1.82,
   "tags": [
    "execute",
    "deep C"
@@ -7950,6 +7949,41 @@
  },
  {
   "id": "flash_c_site_C#0",
+  "purpose": "flash_c_site_C",
+  "type": "luuChop",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
+  },
+  "yaw": -1.2793,
+  "pitch": 0.5213,
+  "strength": 0.7366,
+  "throwKind": "Throw",
+  "target": {
+   "x": -4,
+   "y": 2.5,
+   "z": 30
+  },
+  "land": {
+   "x": -3.5,
+   "y": 2.52,
+   "z": 29.85
+  },
+  "flightTime": 1.62,
+  "tags": [
+   "execute",
+   "C site"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "flash_c_site_C#1",
   "purpose": "flash_c_site_C",
   "type": "luuChop",
   "site": "C",
@@ -7984,54 +8018,19 @@
   }
  },
  {
-  "id": "flash_c_site_C#1",
-  "purpose": "flash_c_site_C",
-  "type": "luuChop",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -3,
-   "y": 0.11999999731779099,
-   "z": 3
-  },
-  "yaw": 3.1046,
-  "pitch": 0.4342,
-  "strength": 0.9467,
-  "throwKind": "Throw",
-  "target": {
-   "x": -4,
-   "y": 2.5,
-   "z": 30
-  },
-  "land": {
-   "x": -4,
-   "y": 2.49,
-   "z": 29.99
-  },
-  "flightTime": 1.62,
-  "tags": [
-   "execute",
-   "C site"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
   "id": "flash_c_site_C#2",
   "purpose": "flash_c_site_C",
   "type": "luuChop",
   "site": "C",
   "side": "T",
   "from": {
-   "x": -7.5,
-   "y": 0.11999999731779099,
-   "z": 3
+   "x": -24,
+   "y": 0,
+   "z": 31.5
   },
-  "yaw": -3.0127,
-  "pitch": 0.4312,
-  "strength": 0.9544,
+  "yaw": -1.4959,
+  "pitch": 0.5527,
+  "strength": 0.7152,
   "throwKind": "Throw",
   "target": {
    "x": -4,
@@ -8039,9 +8038,9 @@
    "z": 30
   },
   "land": {
-   "x": -4,
-   "y": 2.49,
-   "z": 29.99
+   "x": -3.49,
+   "y": 2.53,
+   "z": 29.96
   },
   "flightTime": 1.62,
   "tags": [
@@ -8064,18 +8063,18 @@
    "y": 0,
    "z": 6
   },
-  "yaw": -2.9053,
-  "pitch": 0.4273,
-  "strength": 0.9769,
+  "yaw": 3.0861,
+  "pitch": 0.4376,
+  "strength": 0.9497,
   "throwKind": "Throw",
   "target": {
-   "x": 8,
+   "x": 0,
    "y": 2.5,
    "z": 33
   },
   "land": {
-   "x": 8,
-   "y": 2.49,
+   "x": 0,
+   "y": 2.5,
    "z": 32.99
   },
   "flightTime": 1.62,
@@ -8097,19 +8096,19 @@
   "from": {
    "x": -3,
    "y": 0,
-   "z": 7.5
+   "z": 6
   },
-  "yaw": -2.7343,
-  "pitch": 0.4273,
-  "strength": 0.9769,
+  "yaw": -3.0309,
+  "pitch": 0.4358,
+  "strength": 0.9543,
   "throwKind": "Throw",
   "target": {
-   "x": 8,
+   "x": 0,
    "y": 2.5,
    "z": 33
   },
   "land": {
-   "x": 8,
+   "x": 0,
    "y": 2.49,
    "z": 32.99
   },
@@ -8130,23 +8129,23 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -7.5,
-   "y": 0,
-   "z": 10.5
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
   },
-  "yaw": -2.5384,
-  "pitch": 0.4336,
-  "strength": 0.9601,
+  "yaw": -1.4464,
+  "pitch": 0.4603,
+  "strength": 0.8582,
   "throwKind": "Throw",
   "target": {
-   "x": 8,
+   "x": 0,
    "y": 2.5,
    "z": 33
   },
   "land": {
-   "x": 7.99,
-   "y": 2.49,
-   "z": 32.99
+   "x": 0.56,
+   "y": 2.5,
+   "z": 32.93
   },
   "flightTime": 1.62,
   "tags": [
@@ -8161,321 +8160,6 @@
  {
   "id": "smoke_hold0_C#0",
   "purpose": "smoke_hold0_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": 3,
-   "y": 0,
-   "z": 10.5
-  },
-  "yaw": 2.9996,
-  "pitch": 0.7854,
-  "strength": 0.6005,
-  "throwKind": "Lob",
-  "target": {
-   "x": -0.8122769321068953,
-   "y": 0,
-   "z": 37.17237690275949
-  },
-  "land": {
-   "x": -0.79,
-   "y": 0.06,
-   "z": 37
-  },
-  "flightTime": 3.47,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_hold0_C#1",
-  "purpose": "smoke_hold0_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0,
-   "z": 31.5
-  },
-  "yaw": -1.8107,
-  "pitch": 0.3059,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": -0.8122769321068953,
-   "y": 0,
-   "z": 37.17237690275949
-  },
-  "land": {
-   "x": -0.01,
-   "y": 0.06,
-   "z": 37.37
-  },
-  "flightTime": 1.97,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_hold0_C#2",
-  "purpose": "smoke_hold0_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0.3790000081062317,
-   "z": 36
-  },
-  "yaw": -1.6213,
-  "pitch": 0.245,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": -0.8122769321068953,
-   "y": 0,
-   "z": 37.17237690275949
-  },
-  "land": {
-   "x": -0.47,
-   "y": 0.06,
-   "z": 37.19
-  },
-  "flightTime": 1.85,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "flash_hold0_C#0",
-  "purpose": "flash_hold0_C",
-  "type": "luuChop",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0,
-   "z": 31.5
-  },
-  "yaw": -1.7767,
-  "pitch": 0.4885,
-  "strength": 0.8315,
-  "throwKind": "Throw",
-  "target": {
-   "x": -1.218415398160343,
-   "y": 2.5,
-   "z": 36.25856535413923
-  },
-  "land": {
-   "x": -0.68,
-   "y": 2.51,
-   "z": 36.37
-  },
-  "flightTime": 1.62,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "flash_hold0_C#1",
-  "purpose": "flash_hold0_C",
-  "type": "luuChop",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0.3790000081062317,
-   "z": 36
-  },
-  "yaw": -1.5821,
-  "pitch": 0.4845,
-  "strength": 0.8061,
-  "throwKind": "Throw",
-  "target": {
-   "x": -1.218415398160343,
-   "y": 2.5,
-   "z": 36.25856535413923
-  },
-  "land": {
-   "x": -0.67,
-   "y": 2.51,
-   "z": 36.26
-  },
-  "flightTime": 1.62,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "flash_hold0_C#2",
-  "purpose": "flash_hold0_C",
-  "type": "luuChop",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": 0,
-   "y": 0,
-   "z": 10.5
-  },
-  "yaw": 3.0943,
-  "pitch": 0.4473,
-  "strength": 0.925,
-  "throwKind": "Throw",
-  "target": {
-   "x": -1.218415398160343,
-   "y": 2.5,
-   "z": 36.25856535413923
-  },
-  "land": {
-   "x": -1.25,
-   "y": 2.5,
-   "z": 36.84
-  },
-  "flightTime": 1.62,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_hold0_C#0",
-  "purpose": "molly_hold0_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 6
-  },
-  "yaw": 3.0962,
-  "pitch": 0.4363,
-  "strength": 0.9693,
-  "throwKind": "Throw",
-  "target": {
-   "x": 0,
-   "y": 0,
-   "z": 39
-  },
-  "land": {
-   "x": 0,
-   "y": 0.09,
-   "z": 38.98
-  },
-  "flightTime": 1.95,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_hold0_C#1",
-  "purpose": "molly_hold0_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": 0,
-   "y": 0,
-   "z": 10.5
-  },
-  "yaw": -3.1416,
-  "pitch": 0.3154,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": 0,
-   "y": 0,
-   "z": 39
-  },
-  "land": {
-   "x": 0,
-   "y": 0.06,
-   "z": 38.83
-  },
-  "flightTime": 1.55,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_hold0_C#2",
-  "purpose": "molly_hold0_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0.7200000286102295,
-   "z": 33
-  },
-  "yaw": -1.8158,
-  "pitch": 0.2618,
-  "strength": 0.9407,
-  "throwKind": "Throw",
-  "target": {
-   "x": 0,
-   "y": 0,
-   "z": 39
-  },
-  "land": {
-   "x": 0.37,
-   "y": 0.06,
-   "z": 39.09
-  },
-  "flightTime": 1.42,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_hold1_C#0",
-  "purpose": "smoke_hold1_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
@@ -8509,8 +8193,8 @@
   }
  },
  {
-  "id": "smoke_hold1_C#1",
-  "purpose": "smoke_hold1_C",
+  "id": "smoke_hold0_C#1",
+  "purpose": "smoke_hold0_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
@@ -8544,19 +8228,19 @@
   }
  },
  {
-  "id": "smoke_hold1_C#2",
-  "purpose": "smoke_hold1_C",
+  "id": "smoke_hold0_C#2",
+  "purpose": "smoke_hold0_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
   "from": {
-   "x": 1.5,
+   "x": -24,
    "y": 0,
-   "z": 6
+   "z": 30
   },
-  "yaw": -2.9591,
+  "yaw": -1.653,
   "pitch": 0.6109,
-  "strength": 0.6347,
+  "strength": 0.6891,
   "throwKind": "Lob",
   "target": {
    "x": 6.059714999709336,
@@ -8564,11 +8248,11 @@
    "z": 32.514928749927336
   },
   "land": {
-   "x": 6.43,
+   "x": 7.19,
    "y": 0.06,
-   "z": 32.72
+   "z": 32.57
   },
-  "flightTime": 2.8,
+  "flightTime": 3.42,
   "tags": [
    "execute",
    "hold"
@@ -8579,8 +8263,8 @@
   }
  },
  {
-  "id": "flash_hold1_C#0",
-  "purpose": "flash_hold1_C",
+  "id": "flash_hold0_C#0",
+  "purpose": "flash_hold0_C",
   "type": "luuChop",
   "site": "C",
   "side": "T",
@@ -8614,8 +8298,8 @@
   }
  },
  {
-  "id": "flash_hold1_C#1",
-  "purpose": "flash_hold1_C",
+  "id": "flash_hold0_C#1",
+  "purpose": "flash_hold0_C",
   "type": "luuChop",
   "site": "C",
   "side": "T",
@@ -8649,8 +8333,8 @@
   }
  },
  {
-  "id": "flash_hold1_C#2",
-  "purpose": "flash_hold1_C",
+  "id": "flash_hold0_C#2",
+  "purpose": "flash_hold0_C",
   "type": "luuChop",
   "site": "C",
   "side": "T",
@@ -8684,8 +8368,78 @@
   }
  },
  {
-  "id": "molly_hold1_C#0",
-  "purpose": "molly_hold1_C",
+  "id": "molly_hold0_C#0",
+  "purpose": "molly_hold0_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
+  },
+  "yaw": -1.4773,
+  "pitch": 0.4363,
+  "strength": 0.9491,
+  "throwKind": "Throw",
+  "target": {
+   "x": 8,
+   "y": 0,
+   "z": 33
+  },
+  "land": {
+   "x": 8.4,
+   "y": 0.06,
+   "z": 32.96
+  },
+  "flightTime": 1.95,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_hold0_C#1",
+  "purpose": "molly_hold0_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0,
+   "z": 31.5
+  },
+  "yaw": -1.6176,
+  "pitch": 0.4363,
+  "strength": 0.9607,
+  "throwKind": "Throw",
+  "target": {
+   "x": 8,
+   "y": 0,
+   "z": 33
+  },
+  "land": {
+   "x": 8.51,
+   "y": 0.08,
+   "z": 33.02
+  },
+  "flightTime": 1.93,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_hold0_C#2",
+  "purpose": "molly_hold0_C",
   "type": "luuChay",
   "site": "C",
   "side": "T",
@@ -8719,78 +8473,8 @@
   }
  },
  {
-  "id": "molly_hold1_C#1",
-  "purpose": "molly_hold1_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0.7200000286102295,
-   "z": 34.5
-  },
-  "yaw": -1.524,
-  "pitch": 0.4363,
-  "strength": 0.9349,
-  "throwKind": "Throw",
-  "target": {
-   "x": 8,
-   "y": 0,
-   "z": 33
-  },
-  "land": {
-   "x": 8.41,
-   "y": 0.06,
-   "z": 32.98
-  },
-  "flightTime": 1.97,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_hold1_C#2",
-  "purpose": "molly_hold1_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0,
-   "z": 30
-  },
-  "yaw": -1.6643,
-  "pitch": 0.3976,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": 8,
-   "y": 0,
-   "z": 33
-  },
-  "land": {
-   "x": 8.52,
-   "y": 0.09,
-   "z": 33.05
-  },
-  "flightTime": 1.85,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_hold2_C#0",
-  "purpose": "smoke_hold2_C",
+  "id": "smoke_hold1_C#0",
+  "purpose": "smoke_hold1_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
@@ -8824,8 +8508,8 @@
   }
  },
  {
-  "id": "smoke_hold2_C#1",
-  "purpose": "smoke_hold2_C",
+  "id": "smoke_hold1_C#1",
+  "purpose": "smoke_hold1_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
@@ -8859,8 +8543,8 @@
   }
  },
  {
-  "id": "smoke_hold2_C#2",
-  "purpose": "smoke_hold2_C",
+  "id": "smoke_hold1_C#2",
+  "purpose": "smoke_hold1_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "T",
@@ -8894,43 +8578,8 @@
   }
  },
  {
-  "id": "flash_hold2_C#0",
-  "purpose": "flash_hold2_C",
-  "type": "luuChop",
-  "site": "C",
-  "side": "T",
-  "from": {
-   "x": -24,
-   "y": 0,
-   "z": 31.5
-  },
-  "yaw": -1.5569,
-  "pitch": 0.5201,
-  "strength": 0.7705,
-  "throwKind": "Throw",
-  "target": {
-   "x": -2.4000000000000004,
-   "y": 2.5,
-   "z": 31.2
-  },
-  "land": {
-   "x": -1.95,
-   "y": 2.7,
-   "z": 31.19
-  },
-  "flightTime": 1.62,
-  "tags": [
-   "execute",
-   "hold"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "flash_hold2_C#1",
-  "purpose": "flash_hold2_C",
+  "id": "flash_hold1_C#0",
+  "purpose": "flash_hold1_C",
   "type": "luuChop",
   "site": "C",
   "side": "T",
@@ -8964,8 +8613,43 @@
   }
  },
  {
-  "id": "flash_hold2_C#2",
-  "purpose": "flash_hold2_C",
+  "id": "flash_hold1_C#1",
+  "purpose": "flash_hold1_C",
+  "type": "luuChop",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0,
+   "z": 31.5
+  },
+  "yaw": -1.5569,
+  "pitch": 0.5201,
+  "strength": 0.7705,
+  "throwKind": "Throw",
+  "target": {
+   "x": -2.4000000000000004,
+   "y": 2.5,
+   "z": 31.2
+  },
+  "land": {
+   "x": -1.95,
+   "y": 2.7,
+   "z": 31.19
+  },
+  "flightTime": 1.62,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "flash_hold1_C#2",
+  "purpose": "flash_hold1_C",
   "type": "luuChop",
   "site": "C",
   "side": "T",
@@ -8999,8 +8683,8 @@
   }
  },
  {
-  "id": "molly_hold2_C#0",
-  "purpose": "molly_hold2_C",
+  "id": "molly_hold1_C#0",
+  "purpose": "molly_hold1_C",
   "type": "luuChay",
   "site": "C",
   "side": "T",
@@ -9034,8 +8718,8 @@
   }
  },
  {
-  "id": "molly_hold2_C#1",
-  "purpose": "molly_hold2_C",
+  "id": "molly_hold1_C#1",
+  "purpose": "molly_hold1_C",
   "type": "luuChay",
   "site": "C",
   "side": "T",
@@ -9069,19 +8753,19 @@
   }
  },
  {
-  "id": "molly_hold2_C#2",
-  "purpose": "molly_hold2_C",
+  "id": "molly_hold1_C#2",
+  "purpose": "molly_hold1_C",
   "type": "luuChay",
   "site": "C",
   "side": "T",
   "from": {
-   "x": -7.5,
-   "y": 0,
-   "z": 9
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
   },
-  "yaw": -2.8387,
-  "pitch": 0.6109,
-  "strength": 0.7226,
+  "yaw": -1.4464,
+  "pitch": 0.4363,
+  "strength": 0.7679,
   "throwKind": "Throw",
   "target": {
    "x": 0,
@@ -9089,11 +8773,326 @@
    "z": 33
   },
   "land": {
-   "x": 0.13,
-   "y": 0.08,
-   "z": 33.42
+   "x": 0.18,
+   "y": 0.09,
+   "z": 33.74
   },
-  "flightTime": 2.08,
+  "flightTime": 1.78,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_hold2_C#0",
+  "purpose": "smoke_hold2_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -3,
+   "y": 0,
+   "z": 10.5
+  },
+  "yaw": 3.0792,
+  "pitch": 0.3212,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": -4.2111456180001685,
+   "y": 0,
+   "z": 29.894427190999917
+  },
+  "land": {
+   "x": -4.45,
+   "y": 0.06,
+   "z": 29.33
+  },
+  "flightTime": 1.82,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_hold2_C#1",
+  "purpose": "smoke_hold2_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0,
+   "z": 30
+  },
+  "yaw": -1.5667,
+  "pitch": 0.2027,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -4.2111456180001685,
+   "y": 0,
+   "z": 29.894427190999917
+  },
+  "land": {
+   "x": -2.85,
+   "y": 0.06,
+   "z": 29.89
+  },
+  "flightTime": 1.6,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_hold2_C#2",
+  "purpose": "smoke_hold2_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -7.5,
+   "y": 0,
+   "z": 10.5
+  },
+  "yaw": -3.0092,
+  "pitch": 0.342,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": -4.2111456180001685,
+   "y": 0,
+   "z": 29.894427190999917
+  },
+  "land": {
+   "x": -4.38,
+   "y": 0.06,
+   "z": 29.21
+  },
+  "flightTime": 1.85,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "flash_hold2_C#0",
+  "purpose": "flash_hold2_C",
+  "type": "luuChop",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
+  },
+  "yaw": -1.3038,
+  "pitch": 0.5099,
+  "strength": 0.757,
+  "throwKind": "Throw",
+  "target": {
+   "x": -3.3167184270002523,
+   "y": 2.5,
+   "z": 30.341640786499873
+  },
+  "land": {
+   "x": -2.81,
+   "y": 2.51,
+   "z": 30.2
+  },
+  "flightTime": 1.62,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "flash_hold2_C#1",
+  "purpose": "flash_hold2_C",
+  "type": "luuChop",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -24,
+   "y": 0,
+   "z": 31.5
+  },
+  "yaw": -1.5149,
+  "pitch": 0.5383,
+  "strength": 0.7387,
+  "throwKind": "Throw",
+  "target": {
+   "x": -3.3167184270002523,
+   "y": 2.5,
+   "z": 30.341640786499873
+  },
+  "land": {
+   "x": -2.8,
+   "y": 2.53,
+   "z": 30.31
+  },
+  "flightTime": 1.62,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "flash_hold2_C#2",
+  "purpose": "flash_hold2_C",
+  "type": "luuChop",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": 3,
+   "y": 0,
+   "z": 10.5
+  },
+  "yaw": 2.8334,
+  "pitch": 0.536,
+  "strength": 0.7425,
+  "throwKind": "Throw",
+  "target": {
+   "x": -3.3167184270002523,
+   "y": 2.5,
+   "z": 30.341640786499873
+  },
+  "land": {
+   "x": -3.47,
+   "y": 2.53,
+   "z": 30.84
+  },
+  "flightTime": 1.62,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_hold2_C#0",
+  "purpose": "molly_hold2_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": 1.5,
+   "y": 0,
+   "z": 7.5
+  },
+  "yaw": 2.806,
+  "pitch": 0.4126,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": -6,
+   "y": 0,
+   "z": 29
+  },
+  "land": {
+   "x": -5.97,
+   "y": 0.06,
+   "z": 28.91
+  },
+  "flightTime": 1.6,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_hold2_C#1",
+  "purpose": "molly_hold2_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": -3,
+   "y": 0.11999999731779099,
+   "z": 3
+  },
+  "yaw": 3.0267,
+  "pitch": 0.4363,
+  "strength": 0.8123,
+  "throwKind": "Throw",
+  "target": {
+   "x": -6,
+   "y": 0,
+   "z": 29
+  },
+  "land": {
+   "x": -6,
+   "y": 0.09,
+   "z": 29
+  },
+  "flightTime": 1.77,
+  "tags": [
+   "execute",
+   "hold"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_hold2_C#2",
+  "purpose": "molly_hold2_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "T",
+  "from": {
+   "x": 15,
+   "y": 0,
+   "z": 9
+  },
+  "yaw": 2.3318,
+  "pitch": 0.3247,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -6,
+   "y": 0,
+   "z": 29
+  },
+  "land": {
+   "x": -5.89,
+   "y": 0.06,
+   "z": 28.89
+  },
+  "flightTime": 1.58,
   "tags": [
    "execute",
    "hold"
@@ -9110,25 +9109,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 10.5
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
   },
-  "yaw": -3.0561,
-  "pitch": 0.4363,
-  "strength": 0.8542,
+  "yaw": -1.6213,
+  "pitch": 0.245,
+  "strength": 0.75,
   "throwKind": "Throw",
   "target": {
-   "x": 4.513411707505668,
+   "x": -0.8122769321068953,
    "y": 0,
-   "z": 37.6620705367551
+   "z": 37.17237690275949
   },
   "land": {
-   "x": 4.36,
+   "x": -0.47,
    "y": 0.06,
-   "z": 37.72
+   "z": 37.19
   },
-  "flightTime": 2.57,
+  "flightTime": 1.85,
   "tags": [
    "execute",
    "hold"
@@ -9145,25 +9144,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -7.5,
+   "x": -24,
    "y": 0,
-   "z": 9
+   "z": 31.5
   },
-  "yaw": -2.8168,
-  "pitch": 0.4363,
-  "strength": 0.925,
+  "yaw": -1.8107,
+  "pitch": 0.3059,
+  "strength": 0.75,
   "throwKind": "Throw",
   "target": {
-   "x": 4.513411707505668,
+   "x": -0.8122769321068953,
    "y": 0,
-   "z": 37.6620705367551
+   "z": 37.17237690275949
   },
   "land": {
-   "x": 4.35,
+   "x": -0.01,
    "y": 0.06,
-   "z": 37.57
+   "z": 37.37
   },
-  "flightTime": 2.68,
+  "flightTime": 1.97,
   "tags": [
    "execute",
    "hold"
@@ -9180,25 +9179,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -3,
+   "x": 3,
    "y": 0,
-   "z": 9
+   "z": 10.5
   },
-  "yaw": -2.9395,
-  "pitch": 0.6109,
-  "strength": 0.807,
-  "throwKind": "Throw",
+  "yaw": 2.9996,
+  "pitch": 0.7854,
+  "strength": 0.6005,
+  "throwKind": "Lob",
   "target": {
-   "x": 4.513411707505668,
+   "x": -0.8122769321068953,
    "y": 0,
-   "z": 37.6620705367551
+   "z": 37.17237690275949
   },
   "land": {
-   "x": 4.17,
+   "x": -0.79,
    "y": 0.06,
-   "z": 37.69
+   "z": 37
   },
-  "flightTime": 3.15,
+  "flightTime": 3.47,
   "tags": [
    "execute",
    "hold"
@@ -9215,23 +9214,23 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -3,
-   "y": 0,
-   "z": 10.5
+   "x": -24,
+   "y": 0.3790000081062317,
+   "z": 36
   },
-  "yaw": -2.8914,
-  "pitch": 0.4333,
-  "strength": 0.961,
+  "yaw": -1.5821,
+  "pitch": 0.4845,
+  "strength": 0.8061,
   "throwKind": "Throw",
   "target": {
-   "x": 3.770117561258501,
+   "x": -1.218415398160343,
    "y": 2.5,
-   "z": 36.99310580513265
+   "z": 36.25856535413923
   },
   "land": {
-   "x": 3.77,
-   "y": 2.5,
-   "z": 36.99
+   "x": -0.67,
+   "y": 2.51,
+   "z": 36.26
   },
   "flightTime": 1.62,
   "tags": [
@@ -9250,23 +9249,23 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 3,
+   "x": -24,
    "y": 0,
-   "z": 10.5
+   "z": 31.5
   },
-  "yaw": -3.1125,
-  "pitch": 0.4367,
-  "strength": 0.952,
+  "yaw": -1.7767,
+  "pitch": 0.4885,
+  "strength": 0.8315,
   "throwKind": "Throw",
   "target": {
-   "x": 3.770117561258501,
+   "x": -1.218415398160343,
    "y": 2.5,
-   "z": 36.99310580513265
+   "z": 36.25856535413923
   },
   "land": {
-   "x": 3.79,
-   "y": 2.5,
-   "z": 37.58
+   "x": -0.68,
+   "y": 2.51,
+   "z": 36.37
   },
   "flightTime": 1.62,
   "tags": [
@@ -9285,23 +9284,23 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -24,
-   "y": 0.7200000286102295,
-   "z": 33
+   "x": 0,
+   "y": 0,
+   "z": 10.5
   },
-  "yaw": -1.7136,
-  "pitch": 0.3936,
-  "strength": 0.9991,
+  "yaw": 3.0943,
+  "pitch": 0.4473,
+  "strength": 0.925,
   "throwKind": "Throw",
   "target": {
-   "x": 3.770117561258501,
+   "x": -1.218415398160343,
    "y": 2.5,
-   "z": 36.99310580513265
+   "z": 36.25856535413923
   },
   "land": {
-   "x": 4.38,
-   "y": 2.47,
-   "z": 37.08
+   "x": -1.25,
+   "y": 2.5,
+   "z": 36.84
   },
   "flightTime": 1.62,
   "tags": [
@@ -9320,25 +9319,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 7.5
+   "x": -24,
+   "y": 0.7200000286102295,
+   "z": 33
   },
-  "yaw": -2.9997,
-  "pitch": 0.4363,
-  "strength": 0.944,
+  "yaw": -1.8158,
+  "pitch": 0.2618,
+  "strength": 0.9407,
   "throwKind": "Throw",
   "target": {
-   "x": 6,
+   "x": 0,
    "y": 0,
    "z": 39
   },
   "land": {
-   "x": 6,
-   "y": 0.09,
-   "z": 38.98
+   "x": 0.37,
+   "y": 0.06,
+   "z": 39.09
   },
-  "flightTime": 1.92,
+  "flightTime": 1.42,
   "tags": [
    "execute",
    "hold"
@@ -9355,25 +9354,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -4.5,
+   "x": 1.5,
    "y": 0,
-   "z": 9
+   "z": 6
   },
-  "yaw": -2.8049,
+  "yaw": 3.0962,
   "pitch": 0.4363,
-  "strength": 0.9429,
+  "strength": 0.9693,
   "throwKind": "Throw",
   "target": {
-   "x": 6,
+   "x": 0,
    "y": 0,
    "z": 39
   },
   "land": {
-   "x": 6,
+   "x": 0,
    "y": 0.09,
-   "z": 38.99
+   "z": 38.98
   },
-  "flightTime": 1.92,
+  "flightTime": 1.95,
   "tags": [
    "execute",
    "hold"
@@ -9390,25 +9389,25 @@
   "site": "C",
   "side": "T",
   "from": {
-   "x": -24,
+   "x": 0,
    "y": 0,
-   "z": 31.5
+   "z": 10.5
   },
-  "yaw": -1.8158,
-  "pitch": 0.3728,
+  "yaw": -3.1416,
+  "pitch": 0.3154,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
-   "x": 6,
+   "x": 0,
    "y": 0,
    "z": 39
   },
   "land": {
-   "x": 6.58,
-   "y": 0.09,
-   "z": 39.15
+   "x": 0,
+   "y": 0.06,
+   "z": 38.83
   },
-  "flightTime": 1.77,
+  "flightTime": 1.55,
   "tags": [
    "execute",
    "hold"
@@ -9420,6 +9419,41 @@
  },
  {
   "id": "molly_choke0_C#0",
+  "purpose": "molly_choke0_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": -3,
+   "y": 0,
+   "z": 30
+  },
+  "yaw": -0.5105,
+  "pitch": 0.7854,
+  "strength": 0.5179,
+  "throwKind": "Lob",
+  "target": {
+   "x": 4.83,
+   "y": 0,
+   "z": 15.51
+  },
+  "land": {
+   "x": 5.45,
+   "y": 0.08,
+   "z": 14.91
+  },
+  "flightTime": 2.05,
+  "tags": [
+   "stall",
+   "choke"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_choke0_C#1",
   "purpose": "molly_choke0_C",
   "type": "luuChay",
   "site": "C",
@@ -9446,42 +9480,8 @@
   "flightTime": 1.33,
   "tags": [
    "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_choke0_C#1",
-  "purpose": "molly_choke0_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": -1.5,
-   "y": 0,
-   "z": 34.5
-  },
-  "yaw": -0.3218,
-  "pitch": 0.7854,
-  "strength": 0.5934,
-  "throwKind": "Lob",
-  "target": {
-   "x": 4.83,
-   "y": 0,
-   "z": 15.51
-  },
-  "land": {
-   "x": 4.97,
-   "y": 0.08,
-   "z": 15.1
-  },
-  "flightTime": 2.22,
-  "tags": [
-   "stall",
-   "choke"
+   "choke",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -9495,13 +9495,13 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 1.5,
+   "x": 0,
    "y": 0,
-   "z": 31.5
+   "z": 33
   },
-  "yaw": -0.2053,
-  "pitch": 0.6109,
-  "strength": 0.5128,
+  "yaw": -0.2694,
+  "pitch": 0.7854,
+  "strength": 0.549,
   "throwKind": "Lob",
   "target": {
    "x": 4.83,
@@ -9509,11 +9509,11 @@
    "z": 15.51
   },
   "land": {
-   "x": 4.91,
-   "y": 0.06,
-   "z": 15.12
+   "x": 4.94,
+   "y": 0.08,
+   "z": 15.13
   },
-  "flightTime": 1.72,
+  "flightTime": 2.12,
   "tags": [
    "stall",
    "choke",
@@ -9531,13 +9531,13 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": -1.5,
    "y": 0,
-   "z": 39
+   "z": 28.5
   },
-  "yaw": 0.1121,
-  "pitch": 0.4363,
-  "strength": 0.6283,
+  "yaw": -0.3658,
+  "pitch": 0.6109,
+  "strength": 0.4744,
   "throwKind": "Lob",
   "target": {
    "x": 4.83,
@@ -9545,11 +9545,11 @@
    "z": 15.51
   },
   "land": {
-   "x": 4.85,
+   "x": 4.98,
    "y": 0.06,
-   "z": 15.42
+   "z": 16.15
   },
-  "flightTime": 2.23,
+  "flightTime": 2.85,
   "tags": [
    "stall",
    "choke"
@@ -9587,7 +9587,8 @@
   "flightTime": 3.75,
   "tags": [
    "stall",
-   "choke"
+   "choke",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -9601,25 +9602,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -6,
+   "x": 7.5,
    "y": 0,
-   "z": 42
+   "z": 39
   },
-  "yaw": -0.3287,
-  "pitch": 0.7854,
-  "strength": 0.7484,
-  "throwKind": "Throw",
+  "yaw": 0.1121,
+  "pitch": 0.4363,
+  "strength": 0.6283,
+  "throwKind": "Lob",
   "target": {
    "x": 4.83,
    "y": 0,
    "z": 15.51
   },
   "land": {
-   "x": 5.13,
+   "x": 4.85,
    "y": 0.06,
-   "z": 15.23
+   "z": 15.42
   },
-  "flightTime": 4.25,
+  "flightTime": 2.23,
   "tags": [
    "stall",
    "choke",
@@ -9637,13 +9638,13 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": -3,
    "y": 0,
-   "z": 39
+   "z": 54
   },
-  "yaw": 0.1132,
-  "pitch": 0.451,
-  "strength": 0.75,
+  "yaw": -0.2007,
+  "pitch": 0.7854,
+  "strength": 0.954,
   "throwKind": "Throw",
   "target": {
    "x": 4.83,
@@ -9652,10 +9653,10 @@
   },
   "land": {
    "x": 4.83,
-   "y": 0.06,
-   "z": 15.5
+   "y": 0.08,
+   "z": 15.51
   },
-  "flightTime": 1.7,
+  "flightTime": 3.02,
   "tags": [
    "stall",
    "choke"
@@ -9707,25 +9708,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -3,
-   "y": 0,
-   "z": 34.5
+   "x": -19.5,
+   "y": 1.7999999523162842,
+   "z": 18
   },
-  "yaw": -0.3986,
-  "pitch": 0.7854,
-  "strength": 0.6069,
-  "throwKind": "Lob",
+  "yaw": -1.4688,
+  "pitch": 0.3331,
+  "strength": 0.8254,
+  "throwKind": "Throw",
   "target": {
    "x": 4.83,
    "y": 0.5,
    "z": 15.51
   },
   "land": {
-   "x": 5.17,
-   "y": 0.1,
-   "z": 15.09
+   "x": 4.83,
+   "y": 2.13,
+   "z": 15.51
   },
-  "flightTime": 2.25,
+  "flightTime": 1.62,
   "tags": [
    "stall",
    "choke"
@@ -9742,25 +9743,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": -4.5,
    "y": 0,
-   "z": 39
+   "z": 30
   },
-  "yaw": 0.0638,
-  "pitch": 0.2135,
-  "strength": 1,
-  "throwKind": "Throw",
+  "yaw": -0.6742,
+  "pitch": 0.7854,
+  "strength": 0.5193,
+  "throwKind": "Lob",
   "target": {
    "x": 6.08,
    "y": 0,
    "z": 16.76
   },
   "land": {
-   "x": 6.06,
+   "x": 6.32,
    "y": 0.06,
-   "z": 16.42
+   "z": 16.46
   },
-  "flightTime": 1.2,
+  "flightTime": 2.05,
   "tags": [
    "stall",
    "choke"
@@ -9772,41 +9773,6 @@
  },
  {
   "id": "molly_choke1_C#1",
-  "purpose": "molly_choke1_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": -1.5,
-   "y": 0,
-   "z": 34.5
-  },
-  "yaw": -0.4038,
-  "pitch": 0.7854,
-  "strength": 0.5765,
-  "throwKind": "Lob",
-  "target": {
-   "x": 6.08,
-   "y": 0,
-   "z": 16.76
-  },
-  "land": {
-   "x": 6.26,
-   "y": 0.09,
-   "z": 16.35
-  },
-  "flightTime": 2.18,
-  "tags": [
-   "stall",
-   "choke"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_choke1_C#2",
   "purpose": "molly_choke1_C",
   "type": "luuChay",
   "site": "C",
@@ -9842,31 +9808,67 @@
   }
  },
  {
-  "id": "smoke_choke1_C#0",
-  "purpose": "smoke_choke1_C",
-  "type": "luuKhoi",
+  "id": "molly_choke1_C#2",
+  "purpose": "molly_choke1_C",
+  "type": "luuChay",
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": 0,
    "y": 0,
-   "z": 37.5
+   "z": 33
   },
-  "yaw": 0.0684,
-  "pitch": 0.4363,
-  "strength": 0.5497,
-  "throwKind": "Lob",
+  "yaw": -0.3582,
+  "pitch": 0.1237,
+  "strength": 1,
+  "throwKind": "Throw",
   "target": {
    "x": 6.08,
    "y": 0,
    "z": 16.76
   },
   "land": {
-   "x": 6.1,
+   "x": 6.18,
    "y": 0.06,
-   "z": 17.05
+   "z": 16.49
   },
-  "flightTime": 2.12,
+  "flightTime": 0.92,
+  "tags": [
+   "stall",
+   "choke",
+   "exposed"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_choke1_C#0",
+  "purpose": "smoke_choke1_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": -19.5,
+   "y": 1.7999999523162842,
+   "z": 18
+  },
+  "yaw": -1.5355,
+  "pitch": 0.3612,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": 6.08,
+   "y": 0,
+   "z": 16.76
+  },
+  "land": {
+   "x": 5.74,
+   "y": 0.06,
+   "z": 16.57
+  },
+  "flightTime": 2.73,
   "tags": [
    "stall",
    "choke"
@@ -9883,28 +9885,29 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -3,
+   "x": 0,
    "y": 0,
-   "z": 34.5
+   "z": 33
   },
-  "yaw": -0.4731,
-  "pitch": 0.7854,
-  "strength": 0.4751,
-  "throwKind": "Lob",
+  "yaw": -0.3582,
+  "pitch": 0.1282,
+  "strength": 0.75,
+  "throwKind": "Throw",
   "target": {
    "x": 6.08,
    "y": 0,
    "z": 16.76
   },
   "land": {
-   "x": 5.92,
+   "x": 6.01,
    "y": 0.06,
-   "z": 17.06
+   "z": 16.93
   },
-  "flightTime": 2.82,
+  "flightTime": 1.28,
   "tags": [
    "stall",
-   "choke"
+   "choke",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -9918,13 +9921,13 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 33
+   "x": -15,
+   "y": 1.7999999523162842,
+   "z": 13.5
   },
-  "yaw": -0.2749,
-  "pitch": 0.1148,
-  "strength": 0.75,
+  "yaw": -1.6877,
+  "pitch": 0.245,
+  "strength": 1,
   "throwKind": "Throw",
   "target": {
    "x": 6.08,
@@ -9932,15 +9935,14 @@
    "z": 16.76
   },
   "land": {
-   "x": 6.04,
+   "x": 6.93,
    "y": 0.06,
-   "z": 16.92
+   "z": 17.5
   },
-  "flightTime": 1.25,
+  "flightTime": 2.25,
   "tags": [
    "stall",
-   "choke",
-   "exposed"
+   "choke"
   ],
   "stats": {
    "used": 0,
@@ -9954,25 +9956,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": -4.5,
    "y": 0,
-   "z": 39
+   "z": 30
   },
-  "yaw": 0.0638,
-  "pitch": 0.4363,
-  "strength": 0.7209,
-  "throwKind": "Throw",
+  "yaw": -0.6742,
+  "pitch": 0.7854,
+  "strength": 0.508,
+  "throwKind": "Lob",
   "target": {
    "x": 6.08,
    "y": 0.5,
    "z": 16.76
   },
   "land": {
-   "x": 6.08,
-   "y": 0.07,
-   "z": 16.83
+   "x": 6.07,
+   "y": 0.08,
+   "z": 16.77
   },
-  "flightTime": 1.63,
+  "flightTime": 2.03,
   "tags": [
    "stall",
    "choke"
@@ -9989,25 +9991,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -1.5,
-   "y": 0,
-   "z": 34.5
+   "x": -21,
+   "y": 1.7999999523162842,
+   "z": 19.5
   },
-  "yaw": -0.4038,
+  "yaw": -1.4711,
   "pitch": 0.7854,
-  "strength": 0.5666,
-  "throwKind": "Lob",
+  "strength": 0.7218,
+  "throwKind": "Throw",
   "target": {
    "x": 6.08,
    "y": 0.5,
    "z": 16.76
   },
   "land": {
-   "x": 6.06,
+   "x": 6.72,
    "y": 0.06,
-   "z": 16.8
+   "z": 16.73
   },
-  "flightTime": 2.15,
+  "flightTime": 2.63,
   "tags": [
    "stall",
    "choke"
@@ -10024,13 +10026,13 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -4.5,
+   "x": -3,
    "y": 0,
-   "z": 40.5
+   "z": 37.5
   },
-  "yaw": -0.4192,
-  "pitch": 0.6109,
-  "strength": 0.7317,
+  "yaw": -0.4127,
+  "pitch": 0.4363,
+  "strength": 0.7327,
   "throwKind": "Throw",
   "target": {
    "x": 6.08,
@@ -10038,11 +10040,11 @@
    "z": 16.76
   },
   "land": {
-   "x": 6.09,
-   "y": 0.08,
-   "z": 16.73
+   "x": 6.1,
+   "y": 0.09,
+   "z": 16.72
   },
-  "flightTime": 2.1,
+  "flightTime": 1.65,
   "tags": [
    "stall",
    "choke",
@@ -10060,25 +10062,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 13.5,
+   "x": -1.5,
    "y": 0,
-   "z": 39
+   "z": 28.5
   },
-  "yaw": 1.2717,
-  "pitch": 0.6203,
+  "yaw": 2.0741,
+  "pitch": 0.3133,
   "strength": 0.75,
   "throwKind": "Throw",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -12.27,
-   "y": 0.06,
-   "z": 31.05
+   "x": -18.71,
+   "y": 0.07,
+   "z": 37.98
   },
-  "flightTime": 2.15,
+  "flightTime": 1.33,
   "tags": [
    "stall",
    "choke"
@@ -10095,28 +10097,29 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": -12,
    "y": 0,
-   "z": 39
+   "z": 33
   },
-  "yaw": 1.187,
-  "pitch": 0.4363,
-  "strength": 0.6997,
-  "throwKind": "Lob",
+  "yaw": 2.2168,
+  "pitch": -0.1092,
+  "strength": 1,
+  "throwKind": "Throw",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -12.29,
+   "x": -18.31,
    "y": 0.06,
-   "z": 31.01
+   "z": 37.76
   },
-  "flightTime": 1.6,
+  "flightTime": 0.4,
   "tags": [
    "stall",
-   "choke"
+   "choke",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -10130,28 +10133,29 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -1.5,
+   "x": 13.5,
    "y": 0,
-   "z": 34.5
+   "z": 37.5
   },
-  "yaw": 1.2606,
-  "pitch": 0.6109,
-  "strength": 0.3513,
-  "throwKind": "Lob",
+  "yaw": 1.5787,
+  "pitch": 0.4363,
+  "strength": 0.9434,
+  "throwKind": "Throw",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -12.35,
+   "x": -18.28,
    "y": 0.09,
-   "z": 31.02
+   "z": 37.75
   },
-  "flightTime": 1.47,
+  "flightTime": 1.92,
   "tags": [
    "stall",
-   "choke"
+   "choke",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -10165,23 +10169,23 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -1.5,
+   "x": -4.5,
    "y": 0,
-   "z": 34.5
+   "z": 30
   },
-  "yaw": 1.2606,
-  "pitch": 0.7854,
-  "strength": 0.256,
+  "yaw": 2.0825,
+  "pitch": 0.6109,
+  "strength": 0.3814,
   "throwKind": "Lob",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -11.83,
+   "x": -18.03,
    "y": 0.06,
-   "z": 31.19
+   "z": 37.6
   },
   "flightTime": 2.22,
   "tags": [
@@ -10200,25 +10204,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 16.5,
+   "x": -3,
    "y": 0,
-   "z": 37.5
+   "z": 55.5
   },
-  "yaw": 1.3514,
-  "pitch": 0.9599,
-  "strength": 0.6801,
+  "yaw": 0.7114,
+  "pitch": 1.1345,
+  "strength": 0.6924,
   "throwKind": "Lob",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -12.04,
+   "x": -18.08,
    "y": 0.06,
-   "z": 31.14
+   "z": 38.01
   },
-  "flightTime": 4.42,
+  "flightTime": 4.3,
   "tags": [
    "stall",
    "choke"
@@ -10235,28 +10239,29 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 21,
+   "x": -4.5,
    "y": 0,
-   "z": 39
+   "z": 25.5
   },
-  "yaw": 1.3236,
-  "pitch": 0.7854,
-  "strength": 0.7271,
+  "yaw": 2.2968,
+  "pitch": 0.0471,
+  "strength": 1,
   "throwKind": "Throw",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -12.06,
+   "x": -18.2,
    "y": 0.06,
-   "z": 30.66
+   "z": 37.66
   },
-  "flightTime": 4.42,
+  "flightTime": 1.12,
   "tags": [
    "stall",
-   "choke"
+   "choke",
+   "exposed"
   ],
   "stats": {
    "used": 0,
@@ -10270,25 +10275,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 13.5,
+   "x": -4.5,
    "y": 0,
-   "z": 37.5
+   "z": 30
   },
-  "yaw": 1.3265,
-  "pitch": 0.5665,
-  "strength": 0.75,
-  "throwKind": "Throw",
+  "yaw": 2.0825,
+  "pitch": 0.6109,
+  "strength": 0.4854,
+  "throwKind": "Lob",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0.5,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -11.94,
-   "y": 0.08,
-   "z": 31.16
+   "x": -18.28,
+   "y": 0.09,
+   "z": 37.74
   },
-  "flightTime": 2.02,
+  "flightTime": 1.68,
   "tags": [
    "stall",
    "choke"
@@ -10305,25 +10310,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 7.5,
+   "x": 15,
    "y": 0,
-   "z": 39
+   "z": 21
   },
-  "yaw": 1.187,
+  "yaw": 2.0368,
   "pitch": 0.6109,
-  "strength": 0.6158,
-  "throwKind": "Lob",
+  "strength": 0.947,
+  "throwKind": "Throw",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0.5,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -11.85,
+   "x": -18.31,
    "y": 0.08,
-   "z": 31.19
+   "z": 37.76
   },
-  "flightTime": 1.9,
+  "flightTime": 2.48,
   "tags": [
    "stall",
    "choke"
@@ -10340,25 +10345,25 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 18,
-   "y": 0.7990000247955322,
-   "z": 39
+   "x": 9,
+   "y": 0,
+   "z": 52.5
   },
-  "yaw": 1.3146,
-  "pitch": 0.6109,
-  "strength": 0.8108,
+  "yaw": 1.0754,
+  "pitch": 1.1345,
+  "strength": 0.9853,
   "throwKind": "Throw",
   "target": {
-   "x": -11.89,
+   "x": -18.3,
    "y": 0.5,
-   "z": 31.17
+   "z": 37.75
   },
   "land": {
-   "x": -11.9,
-   "y": 0.1,
-   "z": 31.17
+   "x": -18.33,
+   "y": 0.12,
+   "z": 37.73
   },
-  "flightTime": 2.32,
+  "flightTime": 3.9,
   "tags": [
    "stall",
    "choke"
@@ -10477,40 +10482,6 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 25.5
-  },
-  "yaw": 2.2207,
-  "pitch": -0.1107,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": -4.75,
-   "y": 0,
-   "z": 30.25
-  },
-  "land": {
-   "x": -4.79,
-   "y": 0.06,
-   "z": 30.28
-  },
-  "flightTime": 0.4,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_retake0_C#1",
-  "purpose": "molly_retake0_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "CT",
-  "from": {
    "x": -4.5,
    "y": 0,
    "z": 24
@@ -10539,18 +10510,18 @@
   }
  },
  {
-  "id": "molly_retake0_C#2",
+  "id": "molly_retake0_C#1",
   "purpose": "molly_retake0_C",
   "type": "luuChay",
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -9,
+   "x": 1.5,
    "y": 0,
-   "z": 24
+   "z": 25.5
   },
-  "yaw": -2.5444,
-  "pitch": -0.1221,
+  "yaw": 2.2207,
+  "pitch": -0.1107,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
@@ -10559,11 +10530,45 @@
    "z": 30.25
   },
   "land": {
-   "x": -4.74,
+   "x": -4.79,
    "y": 0.06,
-   "z": 30.27
+   "z": 30.28
   },
-  "flightTime": 0.38,
+  "flightTime": 0.4,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_retake0_C#2",
+  "purpose": "molly_retake0_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": 0,
+   "y": 0,
+   "z": 21
+  },
+  "yaw": 2.6672,
+  "pitch": -0.0289,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -4.75,
+   "y": 0,
+   "z": 30.25
+  },
+  "land": {
+   "x": -4.79,
+   "y": 0.06,
+   "z": 30.32
+  },
+  "flightTime": 0.53,
   "tags": [
    "retake"
   ],
@@ -10649,11 +10654,11 @@
   "from": {
    "x": 6,
    "y": 0,
-   "z": 37.5
+   "z": 27
   },
-  "yaw": 0.9779,
+  "yaw": 2.3562,
   "pitch": 0.6109,
-  "strength": 0.1503,
+  "strength": 0.1839,
   "throwKind": "Lob",
   "target": {
    "x": -0.25,
@@ -10661,11 +10666,11 @@
    "z": 33.25
   },
   "land": {
-   "x": -0.35,
+   "x": -0.27,
    "y": 0.06,
-   "z": 33.22
+   "z": 33.27
   },
-  "flightTime": 1.62,
+  "flightTime": 1.82,
   "tags": [
    "retake"
   ],
@@ -10681,12 +10686,12 @@
   "site": "C",
   "side": "CT",
   "from": {
-   "x": 6,
+   "x": 3,
    "y": 0,
    "z": 39
   },
-  "yaw": 0.827,
-  "pitch": -0.0874,
+  "yaw": 0.5145,
+  "pitch": -0.1638,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
@@ -10695,11 +10700,11 @@
    "z": 33.25
   },
   "land": {
-   "x": -0.29,
+   "x": -0.24,
    "y": 0.06,
-   "z": 33.21
+   "z": 33.26
   },
-  "flightTime": 0.43,
+  "flightTime": 0.33,
   "tags": [
    "retake"
   ],
@@ -10710,40 +10715,6 @@
  },
  {
   "id": "molly_retake1_C#1",
-  "purpose": "molly_retake1_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": 1.5,
-   "y": 0,
-   "z": 39
-  },
-  "yaw": 0.2954,
-  "pitch": -0.1542,
-  "strength": 0.75,
-  "throwKind": "Throw",
-  "target": {
-   "x": -0.25,
-   "y": 0,
-   "z": 33.25
-  },
-  "land": {
-   "x": -0.27,
-   "y": 0.07,
-   "z": 33.17
-  },
-  "flightTime": 0.38,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_retake1_C#2",
   "purpose": "molly_retake1_C",
   "type": "luuChay",
   "site": "C",
@@ -10777,144 +10748,8 @@
   }
  },
  {
-  "id": "smoke_retake2_C#0",
-  "purpose": "smoke_retake2_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": -4.5,
-   "y": 0,
-   "z": 40.5
-  },
-  "yaw": 0.241,
-  "pitch": 0.2924,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": -12.25,
-   "y": 0,
-   "z": 22.75
-  },
-  "land": {
-   "x": -12.34,
-   "y": 0.06,
-   "z": 22.6
-  },
-  "flightTime": 2.37,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_retake2_C#1",
-  "purpose": "smoke_retake2_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": 4.5,
-   "y": 0,
-   "z": 34.5
-  },
-  "yaw": 1.1663,
-  "pitch": 0.2618,
-  "strength": 0.9959,
-  "throwKind": "Throw",
-  "target": {
-   "x": -12.25,
-   "y": 0,
-   "z": 22.75
-  },
-  "land": {
-   "x": -12.27,
-   "y": 0.06,
-   "z": 22.98
-  },
-  "flightTime": 1.87,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_retake2_C#2",
-  "purpose": "smoke_retake2_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": 9,
-   "y": 0,
-   "z": 27
-  },
-  "yaw": 1.3841,
-  "pitch": 0.1529,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": -12.25,
-   "y": 0,
-   "z": 22.75
-  },
-  "land": {
-   "x": -12.26,
-   "y": 0.06,
-   "z": 22.54
-  },
-  "flightTime": 1.47,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_retake2_C#0",
-  "purpose": "molly_retake2_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": 9,
-   "y": 0,
-   "z": 37.5
-  },
-  "yaw": 0.964,
-  "pitch": 0.4363,
-  "strength": 0.8098,
-  "throwKind": "Throw",
-  "target": {
-   "x": -12.25,
-   "y": 0,
-   "z": 22.75
-  },
-  "land": {
-   "x": -12.25,
-   "y": 0.09,
-   "z": 22.75
-  },
-  "flightTime": 1.75,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_retake2_C#1",
-  "purpose": "molly_retake2_C",
+  "id": "molly_retake1_C#2",
+  "purpose": "molly_retake1_C",
   "type": "luuChay",
   "site": "C",
   "side": "CT",
@@ -10923,53 +10758,19 @@
    "y": 0,
    "z": 42
   },
-  "yaw": 0.5093,
-  "pitch": 0.4363,
-  "strength": 0.7149,
-  "throwKind": "Throw",
-  "target": {
-   "x": -12.25,
-   "y": 0,
-   "z": 22.75
-  },
-  "land": {
-   "x": -12.17,
-   "y": 0.06,
-   "z": 22.89
-  },
-  "flightTime": 1.62,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "molly_retake2_C#2",
-  "purpose": "molly_retake2_C",
-  "type": "luuChay",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": -4.5,
-   "y": 0,
-   "z": 27
-  },
-  "yaw": 1.0692,
+  "yaw": -0.1419,
   "pitch": -0.0757,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
-   "x": -12.25,
+   "x": -0.25,
    "y": 0,
-   "z": 22.75
+   "z": 33.25
   },
   "land": {
-   "x": -12.28,
+   "x": -0.24,
    "y": 0.06,
-   "z": 22.73
+   "z": 33.21
   },
   "flightTime": 0.45,
   "tags": [
@@ -10981,42 +10782,8 @@
   }
  },
  {
-  "id": "smoke_retake3_C#0",
-  "purpose": "smoke_retake3_C",
-  "type": "luuKhoi",
-  "site": "C",
-  "side": "CT",
-  "from": {
-   "x": 6,
-   "y": 0,
-   "z": 39
-  },
-  "yaw": 1.4212,
-  "pitch": 0.0473,
-  "strength": 1,
-  "throwKind": "Throw",
-  "target": {
-   "x": -12.25,
-   "y": 0,
-   "z": 36.25
-  },
-  "land": {
-   "x": -12.11,
-   "y": 0.06,
-   "z": 36.27
-  },
-  "flightTime": 1.12,
-  "tags": [
-   "retake"
-  ],
-  "stats": {
-   "used": 0,
-   "success": 0
-  }
- },
- {
-  "id": "smoke_retake3_C#1",
-  "purpose": "smoke_retake3_C",
+  "id": "smoke_retake2_C#0",
+  "purpose": "smoke_retake2_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "CT",
@@ -11049,8 +10816,8 @@
   }
  },
  {
-  "id": "smoke_retake3_C#2",
-  "purpose": "smoke_retake3_C",
+  "id": "smoke_retake2_C#1",
+  "purpose": "smoke_retake2_C",
   "type": "luuKhoi",
   "site": "C",
   "side": "CT",
@@ -11083,8 +10850,42 @@
   }
  },
  {
-  "id": "molly_retake3_C#0",
-  "purpose": "molly_retake3_C",
+  "id": "smoke_retake2_C#2",
+  "purpose": "smoke_retake2_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": 4.5,
+   "y": 0,
+   "z": 37.5
+  },
+  "yaw": 1.4963,
+  "pitch": 0.1122,
+  "strength": 0.75,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 36.25
+  },
+  "land": {
+   "x": -12.08,
+   "y": 0.06,
+   "z": 36.26
+  },
+  "flightTime": 1.25,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_retake2_C#0",
+  "purpose": "molly_retake2_C",
   "type": "luuChay",
   "site": "C",
   "side": "CT",
@@ -11117,8 +10918,42 @@
   }
  },
  {
-  "id": "molly_retake3_C#1",
-  "purpose": "molly_retake3_C",
+  "id": "molly_retake2_C#1",
+  "purpose": "molly_retake2_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": -7.5,
+   "y": 0,
+   "z": 27
+  },
+  "yaw": 2.6672,
+  "pitch": -0.0289,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 36.25
+  },
+  "land": {
+   "x": -12.29,
+   "y": 0.06,
+   "z": 36.32
+  },
+  "flightTime": 0.53,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_retake2_C#2",
+  "purpose": "molly_retake2_C",
   "type": "luuChay",
   "site": "C",
   "side": "CT",
@@ -11151,31 +10986,201 @@
   }
  },
  {
+  "id": "smoke_retake3_C#0",
+  "purpose": "smoke_retake3_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": -4.5,
+   "y": 0,
+   "z": 40.5
+  },
+  "yaw": 0.241,
+  "pitch": 0.2924,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 22.75
+  },
+  "land": {
+   "x": -12.34,
+   "y": 0.06,
+   "z": 22.6
+  },
+  "flightTime": 2.37,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_retake3_C#1",
+  "purpose": "smoke_retake3_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": 4.5,
+   "y": 0,
+   "z": 34.5
+  },
+  "yaw": 1.1663,
+  "pitch": 0.2618,
+  "strength": 0.9959,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 22.75
+  },
+  "land": {
+   "x": -12.27,
+   "y": 0.06,
+   "z": 22.98
+  },
+  "flightTime": 1.87,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "smoke_retake3_C#2",
+  "purpose": "smoke_retake3_C",
+  "type": "luuKhoi",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": 9,
+   "y": 0,
+   "z": 27
+  },
+  "yaw": 1.3841,
+  "pitch": 0.1529,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 22.75
+  },
+  "land": {
+   "x": -12.26,
+   "y": 0.06,
+   "z": 22.54
+  },
+  "flightTime": 1.47,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_retake3_C#0",
+  "purpose": "molly_retake3_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": -6,
+   "y": 0,
+   "z": 28.5
+  },
+  "yaw": 0.827,
+  "pitch": -0.0874,
+  "strength": 1,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 22.75
+  },
+  "land": {
+   "x": -12.29,
+   "y": 0.06,
+   "z": 22.71
+  },
+  "flightTime": 0.43,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
+  "id": "molly_retake3_C#1",
+  "purpose": "molly_retake3_C",
+  "type": "luuChay",
+  "site": "C",
+  "side": "CT",
+  "from": {
+   "x": 9,
+   "y": 0,
+   "z": 37.5
+  },
+  "yaw": 0.964,
+  "pitch": 0.4363,
+  "strength": 0.8098,
+  "throwKind": "Throw",
+  "target": {
+   "x": -12.25,
+   "y": 0,
+   "z": 22.75
+  },
+  "land": {
+   "x": -12.25,
+   "y": 0.09,
+   "z": 22.75
+  },
+  "flightTime": 1.75,
+  "tags": [
+   "retake"
+  ],
+  "stats": {
+   "used": 0,
+   "success": 0
+  }
+ },
+ {
   "id": "molly_retake3_C#2",
   "purpose": "molly_retake3_C",
   "type": "luuChay",
   "site": "C",
   "side": "CT",
   "from": {
-   "x": -3,
+   "x": -12,
    "y": 0,
-   "z": 34.5
+   "z": 30
   },
-  "yaw": 1.7578,
-  "pitch": -0.0575,
+  "yaw": 0.0345,
+  "pitch": -0.1345,
   "strength": 1,
   "throwKind": "Throw",
   "target": {
    "x": -12.25,
    "y": 0,
-   "z": 36.25
+   "z": 22.75
   },
   "land": {
-   "x": -12.35,
+   "x": -12.25,
    "y": 0.06,
-   "z": 36.27
+   "z": 22.75
   },
-  "flightTime": 0.48,
+  "flightTime": 0.37,
   "tags": [
    "retake"
   ],

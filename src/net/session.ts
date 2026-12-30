@@ -543,7 +543,7 @@ export class ClientSession {
         if (this.lastMine) { g.player.yaw = this.lastMine[7]; g.player.pitch = this.lastMine[8]; }
         break;
       case 'match': g.presentMatchEvent(e.e, e.info ?? {}); break;
-      case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, shotDefinition(WEAPONS[e.w as WeaponId], !!e.u), vec(e.e), { imp: e.i ?? [], blood: e.b ?? [], pen: e.p }); break;
+      case 'shot': if (c && WEAPONS[e.w as WeaponId]) g.presentShot(c, shotDefinition(WEAPONS[e.w as WeaponId], !!e.u), vec(e.e), { imp: e.i ?? [], blood: e.b ?? [], pen: e.p, arc: e.z }); break;
       case 'inf': g.inf?.onEvent(e.ev); break;
       case 'vuc': g.vuc?.onFx(e.ev); break;
       case 'infx': if (c) g.inf?.presentFx(c, e.fx); break;

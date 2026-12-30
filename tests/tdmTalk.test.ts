@@ -22,8 +22,8 @@ describe('bot nói ở Đấu đội', () => {
 
   it('câu chat không nhắc vòng đấu, tiền hay bom', () => {
     const events: TdmChatEvent[] = ['start', 'death', 'streak', 'lead', 'behind', 'lastLead', 'lastBehind', 'lastDraw', 'end'];
-    for (const e of events) for (let i = 0; i < 10; i++) expect(tdmChat(e, () => i / 10)).not.toMatch(/round|vòng|tiền|bom|eco/i);
-    for (const t of ['nt', 'drop đi', 'eco', 'rush B', 'nice']) for (let i = 0; i < 10; i++) expect(tdmTeamReply(t, false, () => i / 10) ?? '').not.toMatch(/round|vòng|tiền|bom|eco/i);
+    for (const e of events) for (let i = 0; i < 10; i++) expect(tdmChat(e, () => i / 10)).not.toMatch(/round|vòng|tiền|bom|lõi|eco/i);
+    for (const t of ['nt', 'drop đi', 'eco', 'rush B', 'nice']) for (let i = 0; i < 10; i++) expect(tdmTeamReply(t, false, () => i / 10) ?? '').not.toMatch(/round|vòng|tiền|bom|lõi|eco/i);
   });
 
   it('gọi hỗ trợ: chỉ nói "đang tới" khi thật sự có người đi', () => {

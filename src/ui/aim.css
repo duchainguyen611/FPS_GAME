@@ -1,0 +1,62 @@
+/* Luyện aim: bảng chọn ở sảnh, bản gọn trong bảng tạm dừng, HUD trong lượt tập (docs/SANH_GAME.md) */
+.aim-panel { width: 470px !important; }
+.aim-desc { margin: 2px 0 12px; font-size: 17px; line-height: 1.4; color: #e8ebf0; text-wrap: pretty; }
+.aim-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.aim-row > span { flex: 0 0 104px; color: var(--hub-sub); font-size: 16px; font-weight: 600; }
+.aim-row > .pseg { flex: 1; min-width: 0; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.hub .aim-row .pseg button, .hub-modal .aim-row button, .hub-modal .aim-drills button { min-height: 40px; padding: 0 6px; font-size: 17px; text-align: center; }
+.aim-gun { min-height: 40px; }
+.aim-gun b { font-size: 19px; font-weight: 700; white-space: nowrap; }
+.aim-gun em { margin-left: auto; color: var(--hub-sub); font-size: 15px; font-style: normal; white-space: nowrap; }
+.aim-warn { margin: 4px 0 0; color: #ffb224; font-size: 15px; line-height: 1.35; }
+.aim-best { margin: 8px 0 0; color: var(--accent); font-size: 17px; font-weight: 600; }
+.aim-panel .go { margin-top: 14px; }
+
+/* Bản gọn trong bảng tạm dừng */
+#aim-tools { margin: 4px 0; padding: 10px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+#aim-tools .pseg { display: grid; gap: 4px; }
+#aim-tools .aim-drills { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; }
+#aim-tools button { min-height: 36px; background: var(--hub-btn); color: #e8ebf0; border: 0; font-weight: 600; cursor: pointer; white-space: nowrap; }
+#aim-tools button:hover { background: var(--hub-btn-h); }
+#aim-tools button.on { background: var(--accent); color: #12151a; }
+#aim-tools .aim-row { margin-top: 4px; }
+#aim-tools .aim-gun { min-height: 30px; }
+#aim-tools .aim-again { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 16px; font-size: 19px; text-align: left; }
+#pause.aim-open .panel.hub-modal { width: 560px; }
+
+/* Trong lượt tập: cất những thứ chỉ có nghĩa khi đấu */
+body.aim #topbar, body.aim #radar, body.aim #zone-name, body.aim #money-box, body.aim #killfeed, body.aim #vitals, body.aim #emblem, body.aim #kcards, body.aim #hudbar .line, body.aim #killpulse { display: none; }
+#aim-hud { font-family: 'Saira Semi Condensed', 'Bahnschrift', 'Segoe UI', sans-serif; color: #fff; }
+.aim-strip { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; background: rgba(12, 16, 22, 0.72); border-top: 3px solid #b4e04c; white-space: nowrap; }
+.aim-strip > * { display: flex; flex-direction: column; justify-content: center; padding: 7px 18px 8px; }
+.aim-strip .aim-name { font-size: 20px; font-weight: 700; color: #b4e04c; }
+.aim-strip span { min-width: 74px; align-items: center; font-size: 14px; font-weight: 500; line-height: 1.2; color: #c3cad5; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08); }
+.aim-strip i { font-style: normal; font-size: 25px; font-weight: 700; line-height: 1.15; color: #fff; font-variant-numeric: tabular-nums; }
+.aim-count { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 120px; font-weight: 800; line-height: 1; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.55); }
+.aim-done { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); width: 420px; padding: 16px 26px 18px; background: rgba(12, 16, 22, 0.92); border-top: 4px solid #b4e04c; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42); }
+.aim-done.hidden { display: none; }
+.aim-done h3 { margin: 0; font-size: 20px; font-weight: 600; color: #c3cad5; }
+.aim-score { margin: 0; font-size: 52px; font-weight: 800; line-height: 1.25; }
+.aim-score.record { color: #b4e04c; }
+.aim-rec { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: #b4e04c; }
+.aim-done dl { margin: 0; }
+.aim-done dl div { display: flex; justify-content: space-between; padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.09); font-size: 18px; }
+.aim-done dt { color: #c3cad5; }
+.aim-done dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.aim-keys { margin: 10px 0 0; font-size: 16px; color: #e8ebf0; }
+
+@media (max-width: 1450px), (max-height: 820px) {
+  .aim-panel { width: 430px !important; }
+  .aim-panel h2 { margin-top: -10px; }
+  .aim-desc { margin: 0 0 6px; font-size: 15px; }
+  .aim-row { margin-top: 4px; gap: 8px; }
+  .aim-row > span { flex-basis: 92px; font-size: 15px; }
+  .hub .aim-row .pseg button { min-height: 36px; font-size: 15px; padding: 0 4px; }
+  .aim-gun { min-height: 32px; }
+  .aim-gun b { font-size: 17px; } .aim-gun em { font-size: 14px; }
+  .aim-best { margin-top: 4px; font-size: 16px; }
+  .aim-panel .go { margin-top: 8px; min-height: 66px !important; }
+  #aim-tools button { min-height: 32px; }
+  .hub-modal .aim-row button, .hub-modal .aim-drills button { min-height: 32px; font-size: 16px; }
+}
+body.aim #buy-hint { padding: 5px 12px; background: rgba(12, 16, 22, 0.72); }

@@ -5,6 +5,7 @@ import type { Game } from '../src/game/game';
 import { HEROES, type HeroId } from '../src/game/infection/config';
 import { BEAT, bladeAt, BONES, FORMS, isHeroForm, type SwingPose } from '../src/game/infection/creature';
 import { BLADE } from '../src/game/infection/grip';
+import { CLAW_TIP, rakeStroke, type RakeCut } from '../src/game/infection/rake';
 import { InfectionMode, type InfFx } from '../src/game/infection/mode';
 import { VmCreature } from '../src/game/infection/vmCreature';
 
@@ -28,13 +29,23 @@ describe('Đại Dịch – đường vung', () => {
   it('góc thứ nhất: cả 8 chủng và 3 Hero giáng tiếp qua điểm trúng rồi mới thu tay', () => {
     const { p, m } = scene('guardian'), vm = new VmCreature(new THREE.Group());
     const hand = (vm.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh).skeleton.bones[BONES.indexOf('Hand_R')];
+    // Quái vật cào nhiều chiều: hướng đi của vuốt tay phải trên màn hình [ngang, dọc] từ lúc lấy đà tới hết đà
+    const WAY: Record<RakeCut, [number, number]> = { slash: [-1, -1], swat: [0, -1], wide: [-1, 0], rise: [-1, 1], cross: [0, -1], chop: [0, -1], scissor: [-1, 0], lift: [0, 1], rip: [1, 0] };
     for (const form of FORMS) for (const heavy of [false, true]) {
-      const y = (fraction: number) => {
+      const at = (fraction: number) => {
         const swing: SwingPose = { k: fraction * 0.42, hit: 0.42, heavy, arm: 'R' };
         vm.update({ ...m.look(p)!, form, swing }, p, 0, 0, 0, 0);
-        const tip = isHeroForm(form) ? new THREE.Vector3(...BLADE[form].tip) : new THREE.Vector3(0, -0.18, 0);
-        return hand.localToWorld(tip).y;
+        const tip = isHeroForm(form) ? new THREE.Vector3(...BLADE[form].tip) : new THREE.Vector3(...CLAW_TIP[form].R);
+        return hand.localToWorld(tip);
       };
+      if (!isHeroForm(form)) {
+        const { cut } = rakeStroke(form, heavy, false), [wx, wy] = WAY[cut], up = at(BEAT.from), hit = at(1), low = at(BEAT.to), name = `${form} ${cut}`;
+        if (wx) { expect((hit.x - up.x) * wx, name).toBeGreaterThan(0.1); expect((low.x - hit.x) * wx, name).toBeGreaterThan(0.05); }
+        if (wy) { expect((hit.y - up.y) * wy, name).toBeGreaterThan(0.1); expect((low.y - hit.y) * wy, name).toBeGreaterThan(0.05); }
+        expect(at(1 / 0.42).distanceTo(at(0)), name).toBeLessThan(1e-3);   // cào xong tay về đúng chỗ cũ
+        continue;
+      }
+      const y = (fraction: number) => at(fraction).y;
       const up = y(BEAT.from), hit = y(1), low = y(BEAT.to);
       expect(up, form).toBeGreaterThan(hit);
       expect(low, form).toBeLessThan(hit - 0.08);

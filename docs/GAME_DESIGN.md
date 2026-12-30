@@ -6,7 +6,7 @@ File này tóm tắt phần **cốt lõi không được tự ý thay đổi** v
 Cập nhật: 2026-12-18
 
 ## 1. Tóm tắt
-FPS chiến thuật 5v5 theo vòng trên trình duyệt. Chế độ chính: **Đặt bom / Gỡ bom**. Bối cảnh: phố phường Việt Nam.
+FPS chiến thuật 5v5 theo vòng trên trình duyệt. Chế độ chính: **Đặt lõi / Gỡ lõi** (người dùng 2026-12-30: chữ hiện ra là "Lõi Nóng", "lõi", "core"; mã nguồn vẫn dùng `bom`, `bomb`). Bối cảnh: phố phường Việt Nam.
 Chơi một mình với bot (Dễ, Thường, Khó) hoặc chơi online với bạn bè qua mã phòng.
 
 ## 2. Trụ cột thiết kế
@@ -19,10 +19,10 @@ Chơi một mình với bot (Dễ, Thường, Khó) hoặc chơi online với b�
 | Mục | Giá trị |
 | --- | --- |
 | Đội | 5 người mỗi bên, thiếu thì bot thay |
-| Phe | Tấn công (cam, khủng bố) · Phòng thủ (xanh, cảnh sát) |
+| Phe | Phe tấn công (cam) · Phe phòng thủ (xanh) |
 | Thắng trận | Đội thắng 7 vòng trước; đổi phe sau vòng 6 |
 | Mạng | 1 mạng mỗi vòng |
-| Bom | Đặt 3 s trong khu · nổ sau 40 s · gỡ 10 s (5 s có bộ gỡ) |
+| Lõi Nóng | Đặt 3 s trong khu · nổ sau 40 s · gỡ 10 s (5 s có bộ gỡ) |
 | Thắng vòng — Tấn công | Hạ hết đối thủ hoặc bom nổ |
 | Thắng vòng — Phòng thủ | Hạ hết trước khi bom đặt, gỡ được bom, hoặc hết giờ chưa đặt |
 | Kinh tế | Bắt đầu 800, trần 16.000; thắng 3.250/3.500; thua 1.400 + 500 mỗi vòng thua liên tiếp (tối đa 3.400); đặt/gỡ +300; thưởng hạ theo loại súng |
@@ -32,12 +32,13 @@ Mã thực thi: `src/game/match.ts`, `src/game/economy.ts`, `src/game/damage.ts`
 
 ## 4. Nội dung
 - **Vũ khí:** 36 loại (súng trường, tiểu liên, súng săn, súng máy, bắn tỉa, súng lục, dao, bom), tên tiếng Việt. 4 loại lựu: nổ, khói, chớp, cháy. Giáp, mũ, bộ gỡ.
-- **Bản đồ:** Huế (2 khu), Hà Nội (2 khu, khu B quanh hồ), Sài Gòn (3 khu, lớn nhất), Đà Nẵng (A · Tháp Chăm, B · Chợ Hàn, Cầu Rồng ở giữa).
+- **Bản đồ** (tên trong game là hư cấu): Cung Đình (2 khu), Ngõ Nhỏ (2 khu, khu B quanh hồ), Thành Phố (3 khu, lớn nhất), Phố Biển (khu A quanh tháp gạch, khu B trong chợ, Cầu Kỳ Lân ở giữa, hai đầu phố nhìn ra bãi biển).
 - **Nhân vật:** 5 cảnh sát, 5 khủng bố, mô hình GLB dùng chung bộ 75 hoạt ảnh (`tp_animations.glb`).
 - **Bot:** vai trò theo tính cách, não đội, nghe/nhìn/nhớ có sai số, tự học bằng Thompson sampling. Chi tiết: `docs/AI_BOT_SPEC.md`, `docs/AI_CURRENT_STATE.md`, `docs/AI_DECISIONS.md`.
 
 ## 5. Bản sắc Việt Nam — danh sách giữ
-- Tên map, tên khu, callout tiếng Việt; biển hiệu kiệt Huế; Hồ Gươm, Tháp Rùa, Nhà thờ Lớn, Chùa Một Cột, cầu Long Biên; Landmark 81, Nhà thờ Đức Bà, Bưu điện, chợ Bến Thành; Cầu Rồng, Tháp Chăm, chợ Hàn, ghe, thúng chai; cờ đỏ sao vàng.
+- Tên map, tên khu, callout tiếng Việt. Từ 2026-12-30 (người dùng chốt) công trình trong map là **hư cấu nhưng giữ chất địa phương**, không dựng lại hay nhắc tên công trình có thật: Cung Đình ngói đất nung, sen khảm, pháp lam; Ngõ Nhỏ tháp vôi vàng giữa hồ, cầu đỏ, tranh cá chép, phố ray cũ; Phố Biển kỳ lân men ngọc, đài cá chép, tháp gạch mái ngói, ghe, thúng chai, bãi dừa. Ngoài map chỉ có thiên nhiên.
+- Cây trong và ngoài map vẽ kiểu mảng màu đơn giản, hợp nhà cửa trong map (không tả thực). Gốc cây nào cũng có ô đất hoặc bồn đất; thân, cành, lá không chạm tường. Đạn và dao để vết trên thân cây như trên gỗ, trúng tán lá thì chỉ có lá bay, không để vết.
 - Trang phục cảnh sát và khủng bố đường phố Việt Nam.
 - Tên súng tiếng Việt (Cọp Vằn, Gấu Ngựa, Diều Hâu, Chào Mào…), giọng báo và câu báo tiếng Việt.
 - Không đưa vào nhân vật, bản đồ hay giao diện sao chép game khác.

@@ -1,8 +1,8 @@
 // Các sửa đổi Đại Dịch người dùng yêu cầu 2026-12-27.
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../src/game/game';
-import { Character, newWeapon } from '../src/game/character';
-import { CLAW, INFECTION, SKILL } from '../src/game/infection/config';
+import { Character, newWeapon, RADIUS } from '../src/game/character';
+import { CLAW, HEROES, INFECTION, SKILL } from '../src/game/infection/config';
 import { fullReserve, InfectionMode } from '../src/game/infection/mode';
 import { markTransform } from '../src/ui/infectionHud';
 import type { AABB } from '../src/world/collision';
@@ -73,8 +73,13 @@ describe('Đại Dịch: đòn cào và chém trúng đúng thân đang thấy',
   const face = (s: ReturnType<typeof scene>, x: number, z: number, pitch = 0) => { s.z.pos.set(0, 0, 0); s.z.yaw = 0; s.z.pitch = pitch; s.h.pos.set(x, 0, z); return hit(s); };
   it('tầm và góc tính tới mép thân', () => {
     const s = scene();
-    expect([face(s, 0, -2.3), face(s, 0, -2.45)]).toEqual([true, false]);
+    expect([face(s, 0, -(R + RADIUS - 0.05)), face(s, 0, -(R + RADIUS + 0.05))]).toEqual([true, false]);
     expect([face(s, 1.1, -1), face(s, 1.5, -0.3), face(s, 0, 1.2)]).toEqual([true, false, false]);   // chếch 48° chạm mép; ngang vai và sau lưng thì không
+  });
+  it('người dùng 2026-12-28: tầm trúng không xa hơn tay, lưỡi nhìn thấy quá một bước chồm', () => {
+    for (const c of [CLAW.light, CLAW.heavy]) expect(c.range).toBeLessThanOrEqual(1.7);
+    for (const c of [CLAW.bossLight, CLAW.bossHeavy]) expect(c.range).toBeLessThanOrEqual(2.2);
+    for (const h of Object.values(HEROES)) expect([h.light.range <= 2.1, h.heavy.range <= 2.2, h.e.range <= 2.6]).toEqual([true, true, true]);
   });
   it('nhìn lên trời thì cào không trúng người đứng trước mặt', () => {
     const s = scene();

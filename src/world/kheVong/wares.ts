@@ -2,7 +2,7 @@ import { hash, type V3 } from '../saPa/kit';
 import type { Forge } from './forge';
 import { CRETE, IRON, LUMP, PAINT, WOOD, YELLOW } from './parts';
 import { heap, wallAt, wire, type Own } from './props';
-import { COPPER, crystal, dim, insulator, moonDisc, plume, stele, sunDisc, VOLT } from './relics';
+import { COPPER, crystal, dim, insulator, moonDisc, plume, stele, VOLT } from './relics';
 import { HALF, ringOf } from './structures';
 import { eave, fireWheel, icicles } from './style';
 
@@ -54,12 +54,13 @@ const bellows = on(1.25, (f) => { both((m) => { f.strut(WOOD, [m * 0.7, 1.15, -0
 const stoneTower = on(0.9, (f, _, q) => { f.block(CRETE, -0.78, 1.1, -1.15, 0.78, 1.45, 0.06, 0.06, 0x7c7670, { rough: 0.04, seed: q }); let y = 1.43; for (const k of [1, 0.8, 0.62]) { const w = 0.52 * k, h = 0.72 * k; f.block(CRETE, -w, y, -0.54 - w, w, y + h, -0.54 + w, 0.04, 0x9a9086, { ao: 0.75, rough: 0.03, seed: q + k * 10 }); for (const [a, b] of [[0, 1], [HALF, 0], [-HALF, 0]]) f.at(0, 0, -0.54, a, () => { f.box(CRETE, -0.17 * k, y + 0.12 * k, w - 0.03, 0.17 * k, y + 0.58 * k, w + 0.03, 0x6c645c, { skip: 'nb' }); f.box('glow', -0.1 * k, y + 0.17 * k, w + 0.02, 0.1 * k, y + 0.5 * k, w + 0.038, 0xffd25a, { skip: 'nb' }); void b; }); f.at(0, y + h - 0.02, -0.54, 0, () => { const W = w + 0.26 * k, n: V3[] = [[-W, 0.05, W], [W, 0.05, W], [W, 0.05, -W], [-W, 0.05, -W]], t = 0.34 * k; for (let i = 0; i < 4; i++) { const a = n[i], b = n[(i + 1) % 4], u: V3 = [a[0] * 0.5, t, a[2] * 0.5], v: V3 = [b[0] * 0.5, t, b[2] * 0.5]; f.quad(CRETE, a, b, v, u, [[0, 0], [1, 0], [0.8, 0.5], [0.2, 0.5]], 0x6c645c); f.quad(CRETE, [a[0] * 0.9, 0, a[2] * 0.9], [b[0] * 0.9, 0, b[2] * 0.9], b, a, U4, 0x57504a); } }); y += h + 0.3 * k; } f.lathe(CRETE, 0, y - 0.02, -0.54, [[0.2, 0], [0.24, 0.1], [0.08, 0.24], [0.12, 0.34], [0, 0.6]], 6, 0x9a9086); });
 
 // ───── 8 Rừng Trúc Đỏ ─────
-/** Trống da vằn hổ nằm ngang quay mặt +z; tâm (x, y, z), bán kính r, dài l. */
+/** Trống da thú có vết vuốt nằm ngang quay mặt +z; tâm (x, y, z), bán kính r, dài l. */
 export function hideDrum(f: Forge, x: number, y: number, z: number, r: number, l: number, q: number) {
   const n = r > 1 ? 22 : 14, h = l / 2, prof: [number, number][] = [[1, -h], [1.13, -h * 0.45], [1.16, 0], [1.13, h * 0.45], [1, h]], P = (j: number, i: number): V3 => { const a = (i / n) * 6.2832; return [x + Math.sin(a) * r * prof[j][0], y + Math.cos(a) * r * prof[j][0], z + prof[j][1]]; };
   for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) f.quad(WOOD, P(j, i + 1), P(j, i), P(j + 1, i), P(j + 1, i + 1), [[0, 0], [0.3, 0], [0.3, 0.4], [0, 0.4]], i % 2 ? 0x7a3a2e : 0x6a3228);
   for (const m of [-1, 1]) { const Z = z + m * h, C = (a: number, k: number): V3 => [x + Math.sin(a) * r * k, y + Math.cos(a) * r * k, Z + m * 0.02]; for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832; f.tri('plain', C(m > 0 ? b : a, 1.0), C(m > 0 ? a : b, 1.0), [x, y, Z + m * 0.03], O, O, O, 0xc49a62, [0.85, 0.85, 1.1]); f.lathe('bronze', C(a, 1.05)[0], C(a, 1.05)[1] - 0.02 * r, Z - m * 0.07, [[0.05 * r, 0], [0.05 * r, 0.05 * r], [0, 0.06 * r]], 5, 0xb08a50); }
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.2832 + 0.2, w = 0.09 + hash(i, q) * 0.05, e = 0.42 + hash(i, q, 1) * 0.16, v = [C(a - w, 0.97), C(a + w, 0.97), C(a + 0.12, e)].map((p) => [p[0], p[1], p[2] + m * 0.015] as V3); f.tri('plain', ...((m > 0 ? [v[1], v[0], v[2]] : v) as [V3, V3, V3]), O, O, O, 0x2c211c); } }
+    // Ba vết vuốt chém chéo qua mặt da
+    for (let i = -1; i <= 1; i++) { const w = 0.055 + hash(i + 1, q) * 0.03, l = i ? 0.55 : 0.8, S = (a: number, b: number): V3 => [x + m * (i * 0.32 + a) * r, y + b * r, Z + m * 0.045], t = S(0.2, l), u = S(-w, 0.05), v = S(w, -0.05), e = S(-0.24, -l); f.tri('plain', u, v, t, O, O, O, 0x2c211c); f.tri('plain', v, u, e, O, O, O, 0x2c211c); } }
 }
 const drumStand = on(1.1, (f, _, q) => { both((m) => { f.strut(WOOD, [m * 0.95, 1.12, -0.95], [m * 0.55, 3.2, -0.5], 0.13, 0.13, 0x5c3a30, true); f.strut(WOOD, [m * 0.95, 1.12, -0.05], [m * 0.55, 3.2, -0.5], 0.13, 0.13, 0x5c3a30, true); }); f.strut(WOOD, [-0.8, 3.2, -0.5], [0.8, 3.2, -0.5], 0.15, 0.15, 0x6b463a, true); hideDrum(f, 0, 2.12, -0.5, 0.62, 0.8, q); both((m) => f.pipe(WOOD, [[m * 0.3, 1.4, 0.02], [m * 0.12, 2.0, 0.08]], 0.03, 5, 0xb08a62)); });
 /** Bẫy lưới: cần trúc uốn cong treo túi lưới bọc đá. */
@@ -108,8 +109,8 @@ const copperReel = on(0.95, (f) => { both((m) => { f.drum(WOOD, [m * 0.5 - 0.04,
 const cells = on(1.35, (f, s) => { f.box(IRON, -1.2, 1.18, -0.85, 1.2, 1.34, -0.05, 0x5c5854); for (let i = 0; i < 5; i++) { const x = -0.96 + i * 0.48; f.block(PAINT, x - 0.19, 1.33, -0.72, x + 0.19, 1.42, -0.18, 0.03, 0x33383f); f.lathe('glow', x, 1.42, -0.45, [[0.15, 0], [0.15, 0.5]], 8, dim(VOLT, 0.42 + (i % 2) * 0.14)); for (let k = 0; k < 4; k++) { const a = k * 1.571 + 0.785; s.strut(IRON, [x + Math.sin(a) * 0.17, 1.4, -0.45 + Math.cos(a) * 0.17], [x + Math.sin(a) * 0.17, 1.96, -0.45 + Math.cos(a) * 0.17], 0.025, 0.025, 0x77716d); } f.lathe('bronze', x, 1.92, -0.45, [[0.19, 0], [0.19, 0.07], [0.06, 0.1], [0.05, 0.22], [0, 0.23]], 8, i % 2 ? COPPER : 0x8f8a86); if (i) wire(s, [x - 0.48, 2.12, -0.45], [x, 2.12, -0.45], -0.08, 0.016, 0x2b2a2c); } });
 
 // ───── 13 Sân Mặt Trời ─────
-/** Trống đồng đặt trên giá gỗ. */
-const bronzeDrum = on(0.95, (f, _, q) => { both((m) => f.strut(WOOD, [m * 0.5, 1.1, -0.5], [m * 0.5, 1.5, -0.5], 0.2, 0.7, 0x6f5946, true)); f.box(WOOD, -0.75, 1.46, -0.95, 0.75, 1.56, -0.05, 0x7d654f); f.at(0, 1.56, -0.5, 0, () => { f.lathe('bronze', 0, 0, 0, [[0.62, 0], [0.56, 0.2], [0.5, 0.42], [0.54, 0.6], [0.66, 0.72], [0.68, 0.86], [0.62, 0.9]], 16, 0x8f7a4a, 0.8, 1.1); for (const h of [0.12, 0.4, 0.62]) f.lathe('bronze', 0, h, 0, [[h > 0.5 ? 0.57 : h > 0.3 ? 0.51 : 0.6, 0], [h > 0.5 ? 0.6 : h > 0.3 ? 0.54 : 0.62, 0.02], [h > 0.5 ? 0.6 : 0.52, 0.05]], 16, 0xc2a46a); f.at(0, 0.9, 0, 0, () => sunDisc(f, 0, 0, 0, 0.6, 14, 0xb8995c), -HALF); }, 0.16); both((m) => f.pipe('bronze', [[m * 0.62, 2.05, -0.5], [m * 0.78, 2.2, -0.5], [m * 0.66, 2.35, -0.5]], 0.03, 5, 0xc2a46a, 0.05)); void q; });
+/** Quả cầu nắng kẹp giữa bốn vuốt đồng trên bệ đá. */
+const sunOrb = on(0.95, (f, _, q) => { f.block(CRETE, -0.64, 1.1, -0.98, 0.64, 1.5, -0.04, 0.06, 0xa99b80, { rough: 0.03, seed: q }); f.lathe('bronze', 0, 1.48, -0.5, [[0.44, 0], [0.47, 0.08], [0.26, 0.17], [0.2, 0.3], [0.36, 0.42]], 12, 0x8f7a4a, 0.8, 1.1); f.lathe('glow', 0, 1.86, -0.5, [[0, 0], [0.22, 0.05], [0.35, 0.2], [0.35, 0.4], [0.22, 0.56], [0, 0.62]], 12, dim(0xffd870, 0.85)); for (let i = 0; i < 4; i++) { const a = i * HALF + 0.6, s = Math.sin(a), c = Math.cos(a); f.pipe('bronze', [[s * 0.3, 1.84, -0.5 + c * 0.3], [s * 0.47, 2.05, -0.5 + c * 0.47], [s * 0.46, 2.42, -0.5 + c * 0.46], [s * 0.2, 2.72, -0.5 + c * 0.2]], 0.045, 6, i % 2 ? 0xc2a46a : 0xae9668, 0.12); } });
 /** Bình đồng cắm lông vàng. */
 const featherVase = on(0.75, (f, _, q) => { f.block(CRETE, -0.45, 1.1, -0.92, 0.45, 1.48, -0.05, 0.06, 0xa99b80, { seed: q }); f.lathe('bronze', 0, 1.46, -0.48, [[0.22, 0], [0.18, 0.08], [0.34, 0.36], [0.32, 0.6], [0.16, 0.86], [0.26, 0.98]], 12, 0xae9668, 0.85, 1.1); for (let i = 0; i < 5; i++) { const u = (i - 2) * 0.12; plume(f, u, 2.35, -0.48 + (i % 2) * 0.05, 1.9 - Math.abs(i - 2) * 0.22, 0.17, u * 2.4, i % 2 ? 0xae9668 : 0xc2a46a); } });
 /** Đàn tế bốn bậc, trên đỉnh trứng vàng. */
@@ -120,7 +121,7 @@ const sundial = on(1.05, (f, _, q) => { f.block(CRETE, -0.32, 1.1, -0.85, 0.32, 
 /** Bộ đồ đứng trên tường của từng sân (ghép với vài món ở trim.ts). */
 export const KIT: Record<number, Own[]> = {
   6: [smallCenser, grave, coffin, urns], 7: [forgeStand, coalSacks, bellows, stoneTower], 8: [drumStand, netTrap, spikes, clawed, canePile],
-  9: [bellFrame, moonMirror, lotusVase, stoneCat], 10: [wheelRack, horseshoe, bales], 11: [heaterFan, sled, frozen], 12: [meters, copperReel, cells], 13: [bronzeDrum, featherVase, altar, sundial],
+  9: [bellFrame, moonMirror, lotusVase, stoneCat], 10: [wheelRack, horseshoe, bales], 11: [heaterFan, sled, frozen], 12: [meters, copperReel, cells], 13: [sunOrb, featherVase, altar, sundial],
 };
 /** Đồ thấp sát chân tường (mặt tường ở z 0,15; nằm trọn trong z < 1, cao dưới 0,3 m). */
 export const LOW: Record<number, Draw> = {

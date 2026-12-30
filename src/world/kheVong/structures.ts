@@ -1,5 +1,6 @@
 import { hash, noise, type V3 } from '../saPa/kit';
 import { boardAspect, boardUV, markUV, onSigns, type Mark } from './atlas';
+import { CREST_FACETS } from './crest';
 import type { Forge } from './forge';
 import { creteFloor, decal } from './ground';
 import { LINK, type Piece } from './layout';
@@ -145,7 +146,7 @@ function brake(yd: Yard, p: Piece) {
   }));
 }
 
-/** Bệ đá trú: bia đá xanh chạm mặt trống đồng, đai đồng, khiên sáng ở cả hai mặt cho dễ nhận chỗ trú. */
+/** Bệ đá trú: bia đá xanh khắc huy hiệu Mắt Khe, đai đồng, khiên sáng ở cả hai mặt cho dễ nhận chỗ trú. */
 function shelter(yd: Yard, p: Piece) {
   const r = localRect(yd.id, p), f = yd.base(p.y), s = yd.small(p.y), X = p.w / 2, Z = p.d / 2, H = p.top, sd = p.x + p.y * 3, ST = 0xa4aca4;
   f.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => s.at((r.minX + r.maxX) / 2, 0, (r.minZ + r.maxZ) / 2, 0, () => {
@@ -155,7 +156,7 @@ function shelter(yd: Yard, p: Piece) {
     gloom(f, -X + 0.14, 0, -Z + 0.14, X - 0.14, H - 0.16, Z - 0.14); f.box('bronze', -X - 0.03, H - 0.47, -Z - 0.03, X + 0.03, H - 0.4, Z + 0.03, PATINA); f.box('bronze', -X - 0.025, 0.51, -Z - 0.025, X + 0.025, 0.57, Z + 0.025, PATINA);
     for (const yaw of [0, Math.PI]) f.at(0, 0, 0, yaw, () => {
       const z = Z - 0.07, cy = 1.95, R = 1.24, S: [number, number][] = [[-0.56, 0.56], [0.56, 0.56], [0.56, -0.05], [0, -0.76], [-0.56, -0.05]];
-      f.sheet(MARK, [0, cy, z + 0.012], [R, 0, 0], [0, R, 0], markUV('drum'), 0xffffff, 1); for (const q of [R + 0.03, 0.86]) ringOf(f, 0, cy, z + 0.01, q, 0.035, 24);
+      f.sheet(MARK, [0, cy, z + 0.012], [R, 0, 0], [0, R, 0], markUV('crest'), 0xffffff, 1); ringOf(f, 0, cy, z + 0.01, R + 0.06, 0.035, 24);
       for (const m of [-1, 1]) { f.box('bronze', m * 1.75 - 0.035, 0.75, z, m * 1.75 + 0.035, H - 0.65, z + 0.035, PATINA, { skip: 'n' }); for (let i = 0; i < 4; i++) { const y = 0.95 + i * 0.6; for (const [u, v] of [[0, 0.2], [0.13, 0], [0, -0.2], [-0.13, 0]].map((_, j, a) => [a[j], a[(j + 1) % 4]]) as [number, number][][]) f.strut('bronze', [m * 2.06 + u[0], y + u[1], z + 0.012], [m * 2.06 + v[0], y + v[1], z + 0.012], 0.03, 0.03, 0x6d6848); } }
       S.forEach((a, i) => { const b = S[(i + 1) % 5]; f.log('glow', [a[0], cy + a[1], z + 0.06], [b[0], cy + b[1], z + 0.06], 0.045, 4, 0x58c8b4, -1); }); f.log('glow', [-0.27, cy + 0.05, z + 0.06], [-0.05, cy - 0.22, z + 0.06], 0.04, 5, 0x58c8b4, -1); f.log('glow', [-0.05, cy - 0.22, z + 0.06], [0.31, cy + 0.31, z + 0.06], 0.04, 5, 0x58c8b4, -1);
       stain(f, 'water', -1.2, H - 0.9, z + 0.01, 1.8, 0.9, 0.6); stain(f, 'water', 1.5, H - 0.95, z + 0.01, 1.4, 1.0, 0.6); stain(f, 'moss', 0, 0.8, z + 0.009, X * 1.8, 0.6, 0.8); stain(f, 'crack', yaw ? 1.3 : -1.4, 1.2, z + 0.011, 1.1, 1.1, 0.8);
@@ -165,6 +166,10 @@ function shelter(yd: Yard, p: Piece) {
 /** Vành đồng tròn nổi trên mặt +z: bán kính `r`, bản rộng `w`. */
 export function ringOf(f: Forge, x: number, y: number, z: number, r: number, w: number, seg: number, hex = PATINA, th = 0.03) {
   for (let i = 0; i < seg; i++) { const a = (i / seg) * 6.28319, b = ((i + 1) / seg) * 6.28319, P = (t: number, q: number, o: number): V3 => [x + Math.sin(t) * q, y + Math.cos(t) * q, z + o]; f.quad('bronze', P(b, r - w, th), P(b, r + w, th), P(a, r + w, th), P(a, r - w, th), [[0, 0], [w, 0], [w, 1], [0, 1]], hex, [0.9, 1.15, 1.15, 0.9]); f.quad('bronze', P(b, r + w, th), P(b, r + w, 0), P(a, r + w, 0), P(a, r + w, th), [[0, 0], [w, 0], [w, 1], [0, 1]], hex, [0.8, 0.6, 0.6, 0.8]); f.quad('bronze', P(a, r - w, th), P(a, r - w, 0), P(b, r - w, 0), P(b, r - w, th), [[0, 0], [w, 0], [w, 1], [0, 1]], hex, [0.8, 0.6, 0.6, 0.8]); }
+}
+/** Huy hiệu Mắt Khe (crest.ts) chạm nổi trên mặt +z, tâm (x, y, z), bán kính `r`, gờ cao `th`; `eye`: màu con ngươi phát sáng (0: cùng chất đồng). */
+export function crestOn(f: Forge, x: number, y: number, z: number, r: number, hex = PATINA, eye = 0x58c8b4, th = r * 0.09) {
+  for (const q of CREST_FACETS) { const lamp = q.glow && eye > 0, k = q.lit ? 1.18 : 0.76, p = q.p.map(([a, b, c]): V3 => [x + a * r, y + b * r, z + 0.004 + c * th]); f.quad(lamp ? 'glow' : 'bronze', p[0], p[1], p[2], p[3], q.p.map(([a, b]) => [a * r, b * r]), lamp ? eye : hex, [k, k, k, k]); }
 }
 
 /** Lan can che khe: cọc thép, ba thanh ván ốp kín, tay vịn ống sơn vàng đen mòn. */

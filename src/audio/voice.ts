@@ -43,8 +43,8 @@ export class TeamVoice {
     return true;
   }
 
-  /** Nói 1 câu tiếng Anh; speaker quyết định giọng và cao độ. Hàng đợi tối đa 2 câu. */
-  say(text: string, speaker: number, urgent = false) {
+  /** Nói 1 câu tiếng Anh; speaker quyết định giọng và cao độ. Hàng đợi tối đa 2 câu. `monster`: quái vật nói câu chưa thu sẵn, trầm hết mức. */
+  say(text: string, speaker: number, urgent = false, monster = false) {
     const synth = window.speechSynthesis;
     if (!this.on || !synth || !text) return;
     if (urgent) synth.cancel();
@@ -54,6 +54,7 @@ export class TeamVoice {
     if (this.voices.length) u.voice = this.voices[speaker % Math.min(this.voices.length, 4)];
     u.pitch = 0.8 + ((speaker * 37) % 5) * 0.12;
     u.rate = 1.12;
+    if (monster) { u.voice = this.voices.find((v) => /david|mark|guy|male/i.test(v.name)) ?? u.voice; u.pitch = 0; u.rate = 0.9; }
     u.volume = Math.min(1, this.volume * 1.2);
     synth.speak(u);
   }

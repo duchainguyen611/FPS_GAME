@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SpeciesDef } from '../zodiac';
-import { BLACK, checker, GILDED, GILT, GOLD, hot, IRON, mix, NOBLE, OCHRE, rnd, skirt, span, species, sun, turn, vein, WORN, type Carve, type P3, type Tone } from './khungB';
+import { BLACK, checker, GILDED, GILT, GOLD, hot, IRON, mix, NOBLE, OCHRE, rnd, skirt, span, species, crest, turn, vein, WORN, type Carve, type P3, type Tone } from './khungB';
 
 /** Đàn của Thân: da than nâu, bờm vàng rơm, giáp vàng chạm, ròng rọc, xích và quả cân của mỏ; ánh hổ phách. */
 const HIDE = 0x3a302f, FUR = 0x4a3a34, FUR2 = 0x654c3e, MANE = 0xc4882c, FACE = 0x965c42, PELT = 0x54433b, PELT2 = 0x7c5f4c, LEATHER = 0x4a3428, BRONZE = 0x7a4a26, YEL = 0x9a7426, YEL2 = 0x6b4f1e, RED = 0x7c1d1a, BONE = 0xd8c9a4, STEEL = 0x3b3c44;
@@ -57,7 +57,7 @@ const chuon = species({
   bones: { body: ['', 0, 0.5, 0], head: ['body', 0, 0.53, -0.22], ab1: ['body', 0, 0.5, 0.2], ab2: ['ab1', 0, 0.47, 0.5], 'w1*': ['body', 0.07, 0.62, -0.08], 'w2*': ['body', 0.07, 0.61, 0.1], 'c*': ['body', 0.07, 0.42, -0.04] },
   carve(s, g) {
     s.on('body').sweep(BRONZE, [[0, 0.5, -0.24, 0.055, 0.06], [0, 0.53, -0.1, 0.115, 0.12], [0, 0.52, 0.09, 0.105, 0.11], [0, 0.5, 0.22, 0.055, 0.06]], { n: 8, steps: 1, flat: true, even: true }); for (let i = 0; i < 3; i++) s.slab([0, 0.63 - Math.abs(i - 1) * 0.02, -0.2 + i * 0.12], [0, 0.0, 0.16], [0, 1, -0.2], 0.17, 0.03, i + 3, i === 1 ? GOLDEN : NOBLE);
-    s.both(() => { s.on('body'); sun(s, 0.085, [0.115, 0.52, 0.0], [0, -Math.PI / 2, 0], 8, CORE); s.bolt(WORN, 0.018, 0.015, [0.09, 0.57, -0.16], [0, Math.PI / 2, 0]);
+    s.both(() => { s.on('body'); crest(s, 0.085, [0.115, 0.52, 0.0], [0, -Math.PI / 2, 0], CORE); s.bolt(WORN, 0.018, 0.015, [0.09, 0.57, -0.16], [0, Math.PI / 2, 0]);
       // Đầu và mắt kép
       s.on('head').lump(IRON, [0.03, 0.52, -0.3], [0.06, 0.065, 0.075], [0, 0, 0], 0.06, 0); g.on('head').lathe([[0.066, 0], [0.056, 0.035], [0, 0.056]], 8, [0xffc870, 0xffffff], [0.062, 0.545, -0.31], [-1.0, 0, -0.95]); s.band(GOLD, 0.064, 0.022, 0.014, [0.057, 0.542, -0.306], [-1.0, 0, -0.95], 8); s.sweep(WORN, [[0.03, 0.48, -0.35, 0.02], [0.06, 0.44, -0.41, 0.015], [0.015, 0.42, -0.44, 0.002]], { n: 4, steps: 1, flat: true, even: true }); s.sweep(GOLD, [[0.025, 0.58, -0.33, 0.01], [0.06, 0.66, -0.42, 0.007], [0.09, 0.67, -0.5, 0.002]], { n: 4, steps: 1, even: true });
       // Cánh trước kính mờ viền vàng, cánh sau phát sáng
@@ -78,7 +78,7 @@ const chuon = species({
   },
 });
 
-/** Đười Ươi Trống: đười ươi đeo trống đồng trước bụng, giơ dùi rồi nện hai nhịp; mặt trống là vùng ngắt. */
+/** Đười Ươi Trống: đười ươi đeo trống da trước bụng, giơ dùi rồi nện hai nhịp; mặt trống là vùng ngắt. */
 const trong = species({
   hex: AMBER, idle: 1.0, reach: 1.2,
   bones: { body: ['', 0, 0.94, 0.06], chest: ['body', 0, 1.25, 0.06], head: ['chest', 0, 1.72, -0.12], drum: ['chest', 0, 1.1, -0.3], 'a1*': ['chest', 0.4, 1.58, 0.02], 'a2*': ['a1*', 0.66, 1.2, 0.08], 'a3*': ['a2*', 0.54, 1.02, -0.3], 'l1*': ['body', 0.22, 0.86, 0.06], 'l2*': ['l1*', 0.36, 0.5, -0.06], 'l3*': ['l2*', 0.32, 0.13, 0.1] },
@@ -89,9 +89,9 @@ const trong = species({
       // Dây trống đỏ vắt vai
       s.on('chest').sweep(RED, [[0.26, 1.7, 0.02, 0.045, 0.02], [0.24, 1.58, -0.23, 0.045, 0.02], [0.2, 1.34, -0.32, 0.04, 0.02]], { n: 4, steps: 1, flat: true, even: true }); });
     for (let i = 0; i < 3; i++) s.on('chest').leaf(i % 2 ? PELT2 : PELT, [(i - 1) * 0.14, 1.6, 0.24], [(i - 1) * 0.05, -0.42, 0.12], [0, 0.4, 1], 0.24, 0.07, PELT2, 0.1);
-    // Trống: tang sơn đỏ, vành vàng đinh tán, đai sọc, mặt da sáng gắn mặt trời
+    // Trống: tang sơn đỏ, vành vàng đinh tán, đai sọc, mặt da sáng gắn huy hiệu Mắt Khe
     s.on('drum').at([0, 1.1, -0.3], [-Math.PI / 2, 0, 0], () => { s.lathe([[0, -0.02], [0.26, -0.02], [0.315, 0.12], [0.315, 0.2], [0.27, 0.32]], 12, [LEATHER, RED, RED, RED]); s.lathe([[0.27, 0.27], [0.31, 0.28], [0.31, 0.335], [0.25, 0.345], [0.25, 0.325]], 12, [GOLD, GILT, GOLD, BRONZE]); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.26; s.bolt(WORN, 0.02, 0.016, [Math.sin(a) * 0.31, 0.308, Math.cos(a) * 0.31], [0, a, 0]); } });
-    checker(s, 0.316, 0.07, 0.014, [0, 1.1, -0.46], [-Math.PI / 2, 0, 0], 14); g.on('drum').lathe([[0.25, 0], [0, 0.02]], 12, 0xffffff, [0, 1.1, -0.63], [-Math.PI / 2, 0, 0], false); sun(s, 0.15, [0, 1.1, -0.652], [0, 0, 0], 10, BRONZE, BRONZE); for (let i = 0; i < 3; i++) s.leaf(RED, [(i - 1) * 0.16, 0.84 + Math.abs(i - 1) * 0.05, -0.5], [0, -0.17, 0], [0, 0, -1], 0.06, 0.04, YEL, 0.7);
+    checker(s, 0.316, 0.07, 0.014, [0, 1.1, -0.46], [-Math.PI / 2, 0, 0], 14); g.on('drum').lathe([[0.25, 0], [0, 0.02]], 12, 0xffffff, [0, 1.1, -0.63], [-Math.PI / 2, 0, 0], false); crest(s, 0.15, [0, 1.1, -0.652], [0, 0, 0], BRONZE, BRONZE); for (let i = 0; i < 3; i++) s.leaf(RED, [(i - 1) * 0.16, 0.84 + Math.abs(i - 1) * 0.05, -0.5], [0, -0.17, 0], [0, 0, -1], 0.06, 0.04, YEL, 0.7);
     s.on('body'); skirt(s, [0, 0.92, 0.06], 0.3, 0.38, 8, [YEL, YEL2, 0x7f5f20], 0.27, 0.5, 5.8, 0.4);
     s.on('head'); ape(s, g, [0, 1.88, -0.18], 1.25, PELT2, 0x463a3a); s.both(() => s.leaf(0x3b3030, [0.13, 1.96, -0.22], [0.1, -0.24, 0.04], [0.45, 0, -1], 0.17, 0.05, 0x463a3a, 0.6)); for (let i = 0; i < 5; i++) s.leaf(i % 2 ? MANE : PELT2, [(i - 2) * 0.07, 2.05 - Math.abs(i - 2) * 0.02, -0.2], [(i - 2) * 0.07, 0.17 - Math.abs(i - 2) * 0.04, 0.14], [0, 1, -0.6], 0.12, 0.05, PELT, 0.1); s.leaf(MANE, [0, 1.72, -0.34], [0, -0.22, 0.04], [0, 0, -1], 0.16, 0.05, PELT2, 0.1);
     s.both((k) => {
@@ -121,7 +121,7 @@ const tuong = species({
       // Chồng quả cân trên lưng
       for (let i = 0; i < 3; i++) s.rod(i % 2 ? 0x4a4b53 : STEEL, 0.17 - i * 0.012, 0.11, [0.25, 1.56 + i * 0.125, 0.34], [0.08, 0, 0], 8, WORN); s.hoop(GOLD, 0.03, 0.02, 0.018, [0.25, 1.94, 0.37], [Math.PI / 2, 0, 0], 6); s.sweep(RED, [[0.25, 1.92, 0.2, 0.02, 0.012], [0.25, 1.68, 0.165, 0.02, 0.012], [0.25, 1.48, 0.17, 0.02, 0.012]], { n: 4, steps: 1, flat: true, even: true, open: true }); });
     s.on('chest').box(LEATHER, 0.72, 0.06, 0.34, [0, 1.47, 0.32], [0, 0, 0], BRONZE);
-    s.on('body'); checker(s, 0.225, 0.12, 0.03, [0, 1.08, 0.04], [0, 0, 0], 12, [1, 1, 0.85]); sun(s, 0.1, [0, 1.08, -0.185], [0, 0, 0], 8, CORE); skirt(s, [0, 1.04, 0.04], 0.21, 0.4, 7, [YEL, RED, YEL2], 0.18, 0.7, 5.58, 0.4); s.leaf(RED, [0, 1.02, -0.17], [0, -0.55, -0.03], [0, 0.1, -1], 0.19, 0.04, 0x541714, 0.8);
+    s.on('body'); checker(s, 0.225, 0.12, 0.03, [0, 1.08, 0.04], [0, 0, 0], 12, [1, 1, 0.85]); crest(s, 0.1, [0, 1.08, -0.185], [0, 0, 0], CORE); skirt(s, [0, 1.04, 0.04], 0.21, 0.4, 7, [YEL, RED, YEL2], 0.18, 0.7, 5.58, 0.4); s.leaf(RED, [0, 1.02, -0.17], [0, -0.55, -0.03], [0, 0.1, -1], 0.19, 0.04, 0x541714, 0.8);
     // Khoen ngực: vòng sáng to, hai dây xích vòng qua
     g.on('ring').lathe([[0.1, -0.03], [0.155, -0.035], [0.165, 0.02], [0.13, 0.05], [0.095, 0.03], [0.1, -0.03]], 10, [0xffb060, 0xffffff, 0xffffff, 0xffd890, 0xffb060], [0, 1.42, -0.32], [-Math.PI / 2, 0, 0]); s.on('ring').bolt(GILT, 0.06, 0.04, [0, 1.42, -0.29], [0, Math.PI, 0]);
     s.both(() => { s.on('chest').chain(WORN, [[0.13, 1.47, -0.32], [0.3, 1.58, -0.27], [0.47, 1.7, -0.12]], 0.036, 4); s.on('a2').chain(WORN, [[0.68, 1.22, -0.06], [0.66, 1.08, -0.12], [0.62, 0.98, -0.2]], 0.032, 2); });
@@ -155,7 +155,7 @@ const khiMoc = species({
     s.on('chest').sweep(HIDE, [[0, 1.22, 0.24, 0.24, 0.22], [0, 1.45, 0.18, 0.27, 0.23], [0, 1.8, 0.05, 0.44, 0.34], [0, 2.1, -0.02, 0.5, 0.32], [0, 2.3, -0.12, 0.26, 0.24]], { n: 11, steps: 1, flute: 0.05, even: true, skin: ['body', 0.1, 0.4, 'chest'] });
     // Giáp ngực vàng chạm, bánh răng tim, sườn thép
     s.both((k) => { s.on('chest'); s.slab([0.17, 2.24, -0.33], [0.05, -0.42, 0.02], [0.35, 0.1, -1], 0.36, 0.07, 3 + k, GOLDEN); for (let i = 0; i < 2; i++) s.slab([0.16, 1.82 - i * 0.17, -0.27 + i * 0.09], [0.02, -0.2, 0.06], [0.5, 0, -1], 0.3 - i * 0.04, 0.05, 6 + i + k, i ? NOBLE : GILDED); for (let i = 0; i < 3; i++) s.slab([0.12 + i * 0.13, 2.42 - i * 0.07, 0.0], [0.24, -0.14 - i * 0.05, 0.02], [0.35 + i * 0.3, 1, -0.05], 0.44, 0.075, 11 + i + k, i === 1 ? NOBLE : GOLDEN); s.slab([0.16, 2.26, 0.26], [0.02, -0.44, 0.06], [0.3, 0.1, 1], 0.32, 0.06, 17 + k, GOLDEN); s.slab([0.13, 1.84, 0.32], [0, -0.36, 0.06], [0.3, 0, 1], 0.26, 0.05, 19 + k, NOBLE); });
-    s.on('chest'); sun(s, 0.2, [0, 2.0, -0.48], [0.05, 0, 0], 10, CORE); s.hoop(IRON, 0.1, 0.08, 0.035, [0, 2.0, -0.46], [Math.PI / 2, 0, 0], 10);
+    s.on('chest'); crest(s, 0.2, [0, 2.0, -0.48], [0.05, 0, 0], CORE); s.hoop(IRON, 0.1, 0.08, 0.035, [0, 2.0, -0.46], [Math.PI / 2, 0, 0], 10);
     // Tời cáp trên vai: trục, tang, cáp chạy xuống cổ tay
     s.rod(IRON, 0.05, 1.5, [0, 2.72, 0.12], [0, 0, Math.PI / 2], 7); s.sweep(STEEL, [[-0.3, 2.34, 0.14, 0.05], [-0.26, 2.72, 0.12, 0.05]], { n: 5, steps: 1, flat: true, even: true }); s.sweep(STEEL, [[0.3, 2.34, 0.14, 0.05], [0.26, 2.72, 0.12, 0.05]], { n: 5, steps: 1, flat: true, even: true });
     s.both(() => { s.on('reel').at([0.6, 2.72, 0.12], [0, 0, -Math.PI / 2], () => { s.lathe([[0, -0.17], [0.19, -0.17], [0.2, -0.12], [0.12, -0.11], [0.13, 0], [0.12, 0.11], [0.2, 0.12], [0.19, 0.17], [0, 0.17]], 10, [GOLD, GILT, GOLD, WORN, WORN, GOLD, GILT, BRONZE]); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; s.bolt(WORN, 0.026, 0.02, [Math.sin(a) * 0.13, 0.17, Math.cos(a) * 0.13], [-Math.PI / 2, 0, 0]); } });
@@ -168,7 +168,7 @@ const khiMoc = species({
     s.on('tail').sweep((t) => (t > 0.8 ? MANE : HIDE), [[0, 1.36, 0.4, 0.075], [0, 1.4, 0.75, 0.06], [0, 1.85, 1.02, 0.055], [0, 2.3, 0.86, 0.05], [0, 2.38, 0.64, 0.075], [0, 2.3, 0.5, 0.01]], { n: 6, steps: 1, even: true, skin: ['tail', 0.3, 0.55, 'tail2'] });
     s.both((k) => {
       // Tay máy: bắp than, vỏ vàng, khớp bánh răng
-      s.limb(HIDE, 'a1', 'a2', 'a3', [0.16, 0.14, 0.11, 0.11, 0.075], { n: 8, steps: 1 }); s.on('a1').slab([0.74, 2.12, 0.0], [0.12, -0.36, 0.08], [1, 0.3, -0.2], 0.32, 0.06, 31 + k, GOLDEN); s.on('a2'); sun(s, 0.12, [0.985, 1.62, 0.1], [0, -Math.PI / 2, 0], 8, WORN); s.slab([0.9, 1.56, 0.02], [-0.07, -0.34, -0.36], [1, 0.1, -0.3], 0.27, 0.06, 34 + k, GOLDEN); s.slab([0.82, 1.6, 0.0], [-0.03, -0.32, -0.34], [-0.1, 0.8, -1], 0.24, 0.05, 36 + k, NOBLE); s.band(GOLD, 0.085, 0.07, 0.03, [0.795, 1.24, -0.29], [0.85, 0, 0.15], 8); s.on('a3').lump(HIDE, [0.78, 1.12, -0.42], [0.085, 0.085, 0.1], [0, 0, 0], 0.1, 0); s.hoop(IRON, 0.05, 0.035, 0.025, [0.78, 1.04, -0.42], [Math.PI / 2, 0, 0], 8);
+      s.limb(HIDE, 'a1', 'a2', 'a3', [0.16, 0.14, 0.11, 0.11, 0.075], { n: 8, steps: 1 }); s.on('a1').slab([0.74, 2.12, 0.0], [0.12, -0.36, 0.08], [1, 0.3, -0.2], 0.32, 0.06, 31 + k, GOLDEN); s.on('a2'); crest(s, 0.12, [0.985, 1.62, 0.1], [0, -Math.PI / 2, 0], WORN); s.slab([0.9, 1.56, 0.02], [-0.07, -0.34, -0.36], [1, 0.1, -0.3], 0.27, 0.06, 34 + k, GOLDEN); s.slab([0.82, 1.6, 0.0], [-0.03, -0.32, -0.34], [-0.1, 0.8, -1], 0.24, 0.05, 36 + k, NOBLE); s.band(GOLD, 0.085, 0.07, 0.03, [0.795, 1.24, -0.29], [0.85, 0, 0.15], 8); s.on('a3').lump(HIDE, [0.78, 1.12, -0.42], [0.085, 0.085, 0.1], [0, 0, 0], 0.1, 0); s.hoop(IRON, 0.05, 0.035, 0.025, [0.78, 1.04, -0.42], [Math.PI / 2, 0, 0], 8);
       // Chân: giáp ống vàng, bàn chân vuốt
       s.limb(HIDE, 'l1', 'l2', 'l3', [[0.2, 0.23], [0.19, 0.2], 0.13, 0.115, 0.09], { n: 8, steps: 1 }); s.on('l1').slab([0.42, 1.22, 0.1], [0.08, -0.4, -0.12], [1, 0.2, -0.6], 0.36, 0.06, 41 + k, GOLDEN); s.on('l2').slab([0.44, 0.84, -0.14], [0, -0.44, 0.16], [0.2, 0.2, -1], 0.27, 0.06, 43 + k, GOLDEN); s.slab([0.55, 0.78, 0.0], [-0.02, -0.4, 0.17], [1, 0.1, 0], 0.22, 0.05, 45 + k, NOBLE); s.band(IRON, 0.1, 0.07, 0.03, [0.4, 0.27, 0.19], [-0.42, 0, 0], 8);
       s.on('l3').sweep(HIDE, [[0.4, 0.2, 0.28, 0.1, 0.12], [0.41, 0.12, 0.1, 0.12, 0.1], [0.42, 0.065, -0.06, 0.12, 0.062]], { n: 6, steps: 1, flat: true, even: true }); for (let i = 0; i < 3; i++) s.sweep((t) => (t < 0.4 ? HIDE : GOLD), [[0.42 + (i - 1) * 0.07, 0.07, -0.05, 0.045, 0.05], [0.42 + (i - 1) * 0.095, 0.06, -0.17, 0.036, 0.045], [0.42 + (i - 1) * 0.105, 0.012, -0.28, 0.004]], { n: 5, steps: 1, flat: true, even: true });

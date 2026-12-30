@@ -5,7 +5,7 @@ import { GORGES, holes, KV, nextRoom, overHole, toWorld, type Gorge } from './la
 import { localCaves, type LocalCave } from './local';
 import { BRONZE, IRON, kitMeshes, WOOD } from './parts';
 import { RockMesh, TONE } from './rockMesh';
-import { cliffMaterials } from './rockTextures';
+import { cliffMaterials, rockMaterial } from './rockTextures';
 import { karst, leafMesh, Leaves, SUN, terrain } from './scenery';
 import type { Work } from './slice';
 import { CONTOUR, CONTOUR_LEN, height, mix, n1, n2, n3, near, nearest, rnd, sm, type Seg } from './terrain';
@@ -24,11 +24,14 @@ const COARSE = [0, 3, HOLE_ROW, START[1] - 1, START[1] + 3, START[2] - 1, START[
 /** Độ cao các bậc tầng của từng sân (m, trên mặt sân), bề rộng lớn nhất của mặt bậc. Sân 5: bậc 8,5 m và 13,7 m đỡ hai hành lang gỗ của props.ts. */
 const BENCH = [[3.3, 6.4, 9, 11.2], [3.2, 6.2, 9.3, 11.8], [3.4, 6.8, 10, 12.7], [3.3, 6.3, 10, 13.4], [3.6, 8.5, 13.7, 20],
   [3.4, 6.5, 9.4, 11.6], [3.3, 6.6, 9.8, 12.4], [3.5, 6.9, 10.2, 13], [3.3, 6.3, 9.4, 11.9], [3.2, 6.3, 9.1, 11.4], [3.5, 7, 10.3, 13.1], [3.4, 6.7, 10.4, 13.6], [3.5, 7.1, 10.8, 14.2]], TREAD = [0.9, 1.9, 1.5, 1.7, 0.9];
+/** Dáng đá từng sân: [khối phình lớn, trụ dựng theo khối nứt, gờ theo lớp nằm, gồ ghề nhỏ] (m). Tổng xấp xỉ nhau nên vách không lùi sâu hơn trước. */
+const SHAPE = [[1.4, 0.6, 0.85, 0.6], [1.1, 0.5, 1.15, 0.6], [2.5, 0.5, 0.25, 0.7], [1.6, 0.95, 0.75, 0.8], [1.7, 1.35, 0.35, 0.6],
+  [2.5, 0.45, 0.3, 0.55], [1.2, 1.55, 0.2, 0.5], [1.8, 0.6, 0.8, 0.9], [2.9, 0.3, 0.15, 0.4], [1.3, 1.3, 0.35, 1.1], [1.4, 1.0, 0.6, 1.0], [1.2, 1.45, 0.3, 0.95], [1.5, 0.35, 1.2, 0.45]] as const;
 /** Bệ đá sau sàn dỡ than của rooms.ts (`trestles`): [ải, bên, y, nửa chiều dài]; đá lùi vào sau mặt sàn cao 5,1 m để không đâm qua toa. */
-const LEDGES = [[1, 1, 8.3, 3.6], [2, -1, 32.2, 4.2], [2, 1, 32.2, 4.2], [4, -1, 40.6, 4.2], [4, 1, 53, 3.6]] as const, LEDGE_H = 4.95;
+const LEDGES = [[1, 1, 8.3, 3.6], [2, -1, 32.2, 4.2], [2, 1, 32.2, 4.2]] as const, LEDGE_H = 4.95;
 const ledgesOf = (g: Gorge) => LEDGES.filter(([s]) => g.rooms.some((r) => r.id === s)).map(([s, side, y, half]) => ({ side, z: toWorld(s, 0, y).z, half }));
 
-/** Nhóm lưới của vách một khe: mỗi sân một nhóm, sân dài (sân 4: 100 m) chia đôi. */
+/** Nhóm lưới của vách một khe: mỗi sân một nhóm, sân dài chia đôi. */
 interface Chunk { room: number; name: string; /** Nhóm nhận các đoạn viền có z từ đây trở lên; dưới nữa thuộc nhóm sau. */ until: number }
 const chunksOf = (g: Gorge): Chunk[] => g.rooms.flatMap((r) => (r.depth > 80 ? [{ room: r.id, name: `khevong-da-${r.id}-dau`, until: toWorld(r.id, 0, r.depth / 2).z }, { room: r.id, name: `khevong-da-${r.id}-cuoi`, until: -1e9 }] : [{ room: r.id, name: `khevong-da-${r.id}`, until: -1e9 }]));
 
@@ -110,7 +113,7 @@ function* wall(gorge: Gorge, m: RockMesh, cols: Col[], leaves: Leaves): Work<{ r
     const face = (y: number, step: number, more = 0) => {
       const r = sm(1.9, 4, y), low = 0.05 + 0.4 * n2(c.s / 2.6, y / 1.6, 50);
       const layer = (y + und * 1.6) / 0.7, hard = rnd(Math.floor(layer), 51);
-      const det = (1.9 * Math.max(0, n3(x / 8.5, y / 8, z / 8.5, 52) - 0.3) + tall(y) * 0.95 + hard * 0.5 + (n3(x * 0.95, y * 0.95, z * 0.95, 53) - 0.5) * 0.7 + (rnd(Math.round(c.s * 9), Math.round(y * 9), 59) - 0.5) * 0.3) * r * (1 - 0.65 * slide) * (1 - 0.7 * ledge * (step < 1 ? 1 : 0));
+      const [blob, pillar, bed, rough] = SHAPE[c.g.room - 1], det = (blob * Math.max(0, n3(x / 8.5, y / 8, z / 8.5, 52) - 0.3) + tall(y) * pillar + hard * bed + (n3(x * 0.95, y * 0.95, z * 0.95, 53) - 0.5) * rough + (rnd(Math.round(c.s * 9), Math.round(y * 9), 59) - 0.5) * 0.3) * r * (1 - 0.65 * slide) * (1 - 0.7 * ledge * (step < 1 ? 1 : 0));
       const D = mix(low, 0.18, r) + 0.13 * Math.max(0, y - 1.5) + out + det + c.gully * (0.35 + y * 0.06) * r + slide * Math.max(0, y - 2.3) * 0.78;
       return fit(D * mix(1, k, r) + more, y);
     };
@@ -186,26 +189,21 @@ function* wall(gorge: Gorge, m: RockMesh, cols: Col[], leaves: Leaves): Work<{ r
   return { rims, rimAt: (s: number) => { let i = 0, b = C; while (i + 1 < b) { const q = (i + b) >> 1; if (cols[q].s <= s) i = q; else b = q; } return Math.max(rim[i], rim[(i + 1) % C]); } };
 }
 
-/** Lòng khe ải 4 và giếng ải 5: vách đá lởm chởm tối dần xuống, đáy than cháy âm ỉ hắt đỏ lên vách, xà chống bắc ngang. */
-function shafts(m: RockMesh, big: boolean, cx: number, k: Kit, bucket: number, hot: { p: number[]; u: number[]; c: number[] }) {
+/** Lòng giếng sân 5: vách đá lởm chởm tối dần xuống, đáy than cháy âm ỉ hắt đỏ lên vách, xà chống bắc ngang. */
+function shafts(m: RockMesh, cx: number, k: Kit, bucket: number, hot: { p: number[]; u: number[]; c: number[] }) {
   const DEPTH = [0, -0.3, -0.95, -1.9, -3.1, -4.9, -7.05];
   holes().forEach((h, hi) => {
-    if (h.maxX - h.minX > 10 !== big) return;
     const x0 = h.minX - cx, x1 = h.maxX - cx, { minZ: z0, maxZ: z1 } = h, q: { x: number; z: number; nx: number; nz: number }[] = [];
-    for (const [ax, az, bx, bz, nx, nz, px, pz] of [[x0, z0, x1, z0, 0, -1, -1, 0], [x1, z0, x1, z1, 1, 0, 0, -1], [x1, z1, x0, z1, 0, 1, 1, 0], [x0, z1, x0, z0, -1, 0, 0, 1]]) { const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(len / (big ? 1.1 : 1.15))); for (let i = 0; i < n; i++) q.push({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n, nx: nx + (i ? 0 : px), nz: nz + (i ? 0 : pz) }); }
+    for (const [ax, az, bx, bz, nx, nz, px, pz] of [[x0, z0, x1, z0, 0, -1, -1, 0], [x1, z0, x1, z1, 1, 0, 0, -1], [x1, z1, x0, z1, 0, 1, 1, 0], [x0, z1, x0, z0, -1, 0, 0, 1]]) { const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(len / 1.1)); for (let i = 0; i < n; i++) q.push({ x: ax + ((bx - ax) * i) / n, z: az + ((bz - az) * i) / n, nx: nx + (i ? 0 : px), nz: nz + (i ? 0 : pz) }); }
     const R = DEPTH.length, id = q.flatMap((c, i) => DEPTH.map((y, r) => {
       const e = sm(0.3, 2.2, -y), out = e * (0.1 + 0.75 * n3(c.x * 0.55, y * 0.6, c.z * 0.55, 91) + rnd(Math.floor(i / 2), Math.floor(r / 2), 92) * 0.35), yy = y + (r > 1 && r < R - 1 ? (rnd(i, r, 93) - 0.5) * 0.3 : 0);
-      return m.vert(c.x + c.nx * out, yy, c.z + c.nz * out, 0.1, 0.5, mix(1, big ? 0.32 : 0.16, sm(0, 5, -y)));
+      return m.vert(c.x + c.nx * out, yy, c.z + c.nz * out, 0.1, 0.5, mix(1, 0.32, sm(0, 5, -y)));
     }));
-    m.lit((x, y, z, nx, ny) => { const e = Math.exp(-(y + 7) / (big ? 2.1 : 1.35)) * (ny > 0 ? 1 - 0.9 * Math.min(1, ny * 1.6) : 1) * (0.55 + 0.9 * n2(x * 0.5 + z * 0.5, nx + 3, 94)) * (big ? 1 : 0.6); return [e * 1.25, e * 0.3, e * 0.05]; }, () => {
+    m.lit((x, y, z, nx, ny) => { const e = Math.exp(-(y + 7) / 2.1) * (ny > 0 ? 1 - 0.9 * Math.min(1, ny * 1.6) : 1) * (0.55 + 0.9 * n2(x * 0.5 + z * 0.5, nx + 3, 94)); return [e * 1.25, e * 0.3, e * 0.05]; }, () => {
       for (let i = 0; i < q.length; i++) for (let r = 0; r + 1 < R; r++) { const n = (i + 1) % q.length; m.quad(id[i * R + r], id[i * R + r + 1], id[n * R + r + 1], id[n * R + r], bucket, r === 3 ? 1 : 0); }
-      const n = big ? 60 : 6; for (let i = 0; i < n; i++) m.boulder(x0 + 0.3 + rnd(hi, i, 95) * (x1 - x0 - 0.6), -6.9, z0 + 0.3 + rnd(hi, i, 96) * (z1 - z0 - 0.6), 0.25 + rnd(hi, i, 97) ** 2 * (big ? 0.9 : 0.45), hi * 97 + i, bucket, { dark: 0.4, tone: 1, flat: 0.8 });
+      const n = 60; for (let i = 0; i < n; i++) m.boulder(x0 + 0.3 + rnd(hi, i, 95) * (x1 - x0 - 0.6), -6.9, z0 + 0.3 + rnd(hi, i, 96) * (z1 - z0 - 0.6), 0.25 + rnd(hi, i, 97) ** 2 * 0.9, hi * 97 + i, bucket, { dark: 0.4, tone: 1, flat: 0.8 });
     });
-    const y = KV.pitY + 0.08, g = big ? 1.5 : 0.75; for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z1], [x1, z0], [x0, z0]]) { hot.p.push(x + Math.sign(x - (x0 + x1) / 2) * 1.2, y, z + Math.sign(z - (z0 + z1) / 2) * 1.2); hot.u.push(x, z); hot.c.push(g, g, g); }
-    if (!big) {   // xà gỗ, ống thép bắc ngang khe
-      for (let i = 0, n = Math.floor((z1 - z0) / 2.6); i < n; i++) { const z = z0 + ((i + 0.5) / n) * (z1 - z0) + (rnd(hi, i, 98) - 0.5) * 0.7, y = -1.1 - rnd(hi, i, 99) * 0.5, wood = rnd(hi, i, 100) < 0.7; k.log(wood ? WOOD : IRON, [x0 - 0.6, y, z], [x1 + 0.6, y + (rnd(hi, i, 101) - 0.5) * 0.35, z + (rnd(hi, i, 102) - 0.5) * 0.5], wood ? 0.13 : 0.08, 7, wood ? 0x6d5844 : 0x5d4a40, -1); if (i % 2) k.log(WOOD, [x0 - 0.6, y - 2.1, z + 0.4], [x1 + 0.6, y - 2.4, z - 0.2], 0.12, 6, 0x3d3228, -1); }
-      return;
-    }
+    const y = KV.pitY + 0.08, g = 1.5; for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z1], [x1, z0], [x0, z0]]) { hot.p.push(x + Math.sign(x - (x0 + x1) / 2) * 1.2, y, z + Math.sign(z - (z0 + z1) / 2) * 1.2); hot.u.push(x, z); hot.c.push(g, g, g); }
     // Giếng: xà gãy chìa ra từ vách, gờ chắn quanh miệng (cùng hộp va chạm trong layout)
     for (let i = 0; i < 16; i++) { const c = q[Math.floor(rnd(i, 103) * q.length)], y = -1.6 - rnd(i, 104) * 3.4, l = 1 + rnd(i, 105) * 2.2; k.log(i % 3 ? WOOD : IRON, [c.x + c.nx, y, c.z + c.nz], [c.x - c.nx * l, y - 0.2 - rnd(i, 106) * 0.9, c.z - c.nz * l + (rnd(i, 107) - 0.5)], 0.14, 7, i % 3 ? 0x5a4838 : 0x5d4a40, 0x7a644c); }
     const t = 0.35, top = 0.7;
@@ -238,21 +236,21 @@ const SHADOW_LAYER = 1;
 /** Quá mép nhóm bao xa (m) thì đổi sang lưới thô / thôi vẽ cây, khung hang. */
 const REACH = { rock: 30, leaf: 36, frame: 8, pit: 60 } as const;
 
-/** Vách đá quanh các sân của khe `id`, hành lang nối, hang quái, lòng khe (khe 0), núi đồi và dãy đá vôi phía xa; quanh trục x = 0. */
+/** Vách đá quanh các sân của khe `id`, hành lang nối, hang quái, lòng giếng (khe 2), núi đồi và dãy đá vôi phía xa; quanh trục x = 0. */
 export function* buildCliffs(id: number): Work<THREE.Group> {
   const gorge = GORGES[id], ROOMS = gorge.rooms, at = (stage: number) => ROOMS.findIndex((r) => r.id === stage), S = ROOMS.length, CHUNKS = chunksOf(gorge);
   const root = new THREE.Group(); root.name = 'khevong-da';
-  const names = [...CHUNKS.map((c) => c.name), 'khevong-da-khe', 'khevong-da-gieng'], W = CHUNKS.length, lamps = new Kit();
-  const m = new RockMesh(names, [...CHUNKS.map((c) => at(c.room)), S, S + 1]), kits = ROOMS.map(() => new Frames(lamps)), mat = cliffMaterials(), leaves = new Leaves(S), hot = { p: [] as number[], u: [] as number[], c: [] as number[] };
+  const names = [...CHUNKS.map((c) => c.name), 'khevong-da-gieng'], W = CHUNKS.length, lamps = new Kit();
+  const m = new RockMesh(names, [...CHUNKS.map((c) => at(c.room)), S]), kits = ROOMS.map(() => new Frames(lamps)), mat = cliffMaterials(), leaves = new Leaves(S), hot = { p: [] as number[], u: [] as number[], c: [] as number[] };
   const cols = yield* columns(gorge, CHUNKS), { rims, rimAt } = yield* wall(gorge, m, cols, leaves);
   for (const { c, path, col } of rims) { carveCave(m, kits[at(c.stage)], c, path, col.g, col.frame, col.bucket); yield 'hang'; }
-  for (const big of [false, true]) { const i = at(big ? 5 : 4); if (i >= 0) shafts(m, big, gorge.cx, kits[i], big ? W + 1 : W, hot); }
+  { const i = at(5); if (i >= 0) shafts(m, gorge.cx, kits[i], W, hot); }
   const mesh = (g: THREE.BufferGeometry, material: THREE.Material, name: string, o: { receive?: boolean; hit?: boolean } = {}) => { const q = new THREE.Mesh(g, material); q.name = name; q.receiveShadow = !!o.receive; if (!o.hit) q.userData.noBulletHoles = true; return q; };
   const ball = (g: THREE.BufferGeometry) => { g.computeBoundingSphere(); return g.boundingSphere!; };
   const { rock, coarse, glow } = yield* m.finishing(), shade: Float32Array[] = [];
   for (const [i, g] of rock.entries()) {
-    yield 'vách: lưới'; if (!g) continue; const fine = mesh(g, mat.rock, names[i], { receive: true, hit: true }), far = coarse[i]; if (!far) { root.add(new Swap(fine, null, ball(g), REACH.pit)); continue; }
-    root.add(new Swap(fine, mesh(far, mat.rock, `${names[i]}-xa`, { receive: true }), ball(g), REACH.rock));
+    yield 'vách: lưới'; if (!g) continue; const stone = rockMaterial(i < W ? CHUNKS[i].room : i === W ? 4 : 5), fine = mesh(g, stone, names[i], { receive: true, hit: true }), far = coarse[i]; if (!far) { root.add(new Swap(fine, null, ball(g), REACH.pit)); continue; }
+    root.add(new Swap(fine, mesh(far, stone, `${names[i]}-xa`, { receive: true }), ball(g), REACH.rock));
     shade.push(far.getAttribute('position').array as Float32Array);
   }
   yield 'vách: lưới';

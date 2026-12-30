@@ -2,6 +2,8 @@
 // Giống launcher .exe: đọc manifest.json của bản game trên máy chủ; chưa có game thì hiện CÀI ĐẶT,
 // có bản mới thì hiện CẬP NHẬT — người chơi bấm mới tải (chỉ những file đã đổi, có kiểm tra mã băm).
 // Game tải về được lưu trong bộ nhớ của ứng dụng; service worker (/app/sw.js) chạy game từ đó.
+import { UiClick, type ClickKind } from '../audio/uiClick';
+import { firstShow, playerNotes, SHOWS, Speed, timeLeft } from './showcase';
 
 interface GameFile { path: string; size: number; sha256: string }
 interface Manifest { version: string; build: string; date?: string; notes?: string[]; entry?: string; files: GameFile[] }
@@ -108,6 +110,7 @@ const TYPES: Record<string, string> = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg',
   svg: 'image/svg+xml', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', glb: 'model/gltf-binary',
+  ttf: 'font/ttf', webp: 'image/webp',
 };
 const typeOf = (path: string) => TYPES[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';
 
@@ -188,12 +191,15 @@ async function recheck(ms = 15000): Promise<boolean> {
   } catch { return false; }
 }
 
+/** Bấm CHƠI lúc còn đang kiểm tra bản mới: nhớ lại, kiểm tra xong thì tự vào game. */
+let wantPlay = false;
 async function check() {
   if (busy) return;
   busy = true;
+  wantPlay = false;
   render('checking');
   try {
-    const m = await fetchManifest(15000);
+    const m = await fetchManifest(local ? 6000 : 15000);
     remote = m;
     if (local && local.build === m.build && (await plan(m)).length === 0) render('ready');
     else { need = await plan(m); render('update-available'); }
@@ -202,6 +208,7 @@ async function check() {
   } finally {
     busy = false;
   }
+  if (wantPlay && (phase === 'ready' || phase === 'offline')) void play(true);
 }
 
 async function update() {
@@ -222,125 +229,240 @@ async function update() {
   }
 }
 
-async function play() {
-  if (busy || !local) return;
-  if (await recheck(3000)) return;   // vừa có bản mới: để người chơi bấm CẬP NHẬT, không vào bản cũ
-  // Trang game chỉ chạy được khi service worker đã điều khiển trang (để lấy game từ bộ nhớ)
-  if (!navigator.serviceWorker.controller) {
-    await navigator.serviceWorker.ready;
-    const ok = await new Promise<boolean>((r) => {
-      if (navigator.serviceWorker.controller) return r(true);
-      navigator.serviceWorker.addEventListener('controllerchange', () => r(true), { once: true });
-      setTimeout(() => r(false), 5000);
-    });
-    if (!ok) { location.reload(); return; } // mở lại trang để service worker nhận điều khiển
+/** Vào game. `checked`: vừa hỏi máy chủ xong, khỏi hỏi lại. */
+let entering = false;
+async function play(checked = false) {
+  if (busy || entering || !local) return;
+  entering = true;
+  const btn = $('btn-main') as HTMLButtonElement;
+  btn.disabled = true;
+  btn.classList.add('busy');
+  $('status-text').textContent = 'Đang vào game…';
+  try {
+    if (!checked && await recheck(3000)) return;   // vừa có bản mới: để người chơi bấm CẬP NHẬT, không vào bản cũ
+    // Trang game chỉ chạy được khi service worker đã điều khiển trang (để lấy game từ bộ nhớ)
+    if (!navigator.serviceWorker.controller) {
+      await navigator.serviceWorker.ready;
+      const ok = await new Promise<boolean>((r) => {
+        if (navigator.serviceWorker.controller) return r(true);
+        navigator.serviceWorker.addEventListener('controllerchange', () => r(true), { once: true });
+        setTimeout(() => r(false), 5000);
+      });
+      if (!ok) { location.reload(); return; } // mở lại trang để service worker nhận điều khiển
+    }
+    document.body.classList.add('leaving');   // chữ mờ đi, ảnh tối dần về màu màn hình chờ của game
+    await new Promise((r) => setTimeout(r, 320));
+    // ?chon=: sảnh mở đúng bản đồ / chế độ đang xem ở launcher (main.ts). Thay trang, không thêm vào lịch sử: nút Thoát game mới đóng được cửa sổ
+    location.replace(`${gameUrl(local.manifest.entry ?? 'play/index.html')}?chon=${SHOWS[shown].id}`);
+  } finally {
+    entering = false;
+    btn.classList.remove('busy');
   }
-  location.href = gameUrl(local.manifest.entry ?? 'play/index.html');
 }
+// Trình duyệt giữ nguyên trang cũ rồi bấm Lùi: hiện lại giao diện
+window.addEventListener('pageshow', (e) => { if (e.persisted) { document.body.classList.remove('leaving'); render(phase); } });
 
 function errText(e: unknown) {
   const err = e as Error;
   if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'Hết thời gian chờ máy chủ';
   if (err instanceof TypeError) return 'Không kết nối được máy chủ cập nhật';
+  if (err instanceof SyntaxError) return 'Máy chủ cập nhật trả lời sai';
   if (err?.name === 'QuotaExceededError') return 'Máy không còn đủ dung lượng';
   return err?.message || String(e);
 }
 
 // ───────── Giao diện ─────────
 
+// Thanh tải chạy đều: số thật nhảy từng cục theo file, thanh đuổi theo số thật mỗi khung hình
+let speed = new Speed(), goal = 0, at = 0, frame = 0, subAt = 0;
+function setBar(v: number) { at = v; $('progress-fill').style.transform = `scaleX(${v})`; $('btn-main').style.setProperty('--done', String(v)); }
+function glide() {
+  frame = 0;
+  setBar(goal - at < 0.0005 ? goal : at + (goal - at) * 0.14);
+  if (at < goal) frame = requestAnimationFrame(glide);
+}
 function setProgress(done: number, total: number) {
-  const pct = total ? Math.floor((done / total) * 100) : 100;
-  $('status-text').textContent = `${local ? 'Đang cập nhật game' : 'Đang cài game'}… ${pct}%`;
-  $('status-sub').textContent = `${fmtSize(done)} / ${fmtSize(total)}`;
-  $('progress-fill').style.width = `${pct}%`;
+  const now = performance.now() / 1000;
+  if (!done) { speed = new Speed(); cancelAnimationFrame(frame); frame = 0; goal = subAt = 0; setBar(0); }
+  goal = total ? done / total : 1;
+  frame ||= requestAnimationFrame(glide);
+  const v = speed.add(now, done), pct = `${Math.floor(goal * 100)}%`;
+  if (done && done < total && now - subAt < 0.25) return;   // chữ đổi 4 lần mỗi giây cho kịp đọc
+  subAt = now;
+  $('status-text').textContent = `${local ? 'Đang cập nhật' : 'Đang cài game'}… ${pct}`;
+  $('status-sub').textContent = [`${fmtSize(done)} / ${fmtSize(total)}`, v && `${fmtSize(v)}/giây`, v && done < total && timeLeft((total - done) / v)].filter(Boolean).join(' · ');
+  document.title = `${pct} · Điểm Nóng`;   // thu cửa sổ xuống vẫn theo dõi được
 }
 
-/** Mục "Phiên bản": bản mới nhất trên máy chủ và bản đang cài trên máy này. */
-function renderVersions() {
-  const desc = (m: Manifest) => `${m.version} · ${m.build}${m.date ? ` · ${fmtDate(m.date)}` : ''}`;
-  const row = (label: string, value: string, muted = false) => {
-    const li = document.createElement('li');
-    const b = document.createElement('b'), s = document.createElement('span');
-    b.textContent = label; s.textContent = value;
-    li.append(b, s);
-    if (muted) s.className = 'muted';
-    return li;
-  };
-  const mine = local?.manifest;
-  const latest = remote ?? null;
-  const upToDate = !!(mine && latest && mine.build === latest.build);
-  $('versions').replaceChildren(
-    row('Mới nhất', latest ? desc(latest) : 'Chưa kiểm tra được (mất mạng?)', !latest),
-    row('Trên máy này', mine ? `${desc(mine)}${upToDate ? ' · đã mới nhất' : latest ? ' · có bản mới' : ''}` : 'Chưa cài', !mine),
-  );
+/** Tiếng bấm giống hệt sảnh game, to nhỏ theo âm lượng đã đặt trong game. */
+const clicks = new UiClick();
+const saved = (() => { try { return JSON.parse(localStorage.getItem('diem-nong-settings') ?? '{}') as { volume?: number; map?: string }; } catch { return {}; } })();
+const click = (k: ClickKind) => clicks.play(k, saved.volume ?? 0.7);
+
+/** Bảng "Có gì mới": ghi chú của bản mới nhất biết được, bản trên máy chủ và bản trên máy này. */
+function renderNews() {
+  const el = (tag: string, text: string) => { const e = document.createElement(tag); e.textContent = text; return e; };
+  const desc = (m: Manifest) => [m.version, fmtDate(m.date), m.build].filter(Boolean).join(' · ');
+  const mine = local?.manifest, notes = playerNotes((remote ?? mine)?.notes);
+  $('notes').replaceChildren(...(notes.length ? notes : ['Chưa có ghi chú cho bản này.']).map((n) => el('li', n)));
+  $('versions').replaceChildren(el('dt', 'Mới nhất'), el('dd', remote ? desc(remote) : 'Chưa kiểm tra được'), el('dt', 'Máy này'), el('dd', mine ? desc(mine) : 'Chưa cài'));
 }
+const newsOpen = () => $('news').classList.contains('open');
+function openNews(on: boolean) {
+  $('news').classList.toggle('open', on);
+  $('news').toggleAttribute('inert', !on);
+  $('btn-news').setAttribute('aria-expanded', String(on));
+}
+/** Có bản cập nhật thì tự mở bảng một lần cho người chơi biết sắp có gì; đóng rồi thì thôi. */
+let newsShown = '';
+
+/** Địa chỉ ảnh nền: ảnh nhẹ của launcher (scripts/launcher-art.py, ~100 KB). Mất mạng mà chưa từng xem ảnh đó thì lấy ảnh sảnh nằm sẵn trong game đã cài. */
+function artUrls(id: string) {
+  const path = `assets/lobby/${id}.webp`, light = new URL(`art/${id}.webp`, APP).href;
+  return navigator.serviceWorker?.controller && local?.manifest.files.some((f) => f.path === path) ? [light, gameUrl(path)] : [light];
+}
+/** Chỉ tải ảnh đang xem hoặc đang rê chuột tới, và chỉ giữ {@link KEEP} ảnh gần nhất trong bộ nhớ: launcher nhẹ máy, nhẹ mạng. */
+const KEEP = 3, arts = new Map<string, Promise<HTMLImageElement>>();
+function loadArt(id: string) {
+  let p = arts.get(id);
+  if (!p) {
+    const img = new Image(), urls = artUrls(id);
+    img.alt = '';
+    const next = (): Promise<HTMLImageElement> => { img.src = urls.shift()!; return img.decode().then(() => img, (e) => { if (urls.length) return next(); throw e; }); };
+    p = next();
+    p.catch(() => arts.delete(id));   // lần bấm sau thử lại
+  }
+  arts.delete(id); arts.set(id, p);   // vừa dùng: đưa xuống cuối hàng
+  for (const k of arts.keys()) { if (arts.size <= KEEP) break; arts.delete(k); }
+  return p;
+}
+
+/** Đổi thẻ đang xem: chữ đổi ngay, ảnh cũ ở lại tới khi ảnh mới tải xong rồi hiện dần đè lên. */
+let shown = -1;
+const cards: HTMLButtonElement[] = [];
+function fade(img: HTMLImageElement) {
+  img.classList.remove('on');
+  $('art').append(img);
+  void img.offsetWidth;
+  img.classList.add('on');
+}
+function show(i: number) {
+  if (i === shown) return;
+  const first = shown < 0;
+  shown = i;
+  const s = SHOWS[i], art = $('art'), title = $('show');
+  document.documentElement.style.setProperty('--show', s.accent);
+  $('show-kicker').textContent = s.kicker; $('show-name').textContent = s.name; $('show-blurb').textContent = s.blurb;
+  if (!first) { title.classList.remove('in'); void title.offsetWidth; title.classList.add('in'); }
+  cards.forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-pressed', String(k === i)); });
+  cards[i].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: first ? 'auto' : 'smooth' });
+  if (!first) try { localStorage.setItem('diem-nong-launcher-the', s.id); } catch { /* chế độ riêng tư */ }
+  loadArt(s.id).then((img) => {
+    if (shown !== i) return;   // đã bấm sang thẻ khác trong lúc tải
+    fade(img);
+    setTimeout(() => { if (shown === i) for (const e of [...art.children]) if (e !== img) e.remove(); }, 450);
+  }).catch(() => { /* mất mạng mà chưa cài: giữ ảnh cũ hoặc nền tối */ });
+}
+
+function buildStrip() {
+  for (const [group, label] of [['map', 'Đặt lõi'], ['fun', 'Đấu giải trí']] as const) {
+    const box = document.createElement('section'), h = document.createElement('h2'), row = document.createElement('div');
+    box.className = 'group'; row.className = 'cards'; h.textContent = label;
+    SHOWS.forEach((s, i) => {
+      if (s.group !== group) return;
+      const card = document.createElement('button'), name = document.createElement('span');
+      card.className = 'card'; card.style.setProperty('--card', s.accent); name.textContent = s.name;
+      card.append(name); row.append(card); cards[i] = card;
+      card.addEventListener('click', () => { if (i !== shown) click('tab'); show(i); });
+      card.addEventListener('pointerenter', () => { if (phase !== 'downloading') void loadArt(s.id).catch(() => {}); });   // rê chuột tới là tải trước
+    });
+    box.append(h, row); $('strip').append(box);
+  }
+  // Dải thẻ dài hơn cửa sổ: lăn chuột để cuộn ngang
+  $('strip').addEventListener('wheel', (e) => { $('strip').scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
+  let last: string | null = null;
+  try { last = localStorage.getItem('diem-nong-launcher-the'); } catch { /* chế độ riêng tư */ }
+  show(firstShow(last, saved.map));
+}
+
+/** Vừa bấm Thoát game mà trình duyệt không cho tự đóng cửa sổ (main.ts): nhắc người chơi tự đóng. */
+const leftGame = location.hash === '#da-thoat';
+if (leftGame) history.replaceState(null, '', location.pathname + location.search);
 
 function render(p: Phase, error = '') {
+  const was = phase;
   phase = p;
-  renderVersions();
+  renderNews();
   const text = $('status-text'), sub = $('status-sub'), bar = $('progress'), fill = $('progress-fill');
-  const btn = $('btn-main') as HTMLButtonElement, retry = $('btn-retry');
+  const btn = $('btn-main') as HTMLButtonElement;
   text.classList.remove('err');
-  bar.classList.remove('indeterminate', 'hidden');
-  retry.classList.add('hidden');
+  bar.classList.remove('indeterminate');
+  bar.classList.toggle('off', p !== 'checking' && p !== 'downloading');
+  document.title = 'Điểm Nóng';
   btn.disabled = true;
-  btn.classList.remove('update');
   btn.textContent = 'CHƠI';
-  fill.style.width = '0';
-  const total = need.reduce((s, f) => s + f.size, 0);
+  if (p === 'checking') fill.style.transform = '';
+  btn.classList.toggle('loading', p === 'downloading');
+  if (was === 'downloading' && p === 'ready') { btn.classList.remove('done'); void btn.offsetWidth; btn.classList.add('done'); click('go'); }   // cài xong: nút sáng lên một lần, kêu một tiếng
+  const total = need.reduce((s, f) => s + f.size, 0), fresh = p === 'update-available' && !!local;
+  $('btn-news').classList.toggle('dot', fresh);
+  if (fresh && !error && newsShown !== remote?.build) { newsShown = remote?.build ?? ''; openNews(true); }
+  if (p === 'downloading' || p === 'ready') openNews(false);
 
   switch (p) {
     case 'checking':
-      text.textContent = 'Đang kiểm tra bản cập nhật game…';
-      sub.textContent = local ? `Bản trên máy: ${local.build}` : ' ';
+      text.textContent = 'Đang kiểm tra bản mới…';
+      sub.textContent = ' ';
       bar.classList.add('indeterminate');
+      btn.disabled = !local;
       break;
     case 'update-available':
       if (error) { text.textContent = `Cập nhật bị lỗi: ${error}`; text.classList.add('err'); }
-      else text.textContent = local ? 'Có bản cập nhật game mới' : 'Chưa cài game';
-      sub.textContent = `${local ? `Bản ${remote?.build ?? ''} · cần tải` : 'Cần tải'} ${fmtSize(total)}${error ? ' · bấm để thử lại' : ''}`;
-      bar.classList.add('hidden');
+      else text.textContent = local ? 'Có bản mới' : 'Chưa cài game';
+      sub.textContent = `Cần tải ${fmtSize(total)}${error ? ', phần đã tải được giữ lại' : local ? '' : '. Cài xong thì mất mạng vẫn chơi được'}.`;
       btn.textContent = local ? 'CẬP NHẬT' : 'CÀI ĐẶT';
-      btn.classList.add('update');
       btn.disabled = false;
       break;
     case 'downloading':
       btn.textContent = local ? 'CẬP NHẬT' : 'CÀI ĐẶT';
-      btn.classList.add('update');
       setProgress(0, total);
       break;
     case 'ready':
       text.textContent = 'Sẵn sàng';
-      sub.textContent = `Đã có bản mới nhất (${local?.build ?? ''})`;
-      fill.style.width = '100%';
+      sub.textContent = `Đang có bản mới nhất, ngày ${fmtDate(local?.manifest.date) || 'không rõ'}.`;
       btn.disabled = false;
       break;
     case 'offline':
       // Không kiểm tra được bản mới nhưng đã có game trên máy: cứ cho chơi, không báo lỗi
       text.textContent = 'Sẵn sàng';
-      sub.textContent = `Bản trên máy (${local?.build ?? ''})`;
-      fill.style.width = '100%';
+      sub.textContent = 'Đang mất mạng, chơi bản có sẵn trên máy.';
       btn.disabled = false;
       break;
     case 'error':
       text.textContent = 'Chưa tải được game';
       text.classList.add('err');
-      sub.textContent = `${error} · Kiểm tra kết nối mạng rồi bấm Thử lại`;
-      bar.classList.add('hidden');
-      retry.classList.remove('hidden');
+      sub.textContent = `${error}. Kiểm tra mạng rồi bấm Thử lại.`;
+      btn.textContent = 'THỬ LẠI';
+      btn.disabled = false;
       break;
     case 'unsupported':
       text.textContent = 'Trình duyệt này không chạy được launcher';
       text.classList.add('err');
       sub.textContent = 'Hãy mở bằng Chrome hoặc Edge bản mới.';
-      bar.classList.add('hidden');
       break;
+  }
+  if (leftGame && (p === 'ready' || p === 'offline')) {
+    text.textContent = 'Đã thoát game';
+    sub.textContent = 'Bấm dấu X ở góc trên để đóng cửa sổ';
   }
 }
 
 function mainAction() {
   if (($('btn-main') as HTMLButtonElement).disabled) return;
+  click('go');
   if (phase === 'update-available') update();
+  else if (phase === 'error') void check();
+  else if (phase === 'checking') { wantPlay = true; ($('btn-main') as HTMLButtonElement).disabled = true; $('status-text').textContent = 'Đang vào game…'; }
   else play();
 }
 
@@ -363,18 +485,32 @@ window.addEventListener('appinstalled', () => $('install-cta').classList.add('hi
 // ───────── Khởi động ─────────
 
 $('btn-main').addEventListener('click', mainAction);
-$('btn-retry').addEventListener('click', () => check());
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter') mainAction(); });
+$('btn-news').addEventListener('click', () => { click(newsOpen() ? 'back' : 'pick'); openNews(!newsOpen()); });
+// Enter = nút chính, kể cả khi vừa bấm chọn một thẻ; đang đứng ở nút khác thì nút đó tự nhận Enter. Mũi tên trái, phải = đổi thẻ. Esc hoặc bấm ra ngoài = đóng bảng
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (e.repeat || (e.target instanceof HTMLButtonElement && e.target !== cards[shown])) return;
+    e.preventDefault();
+    mainAction();
+  }
+  else if (e.key === 'Escape') openNews(false);
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && cards.length) {
+    e.preventDefault();
+    const i = (shown + (e.key === 'ArrowRight' ? 1 : -1) + SHOWS.length) % SHOWS.length;
+    click('tab'); show(i);
+    if (cards.includes(document.activeElement as HTMLButtonElement)) cards[i].focus({ preventScroll: true });
+  }
+});
+document.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('#news, #btn-news')) openNews(false); });
 const back = () => { if (!document.hidden && performance.now() - looked > 30000) void recheck(); };
 document.addEventListener('visibilitychange', back);
 window.addEventListener('focus', back);
 setInterval(back, 300000);
 
 (async () => {
-  if (!('serviceWorker' in navigator) || !('caches' in window) || !crypto?.subtle) { render('unsupported'); return; }
+  if (!('serviceWorker' in navigator) || !('caches' in window) || !crypto?.subtle) { buildStrip(); render('unsupported'); return; }
   navigator.serviceWorker.register(new URL('sw.js', APP), { scope: APP.pathname }).catch(() => {});
   local = await readInstalled();
+  buildStrip();
   await check();
 })();
-
-export {}; // tệp module riêng (tránh trùng tên biến với các trang khác)

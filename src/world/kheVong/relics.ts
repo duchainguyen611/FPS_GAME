@@ -69,7 +69,7 @@ export function stele(f: Forge, x: number, y: number, z: number, w: number, h: n
       const a = P[i], b = P[(i + 1) % P.length], A = inset(a, 1.3), B = inset(b, 1.3); f.tri(CRETE, c, A, B, [c[0], c[1]], [A[0], A[1]], [B[0], B[1]], hex, [1, 0.92, 0.92]); const cb: V3 = [c[0], c[1], -d / 2]; f.tri(CRETE, cb, [b[0], b[1], -d / 2], [a[0], a[1], -d / 2], [0, c[1]], [b[0], b[1]], [a[0], a[1]], hex, [0.7, 0.7, 0.7]);
       f.quad(CRETE, [a[0], a[1], d / 2 - bev], [b[0], b[1], d / 2 - bev], B, A, [[a[0], a[1]], [b[0], b[1]], [b[0], b[1] + 0.05], [a[0], a[1] + 0.05]], hex, [1.12, 1.12, 1.12, 1.12]); f.quad(CRETE, [a[0], a[1], -d / 2], [b[0], b[1], -d / 2], [b[0], b[1], d / 2 - bev], [a[0], a[1], d / 2 - bev], [[a[1] + a[0], 0], [b[1] + b[0], 0], [b[1] + b[0], d], [a[1] + a[0], d]], hex, [0.8, 0.8, 0.95, 0.95]);
     }
-    const r = w * 0.27; f.sheet(MARK, [0, sh - r * 0.1, d / 2 + 0.006], [r, 0, 0], [0, r, 0], markUV('drum'), 0xffffff, 1); 
+    const r = w * 0.27; f.sheet(MARK, [0, sh - r * 0.1, d / 2 + 0.006], [r, 0, 0], [0, r, 0], markUV('crest'), 0xffffff, 1); 
     if (o.lines !== false) for (let i = 0; i < 5; i++) for (let q = 0; q < 7; q++) { const l = 0.05 + hash(i, q, x + z) * 0.05, u = (i - 2) * w * 0.16, v = sh - r * 1.35 - (q + 0.5) * ((sh - r * 1.35 - 0.25) / 7); if (v < 0.2) continue; f.box(PAINT, u - 0.018, v - l / 2, d / 2 - 0.01, u + 0.018, v + l / 2, d / 2 + 0.004, o.lit ?? 0x3d443e, { skip: 'nb' }); }
   });
 }
@@ -83,8 +83,8 @@ function tomb(yd: Yard, p: Piece) {
     f.block(CRETE, -X - 0.02, T - 0.04, -Z - 0.02, X + 0.02, T + 0.16, Z + 0.02, 0.07, 0x9aa499, { rough: 0.03, seed: sd + 2 });
     sides(f, s, X - 0.1, Z - 0.1, (h, i) => {
       const w = h - 0.32, m = (0.62 + T) / 2; for (const [a, b, c, d] of [[-w, 0.6, w, 0.68], [-w, T - 0.16, w, T - 0.08], [-w, 0.6, -w + 0.08, T - 0.08], [w - 0.08, 0.6, w, T - 0.08]]) f.box(CRETE, a, b, 0, c, d, 0.055, 0xa2aca0, { skip: 'n' });
-      if (i === 0) { f.sheet(MARK, [0, m, 0.012], [0.52, 0, 0], [0, 0.52, 0], markUV('drum'), 0xffffff, 1); ringOf(f, 0, m, 0.008, 0.55, 0.03, 20, 0x6f7a55, 0.045); for (const q of [-1, 1]) for (let j = 0; j < 3; j++) f.box('glow', q * (0.74 + j * 0.13) - 0.022, 0.86, 0.004, q * (0.74 + j * 0.13) + 0.022, T - 0.3, 0.014, GHOST, { skip: 'nb' }); }
-      else if (i === 2) stele(f, 0, 0.55, 0.0, 0.9, T - 0.62, 0.12, 0x9aa499); else for (const q of [-1, 1]) { f.sheet(MARK, [q * w * 0.5, m, 0.01], [0.36, 0, 0], [0, 0.36, 0], markUV('drum'), 0xffffff, 0.9); }
+      if (i === 0) { f.sheet(MARK, [0, m, 0.012], [0.52, 0, 0], [0, 0.52, 0], markUV('crest'), 0xffffff, 1); ringOf(f, 0, m, 0.008, 0.55, 0.03, 20, 0x6f7a55, 0.045); for (const q of [-1, 1]) for (let j = 0; j < 3; j++) f.box('glow', q * (0.74 + j * 0.13) - 0.022, 0.86, 0.004, q * (0.74 + j * 0.13) + 0.022, T - 0.3, 0.014, GHOST, { skip: 'nb' }); }
+      else if (i === 2) stele(f, 0, 0.55, 0.0, 0.9, T - 0.62, 0.12, 0x9aa499); else for (const q of [-1, 1]) { f.sheet(MARK, [q * w * 0.5, m, 0.01], [0.36, 0, 0], [0, 0.36, 0], markUV('crest'), 0xffffff, 0.9); }
       stain(f, 'moss', 0, 0.86, 0.02, w * 1.9, 0.6, 0.9); stain(f, 'water', (hash(sd, i) - 0.5) * w, T - 0.42, 0.018, 1.1, 0.7, 0.75); if (hash(sd, i, 3) > 0.45) stain(f, 'crack', (hash(sd, i, 4) - 0.5) * w * 1.2, m, 0.019, 1.0, 1.0, 0.9);
     });
     // Mái đá: bốn mặt dốc, góc vểnh; một ngôi mộ nắp xô lệch
@@ -181,12 +181,12 @@ function bamboo(yd: Yard, p: Piece) {
     f.shade(() => { for (let i = 0; i < 5; i++) { const x = (hash(i, sd) - 0.5) * X, z = (hash(i, sd, 2) - 0.5) * Z; f.box(CRETE, x - 0.9, H + 2.6 + i * 0.3, z - 0.5, x + 0.5, H + 2.7 + i * 0.3, z + 0.6, 0); } });
   });
 }
-/** Bệ đá canh cổng rừng: đá đẽo sậm có vết vuốt cào, đai gỗ, khắc mặt trống. Hai khối chồng nhau dựng thành một. */
+/** Bệ đá canh cổng rừng: đá đẽo sậm có vết vuốt cào, đai gỗ, khắc huy hiệu Mắt Khe. Hai khối chồng nhau dựng thành một. */
 function clawStone(yd: Yard, p: Piece) {
   const sd = Math.round(p.x * 5 + p.y);
   stand(yd, p, inward(yd, p), (f, s, X, Z, H) => {
     gloom(f, X, Z, H); f.block(CRETE, -X - 0.05, 0, -Z - 0.05, X + 0.05, 0.28, Z + 0.05, 0.06, 0x6d5d57, { ao: 0.5, rough: 0.05, seed: sd }); masonry(f, s, X, Z, 0.26, H - 0.3, 3, 1.15, sd, 0x8c776d); f.block(CRETE, -X - 0.04, H - 0.34, -Z - 0.04, X + 0.04, H, Z + 0.04, 0.1, 0x9a857a, { rough: 0.06, seed: sd + 2 });
-    for (const q of [0, Math.PI]) f.at(0, 0, 0, q, () => { const z = Z + 0.012; f.sheet(MARK, [0, 1.0, z], [0.66, 0, 0], [0, 0.66, 0], markUV('drum'), 0xffffff, 1); ringOf(f, 0, 1.0, z - 0.02, 0.7, 0.035, 22, 0x8a6a48, 0.05); for (const m of [-1, 1]) { f.at(m * X * 0.62, 1.02, z + 0.004, 0, () => { f.sheet(MARK, [0, 0, 0], [0.85, 0, 0], [0, 0.75, 0], markUV('claw'), 0xffffff, 1); f.sheet(MARK, [0.05, 0.02, 0.003], [0.85, 0, 0], [0, 0.75, 0], markUV('claw'), 0xffffff, 0.8); }, 0, m * 0.35); stain(f, 'moss', m * X * 0.5, 0.5, z, X, 0.55, 0.8); } stain(f, 'crack', X * 0.3, 1.1, z + 0.002, 1.3, 1.3, 0.8); });
+    for (const q of [0, Math.PI]) f.at(0, 0, 0, q, () => { const z = Z + 0.012; f.sheet(MARK, [0, 1.0, z], [0.66, 0, 0], [0, 0.66, 0], markUV('crest'), 0xffffff, 1); ringOf(f, 0, 1.0, z - 0.02, 0.7, 0.035, 22, 0x8a6a48, 0.05); for (const m of [-1, 1]) { f.at(m * X * 0.62, 1.02, z + 0.004, 0, () => { f.sheet(MARK, [0, 0, 0], [0.85, 0, 0], [0, 0.75, 0], markUV('claw'), 0xffffff, 1); f.sheet(MARK, [0.05, 0.02, 0.003], [0.85, 0, 0], [0, 0.75, 0], markUV('claw'), 0xffffff, 0.8); }, 0, m * 0.35); stain(f, 'moss', m * X * 0.5, 0.5, z, X, 0.55, 0.8); } stain(f, 'crack', X * 0.3, 1.1, z + 0.002, 1.3, 1.3, 0.8); });
     for (let i = 0; i < 7; i++) f.lump(CRETE, (hash(i, sd) - 0.5) * X * 1.7, H + 0.05, (hash(i, sd, 2) - 0.5) * Z * 1.5, 0.24, 0.15, 0.2, sd + i, 0x8f7a70);
   });
 }
@@ -262,7 +262,7 @@ function firePost(yd: Yard, p: Piece) {
   const sd = Math.round(p.x + p.y * 7);
   stand(yd, p, inward(yd, p), (f, s, X, Z, H) => {
     gloom(f, X, Z, H); f.block(CRETE, -X - 0.05, 0, -Z - 0.05, X + 0.05, 0.4, Z + 0.05, 0.08, 0x6f6259, { ao: 0.5, rough: 0.05, seed: sd }); masonry(f, s, X, Z, 0.36, H - 0.3, 5, 0.75, sd, 0x857468, false);
-    f.block(CRETE, -X - 0.06, H - 0.34, -Z - 0.06, X + 0.06, H, Z + 0.06, 0.1, 0x7a6b61, { rough: 0.05, seed: sd + 1 }); sides(f, s, X, Z, (h, i) => { f.sheet(MARK, [0, 1.55, 0.03], [0.52, 0, 0], [0, 0.52, 0], markUV('drum'), 0xffffff, 1); ringOf(f, 0, 1.55, 0.0, 0.55, 0.045, 20, 0xa06a3c, 0.055); for (const m of [-1, 1]) f.box('bronze', m * (h - 0.1) - 0.06, 0.4, 0, m * (h - 0.1) + 0.06, H - 0.34, 0.035, 0x8f5f38, { skip: 'n' }); for (let q = 0; q < 3; q++) f.box('glow', -0.3 + q * 0.27, 0.58, 0.008, -0.24 + q * 0.27, 0.86, 0.02, SLAG, { skip: 'nb' }); stain(f, 'smear', 0, 2.4, 0.03, h * 1.8, 0.8, 0.9); void i; });
+    f.block(CRETE, -X - 0.06, H - 0.34, -Z - 0.06, X + 0.06, H, Z + 0.06, 0.1, 0x7a6b61, { rough: 0.05, seed: sd + 1 }); sides(f, s, X, Z, (h, i) => { f.sheet(MARK, [0, 1.55, 0.03], [0.52, 0, 0], [0, 0.52, 0], markUV('crest'), 0xffffff, 1); ringOf(f, 0, 1.55, 0.0, 0.55, 0.045, 20, 0xa06a3c, 0.055); for (const m of [-1, 1]) f.box('bronze', m * (h - 0.1) - 0.06, 0.4, 0, m * (h - 0.1) + 0.06, H - 0.34, 0.035, 0x8f5f38, { skip: 'n' }); for (let q = 0; q < 3; q++) f.box('glow', -0.3 + q * 0.27, 0.58, 0.008, -0.24 + q * 0.27, 0.86, 0.02, SLAG, { skip: 'nb' }); stain(f, 'smear', 0, 2.4, 0.03, h * 1.8, 0.8, 0.9); void i; });
     brazier(f, 0, H + 0.02, 0, 0.72, sd, undefined, 0);
   });
 }

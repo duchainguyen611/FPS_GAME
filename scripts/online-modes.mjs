@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-const dir = 'production/qa/evidence/online-modes';
+const dir = process.env.OUT ?? 'production/qa/evidence/online-modes';
 mkdirSync(dir, { recursive: true });
 const want = process.argv.slice(2).length ? process.argv.slice(2) : ['bomb', 'gg', 'dm', 'tdm', 'inf'];
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
@@ -65,7 +65,7 @@ async function bomb() {
   await close();
 }
 
-/** Khách bị hạ → bấm B trên máy khách → bấm phím 2 → hồi sinh cầm khẩu `id` (cả hai máy cùng thấy). */
+/** Khách bị hạ → bấm B trên máy khách → bấm thẻ thứ 2 → hồi sinh cầm khẩu `id` (cả hai máy cùng thấy). */
 async function pickWhenDead(host, guest, name, id, shot) {
   // Bot có thể đã hạ khách trước khi bị cho đứng yên: chờ khách sống lại ở cả hai máy rồi mới thử
   await until(host, () => window.__game.chars.find((c) => c.name === 'Khách').alive, null, 15000);
@@ -78,7 +78,7 @@ async function pickWhenDead(host, guest, name, id, shot) {
   await guest.keyboard.press('KeyB');
   ok(await until(guest, isOpen, null, 1500), `${name}: máy khách chết bấm B mở bảng chọn súng`);
   await guest.screenshot({ path: `${dir}/${shot}.png` });
-  await guest.keyboard.press('Digit2');
+  await guest.evaluate(() => document.querySelector('.gg-picker .gs-grid button:nth-child(2)').click());
   ok(await until(host, (id) => { const k = window.__game.chars.find((c) => c.name === 'Khách'); return k.alive && k.weapon.def.id === id; }, id, 7000), `${name}: chọn khẩu 2 → hồi sinh cầm ${id}`);
   ok(await until(guest, (id) => window.__game.player.weapon.def.id === id, id), `${name}: máy khách cầm ${id}`);
   const left = await host.evaluate(() => { const g = window.__game; return g.chars.find((c) => c.name === 'Khách').spawnProtectedUntil - g.time; });
@@ -262,6 +262,13 @@ async function ffa(mode) {
     await host.evaluate(() => { const g = window.__game, k = g.chars.find((c) => c.name === 'Khách'), b = g.chars.find((c) => c.alive && !c.human); k.spawnProtectedUntil = 0; g.applyDamage(b, k, b.weapon.def, 999, 1, 'chest', 5); });
     ok(await until(guest, () => !window.__game.player.alive, null, 5000), 'Tử chiến: máy khách thấy mình bị hạ');
     ok(await until(guest, () => window.__game.player.alive, null, 8000), 'Tử chiến: máy khách hồi sinh');
+    // Bảng súng chung (gunShop.ts): khách lấy một khẩu giải trí và một khẩu vốn của phe kia, chủ phòng nhận lệnh
+    await guest.keyboard.press('KeyB'); await guest.waitForTimeout(300);
+    for (const id of ['gatling', 'ak47', 'm4a4']) {
+      await guest.evaluate((id) => document.querySelector(`#buymenu .gs-grid [data-gun="${id}"]`).click(), id);
+      ok(await until(host, (id) => window.__game.chars.find((c) => c.name === 'Khách').slots.primary?.def.id === id, id, 3000) && await until(guest, (id) => window.__game.player.slots.primary?.def.id === id, id, 3000), `Tử chiến: khách lấy ${id} trong bảng, hai máy cùng thấy`);
+    }
+    await guest.screenshot({ path: `${dir}/tu_chien_khach_bang_sung.png` });
     await host.screenshot({ path: `${dir}/tran_tu_chien_chu.png` });
   }
   await close();

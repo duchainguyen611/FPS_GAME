@@ -4,14 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Điểm Nóng — FPS 5v5</title>
-  <meta name="description" content="Điểm Nóng: game bắn súng chiến thuật 5 đấu 5 chạy ngay trên trình duyệt. Đặt bom, gỡ bom trên bản đồ phố chợ Việt Nam, đấu cùng và đấu với 9 bot AI." />
+  <meta name="description" content="Điểm Nóng: game bắn súng chiến thuật 5 đấu 5 chạy ngay trên trình duyệt. Đặt lõi, gỡ lõi trên bản đồ phố chợ Việt Nam, đấu cùng và đấu với 9 bot AI." />
   <meta name="theme-color" content="#1a1208" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1208'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23ff9d3b' stroke-width='5'/%3E%3Cpath d='M32 6v14M32 44v14M6 32h14M44 32h14' stroke='%23ff9d3b' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23ff3b2f'/%3E%3C/svg%3E" />
+  <link rel="preload" href="/assets/fonts/SairaSemiCondensed-ExtraBold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/assets/fonts/SairaSemiCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/assets/fonts/SairaSemiCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/assets/fonts/SairaSemiCondensed-Medium.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="/src/style.css" />
   <link rel="stylesheet" href="/src/hub.css" />
 </head>
 <body>
-  <div id="loading" class="overlay"><div class="loading-box"><h1>ĐIỂM NÓNG</h1><p id="loading-text">Đang dựng khu phố…</p><div class="loading-bar"><i></i></div></div></div>
+  <div id="loading" class="overlay"><div class="loading-box"><h1>ĐIỂM <b>NÓNG</b></h1><p id="loading-text">Đang dựng khu phố…</p><div class="loading-bar"><i></i></div></div></div>
   <div id="game"></div>
   <div id="fps" class="hidden"></div>
 
@@ -41,23 +45,23 @@
     <div id="round-summary"></div>
     <div id="dmgreport"></div>
 
-    <!-- Dải đáy giữa: giáp, máu | vạch — huy hiệu nhân vật (thẻ bài mỗi mạng hạ trong vòng) — vạch | đạn -->
+    <!-- Dải đáy giữa: máu, giáp | ảnh nhân vật và thẻ hạ gục | đạn (src/ui/hudPlates.ts, killCard.ts) -->
     <div id="hudbar">
       <i class="line"></i>
-      <div id="vitals">
-        <div class="vital ap"><span class="shield"><span id="ap">100</span></span></div>
+      <div id="vitals" class="hud-plate l">
         <div class="vital hp"><span id="hp">100</span></div>
+        <div class="vital ap"><i id="ap-icon"></i><span id="ap">100</span></div>
+        <i class="meter"><u class="lag"></u><u class="now"></u><u class="sh"></u></i>
       </div>
       <div id="kcards"></div>
       <div id="emblem"></div>
-      <div id="ammo"><span id="mag">30</span><span id="reserve">90</span><span class="rounds"><i></i><i></i><i></i></span></div>
+      <div id="ammo" class="hud-plate r"><span id="mag">30</span><span id="reserve">90</span><i class="clip"><u></u></i></div>
     </div>
     <div id="money-box"><div id="money-row"><span id="money">$800</span><span id="money-gain"></span></div><div id="side-label"></div></div>
-    <!-- Cột vũ khí cạnh phải: hình súng, số phím, tên món đang cầm -->
+    <!-- Cột vũ khí cạnh phải: mỗi ô một hàng, món đang cầm to hơn và có tên -->
     <div id="weaponbox">
-      <div id="wslots"></div>
-      <div id="wname">Đại Bàng</div>
       <div id="inventory"></div>
+      <div id="wslots"></div>
     </div>
 
     <div id="progress" class="hidden"><div id="progress-label"></div><div class="bar"><div id="progress-fill"></div></div></div>
@@ -83,26 +87,29 @@
   </div>
 
   <div id="menu" class="hub" data-screen="normal">
+    <!-- Ảnh nền tĩnh của sảnh (src/ui/lobbyArt.ts) và dòng chữ đè lên ảnh (slogan trong src/ui/hubData.ts) -->
+    <div id="hub-art" aria-hidden="true"></div>
+    <p id="hub-slogan"></p>
     <header id="hub-top">
       <div class="hub-logo">ĐIỂM <b>NÓNG</b></div>
       <nav class="hub-tabs hub-left">
-        <button id="tab-normal" class="hub-tab" data-screen="normal">Đấu thường</button>
+        <button id="tab-normal" class="hub-tab" data-screen="normal">Đặt lõi</button>
         <button id="tab-fun" class="hub-tab" data-screen="fun">Đấu giải trí</button>
+        <button id="open-online" class="hub-tab" data-screen="online">Chơi online</button>
       </nav>
       <nav class="hub-tabs hub-right">
-        <button id="open-online" class="hub-tab" data-screen="online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Chơi online</button>
-        <button id="practice" class="hub-tab" data-screen="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Phòng tập</button>
+        <button id="open-guns" class="hub-tab" data-screen="guns"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h19v4h-7l-1 3H9l-1 4H4l1.500-7H2z"/></svg>Bộ sưu tập</button>
+        <button id="open-aim" class="hub-tab" data-screen="aim"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Luyện aim</button>
         <button id="open-settings" class="hub-tab" data-screen="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Cài đặt</button>
         <button id="update-game" class="hub-tab hidden" title="Đã có bản game mới. Bấm để cập nhật">Có bản mới, cập nhật</button>
         <button id="exit-game" class="hub-tab hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Thoát game</button>
       </nav>
     </header>
 
-    <!-- Đấu thường -->
+    <!-- Đặt bom -->
     <section id="scr-normal" class="hub-screen">
-      <div id="hub-blur" aria-hidden="true"></div>
       <div class="hub-title">
-        <div class="hub-kicker">Đặt bom, 5 đấu 5</div>
+        <div class="hub-kicker">Đặt lõi, 5 đấu 5</div>
         <h1 id="hub-mapname">CỐ ĐÔ</h1>
         <p id="menu-sub">Cổng thành, hồ sen, sân điện</p>
       </div>
@@ -128,8 +135,6 @@
       <div class="fun-panel hub-panel">
         <h2 id="dm-title">TỬ CHIẾN</h2>
         <p id="dm-rules" class="dm-rules"></p>
-        <label class="hub-label" id="fun-side-label">Chọn nhân vật</label>
-        <div class="pseg grid3" id="fun-side"><button data-v="defend">Đặc nhiệm</button><button data-v="attack">Khủng bố</button><button data-v="random">Ngẫu nhiên</button></div>
         <div id="fun-diff">
           <label class="hub-label">Độ khó bot</label>
           <div class="seg grid2" data-key="difficulty"><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button></div>
@@ -139,10 +144,6 @@
         <div id="vd-saves" class="vd-saves hidden"><select aria-label="Lượt đang tạm nghỉ"></select><button id="vd-continue">Tiếp tục</button></div>
         <button id="dm-start" class="go">VÀO TRẬN</button>
         <p id="dm-load" class="note" role="status"></p>
-      </div>
-      <div id="gg-tiers" class="gg-tiers hidden">
-        <div class="gg-tiers-head"><b id="gg-tier-name"></b><span id="gg-tier-list"></span></div>
-        <div id="gg-tier-row" class="gg-tier-row"></div>
       </div>
     </section>
 
@@ -162,7 +163,7 @@
           <label class="hub-label">Mã phòng</label>
           <div class="on-code"><b id="on-code-v"></b><button id="on-copy">Sao chép</button></div>
           <label class="hub-label">Chế độ</label>
-          <div class="pseg grid3" id="on-modeseg"><button data-v="bomb">Đặt bom</button><button data-v="dm">Tử chiến</button><button data-v="gg">Vua súng</button><button data-v="tdm">Đấu đội</button><button data-v="inf">Đại Dịch</button><button data-v="vd">Vượt ải</button></div>
+          <div class="pseg grid3" id="on-modeseg"><button data-v="bomb">Đặt lõi</button><button data-v="dm">Tử chiến</button><button data-v="gg">Vua súng</button><button data-v="tdm">Đấu đội</button><button data-v="inf">Đại Dịch</button><button data-v="vd">Vượt ải</button></div>
           <b id="on-modename" class="on-ro"></b>
           <p id="on-moderule" class="on-rule"></p>
           <div id="on-maprow">
@@ -193,35 +194,13 @@
       <p id="on-status" class="on-status" role="status"></p>
     </section>
 
-    <!-- Phòng tập -->
-    <section id="practice-setup" class="hub-screen">
-      <div class="hub-panel pr-panel">
-        <h2>PHÒNG TẬP</h2>
-        <p class="hub-desc">Tự do bắn bia, thử súng và ném lựu. Không giới hạn thời gian.</p>
-        <label class="hub-label">Bản đồ</label>
-        <div class="pseg grid2" id="practice-map"></div>
-        <label class="hub-label">Phe</label>
-        <div class="pseg grid3" id="practice-side"><button data-v="attack">Tấn công</button><button data-v="defend">Phòng thủ</button><button data-v="random">Ngẫu nhiên</button></div>
-        <div class="pr-two">
-          <div><label class="hub-label">Băng đạn</label><div class="pseg grid2" id="practice-ammo-seg"><button data-v="off">Thường</button><button data-v="on">Vô hạn</button></div></div>
-          <div><label class="hub-label">Bia tự hồi sinh</label><div class="pseg grid2" id="practice-respawn-seg"><button data-v="on">Có</button><button data-v="off">Không</button></div></div>
-        </div>
-        <button id="practice-start" class="go">BẮT ĐẦU TẬP</button>
-        <p id="practice-load" class="note" role="status"></p>
-      </div>
-      <div class="hub-panel pr-keys">
-        <div class="hub-label">Phím trong phòng tập</div>
-        <div class="pr-key"><kbd data-keybind="addEnemy">T</kbd>Thêm bia địch</div>
-        <div class="pr-key"><kbd data-keybind="addAlly">Y</kbd>Thêm bia đồng đội</div>
-        <div class="pr-key"><kbd data-keybind="removeTarget">U</kbd>Xóa bia cuối</div>
-        <div class="hub-label">Bấm Esc để</div>
-        <div class="pr-esc">Hồi máu, nạp đạn</div><div class="pr-esc">Cấp bộ lựu</div><div class="pr-esc">Hồi sinh bia</div>
-        <div class="pr-esc">Dọn lựu và vết đạn</div><div class="pr-esc">Đổi phe, đổi bản đồ</div>
-      </div>
-    </section>
+    <!-- Bộ sưu tập súng: dựng ở src/ui/gunGallery.ts -->
+    <section id="guns" class="hub-screen"></section>
 
+    <!-- Luyện aim: dựng ở src/ui/aimSetup.ts -->
+    <section id="aim" class="hub-screen"></section>
 
-    <footer class="hub-foot"><span id="touch-note" class="hidden">Game cần chuột và bàn phím, hãy chơi trên máy tính. · </span><button id="install-app" class="linkish hidden">Cài Điểm Nóng vào máy (có launcher, chơi offline)</button> Phiên bản 1.0 · Made by <b>Nguyen Duc Hai</b></footer>
+    <footer class="hub-foot"><span id="touch-note" class="hidden">Game cần chuột và bàn phím, hãy chơi trên máy tính. · </span><button id="install-app" class="linkish hidden">Cài Điểm Nóng vào máy (có launcher, chơi offline)</button> Phiên bản 1.0 · Made by <b>ndhhhhhh</b></footer>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -229,23 +208,7 @@
       <h2>TẠM DỪNG</h2>
       <p id="pause-mode" class="modal-sub"></p>
       <button id="resume" class="primary">Tiếp tục</button>
-      <div id="practice-tools" class="hidden">
-        <h3>Phòng tập</h3>
-        <div class="practice-tool-grid">
-          <button id="practice-add">Thêm bia địch <kbd data-keybind="addEnemy">T</kbd></button>
-          <button id="practice-add-ally">Thêm bia đồng đội <kbd data-keybind="addAlly">Y</kbd></button>
-          <button id="practice-remove">Xóa bia cuối <kbd data-keybind="removeTarget">U</kbd></button>
-          <button id="practice-reset-targets">Hồi sinh bia</button>
-          <button id="practice-refill">Hồi máu + nạp đạn</button>
-          <button id="practice-nades">Cấp bộ lựu</button>
-          <button id="practice-clear">Dọn lựu và vết đạn</button>
-          <button id="practice-switch-side">Đổi phe</button>
-        </div>
-        <label class="practice-toggle"><input id="practice-respawn" type="checkbox" checked /> Bia tự hồi sinh</label>
-        <label class="practice-toggle"><input id="practice-ammo" type="checkbox" /> Băng đạn vô hạn</label>
-        <p id="practice-status" class="note" role="status"></p>
-        <button id="practice-change-map" class="secondary">Đổi bản đồ tập</button>
-      </div>
+      <div id="aim-tools" class="hidden"></div>
       <button id="pause-settings">⚙ Cài đặt</button>
       <button id="quit">Về màn hình chính</button>
     </div>

@@ -24,6 +24,9 @@ export const ZFIGHT = {
   cell: 1,
 };
 
+/** Số mặt phẳng song song tối đa theo một hướng trong khóa tìm kiếm (mỗi mặt cách 2 × planeTol → đủ cho bản đồ rộng 16 km). */
+const PLANES = 4e6;
+
 interface Tri {
   mesh: number;
   /** Chỉ số tam giác trong hình (geometry) của mesh. */
@@ -31,6 +34,8 @@ interface Tri {
   /** Nhóm màu: vật liệu + màu đỉnh; hai tam giác cùng nhóm trùng nhau thì nhìn không ra. */
   look: string;
   n: THREE.Vector3;
+  /** Lớp ưu tiên vẽ (polygonOffset, 0 = không có): khác lớp thì card đã biết mặt nào trước, chỉ mặt cùng lớp mới tranh nhau (hai mái bạt). */
+  layer: number;
   /** Khoảng cách mặt phẳng theo pháp tuyến đã quy về một chiều (để mặt trên / mặt dưới chung khóa). */
   d: number;
   /** Vật liệu vẽ cả hai mặt (side = DoubleSide). */
@@ -63,39 +68,62 @@ function separated(a: number[], b: number[], tol: number): boolean {
   return false;
 }
 
-const lookOf = (mt: THREE.Material, col: THREE.BufferAttribute | undefined, v: number) =>
-  `${mt.uuid}|${col ? `${col.getX(v).toFixed(2)},${col.getY(v).toFixed(2)},${col.getZ(v).toFixed(2)}` : ''}`;
+/** Nhóm màu của một đỉnh. Tam giác kề nhau hầu hết cùng vật liệu, cùng màu: nhớ kết quả vừa tính, khỏi ghép lại chuỗi cho từng tam giác. */
+function lookReader() {
+  let mat: THREE.Material | null = null, r = 0, g = 0, b = 0, had = false, look = '';
+  return (mt: THREE.Material, col: THREE.BufferAttribute | undefined, v: number) => {
+    const x = col ? col.getX(v) : 0, y = col ? col.getY(v) : 0, z = col ? col.getZ(v) : 0;
+    if (mt === mat && !!col === had && x === r && y === g && z === b) return look;
+    mat = mt; r = x; g = y; b = z; had = !!col;
+    return look = `${mt.uuid}|${col ? `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}` : ''}`;
+  };
+}
 
 /**
  * Cỡ khối (đường chéo hộp bao, mét thế giới) mà mỗi tam giác thuộc về: khối = các tam giác nối nhau qua đỉnh chung
- * (đỉnh cùng tọa độ cũng tính là chung — hình gộp thường không dùng chung chỉ số đỉnh).
+ * (đỉnh cùng tọa độ cũng tính là chung — hình gộp thường không dùng chung chỉ số đỉnh). Hình gộp của cả bản đồ có hàng trăm
+ * nghìn đỉnh nên cũng chia bước.
  */
-function componentSizes(m: THREE.Mesh): Float32Array {
+function* componentSizes(m: THREE.Mesh): Generator<void, Float32Array, void> {
   const g = m.geometry, pos = g.getAttribute('position'), idx = g.index;
   const triCount = (idx ? idx.count : pos.count) / 3;
   // Gộp đỉnh trùng tọa độ
-  const weld = new Int32Array(pos.count), byKey = new Map<string, number>();
+  // Đỉnh nào trùng tọa độ (làm tròn 0,1 mm) thì trỏ về đỉnh đầu tiên: bảng băm số, ghép chuỗi làm khóa thì chậm gấp nhiều lần
+  const weld = new Int32Array(pos.count), at = new Float64Array(pos.count * 3);
+  let bits = 4;
+  while ((1 << bits) < pos.count * 2) bits++;
+  const mask = (1 << bits) - 1, slots = new Int32Array(1 << bits);   // chỉ số đỉnh + 1; 0 = trống
   for (let i = 0; i < pos.count; i++) {
-    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
-    const w = byKey.get(k);
-    if (w === undefined) { byKey.set(k, i); weld[i] = i; } else weld[i] = w;
+    if ((i & 8191) === 8191) yield;
+    const x = Math.round(pos.getX(i) * 1e4), y = Math.round(pos.getY(i) * 1e4), z = Math.round(pos.getZ(i) * 1e4);
+    at[i * 3] = x; at[i * 3 + 1] = y; at[i * 3 + 2] = z;
+    let h = Math.imul(Math.imul(Math.imul(x | 0, 73856093) ^ (y | 0), 19349663) ^ (z | 0), 83492791);
+    h = (h ^ (h >>> 15)) & mask;
+    for (;; h = (h + 1) & mask) {
+      const j = slots[h] - 1;
+      if (j < 0) { slots[h] = i + 1; weld[i] = i; break; }
+      if (at[j * 3] === x && at[j * 3 + 1] === y && at[j * 3 + 2] === z) { weld[i] = j; break; }
+    }
   }
   const parent = new Int32Array(pos.count);
   for (let i = 0; i < parent.length; i++) parent[i] = i;
   const find = (x: number): number => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
   const vert = (t: number, k: number) => weld[idx ? idx.getX(t * 3 + k) : t * 3 + k];
   for (let t = 0; t < triCount; t++) {
+    if ((t & 8191) === 8191) yield;
     const a = find(vert(t, 0));
     for (let k = 1; k < 3; k++) { const b = find(vert(t, k)); if (a !== b) parent[b] = a; }
   }
   const boxes = new Map<number, THREE.Box3>(), v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
+    if ((i & 8191) === 8191) yield;
     const r = find(weld[i]);
     let b = boxes.get(r);
     if (!b) { b = new THREE.Box3(); boxes.set(r, b); }
     b.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
   }
   const out = new Float32Array(triCount), size = new THREE.Vector3();
+  yield;
   for (let t = 0; t < triCount; t++) out[t] = boxes.get(find(vert(t, 0)))!.getSize(size).length();
   return out;
 }
@@ -132,11 +160,11 @@ export function* fixZFightingSteps(
     let p: THREE.Object3D | null = m, vis = true;
     while (p) { if (!p.visible) vis = false; p = p.parent; }
     const mats = Array.isArray(m.material) ? m.material : [m.material];
-    if (vis && !mats.some((mt) => mt.transparent || mt.polygonOffset)) meshes.push(m);
+    if (vis && !mats.some((mt) => mt.transparent)) meshes.push(m);
   });
 
   // Gom tam giác theo mặt phẳng: khóa = pháp tuyến làm tròn + khoảng cách làm tròn (xét thêm ô d kề bên)
-  const planes = new Map<string, Tri[]>();
+  const planes = new Map<number, Tri[]>(), lookOf = lookReader();
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   const dStep = ZFIGHT.planeTol * 2;
   for (let mi = 0; mi < meshes.length; mi++) {
@@ -152,7 +180,7 @@ export function* fixZFightingSteps(
       return mats[0];
     };
     for (let t = 0; t < count; t++) {
-      if ((t & 2047) === 2047) yield;
+      if ((t & 511) === 511) yield;
       const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
       va.fromBufferAttribute(pos, i0).applyMatrix4(m.matrixWorld);
       vb.fromBufferAttribute(pos, i1).applyMatrix4(m.matrixWorld);
@@ -167,13 +195,13 @@ export function* fixZFightingSteps(
       // Quy pháp tuyến về một chiều (thành phần lớn nhất dương): mặt trên và mặt dưới của tấm mỏng chung khóa
       const sg = n.getComponent(drop) >= 0 ? 1 : -1;
       const d = sg * n.dot(va);
-      const p: number[] = [];
-      for (const v of [va, vb, vc]) { const c = v.toArray(); c.splice(drop, 1); p.push(c[0], c[1]); }
-      const key = `${Math.round(sg * n.x * 50)},${Math.round(sg * n.y * 50)},${Math.round(sg * n.z * 50)},${Math.round(d / dStep)}`;
+      const p = drop === 0 ? [va.y, va.z, vb.y, vb.z, vc.y, vc.z] : drop === 1 ? [va.x, va.z, vb.x, vb.z, vc.x, vc.z] : [va.x, va.y, vb.x, vb.y, vc.x, vc.y];
+      const key = ((Math.round(sg * n.x * 50) + 50) * 101 + Math.round(sg * n.y * 50) + 50) * 101 + Math.round(sg * n.z * 50) + 50;
+      const plane = key * PLANES + Math.round(d / dStep) + PLANES / 2;
       const mt = groupMat(t);
-      const tri: Tri = { mesh: mi, tri: t, look: lookOf(mt, col, i0), n, d, double: mt.side === THREE.DoubleSide, liftBy: 0, p, area: area2 / 2, cx: (va.x + vb.x + vc.x) / 3, cy: (va.y + vb.y + vc.y) / 3, cz: (va.z + vb.z + vc.z) / 3 };
-      const list = planes.get(key);
-      if (list) list.push(tri); else planes.set(key, [tri]);
+      const tri: Tri = { mesh: mi, tri: t, look: lookOf(mt, col, i0), n, layer: mt.polygonOffset ? mt.polygonOffsetFactor : 0, d, double: mt.side === THREE.DoubleSide, liftBy: 0, p, area: area2 / 2, cx: (va.x + vb.x + vc.x) / 3, cy: (va.y + vb.y + vc.y) / 3, cz: (va.z + vb.z + vc.z) / 3 };
+      const list = planes.get(plane);
+      if (list) list.push(tri); else planes.set(plane, [tri]);
     }
   }
 
@@ -186,27 +214,27 @@ export function* fixZFightingSteps(
     const s = lifted.get(t.mesh) ?? new Map<number, Tri>();
     s.set(t.tri, t); lifted.set(t.mesh, s);
   };
-  let np = 0;
+  let np = 0, compared = 0;
   for (const [key, list] of planes) {
-    if ((++np & 255) === 0) yield;
-    const parts = key.split(','), dk = Number(parts[3]);
-    const others = [list, planes.get(`${parts[0]},${parts[1]},${parts[2]},${dk + 1}`) ?? []];
-    const all = others.flat();
-    if (all.length < 2) continue;
+    if ((++np & 63) === 0) yield;
+    const beside = planes.get(key + 1);
+    if (list.length + (beside?.length ?? 0) < 2) continue;
+    const all = beside ? [...list, ...beside] : list;
     // Lưới 2D theo ô `cell`: chỉ so tam giác có hộp bao chung ô
-    const grid = new Map<string, number[]>();
+    const grid = new Map<number, number[]>();
     all.forEach((t, i) => {
       const xs = [t.p[0], t.p[2], t.p[4]], ys = [t.p[1], t.p[3], t.p[5]];
       const x0 = Math.floor(Math.min(...xs) / ZFIGHT.cell), x1 = Math.floor(Math.max(...xs) / ZFIGHT.cell);
       const y0 = Math.floor(Math.min(...ys) / ZFIGHT.cell), y1 = Math.floor(Math.max(...ys) / ZFIGHT.cell);
       if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return; // mặt rất lớn (đất): vẫn được xét qua tam giác nhỏ của ô
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-        const k = `${x},${y}`, c = grid.get(k);
+        const k = (x + 5e5) * 1e6 + y + 5e5, c = grid.get(k);
         if (c) c.push(i); else grid.set(k, [i]);
       }
     });
     const seen = new Set<number>();
     for (const cellList of grid.values()) {
+      if ((compared += cellList.length * cellList.length) > 2e4) { compared = 0; yield; }
       for (let a = 0; a < cellList.length; a++) for (let b = a + 1; b < cellList.length; b++) {
         const ia = cellList[a], ib = cellList[b];
         if (ia >= list.length && ib >= list.length) continue; // cặp thuộc hẳn mặt phẳng kề: xét ở lượt của nó
@@ -214,7 +242,7 @@ export function* fixZFightingSteps(
         if (seen.has(pk)) continue;
         seen.add(pk);
         const A = all[ia], B = all[ib];
-        if (A.look === B.look || Math.abs(A.d - B.d) > ZFIGHT.planeTol) continue;
+        if (A.look === B.look || A.layer !== B.layer || Math.abs(A.d - B.d) > ZFIGHT.planeTol) continue;
         const dot = A.n.dot(B.n);
         // Cùng hướng: luôn tranh nhau. Ngược hướng (mặt trên / mặt dưới của tấm mỏng như lá sen): chỉ tranh khi vẽ
         // cả hai mặt, không thì mặt quay lưng đã bị bỏ
@@ -229,11 +257,8 @@ export function* fixZFightingSteps(
   // Đẩy vật nhỏ hơn (cả khối liền nhau, không phải tam giác nhỏ hơn: tường chia nhiều tam giác nhỏ mà đẩy ra thì
   // trồi lên che mất tấm trang trí to hơn tam giác của nó)
   const sizes = new Map<number, Float32Array>();
-  const sizeOf = (t: Tri) => {
-    let s = sizes.get(t.mesh);
-    if (!s) { s = componentSizes(meshes[t.mesh]); sizes.set(t.mesh, s); }
-    return s[t.tri];
-  };
+  for (const mi of new Set(pairs.flatMap(([A, B]) => [A.mesh, B.mesh]))) sizes.set(mi, yield* componentSizes(meshes[mi]));
+  const sizeOf = (t: Tri) => sizes.get(t.mesh)![t.tri];
   yield;
   let np2 = 0;
   for (const [A, B] of pairs) {
@@ -241,6 +266,8 @@ export function* fixZFightingSteps(
     const sa = sizeOf(A), sb = sizeOf(B);
     lift(sa < sb - 1e-4 || (Math.abs(sa - sb) <= 1e-4 && A.area <= B.area) ? A : B, ZFIGHT.lift);
   }
+  // Cả hai mặt của một cặp cùng bị đẩy (mỗi mặt còn trùng một mặt thứ ba: hai mái bạt gối nhau) thì vẫn trùng → đẩy mặt nhỏ thêm một nấc
+  for (const [A, B] of pairs) if (A.liftBy === B.liftBy) lift(sizeOf(A) < sizeOf(B) ? A : B, A.liftBy + ZFIGHT.lift);
 
   // Đẩy đỉnh của tam giác đã chọn ra theo pháp tuyến (tọa độ cục bộ của mesh)
   let total = 0;

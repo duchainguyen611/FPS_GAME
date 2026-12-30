@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { carveCrest } from '../crestCarve';
 import { glow, type XYZ } from '../sculpt';
 import { carver, Clay, coreDisc, Hull, Limb, lit, mix, ramp, Rig, rnd, TAU, v3 } from './ngo_khung';
-import { dauThan } from './than_dau';
+import { dauThan, plumes } from './than_dau';
 import { handBones, sculptHand } from './ngo_nguoi';
 
 /** Thân · Lục Tý Hầu Vương: khỉ chiến lông sẫm bờm vàng, kim cô cắm đôi lông trĩ, sáu tay, xích neo, đá quặng và đôi cột đồng. */
@@ -28,28 +29,25 @@ export function thanModel() {
   const TUFT = [ramp(DEEP, FUR, PALE), ramp(DEEP, FUR2, 0x786270), ramp(BLACK, FUR, FUR2)];
   const torso = skin.chain(['body', 'chest'], 0.45), ch = skin.on('chest'), bd = skin.on('body'); torso.sweep(FUR, T.knots, [1, 0, 0], 14, 2, 0.05);
   // Cơ ngực, bụng, lưng
-  for (const k of [-1, 1]) { ch.rock(FUR2, [k * 0.46, 4.32, -0.76], [0.56, 0.36, 0.17], [0.32, k * -0.3, k * -0.2], 3, 0.05); for (let i = 0; i < 3; i++) torso.rock(i ? FUR2 : FUR, [k * 0.22, 3.6 - i * 0.32, -0.7 + i * 0.05], [0.24, 0.18, 0.14], [0.1, 0, 0], 5 + i, 0.05, 0); ch.rock(FUR2, [k * 0.95, 4.85, 0.15], [0.55, 0.42, 0.55], [0, 0, k * -0.35], 9); ch.rock(FUR, [k * 0.55, 4.4, 0.72], [0.55, 0.62, 0.34], [-0.2, 0, 0], 11); bd.rock(FUR, [k * 0.45, 2.45, 0.35], [0.4, 0.42, 0.42], [0, 0, 0], 13); }
+  for (const k of [-1, 1]) { ch.rock(FUR2, [k * 0.46, 4.32, -0.76], [0.56, 0.36, 0.17], [0.32, k * -0.3, k * -0.2], 3, 0.05); for (let i = 0; i < 3; i++) torso.rock(i ? FUR2 : FUR, [k * 0.22, 3.6 - i * 0.32, -0.7 + i * 0.05], [0.24, 0.18, 0.14], [0.1, 0, 0], 5 + i, 0.05, 0); ch.ball(FUR, [k * 0.95, 4.83, 0.15], [0.56, 0.42, 0.56], [0, 0, k * -0.35], 18); ch.ball(FUR, [k * 0.55, 4.4, 0.72], [0.55, 0.62, 0.34], [-0.2, 0, 0], 16);
+    // Lông vai nằm rạp, xuôi ra sau.
+    for (let i = 0; i < 16; i++) { const a = (i % 4) * 0.42 - 0.15, q = Math.floor(i / 4) * 0.27 - 0.42, x = 0.95 + Math.sin(a) * 0.5, y = 4.83 + Math.cos(a) * 0.4 * Math.sqrt(1 - q * q) - 0.03, z = 0.15 + q * 0.52; ch.lock([k * x, y, z], [k * Math.sin(a) * 0.45, -0.18 - 0.4 * Math.max(0, q) - 0.35 * Math.sin(a), 0.85], 0.5 + rnd(i, k + 3) * 0.22, 0.13, [0, 0.03, 0], TUFT[i % 3], [Math.cos(a), -k * Math.sin(a), 0], 0.36, 6); } bd.rock(FUR, [k * 0.45, 2.45, 0.35], [0.4, 0.42, 0.42], [0, 0, 0], 13); }
   for (let r = 0; r < 4; r++) for (let i = 0; i < 7; i++) { const t = 0.78 - r * 0.13, a = Math.PI + (i - 3) * 0.48 + (r % 2) * 0.24, p = T.at(t, a, -0.02), n = T.out(t, a); (r < 3 ? ch : bd).lock([p.x, p.y, p.z], [n.x * 0.6, -0.85, n.z * 0.6], 0.62 + rnd(r, i) * 0.25, 0.18, [0, -0.1, 0], TUFT[(r + i) % 3], [n.z, 0, -n.x], 0.4, 4); }
 
   // Đầu khỉ: mặt trần hình tim, mày gồ, mõm nhô, răng nanh, bờm vàng
   skin.chain(['chest', 'neck', 'head'], 0.22, true).sweep(FUR, [[0, 4.65, 0.0, 0.66, 0.6], [0, 5.0, -0.2, 0.5, 0.5], [0, 5.3, -0.45, 0.42, 0.42], [0, 5.42, -0.55, 0.08]], [1, 0, 0], 10, 2, 0.05);
-  dauThan(skin, gold, eye);
+  dauThan(skin, gold, eye); plumes(skin, gold);
 
-  // Cổ giáp chữ V, đai mặt trời, tà gấm viền hai lớp và giáp đá xếp vảy.
+  // Cổ giáp chữ V, đai khoá huy hiệu Mắt Khe, tà gấm viền hai lớp và giáp đá xếp vảy.
   const g = gold.on('chest'), gb = gold.on('body');
   gb.cuff(T, .183,.332,.1, DARK, GOLD, { n:18, rimR:.042 });
   gb.plate(T,.2,.311,-1.57,1.57,.139,18,3,(u,v) => v < .25 || v > .75 ? BRONZE : Math.floor(u*18)%2 ? OCHRE : BLACK);
   gb.cyl(DARK,.46,.45,.16,[0,2.64,-.747],[0,.05,-1],24);
-  for (const r of [.4,.475]) gb.tor(r>.41?GOLD:GILT,r,.024,[0,2.64,-.842],[0,.05,-1],26);
-  for (let i=0;i<16;i++) {
-    const a=i*TAU/16;
-    gb.sweep(ramp(GOLD,GILT),[[Math.cos(a)*.072,2.64+Math.sin(a)*.072,-.856,.047],
-      [Math.cos(a+.12)*.353,2.64+Math.sin(a+.12)*.353,-.848,.005]], [0,0,1],5,1);
-  }
-  gb.ball(OCHRE,[0,2.64,-.863],.105);
+  gb.tor(GOLD,.475,.03,[0,2.64,-.842],[0,.05,-1],26);
+  carveCrest((a,b,c,h)=>gb.triangle(a,b,c,h),[0,2.64,-.836],[0,.05,-1],.37,{ hex:GILT, eye:OCHRE, th:.2 });
   for (const [n,k] of [['L',-1],['R',1]] as const) {
     for (const offset of [0,.098]) {
-      const line = [[1.05,4.97,-.42],[.942,4.63,-.858],[.707,4.32,-1.021],[.46,4.17,-1.061],[0,3.982,-.988]];
+      const line = [[.942,4.63,-.858],[.707,4.32,-1.021],[.46,4.17,-1.061],[0,3.982,-.988]];
       g.wire(line.map(([x,y,z])=>v3([k*x,y-offset,z])), offset ? .027 : .052, offset ? GILT : GOLD);
     }
     for (let i=0;i<3;i++) {
@@ -82,7 +80,7 @@ export function thanModel() {
   skin.chain(['back','bac1'],.35).patch((u,v)=>new THREE.Vector3((u-.5)*(1.15+v*.31),2.51-v*(1.11+.31*Math.sin(u*3.14)),.75+v*.32-Math.abs(u-.5)*.35),
     6,6,CLOTH,{inside:[0,2,0],t:.015,back:CLOTH2,rim:GOLD,rimR:.018});
   // Điểm yếu pha 1: ổ vai treo (vai phải), hai nắp đồng
-  { const a: XYZ = [0.32, 0.05, -0.95]; coreDisc(weak.on('sock'), 0.48, [1.36, 4.6, -0.66], a); gold.on('sock').tor(GOLD, 0.51, 0.07, [1.35, 4.6, -0.63], a, 20); for (let i = 0; i < 6; i++) { const w = (i / 6) * TAU; gold.on('sock').bolt(GILT, [1.36 + Math.cos(w) * 0.5, 4.6 + Math.sin(w) * 0.52, -0.68 + Math.cos(w) * 0.17], a, 0.045); } for (const [n, s] of [['lidA', 1], ['lidB', -1]] as const) gold.on(n).patch((u, v) => { const w = u * Math.PI, r = v * 0.56; return new THREE.Vector3(1.4 + Math.cos(w) * r * 0.95, 4.6 + s * Math.sin(w) * r, -0.88 + v * v * 0.13 + Math.cos(w) * r * 0.32); }, 6, 2, (u) => (Math.floor(u * 6) % 2 ? BRONZE : 0x94632f), { inside: [1.2, 4.6, 0], rim: GILT, rimR: 0.03, t: 0.05, back: BLACK }); }
+  { const a: XYZ = [0.32, 0.05, -0.95]; coreDisc(weak.on('sock'), 0.48, [1.36, 4.6, -0.66], a); gold.on('sock').tor(GOLD, 0.51, 0.07, [1.35, 4.6, -0.63], a, 20); for (let i = 0; i < 6; i++) { const w = (i / 6) * TAU; gold.on('sock').bolt(GILT, [1.36 + Math.cos(w) * 0.5, 4.6 + Math.sin(w) * 0.52, -0.68 + Math.cos(w) * 0.17], a, 0.045); } for (const [n, s] of [['lidA', 1], ['lidB', -1]] as const) gold.on(n).patch((u, v) => { const w = u * Math.PI, r = v * 0.56; return new THREE.Vector3(1.4 + Math.cos(w) * r * 0.95, 4.6 + s * Math.sin(w) * r, -0.88 + v * v * 0.13 + Math.cos(w) * r * 0.32); }, 6, 2, (_, v) => (v > 0.72 ? 0x94632f : BRONZE), { inside: [1.2, 4.6, 0], rim: GILT, rimR: 0.03, t: 0.05, back: BLACK }); }
   // Điểm yếu pha 2: lòng bàn tay trái
   { const [x, y, z] = wristOf(0, -1), a: XYZ = [1, 0, 0], c: XYZ = [x + 0.24, y - 0.36, z]; coreDisc(weak.on('palm'), 0.46, c, a); gold.on('palm').tor(GILT, 0.48, 0.05, c, a, 18); }
   // Điểm yếu pha 3: bánh răng giữa ngực; lõi ở trục, hai cánh che
@@ -92,17 +90,10 @@ export function thanModel() {
       panel.patch((u,v) => {
         const a = v*Math.PI, r = u*.6;
         return new THREE.Vector3(k*Math.sin(a)*r, 4.05+Math.cos(a)*r, -1.36+u*u*.12);
-      },4,12,(_,v) => Math.floor(v*12)%2 ? DARK : 0x492831,
+      },4,12,(u,v) => Math.floor(u*4+v*3)%2 ? DARK : 0x2c1c24,
         { inside:[0,4.05,0], rim:GILT, rimR:.023, t:.05, back:BLACK });
       // Mỗi cánh mang nửa hoa văn để khi mở ngực không còn chi tiết che lõi.
-      for (let j=0;j<6;j++) {
-        const a = (j+.5)*Math.PI/6;
-        const line = (r:number, w:number, z:number): XYZ => [k*r*Math.sin(w),4.05+r*Math.cos(w),z];
-        panel.sweep(ramp(BRONZE,GOLD,GILT),[
-          [...line(.13,a,-1.409),.027],[...line(.29,a+.12,-1.392),.052],
-          [...line(.508,a,-1.343),.004],
-        ], [0,0,1],5,2);
-      }
+      carveCrest((a,b,c,h)=>panel.triangle(a,b,c,h),[0,4.05,-1.365],[0,0,-1],.47,{ hex:GOLD, side:k === 1 ? -1 : 1, th:.13 });
       panel.wire(Array.from({length:15},(_,j)=>{
         const a=j*Math.PI/14;
         return new THREE.Vector3(k*.49*Math.sin(a),4.05+.49*Math.cos(a),-1.352);
@@ -186,7 +177,10 @@ function sonHauVuong(m: THREE.MeshStandardMaterial, rock = false) {
     `);
     shader.fragmentShader = 'varying vec3 bindPos;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
-        float metal = smoothstep(.065, .24, vColor.r-vColor.b)*smoothstep(.03,.17,vColor.g);
+        // Da mặt và răng ngả hồng, vàng thì gần như không có xanh lam: tách theo tỉ lệ để da không bóng như kim loại.
+        float tint = vColor.b/max(vColor.r,.001);
+        float hide = smoothstep(.28,.32,tint)*(1.-smoothstep(.62,.8,tint))*smoothstep(.02,.055,vColor.r);
+        float metal = smoothstep(.065, .24, vColor.r-vColor.b)*smoothstep(.03,.17,vColor.g)*(1.-hide);
         float roughnessFactor = mix(.77,.34,metal);
       `)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .08 + .58*metal;')
@@ -196,7 +190,7 @@ function sonHauVuong(m: THREE.MeshStandardMaterial, rock = false) {
         float scratch=sin(strand)*.105+sin(strand*2.4+p.z*21.)*.065;
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.), 2.7);
         float up = smoothstep(-.55,.8,normal.y+.26*normal.x);
-        outgoingLight *= .93+scratch*(1.-smoothstep(1.2,4.,fwidth(strand)));
+        outgoingLight *= .93+scratch*(1.-hide)*(1.-smoothstep(1.2,4.,fwidth(strand)));
         outgoingLight += diffuseColor.rgb*(.16+.22*up+.26*metal);
         outgoingLight += rim*mix(vec3(.17,.095,.11),vec3(1.05,.58,.21),up)*(.44+.61*metal);
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));

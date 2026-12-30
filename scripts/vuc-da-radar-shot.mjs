@@ -13,10 +13,10 @@ await p.waitForTimeout(4000); await p.click('#dm-start'); await p.waitForFunctio
 const shot = (n) => p.screenshot({ path: `${dir}/${n}_${W}.png` });
 await p.evaluate(() => { const g = window.__game; g.paused = false; g.input.locked = true; setInterval(() => { for (const c of g.chars) if (g.vuc) g.vuc.slot(c).guard = g.time + 9; }, 50); });
 await p.keyboard.press('KeyB'); await p.waitForTimeout(500); await shot('kho_nhom');
-const names = await p.evaluate(() => [...document.querySelectorAll('.vd-panel .guns span')].map((e) => e.textContent)); console.log('nhóm:', names.join(', '));
-for (let n = 1; n <= names.length; n++) { await p.keyboard.press(`Digit${n}`); await p.waitForTimeout(250); console.log(' ', names[n - 1], await p.evaluate(() => [...document.querySelectorAll('.vd-panel .guns button')].map((e) => e.querySelector('span').textContent + (e.querySelector('img') ? '' : ' (THIẾU ẢNH)')).join(', '))); if (n === 5) await shot('kho_sung_may'); if (n === 6) await shot('kho_sung_luc'); await p.keyboard.press('KeyB'); await p.waitForTimeout(150); }
+const names = await p.evaluate(() => [...document.querySelectorAll('.vd-panel .gs-tabs span')].map((e) => e.textContent)); console.log('nhóm:', names.join(', '));
+for (let n = 1; n <= names.length; n++) { await p.click(`.vd-panel .gs-tabs button:nth-child(${n})`); await p.waitForTimeout(250); console.log(' ', names[n - 1], await p.evaluate(() => [...document.querySelectorAll('.vd-panel .gs-grid button')].map((e) => e.querySelector('span').textContent + (e.querySelector('img') ? '' : ' (THIẾU ẢNH)')).join(', '))); if (n === 5) await shot('kho_sung_may'); if (n === 6) await shot('kho_sung_luc'); }
 await p.keyboard.press('KeyB'); await p.waitForTimeout(200);
-for (const s of [1, 2, 3, 4, 5]) {
+for (const s of [1, 2, 3, 13, 5]) {
   await p.evaluate((s) => { const g = window.__game, m = g.vuc; m.attempt = 0; m.phase = 'wave'; m.enterStage(s, true); m.startWave(0); }, s);
   await p.waitForFunction(() => window.__game.vuc.mobs.list.length >= 4); await p.evaluate(() => { window.__game.player.slots.primary.reserve = 5; }); await p.waitForTimeout(900);
   await shot(`dan_radar_ai${s}`);

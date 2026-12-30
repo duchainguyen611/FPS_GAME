@@ -2,7 +2,7 @@ import { keepNav, savedNav } from './navStore';
 import { getPits, lineOfSight, setPits, underWater, type AABB, type Pit } from './collision';
 import { buildNavRadar } from './navRadar';
 import { buildMapData, CELL, GRID, inRect, ORIGIN, setMapBounds, type MapData, type MapId, type P, type Rect, type UtilSpot } from './mapData';
-import { NavGrid, type NavPoint } from './nav';
+import { NavGrid, type NavPoint, type NavSave } from './nav';
 
 /**
  * Dựng bản đồ và lưới đường đi. Bản đồ mới (không có dữ liệu chiến thuật viết tay như Phố Chợ):
@@ -37,6 +37,14 @@ export function prepareMap(id: MapId = 'hue'): { map: MapData; nav: NavGrid } {
 }
 const prepared = new Map<MapId, { map: MapData; nav: NavGrid; bounds: { cell: number; grid: number; origin: number }; pits: Pit[] }>();
 
+/** Chỉ tính lưới đường đi, không nhớ gì (luồng phụ navWorker.ts gọi). */
+export function computeNav(id: MapId): NavSave {
+  setPits([]);
+  const map = buildMapData(id), nav = new NavGrid([], undefined, true);   // sau buildMapData: lấy đúng gốc, cỡ của bản đồ này
+  for (const _ of nav.steps(navBoxes(map))) { /* chạy hết */ }
+  return nav.save();
+}
+
 /** Hộp để dựng lưới đi lại: thêm vùng cấm bước (khe sâu của Khe Vọng). Bản đồ không khai báo thì y như cũ. */
 const navBoxes = (map: MapData): AABB[] => (map.navBlocks?.length ? [...map.boxes, ...map.navBlocks] : map.boxes);
 
@@ -51,7 +59,7 @@ const building = new Map<MapId, { finish: () => void; done: Promise<void> }>();
  * Khác prepareMap: KHÔNG đặt kích thước bản đồ chung thành của `id` khi xong.
  * @example await prepareMapAsync('sai_gon', () => new Promise((r) => requestAnimationFrame(() => r())));
  */
-export function prepareMapAsync(id: MapId, pause: () => Promise<void>, budgetMs = 8): Promise<void> {
+export function prepareMapAsync(id: MapId, pause: () => Promise<void>, budgetMs: () => number = () => 8): Promise<void> {
   if (prepared.has(id)) return Promise.resolve();
   const old = building.get(id);
   if (old) return old.done;
@@ -91,7 +99,7 @@ export function prepareMapAsync(id: MapId, pause: () => Promise<void>, budgetMs 
     } finally { restore(outer); }
   };
   const done = (async () => {
-    while (!finished) { await pause(); run(budgetMs); }
+    while (!finished) { await pause(); run(budgetMs()); }
   })();
   building.set(id, { finish: () => run(Infinity), done });
   return done;
@@ -237,7 +245,14 @@ function deriveTactics(map: MapData, nav: NavGrid) {
   for (const _ of deriveTacticsSteps(map, nav)) { /* chạy hết */ }
 }
 
-/** {@link deriveTactics} chia bước: dừng được trước mỗi khu bom và trước phần giữ giữa (prepareMapAsync). */
+/** Chấm điểm từng chỗ đứng (dò tầm nhìn, chỗ nấp quanh đó: chậm), dừng được sau mỗi vài chỗ. */
+function* scoreSpots(ps: Pt[], score: (p: Pt) => number): Generator<void, { p: Pt; s: number }[], void> {
+  const out: { p: Pt; s: number }[] = [];
+  for (let i = 0; i < ps.length; i++) { if ((i & 7) === 7) yield; out.push({ p: ps[i], s: score(ps[i]) }); }
+  return out;
+}
+
+/** {@link deriveTactics} chia bước: dừng được giữa các tuyến đường, các chỗ đứng đang xét (prepareMapAsync). */
 function* deriveTacticsSteps(map: MapData, nav: NavGrid): Generator<void, void, void> {
   const boxes = map.boxes;
   const tSpawn = centroid(map.spawns.attack), dSpawn = centroid(map.spawns.defend);
@@ -260,6 +275,7 @@ function* deriveTacticsSteps(map: MapData, nav: NavGrid): Generator<void, void, 
       const cutMain = cutBefore(main, r, 2, 5);
       if (cutMain) cands.push({ ps: cutMain, score: 1 + (midZone && crosses(cutMain, midZone) ? 0.5 : 0) });
       for (const co of named) {
+        yield;
         if (inRect(grow(r, 4), co.x, co.z)) continue;
         if (map.zones.some((z) => (z.id === 'T' || z.id === 'D') && inRect(z, co.x, co.z))) continue;
         const a = pathOf(nav, tSpawn, co), b = a && pathOf(nav, co, center);
@@ -290,7 +306,8 @@ function* deriveTacticsSteps(map: MapData, nav: NavGrid): Generator<void, void, 
     const entries = routes.map((rt) => rt[rt.length - 1]);
 
     // ── Chỗ giữ của phe Phòng thủ ──
-    const cands = standSpots(nav, grow(r, 3), 2).map((p) => {
+    yield;
+    const cands = yield* scoreSpots(standSpots(nav, grow(r, 3), 2), (p) => {
       let s = 0;
       const de = entries.length ? Math.min(...entries.map((e) => d2(e, p))) : 15;
       s += 2 - Math.abs(de - 15) / 6;
@@ -298,22 +315,22 @@ function* deriveTacticsSteps(map: MapData, nav: NavGrid): Generator<void, void, 
       if (coverNear(boxes, p, 1.4)) s += 1;
       if (p.y > center.y + 0.8) s += 0.8;                         // chỗ cao (ban công, sân thượng)
       if (d2(p, tSpawn) > d2(center, tSpawn)) s += 0.5;          // sâu trong khu (xa phía Tấn công)
-      return { p, s };
+      return s;
     });
     const holds = pickSpread(cands, 4, 6).filter((h) => pathOf(nav, dSpawn, h));
     map.holds[site] = (holds.length ? holds : [center]).map(pt);
 
     // ── Chỗ đặt bom: trong khu, sát chỗ nấp, xa lối vào ──
     const inner: Rect = grow(r, -1);
-    const plant = standSpots(nav, inner, 1.5)
-      .filter((p) => Math.abs(p.y - center.y) < 1.2 && !underWater(p.x, p.z))   // dưới nước không đặt bom được
-      .map((p) => {
-        let s = coverNear(boxes, p, 1.2) ? 2 : 0;
-        const de = entries.length ? Math.min(...entries.map((e) => d2(e, p))) : 10;
-        if (de > 6) s += 1;
-        s -= d2(p, center) / 30;
-        return { p, s };
-      });
+    yield;
+    const dry = standSpots(nav, inner, 1.5).filter((p) => Math.abs(p.y - center.y) < 1.2 && !underWater(p.x, p.z));   // dưới nước không đặt bom được
+    const plant = yield* scoreSpots(dry, (p) => {
+      let s = coverNear(boxes, p, 1.2) ? 2 : 0;
+      const de = entries.length ? Math.min(...entries.map((e) => d2(e, p))) : 10;
+      if (de > 6) s += 1;
+      s -= d2(p, center) / 30;
+      return s;
+    });
     const spots = pickSpread(plant, 4, 5);
     map.plantSpots[site] = (spots.length ? spots : [center]).map(pt);
 
@@ -349,13 +366,15 @@ function* deriveTacticsSteps(map: MapData, nav: NavGrid): Generator<void, void, 
   const mc: Pt = { x: (mid.minX + mid.maxX) / 2, z: (mid.minZ + mid.maxZ) / 2, y: 0 };
   mc.y = nav.heightsAt(mc.x, mc.z)[0] ?? 0;
   // Phe Thủ tới không muộn hơn phe Công (theo đường đi thật); khu giữa sát bãi Công thì nới vùng tìm ra phía Thủ
-  const fromD = nav.distanceField(dSpawn.x, dSpawn.z, dSpawn.y), fromT = nav.distanceField(tSpawn.x, tSpawn.z, tSpawn.y);
+  const fromD = nav.distanceField(dSpawn.x, dSpawn.z, dSpawn.y);
+  yield;
+  const fromT = nav.distanceField(tSpawn.x, tSpawn.z, tSpawn.y);
   const ctFirst = (p: Pt) => nav.distanceAt(fromD, p.x, p.z, p.y) + MID_HOLD.lead <= nav.distanceAt(fromT, p.x, p.z, p.y);
   let midHolds: Pt[] = [];
   for (const g of MID_HOLD.grow) {
-    const midCands = standSpots(nav, grow(mid, g), 2)
-      .filter(ctFirst)
-      .map((p) => ({ p, s: (lineOfSight(boxes, eye(p), eye(mc, 1.2)) ? 2 : 0) + (coverNear(boxes, p, 1.4) ? 1 : 0) - d2(p, mc) / 20 }));
+    yield;
+    const midCands = yield* scoreSpots(standSpots(nav, grow(mid, g), 2).filter(ctFirst),
+      (p) => (lineOfSight(boxes, eye(p), eye(mc, 1.2)) ? 2 : 0) + (coverNear(boxes, p, 1.4) ? 1 : 0) - d2(p, mc) / 20);
     midHolds = pickSpread(midCands, MID_HOLD.count, MID_HOLD.gap).filter((h) => pathOf(nav, dSpawn, h));
     if (midHolds.length >= MID_HOLD.count) break;
   }

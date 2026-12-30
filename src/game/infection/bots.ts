@@ -12,8 +12,9 @@ import { blockedAt, floorAt, lineOfSight, supportBelow } from '../../world/colli
 import type { NavPoint } from '../../world/nav';
 import { AREAS, CAGE, HOP, JUMP_LINKS, landing, LEAP_LINKS, mustCrawl, PERCHES, RAMPART, type Area, type At, type Climb, type Perch } from '../../world/coLang/layout';
 import { RADIUS, type Character } from '../character';
+import { pickBotGun } from '../botGuns';
 import { WEAPONS, type GrenadeId, type GunId } from '../weapons';
-import { AI, BOT, CLAW, clawOf, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, REGEN, SCORE, SKILL, THROW, ZOMBIES, type HeroId } from './config';
+import { AI, BOT, CLAW, clawOf, clawRange, HEROES, HERO_LIST, HERO_REACH_Y, HERO_WINDOW, IMPULSE, INFECTION, PARASITE, REGEN, SCORE, SKILL, THROW, ZOMBIES, type HeroId } from './config';
 import { GRENADE_RULES } from '../grenadePhysics';
 import { HOPS, landed, steerJump } from './hops';
 import { reserveFrac, type InfectionMode } from './mode';
@@ -95,10 +96,11 @@ const _eye = new Vector3(), _t = new Vector3();
 const GUNS = (kinds: string[], slot: string) => (Object.values(WEAPONS).filter((d) => d.slot === slot && kinds.includes(d.kind)).map((d) => d.id) as GunId[]);
 /** Nhóm súng bot chọn trong shop (đa dạng theo nhóm, mục 13.2). */
 const POOLS: { ids: GunId[]; w: number }[] = [
-  { ids: ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553'], w: 0.44 },
-  { ids: GUNS(['smg'], 'primary'), w: 0.24 },
-  { ids: GUNS(['shotgun'], 'primary'), w: 0.14 },
-  { ids: ['m249', 'negev'], w: 0.18 },
+  { ids: ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'scar_l', 'scar_h', 'xm8', 'ktr08', 'ar70'], w: 0.4 },
+  { ids: GUNS(['smg'], 'primary'), w: 0.22 },
+  { ids: GUNS(['shotgun'], 'primary'), w: 0.12 },
+  { ids: ['m249', 'negev', 'm240b', 'm240_tesla', 'rpk', 'gatling'], w: 0.2 },
+  { ids: ['kar98k', 'vsk94', 'm200', 'barrett'], w: 0.06 },   // bắn tỉa: ít thôi, quái áp sát thì khó đỡ
 ];
 const NADES: GrenadeId[][] = [['luuNo', 'luuChay'], ['luuNo', 'luuNo'], ['luuChay', 'luuNo']];
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -223,7 +225,7 @@ export class InfectionBots {
   pickLoadout(c: Character) {
     let r = Math.random();
     const pool = POOLS.find((p) => (r -= p.w) < 0) ?? POOLS[0];
-    c.dmLoadout.primary = pick(pool.ids);
+    c.dmLoadout.primary = pickBotGun(pool.ids);
     c.dmLoadout.secondary = pick(['deagle', 'usp_s', 'five_seven', 'tec9', 'p250', 'cz75', 'dual_berettas'] as GunId[]);
     this.m.setNades(c, pick(NADES));
   }
@@ -653,7 +655,8 @@ export class InfectionBots {
     }
     c.eye(_eye);
     const h = (x.d < 14 && this.cfg.aimErr < 3 ? 1.6 : 1.25) * o.hitScale[1];
-    const dx = o.pos.x - _eye.x, dz = o.pos.z - _eye.z, dh = Math.hypot(dx, dz), dy = o.pos.y + h - _eye.y;
+    const ahead = o.headLean() * (h > 1.5 * o.hitScale[1] ? 1 : 0.4);   // ngắm đúng chỗ đầu, ngực đang chìa ra trước
+    const dx = o.pos.x - Math.sin(o.yaw) * ahead - _eye.x, dz = o.pos.z - Math.cos(o.yaw) * ahead - _eye.z, dh = Math.hypot(dx, dz), dy = o.pos.y + h - _eye.y;
     const off = this.turn(c, yawTo(dx, dz) + b.errY, Math.atan2(dy, dh) + b.errP - Math.min(4, c.recoil) * 0.0035, dt);
     this.manage(b, x.d);
     if (def.slot !== 'primary' && def.slot !== 'secondary') {
@@ -872,7 +875,7 @@ export class InfectionBots {
     const c = b.c, C = AI.chase, def = ZOMBIES[this.m.slot(c).cls], dx = x.k.x - c.pos.x, dz = x.k.z - c.pos.z, d = Math.hypot(dx, dz) || 1;
     if (!x.k.visible || d < C.min || d > C.max || Math.abs(x.k.y - c.pos.y) > CLAW.reachY) return false;
     const away = ((x.k.vx ?? 0) * dx + (x.k.vz ?? 0) * dz) / d, close = def.speed * (def.mods?.speed ?? 1) - away;
-    return d - CLAW.light.range < close * def.duration * C.sure;
+    return d - clawRange(def.id, false) < close * def.duration * C.sure;
   }
   private cast(b: Mind) {
     const s = this.m.slot(b.c), kind = ZOMBIES[s.cls].kind;
@@ -959,9 +962,9 @@ export class InfectionBots {
         step = d > 0.9 ? { x: ax / l, z: az / l, jump: dy > 0.5 && c.onGround && d < 2.2 } : step;
         b.mark = { x: c.pos.x, z: c.pos.z, t: g.time };
       }
-      const s = m.slot(c), skin = CLAW.edge ? RADIUS * o.hitScale[0] : 0, near = clawOf(s.boss, false).range + skin, far = clawOf(s.boss, true).range + skin, off = this.turn(c, yawTo(dx, dz), clamp(Math.atan2(dy, d), -0.9, 0.9), dt, 1.5);
+      const s = m.slot(c), skin = CLAW.edge ? RADIUS * o.hitScale[0] : 0, cls = s.boss ? 'boss' : s.cls, near = clawRange(cls, false) + skin, far = clawRange(cls, true) + skin, off = this.turn(c, yawTo(dx, dz), clamp(Math.atan2(dy, d), -0.9, 0.9), dt, 1.5);
       // Cào thường khi vừa tầm, cào mạnh khi với thêm; đang ẩn thân thì chờ chắc tầm mới cào
-      if (d < (m.hidden(c) ? near - 0.35 : CLAW.edge ? far - 0.1 : near + 0.35) && Math.abs(dy) < CLAW.reachY && off < 0.6) m.attack(c, d > near);
+      if (d < (CLAW.edge ? (m.hidden(c) ? near - 0.1 : far) : near + (m.hidden(c) ? -0.35 : 0.35)) && Math.abs(dy) < CLAW.reachY && off < 0.6) m.attack(c, d > near - (CLAW.edge ? 0.05 : 0));
       // Vượn Dịch đang có cú nhảy: phóng thẳng về phía mục tiêu, kể cả khi họ đứng trên bệ
       if (c.jumpMul > SKILL.shadeJump && c.onGround && !b.jump && d > 2.6 && d < 8 && dy < 2.2 && off < 0.4 && this.leapClear(c, o.pos)) { direct = true; step = { x: dx / d, z: dz / d, jump: true }; }
       if (!direct && d < 2.4 && dy > 0.6 && dy < 1.4 && c.onGround) step.jump = true;
@@ -1026,7 +1029,7 @@ export class InfectionBots {
     const { m, g } = this, c = b.c, t = g.time, sw = m.lastSwing.get(o.id), q = HEROES[m.slot(c).hero!].q, boss = m.slot(o).boss;
     if (!sw || !CLAW.edge) return;
     const a = clawOf(boss, sw.heavy), end = sw.at + a.hits.at(-1)!;
-    if (t > end || d > a.range + RADIUS * c.hitScale[0] + 0.4) return;
+    if (t > end || d > clawRange(boss ? 'boss' : m.slot(o).cls, sw.heavy) + RADIUS * c.hitScale[0] + 0.4) return;
     if (b.seen.id !== o.id || b.seen.n !== sw.n) b.seen = { id: o.id, n: sw.n, at: sw.at + this.cfg.react[0] + Math.random() * (this.cfg.react[1] - this.cfg.react[0]) };
     if (t < b.seen.at) return;
     if (q.kind === 'dash') {
@@ -1080,7 +1083,7 @@ export class InfectionBots {
           // E: Hộ Vệ chờ đông; Lưỡi Kiếm chỉ cam kết khi còn trong tầm; Lôi Kích để dành phá khiên, Quái Trùm hoặc con còn nhiều máu
           const e = s.hero === 'guardian' ? pack >= Math.min(2, m.rules.infectedLeft) : s.hero === 'blade' ? pack >= 1 && d < h.e.range + skin - 0.3 && o.health > h.light.dmg : pack >= 1 && (shield || m.slot(o).boss || o.health > sum(h.heavy));
           if (e) this.useHero(b, 'E');
-          if (d < h.light.range + skin - 0.1 || (d < h.heavy.range + skin && !CLAW.edge)) m.attack(c, o.health > sum(h.light) && d > clawOf(m.slot(o).boss, false).range + (CLAW.edge ? RADIUS : 0) - 0.4 && o.health <= sum(h.heavy));
+          if (d < h.light.range + skin - 0.1 || (d < h.heavy.range + skin && !CLAW.edge)) m.attack(c, o.health > sum(h.light) && d > clawRange(m.slot(o).boss ? 'boss' : m.slot(o).cls, false) + (CLAW.edge ? RADIUS : 0) - 0.4 && o.health <= sum(h.heavy));
           else if (h.q.kind === 'dash' && b.state === 'HeroFight' && d > 5 && this.threats(b, 1).filter((k) => k.d < 9).length <= (AI.smart.hero ? AI.heroHunt.dash : 3)) this.useHero(b, 'Q');
         }
       } else this.turn(c, yawTo(dx, dz), 0, dt);

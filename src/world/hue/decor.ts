@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AABB } from '../collision';
 import type { MapData, ShopFront } from '../mapData';
 import { paintAtlas } from '../hue';
+import { fixZFighting } from '../zFight';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DISPLAY_DEPTH_SCALE, DISPLAY_WALL_GAP, displayKind, displayWidthScale, SHOP, SHOP_STREETS } from './frontage';
 import { hueHouses } from './build';
@@ -44,9 +45,9 @@ export const DECOR = {
 
 /** Phố buôn bán: mặt tiền quay ra đây thì có biển quán. */
 const SIGNS: [string, string, string][] = [
-  ['BÚN BÒ', 'Gia truyền', '#8c1f1a'], ['CƠM HẾN', 'Hến xúc bánh tráng', '#1f4f7a'], ['CHÈ HẺM', 'Chè 36 món', '#6a2a6a'],
-  ['BÁNH BÈO - NẬM - LỌC', 'Đặc sản cố đô', '#8c1f1a'], ['MÈ XỬNG - TÔM CHUA', 'Quà cố đô', '#7a4a12'],
-  ['NÓN LÁ - LỤA TÍM', 'Áo dài tím', '#4a2a6a'], ['TRÀ CUNG ĐÌNH', 'Trà thảo mộc', '#2a5a2a'], ['NEM LỤI', 'Bánh tráng - Rau sống', '#8c1f1a'],
+  ['BÚN BÒ', 'Gia truyền', '#8c1f1a'], ['CƠM HẾN', 'Hến xúc bánh tráng', '#1f4f7a'], ['CHÈ NGỌT', 'Chè hạt sen', '#6a2a6a'],
+  ['BÁNH BÈO - NẬM - LỌC', 'Đặc sản cố đô', '#8c1f1a'], ['KẸO MÈ - MỨT GỪNG', 'Quà cố đô', '#7a4a12'],
+  ['NÓN LÁ - LỤA TÍM', 'Áo dài tím', '#4a2a6a'], ['TRÀ SEN', 'Trà thảo mộc', '#2a5a2a'], ['NEM LỤI', 'Bánh tráng - Rau sống', '#8c1f1a'],
 ];
 
 function hash(a: number, b: number) {
@@ -573,6 +574,7 @@ const FOOD_COUNTERS = new Set(['pho', 'snail', 'banhmi', 'coffee', 'cakes', 'bee
 
 async function addShopDisplays(group: THREE.Group, shops: ShopFront[]) {
   displayModels ??= new GLTFLoader().loadAsync(new URL('../assets/map/hue_shop_displays_v1.glb', location.href).href)
+    .then((g) => { fixZFighting(g.scene); return g; })   // mặt chè trùng miệng tô: tách ra cho khỏi nháy
     .catch((error) => { displayModels = undefined; throw error; });
   const { scene } = await displayModels;
   const transform = new THREE.Object3D();

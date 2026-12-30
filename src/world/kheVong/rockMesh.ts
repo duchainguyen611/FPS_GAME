@@ -10,7 +10,7 @@ export interface Rocks { rock: (THREE.BufferGeometry | null)[]; coarse: (THREE.B
 type Light = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => readonly [number, number, number];
 
 const lin = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b] as const; };
-const MUD = lin(0x86888b), SILT = lin(0xabaeb0), SAND = lin(0xcbc5b6), RUSTY = lin(0xc08a58), EARTH = lin(0x9c7c58), GRASS = lin(0x7f8f4c), DRY = lin(0xa79a62), MOSS = lin(0x72824a), DUST = lin(0xbdb4a2), COAL = lin(0x4d5057), DIRT = lin(0x7a6a57);
+const MUD = lin(0x86888b), SILT = lin(0xabaeb0), SAND = lin(0xcbc5b6), RUSTY = lin(0xc08a58), EARTH = lin(0x9c7c58), GRASS = lin(0x7f8f4c), DRY = lin(0xa79a62), MOSS = lin(0x72824a), DUST = lin(0xbdb4a2), DIRT = lin(0x7a6a57);
 const ICO: number[] = []; const ICO_F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
 { const t = 1.618, k = 1 / Math.hypot(1, t); for (const [x, y, z] of [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]) ICO.push(x * k, y * k, z * k); }
 
@@ -85,7 +85,7 @@ export class RockMesh {
         for (let k = first[v]; k < first[v + 1]; k++) { const m = adj[k] * 3, d = fn[m] * nx + fn[m + 1] * ny + fn[m + 2] * nz; if (d > crease) { sx += fn[m]; sy += fn[m + 1]; sz += fn[m + 2]; } }
         const l = Math.hypot(sx, sy, sz) || 1; N[b][w] = sx / l; N[b][w + 1] = sy / l; N[b][w + 2] = sz / l;
         const u = o * 6 + c * 2; U[b][u] = (flat ? x : g ? (edge ? x * g.nx + z * g.nz : x * g.dx + z * g.dz) : xz ? z : x) + shift; U[b][u + 1] = flat ? z : y;
-        if (tone) { const k = (0.75 + rnd(v, 3) * 0.5) * a[q + 2], m = tone === TONE.coal ? COAL : DIRT; C[b][w] = m[0] * k; C[b][w + 1] = m[1] * k; C[b][w + 2] = m[2] * k; } else { C[b][w] = col[q]; C[b][w + 1] = col[q + 1]; C[b][w + 2] = col[q + 2]; }
+        if (tone) { const k = (0.75 + rnd(v, 3) * 0.5) * a[q + 2], m = tone === TONE.coal ? castAt(z).seam : DIRT; C[b][w] = m[0] * k; C[b][w + 1] = m[1] * k; C[b][w + 2] = m[2] * k; } else { C[b][w] = col[q]; C[b][w + 1] = col[q + 1]; C[b][w + 2] = col[q + 2]; }
       }
     }
     const geo = (P: Float32Array, N: Float32Array, U: Float32Array, C: Float32Array) => {
@@ -122,17 +122,19 @@ export class RockMesh {
   }
 }
 
+/** Độ sáng nền (tuyến tính) khi không có tầng đá: màu thật nằm ở ảnh đá của sân. */
+const PLAIN = 0.46;
 /** Màu đá tại một điểm: tầng đá uốn lượn, vết ố rỉ, rêu trên mặt ngửa, tối ở chỗ lõm và mặt úp. */
 function shade(x: number, y: number, z: number, ny: number, cav: number, soil: number, wet: number, dark: number, out: [number, number, number]) {
-  const bend = (n2(x / 19, z / 19, 21) - 0.5) * 4.4, l = n1((y + bend) / 1.35, 22), big = n3(x / 6.5, y / 5, z / 6.5, 23), rust = sm(0.58, 0.82, n3(x / 3.6, y / 6.5, z / 3.6, 24)) * 0.6;
+  const t = castAt(z);
+  const bend = (n2(x / 19, z / 19, 21) - 0.5) * 4.4, l = n1((y + bend) / 1.35, 22), big = n3(x / 6.5, y / 5, z / 6.5, 23), rust = sm(0.58, 0.82, n3(x / 3.6, y / 6.5, z / 3.6, 24)) * 0.6 * t.rust;
   const a = sm(0.18, 0.42, l), b = sm(0.52, 0.74, l), grass = sm(0.5, 0.95, soil + (n2(x / 2.3, z / 2.3, 25) - 0.5) * 0.7), earth = sm(0.05, 0.6, soil) * 0.75;
-  const up = sm(0.45, 0.85, ny), moss = up * sm(0.42, 0.7, n2(x / 3.3, z / 3.3 + y * 0.3, 26)) * sm(1.2, 3.5, y) * 0.8, dust = up * 0.45;
+  const up = sm(0.45, 0.85, ny), moss = up * sm(0.42, 0.7, n2(x / 3.3, z / 3.3 + y * 0.3, 26)) * sm(1.2, 3.5, y) * Math.min(1, 0.8 * t.moss), dust = up * 0.45;
   const dry = n2(x / 7, z / 7, 27), k = (0.92 + big * 0.42) * (1 - Math.min(0.5, Math.max(-0.2, cav * 1.25))) * (1 - 0.3 * sm(0.1, 0.7, -ny)) * (0.8 + 0.2 * sm(-0.2, 1.6, y)) * (1 - wet * 0.42) * dark;
   for (let i = 0; i < 3; i++) {
-    let c = mix(mix(MUD[i], SILT[i], a), SAND[i], b); c = mix(c, RUSTY[i], rust); c = mix(c, EARTH[i], earth); c = mix(c, DUST[i], dust * (1 - grass)); c = mix(c, MOSS[i], moss * (1 - grass)); c = mix(c, mix(GRASS[i], DRY[i], dry), grass * (0.55 + 0.45 * up));
+    let c = mix(PLAIN, mix(mix(MUD[i], SILT[i], a), SAND[i], b), t.band); c = mix(c, RUSTY[i], rust); c = mix(c, EARTH[i], earth); c = mix(c, DUST[i], dust * (1 - grass)); c = mix(c, MOSS[i], moss * (1 - grass)); c = mix(c, mix(GRASS[i], DRY[i], dry), grass * (0.55 + 0.45 * up));
     out[i] = c * k * (1 + wet * (i - 1) * 0.05);
   }
-  const t = castAt(z); if (!t) return;   // sắc riêng của tám sân thêm
   const lay = t.k * sm(0.25, 0.75, ny + (n2(x / 1.7, z / 1.7, 28) - 0.5) * 0.5) * sm(0.4, 1.6, y), lum = 0.62 + big * 0.5;
   for (let i = 0; i < 3; i++) out[i] = mix(out[i] * t.rock[i], t.top[i] * lum * dark, lay);
 }

@@ -14,7 +14,7 @@ export const mapCaveGates = (boxes: AABB[]): AABB[] => gatesOf.get(boxes) ?? [];
 /** Các cửa hang nằm trong danh sách hộp của bản đồ này (chế độ Vực Đá đóng / mở). */
 export const mapDoors = (boxes: AABB[]): Door[] => doorsOf.get(boxes) ?? [];
 
-/** Dữ liệu bản đồ Vượt ải: mười ba sân trong ba khe mỏ, không có khu đặt bom, `sites` chỉ là mốc kỹ thuật. */
+/** Dữ liệu bản đồ Vượt ải: mười hai sân trong ba khe mỏ, không có khu đặt bom, `sites` chỉ là mốc kỹ thuật. */
 export function buildKheVongMapData(): MapData {
   setMapBounds(KV.cell, KV.grid, KV.origin);
   setPits(pits());

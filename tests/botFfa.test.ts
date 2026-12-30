@@ -11,7 +11,7 @@ describe('bot phân biệt đấu đơn / đấu đội', () => {
   it.each([
     ['Tử chiến / Vua súng', { deathmatch: true, ffa: true }, false],
     ['Đấu đội', { deathmatch: true, ffa: false }, true],
-    ['Đặt bom', { deathmatch: false }, true],
+    ['Đặt lõi', { deathmatch: false }, true],
   ])('%s', (_name, w, mate) => {
     expect(isMate(me, sameTeam, w)).toBe(mate);
     expect(isMate(me, foe, w)).toBe(false);

@@ -17,8 +17,8 @@ const deep = (c: Cave, o: { x: number }) => (c.wall - o.x) * c.side;
 const fine = (stage: number, o: Mob) => inRoom(stage, o.x, o.z) || inCave(o.x, o.z);
 
 describe('Hang của ba khe mỏ', () => {
-  it('giữ 22 hang ban đầu, mỗi sân có hang hai bên', () => {
-    expect(CAVES.filter((c) => c.stage <= 5)).toHaveLength(22);
+  it('giữ 16 hang của bốn sân gốc còn dùng, mỗi sân có hang hai bên', () => {
+    expect(CAVES.filter((c) => c.stage <= 5)).toHaveLength(16);
     for (const s of STAGES) expect(new Set(cavesOf(s).map((c) => c.side)).size).toBe(2);
   });
   it.each(STAGES)('sân %i, từng loài của tầng ra khỏi mọi miệng hang đúng giờ', (stage) => {

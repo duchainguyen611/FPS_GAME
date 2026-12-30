@@ -39,8 +39,8 @@ describe('âm thanh trong trận bắn dày', () => {
     for (let i = 0; i < 1200; i++) {   // 20 giây, 60 phát mỗi giây
       ctx.currentTime = i / 60;
       a.occluder = () => (i % 2 ? 0.8 : 0);
-      a.shot('rifle', i % 5 ? pos : null, 'm249'); a.impact(pos, 'metal'); a.zombieGrowl(pos, i, true); a.painCry(pos, i);
-      if (i % 60 === 0) { a.reload(pos); a.monsterRoar(); a.siren(1); }
+      a.shot('rifle', i % 5 ? pos : null, 'm249'); a.impact(pos, 'metal'); a.mobGrowl(pos, i, true); a.painCry(pos, i);
+      if (i % 60 === 0) { a.reload(pos); a.siren(1); }
       a.setListener(pos, 0, 0, -1);
     }
     expect(joined()).toBeLessThan(1000);   // chỉ còn những tiếng đang kêu

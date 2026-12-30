@@ -18,7 +18,7 @@
  * Mọi cánh tay duỗi THẲNG như tư thế bắn hai tay thẳng: vai – khuỷu – cổ tay – bàn tay một đường (fpHandRig.ts, STRAIGHT),
  *   nên trục bàn tay (pitch / yaw của tay trái, độ nghiêng tay phải trên báng) quyết định cánh tay đi về đâu.
  */
-export interface HandGrip { top: [number, number, number]; bottom: [number, number, number]; halfW: number; front: number; trigger: [number, number, number]; index: number; thumb?: number }
+export interface HandGrip { top: [number, number, number]; bottom: [number, number, number]; halfW: number; front: number; trigger: [number, number, number]; index: number; thumb?: number; /** Tay phải súng dài: độ chếch bàn tay riêng (rad) thay GRIP_BENT.down; âm = ngón chúc xuống về trước, cho báng liền cổ (Kar98k). */ down?: number; /** Cò bị thân súng che (AUG): lúc bắn ngón trỏ đứng yên, không bóp. */ covered?: boolean; /** Khe cò hẹp hơn ngón tay (P90): ngón trỏ cứ lách vào cò, không duỗi ra vì chạm mép khe. */ snug?: boolean }
 export interface GripSpec {
   right?: HandGrip;
   left?: {
@@ -60,6 +60,12 @@ export interface GripSpec {
    * đứng, khuỷu gập quá (> 95°) — dời vai ra sau / xuống / sang phải cho khuỷu gập như cầm AK (~75°).
    */
   realR?: [number, number, number];
+  /** Súng dài có cổ báng liền thân (báng gỗ, báng bắn tỉa): hướng cẳng tay phải trong hệ súng, từ khuỷu tới cổ tay (+x sang trái, +y lên, +z tới nòng) — khuỷu mở sang phải để ống tay không cắt qua báng. */
+  foreR?: [number, number, number];
+  /** Độ cao (m, hệ súng) của đỉnh phần băng đạn tay trái nắm được — bỏ dây đạn / cổ nối phía trên hộp, trống (mặc định: cả băng). */
+  magTop?: number;
+  /** Hộp / trống to: dời chỗ áp lòng bàn tay (m, hệ súng) để cổ tay áo không chạm mép hộp. */
+  magShift?: [number, number, number];
 }
 
 /**
@@ -102,14 +108,16 @@ export const FP_GRIPS: Record<string, GripSpec> = {
   famas: {
     right: { top: [0, 0.0091, -0.0099], bottom: [0, -0.0822, -0.0361], halfW: 0.016, front: 0.017, trigger: [0, -0.0149, 0.0266], index: 0.0195 },
     left: { at: [-0.0202, 0.0076, 0.222], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.0315, 0.282], mode: 'mag', fore: [0.955, 0.284] },
+    foreR: [0.45, 0.7, 0.55],
   },
   sg553: {
     right: { top: [0, 0.0145, -0.0083], bottom: [0, -0.0768, -0.0345], halfW: 0.016, front: 0.017, trigger: [0, -0.0095, 0.0266], index: 0.0165 },
     left: { at: [-0.0186, 0.0091, 0.2901], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.033, 0.3501], mode: 'mag', fore: [0.955, 0.284] },
   },
   aug: {
-    right: { top: [0, -0.0009, 0.038], bottom: [0, -0.0959, 0.034], halfW: 0.026, front: 0.017, trigger: [0, -0.0249, 0.0717], index: 0.025 },
+    right: { top: [0, -0.0009, 0.038], bottom: [0, -0.0959, 0.034], halfW: 0.026, front: 0.017, trigger: [0, -0.0249, 0.0717], index: 0.025, covered: true },
     foregrip: { top: [0, 0.033, 0.1912], bottom: [0, -0.0584, 0.1651], halfW: 0.015, front: 0.015, trigger: [0, 0.0103, 0.2034], index: 0.065, thumb: 0.045, down: 0.3, fore: [1.2, 0.7] },
+    foreR: [0.45, 0.7, 0.55],
   },
   glock18: {
     right: { top: [0, 0.0153, -0.0049], bottom: [0, -0.0751, -0.034], halfW: 0.014, front: 0.0178, trigger: [0, -0.0087, 0.0256], index: 0.0257 },
@@ -164,8 +172,9 @@ export const FP_GRIPS: Record<string, GripSpec> = {
     left: { at: [-0.0158, -0.0289, 0.225], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.0379, -0.009, 0.285], mode: 'mag', fore: [0.955, 0.284] },
   },
   p90: {
-    right: { top: [0, -0.012, -0.04], bottom: [0, -0.104, -0.058], halfW: 0.026, front: 0.017, trigger: [0, -0.0294, 0.0075], index: 0.022 },
+    right: { top: [0, -0.012, -0.04], bottom: [0, -0.104, -0.058], halfW: 0.026, front: 0.017, trigger: [0, -0.0294, 0.0075], index: 0.022, snug: true },
     left: { at: [-0.0201, -0.0809, 0.09], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, -0.057, 0.12], mode: 'mag', fore: [0.955, 0.284] },
+    foreR: [0.45, 0.7, 0.55],
   },
   mp9: {
     right: { top: [0, 0.017, -0.0074], bottom: [0, -0.0742, -0.0339], halfW: 0.016, front: 0.0152, trigger: [0, -0.007, 0.0256], index: 0.0195 },
@@ -177,15 +186,17 @@ export const FP_GRIPS: Record<string, GripSpec> = {
   },
   mp5sd: {
     right: { top: [0, 0.0091, -0.0332], bottom: [0, -0.0812, -0.0626], halfW: 0.019, front: 0.0184, trigger: [0, -0.0149, 0.01], index: 0.0167 },
-    left: { at: [-0.0178, -0.0069, 0.235], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.0362, 0.017, 0.295], mode: 'mag', fore: [0.955, 0.284] },
+    left: { at: [-0.0178, -0.0129, 0.235], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.0362, 0.017, 0.295], mode: 'mag', fore: [0.955, 0.284] },
   },
   ssg08: {
     right: { top: [0, -0.0045, -0.0428], bottom: [0, -0.0835, -0.0955], halfW: 0.019, front: 0.019, trigger: [0, -0.003, 0.0288], index: 0.01 },
     left: { at: [-0.0154, -0.0009, 0.255], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.0315, 0.023, 0.315], mode: 'mag', fore: [0.955, 0.284] },
+    foreR: [0.45, 0.7, 0.55],
   },
   awp: {
     right: { top: [0, -0.0072, -0.0525], bottom: [0, -0.0814, -0.1118], halfW: 0.022, front: 0.021, trigger: [0, -0.003, 0.0288], index: 0.01 },
     left: { at: [-0.0178, -0.0009, 0.273], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.0345, 0.023, 0.333], mode: 'mag', fore: [0.955, 0.284] },
+    foreR: [0.45, 0.7, 0.55],
   },
   g3sg1: {
     right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
@@ -196,22 +207,25 @@ export const FP_GRIPS: Record<string, GripSpec> = {
     left: { at: [-0.0181, 0.0241, 0.265], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.033, 0.048, 0.325], mode: 'mag', fore: [0.955, 0.284] },
   },
   nova: {
-    right: { top: [0, 0.0236, -0.0452], bottom: [0, -0.0334, -0.1212], halfW: 0.02, front: 0.019, trigger: [0, -0.0101, 0.0256], index: -0.03 },
+    right: { top: [0, 0.0236, -0.0332], bottom: [0, -0.0334, -0.1092], halfW: 0.02, front: 0.019, trigger: [0, -0.0101, 0.0256], index: -0.022, down: -0.39 },
     left: { at: [-0.0186, 0.0061, 0.375], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.03, 0.435], mode: 'mag', fore: [0.955, 0.284], node: 'Pump' },
     realR: [0.21, -0.37, 0.1],
+    foreR: [0.9, 0.4, 0.2],
   },
   xm1014: {
     right: { top: [0, 0.0139, -0.0083], bottom: [0, -0.0773, -0.0348], halfW: 0.016, front: 0.017, trigger: [0, -0.0101, 0.0256], index: 0.0195 },
     left: { at: [-0.0192, 0.0091, 0.355], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.033, 0.415], mode: 'mag', fore: [0.955, 0.284] },
   },
   sawedoff: {
-    right: { top: [0, -0.0215, -0.0708], bottom: [0, -0.0825, -0.1437], halfW: 0.018, front: 0.018, trigger: [0, -0.0101, 0.0256], index: -0.045 },
+    right: { top: [0, -0.0215, -0.0528], bottom: [0, -0.0825, -0.1257], halfW: 0.018, front: 0.018, trigger: [0, -0.0101, 0.0256], index: -0.041 },
     left: { at: [-0.0195, 0.0016, 0.31], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.0255, 0.355], mode: 'mag', fore: [0.955, 0.284], node: 'Pump' },
     realR: [0.21, -0.37, 0.1],
+    foreR: [0.62, 0.6, 0.5],
   },
   mag7: {
     right: { top: [0, 0.0139, 0.0014], bottom: [0, -0.0784, -0.0209], halfW: 0.016, front: 0.0216, trigger: [0, -0.0101, 0.0376], index: 0.0164 },
     left: { at: [-0.0186, -0.0239, 0.28], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.0, 0.32], mode: 'mag', fore: [0.955, 0.284], node: 'Pump' },
+    foreR: [0.62, 0.6, 0.5],
   },
   m249: {
     right: { top: [0, 0.0139, -0.0081], bottom: [0, -0.0773, -0.0348], halfW: 0.017, front: 0.0165, trigger: [0, -0.0101, 0.0256], index: 0.0165 },
@@ -220,8 +234,117 @@ export const FP_GRIPS: Record<string, GripSpec> = {
   },
   negev: {
     right: { top: [0, 0.0139, -0.0082], bottom: [0, -0.0773, -0.0348], halfW: 0.017, front: 0.0167, trigger: [0, -0.0101, 0.0256], index: 0.0165 },
-    left: { at: [-0.0205, 0.0091, 0.256], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.036, 0.033, 0.316], mode: 'mag', fore: [0.955, 0.284] },
+    // Hộp đạn to nằm ngay sau chỗ đỡ ốp: đỡ ốp thì ống tay lún vào hộp 3 cm → tay trái nắm hẳn tay cầm đứng phía trước như AUG
+    foregrip: { top: [0, 0.008, 0.3185], bottom: [0, -0.064, 0.299], halfW: 0.0158, front: 0.0185, trigger: [0, 0.008, 0.3185], index: 0.012, down: 0.35, fore: [0.7, 0] },
     realR: [0.3, -0.4, 0.25],
+  },
+  // Súng chỉ có ở chế độ giải trí (gunRigs.ts), số đo từ tools/weapon-rebuild/cf_guns.py
+  barrett: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0111, 0.29], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0351, 0.35], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  m200: {
+    right: { top: [0, -0.0072, -0.0525], bottom: [0, -0.0814, -0.1118], halfW: 0.022, front: 0.021, trigger: [0, -0.014, -0.012], index: 0.01 },
+    left: { at: [-0.0178, 0.0031, 0.29], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.35], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  kar98k: {
+    right: { top: [0, 0.0236, -0.0452], bottom: [0, -0.0334, -0.1212], halfW: 0.02, front: 0.019, trigger: [0, -0.014, 0.008], index: -0.013, down: -0.39 },
+    left: { at: [-0.0165, 0.0031, 0.28], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.34], mode: 'mag', fore: [0.955, 0.284] },
+    realR: [0.21, -0.37, 0.1],
+    foreR: [0.9, 0.4, 0.2],
+  },
+  vsk94: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0125 },
+    left: { at: [-0.018, 0.0031, 0.215], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.275], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  scar_l: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0251, 0.265], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0491, 0.325], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  scar_h: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    // Tay nắm đứng dưới ốp (cf_guns.py): tay trái nắm hẳn vào đó như AUG
+    foregrip: { top: [0, 0.024, 0.3245], bottom: [0, -0.046, 0.307], halfW: 0.0135, front: 0.0175, trigger: [0, 0.024, 0.3245], index: 0.014, down: 0.35, fore: [0.9, 0.5] },
+  },
+  xm8: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0051, 0.265], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0291, 0.325], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  ktr08: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0056, 0.3], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0296, 0.36], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  ar70: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0171, 0.29], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0411, 0.35], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  kriss: {
+    magTop: -0.056,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, -0.0029, 0.215], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0211, 0.275], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  kriss_mk5: {
+    magTop: -0.042,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0031, 0.225], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.285], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  kriss_dual: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.034 },
+    leftGun: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.034, node: 'Weapon_kriss_dual_L' },
+  },
+  thompson: {
+    magTop: 0.004,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    // Tay nắm đứng dưới nòng (cf_guns.py), cẳng tay chúc thẳng xuống cho khỏi chạm băng trống
+    foregrip: { top: [0, 0.018, 0.2865], bottom: [0, -0.050, 0.2775], halfW: 0.0142, front: 0.0185, trigger: [0, 0.018, 0.2865], index: 0.014, down: 0.35, fore: [0.8, 0.1] },
+  },
+  gatling: {
+    magTop: 0.028, magShift: [0, -0.02, 0.025],
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, -0.0029, 0.25], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0211, 0.31], mode: 'mag', fore: [0.955, 0.284] },
+    realR: [0.23, -0.4, 0.13],
+  },
+  m240b: {
+    magTop: 0.03,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0051, 0.32], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0291, 0.38], mode: 'mag', fore: [0.955, 0.284] },
+    realR: [0.23, -0.4, 0.13],
+  },
+  m240_tesla: {
+    magTop: 0.022,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0051, 0.32], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0291, 0.38], mode: 'mag', fore: [0.955, 0.284] },
+    realR: [0.23, -0.4, 0.13],
+  },
+  rpk: {
+    magTop: -0.026,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0031, 0.3], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.36], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  // Súng lò rèn của Vượt ải (forge_guns.py)
+  forge_crossbow: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0111, 0.25], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0351, 0.31], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  forge_cannon: {
+    magTop: -0.028, magShift: [-0.006, 0, 0],
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0031, 0.285], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.345], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  forge_flame: {
+    magTop: 0.016,
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0016, 0.3], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.36], mode: 'mag', fore: [0.955, 0.284] },
+    realR: [0.23, -0.4, 0.13],
+  },
+  forge_drum: {
+    magTop: -0.036, magShift: [0, -0.01, 0.012],
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0309, 0.3], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0549, 0.36], mode: 'mag', fore: [0.955, 0.284] },
+  },
+  forge_ray: {
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    left: { at: [-0.018, 0.0111, 0.265], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0351, 0.325], mode: 'mag', fore: [0.955, 0.284] },
   },
   dao: { hold: { thumb: true, saber: { z: -0.012, r: 0.016, roll: -1.458, tilt: 0.869, dev: 0.26 } } },
   luu_no: { hold: { grip: { top: [0, 0.06, 0], bottom: [0, -0.04, 0], halfW: 0.0345, front: 0.018, trigger: [0, 0.06, 0.02], index: 0.023 } } },

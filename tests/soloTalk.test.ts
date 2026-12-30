@@ -7,7 +7,7 @@ const low = () => 0;
 
 describe('bot chat ở Tử chiến và Vua súng', () => {
   it('không nhắc đội, vòng, bom, tiền', () => {
-    for (const t of Object.values(SOLO_CHAT).flat()) expect(t).not.toMatch(/đội|round|vòng|bom|tiền|eco|site/i);
+    for (const t of Object.values(SOLO_CHAT).flat()) expect(t).not.toMatch(/đội|round|vòng|bom|lõi|tiền|eco|site/i);
   });
   it('đầu trận một bot chào, chỉ một lần', () => {
     const t = new SoloTalk(low);

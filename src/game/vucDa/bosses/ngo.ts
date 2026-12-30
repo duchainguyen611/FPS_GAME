@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { setGlow } from '../sculpt';
 import type { BossPose, BossView } from '../zodiac';
 import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, span, TAU } from './ngo_khung';
+import { NgoFx } from './ngo_fx';
+import { singing, type Voice } from '../mouth';
 import { HOOF, ngoModel } from './ngo_hinh';
 
 /** Dáng thân: hạ, dời, ngửa, lệch, cong lưng, cổ, đầu, hàm; `turn`: xoay cả thân (đá hậu quay lưng về người bị nhắm); `up`: đứng hai chân sau; `fore`, `hind`: chân trước / sau rời đất theo thân; `reach`: vươn chân trước. */
@@ -11,18 +13,36 @@ const _g = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quatern
 /** Ngọ · Thiên Mã Phần Thiên. Pha 1 ngựa chiến bờm than, pha 2 bờm lửa và đôi bánh xe, pha 3 dựng đứng, tim lửa sau tấm ức. */
 export const view = (): BossView => {
   const { rig, legs, clock, mats, m } = ngoModel(), B = rig.b, at = rig.at, q = { ...REST }, to = { ...REST }, beat = new Beat(), morph = new Morph();
+  const fx = new NgoFx(rig);
   const gait = new Gait([{ x: -0.78, z: -1.2, walk: 0.25, run: 0.5 }, { x: 0.78, z: -1.2, walk: 0.75, run: 0.62 }, { x: -0.82, z: 1.62, walk: 0, run: 0 }, { x: 0.82, z: 1.62, walk: 0.5, run: 0.13 }], { walk: 1.5, dash: 2.8, lift: 0.36, leap: 0.8, duty: 0.62, fly: 0.3, v0: 4, v1: 9, arm: 1.6 });
-  let roll = 0, blaze = 0.3, dark = 0; const wheelAt = [new THREE.Vector3(), new THREE.Vector3()];
-  const reset = () => { Object.assign(q, REST); gait.reset(); morph.reset(); roll = dark = 0; blaze = 0.3; };
-  function update(b: BossPose, t: number, dt: number) {
+  let introRun=false, roll = 0, blaze = 0.3, dark = 0; const wheelAt = [new THREE.Vector3(), new THREE.Vector3()];
+  const reset = () => { Object.assign(q, REST); gait.reset(); fx.reset(); introRun=false; morph.reset(); roll = dark = 0; blaze = 0.3; };
+  function update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     clock.value = t; morph.read(b.phase, dt); beat.read(b, t); Object.assign(to, REST);
     const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead; let x = b.x, z = b.z, rate = 7, out = 0, cross = 0;
-    to.up = p3; to.spin = 1 + p2; to.look = gaze(b, x, z, b.yaw, 0.95);
+    to.up = p3; to.spin = .65 + .64 * p2; to.look = gaze(b, x, z, b.yaw, 0.95);
     if (st === 'intro') {
-      const i = b.introT, far = 24 * (1 - Math.min(1, i / 2.75)) ** 1.35, s = Math.sin(b.yaw), c = Math.cos(b.yaw); x += s * far; z += c * far; rate = 12;
-      const run = 1 - span(i, 2.1, 2.7), skid = bump(i, 2.2, 2.5, 2.7, 3.2), rear = bump(i, 5.0, 5.45, 6.35, 6.6), look = bump(i, 3.1, 3.4, 4.7, 5);
-      to.neck = -0.42 * run + 0.2 * skid + 0.12 * rear; to.head = 0.3 * run - 0.15 * skid + 0.38 * rear; to.pitch = 0.16 * skid + 0.86 * rear - 0.1 * bump(i, 6.5, 6.66, 6.8, 7.3); to.dy = -0.3 * skid - 0.22 * bump(i, 6.5, 6.66, 6.8, 7.4); to.dz = -0.25 * rear;
-      to.look = look * 0.8 * Math.sin((i - 3.1) * 3.9); to.fore = rear; to.reach = rear * (0.5 + 0.5 * Math.sin(i * 12)); to.jaw = 0.1 + 0.5 * bump(i, 5.1, 5.35, 6.3, 6.7) + 0.2 * bump(i, 3.9, 4, 4.3, 4.6); to.ear = -0.5 * rear; to.paw = bump(i, 4.1, 4.35, 4.5, 4.8); to.rage = 0.6 * run + rear + skid; to.heat = 0.5 * rear;
+      // Cổng cách mốc B chỉ 6 m. Cho ngựa phi chéo qua sân rồi hãm vó và xoay về phía đội.
+      const i=b.introT, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
+      const far=10.6*(1-span(i,.19,2.27)), across=-.936*far, back=.178*far;
+      x+=c*across+s*back; z+=c*back-s*across;
+      const run=bump(i,.06,.46,1.63,2.16), stop=bump(i,1.64,2,2.18,2.75);
+      const rise=bump(i,3.66,4.28,5.02,5.48), strike=bump(i,5.25,5.47,5.61,6.14);
+      rate=16;
+      to.turn=-1.38*(1-span(i,1.41,2.26));
+      to.neck=-.41*run+.24*stop-.19*rise-.35*strike;
+      to.head=.28*run-.22*stop-.17*rise+.125*strike;
+      to.pitch=.16*stop+.884*rise-.142*strike;
+      to.dy=-.29*stop-.44*strike;
+      to.roll=.097*run-.12*stop;
+      to.dz=-.24*rise;
+      to.look=.49*bump(i,2.32,2.69,3.07,3.59)-.27*span(i,5.89,6.47);
+      to.fore=rise;
+      to.reach=rise*(.48+.44*Math.sin(i*9.4));
+      to.jaw=.19+.52*rise+.21*stop-.083*strike;
+      to.ear=-.43*rise;
+      to.paw=bump(i,2.64,2.91,3.06,3.42);
+      to.rage=.81*run+rise+stop+strike;
     } else if (beat.on || a) {
       const pre = h < 0, act = beat.on;
       if (a === 'A') {   // Phi tuyến: cào đất, ghì vai rồi phi; pha 3 hạ xuống bốn chân
@@ -48,12 +68,21 @@ export const view = (): BossView => {
       else { to.up = 0.72; to.dy = -0.95 + 0.03 * s; to.dz = 0.1; to.reach = -0.3; to.neck = 0.22 + 0.05 * s + 0.2 * jerk; to.head = 0.25; to.jaw = 0.42; to.splay = 0.6; }
     } else if (st === 'shift') { const s = Math.sin(el * 34) * 0.035 * bump(el, 0.1, 0.4, 1.3, 1.8), k = bump(el, 0.15, 0.6, 1.35, 1.8); to.roll = s; to.pitch = (0.45 - 0.45 * p3) * k; to.fore = p3 > 0 ? 0 : k; to.reach = 0.6 + 0.4 * Math.sin(el * 13); to.neck = 0.25 * k; to.head = 0.45 * k; to.jaw = 0.1 + 0.5 * k; to.rage = k; to.spin = 9 * k + 1; }
     else if (dead) {
-      const rear = bump(el, 0, 0.35, 0.65, 1.1), fall = span(el, 0.75, 1.5), lie = ease((el - 1.5) / 0.75) ** 1.4, rest = el > 4 ? 0 : 1; rate = 11; to.look = 0.3 * rear; to.up = 1.05 * rear + (1 - fall) * (1 - rear) * 0.9; to.dy = -1.25 * fall * (1 - lie) - 1.8 * lie; to.dz = 0.3 * lie; to.roll = 1.42 * lie; to.kneel = fall * (1 - lie); to.fore = lie; to.hind = lie; to.kick = 0; to.reach = 0.25 * lie; to.jaw = 0.5 * (1 - span(el, 2.2, 3)) + 0.12; to.neck = 0.2 * rear - 0.55 * fall + 0.12 * lie; to.head = 0.4 * rear; to.ear = -0.3; to.tail = lie; to.spin = 2 * (1 - fall); to.rage = 1.4 * rear; to.pitch = 0.02 * Math.sin(t * 15) * lie * (1 - span(el, 2.2, 3.4)) * rest;
+      const rear = bump(el, 0, 0.35, 0.65, 1.1), fall = span(el, 0.75, 1.5), lie = ease((el - 1.5) / 0.75) ** 1.4, rest = el > 4 ? 0 : 1; rate = 11; to.look = 0.3 * rear; to.up = 1.05 * rear + (1 - fall) * (1 - rear) * 0.9; to.dy = -1.25 * fall * (1 - lie) - 1.71 * lie; to.dz = 0.3 * lie; to.roll = 1.42 * lie; to.kneel = fall * (1 - lie); to.fore = lie; to.hind = lie; to.kick = 0; to.reach = 0.25 * lie; to.jaw = 0.5 * (1 - span(el, 2.2, 3)) + 0.12; to.neck = 0.2 * rear - 0.55 * fall + 0.12 * lie; to.head = 0.4 * rear; to.ear = -0.3; to.tail = lie; to.spin = 2 * (1 - fall); to.rage = 1.4 * rear; to.pitch = 0.02 * Math.sin(t * 15) * lie * (1 - span(el, 2.2, 3.4)) * rest;
     } else {   // Nghỉ: thở, thỉnh thoảng cào đất, phì mũi
       const c = (t * 0.21) % 1, s = bump(c, 0.55, 0.6, 0.66, 0.7) + bump(c, 0.71, 0.76, 0.8, 0.85); to.paw = s * (1 - gait.move) * (1 - p3); to.neck = -0.14 * s; to.head = 0.06 * Math.sin(t * 0.9) + 0.1 * bump(c, 0.2, 0.23, 0.26, 0.32); to.jaw = 0.05 + 0.18 * bump(c, 0.2, 0.23, 0.28, 0.34); to.ear = 0.25 * bump(c, 0.4, 0.42, 0.44, 0.47); to.reach = 0.15 + 0.15 * Math.sin(t * 1.7);
+      to.head += .198*p3-.056*(1-p3);
+      to.neck += .077*p2;
+      to.jaw += .172*p2+.218*p3;
+      to.roll += .029*p3*Math.sin(t*1.58);
       if (gait.run > 0.3) to.up = 0;
     }
     if (weak) to.open = 1;
+    if (introRun !== (st==='intro')) {
+      gait.reset();
+      Object.assign(q,to);
+      introRun=st==='intro';
+    }
     chase(q, to, rate, dt);
 
     // Thân: dựng đứng quanh hông, chân sau thu lên dưới trọng tâm.
@@ -63,19 +92,41 @@ export const view = (): BossView => {
     const four = 1 - clamp(q.up), bob = move * (0.05 * Math.sin(ph * 2) * (1 - run) + 0.17 * run * Math.sin(ph + 2.2)), nod = run * four * Math.sin(ph + 0.9);
     rig.set('body', q.pitch + 1.02 * q.up + 0.1 * nod, q.yaw * 0.6, q.roll - gait.spin * 0.05 * (1 + run) + 0.03 * move * (1 - run) * Math.sin(ph), 0, q.dy + bob + 0.02 * breath - 0.02 * q.up, q.dz - 0.72 * q.up);
     rig.set('chest', -0.12 * q.up + 0.12 * run * Math.sin(ph + 2.6) * four, q.yaw * 0.4, 0); B.chest.scale.setScalar(1 + 0.008 * breath);
-    rig.set('neck', q.neck * 0.55 - 0.34 * q.up - 0.05 * nod + 0.02 * breath, q.look * 0.35, 0); rig.set('neck2', q.neck * 0.45 - 0.3 * q.up - 0.07 * nod, q.look * 0.3, 0); rig.set('head', q.head - 0.3 * q.up + 0.06 * nod + 0.03 * move * Math.sin(ph * 2), q.look * 0.35, 0); rig.set('jaw', -q.jaw);
+    rig.set('neck', q.neck * 0.55 - 0.34 * q.up - 0.05 * nod + 0.02 * breath, q.look * 0.35, 0); rig.set('neck2', q.neck * 0.45 - 0.3 * q.up - 0.07 * nod, q.look * 0.3, 0); rig.set('head', q.head - 0.3 * q.up + 0.06 * nod + 0.03 * move * Math.sin(ph * 2), q.look * 0.35, 0); q.jaw = singing(b.kind, q.jaw, voice); rig.set('jaw', -q.jaw);
     for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      B['hong'+n].scale.setScalar(Math.max(.001, span(p2,.24,.82)*(1-.96*p3)*(1-.83*q.open)));
+      B['co'+n].scale.setScalar(Math.max(.001, span(p3,.12,.69)));
+      B['giap'+n].scale.setScalar(Math.max(.001,span(p2,.31,.8)*(1-.26*p3)));
+      B['canh'+n].scale.setScalar(Math.max(.001,span(p3,.21,.91)*(1-.69*q.open)));
+      B['canh'+n].rotation.x = -.52*q.up;
+      const mantle = B['ao'+n], pauldrons = B['vai'+n];
+      mantle.scale.setScalar(Math.max(.001, span(p3,.16,.83)));
+      const settle = dead ? span(el,1.5,2.64) : 0;
+      mantle.rotation.set(-.64*q.up+.069*Math.sin(t*3+k)*(1-settle),.12*k*Math.sin(t*2.8+k)-k*.63*settle,-.11*k*q.up);
+      mantle.scale.y *= 1-.58*settle;
+      pauldrons.scale.setScalar(Math.max(.001,span(p2,.14,.71)*(1+.17*p3)));
+      pauldrons.rotation.z = -k*(.26*p3+.053*Math.sin(t*2.1));
       B['ear' + n].rotation.set(q.ear * -1 + 0.06 * Math.sin(t * 3 + k), 0, k * -0.25 * Math.abs(q.ear));
       const split = q.open * p3 * 0.62; B['mane' + n].rotation.set(-0.18 * run, 0, -k * split + 0.05 * Math.sin(t * 3 + k)); B['low' + n].rotation.set(0, 0, -k * split * 1.1);
-      const sw = 0.06 * Math.sin(t * 2.1 + k) + 0.16 * run * Math.sin(ph * 2 + k) + 0.05 * move; rig.set('cloth' + n, 0.12 * run + 0.3 * q.up * 0, 0, k * (0.05 + Math.max(0, sw) + 0.25 * q.up)); rig.set('rib' + n, 0.12 * Math.sin(t * 2.7 + k) - 0.25 * run, k * (0.1 + 0.12 * Math.sin(t * 2.2 + k * 2))); rig.set('ribb' + n, 0.3 * Math.sin(t * 3.3 + k * 1.4 - 0.8), k * 0.25 * Math.sin(t * 2.9 - 1));
+      const sw = 0.06 * Math.sin(t * 2.1 + k) + 0.16 * run * Math.sin(ph * 2 + k) + 0.05 * move; rig.set('cloth' + n, .12 * run + .27 * q.up, 0, k * (0.05 + Math.max(0, sw) + 0.25 * q.up)); rig.set('rib' + n, 0.12 * Math.sin(t * 2.7 + k) - 0.25 * run, k * (0.1 + 0.12 * Math.sin(t * 2.2 + k * 2))); rig.set('ribb' + n, 0.3 * Math.sin(t * 3.3 + k * 1.4 - 0.8), k * 0.25 * Math.sin(t * 2.9 - 1));
       const o = q.open * p3; rig.set('pe' + n, 0, -k * 1.25 * o, 0, k * 0.42 * o, 0.05 * o, 0.1 * o); const u = q.open * p2 * (1 - p3); rig.set('bk' + n, 0, 0, k * 1.9 * u, k * 0.12 * u, -0.04 * u);
       // Phiến than nứt văng khi hoá hình
       for (let i = 0; i < 4; i++) { const f = clamp(p2 * 1.5 - i * 0.12), o2 = B['sh' + n + i], r = o2.userData.rest as THREE.Vector3; o2.position.set(r.x + k * f * (2.6 + i * 0.5), r.y + f * (2.4 - 6.4 * f), r.z + f * (i - 1.5)); o2.rotation.set(f * 5, f * 3 * k, -k * f * 4); o2.scale.setScalar(Math.max(0.001, 1 - ease((f - 0.6) / 0.4))); }
     }
+    const bronze=span(p2,.19,.69), royal=span(p3,.23,.87);
+    B.mien.scale.setScalar(.48+.273*bronze+.31*royal);
+    B.matNa.scale.setScalar(Math.max(.001,bronze));
+    B.vuongMien.scale.setScalar(Math.max(.001,royal));
+    B.daiLua.scale.setScalar(Math.max(.001,royal*(1-.24*q.open)));
+    for (const l of legs) {
+      B['ung'+l.foot.name].scale.setScalar(Math.max(.001,bronze));
+      B['lua'+l.foot.name].scale.setScalar(Math.max(.001,royal));
+    }
+    for (const n of ['hair','hairH','hairN']) B[n].rotation.set(.077*Math.sin(t*2.7)+.22*run, .046*Math.cos(t*2.5),0);
     rig.set('tail', -0.15 - 0.45 * run - 0.4 * q.up + 0.5 * q.tail, 0.22 * Math.sin(t * 1.6) * (1 - run)); rig.set('tail1', 0.1 * Math.sin(t * 2) - 0.3 * run, 0.3 * Math.sin(t * 1.6 - 0.9)); rig.set('tail2', 0.12 * Math.sin(t * 2.2 - 1) - 0.15 * run, 0.35 * Math.sin(t * 1.6 - 1.8));
     if (dead) dark = damp(dark, span(el, 1.2, 3.4), 6, dt); const live = 1 - dark;
-    const hair = Math.max(1 - ease(p2 * 1.6), dark), flame = ease(p2 * 1.3 - 0.2) * live; for (const n of ['hair', 'hairH', 'hairN']) B[n].scale.setScalar(Math.max(0.001, hair)); blaze = damp(blaze, q.rage, 9, dt); const flick = 1 + 0.05 * Math.sin(t * 13) + 0.12 * blaze + 0.12 * p3;
-    for (const n of ['maneL', 'maneR', 'lowL', 'lowR', 'maneH', 'tailF']) B[n].scale.setScalar(Math.max(0.001, flame * flick)); const hv = q.open * p3; rig.set('heart', 0, 0, 0, 0, 0.3 - 0.44 * hv, 0.3 - 0.44 * hv); B.heart.scale.setScalar(p3 < 0.1 ? 0.001 : 0.8 + 0.3 * hv * (1 + 0.15 * Math.sin(t * 9)));
+    const hair = 1 - .29 * p2 * live, flame = ease(p2 * 1.3 - 0.2) * live; for (const n of ['hair', 'hairH', 'hairN']) B[n].scale.setScalar(Math.max(0.001, hair)); blaze = damp(blaze, q.rage, 9, dt); const flick = 1 + 0.05 * Math.sin(t * 13) + 0.12 * blaze + 0.12 * p3;
+    for (const n of ['maneL', 'maneR', 'lowL', 'lowR', 'maneH', 'tailF']) B[n].scale.setScalar(Math.max(.001,flame*flick)); const hv = q.open * p3; rig.set('heart', 0, 0, 0, 0, 0.3 - 0.44 * hv, 0.3 - 0.44 * hv); B.heart.scale.setScalar(p3 < 0.1 ? 0.001 : 0.8 + 0.3 * hv * (1 + 0.15 * Math.sin(t * 9)));
     B.ember.scale.setScalar(b.phase === 0 ? 1 : 0.001); B.lamp.scale.setScalar(b.phase === 1 ? 1 : 0.001);
     rig.solve();
 
@@ -83,28 +134,46 @@ export const view = (): BossView => {
     for (let i = 0; i < 4; i++) {
       const l = legs[i], f = gait.feet[i], k = i % 2 ? 1 : -1, fr = i < 2, foot = l.foot, home = at[l.names[l.names.length - 1]]; _g.set(f.out.x, f.out.y + HOOF, f.out.z); let toe = -1.15 * clamp(f.lift / 0.8) - 0.3 * clamp(f.lift * 3), free = fr ? clamp(Math.max(q.fore, q.up)) : clamp(q.hind), tuck = clamp(f.lift) * 0.5;
       if (i === 1 && q.paw > 0.01) { _g.y += 0.34 * q.paw; _g.z += -0.42 + 0.75 * q.paw; toe -= 0.7 * q.paw; }
-      if (fr && free > 0) { const s = q.reach + 0.22 * Math.sin(t * 2.4 + k * 1.3) * q.up; _w.set(home.x * (1.05 - 0.12 * s + 0.5 * q.splay), 1.35 + 0.95 * s, -2.0 - 0.5 * s); if (dead) _w.set(home.x, 0.9, -1.35 - 0.2 * k); rig.carry('chest', _w, _w); _g.lerp(_w, free); toe = mix(toe, dead ? 0 : -0.95 + 0.9 * clamp(s) + q.up * 0.3, free); }
-      if (!fr && free > 0) { const e = q.kick; _w.set(home.x * (1 - 0.1 * e), mix(1.25, 2.55, e), mix(1.75, 3.85, e)); if (dead) _w.set(home.x, 0.85, 1.75 + 0.25 * k); rig.carry('body', _w, _w); _g.lerp(_w, free); toe = mix(toe, dead ? 0 : -0.8 - 0.8 * e, free); tuck = mix(tuck, 0.25 * (1 - e), free); }
+      if (fr && free > 0) { const s = q.reach + 0.22 * Math.sin(t * 2.4 + k * 1.3) * q.up; _w.set(home.x * (1.05 - 0.12 * s + 0.5 * q.splay + .462*q.up), 1.35 + 0.95 * s-.346*q.up, -2.0 - 0.5 * s+.632*q.up); if (dead) _w.set(home.x*.82, .9, -1.35 - .2*k); rig.carry('chest', _w, _w); _g.lerp(_w, free); toe = mix(toe, dead ? 0 : -.95 + .74 * clamp(s) - q.up * .077, free); }
+      if (!fr && free > 0) { const e = q.kick; _w.set(home.x * (1 - 0.1 * e), mix(1.25, 2.55, e), mix(1.75, 3.85, e)); if (dead) _w.set(home.x*.82, .85, 1.75 + .25*k); rig.carry('body', _w, _w); _g.lerp(_w, free); toe = mix(toe, dead ? 0 : -0.8 - 0.8 * e, free); tuck = mix(tuck, 0.25 * (1 - e), free); }
       if (q.kneel > 0.01) { if (fr) { _g.lerp(_w.set(k * 0.95, 0.4, -0.35 - 0.2 * k), q.kneel); toe = mix(toe, -1.2, q.kneel); } else if (i === 3 && !dead) { _g.lerp(_w.set(1.95, 0.72, 0.0), q.kneel); toe = mix(toe, 0.16, q.kneel); } else _g.lerp(_w.set(k * 1.05, HOOF, 0.9), q.kneel); }
       l.reach(_g, tuck); _e.set(toe, 0, 0); foot.quaternion.setFromEuler(_e); const s = dead ? clamp(q.fore) : free; if (s > 0) { rig.quat(fr ? 'chest' : 'body', _q).multiply(_r.setFromEuler(_e)); foot.quaternion.slerp(_q, s); }
-      foot.scale.setScalar(i === 3 ? 1 + 0.45 * q.kneel * (dead ? 0 : 1) : 1); const hot = clamp(0.25 * p2 + 0.35 * p3 + 0.8 * run + 0.7 * blaze) * live; B['fl' + l.names[0][0]].scale.setScalar(Math.max(0.001, hot * (1 + 0.1 * Math.sin(t * 15 + i * 2))));
+      const clampsForHoof = i === 3 && b.phase === 0 ? q.open : 0;
+      foot.scale.setScalar(i === 3 ? 1 + 0.45 * q.kneel * (dead ? 0 : 1) : 1); const hot = clamp(.56 + .15 * p2 + .28 * p3 + .32 * run + .45 * blaze) * live * (1 - .9 * clampsForHoof); B['fl' + l.names[0][0]].scale.setScalar(Math.max(0.001, hot * (1 + 0.1 * Math.sin(t * 15 + i * 2))));
     }
     const clamps = q.open * (b.phase === 0 ? 1 : 0); rig.set('capA', 0, 1.9 * clamps, 0, -0.16 * clamps); rig.set('capB', 0, -1.9 * clamps, 0, 0.16 * clamps);
 
+    // Cặp nắp chỉ bảo vệ lõi móng trong pha một.
+    B.capA.scale.setScalar(Math.max(.001,1-p2));
+    B.capB.scale.copy(B.capA.scale);
     // Bánh xe: bung khỏi hông, gắn theo thân, hoặc lăn trên làn khi thả.
     B.coal.scale.setScalar(0.001); roll -= dt * q.spin; const grow = ease(p2 * 1.35 - 0.25), tm = b.beatEnd > b.beatFire + 0.3 ? b.beatEnd - b.beatFire : 2;
     for (let i = 0; i < 2; i++) {
-      const k = i ? 1 : -1, o = B[i ? 'wheelR' : 'wheelL'], r = at[i ? 'wheelR' : 'wheelL']; _w.set(k * (1.5 + 0.22 * q.up), r.y + 0.75 * q.up, r.z - 0.95 * q.up); rig.carry(q.up > 0.5 ? 'chest' : 'body', _w, _g); rig.quat('body', _q); wheelAt[i].copy(_g); let s = grow * (1 + 0.12 * p3), spin = roll;
-      if (cross && !out && !i) {   // F: bánh trái tắt ở vai, bén lên ở cuối làn để lăn ngược về
-        const w1 = span(w, 0.62, 0.8); s *= 1 - span(w, 0.4, 0.6); if (w1 > 0) { s = grow * w1; _g.set(-4, 1.62, -23.5); _q.identity(); }
+      const k = i ? 1 : -1, o = B[i ? 'wheelR' : 'wheelL'], r = at[i ? 'wheelR' : 'wheelL']; const fan = span(p3,.03,.91);
+      _w.set(k*(1.98 + 1.17*fan), r.y+.33*p2+.61*q.up, r.z-.93*q.up);
+      rig.carry('body',_w,_g);
+      // Xoè mặt bánh ra trước ở pha 3, giữ nguyên trục lăn khi phóng trên ray.
+      _g.y += .285*fan+.11*Math.sin(t*2.1+k)*p2;
+      _q.setFromEuler(_e.set(0,k*(.67+.625*fan),-.088*k*fan));
+      wheelAt[i].copy(_g);
+      let s=grow*(.9+.209*fan), spin=roll;
+      if (a === 'F' && h < 0 && !i) {   // F: bánh trái tắt ở vai, bén lên ở cuối làn để lăn ngược về
+        const w1 = span(w, 0.62, 0.8); s *= 1 - span(w, 0.4, 0.6); if (w1 > 0) { s = grow * w1; _g.set(-4, 1.62, 0.5 - (b.lanes?.[0] ?? 24)); _q.identity(); }
       } else if (out && (i === 1 || cross)) {   // lăn hết làn rồi bén lại bên vai
-        const u = h / tm, side = cross ? k * 4 : 0, back = cross && !i, fwd = back ? -1 : 1; if (u < 1) { const y0 = 1.62, d = 22 * u; _g.set(side, y0, back ? -23.5 + d : -2 - d); if (!back) _g.lerp(wheelAt[i], 1 - span(h, 0, 0.26)); _q.identity(); spin = (-fwd * d) / 1.6; s *= 1 - span(u, 0.92, 1); } else s *= ease((h - tm) / 0.5);
+        const u = h / tm, side = cross ? k * 4 : 0, back = cross && !i, fwd = back ? -1 : 1, lane = b.lanes?.[cross ? i : 0] ?? 24; if (u < 1) { const y0 = 1.62, d = Math.max(0, lane - 2) * u; _g.set(side, y0, back ? 0.5 - lane + d : -2 - d); if (!back) { _g.lerp(wheelAt[i], 1 - span(h, 0, 0.26)); _q.slerp(_r.identity(), span(h,0,.26)); } else _q.identity(); spin = (-fwd * d) / 1.6; s *= 1 - span(u, 0.92, 1); } else s *= ease((h - tm) / 0.5);
       }
-      if (dead) { const e = el - (i ? 1.0 : 0.75), d = i ? 1.6 : 7.5, v = 1 - (1 - clamp(e / 2.1)) ** 2; if (e > 0) { const tip = ease((e - (i ? 0.5 : 1.7)) / 0.7), y0 = mix(1.62, 0.2, tip); _r.copy(_q); _g.lerp(_w.set(k * (i ? 2.7 : 2.4), y0, -0.4 - d * v), span(e, 0, 0.35)); _e.set(0, 0, k * 1.5 * tip); _q.setFromEuler(_e).slerp(_r, 1 - span(e, 0, 0.35)); spin = roll - (d * v) / 1.6; s *= 1 - 0.12 * tip; if (!i) { const c = ease((e - 2.35) / 0.8); s *= 1 - c; B.coal.position.set(_g.x, 0, _g.z); B.coal.scale.setScalar(Math.max(0.001, c)); } } }
+      if (dead) { const e = el - (i ? 1.0 : 0.75), d = i ? 1.6 : 7.5, v = 1 - (1 - clamp(e / 2.1)) ** 2; if (e > 0) { const tip = ease((e - (i ? 0.5 : 1.7)) / 0.7), y0 = mix(1.62, 0.2, tip); _r.copy(_q); _g.lerp(_w.set(k * (i ? 2.7 : 2.4), y0, -0.4 - d * v), span(e, 0, 0.35)); _e.set(0, 0, k * 1.5 * tip); _q.setFromEuler(_e).slerp(_r, 1 - span(e, 0, 0.35)); spin = roll - (d * v) / 1.6; s *= 1 - 0.12 * tip; const c = ease((e - (i ? 1.34 : 2.23)) / .81); s *= 1 - c; if (!i) { B.coal.position.set(_g.x, 0, _g.z); B.coal.scale.setScalar(Math.max(.001,c)); } } }
       o.position.copy(_g); _e.set(spin, 0, 0); o.quaternion.copy(_q).multiply(_r.setFromEuler(_e)); o.scale.setScalar(Math.max(0.001, s));
     }
-    m.shell.visible = p2 < 1; m.hair.visible = hair > 0.01; m.wheel.visible = m.sun.visible = grow > 0.01;
-    pulse(mats.weak, weak ? clamp(q.open * 1.2) : 0, t, dead ? 0.35 * live : 0.32 + 0.25 * blaze); mats.vein.color.setHex(0xff4a12).multiplyScalar((0.45 + 0.4 * p2 + 0.75 * p3 + 0.8 * blaze + 0.12 * breath) * mix(1, 0.05, dark)); setGlow(mats.eyes, dead ? 1.8 * live : 1.9 + blaze); mats.sun.color.setScalar((1.15 + 0.7 * blaze) * mix(1, 0.05, dark)); mats.fire.color.setScalar((1.4 + 0.3 * blaze) * mix(1, 0.03, dark));
+    m.shell.visible = p2 < 1;
+    m.redArmor.visible = p2 > .14;
+    m.regalia.visible = p3 > .09;
+    m.wheel.visible = grow > .01;
+    m.sun.visible = grow > .01 && live > .04;
+    m.hooves.visible = live > .04;
+    m.fire.visible = p2 > .14 && live > .04;
+    fx.update(t, st==='intro'?b.introT:-1, dead?el:-1, live, run, p2, p3, q.open);
+    pulse(mats.weak, weak ? clamp(q.open * 1.2) : 0, t, dead ? 0.35 * live : 0.32 + 0.25 * blaze); mats.vein.color.setHex(0xff4a12).multiplyScalar((0.45 + 0.4 * p2 + 0.75 * p3 + 0.8 * blaze + 0.12 * breath) * mix(1, 0.05, dark)); setGlow(mats.eyes, dead ? 1.8 * live : 1.9 + blaze); mats.sun.color.setScalar((1.15 + 0.7 * blaze) * mix(1, 0.05, dark)); mats.fire.color.setScalar((1.16 + 0.3 * blaze) * mix(1, 0.03, dark));
   }
   reset();
   return { root: rig.root, update, reset, mouth: (o) => rig.root.localToWorld(rig.carry('head', _w.set(0, 3.45, -3.75), o)) };

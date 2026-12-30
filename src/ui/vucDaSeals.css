@@ -1,0 +1,42 @@
+/* Ấn của Vượt ải: khung riêng cho Ấn Bạc, Ấn Vàng, Ấn Kim Cương; bảng chọn ấn, hàng kỹ năng và bảng sức mạnh dùng chung. */
+.an, .an-card { --hi: #f4f7fa; --mid: #aeb8c1; --lo: #5d6770; --ink: #e8edf1; --bed: #20262b; }
+.an.vang, .an-card.vang { --hi: #fff0b0; --mid: #e0a92e; --lo: #7d5410; --ink: #ffd768; --bed: #2b2212; }
+.an.kim, .an-card.kim { --hi: #ffffff; --mid: #7fe3ff; --lo: #7a6cf0; --ink: #b9f3ff; --bed: #14243a; }
+
+/* Mặt ấn: vành kim loại bọc ngoài, lòng tối, hình ở giữa. Ba mốc khác cả dáng lẫn màu. */
+.an { position: relative; display: grid; place-items: center; width: 64px; height: 64px; font-style: normal; color: var(--ink); background: conic-gradient(from 210deg, var(--lo), var(--hi) 18%, var(--mid) 34%, var(--lo) 52%, var(--hi) 70%, var(--mid) 84%, var(--lo)); clip-path: circle(50%); }
+.an::before, .an::after { content: ''; position: absolute; clip-path: inherit; }
+.an::before { inset: 7%; background: var(--lo); } .an::after { inset: 11%; background: radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--mid) 45%, var(--bed)), var(--bed) 72%); }
+.an > svg { position: relative; z-index: 1; width: 54% !important; height: 54% !important; }
+.an.vang { clip-path: polygon(14% 0, 86% 0, 86% 7%, 93% 7%, 93% 14%, 100% 14%, 100% 86%, 93% 86%, 93% 93%, 86% 93%, 86% 100%, 14% 100%, 14% 93%, 7% 93%, 7% 86%, 0 86%, 0 14%, 7% 14%, 7% 7%, 14% 7%); }
+.an.kim { clip-path: polygon(50% 0, 84% 10%, 100% 42%, 88% 78%, 50% 100%, 12% 78%, 0 42%, 16% 10%); background: conic-gradient(from 20deg, #fff, #7fe3ff 14%, #6f8bff 30%, #e6b8ff 46%, #fff 56%, #7fe3ff 70%, #8a7bff 86%, #fff); }
+.an.kim::after { background: linear-gradient(115deg, transparent 47%, rgba(255,255,255,0.16) 47% 53%, transparent 53%), radial-gradient(circle at 50% 25%, #2f5f8d, #14243a 70%); }
+
+/* Bảng chọn ấn */
+.vd-panel:has(.an-pick) { padding: 20px 24px 16px; background: rgba(15,18,20,0.97); border-top-color: var(--rim, #aeb8c1); }
+.vd-panel:has(.an-pick.vang) { --rim: #e0a92e; } .vd-panel:has(.an-pick.kim) { --rim: #7fe3ff; }
+.an-pick { display: grid; grid-template-columns: repeat(4, 232px); gap: 14px; }
+.vd-panel .an-card { display: grid; grid-template-rows: auto auto auto 1fr auto; justify-items: center; gap: 7px; min-height: 318px; padding: 20px 16px 14px; text-align: center; color: #fff; border: 3px solid transparent; border-radius: 4px; background: linear-gradient(180deg, color-mix(in srgb, var(--mid) 22%, #15191c), #15191c 46%) padding-box, linear-gradient(150deg, var(--hi), var(--mid) 26%, var(--lo) 52%, var(--mid) 76%, var(--hi)) border-box; }
+.vd-panel .an-card.vang { border-width: 4px; } .vd-panel .an-card.vang::before { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(255,215,104,0.55); pointer-events: none; }
+.vd-panel .an-card.kim { border-width: 4px; background: linear-gradient(180deg, #1d4163, #111a26 50%) padding-box, linear-gradient(140deg, #fff, #7fe3ff 18%, #6f8bff 38%, #e6b8ff 55%, #fff 68%, #7fe3ff 82%, #8a7bff) border-box; } .vd-panel .an-card.kim::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 38%, rgba(255,255,255,0.10) 38% 45%, transparent 45% 49%, rgba(255,255,255,0.06) 49% 52%, transparent 52%); }
+.vd-panel .an-card:hover, .vd-panel .an-card.hover { filter: brightness(1.22); } .vd-panel .an-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.vd-panel .an-card.on { box-shadow: 0 0 0 3px #ffd34d; } .vd-panel .an-card:disabled { cursor: default; } .vd-panel .an-card:disabled:not(.on) { opacity: 0.4; } .vd-panel .an-card.on:disabled { opacity: 1; }
+.vd-panel .an-card.new { animation: an-new 0.7s ease-out; } .vd-panel .an-card.new::after { content: 'Vừa đổi'; position: absolute; top: 9px; right: 9px; padding: 3px 7px; font-size: 12px; font-weight: 700; color: #1b1405; background: #ffc23d; border-radius: 3px; } @keyframes an-new { from { filter: brightness(2.2); } }
+.vd-panel footer .lost { color: #ffd34d; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .vd-panel .an-card.new { animation: none; } }
+.an-card .an { width: 86px; height: 86px; margin-top: 4px; }
+.an-card > kbd { position: absolute; top: 9px; left: 9px; margin: 0 !important; z-index: 1; }
+.an-card h3 { margin: 4px 0 0; text-wrap: balance; font-size: 20px; line-height: 1.2; color: var(--ink); } .an-card.bac h3 { color: #fff; }
+.an-card p { margin: 0; text-wrap: balance; font-size: 14.5px; line-height: 1.42; color: #e4e9ec; } .an-card small { font-size: 13px; color: #b9c1c6; }
+.an-card .how { padding: 5px 12px; font-size: 14px; font-weight: 700; color: #cfd6da; background: rgba(255,255,255,0.07); border-radius: 3px; } .an-card .how.key { color: #1b1405; background: #ffc23d; } .an-card .how kbd { margin: 0 0 0 4px !important; color: #fff; background: #1b1405; }
+
+/* Bốn ô kỹ năng và bảng sức mạnh (phím H) */
+.vd-skills i > .an { width: 40px; height: 40px; } .vd-skills .an > svg, .mine .an > svg { width: 62% !important; height: 62% !important; } .vd-skills .cool .an { opacity: 0.45; } .vd-skills em { position: absolute; right: 4px; bottom: 2px; font: 700 13px/1 system-ui, sans-serif; color: #fff; }
+.mine li { grid-template-columns: 34px 156px 1fr 84px; } .mine li > .an { width: 32px; height: 32px; } .mine li span { text-wrap: pretty; } .mine li.bac b { color: #e8edf1; } .mine li.vang b { color: #ffd768; } .mine li.kim b { color: #9fecff; }
+@media (max-height: 820px) { .mine li > .an { width: 28px; height: 28px; } .mine ul { gap: 3px; } }
+@media (max-height: 700px) { .vd-board.mine { width: min(1200px, 96vw); max-height: 94vh; } .mine li > .an { width: 24px; height: 24px; } }
+/* Màn hình thấp: bảng lớn che nửa chừng các ô ở mép, nên cất hẳn các ô đó tới khi đóng bảng */
+@media (max-height: 820px) { body.vuc:has(#vd-hud :is(.vd-panel, .mine):not(.hidden)) .vd-top { visibility: hidden; } }
+@media (max-height: 700px) { body.vuc:has(#vd-hud :is(.vd-panel, .mine):not(.hidden)) #hudbar { visibility: hidden; } }
+@media (max-height: 760px) { .vd-panel .an-card { min-height: 290px; padding-top: 16px; } .an-card .an { width: 74px; height: 74px; } }
+@media (max-width: 1060px) { .an-pick { grid-template-columns: repeat(2, 232px); } .vd-panel .an-card { min-height: 0; } }

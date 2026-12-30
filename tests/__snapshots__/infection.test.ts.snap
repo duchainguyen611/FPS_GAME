@@ -15,7 +15,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "mutant",
-    4500,
+    5400,
     [
       1.12,
       1,
@@ -26,7 +26,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "armored",
-    6500,
+    7800,
     [
       1.2,
       1,
@@ -37,7 +37,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "shade",
-    3500,
+    4200,
     [
       0.86,
       1.03,
@@ -48,7 +48,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "healer",
-    4000,
+    4800,
     [
       1.04,
       0.98,
@@ -59,7 +59,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "mist",
-    4000,
+    4800,
     [
       1,
       1.02,
@@ -70,7 +70,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "ape",
-    3800,
+    4560,
     [
       1.06,
       0.93,
@@ -81,7 +81,7 @@ exports[`Đại Dịch — quay lại V4 theo trận (16) > vóc dáng và màu 
   ],
   [
     "frenzy",
-    5000,
+    6000,
     [
       1.14,
       1.03,

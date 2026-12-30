@@ -1,18 +1,21 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { enamelFrieze, lotusCrest, place } from './mosaic';
+import { box, C, hipRoof, paint, ridgeBar, upturn } from './prims';
+
+export { box, C, hipRoof, paint, ridgeBar, upturn } from './prims';
 
 /**
- * Chính điện Sân Điện (khu A, Huế v4) dựng theo dáng Thế Miếu trong Đại Nội Huế (thu nhỏ cho vừa bệ đá), thay khối
- * điện đỏ mái nâu của bản cũ:
- * - nền đá thấp trên bệ, hàng hiên cột gỗ sơn son phía trước (mặt tây, nhìn ra Sân Điện), cột quanh hai đầu hồi;
- * - thân điện vách gỗ đỏ son, cửa bức bàn khung vàng;
- * - mái "trùng thiềm điệp ốc": hai tầng mái ngói hoàng lưu ly (vàng) chồng nhau, giữa là dải cổ diêm có ô hộc;
- * - đầu đao cong vút ở các góc mái, bờ nóc có "lưỡng long chầu nhật" (hai rồng chầu mặt trời ở giữa).
+ * Chính điện Sân Điện (khu A, Huế v4), kiểu dáng HƯ CẤU, không chép công trình có thật nào (người dùng 2026-12-30):
+ * - nền đá thấp trên bệ, hàng hiên cột gỗ nâu phía trước (mặt tây, nhìn ra Sân Điện), cột quanh hai đầu hồi;
+ * - thân điện tường vôi ngà, mỗi gian một bộ cửa gỗ bốn cánh, nửa trên là song gỗ dán giấy;
+ * - hai tầng mái ngói đất nung võng nhẹ có hàng ngói ống, giữa là dải ô pháp lam; bờ mái quét vôi khảm men, đầu đao cong;
+ * - giữa bờ nóc là bông sen khảm sành.
  *
  * Đo theo khung riêng: nền ở y 0, tâm ở gốc, mặt tiền quay về −x. Bệ đá đặc (layout.ts, đỉnh 3,6 m) là của khu A;
  * người không lên được bệ nên va chạm chỉ cần ba hộp bao (templeBoxes).
  *
- * Cũng ở đây: Hiển Lâm Các (gác ba tầng mái trước Thế Miếu) làm công trình nền xa (landmarks.ts).
+ * Cũng ở đây: gác ba tầng mái (pavilionGeometry) của cảnh nền xa cũ (landmarks.ts, không còn dùng).
  */
 export const TEMPLE = {
   /** Tâm và cao độ nền trong khung riêng. */
@@ -25,7 +28,7 @@ export const TEMPLE = {
   hall: { x0: -3.4, x1: 4.5, hz: 8.4 },
   /** Mái dưới: mép giọt (nửa cạnh) ở độ cao chân mái → vai mái. */
   roof1: { hx: 6.3, hz: 10.1, rise: 1.5, inHx: 4.0, inHz: 7.6 },
-  /** Cổ diêm giữa hai tầng mái. */
+  /** Dải gỗ giữa hai tầng mái. */
   band: { hx: 3.9, hz: 7.5, h: 0.95 },
   /** Mái trên: mép giọt, nóc chạy dọc z dài 2·ridgeHz, cao thêm `rise`. */
   roof2: { hx: 5.0, hz: 8.6, rise: 2.6, ridgeHz: 5.0 },
@@ -47,123 +50,67 @@ export function templeBoxes(cx: number, y: number, cz: number): { x0: number; y0
   ];
 }
 
-export const C = {
-  stone: 0xb9b2a2, stoneTop: 0xcfc8b6,
-  lacquer: 0x8e1f16, lacquerDark: 0x5e140e,
-  gold: 0xd6a63a, goldDark: 0x9a7424,
-  tile: 0xd9a52b, tileDark: 0xa87a1c, tileUnder: 0x4a2a18,
-  door: 0x6e1a12, plaster: 0xd8c9a2,
-  dragon: 0x3f8a6a, sun: 0xf0c040,
-};
+/** Mặt cắt mái võng: [phần đường từ mép vào nóc, phần độ cao]. */
+const SAG: [number, number][] = [[0, 0], [0.5, 0.4], [1, 1]];
 
-/** Tô màu theo đỉnh (mặt hướng lên dùng `top`), bỏ uv để gộp được với hình khác. */
-export function paint(g: THREE.BufferGeometry, side: number, top = side): THREE.BufferGeometry {
-  const n = g.index ? g.toNonIndexed() : g;
-  n.deleteAttribute('uv');
-  if (!n.getAttribute('normal')) n.computeVertexNormals();
-  const nor = n.getAttribute('normal'), cs = new THREE.Color(side), ct = new THREE.Color(top);
-  const arr = new Float32Array(nor.count * 3);
-  for (let i = 0; i < nor.count; i++) {
-    const c = nor.getY(i) > 0.5 ? ct : cs;
-    arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
+/**
+ * Mái ngói đất nung võng nhẹ, tham số như {@link hipRoof}: hai đoạn dốc, hàng ngói ống chạy từ mép lên nóc, bờ dải quét
+ * vôi ở bốn sống mái, đầu đao dài `tip` ở bốn góc.
+ */
+export function tiledRoof(cx: number, cz: number, y0: number, hx: number, hz: number, y1: number, ix: number, iz: number, tip: number): THREE.BufferGeometry[] {
+  const out = hipRoof(cx, cz, y0, hx, hz, y1, ix, iz, C.tile, C.tileUnder).slice(1);
+  const X = (t: number) => hx + (ix - hx) * t, Z = (t: number) => hz + (iz - hz) * t;
+  const Y = (t: number) => { const k = t <= SAG[1][0] ? 0 : 1, [a, ya] = SAG[k], [b, yb] = SAG[k + 1]; return y0 + (y1 - y0) * (ya + ((t - a) / (b - a)) * (yb - ya)); };
+  for (let k = 0; k < SAG.length - 1; k++) {
+    const a = SAG[k][0], b = SAG[k + 1][0];
+    out.push(hipRoof(cx, cz, Y(a), X(a), Z(a), Y(b), X(b), Z(b), C.tile, C.tileUnder)[0]);
   }
-  n.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return n;
+  /** Các đoạn ngói theo mặt mái từ mép tới `end`. */
+  const run = (at: (t: number) => THREE.Vector3, end: number, w: number, col: number) => {
+    const ts = [0, ...SAG.slice(1, -1).map((q) => q[0]).filter((t) => t < end - 0.02), end];
+    for (let k = 0; k < ts.length - 1; k++) out.push(ridgeBar(at(ts[k]), at(ts[k + 1]), w, col));
+  };
+  const step = 0.46;
+  for (const s of [-1, 1]) {
+    for (let k = 0, n = Math.floor((2 * hx) / step); k <= n; k++) {
+      const x = (k - n / 2) * step, end = Math.min(1, (hx - Math.abs(x)) / (hx - ix));
+      if (end > 0.06) run((t) => new THREE.Vector3(cx + x, Y(t), cz + s * Z(t)), end, 0.1, C.tileRib);
+    }
+    for (let k = 0, n = Math.floor((2 * hz) / step); k <= n; k++) {
+      const z = (k - n / 2) * step, end = Math.min(1, (hz - Math.abs(z)) / (hz - iz));
+      if (end > 0.06) run((t) => new THREE.Vector3(cx + s * X(t), Y(t), cz + z), end, 0.1, C.tileRib);
+    }
+    for (const q of [-1, 1]) {
+      run((t) => new THREE.Vector3(cx + s * X(t), Y(t), cz + q * Z(t)), 1, 0.2, C.lime);
+      out.push(...upturn(cx + s * hx, y0, cz + q * hz, s, q, tip, C.lime));
+    }
+  }
+  return out;
 }
 
-export function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, side: number, top = side) {
-  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
-  g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  return paint(g, side, top);
+/** Bờ nóc quét vôi từ a tới b (song song trục x hoặc z): ô khảm men hai bên, hai đầu cong lên, giữa là bông sen khảm cỡ `k`. */
+export function limeRidge(a: THREE.Vector3, b: THREE.Vector3, k = 0.62): THREE.BufferGeometry[] {
+  const d = new THREE.Vector3().subVectors(b, a), len = d.length(), m = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+  d.normalize();
+  const axis = Math.abs(d.x) > 0.5 ? 'z' : 'x', n = Math.max(3, Math.round(len / 0.62));
+  const out = [ridgeBar(a, b, 0.36, C.lime), ...upturn(a.x, a.y + 0.2, a.z, -d.x, -d.z, 0.9, C.lime), ...upturn(b.x, b.y + 0.2, b.z, d.x, d.z, 0.9, C.lime)];
+  for (const s of [-1, 1] as const) out.push(...place(enamelFrieze(len - 0.2, 0.24, n), m.x + (axis === 'x' ? s * 0.18 : 0), m.y - 0.01, m.z + (axis === 'z' ? s * 0.18 : 0), axis, s));
+  return [...out, ...place(lotusCrest(k), m.x, m.y + 0.26, m.z, axis, 1)];
 }
 
 /**
- * Mái tứ giác: mép giọt (hình chữ nhật nửa cạnh hx × hz ở y0) lên vai mái (nửa cạnh ix × iz ở y1). ix = 0 là mái
- * có nóc chạy dọc z. Mặt trên màu ngói, thêm mặt dưới tối (nhìn từ dưới hiên lên).
+ * Bộ cửa gỗ bốn cánh trên mặt tường: nửa dưới ván, nửa trên song gỗ dán giấy ngà. (x, y, z) là giữa chân cửa trên mặt
+ * tường, `axis` là trục pháp tuyến, `s` là phía quay ra (±1).
  */
-export function hipRoof(cx: number, cz: number, y0: number, hx: number, hz: number, y1: number, ix: number, iz: number, top: number, under: number) {
-  const o = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) => new THREE.Vector3(cx + x, y0, cz + z));
-  const i = [[-ix, -iz], [ix, -iz], [ix, iz], [-ix, iz]].map(([x, z]) => new THREE.Vector3(cx + x, y1, cz + z));
-  const pos: number[] = [];
-  const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-  for (let k = 0; k < 4; k++) {
-    const k2 = (k + 1) % 4;
-    // Mặt ngoài nhìn lên trên/ra ngoài: thứ tự ngược chiều kim đồng hồ nhìn từ ngoài
-    tri(o[k], i[k2], o[k2]); tri(o[k], i[k], i[k2]);
+export function latticeDoors(x: number, y: number, z: number, w: number, h: number, axis: 'x' | 'z', s: 1 | -1, leaves = 4): THREE.BufferGeometry[] {
+  const out = [box(-w / 2, 0, 0, w / 2, h, 0.05, C.woodDark)], lw = (w - 0.12) / leaves, sill = h * 0.4;
+  for (let k = 0; k < leaves; k++) {
+    const x0 = -w / 2 + 0.06 + k * lw + 0.05, x1 = x0 + lw - 0.1, mid = (x0 + x1) / 2;
+    out.push(box(x0, 0.08, 0.04, x1, sill, 0.09, C.wood), box(x0, sill + 0.08, 0.04, x1, h - 0.08, 0.065, C.paper));
+    out.push(box(mid - 0.025, sill + 0.08, 0.06, mid + 0.025, h - 0.08, 0.09, C.wood));
+    for (let j = 1; j < 4; j++) { const yy = sill + 0.08 + (j / 4) * (h - sill - 0.16); out.push(box(x0, yy - 0.025, 0.06, x1, yy + 0.025, 0.085, C.wood)); }
   }
-  if (ix > 0) { tri(i[0], i[2], i[1]); tri(i[0], i[3], i[2]); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  const topG = paint(g, top, top);
-  // Mặt dưới mái (gầm hiên): đáy phẳng ở mép giọt, hơi dày
-  const underG = box(cx - hx, y0 - 0.18, cz - hz, cx + hx, y0, cz + hz, under, under);
-  // Diềm mái (viền mép giọt, ngói ống màu sẫm hơn)
-  const fascia = [
-    box(cx - hx - 0.05, y0 - 0.22, cz - hz - 0.05, cx + hx + 0.05, y0 + 0.06, cz - hz + 0.12, C.tileDark),
-    box(cx - hx - 0.05, y0 - 0.22, cz + hz - 0.12, cx + hx + 0.05, y0 + 0.06, cz + hz + 0.05, C.tileDark),
-    box(cx - hx - 0.05, y0 - 0.22, cz - hz, cx - hx + 0.12, y0 + 0.06, cz + hz, C.tileDark),
-    box(cx + hx - 0.12, y0 - 0.22, cz - hz, cx + hx + 0.05, y0 + 0.06, cz + hz, C.tileDark),
-  ];
-  return [topG, underG, ...fascia];
-}
-
-/** Bờ (sống) mái nối hai điểm: thanh vuông màu ngói sẫm. */
-export function ridgeBar(a: THREE.Vector3, b: THREE.Vector3, w: number, col: number) {
-  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
-  const g = new THREE.BoxGeometry(w, w, L);
-  g.lookAt(d);
-  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2 + w * 0.3, (a.z + b.z) / 2);
-  return paint(g, col, col);
-}
-
-/** Đầu đao: mũi cong vút lên ở góc mái, hướng chéo ra ngoài (dx, dz = ±1). */
-export function upturn(x: number, y: number, z: number, dx: number, dz: number, len: number, col = C.tileDark) {
-  // Một chuỗi thanh nối liền nhau theo đường cong p(t) = góc + hướng·len·t + lên·0,55·len·t², bắt đầu lùi vào trong
-  // mép mái một đoạn (t < 0) để chân đao ăn vào góc diềm, không có khe hở nào giữa các đoạn
-  const out: THREE.BufferGeometry[] = [];
-  const dir = new THREE.Vector3(dx, 0, dz).normalize();
-  const at = (t: number) => new THREE.Vector3(x, y - 0.08, z).addScaledVector(dir, len * t).add(new THREE.Vector3(0, 0.55 * len * Math.max(t, 0) ** 2, 0));
-  const ts = [-0.25, 0.1, 0.35, 0.6, 0.82, 1];
-  for (let k = 0; k < ts.length - 1; k++) out.push(ridgeBar(at(ts[k]), at(ts[k + 1]), 0.24 - k * 0.03, col));
-  return out;
-}
-
-/** Rồng chầu ở đầu bờ nóc (thân uốn lượn bằng các khối, đầu ngóc về phía mặt trời ở giữa), sign = hướng về tâm. */
-function dragon(x: number, y: number, z: number, sign: 1 | -1) {
-  const out: THREE.BufferGeometry[] = [];
-  const pts = [[0, 0], [0.35, 0.25], [0.7, 0.55], [1.0, 0.75], [1.3, 0.7], [1.55, 0.95], [1.75, 1.2]];
-  for (let k = 0; k < pts.length - 1; k++) {
-    const a = new THREE.Vector3(x, y + pts[k][1], z + sign * pts[k][0]);
-    const b = new THREE.Vector3(x, y + pts[k + 1][1], z + sign * pts[k + 1][0]);
-    out.push(ridgeBar(a, b, 0.24 - k * 0.015, C.dragon));
-  }
-  // Đầu rồng, bờm vàng, đuôi cuộn ở chân
-  const hx = x, hy = y + 1.28, hz = z + sign * 1.85;
-  out.push(box(hx - 0.16, hy - 0.12, hz - 0.2, hx + 0.16, hy + 0.14, hz + 0.2, C.dragon));
-  out.push(box(hx - 0.04, hy + 0.14, hz - 0.12, hx + 0.04, hy + 0.36, hz + 0.08, C.gold));
-  // Đuôi cuộn: chân cắm xuống tới mặt mái (mái dốc dần ra ngoài đầu nóc)
-  out.push(box(x - 0.06, y - 0.6, z - sign * 0.25 - 0.12, x + 0.06, y + 0.5, z - sign * 0.25 + 0.12, C.dragon));
-  return out;
-}
-
-/** Mặt trời (mặt nhật) giữa bờ nóc: đĩa vàng trên đế, tia lửa quanh. */
-function sun(x: number, y: number, z: number) {
-  const out: THREE.BufferGeometry[] = [];
-  out.push(box(x - 0.15, y, z - 0.25, x + 0.15, y + 0.35, z + 0.25, C.goldDark));
-  const disc = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 20);
-  disc.rotateZ(Math.PI / 2);
-  disc.translate(x, y + 0.85, z);
-  out.push(paint(disc, C.sun, C.sun));
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    const g = new THREE.BoxGeometry(0.08, 0.26, 0.08);
-    g.translate(0, 0.55, 0);
-    g.rotateX(a);
-    g.translate(x, y + 0.85, z);
-    out.push(paint(g, C.gold, C.gold));
-  }
-  return out;
+  return place(out, x, y, z, axis, s);
 }
 
 /** Hình điện gộp một khối (position, normal, color theo đỉnh; không uv): nền ở y 0, tâm ở gốc, mặt tiền quay về −x. */
@@ -177,65 +124,37 @@ export function templeGeometry(): THREE.BufferGeometry {
   const col = (x: number, z: number) => {
     const c = new THREE.CylinderGeometry(T.cols.r, T.cols.r * 1.08, T.cols.h, 10);
     c.translate(x, BASE_TOP + T.cols.h / 2, z);
-    g.push(paint(c, C.lacquer, C.lacquer));
+    g.push(paint(c, C.wood, C.wood));
     g.push(box(x - 0.24, BASE_TOP, z - 0.24, x + 0.24, BASE_TOP + 0.16, z + 0.24, C.stone, C.stoneTop));   // chân tảng
     g.push(box(x - 0.2, EAVE1 - 0.35, z - 0.2, x + 0.2, EAVE1 - 0.2, z + 0.2, C.gold));                   // đầu cột
   };
   for (let z = -T.cols.hz; z <= T.cols.hz + 1e-6; z += T.cols.stepZ) { col(cx - T.cols.hx, cz + z); col(cx + T.cols.hx, cz + z); }
   for (let x = -T.cols.hx + T.cols.stepX; x < T.cols.hx - 1e-6; x += T.cols.stepX) { col(cx + x, cz - T.cols.hz); col(cx + x, cz + T.cols.hz); }
-  // Xà đầu cột chạy quanh (đỏ son, viền vàng)
+  // Xà đầu cột chạy quanh (gỗ sẫm, viền vàng)
   const bx = T.cols.hx + 0.15, bz = T.cols.hz + 0.15, y0 = EAVE1 - 0.2, y1 = EAVE1;
-  g.push(box(cx - bx, y0, cz - bz, cx + bx, y1, cz - bz + 0.3, C.lacquerDark), box(cx - bx, y0, cz + bz - 0.3, cx + bx, y1, cz + bz, C.lacquerDark));
-  g.push(box(cx - bx, y0, cz - bz, cx - bx + 0.3, y1, cz + bz, C.lacquerDark), box(cx + bx - 0.3, y0, cz - bz, cx + bx, y1, cz + bz, C.lacquerDark));
+  g.push(box(cx - bx, y0, cz - bz, cx + bx, y1, cz - bz + 0.3, C.woodDark), box(cx - bx, y0, cz + bz - 0.3, cx + bx, y1, cz + bz, C.woodDark));
+  g.push(box(cx - bx, y0, cz - bz, cx - bx + 0.3, y1, cz + bz, C.woodDark), box(cx + bx - 0.3, y0, cz - bz, cx + bx, y1, cz + bz, C.woodDark));
   g.push(box(cx - bx - 0.02, y0 - 0.12, cz - bz, cx - bx + 0.3, y0, cz + bz, C.gold));
-  // Thân điện: vách gỗ đỏ son, trên có dải vàng
-  const hx0 = cx + T.hall.x0, hx1 = cx + T.hall.x1, hz = T.hall.hz;
-  g.push(box(hx0, BASE_TOP, cz - hz, hx1, EAVE1 - 0.2, cz + hz, C.lacquer, C.lacquerDark));
-  g.push(box(hx0 - 0.03, EAVE1 - 0.75, cz - hz - 0.03, hx1 + 0.03, EAVE1 - 0.55, cz + hz + 0.03, C.gold));
-  // Cửa bức bàn mặt tiền: 7 gian, khung vàng, cánh gỗ sẫm, ô song phía trên
-  const bays = 7, bayW = (2 * hz) / bays;
-  for (let k = 0; k < bays; k++) {
-    const z0 = cz - hz + k * bayW + 0.18, z1 = z0 + bayW - 0.36, xf = hx0 - 0.04;
-    g.push(box(xf - 0.03, BASE_TOP + 0.15, z0 - 0.08, xf + 0.02, EAVE1 - 0.85, z1 + 0.08, C.gold));
-    g.push(box(xf - 0.06, BASE_TOP + 0.25, z0, xf - 0.01, EAVE1 - 1.6, z1, C.door));
-    for (let j = 0; j < 4; j++) {
-      const zz = z0 + ((j + 0.5) / 4) * (z1 - z0);
-      g.push(box(xf - 0.07, EAVE1 - 1.5, zz - 0.06, xf - 0.02, EAVE1 - 0.95, zz + 0.06, C.goldDark));
-    }
-  }
-  // Vách hồi hai đầu: ô hộc vàng
-  for (const s of [-1, 1]) {
-    const zf = cz + s * (hz + 0.03);
-    for (let k = 0; k < 3; k++) {
-      const x0 = hx0 + 0.5 + k * ((hx1 - hx0 - 1) / 3), x1 = x0 + (hx1 - hx0 - 1) / 3 - 0.4;
-      g.push(box(x0, BASE_TOP + 0.8, zf - 0.03, x1, EAVE1 - 1.2, zf + 0.03, C.lacquerDark));
-      g.push(box(x0 + 0.15, EAVE1 - 1.1, zf - 0.04, x1 - 0.15, EAVE1 - 0.85, zf + 0.04, C.gold));
-    }
-  }
+  // Thân điện: tường vôi ngà, chân tường gỗ, dải vàng dưới xà
+  const hx0 = cx + T.hall.x0, hx1 = cx + T.hall.x1, hz = T.hall.hz, doorH = EAVE1 - BASE_TOP - 0.65;
+  g.push(box(hx0, BASE_TOP, cz - hz, hx1, EAVE1 - 0.2, cz + hz, C.ivory, C.ivoryDark));
+  g.push(box(hx0 - 0.04, BASE_TOP, cz - hz - 0.04, hx1 + 0.04, BASE_TOP + 0.45, cz + hz + 0.04, C.woodDark));
+  g.push(box(hx0 - 0.03, EAVE1 - 0.55, cz - hz - 0.03, hx1 + 0.03, EAVE1 - 0.4, cz + hz + 0.03, C.gold));
+  // Mặt tiền năm gian, mỗi gian một bộ cửa bốn cánh; hai đầu hồi mỗi bên hai bộ
+  const bays = 5, bayW = (2 * hz) / bays;
+  for (let k = 0; k < bays; k++) g.push(...latticeDoors(hx0 - 0.04, BASE_TOP, cz - hz + (k + 0.5) * bayW, bayW - 0.5, doorH, 'x', -1));
+  for (const s of [-1, 1] as const) for (const u of [0.27, 0.73]) g.push(...latticeDoors(hx0 + (hx1 - hx0) * u, BASE_TOP, cz + s * (hz + 0.04), 3, doorH, 'z', s));
   // Mái dưới (tầng 1)
-  g.push(...hipRoof(cx, cz, EAVE1, T.roof1.hx, T.roof1.hz, SHOULDER1, T.roof1.inHx, T.roof1.inHz, C.tile, C.tileUnder));
-  // Cổ diêm: dải gỗ đỏ có ô hộc vàng
-  g.push(box(cx - T.band.hx, SHOULDER1 - 0.05, cz - T.band.hz, cx + T.band.hx, EAVE2, cz + T.band.hz, C.lacquer, C.lacquerDark));
-  for (let z = -T.band.hz + 0.6; z < T.band.hz - 0.4; z += 1.25) {
-    for (const s of [-1, 1]) g.push(box(cx + s * (T.band.hx + 0.02) - 0.03, SHOULDER1 + 0.2, cz + z, cx + s * (T.band.hx + 0.02) + 0.03, EAVE2 - 0.2, cz + z + 0.8, C.gold));
+  g.push(...tiledRoof(cx, cz, EAVE1, T.roof1.hx, T.roof1.hz, SHOULDER1, T.roof1.inHx, T.roof1.inHz, 1.2));
+  // Dải gỗ giữa hai tầng mái có hàng ô pháp lam
+  g.push(box(cx - T.band.hx, SHOULDER1 - 0.05, cz - T.band.hz, cx + T.band.hx, EAVE2, cz + T.band.hz, C.wood, C.woodDark));
+  for (const s of [-1, 1] as const) {
+    g.push(...place(enamelFrieze(2 * T.band.hz - 0.4, 0.55, 14), cx + s * T.band.hx, SHOULDER1 + 0.2, cz, 'x', s));
+    g.push(...place(enamelFrieze(2 * T.band.hx - 0.4, 0.55, 7), cx, SHOULDER1 + 0.2, cz + s * T.band.hz, 'z', s));
   }
   // Mái trên (tầng 2), nóc dọc z
-  g.push(...hipRoof(cx, cz, EAVE2, T.roof2.hx, T.roof2.hz, RIDGE, 0, T.roof2.ridgeHz, C.tile, C.tileUnder));
-  // Bờ nóc, bờ dải (bốn sống mái chéo) mái trên; bờ góc mái dưới
-  const r0 = new THREE.Vector3(cx, RIDGE, cz - T.roof2.ridgeHz), r1 = new THREE.Vector3(cx, RIDGE, cz + T.roof2.ridgeHz);
-  g.push(ridgeBar(r0, r1, 0.34, C.tileDark));
-  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-    const top = sz < 0 ? r0 : r1;
-    g.push(ridgeBar(top, new THREE.Vector3(cx + sx * T.roof2.hx, EAVE2, cz + sz * T.roof2.hz), 0.22, C.tileDark));
-    g.push(ridgeBar(new THREE.Vector3(cx + sx * T.roof1.inHx, SHOULDER1, cz + sz * T.roof1.inHz),
-      new THREE.Vector3(cx + sx * T.roof1.hx, EAVE1, cz + sz * T.roof1.hz), 0.2, C.tileDark));
-    // Đầu đao hai tầng mái
-    g.push(...upturn(cx + sx * T.roof2.hx, EAVE2, cz + sz * T.roof2.hz, sx, sz, 1.1));
-    g.push(...upturn(cx + sx * T.roof1.hx, EAVE1, cz + sz * T.roof1.hz, sx, sz, 1.2));
-  }
-  // Lưỡng long chầu nhật
-  g.push(...dragon(cx, RIDGE + 0.2, cz - T.roof2.ridgeHz - 0.1, 1), ...dragon(cx, RIDGE + 0.2, cz + T.roof2.ridgeHz + 0.1, -1));
-  g.push(...sun(cx, RIDGE + 0.25, cz));
+  g.push(...tiledRoof(cx, cz, EAVE2, T.roof2.hx, T.roof2.hz, RIDGE, 0, T.roof2.ridgeHz, 1.1));
+  g.push(...limeRidge(new THREE.Vector3(cx, RIDGE, cz - T.roof2.ridgeHz), new THREE.Vector3(cx, RIDGE, cz + T.roof2.ridgeHz), 0.95));
   return mergeGeometries(g)!;
 }
 
@@ -249,11 +168,7 @@ export function buildHueTemple(cx: number, y: number, cz: number): THREE.Mesh {
   return mesh;
 }
 
-/**
- * Hiển Lâm Các: gác gỗ ba tầng mái đứng trước Thế Miếu — tầng dưới có hiên cột vây quanh, hai tầng trên thu nhỏ dần,
- * mái ngói vàng có đầu đao, nóc có bầu rượu (hồ lô) đồng. Khung riêng: nền ở y 0, tâm ở gốc, mặt tiền quay về +z.
- * Kích thước thật ~13 × 10 m, cao ~17 m.
- */
+/** Gác gỗ ba tầng mái của cảnh nền xa cũ (không còn dùng trong map). Khung riêng: nền ở y 0, tâm ở gốc, mặt tiền quay về +z. */
 export function pavilionGeometry(): THREE.BufferGeometry {
   const g: THREE.BufferGeometry[] = [];
   g.push(box(-7.2, 0, -5.6, 7.2, 0.9, 5.6, C.stone, C.stoneTop));

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { singing, type Voice } from '../mouth';
 import { hash } from '../../../world/saPa/kit';
 import { marks, room, toRoom } from '../../../world/kheVong/layout';
 import { boarModel, type BoarModel } from '../models';
 import { setGlow } from '../sculpt';
 import type { BossPose, BossView } from '../zodiac';
+import { thietTruFX } from './thiet_giac_fx';
 import { boarGear, FIN_H, FIN_Z, PUFFS, spineY, type BoarGear } from './thiet_giac_giap';
 
 /**
- * Hợi · Thiết Trư Hỏa Giác: hình và dáng chạy là con lợn cũ (boarModel, BoarView), nối sang tư thế chung của Vượt ải 2.3.
+ * Hợi · Thiết Trư Hỏa Giác: nanh, hàm, van vai và hàng kiếm theo cùng nhịp lấy đà.
  * Mọi khớp tính lại từ tư thế mỗi khung rồi làm mượt; chỉ nhớ nhịp chân, vận tốc và lúc khóa vỡ.
  */
 const clamp = (k: number, a = 0, b = 1) => Math.min(b, Math.max(a, k));
@@ -17,7 +19,8 @@ const span = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 const wrap = (a: number) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
 const { sin, cos, max, min, abs, PI } = Math;
 
-const REST = { crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, tip: 0, lift: 0, vent: 0.4, brace: 0, surge: 0, kneel: 0, split: 0, crest: 0, clamp: 0, van0: 0, van1: 0, aim0: 0.38, aim1: 0.38, hot0: 0, hot1: 0, jet0: 0, jet1: 0 };
+const FLARE = [0.55, 0.28, 0.139, 0.48, 0.81, 0.82, 1.04, 1.12];
+const REST = { jaw: 0.215, crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, tip: 0, lift: 0, vent: 0.4, brace: 0, surge: 0, kneel: 0, split: 0, crest: 0, clamp: 0, van0: 0, van1: 0, aim0: 0.62, aim1: 0.62, hot0: 0, hot1: 0, jet0: 0, jet1: 0 };
 type Joints = typeof REST;
 const KEYS = Object.keys(REST) as (keyof Joints)[];
 /** Vây dựng sẵn ở pha 2 (hai chiếc trên bướu vai); mỗi nhịp dậm ray bật thêm một chiếc theo thứ tự này. */
@@ -25,7 +28,7 @@ const UP2 = [0, 0.92, 0.92, 0, 0, 0, 0, 0], POP = [3, 0, 4, 5, 6, 7];
 /** Ba dải của Vạn kiếm nham thạch: lưỡi cắm cách tâm nhau 8 m, trước mặt 7 m. */
 const DROP = [-8, 0, 8], DROP_Z = -7;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _x = new THREE.Vector3(1, 0, 0), _up = new THREE.Vector3(0, 1, 0), _o = new THREE.Vector3(), _d = new THREE.Vector3();
-const HOT = new THREE.Color(0xff5a14), WHITE = new THREE.Color(0xffd890), ASH = new THREE.Color(0xe6ddd0), EMBER = new THREE.Color(0xff8a34);
+const HOT = new THREE.Color(0xff4307), WHITE = new THREE.Color(0xffd890), ASH = new THREE.Color(0xe6ddd0), EMBER = new THREE.Color(0xff8a34);
 
 export class ThietGiacView implements BossView {
   root: THREE.Group;
@@ -33,6 +36,7 @@ export class ThietGiacView implements BossView {
   wagon: THREE.Object3D | null = null;
   private m: BoarModel;
   private g: BoarGear;
+  private effects: ReturnType<typeof thietTruFX>;
   private p: Joints = { ...REST };
   private fin = new Float32Array(FIN_Z.length);
   private heat = new Float32Array(FIN_Z.length);
@@ -44,13 +48,16 @@ export class ThietGiacView implements BossView {
   private snap = 0;
   private was: { x: number; z: number; yaw: number } | null = null;
   private pillars = marks(2, 'R');
-  constructor() { this.m = boarModel(); this.root = this.m.root; this.g = boarGear(this.m); this.reset(); }
+  constructor() { this.m = boarModel(); this.root = this.m.root; this.g = boarGear(this.m); this.effects = thietTruFX(this.m); this.reset(); }
   reset() {
     Object.assign(this.p, REST); this.fin.fill(0); this.heat.fill(0);
-    this.gait = this.speed = this.snap = 0; this.was = null; this.act = '';
+    this.gait = this.speed = this.snap = this.gust = this.aim = 0;
+    this.was = null; this.act = '';
+    for (const f of this.m.fans) f.userData.fan.rotation.z = 0;
+    if (this.wagon) this.wagon.visible = false;
   }
 
-  update(b: BossPose, t: number, dt: number) {
+  update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     const m = this.m, g = this.g, q = this.p, st = b.state, ph = b.phase, el = t - b.at, left = b.until - t, dead = st === 'dead';
     // Chiêu C: hai luồng hơi (nhịp 0, 1) rồi hai cú lao (nhịp 2, 3) diễn như chiêu A; lúc nghỉ `action` đã trống nên nhớ chiêu vừa xong
     const a = b.action === 'C' && b.beat > 1 ? 'A' : b.action || (st === 'recover' ? this.act : ''); this.act = a;
@@ -66,24 +73,25 @@ export class ThietGiacView implements BossView {
 
     if (this.wagon) this.wagon.visible = false;
     if (st === 'intro') {
-      // Phim cũ dài 7,6 giây, co vừa vào phim chung 7,5 giây
-      const i = b.introT * 7.6 / 7.5, scoop = span(i, 1.76, 2.06) - span(i, 2.15, 2.76);
+      // Hạ đầu lấy đà, hất toa lên bằng nanh rồi ghì vai và gầm.
+      const i = b.introT, scoop = span(i, 1.76, 2.06) - span(i, 2.15, 2.76);
       const roar = span(i, 5.04, 5.48) - span(i, 5.93, 7.25), bow = span(i, 4.2, 4.97) - span(i, 5, 5.38);
       const off = -17 * (1 - span(i, 0, 3));   // chạy vào từ bên trái của chỗ đứng cuối
       x += cos(b.yaw) * off; z -= sin(b.yaw) * off;
       yaw = b.yaw - PI / 2 * (1 - span(i, 2.63, 3.53));
-      J.head = 0.29 * (1 - span(i, 2.3, 3.6)) - 0.63 * scoop + 0.17 * bow - 0.33 * roar;
+      J.jaw = 0.29 + 0.34 * scoop + 0.1 * bow + (0.566 + 0.045 * sin(i * 23)) * roar;
+      J.head = 0.29 * (1 - span(i, 2.3, 3.6)) - 0.63 * scoop + 0.17 * bow - 0.196 * roar;
       J.turn = -0.34 * (span(i, 2.4, 2.96) - span(i, 3, 3.59)) + 0.09 * bow;
       J.crouch = 0.15 * (1 - span(i, 1.8, 2.1)) + 0.23 * bow - 0.08 * roar;
-      J.pitch = 0.07 * scoop + 0.08 * roar - 0.03 * bow;
+      J.pitch = 0.07 * scoop + 0.093 * roar - 0.03 * bow;
       J.lift = span(i, 3.21, 3.84) - span(i, 6.13, 7.37);
       J.vent += 1.84 * (span(i, 3.46, 3.79) - span(i, 4.15, 5.55));
       J.van0 = J.van1 = span(i, 3.46, 3.82) - span(i, 4.34, 4.69);
       J.hot0 = J.hot1 = 0.17 + J.vent; rate = 16;
       const o = this.wagon;
-      if (o && i < 3.4) {
-        const f = max(0, i - 1.9), c = cos(b.yaw), s = sin(b.yaw), lx = -0.36 + f * 12.5, lz = f * 3;
-        o.visible = true; o.position.set(b.x + c * lx + s * lz, b.y + f * (8.25 - 5.4 * f), b.z - s * lx + c * lz);
+      if (o && i < 3.34) {
+        const f = max(0, i - 1.82), c = cos(b.yaw), s = sin(b.yaw), lx = -0.48 + f * 11.8, lz = f * 3;
+        o.visible = true; o.position.set(b.x + c * lx + s * lz, b.y + f * (9.8 - 6.2 * f), b.z - s * lx + c * lz);
         o.rotation.set(-f * 0.97, b.yaw + PI - f * 0.64, -f * 3.5);
       }
     } else if (doing && hit < 0) {
@@ -99,14 +107,14 @@ export class ThietGiacView implements BossView {
       } else if (a === 'B') {
         // Nhấc hẳn thân trước, chân sắp dậm co cao hơn chân kia
         rear = span(w, 0.05, 0.6); stomp = odd ? 1 : 0; const fall = span(w, 0.94, 1);
-        J.pitch = 0.27 * rear - 0.2 * fall; J.crouch = -0.13 * rear; J.head = -0.13 - 0.22 * rear + 0.3 * fall; J.roll = (odd ? 1 : -1) * 0.07 * rear; J.surge = 0.5 * rear; J.lift = 0.5 + 0.4 * w; J.vent = 0.7 * w;
+        J.pitch = 0.42 * rear - 0.35 * fall; J.crouch = -0.57 * rear; J.head = -0.13 - 0.08 * rear + 0.3 * fall; J.roll = (odd ? 1 : -1) * 0.07 * rear; J.surge = 0.5 * rear; J.lift = 0.5 + 0.4 * w; J.vent = 0.7 * w;
       } else if (a === 'E') {
         // Nhịp chẵn sườn phải, nhịp lẻ sườn trái: van bên sắp xả thò ra, cánh quạt rít; thân nghiêng tì sang bên kia
         const k = span(w, 0, 0.5), side = odd ? -1 : 1; if (!odd) { J.van1 = k; J.hot1 = 0.4 + 2.2 * w; } else { J.van0 = k; J.hot0 = 0.4 + 2.2 * w; }
         J.roll = side * 0.07 * k; J.crouch = 0.12 * k; J.brace = 0.7 * k; J.lift = 0.6 * k; J.head = 0.1; J.turn += side * 0.2 * k; J.pitch = 0.012 * sin(t * 42) * w;
       } else if (a === 'C') {
         // Hai van rít, xoay ra trước (nhịp chẵn) rồi ra sau (nhịp lẻ)
-        const k = span(w, 0, 0.45), to = odd ? -0.95 : 1.02; J.aim0 = J.aim1 = 0.38 + (to - 0.38) * k; J.van0 = J.van1 = k; J.hot0 = J.hot1 = 0.5 + 2.4 * w; J.vent = 1.6 * w;
+        const k = span(w, 0, 0.45), to = odd ? -0.95 : 1.02; J.aim0 = J.aim1 = REST.aim0 + (to - REST.aim0) * k; J.van0 = J.van1 = k; J.hot0 = J.hot1 = 0.5 + 2.4 * w; J.vent = 1.6 * w;
         J.crouch = 0.24 * k; J.head = 0.28 * k; J.brace = k; J.lift = 0.7 + 0.3 * w; J.pitch = 0.014 * sin(t * 46) * w; J.turn *= 0.4;
       } else if (a === 'F') {
         // Gồng lưng cho cả hàng vây dựng đứng
@@ -132,21 +140,34 @@ export class ThietGiacView implements BossView {
       const recoil = 1 - span(el, 0, 0.41), down = b.until > b.at ? span(left, 0, 0.72) : 1; rate = 13; J.turn = 0; J.lift = 0.94; J.brace = 0.8 * down;
       J.crouch = 0.34 * down; J.head = 0.2 * down - 0.55 * recoil; J.roll = 0.03 * sin(t * 1.7) * down; J.vent = 0.9;
       if (ph === 0) { J.turn = 0.34 * open; J.tip = 0.24 * open; J.head = -0.05 - 0.5 * recoil; J.clamp = open; }
-      else if (ph === 1) { J.van1 = open; J.hot1 = 3 + sin(t * 9) * 1.5; J.aim1 = 0.38 + 0.55 * open; J.roll += 0.1 * open; J.head = 0.36 * down; J.turn = -0.2 * open; }
-      else { J.kneel = down; J.split = J.crest = open; J.head = 0.42 * down; J.vent = 1.6; }
+      else if (ph === 1) { J.van1 = open; J.hot1 = 3 + sin(t * 9) * 1.5; J.aim1 = REST.aim1 + (0.93 - REST.aim1) * open; J.roll += 0.1 * open; J.head = 0.36 * down; J.turn = -0.2 * open; }
+      else { J.kneel = down; J.split = J.crest = open; J.head = 0.025 * down; J.vent = 1.6; }
     } else if (st === 'recover') {
       if (a === 'A') { J.head = -0.23 * (1 - span(el, 0, 0.38)); J.crouch = 0.2 * (1 - span(el, 0.09, 0.53)); }
       else { const k = 1 - span(el, 0.1, 0.9); J.crouch = 0.12 * k; J.head = 0.12 * k; J.vent = 0.3 + 0.5 * k; }
       rate = 6;
     } else if (st === 'shift') {
-      const k = span(el, 0, 0.35), r = 1 - span(el, 1.5, 2); J.head = 0.28 * (1 - span(el, 0.3, 0.55)) - 0.36 * span(el, 0.35, 0.65) * r; J.pitch = 0.1 * k * r; J.crouch = 0.22 * (1 - span(el, 0.3, 0.6)); J.lift = 1; J.vent = 1.8 * r; J.brace = r; J.turn = 0.05 * sin(t * 26) * r; J.hot0 = J.hot1 = 2.2 * r;
+      const up = span(el, 0.23, 0.74) - span(el, 1.18, 1.53), slam = span(el, 1.35, 1.58) - span(el, 1.58, 1.97);
+      rear = up; stomp = 1; rate = 16;
+      J.head = 0.16 * up + 0.27 * slam + 0.22 * (1 - span(el, 0.3, 0.6)); J.pitch = (ph === 1 ? 0.45 : 0.34) * up - 0.07 * slam;
+      J.crouch = 0.22 * (1 - span(el, 0.24, 0.62)) - 0.73 * up + 0.32 * slam;
+      J.jaw = 0.16 + 0.71 * up; J.lift = 1; J.vent = 1.8 * up; J.brace = up;
+      J.turn = 0.038 * sin(t * 26) * up; J.hot0 = J.hot1 = 2.2 * up;
     } else if (dead) {
       // Gầm nấc cuối, quỵ chân trước, sụp bụng xuống đất; van quay chậm dần rồi tắt
       const sit = span(el, 0.55, 1.15), lie = span(el, 1.05, 1.75), out = 1 - span(el, 0.6, 3.2);
-      J.head = -0.42 * span(el, 0, 0.3) * (1 - sit) + 0.3 * sit - 0.02 * lie; J.pitch = 0.12 * span(el, 0, 0.3) * (1 - sit) - 0.17 * sit * (1 - lie * 0.85); J.kneel = 0;
+      J.jaw = 0.09 + 0.58 * (1 - sit) + 0.12 * (sit - lie);
+      J.turn = 0.18 * lie; J.head = -0.33 * span(el, 0, 0.3) * (1 - sit) + 0.15 * (sit - lie) - 0.04 * lie; J.pitch = 0.12 * span(el, 0, 0.3) * (1 - sit) - 0.17 * sit * (1 - lie * 0.85); J.kneel = 0;
       J.crouch = 0.5 * sit + 0.83 * lie - 0.07 * (span(el, 1.72, 1.84) - span(el, 1.84, 2.02)); J.brace = 0; J.lift = 1 - lie; J.vent = 2.6 * out; J.hot0 = J.hot1 = 2.8 * out * (0.8 + 0.2 * sin(t * 21)); J.van0 = J.van1 = 1; J.roll = 0.07 * lie; J.tip = 0.12 * lie; rate = 15;
     } else { if (st === 'track') { J.lift = 0.45; J.crouch = 0.08; } J.head = 0.03 * sin(t * 0.9) + 0.05 * max(0, sin(t * 0.37)) ** 6 * sin(t * 13); J.turn += 0.05 * sin(t * 0.53); }
 
+    if (!dead && st !== 'intro' && st !== 'shift') {
+      J.jaw = 0.36 + 0.073 * sin(t * 3.3) + (doing ? 0.37 * w : 0) + (st === 'exposed' ? 0.18 : 0);
+    }
+    // Khép hàm sát nền khi hạ mõm cày ray hoặc quỳ mở khe lưng.
+    const nearFloor = span(J.head - J.pitch + 0.48 * J.crouch + 0.26 * J.kneel, 0.33, 0.62);
+    J.jaw *= 1 - 0.9 * nearFloor;
+    if (st === 'exposed' && ph === 2) J.jaw = 0.09;
     // Chân bước theo quãng đường, có cả bước xoay tại chỗ. Lọc tốc độ để không bật tư thế khi dừng.
     const prev = this.was, step = max(dt, 0.001), spin = prev ? wrap(yaw - prev.yaw) / step : 0, speed = prev ? Math.hypot(x - prev.x, z - prev.z) / step : 0;
     if (prev) { prev.x = x; prev.z = z; prev.yaw = yaw; } else this.was = { x, z, yaw };
@@ -163,6 +184,8 @@ export class ThietGiacView implements BossView {
     // Nghiêng quanh ngực để vai không văng khỏi tâm khi dậm ray.
     m.body.position.set(2.75 * sin(sway), -q.crouch - 0.22 * q.kneel + breath + bob, -2.75 * sin(tilt) + q.surge);
     m.body.rotation.set(tilt, 0, sway);
+    if (voice) q.jaw = singing(b.kind, q.jaw, voice) * (1 - 0.9 * nearFloor * voice.on);   // mõm sát nền thì vẫn không há xuyên đất
+    m.gape(q.jaw);
     m.head.rotation.set(-q.head + breath * 0.66 + run * sin(phase - 0.68) * 0.042, -q.turn, -sway * 0.55 + q.tip);
     // Thu cổ khi chạm trụ hoặc tường (sân Bãi lật toa). Mũi húc dừng cách tâm 3 m.
     let stop = 0, setback = 0;
@@ -200,8 +223,9 @@ export class ThietGiacView implements BossView {
     }
     this.plates(b, el, run, phase);
     this.fans(b, dt, setback, run, dead ? 1 - span(el, 0.5, 3.1) : 1);
-    this.blades(b, t, dt, doing, w, hit, el, alive);
+    this.blades(b, t, dt, doing, w, hit, el);
     this.locks(b, t, dt);
+    this.effects(b, t, run, alive, q.vent);
 
     // Điểm yếu pha 1: gốc nanh trái; pha 3: khe tản nhiệt
     const pulse = 1.7 + sin(t * 9) * 0.75;
@@ -215,7 +239,7 @@ export class ThietGiacView implements BossView {
     g.crest.visible = ph === 2 && (q.crest > 0.02 || dead); g.crest.position.y = -0.62 + 1.24 * q.crest; setGlow(g.crestGlow, weak ? pulse : 0.35 + q.crest * 0.5);
 
     setGlow(m.ember, dead ? 0.5 * alive : 0.33 + q.lift * 0.84 + q.vent * 0.14 + (ph === 2 ? 0.45 : 0));
-    setGlow(m.eyes, dead ? 0.05 + 1.7 * (1 - span(el, 0.4, 1.8)) : doing ? 3.2 : 1.8);
+    setGlow(m.eyes, dead ? 0.001 + 3 * (1 - span(el, 0.53, 2.3)) : doing ? 4.6 : 2.9);
   }
   private want: Joints = { ...REST };
 
@@ -241,7 +265,7 @@ export class ThietGiacView implements BossView {
       const fan = f.userData.fan as THREE.Object3D, cap = fan.userData.cap as THREE.Mesh;
       fan.rotation.z += dt * power * (1 + q.vent * 2.2 + hot * 4 + run * 2.5);
       const open = st === 'dead' ? 1 : clamp(van); cap.position.z = 0.259 - 0.14 * open; cap.scale.setScalar(1 - 0.94 * open);
-      setGlow(g.vents[i], st === 'dead' ? 0.02 + hot : 0.16 + min(q.vent, 0.8) * 0.43 + hot);
+      setGlow(g.vents[i], st === 'dead' ? 0.02 + hot : 0.95 + min(q.vent, 0.8) * 0.62 + hot);
       if (jet < 0.03) return;
       // Hơi phụt theo trục van, khối to dần và nguội dần
       f.updateWorldMatrix(true, false); _o.set(0, 0, 0.3).applyMatrix4(f.matrixWorld); _d.set(0, 0, 1).transformDirection(f.matrixWorld);
@@ -258,25 +282,30 @@ export class ThietGiacView implements BossView {
   private gust = 0;
 
   /** Hàng vây kiếm: nằm úp như tấm than hay dựng đứng theo pha, bật theo nhịp dậm, phóng ba lưỡi ở chiêu F, đổ domino khi chết. */
-  private blades(b: BossPose, t: number, dt: number, doing: boolean, w: number, hit: number, el: number, alive: number) {
+  private blades(b: BossPose, t: number, dt: number, doing: boolean, w: number, hit: number, el: number) {
     const g = this.g, q = this.p, ph = b.phase, st = b.state, a = this.act, popped = doing && a === 'B' && ph > 0 ? b.beat + (hit >= 0 ? 1 : 0) : 0;
     const shot = a === 'F' && hit >= 0 ? hit : -1, regrow = a === 'F' && st === 'recover' ? span(el, 0.35, 1.1) : 1;
     for (let j = 0; j < FIN_Z.length; j++) {
       const base = (p: number) => (p === 0 ? 0 : p === 1 ? UP2[j] : 1), k = st === 'shift' ? span(el, 0.25 + j * 0.1, 0.65 + j * 0.1) : 1;
-      let up = ph ? base(ph - 1) + (base(ph) - base(ph - 1)) * k : 0, hot = ph === 0 ? 0.05 : 0.25 + (ph === 2 ? 1.35 : 1.1) * up + 0.18 * sin(t * 3 + j * 0.8) * up;
+      let up = ph ? base(ph - 1) + (base(ph) - base(ph - 1)) * k : 0, hot = ph === 0 ? 0.05 : 0.25 + (ph === 2 ? 1.82 : 1.52) * up + 0.18 * sin(t * 3 + j * 0.8) * up;
       if (st === 'shift' && ph) hot += 2.2 * k * (1 - span(el, 1.4, 2));
       const o = POP.indexOf(j); if (o >= 0 && o < popped) { up = 1; hot = 2.6; }
       if (a === 'F' && doing) { up = 1.04; hot = 0.8 + 2.6 * w; }
       if (a === 'C' && doing) hot += 0.9 * w;
-      this.heat[j] = damp(this.heat[j], hot * alive, 9, dt);
+      // Vết nứt mỗi lưỡi chỉ nguội khi chính lưỡi đó gập xuống.
+      const fall = st === 'dead' ? max(0, el - 1.75 - j * 0.21) : 0;
+      this.heat[j] = damp(this.heat[j], hot * (1 - span(fall, 0, 0.31)), 9, dt);
       this.fin[j] = st === 'dead' ? 1 : damp(this.fin[j], up, a === 'B' || a === 'F' ? 20 : 11, dt);
       const f = this.fin[j], big = j >= 1 && j <= 3, gone = big && a === 'F' ? (shot >= 0 ? span(shot, 0, 0.09) : 1 - regrow) : 0;
       // Đổ domino từ vai về mông, chiếc trước gõ vào chiếc sau, nảy nhẹ
-      const fall = st === 'dead' ? max(0, el - 1.75 - j * 0.21) : 0, tip = min(1.18, fall * fall * 11), bounce = fall > 0.33 ? 0.12 * Math.exp(-(fall - 0.33) * 9) * abs(sin((fall - 0.33) * 15)) : 0;
-      const lean = 1.5 - 1.2 * f + tip * (st === 'dead' ? 1 : 0) - bounce, twist = (1 - f) * PI / 2 * (j % 2 ? 1 : -1), h = FIN_H[j], split = q.split * (j % 2 ? 1 : -1);
+      const tip = min(1.18, fall * fall * 11), bounce = fall > 0.33 ? 0.12 * Math.exp(-(fall - 0.33) * 9) * abs(sin((fall - 0.33) * 15)) : 0;
+      const lean = 1.5 - (1.29 + 0.87 * max(0, q.pitch)) * f + tip - bounce, twist = (1 - f) * PI / 2 * (j % 2 ? 1 : -1), h = FIN_H[j], split = q.split * (j % 2 ? 1 : -1);
       const shake = a === 'F' && doing && hit < 0 ? sin(t * 44 + j * 2) * 0.03 * w : 0;
-      _q.setFromEuler(_e.set(lean + shake, 0, -split * 0.98 - (st === 'dead' ? tip * 0.22 * (j % 2 ? 1 : -1) : 0), 'ZXY')).multiply(_r.setFromAxisAngle(_up, twist));
-      _p.set(split * 0.62, spineY(FIN_Z[j]) + 0.1 * (1 - f) + 0.02 - 0.28 * abs(split), FIN_Z[j]);
+      // Xòe so le để nhìn rõ hai kiếm rồi tám kiếm từ chính diện.
+      const side = j % 2 ? 1 : -1, spread = f * (1 - q.split) * (1 - tip / 1.18);
+      const flare = side * spread * FLARE[j];
+      _q.setFromEuler(_e.set(lean + shake, 0, -split * 0.98 - flare, 'ZXY')).multiply(_r.setFromAxisAngle(_up, twist + side * spread * 0.6));
+      _p.set(split * 0.62 + flare * 0.87, spineY(FIN_Z[j]) + 0.1 * (1 - f) + 0.02 - 0.28 * abs(split), FIN_Z[j]);
       const s = max(0.001, 1 - gone), wide = (0.72 + 0.4 * h) * (1 + 0.12 * (1 - f)); _s.set(wide * s, h * s * (1 + (a === 'F' && doing ? 0.16 * w : 0)) * (0.74 + 0.26 * f), wide * s);
       _m.compose(_p, _q, _s); g.fins.setMatrixAt(j, _m); g.finFire.setMatrixAt(j, _m);
       g.finFire.setColorAt(j, _c.copy(HOT).lerp(WHITE, clamp((this.heat[j] - 1.5) * 0.4)).multiplyScalar(this.heat[j]));

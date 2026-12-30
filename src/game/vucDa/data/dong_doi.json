@@ -1,0 +1,148 @@
+{
+  "ty_rat": {
+    "reply": [["Then cross them out, rat!", "Thế thì gạch tên đi, đồ chuột!"], ["The dead can stay dead!", "Chết rồi thì nằm yên đó đi!"], ["Ten thousand? I have more bullets!", "Vạn hồn à? Đạn của tôi còn nhiều hơn!"], ["Book closed. Nice work!", "Khép sổ rồi, làm tốt lắm!"]],
+    "A": ["It's digging at us, sidestep!", "Nó đào thẳng tới, né ngang!"],
+    "B": ["Three mounds, get clear!", "Ba mô đất sắp nổ, tránh ra!"],
+    "C": ["Tail sweep, back off!", "Nó quật đuôi, lùi lại!"],
+    "D": ["Drill teeth, stand between them!", "Răng khoan, đứng vào giữa hai răng!"],
+    "E": ["Falling slabs, leave the shadows!", "Bia đổ, rời khỏi bóng!"],
+    "F": ["Soul ring, run to the white lights!", "Vành hồn khép lại, chạy về cửa đèn trắng!"],
+    "spot": [["Shoot the lower jaw!", "Bắn chốt hàm dưới!"], ["Shoot the glow behind its ear!", "Bắn túi sáng sau tai!"], ["Shoot the base of its tail!", "Bắn gốc đuôi!"]]
+  },
+  "suu": {
+    "reply": [["Dust gets in your eyes, big guy!", "Bụi này cay mắt lắm đấy, to xác ạ!"], ["You have to hit us first!", "Đập trúng đã rồi hẵng nói!"], ["It's wrecking its own temple!", "Nó đập luôn đền của nó kìa!"], ["Down goes the mountain!", "Núi đổ thật rồi anh em ơi!"]],
+    "A": ["Horn charge, stand in the gap!", "Sừng cày hai bên, đứng vào khe giữa!"],
+    "B": ["Shockwave, find the gap!", "Sóng chấn, lách qua khe đứt!"],
+    "C": ["Heat blast, hide behind the cart!", "Hơi nóng toàn sân, nấp sau toa!"],
+    "D": ["It's throwing rocks, back up!", "Nó hất đá, lùi lại!"],
+    "E": ["Meteor, leave the circle!", "Thiên thạch rơi, rời khỏi vòng!"],
+    "F": ["Walls falling, take the middle!", "Tường đổ, chạy vào giữa!"],
+    "spot": [["Shoot the left horn!", "Bắn khớp sừng trái!"], ["Shoot the front leg!", "Bắn gân chân trước!"], ["Shoot the furnace in its chest!", "Bắn buồng lò dưới ức!"]]
+  },
+  "dan": {
+    "reply": [["Here, kitty kitty!", "Lại đây nào mèo con!"], ["Nice claws. We have guns!", "Vuốt đẹp đấy, bọn này có súng!"], ["We only kneel to aim better!", "Bọn này chỉ quỳ để ngắm cho chuẩn!"], ["The tiger king is down!", "Hổ Vương gục rồi!"]],
+    "A": ["It's pouncing, move!", "Nó vồ đấy, rời chỗ đang đứng!"],
+    "B": ["Cross slash, get to the side!", "Chém chữ X, né ra ô bên!"],
+    "C": ["Three tigers charging, sidestep!", "Ba bóng hổ lao tới, lách ngang!"],
+    "D": ["It's stalking, dodge sideways!", "Nó rình để lao, lách ngang!"],
+    "E": ["Claws on both sides, take the front gap!", "Vuốt ép hai bên, đứng vào khe trước mặt!"],
+    "F": ["Crossing slashes, stay off the center!", "Hai vệt cắt chéo, tránh xa tâm!"],
+    "spot": [["Shoot the right paw!", "Bắn đệm chân phải!"], ["Shoot the left shoulder!", "Bắn bả vai trái!"], ["Shoot the white mark on its neck!", "Bắn vệt trắng trên gáy!"]]
+  },
+  "mao": {
+    "reply": [["We are not your toys, cat!", "Bọn này không phải đồ chơi của mèo!"], ["The one with a shadow is real!", "Con nào có bóng là con thật!"], ["It's eating the light, stay close!", "Nó nuốt ánh sáng, đứng gần nhau!"], ["Good night, kitty!", "Ngủ ngon nhé, mèo!"]],
+    "A": ["Moon claw, dodge to the side!", "Nó cào vòng cung, né sang hông!"],
+    "B": ["Copies landing, leave the circles!", "Bản sao đáp xuống, rời khỏi vòng!"],
+    "C": ["Crossed tails, get off the bright lines!", "Hai đuôi vẽ chữ X, rời đường sáng!"],
+    "D": ["Bell ring, get very close or far away!", "Chuông rung, áp sát hoặc ra thật xa!"],
+    "E": ["Mirror beams, switch lanes!", "Gương phản tia, đổi làn!"],
+    "F": ["Eclipse, run to the stars!", "Bóng trăng phủ, chạy về phía có sao!"],
+    "spot": [["Shoot the bell under its chin!", "Bắn chuông dưới cằm!"], ["Shoot the purple stone on its forehead!", "Bắn đá tím giữa trán!"], ["Shoot the knot between its tails!", "Bắn nút thắt giữa hai đuôi!"]]
+  },
+  "hac_long_dia_tam": {
+    "reply": [["Should have brought corn to roast!", "Biết thế mang ngô theo nướng!"], ["No thanks, I already ate!", "Thôi khỏi, tôi ăn rồi!"], ["Not while we are here!", "Có bọn này ở đây thì đừng hòng!"], ["We just killed a dragon!", "Hạ được rồng rồi anh em ơi!"]],
+    "A": ["Claw slam, out of the circle!", "Móng đập xuống, ra khỏi vòng!"],
+    "B": ["Fire lanes, go where it burned out!", "Ba làn lửa, chạy theo làn đã tắt!"],
+    "C": ["Eclipse, hide behind the base!", "Nhật thực, nấp sau bệ!"],
+    "D": ["Falling scales, spread out!", "Vảy đồng rơi, tản ra!"],
+    "E": ["Whisker sweep, get inside the line!", "Râu quét, vào phía trong vạch!"],
+    "F": ["Three beams, stand between them!", "Ba chùm tia, đứng vào khoảng trống!"],
+    "spot": [["Shoot the right claw!", "Bắn khớp vuốt phải!"], ["Shoot the pearl under its jaw!", "Bắn viên châu dưới hàm!"], ["Shoot the sun core in its chest!", "Bắn lõi mặt trời ở ngực!"]]
+  },
+  "ti_snake": {
+    "reply": [["I'm fine over here, thanks!", "Đứng đây được rồi, cảm ơn!"], ["Careful, don't let it wrap you!", "Cẩn thận, đừng để nó quấn!"], ["Three heads, three headshots!", "Ba đầu thì bắn vỡ cả ba!"], ["The snake queen is dead!", "Xà Hậu chết rồi!"]],
+    "A": ["Venom spray, stay on dry ground!", "Phun nọc, đứng chỗ khô!"],
+    "B": ["It's coiling, slip through the gap!", "Nó siết vòng, luồn qua khe!"],
+    "C": ["Shells bursting, avoid the bubbles!", "Vỏ rắn sắp vỡ, tránh vùng bọt!"],
+    "D": ["Poison pools, step away!", "Vũng độc, tránh ra!"],
+    "E": ["Snake skin rolling, take the other bridge!", "Vỏ rắn cuốn tới, sang cầu kia!"],
+    "F": ["Three sprays, left to right!", "Ba đầu phun, từ trái sang phải!"],
+    "spot": [["Shoot the left venom tube!", "Bắn ống nọc trái!"], ["Shoot the third belly ring!", "Bắn đốt bụng thứ ba!"], ["Shoot the eye on its hood!", "Bắn con mắt giữa mang!"]]
+  },
+  "ngo": {
+    "reply": [["Bullets are faster than horses!", "Đạn nhanh hơn ngựa đấy!"], ["Watch out for those wheels!", "Coi chừng mấy cái bánh xe!"], ["Somebody call a fire truck!", "Ai gọi xe cứu hỏa đi!"], ["The fire is out, nice work!", "Tắt lửa rồi, làm tốt lắm!"]],
+    "A": ["It's running the rails, switch lanes!", "Nó chạy dọc ray, đổi làn!"],
+    "B": ["Back kick, move to its shoulder!", "Nó đá hậu, né sang vai!"],
+    "C": ["Hoof waves, follow the gap!", "Bão vó, đi theo khe an toàn!"],
+    "D": ["Hooves coming down, stay in the middle!", "Vó nện hai bên, đứng giữa!"],
+    "E": ["Rolling wheel, cross the rails!", "Bánh xe lăn tới, sang ray bên kia!"],
+    "F": ["Two fire wheels, hold the middle!", "Hai bánh lửa, đứng ở giữa!"],
+    "spot": [["Shoot the right back hoof!", "Bắn móng sau phải!"], ["Shoot the belt on its hip!", "Bắn đai hông!"], ["Shoot the fire heart under its mane!", "Bắn tim lửa dưới bờm!"]]
+  },
+  "mui": {
+    "reply": [["Then we will be the first!", "Vậy bọn này sẽ là người đầu tiên!"], ["Watch your heads, ice coming!", "Coi chừng trên đầu, băng rơi!"], ["Stay warm and keep shooting!", "Giữ ấm, bắn tiếp đi!"], ["Finally, I can feel my hands!", "Cuối cùng tay tôi cũng hết cóng!"]],
+    "A": ["Ice cracks, get off the cross!", "Băng nứt chéo, né ra ô trống!"],
+    "B": ["Crystals falling, leave the shadows!", "Tinh thạch rơi, tránh bóng!"],
+    "C": ["Blizzard, get behind the rock!", "Bão tuyết, nấp sau khối đá!"],
+    "D": ["Ice spikes in a line, sidestep!", "Băng mọc thẳng tới, lách ngang!"],
+    "E": ["Axe coming down, move to the edge!", "Rìu bổ xuống, sang mép kia!"],
+    "F": ["Towers falling, find a clear spot!", "Tháp băng đổ, chạy tới chỗ không có bóng!"],
+    "spot": [["Shoot the base of the right horn!", "Bắn chân sừng phải!"], ["Shoot the crystal on its shoulder!", "Bắn tinh thể ở vai!"], ["Shoot the blue mark under its beard!", "Bắn ấn lam dưới râu!"]]
+  },
+  "than": {
+    "reply": [["Six arms and it still can't aim!", "Sáu tay mà vẫn ném trượt thôi!"], ["No thanks, you keep it!", "Thôi, giữ lấy mà chơi!"], ["Great, a free concert!", "Hay quá, được nghe trống miễn phí!"], ["No more monkey tricks!", "Hết trò khỉ rồi!"]],
+    "A": ["It's swinging low, back off!", "Nó đu thấp, lùi khỏi vệt!"],
+    "B": ["Three rocks, leave the circles!", "Ba tảng đá, rời khỏi vòng!"],
+    "C": ["Chest drums, follow the gap!", "Sóng trống ngực, đi theo khe!"],
+    "D": ["Chain hook, sidestep!", "Móc xích, lách ngang!"],
+    "E": ["Falling pillars, stand between them!", "Hai cột rơi, đứng vào giữa!"],
+    "F": ["Triple slam, go where it just hit!", "Nó nện ba nhịp, chạy vào chỗ vừa nện!"],
+    "spot": [["Shoot the shoulder joint!", "Bắn ổ vai!"], ["Shoot the left palm!", "Bắn lòng bàn tay trái!"], ["Shoot the gear in its chest!", "Bắn bánh răng giữa ngực!"]]
+  },
+  "dau": {
+    "reply": [["Good, I hate mornings!", "Càng tốt, tôi ghét dậy sớm!"], ["That is one big kitchen knife!", "Con dao phay to thật đấy!"], ["Sunglasses on, everyone!", "Đeo kính râm vào anh em!"], ["Roast chicken tonight!", "Tối nay ăn gà quay!"]],
+    "A": ["Feather fan, slip through the gap!", "Lông bay hình quạt, lách qua khe!"],
+    "B": ["Blade slam, leave the circle!", "Đao bổ xuống, ra khỏi vòng!"],
+    "C": ["Sun blast, get to the shield mark!", "Nó đốt toàn sân, vào chỗ có khiên!"],
+    "D": ["Steel feathers, get behind the wings!", "Mưa lông, vòng ra sau cánh!"],
+    "E": ["Wide slash, back away!", "Chém ngang, lùi ra!"],
+    "F": ["Burning lanes, watch the wings!", "Nó đốt từng làn, nhìn cánh đang sáng!"],
+    "spot": [["Shoot the bronze sun on its chest!", "Bắn mặt trời đồng giữa ngực!"], ["Shoot the bronze sun on its chest!", "Bắn mặt trời đồng giữa ngực!"], ["Shoot the small sun in its ribs!", "Bắn mặt trời nhỏ trong lồng ngực!"]]
+  },
+  "tuat": {
+    "reply": [["Sorry, no treats today!", "Xin lỗi, hôm nay không có đồ ăn!"], ["Who let this dog out?", "Ai thả con chó này ra vậy?"], ["Then we will send it home!", "Thế thì tiễn nó về đó!"], ["Good boy. Stay down!", "Ngoan, nằm im đấy nhé!"]],
+    "A": ["Lightning bite, sidestep!", "Nó lao táp, lách sang bên!"],
+    "B": ["Electric net, get out of the cross!", "Lưới điện, né chỗ giao nhau!"],
+    "C": ["It's howling, follow the gaps!", "Nó tru ra sóng điện, đi theo khe!"],
+    "D": ["Tail whip, move to its shoulder!", "Đuôi quét, đi về phía vai!"],
+    "E": ["Leave the circles, then dodge the line!", "Rời hai vòng rồi né đường nối!"],
+    "F": ["Go to the gate with the broken chain!", "Chạy về cổng có xích đứt!"],
+    "spot": [["Shoot the battery in its jaw!", "Bắn cục pin ở hàm!"], ["Shoot the coil on its back!", "Bắn cuộn dây trên lưng!"], ["Shoot the battery under its neck!", "Bắn tụ điện dưới cổ!"]]
+  },
+  "thiet_giac": {
+    "reply": [["We only came for the bacon!", "Bọn này tới vì thịt xông khói thôi!"], ["It's heating up, keep moving!", "Nó nóng lên rồi, di chuyển đi!"], ["Drop it before it blows!", "Hạ nó trước khi nổ!"], ["The ribs are done!", "Sườn chín rồi anh em!"]],
+    "A": ["It's charging, dodge when the line locks!", "Nó sắp húc, vạch đứng yên thì né!"],
+    "B": ["It's stomping the rails, stand in the gap!", "Nó dậm ray, đứng vào khe!"],
+    "C": ["Steam blast, run to its side!", "Nó phun hơi, chạy sang hông!"],
+    "D": ["Tusks coming, stand between them!", "Nanh cày hai bên, đứng giữa!"],
+    "E": ["Side vents, stay in front or behind!", "Nó xả hơi hai sườn, đứng trước hoặc sau!"],
+    "F": ["Lava blades, get in the gaps!", "Kiếm đá nung, vào khe trống!"],
+    "spot": [["Shoot the base of the left tusk!", "Bắn gốc nanh trái!"], ["Shoot the right shoulder valve!", "Bắn van vai phải!"], ["Shoot the vents on its back!", "Bắn khe tản nhiệt trên lưng!"]]
+  },
+  "X": ["Close swipe, back up!", "Nó quật gần, lùi lại!"],
+  "Y": ["Rock incoming, leave the circle!", "Nó ném đá, rời khỏi vòng!"],
+  "shoot": {
+    "Bắn vỡ mô đất rung hai lần": "Shoot the mound that shakes twice!",
+    "Bắn hai khóa đuôi theo đèn nháy": "Shoot the tail locks, follow the lights!",
+    "Bắn gãy cọc đang kẹp sừng nó": "Shoot the post holding its horn!",
+    "Bắn cầu chì giữa trán": "Shoot the fuse on its forehead!",
+    "Bắn khóa lưới": "Shoot the net lock!",
+    "Bắn chốt lộ ra trên thanh giằng": "Shoot the bolt on the brace!",
+    "Bắn vòng cổ của thân thật": "Shoot the collar on the real one!",
+    "Bắn bóng chuông in trên tường": "Shoot the bell shadow on the wall!",
+    "Bắn hai gương không có bóng dưới chân": "Shoot the mirrors with no shadow!",
+    "Bắn vỡ hai móc đang căng": "Shoot the two tight hooks!",
+    "Bắn bình đầy thứ hai": "Shoot the second full jar!",
+    "Bắn vỏ rắn còn nhịp tim": "Shoot the shell with a heartbeat!",
+    "Phá tinh thể thấp trước, cao sau": "Shoot the low crystal first, then the tall one!",
+    "Bắn lớp sương đông trước mặt nó": "Shoot the frost on its face!",
+    "Bắn móc mái khi xích căng": "Shoot the roof hook when the chain is tight!",
+    "Bắn vỡ thùng nứt": "Shoot the cracked crate!",
+    "Bắn chốt đối trọng": "Shoot the counterweight pin!",
+    "Bắn hai lông ghim, ngoài trước trong sau": "Shoot the pinned feathers, outer one first!",
+    "Bắn vỡ vòng đồng trước ngực": "Shoot the bronze ring on its chest!",
+    "Bắn hai sứ cách điện nháy cùng nhịp": "Shoot the two insulators blinking together!",
+    "Bắn khóa thép trên nanh": "Shoot the steel lock on its tusk!",
+    "Bắn nút đỏ": "Shoot the red button!"
+  }
+}

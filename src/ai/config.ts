@@ -600,3 +600,10 @@ export const STAR = {
   brakeFails: 2,
   brakeRounds: 2,
 };
+
+/**
+ * Gỡ bom: bước lại sát quả bom rồi mới quỳ xuống gỡ, để tay chạm tới bom (người dùng 2026-12-30).
+ * - reach: cách quả bom chừng này (m) là đủ sát; maxTime: bước quá chừng này giây chưa tới (bị chắn lối) thì gỡ từ chỗ đang đứng;
+ * - spare: thời gian còn lại chỉ dư chừng này giây so với thời gian gỡ thì gỡ ngay, không bước nữa.
+ */
+export const BOMB_CLOSE_IN = { reach: 0.5, maxTime: 1, spare: 1.5 };

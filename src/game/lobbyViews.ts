@@ -8,6 +8,14 @@ import type { ZombieId } from './infection/config';
 import type { Side } from './character';
 import type { WeaponId } from './weapons';
 
+/**
+ * Việc dựng ngầm ở sảnh nhường người chơi (ms). `light`: lát ngắn (≤ 8 ms mỗi khung) chạy cả khi rê chuột, chỉ dừng chừng này sau mỗi lần bấm.
+ * `heavy`: bước nặng không chia nhỏ được (0,1–0,5 giây) chờ yên tay hẳn chừng này, tính cả rê chuột; `gap`: xong bước nặng thì nghỉ gấp mấy lần thời gian vừa làm;
+ * `rush`: đã bấm VÀO TRẬN, chỉ còn chờ: mỗi lát dài chừng này cho nhanh xong;
+ * `bigTexture`: ảnh bề mặt nhiều điểm ảnh hơn chừng này đưa lên card mất 30–100 ms, tính là bước nặng.
+ */
+export const LOBBY_QUIET = { light: 250, heavy: 1500, gap: 3, rush: 60, bigTexture: 1024 * 1024 };
+
 export interface LobbyView {
   /** Tâm chỗ đứng (m, toạ độ bản đồ). Độ cao mặt đất game tự dò. */
   x: number;
@@ -18,15 +26,16 @@ export interface LobbyView {
   y?: number;
 }
 
-/** Đấu thường: chỗ đội 5 người đứng, cảnh đặc trưng phía sau lưng. */
+/** Đặt bom: chỗ đội 5 người đứng, cảnh đặc trưng phía sau lưng. */
 export const LOBBY_VIEWS: Record<MapId, LobbyView> = {
-  hue: { x: 32, z: 24, yaw: Math.PI / 2 },        // trước Chính điện: mái vàng, cột đỏ phía sau
+  hue: { x: 32, z: 24, yaw: Math.PI / 2 },        // trước Chính điện: mái ngói đỏ, cửa gỗ phía sau
   ha_noi: { x: 38, z: 11, yaw: 2.642 },          // bờ hồ Sen phía nam, nhìn chéo qua mặt nước: tháp giữa hồ phía sau
   sai_gon: { x: -4, z: 36, yaw: Math.PI },        // mép bắc khu C (Bến kênh): sân khu C, bờ kênh, chung cư phía sau lưng
   da_nang: { x: 0, z: 64, yaw: 0, y: 4 },         // sau khu xuất phát phe tấn công: biển phía sau lưng (mặt đường cao 4 m)
   sa_pa: { x: 0.2, z: 13.2, yaw: Math.PI },
   co_lang: { x: 0, z: -16.6, yaw: 0 },
   khe_vong: { x: 0, z: 146, yaw: Math.PI },
+  truong_ban: { x: 0, z: 0, yaw: Math.PI },
 };
 
 /** Đấu giải trí: chế độ → bản đồ nền + chỗ đứng (giống ảnh mẫu: Tử chiến ở Đà Nẵng, Vua súng ở Sài Gòn). */
@@ -52,9 +61,6 @@ export interface LobbyPerson {
   creature?: ZombieId;
 }
 
-/** Bầy quái vật sau lưng người ở sảnh Đại Dịch, khớp thứ tự chỗ đứng 'horde' trong lobbySlots (trùm đứng ngay sau vai người; không lùi quá 2,7 m kẻo chạm bình phong). */
-export const LOBBY_HORDE: ZombieId[] = ['boss', 'mutant', 'shade', 'armored', 'healer', 'ape', 'frenzy', 'mist'];
-
 export type LobbyLayout = 'line' | 'hero' | 'horde' | 'duel' | 'group' | 'solo' | 'right';
 
 /**
@@ -65,7 +71,7 @@ export const LOBBY_FRAMING = {
   fov: 38,
   /** Đèn trời sáng hơn trong sảnh (nhân vật không bị tối như bóng đen). */
   skyBoost: 1.7,
-  line: { dist: 5.2, camH: 1.0, lookH: 1.25, spacing: 0.96, shift: -0.45 },   // Đấu thường: 5 người xếp vòng cung
+  line: { dist: 5.2, camH: 1.0, lookH: 1.25, spacing: 0.96, shift: -0.45 },   // Đặt bom: 5 người xếp vòng cung
   duel: { dist: 4.3, camH: 1.05, lookH: 1.2, spacing: 0, shift: 0 },        // Vua súng: nhân vật chính + một khủng bố đứng bên chĩa súng sang
   hero: { dist: 3.0, camH: 1.05, lookH: 1.3, spacing: 0.95, shift: 0 },        // Đấu giải trí: 1 người trước, đám đông sau
   horde: { dist: 4.1, camH: 0.95, lookH: 1.3, spacing: 0, shift: 0 },       // Đại Dịch: 1 người trước, bầy quái vật sau

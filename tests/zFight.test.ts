@@ -31,6 +31,21 @@ describe('fixZFighting', () => {
     expect(maxZ(wall)).toBeCloseTo(0, 5);
   });
 
+  it('separates three stacked faces from each other, not only from the largest', () => {
+    // Arrange: tường, bảng, nhãn cùng mặt trước z = 0 (hai mái bạt gối nhau ở chợ: cùng bị đẩy một nấc nên vẫn trùng)
+    const root = new THREE.Group();
+    const wall = box(4, 3, 0.2, 0, 1.5, -0.1, 0xaa2222), board = box(1, 1, 0.05, 0, 1.5, -0.025, 0xcccccc), label = box(0.3, 0.3, 0.04, 0, 1.5, -0.02, 0x2222aa);
+    root.add(wall, board, label);
+
+    // Act
+    fixZFighting(root);
+
+    // Assert
+    expect(maxZ(wall)).toBeCloseTo(0, 5);
+    expect(maxZ(board)).toBeCloseTo(ZFIGHT.lift, 5);
+    expect(maxZ(label)).toBeCloseTo(ZFIGHT.lift * 2, 5);
+  });
+
   it('lifts the smaller object even when the wall is cut into triangles smaller than the panel', () => {
     // Arrange: tường chia lưới 40×30 ô (tam giác 0,005 m²) dưới tấm 1 m² một khối
     const root = new THREE.Group();

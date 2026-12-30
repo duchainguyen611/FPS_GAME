@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { singing, type Voice } from '../mouth';
 import type { BossPose, BossView } from '../zodiac';
 import { clamp, Duoi, Hinh, hon, mix, nhip, quay, SIDES, So, span, thong, Thu, vai, type Khung, type The } from './ty_rat_khung';
 import { MaoFx } from './mao_fx';
@@ -36,7 +37,7 @@ class MaoView extends Hinh implements BossView {
   reset() { super.reset(); this.m.snap(); this.e.home(); this.e.snap(); this.m.move = this.m.run = this.m.phase = 0; this.lui.on = false; this.lui.k = 0; for (const g of this.bong) g.hide(); }
   /** Đặt hai đuôi đối xứng: `o` tính cho đuôi trái, đuôi phải lật hướng ngang. */
   private tails(o: Partial<Bai>, r: Partial<Bai> = o) { this.d[0].put(o); const q = this.d[1]; q.put(r); q.e.goal.y = -(r.y ?? 0); q.e.goal.s1 = -(r.s1 ?? 0); q.e.goal.s2 = -(r.s2 ?? 0); }
-  update(b: BossPose, t: number, dt: number) {
+  update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
     const act = st === 'warn' || st === 'active' || st === 'recover', three = ph === 2; let rate = 8, shake = 0, air = 0, back = 0, tr = 5, eyes = 1;
     e.home(); x.bon = act && (a === 'A' || a === 'B') ? 1 : 0; x.go = ph === 1 ? this.m2 : 0;
@@ -127,7 +128,7 @@ class MaoView extends Hinh implements BossView {
     const L = this.lui; if (L.on && st !== 'intro') { const dx = b.x - L.px, dz = b.z - L.pz, n = Math.hypot(dx, dz); if (n > 1.4 && n < 9) { L.x = -dx + L.x * L.k; L.z = -dz + L.z * L.k; L.k = 1; } } L.px = b.x; L.pz = b.z; L.on = true; L.k = Math.max(0, L.k - dt / 0.42); const lk = L.k * L.k * (3 - 2 * L.k); if (L.k > 0) air = 5.2 * L.k * (1 - L.k);
     const wx = b.x + L.x * lk + Math.sin(b.yaw) * back, wz = b.z + L.z * lk + Math.cos(b.yaw) * back, q = e.q;
     this.root.position.set(wx, b.y, wz); this.root.rotation.y = b.yaw; m.steps(wx, wz, b.yaw, dt, 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1.4, 2.4) : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
-    m.solve(air); for (const d of this.d) d.update(0, t, 0, m.spin * 0.6);
+    m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve(air); for (const d of this.d) d.update(0, t, 0, m.spin * 0.6);
 
     // Đóng mắt tới một đường mảnh lúc mở màn và khi gục.
     B.matL.scale.y = B.matR.scale.y = 0.015 + 0.985 * eyes;

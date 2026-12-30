@@ -1,9 +1,9 @@
 {
  "map": "hue",
- "feet": 45815,
- "boxes": 1936,
- "solid": 1932,
- "tris": 206687,
+ "feet": 45611,
+ "boxes": 1971,
+ "solid": 1967,
+ "tris": 302423,
  "list": [
   {
    "kind": "planter",

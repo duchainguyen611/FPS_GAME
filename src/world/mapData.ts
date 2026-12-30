@@ -4,6 +4,7 @@ import { buildHueMapData } from './hue/build';
 import { buildSaPaMapData } from './saPa/data';
 import { buildCoLangMapData } from './coLang/data';
 import { buildKheVongMapData } from './kheVong/data';
+import { buildAimRangeData } from './aimRange/data';
 import { setPits, underWater, type AABB, type BoxKind, type Pit } from './collision';
 import haNoi from './maps/haNoi.json';
 import saiGon from './maps/saiGon.json';
@@ -11,6 +12,9 @@ import daNang from './maps/daNang.json';
 import FLAG_POLE_BOXES from './maps/flagPoleBoxes.json';
 import { FLAGS_IN_PLAY } from './wallFlags';
 import HOLE_PATCH from './maps/holePatch.json';
+import { northRailBoxes, openNorthBeach } from './fiction/northBeach';
+import { beachPalmBoxes, dropOldPalmBoxes, streetPalmBoxes } from './fiction/palmSpots';
+import { moveTrunkBoxes } from './trees/spots';
 import { MAP_PROPS, type MapProp } from './maps/mapProps';
 
 /**
@@ -21,7 +25,7 @@ import { MAP_PROPS, type MapProp } from './maps/mapProps';
  * Bắc (-Z) là phe Phòng thủ, Nam (+Z) là phe Tấn công.
  * Tọa độ "ô" (c, r): c tăng theo +X, r tăng theo +Z. Thế giới: x = ORIGIN + c*CELL.
  */
-export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa' | 'co_lang' | 'khe_vong';
+export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa' | 'co_lang' | 'khe_vong' | 'truong_ban';
 
 /** Danh sách bản đồ chọn được (tên hiện trong menu, file .glb trong public/assets/map/). */
 /**
@@ -29,8 +33,8 @@ export type MapId = 'hue' | 'ha_noi' | 'sai_gon' | 'da_nang' | 'sa_pa' | 'co_lan
  * map_hue.glb chỉ còn hình các di tích (hộp va chạm của chúng ở world/hue/monuments.json).
  */
 export const MAPS: { id: MapId; name: string; file: string | null }[] = [
-  { id: 'hue', name: 'Cố Đô', file: 'map_hue_gate_clean.glb' },
-  { id: 'ha_noi', name: 'Thủ Đô', file: tiledFile('map_ha_noi_cot_dien') },
+  { id: 'hue', name: 'Cung Đình', file: 'map_hue_gate_clean.glb' },
+  { id: 'ha_noi', name: 'Ngõ Nhỏ', file: tiledFile('map_ha_noi_cot_dien') },
   { id: 'sai_gon', name: 'Thành Phố', file: tiledFile('map_sai_gon_bien_ben_cang') },
   // Đà Nẵng: mô hình không kèm hộp va chạm — scripts/import-mesh-map.mjs dựng va chạm từ hình, dời gốc (bản map_da_nang.glb)
   { id: 'da_nang', name: 'Phố Biển', file: daNangFile() },
@@ -67,8 +71,12 @@ export const INFECTION_MAPS: { id: MapId; name: string; file: string | null }[] 
 export const VUC_DA_MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'khe_vong', name: 'Vượt ải', file: null },
 ];
-/** Mọi bản đồ của game, kể cả bản đồ riêng của Đấu đội và Đại Dịch. */
-export const ALL_MAPS = [...MAPS, ...TDM_MAPS, ...INFECTION_MAPS, ...VUC_DA_MAPS];
+/** Bản đồ riêng của Luyện aim, dựng hoàn toàn bằng code (world/aimRange/). */
+export const AIM_MAPS: { id: MapId; name: string; file: string | null }[] = [
+  { id: 'truong_ban', name: 'Thao Trường', file: null },
+];
+/** Mọi bản đồ của game, kể cả bản đồ riêng của từng chế độ. */
+export const ALL_MAPS = [...MAPS, ...TDM_MAPS, ...INFECTION_MAPS, ...VUC_DA_MAPS, ...AIM_MAPS];
 /** Tên và file của một bản đồ bất kỳ. */
 export const mapInfo = (id: MapId) => ALL_MAPS.find((m) => m.id === id) ?? MAPS[0];
 /** Như isMapId nhưng nhận cả bản đồ riêng của Đấu đội (dùng cho gói tin online). */
@@ -235,7 +243,7 @@ function kindOf(type: string, h: number, penetrable = false): BoxKind {
 
 
 /** Bản đồ có dữ liệu va chạm trong src/world/maps/*.json. */
-type GlbMapId = Exclude<MapId, 'hue' | 'sa_pa' | 'co_lang' | 'khe_vong'>;
+type GlbMapId = Exclude<MapId, 'hue' | 'sa_pa' | 'co_lang' | 'khe_vong' | 'truong_ban'>;
 
 interface MapJson {
   /** 'nav': radar dựng từ lưới đi lại (xem MapData.radarFromNav). */
@@ -329,6 +337,7 @@ export function buildMapData(id: MapId = 'hue'): MapData {
   if (id === 'sa_pa') return buildSaPaMapData();
   if (id === 'co_lang') return buildCoLangMapData();
   if (id === 'khe_vong') return buildKheVongMapData();
+  if (id === 'truong_ban') return buildAimRangeData();
   return buildGenericMap(id);
 }
 
@@ -354,15 +363,15 @@ const LABELS: Record<string, string> = {
   // Hà Nội
   Cho_Pho_Co: 'Chợ Phố Cổ', Cau_thang_cho: 'Cầu thang chợ', Ban_cong: 'Ban công', Gieng_troi: 'Giếng trời',
   Nha_xuyen: 'Nhà xuyên', Ham_kho: 'Hầm kho', Doc_pho: 'Dốc phố', Ngo_tren: 'Ngõ trên', Phong_tren: 'Phòng trên',
-  Cay_da: 'Cây đa', Doc_canh_sat: 'Dốc đặc nhiệm', San_thuong_ho: 'Sân thượng hồ Sen', Bo_ho: 'Ven hồ Sen', Cau_do: 'Cầu đỏ',
-  Dao_giua_ho: 'Đảo giữa hồ', Pho_duong_tau: 'Phố đường tàu', Ngo_tau: 'Ngõ tàu', Cua_B: 'Cửa B',
+  Cay_da: 'Cây đa', Doc_canh_sat: 'Dốc phòng thủ', San_thuong_ho: 'Sân thượng hồ Sen', Bo_ho: 'Ven hồ Sen', Cau_do: 'Cầu đỏ',
+  Dao_giua_ho: 'Đảo giữa hồ', Pho_duong_tau: 'Phố ray cũ', Ngo_tau: 'Ngõ tàu', Cua_B: 'Cửa B',
   Cau_thang_ban_cong: 'Cầu thang ban công', Ngo_san_thuong: 'Ngõ sân thượng', Ngo_quanh_co: 'Ngõ quanh co',
   Ngo_hep: 'Ngõ hẹp', Ngo_zic_zac: 'Ngõ zíc zắc', Ngo_canh: 'Ngõ canh', Go_cao: 'Gờ cao', Ngo_cua_nam: 'Ngõ cửa nam',
   // Sài Gòn
   Ben_cang: 'Bến cảng', Cau_cang: 'Cầu cảng', Doc_cang: 'Dốc cảng', Dai_lo: 'Đại lộ', Cua_dai_lo: 'Cửa đại lộ',
   Bo_ke: 'Bờ kè', Cau_thang_bo_ke: 'Cầu thang bờ kè', Giua: 'Giữa', Cua_giua: 'Cửa giữa', Cau_kenh: 'Cầu kênh',
   Cho: 'Chợ', Thap_dong_ho: 'Tháp đồng hồ', Cua_hong_B: 'Cửa hông B', Ham_tren: 'Hầm trên', Ham_duoi: 'Hầm dưới',
-  Cau_thang_ham: 'Cầu thang hầm', Hem_chung_cu: 'Hẻm chung cư', San_canh_sat: 'Sân đặc nhiệm',
+  Cau_thang_ham: 'Cầu thang hầm', Hem_chung_cu: 'Hẻm chung cư', San_canh_sat: 'Sân phòng thủ',
   Song: 'Sông', Doc_len_A: 'Dốc lên A', Goc_dai_lo: 'Góc đại lộ', Cua_doi: 'Cửa đôi', Quang_truong_giua: 'Quảng trường giữa',
   Doc_giua: 'Dốc giữa', Pho_giua: 'Phố giữa', Ben_kenh: 'Bến kênh', 'Loi_B-C': 'Lối B-C', Hem_len_B: 'Hẻm lên B',
   Pho_hong: 'Phố hông',
@@ -399,7 +408,9 @@ function buildGenericMap(id: GlbMapId): MapData {
     const [w, , d] = m.extras.size!;
     return { minX: m.x - w / 2 - grow, minZ: m.z - d / 2 - grow, maxX: m.x + w / 2 + grow, maxZ: m.z + d / 2 + grow };
   };
-  const { shapes, boxes } = readColliders(j);
+  let { shapes, boxes } = readColliders(j);
+  if (id === 'da_nang') { shapes = openNorthBeach(shapes); boxes = dropOldPalmBoxes(openNorthBeach(boxes)); boxes.push(...northRailBoxes(), ...streetPalmBoxes(), ...beachPalmBoxes()); }   // đầu phố bắc nhìn thẳng ra biển
+  if (id !== 'da_nang') { shapes = moveTrunkBoxes(id, shapes); boxes = moveTrunkBoxes(id, boxes); }   // thân cây ngả, cây đã dời: trees/spots.ts
   const glbShapes = shapes.length;
   boxes.push(...holePatchBoxes(id));
   const props = MAP_PROPS[id] ?? [];

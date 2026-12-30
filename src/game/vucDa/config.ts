@@ -1,6 +1,7 @@
 import type { WeaponDef, WeaponId } from '../weapons';
 import ENEMIES from './data/enemies.json';
 import ZOD from './data/zodiac.json';
+import type { SideLook } from './sideTypes';
 import { BODIES } from './species/bodies';
 import { BOSS_IDS, type BossKind, type Role } from './zodiac';
 
@@ -10,11 +11,12 @@ import { BOSS_IDS, type BossKind, type Role } from './zodiac';
  */
 export type { BossKind } from './zodiac';
 export type Tier = 'de' | 'thuong' | 'kho';
-/** Hệ số của địch theo độ khó: hp máu chung; mob nhân thêm cho máu lính thường (không tính Hộ vệ); dmg sát thương; pace giây nghỉ giữa hai đòn (nhỏ = dồn dập hơn), không rút thời gian báo đòn; grit sát thương cần để ngắt chiêu quái; crowd số quái được đánh thêm vào một người cùng lúc. Không có vé thử lại: cả đội gục là hết lượt. */
-export const TIERS: Record<Tier, { name: string; /** Lời ở sảnh. */ note: string; hp: number; mob: number; dmg: number; pace: number; grit: number; crowd: number }> = {
-  de: { name: 'Dễ', note: 'quái yếu, đánh thưa', hp: 0.8, mob: 1.5, dmg: 1.2, pace: 0.5, grit: 2, crowd: 0 },
-  thuong: { name: 'Thường', note: 'quái đông, đánh dồn, phải che cho nhau', hp: 1, mob: 2, dmg: 2.2, pace: 0.22, grit: 6, crowd: 3 },
-  kho: { name: 'Khó', note: 'quái lì, đòn đau, dễ thua', hp: 1.2, mob: 1.65, dmg: 2.5, pace: 0.2, grit: 6, crowd: 3 },
+/** Hệ số của địch theo độ khó: hp máu chung; mob nhân thêm cho máu lính thường (không tính Hộ vệ); dmg sát thương; pace giây nghỉ giữa hai đòn (nhỏ = dồn dập hơn), không rút thời gian báo đòn; grit sát thương cần để ngắt chiêu quái; crowd số quái được đánh thêm vào một người cùng lúc; cap nới trần một đòn của quái và boss, tăng đều từ 0 ở Ải 1 tới đủ số này ở Ải 12 (từ giữa lượt đòn nào cũng chạm trần nên tăng dmg không còn ăn thua). Không có vé thử lại: cả đội gục là hết lượt.
+ * Đích thắng trọn 12 ải người dùng chốt 2026-12-30: Dễ 100 %, Thường 60–70 %, Khó 30–40 %; đo bằng `node scripts/vuc-da-sim.mjs <mức> 96 <hạt> ra.json ca-luot`. */
+export const TIERS: Record<Tier, { name: string; /** Lời ở sảnh. */ note: string; hp: number; mob: number; dmg: number; pace: number; grit: number; crowd: number; cap: number }> = {
+  de: { name: 'Dễ', note: 'quái yếu, đánh thưa', hp: 0.8, mob: 1.5, dmg: 1.2, pace: 0.5, grit: 2, crowd: 0, cap: 0 },
+  thuong: { name: 'Thường', note: 'quái đông, đánh dồn, phải che cho nhau', hp: 1, mob: 2.1, dmg: 2.2, pace: 0.22, grit: 6, crowd: 3, cap: 0.15 },
+  kho: { name: 'Khó', note: 'quái lì, đòn đau, dễ thua', hp: 1.2, mob: 1.85, dmg: 2.5, pace: 0.2, grit: 6, crowd: 3, cap: 0.2 },
 };
 export const isTier = (v: unknown): v is Tier => v === 'de' || v === 'thuong' || v === 'kho';
 /** Độ khó bot của sảnh → bậc của chế độ. */
@@ -22,18 +24,20 @@ export const tierOf = (d: string): Tier => (d === 'easy' ? 'de' : d === 'normal'
 /** Khối thân dùng để va chạm và hỏi chỗ trống, chung cho người và quái (m). */
 export const BODY = { radius: 0.4, height: 1.7 };
 
+/** Hệ số sức địch riêng của một ải, xem `RULES.tune`. */
+export interface FloorTune { dmg?: number; hp?: number; bossDmg?: number; bossHp?: number; bossCap?: number; mobCap?: number }
 export const RULES = {
   slots: 5, bleed: 25, revive: 3, reviveHp: 60, reviveRange: 2, reviveGuard: 2, crawl: 0.22,
   /** Nhịp của một tầng (giây): chuẩn bị, nghỉ giữa hiệp, trạm trước boss, boss gục, điềm báo, chọn quà, hạn đi sang sân kế, đoạn kết. */
   ready: 20, waveGap: 8, station: 20, slain: 5, hint: 5, gift: 25, march: 75, outro: 9, /** Tầng 2 trở đi vào sân là đánh sau chừng này giây. */ arrive: 8, /** Nạp lại lượt đã lưu: đóng băng cho cả đội nhìn. */ thaw: 3,
   fallDamage: 30, fallY: -1.5, emptySession: 90, useRange: 2.2,
-  medkit: { time: 1.5, heal: 55, range: 2 }, grenades: 2, nade: { damage: 360, radius: 4 },
+  /** Túi cứu thương (G): chỉ băng cho chính mình (người dùng 2026-12-29). */ medkit: { time: 1.5, heal: 55 }, grenades: 2, nade: { damage: 360, radius: 4, /** Thân boss to: tính khoảng cách từ mặt ngoài. */ boss: 2 },
   /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). Thùng của Hộ vệ rơi ra cũng đầy như vậy. */
   ammo: { primary: 6, secondary: 4, hold: 1, cooldown: 60, dryWait: 5, dryEvery: 20, drop: { secs: 20 } },
   score: { perDamage: 100, rescue: 30, objective: 20, stage: 100 },
   slow: { mul: 0.85, seconds: 2 }, /** Lực hãm chân trên băng của Mùi so với sàn thường. */ ice: 0.6, idleMob: 25,
   /** Đòn boss: trần theo máu tối đa mỗi lượt chiêu, giây miễn sát thương và miễn khống chế sau khi trúng. Đòn quái: trần mỗi đòn, trần tổng mỗi giây. */
-  guard: { bossCap: 0.55, after: 1, cc: 2, mobCap: 0.25, mobPerSecond: 0.3 },
+  guard: { bossCap: 0.55, after: 1, cc: 2, mobCap: 0.25, mobPerSecond: 0.3, /** Dù nới tới đâu, một đòn (hay một giây quái cắn) cũng không quá chừng này phần máu tối đa. */ boss: 0.74, mob: 0.74 },
   /**
    * Quái ra đời trong hang rồi lao ra (người dùng 2026-12-26). rush: tốc độ chạy trong hang ít nhất (m/s); gap: khe giữa hai con lúc xếp hàng (m);
    * exit: vào sân bao xa thì mới săn người và ra đòn (m); grace: giây nghỉ trước đòn đầu; giveUp: ở trong hang quá chừng này giây thì đổi hang;
@@ -49,18 +53,28 @@ export const RULES = {
   /** Choáng khi bị ngắt chiêu; nghỉ ít nhất sau một đòn. */ stun: { small: 1, mid: 1.8, elite: 3 }, mobRest: 0.7,
   /**
    * Địch mạnh lên theo sức đội (người dùng 2026-12-28: giữ sức mạnh qua các ải nên quái phải tương xứng). Ải 1 giữ nguyên số gốc.
-   * Theo số món trung bình mỗi người: mobHp, bossHp cho mỗi món công; dmg cho mỗi món thủ (`half`: món khắc chế một boss tính bấy nhiêu món thủ).
+   * Theo sức ấn trung bình mỗi người (`might` ở an.ts: bạc 1, vàng 3, kim cương 10 phần trăm): sức công nhân vào máu quái (mobHp) và máu boss (bossHp), sức thủ nhân vào sát thương (dmg).
+   * Ba hệ số 4, 5, 6 là số đo bằng bot 2026-12-29: để 1 thì đội thắng 24/24 lượt Thường, các ải cuối ngắn hơn cả ải giữa.
    * Theo mỗi ải đã qua: hit sát thương; speed tốc độ chạy; mobCap, mobPerSecond, bossCap nới trần sát thương.
    * Cứ bấy nhiêu ải thêm một: more con mỗi hiệp; cap con cùng sống; adds lính mỗi pha boss.
    */
-  foe: { mobHp: 0.02, bossHp: 0.02, dmg: 0.02, half: 0.5, hit: 0.01, speed: 0.006, mobCap: 0.004, mobPerSecond: 0.005, bossCap: 0.005, more: 4, cap: 6, adds: 6 },
+  foe: { mobHp: 4, bossHp: 5, dmg: 6, hit: 0.01, speed: 0.006, mobCap: 0.004, mobPerSecond: 0.005, bossCap: 0.005, more: 4, cap: 6, adds: 6 },
+  /**
+   * Chỉnh sức địch của riêng một ải để càng về cuối càng khó (người dùng 2026-12-29: "giảm sức mạnh ải 8", "giảm ải 10 và tăng sức ải 11, 12", "giảm nhẹ quái con Ải 9 để Ải 12 thành ải khó nhất").
+   * dmg, hp: hệ số sát thương và máu quái con (không tính Hộ vệ, máu nó theo boss); bossDmg, bossHp: của boss; bossCap, mobCap: cộng thêm vào trần một đòn boss, trần đòn quái con (một đòn và mỗi giây). Bỏ trống là giữ nguyên.
+   */
+  tune: {
+    than: { dmg: 0.8 }, ti_snake: { dmg: 0.85 }, ty_rat: { dmg: 0.85 }, mao: { dmg: 0.65 }, ngo: { dmg: 0.75 }, mui: { dmg: 1.1, hp: 1.2, bossDmg: 1.2 },
+    tuat: { dmg: 2.8, hp: 1.45, bossDmg: 2.4, bossHp: 1.1, bossCap: 0.08, mobCap: 0.08 },
+    hac_long_dia_tam: { dmg: 4.2, hp: 1.75, bossDmg: 3, bossHp: 1.6, bossCap: 0.08, mobCap: 0.12 },
+  } as Partial<Record<BossKind, FloorTune>>,
   ping: 8, reaction: 0.75, margin: 0.2, walk: 3.6,
 } as const;
 
 /** Nhiệm vụ của hiệp (KheVong_23.md, Maps.md): giữ F ở W1, W2; đứng giữ W3; bảo vệ W3; dọn sân rồi mở chốt W3. Dậu: đẩy toa. */
 export const TASKS = { hold: 1.5, circle: { radius: 3, seconds: 20 }, guard: { radius: 4, seconds: 15 }, cart: { speed: 2, escort: 4, steps: [30, 60, 90] } } as const;
 
-/** Ba mốc nhiệm vụ của sân đánh hiệp (toạ độ sân) và tên việc của ba hiệp đầu. Dậu đánh hiệp trên đường ray treo nên không có mốc. */
+/** Ba mốc nhiệm vụ của sân đánh hiệp (toạ độ sân) và tên việc của ba hiệp đầu. Dậu đẩy toa quanh vòng ray nên chỉ dùng mốc thứ ba (chốt cuối). */
 export const SPOTS: Record<BossKind, { at: [[number, number], [number, number], [number, number]]; jobs: [string, string, string] }> = {
   ty_rat: { at: [[14, 22], [38, 22], [26, 22]], jobs: ['Hạ cổng đá phía tây', 'Đánh thức bia hồn', 'Giữ đàn tế giữa sân'] },
   suu: { at: [[16, 24], [40, 24], [28, 24]], jobs: ['Bật lò tây', 'Nạp lò đông', 'Cố thủ trước đền'] },
@@ -71,10 +85,38 @@ export const SPOTS: Record<BossKind, { at: [[number, number], [number, number], 
   ngo: { at: [[20, 24], [44, 24], [32, 24]], jobs: ['Đổi ghi ray', 'Mở phanh', 'Giữ tâm đường đua'] },
   mui: { at: [[14, 24], [38, 24], [26, 24]], jobs: ['Rã băng phía tây', 'Khởi động sưởi', 'Giữ khu quạt'] },
   than: { at: [[12, 18], [36, 18], [24, 18]], jobs: ['Bật cầu dao trái', 'Bật cầu dao phải', 'Giữ vòng cân'] },
-  dau: { at: [[0, 0], [0, 0], [0, 0]], jobs: ['Đẩy toa tới mốc 30 m', 'Đẩy toa tới mốc 60 m', 'Đẩy toa tới mốc 90 m'] },
+  dau: { at: [[20, 6.5], [20, 13], [20, 19.4]], jobs: ['Đẩy toa tới mốc 30 m', 'Đẩy toa tới mốc 60 m', 'Đẩy toa tới mốc 90 m'] },
   tuat: { at: [[16, 24], [40, 24], [28, 24]], jobs: ['Nối đất', 'Đổi cực', 'Giữ giao điểm'] },
   thiet_giac: { at: [[17, 23], [41, 23], [29, 23]], jobs: ['Dọn ray phía tây', 'Bật nguồn nam', 'Thử phanh giữa sân'] },
 };
+
+/** Hại và cản của một việc riêng: phần máu tối đa mất đi (quái thường, Hộ vệ), giây choáng (Hộ vệ không choáng), đi chậm [hệ số, giây]. */
+export interface SideBlow { hurt: number; elite: number; stun?: number; chill?: readonly [number, number] }
+/**
+ * Việc riêng từng ải (design/gdd/vuot-ai-viec-rieng.md, luật ở side.ts). Toạ độ [x, y] là toạ độ sân; `to`: điểm sân mà món đồ hướng tới.
+ * need: đủ bấy nhiêu bước là xong; rest: giây nghỉ sau khi xong; hp: sát thương gốc cần để bắn vỡ; hold: giây giữ F một lần.
+ */
+export const SIDE = {
+  /** Thưởng cả đội: phần kho đạn gốc, máu hồi. */ reward: { ammo: 0.25, heal: 5 },
+  /** Hỏng lượt thì nghỉ chừng này giây. */ fail: 4,
+  /** Tầm chạm / đứng vào (m), lệch cao cho phép (m). */ touch: 1.5, level: 1,
+  /** Bot kỹ thuật: vào hiệp bao lâu mới để ý, nghỉ giữa hai lần làm (giây), có người thật trong bấy nhiêu mét thì nhường, độ ưa so với quái, số quái đáng để làm. */
+  bot: { first: 10, again: 14, yield: 9, want: 44, crowd: 3, /** Ít nhất cho bẫy, nhũ băng. */ pair: 2, /** Đã nhận món giữ F thì theo tới cùng trong bấy nhiêu giây. */ hold: 9 },
+  /** Hộp trúng đạn của món bắn được: nửa bề ngang, từ cao, tới cao so với gốc (nhũ băng treo xuống nên âm). */
+  hit: { van: [0.55, 0.2, 1.95], da: [0.95, 0, 1.6], day: [0.4, 0.5, 2], nhu: [0.6, -2, 0], cuon: [0.6, 0.3, 2.7], trong: [0.8, 0.4, 2] } as Partial<Record<SideLook, readonly [number, number, number]>>,
+  can: { yard: 1, at: [[24, 27]], need: 5, rest: 34, /** Sọt nằm đất nhiều nhất. */ loose: 4, /** Vác thì chậm. */ slow: 0.88, drop: 2.2, r: 14, ammo: 0.5, blow: { hurt: 0.4, elite: 0.12, stun: 1.2 } },
+  lat: { yard: 2, at: [[25, 14], [33, 14]], cars: [{ at: [21.5, 15.5], to: [5, 22.5] }, { at: [36.5, 15.5], to: [53, 22.5] }], need: 1, rest: 32, hold: 2, len: 16, w: 5, /** Than rơi trễ và kéo dài. */ lag: 0.4, dur: 0.9, blow: { hurt: 0.45, elite: 0.12, stun: 1.5 } },
+  voi: { yard: 3, at: [[22.4, 15.5], [27.6, 15.5]], to: [[5, 20.5], [45, 20.5]], need: 1, rest: 34, hp: 200, len: 17, w: 2.6, /** Góc quét (rad). */ arc: 1.1, dur: 3.2, /** Đẩy lùi (m/s). */ push: 7, blow: { hurt: 0.25, elite: 0.08, chill: [0.45, 4] } },
+  ray: { yard: 13, need: 3, rest: 20, hp: 260, /** Đá nằm trước toa bao xa (m dọc ray); cách mốc hiệp ít nhất `clear`, cách nhau ít nhất `apart`. */ ahead: [6, 12, 18], clear: 3, apart: 4, /** Mũi toa cách tâm đá; toa đẩy bao lâu thì đá tự vỡ. */ nose: 2, grind: 4, /** Lao thêm mỗi đá, đá cuối, tốc độ, tốc độ lùi về. */ dash: 4, last: 7, speed: 9, back: 3, hit: 2, blow: { hurt: 0.55, elite: 0.15, stun: 1 } },
+  hon: { yard: 6, at: [[26, 12], [19.5, 32], [32.5, 32]], need: 6, rest: 36, /** Vòng gom hồn; Hộ vệ tính bấy nhiêu hồn. */ gather: 6.5, big: 3, r: 13, blow: { hurt: 0.3, elite: 0.1, stun: 0.8 } },
+  lo: { yard: 7, at: [[23.5, 14], [32.5, 14]], to: [[7.5, 14], [48.5, 14]], need: 5, rest: 38, hold: 1, /** Bỏ bễ chừng này giây thì mỗi giây nguội một nhịp. */ cold: 4, len: 17, w: 3.4, /** Tới vách thì rẽ dọc qua hai miệng hang bên đó: từ, tới (toạ độ phòng). */ turn: [11.5, 36], dur: 9, every: 0.5, blow: { hurt: 0.06, elite: 0.02, chill: [0.5, 0.8] } },
+  bay: { yard: 8, at: [[9, 18.5], [43, 18.5], [9, 33.5], [43, 33.5]], need: 6, rest: 30, hp: 45, r: 3.4, /** Dây tự căng lại sau. */ back: 18, blow: { hurt: 0.3, elite: 0.1, stun: 1.2 } },
+  guong: { yard: 9, at: [[23.2, 15.5], [32.8, 15.5]], need: 24, rest: 36, stand: 1.2, lamp: 1.7, len: 24, w: 1.8, every: 0.5, /** Giây chiếu được khi gương đầy; giây nạp đầy lại. */ charge: 8, refill: 16, blow: { hurt: 0.04, elite: 0.01, chill: [0.5, 1] } },
+  dua: { yard: 10, at: [[32, 15], [49.5, 22], [38, 33], [26, 33], [14.5, 22]], need: 5, rest: 60, secs: 17, reach: 1.8, haste: 1.12, /** Nạp đạn nhanh hơn. */ reload: 1.3, keep: 10 },
+  bang: { yard: 11, at: [[6.2, 14], [6.2, 34], [45.8, 14], [45.8, 34]], need: 3, rest: 24, hp: 110, /** Chỗ treo cao; rơi mất bao lâu. */ high: 5.2, fall: 0.5, r: 3.4, back: 22, blow: { hurt: 0.35, elite: 0.11, stun: 1.6, chill: [0.5, 5] } },
+  set: { yard: 12, at: [[20.5, 17.5], [35.5, 17.5], [28, 30.5]], need: 3, rest: 38, hp: 120, secs: 6, /** Sét ăn ra ngoài tam giác. */ pad: 2.5, blow: { hurt: 0.4, elite: 0.12, stun: 1.2 } },
+  trong: { yard: 5, at: [[14.5, 15.5], [28, 11], [37.5, 11], [49.5, 15.5]], need: 4, rest: 42, /** Nhịp nháy; đợi rồi nháy lại; hạn đánh sau tiếng đầu. */ beat: 0.8, lit: 0.55, wait: 12, secs: 10, r: 60, blow: { hurt: 0.3, elite: 0.09, stun: 2 } },
+} as const;
 
 export type MobKind = string;
 type Size = 'small' | 'mid' | 'elite';
@@ -96,9 +138,14 @@ export const BOSSES: Record<BossKind, BossSpec> = Object.fromEntries(ZOD.bosses.
 })) as unknown as Record<BossKind, BossSpec>;
 /** Luật chung của trận boss (KheVong_23.md mục 6). */
 export const BOSS_RULES = {
-  ready: 3, shift: 2, rest: 2.5, wait: 0.5, /** Đạo cụ sẵn trước báo chiêu. */ prep: 5, /** Giây làm nốt bước sau. */ solve: 10, /** Hụt bấy nhiêu lần liền thì vẽ tuyến dẫn và thêm giây. */ misses: 2, help: 3,
+  ready: 3, shift: 2, rest: 2.5, wait: 0.5, /** Đạo cụ sẵn trước báo chiêu. */ prep: 5, /** Có người thật thì chuẩn bị lâu hơn: phải đọc bước, chạy tới chỗ rồi tự tay làm. */ prepMan: 8, /** Giây làm nốt bước sau; có người thật thì thêm `human`. */ solve: 10, human: 4, /** Hụt bấy nhiêu lần liền thì vẽ tuyến dẫn và thêm giây. */ misses: 2, help: 3,
   /** Sát thương vào điểm yếu lúc lộ, và chỗ khác trong lúc đó. */ spot: [2, 2.25, 2.5], dull: 0.55, phaseDmg: ZOD.phaseDamageMultiplier, lockHp: 150,
   use: 1.5, winch: { hold: 2, latch: 12, solo: 18 }, soloWarn: { hac_long_dia_tam: 14, dau: 12 } as Partial<Record<BossKind, number>>, walk: 4.2, rush: 14, turn: 2.2, armour: 0.85,
+  /**
+   * Đuổi để đánh gần: sau `warm` giây chưa kịp thì mỗi giây chạy nhanh thêm `gain` lần, tới `top` lần tốc độ đi. Quá `swap` giây mà có người khác gần hơn `near` mét thì quay sang người đó.
+   * Quá `give` giây vẫn ngoài tầm thì ném quặng (đòn Y) thay vì vung vào chỗ trống.
+   */
+  chase: { warm: 1, gain: 0.35, top: 1.8, swap: 2.2, near: 3, give: 6.5 },
   /** Không chọn được chiêu nào trong chừng này giây thì đánh phụ. */ stall: 5, spare: { X: { warn: 1.8, dmg: 18 }, Y: { warn: 2, dmg: 18 } },
 } as const;
 
@@ -115,20 +162,27 @@ export function pveMul(def: WeaponDef): number {
     const target = TARGET_DPS[def.kind] ?? REF_DPS, shot = def.damage * (def.pellets ?? 1), gun = def.mag > 0 && def.reloadTime > 0;
     const reload = def.shellReload ? def.reloadTime * def.mag : def.reloadTime;
     const dps = gun ? (shot * def.mag) / ((def.mag * 60) / def.rpm + reload) : (shot * def.rpm) / 60;
-    memo.set(def.id, m = Math.min(4, Math.max(0.6, target / Math.max(1, dps))));
+    memo.set(def.id, m = Math.min(4, Math.max(0.6, target / Math.max(1, dps))) * (def.monster ?? 1) * (def.forge ?? 1));
   }
   return m;
 }
 
-/** Bốn bot: tên, vai, súng (mục 6, AI đồng đội). Người thứ năm chỉ có ở chế độ kiểm thử 5 bot. */
+/**
+ * Bốn bot: tên, vai (mục 6, AI đồng đội). Người thứ năm chỉ có ở chế độ kiểm thử 5 bot.
+ * `gun` chỉ để script đo ép một khẩu cố định; để trống thì mỗi lượt bot bốc trong `BOT_POOL`.
+ */
 export type BotRole = 'front' | 'medic' | 'tech' | 'gunner';
-export const BOTS: { name: string; role: BotRole; label: string; gun: WeaponId }[] = [
-  { name: 'Sơn', role: 'front', label: 'Tiền tuyến', gun: 'm4a4' as WeaponId },
-  { name: 'Bình', role: 'medic', label: 'Cứu hộ', gun: 'ak47' as WeaponId },
-  { name: 'Khải', role: 'tech', label: 'Kỹ thuật', gun: 'ak47' as WeaponId },
-  { name: 'Duy', role: 'gunner', label: 'Hỏa lực', gun: 'ak47' as WeaponId },
-  { name: 'Hải', role: 'gunner', label: 'Hỏa lực', gun: 'ak47' as WeaponId },
+export const BOTS: { name: string; role: BotRole; label: string; gun?: WeaponId }[] = [
+  { name: 'Sơn', role: 'front', label: 'Tiền tuyến' },
+  { name: 'Bình', role: 'medic', label: 'Cứu hộ' },
+  { name: 'Khải', role: 'tech', label: 'Kỹ thuật' },
+  { name: 'Duy', role: 'gunner', label: 'Hỏa lực' },
+  { name: 'Hải', role: 'gunner', label: 'Hỏa lực' },
 ];
+
+/** Súng chính bot Vượt ải bốc mỗi lượt (`pickBotGun`). Người dùng 2026-12-29: súng gì cũng được, trừ shotgun, tiểu liên và bắn tỉa. */
+export const BOT_POOL: readonly WeaponId[] = ['ak47', 'm4a4', 'm4a1s', 'galil', 'famas', 'aug', 'sg553', 'scar_l', 'scar_h', 'xm8', 'ktr08', 'ar70',
+  'm249', 'negev', 'm240b', 'm240_tesla', 'rpk', 'gatling'];
 
 /** Tên đòn và cách né hiện khi trúng đòn / ở màn thua. Nguồn đòn: mã quái, hoặc `<boss>:<chiêu>`. */
 export function dodge(src: string): { name: string; tip: string } | null {

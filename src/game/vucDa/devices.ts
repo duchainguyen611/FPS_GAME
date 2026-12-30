@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { AABB } from '../../world/collision';
 
 /**
  * Đạo cụ trên sân của Vượt ải 2.3: máy của các hiệp và đồ giải giáp của 36 pha boss (KheVong_23.md mục 6, 7).
@@ -37,5 +38,9 @@ export const LOOKS: Record<DeviceLook, LookSpec> = {
   belt: L(1.6, 0, 0.5), crackbox: L(0.9, 0, 1.6, 0.9), scale: L(0.7, 0, 1.4, 0.6), weight: L(0.65, 1.6, 3.2, 0.5), feather: L(0.5, 0.6, 2.4, 0.35), plank: L(1.5, 0, 0.14), latch: L(0.5, 0, 1.3, 0.5),
   horn: L(0.6, 0, 2.2, 0.5), rod: L(0.4, 0, 3.4, 0.4), insulator: L(0.55, 0.8, 2.6, 0.45), pole: L(0.5, 0, 2.2, 0.45), pillar: L(1, 0, 3, 0), button: L(0.5, 0.5, 1.6, 0.45), beacon: L(0.4, 0, 0.1), cart: L(1.3, 0, 1.8, 0),
 };
+/** Khối che tầm nhìn của các đạo cụ còn đứng trên sân; tấm lát, ổ cát thấp thì bỏ. Cột treo tính từ mặt sàn, móc trên cao chỉ tính phần treo. */
+export function deviceBoxes(devices: readonly Device[]): AABB[] {
+  return devices.filter((d) => d.state !== 'broken' && LOOKS[d.look].y1 > 0.6).map((d) => { const k = LOOKS[d.look]; return { minX: d.x - k.r, maxX: d.x + k.r, minZ: d.z - k.r, maxZ: d.z + k.r, minY: d.y + (k.y0 > 2.5 ? k.y0 : 0), maxY: d.y + k.y1, kind: 'crate' as const }; });
+}
 /** Hình một đạo cụ: `update` đặt mọi thứ từ trạng thái, không cộng dồn. Gốc ở mặt sàn, mặt chính nhìn về +Z (phía đội vào sân). */
 export interface DeviceView { root: THREE.Object3D; update(d: Device, t: number, dt: number): void }

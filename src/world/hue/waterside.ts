@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { box, C, hipRoof, paint, ridgeBar, upturn } from './temple';
+import { box, C, paint, ridgeBar, tiledRoof, upturn } from './temple';
 
 /**
  * Bờ Hào thành phía khu A (thay dãy nhà phố bờ tây):
  * - Trường lang: hành lang mái hai dốc võng lợp ngói đất nung (ngói ống), bờ nóc vôi khảm sành sứ, đầu kìm, hồ lô
  *   giữa nóc, đao cong bốn góc, hồi gỗ son; cột son, vách bức bàn và cửa sổ tròn, quay mặt ra hào. Đặc, không đi
  *   vào được (sau lan can hào), chỉ để nhìn.
- * - Cầu ngói: cầu có mái vắt ngang hào (kiểu cầu ngói Thanh Toàn), vách gỗ chạm hai bên, gian giữa mái hai tầng.
+ * - Cầu ngói: cầu có mái vắt ngang hào, vách gỗ chạm hai bên, gian giữa mái hai tầng.
  *   Từ Góc hào (Thủ) và từ Đường hào (Công) đều nhìn được mặt hào, nhưng cầu chắn tầm nhìn dọc mặt nước giữa hai bên.
  * Số đo bằng mét; hộp va chạm ở watersideBoxes (layout.ts đưa vào SOLIDS).
  */
@@ -237,15 +237,13 @@ function bridge(): THREE.BufferGeometry[] {
   }
   // Mái chính nóc dọc x, đầu đao bốn góc
   const hx = (B.x1 - B.x0) / 2, cx = (B.x0 + B.x1) / 2;
-  g.push(...hipRoof(cx, B.z, B.eaveY, hx, B.roofHz, B.eaveY + B.roofRise, hx - 1.4, 0.01, C.tile, C.tileUnder));
-  g.push(ridgeBar(new THREE.Vector3(B.x0 + 1.4, B.eaveY + B.roofRise, B.z), new THREE.Vector3(B.x1 - 1.4, B.eaveY + B.roofRise, B.z), 0.28, C.tileDark));
-  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) g.push(...upturn(cx + sx * hx, B.eaveY, B.z + sz * B.roofHz, sx * 0.4, sz, 0.9));
+  g.push(...tiledRoof(cx, B.z, B.eaveY, hx, B.roofHz, B.eaveY + B.roofRise, hx - 1.4, 0.01, 0.7));
+  g.push(ridgeBar(new THREE.Vector3(B.x0 + 1.4, B.eaveY + B.roofRise, B.z), new THREE.Vector3(B.x1 - 1.4, B.eaveY + B.roofRise, B.z), 0.28, C.lime));
   // Gian giữa: cổ diêm + mái tầng hai
   const M = B.mid;
   g.push(box(M.x - M.hx + 0.6, B.eaveY + 0.8, B.z - M.hz + 1.0, M.x + M.hx - 0.6, M.y, B.z + M.hz - 1.0, C.lacquer, C.lacquerDark));
-  g.push(...hipRoof(M.x, B.z, M.y, M.hx, M.hz, M.y + M.rise, 0.5, 0.01, C.tile, C.tileUnder));
-  g.push(ridgeBar(new THREE.Vector3(M.x - 0.5, M.y + M.rise, B.z), new THREE.Vector3(M.x + 0.5, M.y + M.rise, B.z), 0.26, C.tileDark));
-  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) g.push(...upturn(M.x + sx * M.hx, M.y, B.z + sz * M.hz, sx, sz, 0.8));
+  g.push(...tiledRoof(M.x, B.z, M.y, M.hx, M.hz, M.y + M.rise, 0.5, 0.01, 0.6));
+  g.push(ridgeBar(new THREE.Vector3(M.x - 0.5, M.y + M.rise, B.z), new THREE.Vector3(M.x + 0.5, M.y + M.rise, B.z), 0.26, C.lime));
   const gourd = new THREE.SphereGeometry(0.22, 10, 8);
   gourd.translate(M.x, M.y + M.rise + 0.4, B.z);
   g.push(paint(gourd, C.gold, C.gold));

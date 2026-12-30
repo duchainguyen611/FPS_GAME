@@ -68,6 +68,7 @@ export class ThanFx {
     this.ring.name = 'loiHoan';
     this.sparks.name = 'tiaLua';
     this.rocks.name = 'daVo';
+    this.sparks.setColorAt(0, color.setRGB(1, 1, 1));   // có màu từng mảnh ngay từ đầu: gắn sau thì shader đổi loại, dịch lại giữa trận
     for (const mesh of [this.rocks,this.sparks]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,4,0),14);

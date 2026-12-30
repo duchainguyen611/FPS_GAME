@@ -1,5 +1,6 @@
 
 import * as THREE from 'three';
+import { singing, type Voice } from '../mouth';
 import { setGlow } from '../sculpt';
 import type { BossPose, BossView } from '../zodiac';
 import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, span, TAU } from './ngo_khung';
@@ -31,7 +32,7 @@ export const view = (): BossView => {
   const reset = () => { lastPose = false; falling.fill(false); Object.assign(q, REST); gait.reset(); morph.reset(); dark = spin = turn = 0; fresh = true; rock.fill(0); thrown.fill(false); seen.fill(false); pilS.fill(0); t0 = -1; };
   const A = (j: number, x: number, y: number, z: number, fist = 0.5, ground = 0) => { const o = j * N; goal[o] = x; goal[o + 1] = y; goal[o + 2] = z; goal[o + 3] = fist; goal[o + 4] = ground; };
   const both = (p: number, x: number, y: number, z: number, fist = 0.5, ground = 0) => { A(p * 2, x, y, z, fist, ground); A(p * 2 + 1, x, y, z, fist, ground); };
-  function update(b: BossPose, t: number, dt: number) {
+  function update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     morph.read(b.phase, dt); beat.read(b, t); Object.assign(to, REST);
     const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead, ph0 = b.phase === 0; let x = b.x, z = b.z, y = b.y, rate = 7, hop = 0, flyPil = -1, slam = -1;
     const s1 = Math.sin(t * 1.3), s2 = Math.sin(t * 0.9 + 1); to.look = gaze(b, x, z, b.yaw, 0.9);
@@ -104,7 +105,7 @@ export const view = (): BossView => {
         else { to.dy = -0.4 * (1 - span(el, 0, 0.6)); to.jaw = 0.3; to.slack = span(el, 0.1, 0.5); }
       } else if (a === 'D') {   // Móc ngược: xoay móc trên đầu, phóng thẳng 10 m rồi giật về
         to.cr = 0.25; to.rage = pre ? w : 0.8; if (pre) { const k = ease(w * 1.6), o = t * mix(5, 13, w); A(1, 1.1, 6.35, -0.2, 1); if (ph0) A(0, 1.3, 3.2, -1.3, 0.6); to.slack = 0; to.hx = 0.9 + Math.cos(o) * 1.7 * k; to.hy = 7.3; to.hz = -0.4 + Math.sin(o) * 1.7 * k; to.pitch = 0.08 * k; to.jaw = 0.1 + 0.25 * w; to.dy = -0.15 * k; rate = 13; to.yaw = -0.3 * span(w, 0.6, 1); }
-        else { const out = h < 0.36, back = span(h, 0.36, 0.95); rate = h < 0.36 ? 34 : 9; to.slack = 0.03 + back; to.hx = mix(0, 2.5, back); to.hy = mix(0.55, 0.16, back); to.hz = mix(-10.4, -0.6, back); if (act || el < 0.5) { A(1, out ? 0.35 : 1.5, out ? 4.3 : 3.6, out ? -2.3 : -0.1, 1); to.pitch = out ? -0.3 : 0.12; to.yaw = out ? 0.35 : -0.35; to.dy = -0.3; to.jaw = 0.6; } }
+        else { const out = h < 0.36, back = span(h, 0.36, 0.95); rate = h < 0.36 ? 34 : 9; to.slack = 0.03 + back; to.hx = mix(0, 2.5, back); to.hy = mix(1.4, 0.16, back); to.hz = mix(-0.4 - Math.min(10, b.lanes?.[0] ?? 10), -0.6, back); if (act || el < 0.5) { A(1, out ? 0.35 : 1.5, out ? 4.3 : 3.6, out ? -2.3 : -0.1, 1); to.pitch = out ? -0.3 : 0.12; to.yaw = out ? 0.35 : -0.35; to.dy = -0.3; to.jaw = 0.6; } }
       } else if (a === 'B') {   // Ném quặng: ba tảng lần lượt
         const n = b.beat, throwIt = pre ? span(beat.due, 0.62, 0.42) : 1 - span(h, 0.05, 0.4), lift = act ? 1 : 1 - span(h, 0.5, 1); to.cr = 0.2; rate = 13; to.jaw = 0.15 + 0.5 * throwIt; to.rage = 0.5 + 0.5 * throwIt; to.pitch = 0.13 * lift - 0.36 * throwIt; to.dy = -0.2 * throwIt; to.neck = 0.1; for (let i = 0; i < 3; i++) { const j = [2, 3, 0][i], go = i === n ? throwIt : 0, gone = thrown[i] && i !== n; if (gone) A(j, 1.9, 4.1, -0.9, 0.5); else A(j, i === 2 ? 0.7 : 1.75, mix(6.25, 4.6, go), mix(i === 2 ? -0.7 : 0.35, -2.1, go), 0.1); } to.yaw = (n === 0 ? -0.35 : n === 1 ? 0.35 : 0) * throwIt; if (b.phase > 1) both(2, 2.5, 5.2, 0.6, 0.95);
       } else if (a === 'E') {   // Cột chống trời: bốn tay nâng hai cột rồi phóng xuống hai làn
@@ -154,7 +155,7 @@ export const view = (): BossView => {
     rig.root.position.set(x, y, z); rig.root.rotation.y = b.yaw;
     rig.set('body', q.pitch - 0.95 * q.cr + 0.1 * run * Math.sin(ph + 0.9), q.yaw * 0.55 + 0.07 * sway, q.roll + 0.045 * sway - gait.spin * 0.04, 0.05 * sway, q.dy - 0.72 * q.cr + move * 0.07 * Math.cos(ph * 2) + 0.02 * br, q.dz + 0.6 * q.cr);
     rig.set('chest', 0.02 * br, q.yaw * 0.55 - 0.12 * sway + q.look * 0.12, 0); B.chest.scale.setScalar(1 + 0.014 * br);
-    rig.set('neck', q.neck * 0.6 + 0.45 * q.cr - 0.4 * q.pitch, q.look * 0.4 - q.yaw * 0.3, 0); rig.set('head', q.head + q.neck * 0.4 + 0.42 * q.cr - 0.4 * q.pitch + 0.03 * br, q.look * 0.5 - q.yaw * 0.3, 0.06 * Math.sin(t * 0.7)); rig.set('jaw', -q.jaw);
+    rig.set('neck', q.neck * 0.6 + 0.45 * q.cr - 0.4 * q.pitch, q.look * 0.4 - q.yaw * 0.3, 0); rig.set('head', q.head + q.neck * 0.4 + 0.42 * q.cr - 0.4 * q.pitch + 0.03 * br, q.look * 0.5 - q.yaw * 0.3, 0.06 * Math.sin(t * 0.7)); q.jaw = singing(b.kind, q.jaw, voice); rig.set('jaw', -q.jaw);
     const lean = q.pitch - 0.95 * q.cr; for (const [n, k] of [['L', -1], ['R', 1]] as const) {
       for (let i = 0; i < 4; i++) rig.set('fea' + n + i, (i ? 0.05 : 0.1) * Math.sin(t * 2.1 - i * 0.7 + k) - 0.12 * move - 0.1 * q.air + 0.06 * q.head, 0, k * 0.05 * Math.sin(t * 1.6 - i * 0.6));
       rig.set('sash' + n, -lean * 0.8 + 0.1 * Math.sin(t * 1.9 + k) + 0.25 * sway * k - 0.5 * q.air + 1.1 * q.sit, 0, k * 0.05); rig.set('sasb' + n, 0.12 * Math.sin(t * 1.9 - 0.8 + k) - 0.2 * run - 0.35 * q.air + 0.25 * q.sit); rig.set('scar' + n, 0.12 * Math.sin(t * 1.7 + k) - 0.15 * run + 0.35 * q.sit, k * 0.1 * Math.sin(t * 1.3), 0); rig.set('scab' + n, 0.2 * Math.sin(t * 1.7 - 0.9 + k) + 0.25 * q.sit, k * 0.16 * Math.sin(t * 1.5 - 0.8), 0);
@@ -203,7 +204,7 @@ export const view = (): BossView => {
     }
     for (let i = 0; i < 2; i++) {
       const O = B['pil' + i], k = i ? 1 : -1; let s: number; pilS[i] = damp(pilS[i], havePil && flyPil < 0 ? 1 : b.phase === 2 && flyPil > 1.3 ? 1 : 0, 6, dt); s = pilS[i]; O.position.copy(pc[i]); _q.setFromUnitVectors(Y, pd[i]);
-      if (flyPil >= 0 && flyPil < 1.3) { const u = clamp(flyPil / 0.62), d = clamp(flyPil / 0.13); O.position.set(k * mix(1.75, 3.2, d), mix(6.2, 0.48, d * d), mix(-1.2, -3.2, d) - 19.5 * u); _q.setFromUnitVectors(Y, _d.set(0, -0.35 * (1 - d), -1).normalize()); _q.multiply(_r.setFromAxisAngle(Y, flyPil * 14)); s = 1 - span(flyPil, 0.6, 0.85); }
+      if (flyPil >= 0 && flyPil < 1.3) { const u = clamp(flyPil / 0.62), d = clamp(flyPil / 0.13); O.position.set(k * mix(1.75, 3.2, d), mix(6.2, 0.48, d * d), mix(-1.2, -3.2, d) - Math.min(19.5, Math.max(0, (b.lanes?.[i] ?? 24) - 4.5)) * u); _q.setFromUnitVectors(Y, _d.set(0, -0.35 * (1 - d), -1).normalize()); _q.multiply(_r.setFromAxisAngle(Y, flyPil * 14)); s = 1 - span(flyPil, 0.6, 0.85); }
       if (dead) {
         const saved = releasePose[i];
         if (!lastPose) {
@@ -236,7 +237,7 @@ export const view = (): BossView => {
     lastPose = true;
     // Xích: đường cong từ nắm tay phải tới móc, chia đều từng khúc
     { const H = hand[1]; _a.set(q.hx, q.hy, q.hz); if (st === 'solve' || dead) _a.y = Math.max(0.16, _a.y); _b.copy(H).add(_a).multiplyScalar(0.5); _c.set(mix(_b.x, H.x + 0.25, q.slack), mix(_b.y - 0.02 * H.distanceTo(_a), -0.35, q.slack), mix(_b.z, H.z, q.slack)); let L = 0; for (let i = 0; i < 25; i++) { const u = i / 24, v = 1 - u; P[i].copy(H).multiplyScalar(v * v).addScaledVector(_c, 2 * u * v).addScaledVector(_a, u * u); if (P[i].y < 0.13 && y - b.y < 0.1) P[i].y = 0.13; if (i) L += P[i].distanceTo(P[i - 1]); }
-      const n = Math.min(LINKS, Math.max(1, Math.round(L / SEG))), step = L / n; let i = 1, run0 = 0; _d.copy(P[0]); for (let s = 0; s < LINKS; s++) { const o = B['link' + s]; if (s >= n) { o.scale.setScalar(0.001); continue; } const end = (s + 1) * step; while (i < 24 && run0 + P[i].distanceTo(P[i - 1]) < end) { run0 += P[i].distanceTo(P[i - 1]); i++; } _w.copy(P[i]).sub(P[i - 1]); const l = Math.max(1e-4, _w.length()); _w.multiplyScalar(clamp((end - run0) / l)).add(P[i - 1]); o.position.copy(_d); _g.copy(_w).sub(_d); const g = Math.max(1e-3, _g.length()); o.quaternion.setFromUnitVectors(Z, _g.divideScalar(g)); o.scale.set(1, 1, g / SEG); _d.copy(_w); }
+      const n = Math.min(LINKS, Math.max(1, Math.round(L / SEG))), step = L / n; let i = 1, run0 = 0; _d.copy(P[0]); for (let s = 0; s < LINKS; s++) { const o = B['link' + s]; if (s >= n) { o.position.copy(_d); o.scale.setScalar(0.001); continue; } const end = (s + 1) * step; while (i < 24 && run0 + P[i].distanceTo(P[i - 1]) < end) { run0 += P[i].distanceTo(P[i - 1]); i++; } _w.copy(P[i]).sub(P[i - 1]); const l = Math.max(1e-4, _w.length()); _w.multiplyScalar(clamp((end - run0) / l)).add(P[i - 1]); o.position.copy(_d); _g.copy(_w).sub(_d); const g = Math.max(1e-3, _g.length()); o.quaternion.setFromUnitVectors(Z, _g.divideScalar(g)); o.scale.set(1, 1, g / SEG); _d.copy(_w); }
       B.hook.position.copy(_d); B.hook.quaternion.copy(B['link' + (n - 1)].quaternion);
       // Hạ móc nằm ngang sát đất kể cả lúc xích gần như thẳng đứng.
       if (q.slack > .6) {

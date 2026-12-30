@@ -1,3 +1,4 @@
+import { CREST_FACETS_LOW } from '../../../world/kheVong/crest';
 import * as THREE from 'three';
 import { glow, setGlow } from '../sculpt';
 import type { MobNodes, MobPose, SpeciesDef } from '../zodiac';
@@ -357,7 +358,8 @@ export function skirt(s: Carve, at: P3, r: number, len: number, n: number, color
 export function checker(s: Carve, r: number, w: number, t: number, at: P3, rot: P3 = [0, 0, 0], seg = 12, scale: number | P3 = 1, a = OCHRE, b = BLACK): Carve {
   return s.at(at, rot, () => { for (let i = 0; i < seg; i++) { const u = (i / seg) * TAU, v = ((i + 1) / seg) * TAU, p = (q: number, y: number, l: number): P3 => [Math.sin(q) * l, y, Math.cos(q) * l], h = w / 2; s.quad(p(u, -h * 0.72, r + t), p(v, -h * 0.72, r + t), p(v, h * 0.72, r + t), p(u, h * 0.72, r + t), i % 2 ? a : b); s.quad(p(u, h * 0.72, r + t), p(v, h * 0.72, r + t), p(v, h, r), p(u, h, r), GILT); s.quad(p(u, -h, r), p(v, -h, r), p(v, -h * 0.72, r + t), p(u, -h * 0.72, r + t), GOLD); } }, scale);
 }
-/** Mặt trời vàng chạm nổi, mặt quay −Z của hệ con: `n` tia nhọn, lõi `core`. */
-export function sun(s: Carve, r: number, at: P3, rot: P3 = [0, 0, 0], n = 8, core = GILT, ray = GOLD): Carve {
-  return s.at(at, rot, () => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU, h = (TAU / n) * 0.42, c: P3 = [Math.cos(a) * r, Math.sin(a) * r, 0], u: P3 = [Math.cos(a - h) * r * 0.42, Math.sin(a - h) * r * 0.42, 0], v: P3 = [Math.cos(a + h) * r * 0.42, Math.sin(a + h) * r * 0.42, 0], m: P3 = [Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, -r * 0.14]; s.tri(m, c, u, i % 2 ? GILT : ray, 1.05); s.tri(m, v, c, i % 2 ? GILT : ray, 0.85); } s.gem(core, r * 0.36, r * 0.36, r * 0.2, [0, 0, -r * 0.04], [0, 0, 0], 6); });
+/** Huy hiệu Mắt Khe vàng chạm nổi, mặt quay −Z của hệ con: bán kính `r`, con ngươi `core`, lưỡi `ray`. */
+export function crest(s: Carve, r: number, at: P3, rot: P3 = [0, 0, 0], core = GILT, ray = GOLD): Carve {
+  const k = r * 0.96;
+  return s.at(at, rot, () => { for (const q of CREST_FACETS_LOW) { const p = q.p.map(([x, y, h]): P3 => [-x * k, y * k, -h * r * 0.16]); s.quad(p[0], p[1], p[2], p[3], q.glow ? core : q.lit ? GILT : ray, q.glow ? 1 : q.lit ? 1.05 : 0.8); } });
 }

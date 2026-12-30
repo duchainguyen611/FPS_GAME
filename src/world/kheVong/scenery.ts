@@ -19,7 +19,7 @@ export class Leaves {
   private set(z: number) { return this.sets[areaOf(z)]; }
   /** Bụi: lõi lá sẫm bên trong, nhiều lá nhọn nhỏ chĩa ra ngoài. */
   bush(x: number, y: number, z: number, r: number, seed: number, lit = 1) {
-    const q = this.set(z), own = castAt(z), any = LEAF[Math.floor(rnd(seed, 1, 201) * LEAF.length)], hue = own && rnd(seed, 4, 201) < own.mix ? own.leaf[Math.floor(rnd(seed, 1, 201) * own.leaf.length)] : any, tall = 0.75 + rnd(seed, 2, 201) * 0.5, n = Math.min(34, Math.round(18 + r * 13));
+    const q = this.set(z), own = castAt(z), any = LEAF[Math.floor(rnd(seed, 1, 201) * LEAF.length)], hue = rnd(seed, 4, 201) < own.mix ? own.leaf[Math.floor(rnd(seed, 1, 201) * own.leaf.length)] : any, tall = 0.75 + rnd(seed, 2, 201) * 0.5, n = Math.min(34, Math.round(18 + r * 13));
     const put = (px: number, py: number, pz: number, k: number) => { const nx = (px - x) * 0.8, ny = py - y + r * 0.25, nz = (pz - z) * 0.8, l = Math.hypot(nx, ny, nz) || 1, sun = (0.12 + 0.56 * Math.max(0, (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / l)) * lit; q.p.push(px, py, pz); for (let v = 0; v < 3; v++) q.c.push(hue[v] * k * (SKY[v] + RAY[v] * sun)); };
     const ring = [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * 6.283 + rnd(seed, i, 199), k = r * (0.62 + rnd(seed, i, 200) * 0.3); return [x + Math.cos(a) * k, y + r * tall * (0.25 + rnd(seed, i, 198) * 0.4), z + Math.sin(a) * k] as const; });
     for (let i = 0; i < 5; i++) { const a = ring[i], b = ring[(i + 1) % 5]; put(a[0], a[1], a[2], 0.42); put(x, y + r * tall * 0.9, z, 0.6); put(b[0], b[1], b[2], 0.42); put(b[0], b[1], b[2], 0.42); put(x, y - 0.1, z, 0.2); put(a[0], a[1], a[2], 0.42); }
@@ -30,7 +30,7 @@ export class Leaves {
     }
   }
   grass(x: number, y: number, z: number, h: number, seed: number, lit = 1) {
-    const q = this.set(z), n = 6, dry = rnd(seed, 3, 211), own = castAt(z), hue = own ? own.leaf[Math.floor(dry * own.leaf.length)] : GRASS, wan = own ? 1 - own.mix * 0.8 : 1;
+    const q = this.set(z), n = 6, dry = rnd(seed, 3, 211), own = castAt(z), hue = own.leaf[Math.floor(dry * own.leaf.length)], wan = 1 - own.mix * 0.8;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + rnd(seed, i, 212) * 1.4, c = Math.cos(a), s = Math.sin(a), r = 0.06 + rnd(seed, i, 213) * 0.16, w = 0.035 + h * 0.05, H = h * (0.6 + rnd(seed, i, 214) * 0.6), lean = H * (0.2 + rnd(seed, i, 215) * 0.55), bx = x + c * r, bz = z + s * r;
       q.p.push(bx - s * w, y, bz + c * w, bx + s * w, y, bz - c * w, bx + c * lean, y + H, bz + s * lean);
@@ -66,7 +66,7 @@ export function* terrain(rimOf: (x: number, z: number) => number, leaves: Leaves
     const q = j * W + i, x = px[q], z = pz[q]; pos[q * 3] = x; pos[q * 3 + 1] = y[q]; pos[q * 3 + 2] = z; uv[q * 2] = x; uv[q * 2 + 1] = z; if (!ok[q]) continue;
     const d = D[q], l = Math.hypot(nor[q * 3], nor[q * 3 + 1], nor[q * 3 + 2]) || 1, ny = nor[q * 3 + 1] / l, sun = Math.max(0, (nor[q * 3] * SUN[0] + nor[q * 3 + 1] * SUN[1] + nor[q * 3 + 2] * SUN[2]) / l);
     const sea = 1 - sm(-3.2, -0.5, y[q]), steep = 1 - sm(0.7, 0.88, ny + (n2(x / 4, z / 4, 228) - 0.5) * 0.16), bare = sm(0.5, 0.68, n2(x / 9, z / 9, 221) * 0.7 + n2(x / 3.6, z / 3.6, 229) * 0.3), dry = n2(x / 14, z / 14, 222), k = 0.6 + 0.62 * n2(x / 5, z / 5, 223), own = castAt(z);
-    for (let v = 0; v < 3; v++) { let c = mix(GRASS[v], DRY[v], dry * 0.8); if (own) c = mix(c, own.leaf[0][v] * 0.8 + own.top[v] * 0.2, own.mix * 0.7); c = mix(c, SOIL[v], bare * 0.8); if (own) c = mix(c, own.top[v], own.k * 0.75); c = mix(c, STONE[v], steep * 0.8); col[q * 3 + v] = mix(c * k, SEA[v], sea) * (SKY[v] + RAY[v] * sun); }
+    for (let v = 0; v < 3; v++) { let c = mix(GRASS[v], DRY[v], dry * 0.8); c = mix(c, own.leaf[0][v] * 0.8 + own.top[v] * 0.2, own.mix * 0.7); c = mix(c, SOIL[v], bare * 0.8); c = mix(c, own.top[v], own.k * 0.75); c = mix(c, (STONE[v] * 0.6 + own.top[v] * 0.4) * own.rock[v], steep * 0.75); col[q * 3 + v] = mix(c * k, SEA[v], sea) * (SKY[v] + RAY[v] * sun); }
     if (d < 15 && rnd(i, j, 224) < 0.34) { const bx = x + (rnd(i, j, 225) - 0.5) * 2.6, bz = z + (rnd(i, j, 226) - 0.5) * 2.6, n = nearest(bx, bz).d; if (n > 5) leaves.bush(bx, height(bx, bz, n) - 0.25, bz, 0.7 + rnd(i, j, 227) ** 2 * 1.2, i * 311 + j); }
     else if (d < 46 && d > 15 && rnd(i, j, 224) < 0.16) leaves.bush(x, y[q] - 0.4, z, 1.5 + rnd(i, j, 227) * 1.7, i * 311 + j);
   } }

@@ -199,7 +199,8 @@ export function warmWeaponIcons(ids: WeaponId[], colored: WeaponId[] = []) {
 /** Hình vẽ tay cho giáp, mũ, bộ gỡ bom và các loại lựu (đồ không có mô hình 3D hợp để chụp). */
 export const GEAR_SVG: Record<string, string> = {
   vest: '<svg viewBox="0 0 60 40"><path d="M20 4 L26 4 L30 9 L34 4 L40 4 L44 12 L43 36 L17 36 L16 12 Z" fill="#c9dcf5"/><path d="M22 16 H38 M22 24 H38" stroke="#5d6b80" stroke-width="2"/></svg>',
-  vestHelmet: '<svg viewBox="0 0 60 40"><path d="M8 26 Q8 10 20 10 Q32 10 32 26 Z" fill="#c9dcf5"/><path d="M6 26 H34" stroke="#c9dcf5" stroke-width="3"/><path d="M36 8 L40 8 L43 12 L46 8 L50 8 L53 14 L52 36 L34 36 L33 14 Z" fill="#c9dcf5"/></svg>',
+  // Áo giáp y hệt `vest`, thêm cái mũ bên trái (người dùng 2026-12-30)
+  vestHelmet: '<svg viewBox="0 0 60 40"><path d="M3 26 Q3 10 15 10 Q27 10 27 26 Z" fill="#c9dcf5"/><path d="M1 26 H29" stroke="#c9dcf5" stroke-width="3"/><g transform="translate(15.5 0)"><path d="M20 4 L26 4 L30 9 L34 4 L40 4 L44 12 L43 36 L17 36 L16 12 Z" fill="#c9dcf5"/><path d="M22 16 H38 M22 24 H38" stroke="#5d6b80" stroke-width="2"/></g></svg>',
   kit: '<svg viewBox="0 0 60 40"><path d="M14 30 L34 14 M14 14 L34 30" stroke="#c9dcf5" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="10" r="5" fill="none" stroke="#c9dcf5" stroke-width="3"/><circle cx="40" cy="34" r="5" fill="none" stroke="#c9dcf5" stroke-width="3"/></svg>',
   // Lựu: mỗi loại một màu thân + một ký hiệu riêng để nhìn nhỏ (thẻ đồng đội) vẫn phân biệt được
   luuNo: '<svg viewBox="0 0 40 40"><rect x="15" y="4" width="10" height="6" rx="1" fill="#9aa07a"/><path d="M25 6 L31 9 L31 20" stroke="#9aa07a" stroke-width="2.5" fill="none"/><circle cx="12" cy="7" r="3" fill="none" stroke="#9aa07a" stroke-width="2"/><ellipse cx="20" cy="24" rx="11" ry="13" fill="#7f9440"/><path d="M9 20 H31 M9 28 H31 M15 12 V36 M25 12 V36" stroke="#4d5a22" stroke-width="2"/></svg>',

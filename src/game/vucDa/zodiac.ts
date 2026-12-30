@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Voice } from './mouth';
 
 /**
  * Hợp đồng chung giữa luật và hình của Vượt ải 2.3 (KheVong_23.md mục 6, So_Quai.md): 12 boss con giáp × 3 pha, 60 loài quái.
@@ -40,6 +41,8 @@ export interface BossPose {
   locks: Record<string, 'lit' | 'broken'>;
   /** Bản sao đang chạy trên sân (Dần C, Mão B): vị trí, hướng, có phải thân thật. */
   ghosts: { x: number; z: number; yaw: number; real: boolean }[];
+  /** Chiều dài thật của các làn bắn thẳng ở chiêu này (vật che chặn sớm thì ngắn lại); phần hình điền trước mỗi khung. */
+  lanes?: readonly number[];
   /** Giây trong phim ra mắt, 0…{@link INTRO}. */ readonly introT: number;
   /** Phần máu còn lại 0…1. */ readonly frac: number;
 }
@@ -49,7 +52,7 @@ export const INTRO = 7.5;
 export interface BossView {
   root: THREE.Object3D;
   /** Cao độ bề mặt dùng khi bộ phận rơi xa gốc thân, ví dụ mão của Xà Hậu. */
-  update(b: BossPose, t: number, dt: number, floorAt?: (x: number, z: number) => number): void;
+  update(b: BossPose, t: number, dt: number, floorAt?: (x: number, z: number) => number, /** Đang kêu thì hàm theo tiếng, xem mouth.ts. */ voice?: Voice | null): void;
   reset(): void;
   mouth?(out: THREE.Vector3): THREE.Vector3;
 }

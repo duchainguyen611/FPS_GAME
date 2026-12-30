@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AABB } from '../collision';
 import { LAKE, lakeWaterMaterial } from '../lakeWater';
+import { moveTrunkBoxes } from '../trees/spots';
 import { holePatchBoxes, setMapBounds, siteRec, stairBoxes, type MapData, type SiteId, type P, type Rect, type Zone } from '../mapData';
 import { awningBoxes, displayBoxes, DAI_NOI_HOUSES, DAI_NOI_SHOPS, planShops } from './frontage';
 import { BUY, CALLOUTS, HUE_MAP, MID, MID_HOLDS, NOT_FLOOR, OPEN, RELICS, SITES, SOLIDS, SPAWNS, TEMPLE_AT, WALLS, WATER, type Mat, type Solid } from './layout';
@@ -102,7 +103,7 @@ export function buildHueMapData(): MapData {
   boxes.push(...goodsBoxes(SOLIDS));
   // Di tích dời từ bản Huế cũ (hồ sen, cầu đá, bình phong, Cổng Rồng, Chợ Mái, Chính điện, đình, cây cảnh); thêm trước
   // khi chọn cửa hàng để mái hiên không đâm vào cột cổng chợ. Nền phẳng / dốc của di tích (cầu đá) tính là sàn.
-  const mon = monumentBoxes();
+  const mon = moveTrunkBoxes('hue', monumentBoxes());   // thân phượng ngả về phía trống: trees/spots.ts
   boxes.push(...mon); shapes.push(...mon.map((b) => ({ ...b })));
   for (const b of mon) if (b.ramp || (b.maxY <= 2.01 && b.kind === 'wall' && b.minY < 0.05 && b.maxX - b.minX > 2 && b.maxZ - b.minZ > 2)) floors.push(b);
   // Cửa hàng mặt phố: mái hiên là vật cản thật (chặn đạn, lựu, đụng đầu khi nhảy) — chỉ thêm vào boxes
@@ -123,9 +124,9 @@ export function buildHueMapData(): MapData {
     for (const k of floors) if (x > k.minX && x < k.maxX && z > k.minZ && z < k.maxZ) f = Math.max(f, k.maxY);
     return f;
   };
-  const blockAt = (x: number, z: number) => {
+  const blockAt = (near: typeof blockers, x: number, z: number) => {
     const f = floorAt(x, z);
-    return blockers.some((k) => x > k.minX && x < k.maxX && z > k.minZ && z < k.maxZ
+    return near.some((k) => x > k.minX && x < k.maxX && z > k.minZ && z < k.maxZ
       && k.minY <= f + HUE_GRID.step && k.maxY - Math.max(k.minY, f) >= HUE_GRID.blockH);
   };
   const walkable = OPEN.filter((o) => !NOT_FLOOR.has(o.name));
@@ -134,8 +135,9 @@ export function buildHueMapData(): MapData {
     if (WATER.some((w) => inR(w, x, z))) return 'w';
     if (!walkable.some((o) => inR(o, x, z))) return '#';
     let covered = 0;
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++)
-      if (blockAt(x + ((i + 0.5) / 4 - 0.5) * cell, z + ((k + 0.5) / 4 - 0.5) * cell)) covered++;
+    const h = cell / 2, near = blockers.filter((k) => k.maxX > x - h && k.minX < x + h && k.maxZ > z - h && k.minZ < z + h);   // chỉ hộp chạm ô này
+    if (near.length) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++)
+      if (blockAt(near, x + ((i + 0.5) / 4 - 0.5) * cell, z + ((k + 0.5) / 4 - 0.5) * cell)) covered++;
     return covered > 8 ? '#' : '.';
   }));
 
@@ -145,7 +147,7 @@ export function buildHueMapData(): MapData {
   const grow = (r: Rect, g: number): Rect => ({ minX: r.minX - g, minZ: r.minZ - g, maxX: r.maxX + g, maxZ: r.maxZ + g });
   return {
     id: 'hue',
-    name: 'Cố Đô',
+    name: 'Cung Đình',
     origin,
     size,
     glbShapes: shapes.length,
@@ -305,11 +307,11 @@ export function buildHueMeshes(map: MapData): THREE.Group {
   const ceil = new THREE.Mesh(under, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: HUE_UNDERSIDE.emissive }));
   ceil.receiveShadow = true;
   group.add(mesh, ceil);
-  // Chính điện kiểu Thế Miếu và hàng bày trên sạp chợ: hình riêng (hộp va chạm đã nằm trong SOLIDS / goodsBoxes)
+  // Chính điện và hàng bày trên sạp chợ: hình riêng (hộp va chạm đã nằm trong SOLIDS / goodsBoxes)
   group.add(buildHueTemple(TEMPLE_AT.x, TEMPLE_AT.y, TEMPLE_AT.z));
   const goods = buildStallGoods(SOLIDS);
   if (goods) group.add(goods);
-  // Vạc đồng, chum sành trên lối đi (hộp va chạm trong SOLIDS)
+  // Bể sen, chum sành trên lối đi (hộp va chạm trong SOLIDS)
   const relics = buildHueRelics(RELICS);
   if (relics) group.add(relics);
   group.add(buildWaterside());
