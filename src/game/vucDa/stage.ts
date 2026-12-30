@@ -9,7 +9,7 @@ import type { Effects } from '../effects';
 import { BANDAGE_BEATS } from '../fpBandage';
 import { MOBS, RULES } from './config';
 import { beatsBetween, filmFrame, sceneCam, type Frame, type SceneId } from './cutscene';
-import { bossLine, LAST_WORDS, lineFiles, LINES, type Moment } from './lines';
+import { bossLine, LAST_WORDS, lineFiles, LINES, TAUNTS, tauntLine, type Cue, type Moment } from './lines';
 import type { VucDaMode, VucFx } from './mode';
 import type { SideFxKind } from './sideTypes';
 import { VucDaVisuals } from './visuals';
@@ -107,6 +107,7 @@ export class VucDaStage {
       case 'lockOut': a.clash(this.pos(e)); a.beep(700, 0.12, 0.12); break;
       case 'step': a.beep(780 + 120 * (e.i ?? 1), 0.2, 0.16); break;
       case 'missed': a.beep(200, 0.4, 0.18); break;
+      case 'bossSay': { const k = e.b as BossKind, l = TAUNTS[k]?.[e.c as Cue]?.[e.i]; if (l) this.say(k, tauntLine(k, e.c as Cue, e.i), l[1]); break; }
       case 'phase': this.speak(e.p === 2 ? 2 : 1, e.b as BossKind); break;
       case 'bossDie': this.speak(LAST_WORDS, e.b as BossKind); if (!customFall) a.explosion(this.pos(e), true); break;
       // Mỗi đòn có tiếng báo riêng, nghe là biết phải né kiểu gì

@@ -6,21 +6,25 @@ Tất cả ở `public/assets/audio/creatures/`; nguồn và giấy phép trong 
 |---|---|
 | `<mã>_gam.wav`, `<mã>_gu.wav` (`BOSS_IDS`) | Tiếng loài vật của quái con trong ải đó, mỗi con kêu một lần lúc ra khỏi hang (con to gầm, con nhỏ gừ) |
 | `noi/<mã>_0…3.wav` | Boss nói lúc ra mắt, sang pha 2, sang pha 3, gục. Lời ở `src/game/vucDa/data/thoai.json` |
+| `noi/<mã>_A1…F1.wav`, `_shut1`, `_kill1` | Boss nói lúc ra chiêu, lúc giáp khép lại, lúc hạ được người (2026-12-30). Lời ở `src/game/vucDa/data/thoai_chieu.json`, hai câu cách nhau ít nhất 14 giây (`BOSS.gap` trong `talk.ts`) |
 | `noi/quai_<câu>.wav` | Quái vật Đại Dịch nói bộ đàm (`HORDE_LINES` trong `src/game/infection/talk.ts`) |
 | `../announcer_v2/hunt_begin.wav` | Đại Dịch hết giờ đếm ngược: "Let the hunt begin!" (`OPENING` trong `src/game/infection/talk.ts`) |
 
-Mọi giọng quái lồng theo một giọng mẫu do người dùng đưa (2026-12-29): `monster_voice.mp3`, chỉ có câu "No mercy", nên lời khác phải đổi giọng từ bản đọc.
+Từ 2026-12-30 cả 180 câu (168 câu boss, 12 câu Đại Dịch) là giọng quái mới người dùng tự tạo ở một trang đọc chữ rồi đưa bản ghi, dùng nguyên giọng đó, không thêm hiệu ứng. Trước đó là giọng đổi từ `monster_voice.mp3` (cách cũ ở cuối mục dưới).
 
-Boss Vượt ải chỉ nói bốn câu riêng, không gầm, không gừ (người dùng: "có voice rồi mà").
+Boss Vượt ải chỉ nói, không gầm, không gừ (người dùng: "có voice rồi mà"). Nói nhiều hơn khi ra chiêu nhưng không được liên tục (người dùng 2026-12-30).
 
 Lời đồng đội trong Vượt ải ở `src/game/vucDa/data/dong_doi.json`, trình duyệt tự đọc nên không cần tệp tiếng.
 
 ## Đổi hoặc thêm lời
-1. Sửa `thoai.json` hoặc `HORDE_LINES`: tiếng Anh ngắn, chữ tiếng Việt cùng nghĩa.
-2. `node tools/creature-voices/doc_thoai.mjs <thư mục giọng đọc>`: đọc bằng Kokoro-82M ngay trong Chrome (cần mạng, không cài gì).
-3. `node tools/creature-voices/doi_giong.mjs <thư mục mô hình> <monster_voice.wav> <thư mục đã đổi giọng> <các tệp giọng đọc>`: đổi sang giọng mẫu bằng Chatterbox trong Chrome (cần mạng, không cài gì; mô hình 1,1 GB, địa chỉ tải ghi đầu tệp).
-4. `python -I tools/creature-voices/make_talk.py <thư mục đã đổi giọng> <thư mục WAV gốc, có monster_voice.wav> [tên tệp…]` (cần numpy, scipy).
-5. `node scripts/creature-cry-check.mjs boss <mã>`, `… quai`, `… dongdoi <mã>`, `… infection`: vào trận thật xem có phát đúng lúc, chữ đúng câu và hàm boss có khít không.
+1. Sửa `thoai.json`, `thoai_chieu.json` hoặc `HORDE_LINES`: tiếng Anh ngắn, chữ tiếng Việt cùng nghĩa.
+2. `node tools/creature-voices/cat_giong.mjs soan <thư mục lời>`: ghi `doan-1…5.txt` và trang `dan-loi.html` có nút chép từng đoạn. Người dùng dán vào trang đọc chữ, chọn đúng giọng cũ, tải mp3 về.
+3. `node tools/creature-voices/cat_giong.mjs cat <thư mục mp3> <thư mục đã cắt> <thư mục lời>`: Whisper chạy trong Chrome trên máy (cần mạng để tải mô hình, không gửi tiếng đi đâu) tự nhận ra tệp nào là đoạn nào, cắt từng câu ở quãng nghỉ, nghe lại từng câu rồi cân độ to. Tên tệp mp3 đặt sao cũng được.
+4. `node tools/creature-voices/cat_giong.mjs vao <thư mục đã cắt>`: chép vào game và ghi độ dài từng câu boss ở `src/game/vucDa/data/giong_dai.json` (luật nói dựa vào độ dài này để không chen nhau).
+5. `node tools/creature-voices/nghe_giong.mjs`: dựng lại trang nghe đủ mọi câu ở `production/qa/evidence/vuot-ai/giong-boss/nghe-giong.html`.
+6. `node scripts/creature-cry-check.mjs boss <mã>`, `… chieu <mã>`, `… quai`, `… dongdoi <mã>`, `… infection`: vào trận thật xem có phát đúng lúc, chữ đúng câu, tiếng không quá ngưỡng loa và hàm boss có khít không.
+
+Cách cũ, chỉ dùng khi quay lại giọng `monster_voice.mp3`: `doc_thoai.mjs` (đọc bằng Kokoro) → `doi_giong.mjs` (đổi giọng bằng Chatterbox, giữ `RAISE = 1.3`; để 1 là ra giọng rè, người dùng đã chê) → `make_talk.py`.
 
 ## Làm lại tiếng loài vật
 1. Giải mã các bản ghi gốc thành WAV 44,1 kHz trong một thư mục, tên tệp theo tên dùng trong `cut(...)`. Bản gốc không nằm trong repo.

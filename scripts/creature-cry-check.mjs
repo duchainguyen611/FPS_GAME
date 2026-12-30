@@ -1,11 +1,12 @@
 /**
  * Vào trận thật trong trình duyệt, ghi lại tệp tiếng nào được phát và chữ nào hiện ở bộ đàm.
  *   boss      mỗi boss nói đúng bốn câu riêng (ra mắt, pha 2, pha 3, gục); đo góc hàm từng khung hình so với độ to của tiếng ở đúng lúc tai nghe (đã trừ độ trễ của loa)
+ *   chieu     một trận thật: boss nói lúc ra chiêu, chữ Việt cùng câu, hai câu cách nhau ít nhất 14 giây, đỉnh tiếng không quá ngưỡng loa
  *   quai      quái con Vượt ải kêu đúng một lần lúc ra khỏi hang
  *   dongdoi   đồng đội đáp boss, báo đòn, chỉ chỗ bắn trong một trận boss thật
  *   cuoi      hạ boss cuối: đồng đội đáp ngay trong cảnh kết
  *   infection Đại Dịch: hết đếm ngược giọng quái nói "Let the hunt begin!", không gầm; quái vật nói bộ đàm bằng giọng quái; bên nào thắng có giọng tiếng Anh báo
- *   node scripts/creature-cry-check.mjs <boss|quai|dongdoi|cuoi|infection> [boss,boss…]      ảnh: production/qa/evidence/vuot-ai/thoai
+ *   node scripts/creature-cry-check.mjs <boss|chieu|quai|dongdoi|cuoi|infection> [boss,boss…]      ảnh: production/qa/evidence/vuot-ai/thoai
  */
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -44,6 +45,15 @@ try {
     ok(r.mobs > 3 && n.length >= r.mobs - 2 && n.every((x) => x === 1), `${r.mobs} quái con, ${n.length} con kêu, nhiều nhất ${Math.max(0, ...n)} lần một con (${r.phase})`);
     ok(r.from.every((d) => d < 14), `kêu ngay miệng hang, cách con quái xa nhất ${Math.max(...r.from).toFixed(1)} m`);
     ok(r.cries.length > 0 && r.cries.every((k) => k.startsWith(`${r.kind}_`)), `đúng loài: ${r.cries.join(', ')} (${r.played} tiếng)`);
+  }
+  if (only === 'chieu') {
+    const kind = some?.[0] ?? 'dan'; await enter('vucda');
+    await page.evaluate((k) => { const g = window.__game, m = g.vuc; g.paused = false; setInterval(() => { for (const c of g.chars) if (g.vuc) g.vuc.slot(c).guard = g.time + 9; }, 50); m.jump(1, k, 'boss'); m.boss.until = m.time; window.__say = []; const a = g.audio, say = a.bossSay.bind(a); a.bossSay = (b, f) => { const done = say(b, f), buf = a.cries.get(f); window.__say.push({ f, done, t: a.ctx.currentTime, secs: buf?.duration, vi: window.__radio.at(-1)?.x, peak: buf?.getChannelData ? Math.max(...Array.from({ length: Math.ceil(buf.length / 9000) }, (_, i) => Math.max(...buf.getChannelData(0).subarray(i * 9000, i * 9000 + 9000).map(Math.abs)))) * a.lastCry.gain.value * a.master.gain.value : 0 }); return done; }; }, kind);
+    for (let i = 0, n = 0; i < 55; i++) { await page.waitForTimeout(1000); const now = await page.evaluate(() => window.__say.length); if (now > n && n < 2) { await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/chieu_${kind}_${++n}.jpg`, quality: 88, type: 'jpeg' }); } }
+    const said = await page.evaluate(() => window.__say); for (const q of said) console.log(`      ${q.t.toFixed(1)} ${q.f} (${q.secs?.toFixed(1)} giây, đỉnh ${q.peak.toFixed(2)}): ${q.vi}`);
+    ok(said.length >= 2 && said.every((q) => q.done && q.vi), `${kind}: boss nói ${said.length} câu trong 55 giây, câu nào cũng có tiếng và chữ`);
+    ok(said.slice(1).every((q, i) => q.t - said[i].t - said[i].secs >= 13), `${kind}: hai câu cách nhau ít nhất ${Math.min(...said.slice(1).map((q, i) => q.t - said[i].t - said[i].secs)).toFixed(1)} giây`);
+    ok(said.every((q) => q.peak <= 1), `${kind}: đỉnh tiếng cao nhất ${Math.max(...said.map((q) => q.peak)).toFixed(2)}`);
   }
   if (only === 'dongdoi') {
     const kind = some?.[0] ?? 'ty_rat'; await enter('vucda');

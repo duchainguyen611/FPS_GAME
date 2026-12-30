@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { talkRandom } from '../../src/game/infection/talk';
-import { LINES } from '../../src/game/vucDa/lines';
+import { bossLine, lineSecs, LINES, type Moment } from '../../src/game/vucDa/lines';
 import { PUZZLES } from '../../src/game/vucDa/puzzles';
-import { attackLine, CALLS, MATE, MateTalk, shootLine, type Line, type Said } from '../../src/game/vucDa/talk';
+import { attackLine, CALLS, MateTalk, shootLine, type Line, type Said } from '../../src/game/vucDa/talk';
 import { BOSSES, RULES } from '../../src/game/vucDa/config';
 import { BOSS_IDS, INTRO, type BossKind, type Skill } from '../../src/game/vucDa/zodiac';
 import { Bench } from './host';
@@ -39,11 +39,11 @@ describe('Đồng đội nói trong trận boss Vượt ải', () => {
     const { m, said, run } = fight('dan'), b = m.boss!, R = CALLS.dan.reply.map((r) => r[0]), at = (i: number) => said.find((s) => s.en === R[i])?.t ?? NaN;
     m.request(m.host.chars[0], 'ready', true);
     run(20, () => b.state === 'intro'); run(INTRO - 0.1); expect(said).toEqual([]);
-    run(4); expect(at(0)).toBeGreaterThan(0);
+    run(7); expect(at(0)).toBeGreaterThan(0);
     for (const [i, v] of BOSSES.dan.thresholds.entries()) {
-      const t = m.time; b.hurt(b.hp - b.max * v / 100); run(6);
-      expect(at(i + 1) - t).toBeGreaterThanOrEqual(MATE.boss); expect(at(i + 1) - t).toBeLessThan(6);
-      expect(said.filter((s) => s.t >= t && s.t < t + MATE.boss)).toEqual([]);   // boss đang nói thì không ai chen
+      const t = m.time, talk = lineSecs(bossLine('dan', (i + 1) as Moment)); b.hurt(b.hp - b.max * v / 100); run(talk + 4);
+      expect(at(i + 1) - t).toBeGreaterThanOrEqual(talk); expect(at(i + 1) - t).toBeLessThan(talk + 4);
+      expect(said.filter((s) => s.t >= t && s.t < t + talk)).toEqual([]);   // boss đang nói thì không ai chen
     }
     const t = m.time; b.hurt(1e9); run(RULES.slain + 3);
     expect(at(3) - t).toBeGreaterThanOrEqual(RULES.slain);

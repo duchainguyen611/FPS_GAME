@@ -113,7 +113,7 @@ export class Audio3D {
     this.ctx = null;
     if (old) { old.onstatechange = null; if (old.state !== 'closed') void old.close().catch(() => { /* đã chết */ }); }
     this.live.clear();
-    this.panners = []; this.longPanners = []; this.reloadPanners = []; this.cryPanners = []; this.singing = []; this.packCry = { name: '', at: -1 };
+    this.panners = []; this.longPanners = []; this.reloadPanners = []; this.cryPanners = []; this.singing = []; this.speech = this.lastCry = null; this.packCry = { name: '', at: -1 };
     this.sweepAt = 0;
     this.ownBolt = null;
     this.lastHurt = -1;   // đồng hồ của bộ mới chạy lại từ 0
@@ -147,6 +147,8 @@ export class Audio3D {
   pause() { this.wanted = false; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
   resume(): Promise<void> { this.ensure(); this.wanted = true; return this.ctx?.resume() ?? Promise.resolve(); }
 
+  /** Độ to chung của giọng boss Vượt ải và quái Đại Dịch. Âm lượng lớn thì thôi nâng thêm: quá ngưỡng của loa là rè. */
+  get voiceGain() { return Math.min(1.3, 1 / Math.max(0.1, this.volume)); }
   setVolume(v: number) {
     this.volume = v;
     if (this.ctx) this.master.gain.value = v;
@@ -522,6 +524,9 @@ export class Audio3D {
   private loudness = new Map<string, number>();
   private singing: { kind: string; name: string; at: number; end: number }[] = [];
   private packCry = { name: '', at: -1 };
+  /** Câu boss đang nói, để câu sau cắt êm câu trước: hai câu cùng một giọng chồng nhau thì không nghe ra câu nào. */
+  private speech: { g: GainNode; end: number } | null = null;
+  private lastCry: GainNode | null = null;
   /**
    * Tải và giải mã sẵn tiếng của quái (public/assets/audio/creatures, tạo bằng tools/creature-voices): `dan_gu` là tiếng loài vật,
    * `noi/dan_0` là câu thoại, xem src/audio/monster.ts. Giải mã bằng bộ tính ngoài luồng nên gọi được ngay ở màn hình chờ, lúc
@@ -560,7 +565,7 @@ export class Audio3D {
     src.buffer = buf; src.playbackRate.value = rate; g.gain.value = gain;
     if (secs < long) { g.gain.setValueAtTime(gain, t + secs * (1 - FADE)); g.gain.linearRampToValueAtTime(0, t + secs); }
     src.connect(g).connect(dest);
-    this.track(g, end, dest);
+    this.track(g, end, dest); this.lastCry = g;
     src.start(t); if (secs < long) src.stop(end);   // trình duyệt không cho hẹn dừng trước khi phát
     return 'played';
   }
@@ -569,8 +574,10 @@ export class Audio3D {
    * `line`: tên file trong vucDa/lines.ts. Trả về false khi chưa tải được. Hàm của boss đọc {@link bossVoice} để há khép theo.
    */
   bossSay(kind: string, line: string): boolean {
-    const now = this.ctx?.currentTime ?? 0, done = this.cry(line, null, true, 12, 1.3);
+    const now = this.ctx?.currentTime ?? 0, before = this.speech, gain = this.voiceGain, done = this.cry(line, null, true, 12, gain);
     if (done === 'played') {
+      if (before && before.end > now) { before.g.gain.setValueAtTime(gain, now); before.g.gain.linearRampToValueAtTime(0, now + 0.08); }
+      this.speech = { g: this.lastCry!, end: now + (this.cries.get(line) as AudioBuffer).duration };
       this.singing = this.singing.filter((s) => s.kind !== kind);   // câu mới giành miệng của câu còn dở
       this.singing.push({ kind, name: line, at: now, end: now + (this.cries.get(line) as AudioBuffer).duration });
     }
@@ -598,7 +605,7 @@ export class Audio3D {
   /** Lúc câu bộ đàm của quái vật Đại Dịch nói xong. */
   private hordeEnd = -1;
   /** Quái vật Đại Dịch nói bộ đàm bằng giọng quái vật chung. false: câu này chưa thu sẵn, nơi gọi đọc bằng giọng máy. */
-  hordeSay(en: string, volume = 1): boolean {
+  hordeSay(en: string, volume = this.voiceGain): boolean {
     const name = hordeLine(en), buf = this.cries.get(name), t = this.ctx?.currentTime ?? 0;
     if (!buf || buf instanceof Promise) return false;
     // Đang có con nói thì thôi, chữ vẫn hiện: hai câu chồng nhau không nghe ra câu nào (đồng hồ lùi: bộ tiếng vừa dựng lại)

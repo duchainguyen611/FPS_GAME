@@ -74,7 +74,7 @@ import { recordRun } from './vucDa/save';
 import { kheVongView, kheVongAir, setPhotoSize } from '../world/kheVong/build';
 import { balanceGauze } from './fpBandage';
 import { maskInput, VucDaStage } from './vucDa/stage';
-import { MateTalk } from './vucDa/talk';
+import { BossTalk, MateTalk } from './vucDa/talk';
 import { SKILL_KEYS, VucDaHud } from '../ui/vucDaHud';
 import { TdmHud } from '../ui/tdmHud';
 import { CLAW, heroIcon, InfectionHud, KNIFE } from '../ui/infectionHud';
@@ -360,6 +360,7 @@ export class Game implements BotWorld {
   vucStage: VucDaStage | null = null;
   /** Đồng đội đáp boss và báo đòn trong Vượt ải (chỉ máy chủ phòng). */
   private vucTalk: MateTalk | null = null;
+  private vucBossTalk: BossTalk | null = null;
   vucHud: VucDaHud | null = null;
   private vucNext: Tier | null = null;
   vucResume: Snapshot | null = null;
@@ -1642,8 +1643,8 @@ export class Game implements BotWorld {
     if (!client && !this.rehearsing) this.vuc.onSave = recordRun;
     this.vucStage = new VucDaStage(this.vuc, this.vucHud, { scene: this.scene, camera: this.camera, boxes: this.boxes, audio: this.audio, effects: this.effects, shake: (k) => { this.shake = Math.max(this.shake, k); }, announce: (x) => this.announce(x), monsterRadio: (x) => this.hud.radio(this.vuc ? BOSSES[this.vuc.kind].name : '', x, false, true), voiceOn: () => this.settings.voice === 'on', dawn: (k) => this.vucDawn(k), reduced: () => this.settings.reducedFx === 'on' }, () => this.player);
     if (!client && !this.rehearsing) {
-      const talk = this.vucTalk = new MateTalk(talkRandom(performance.now() * 1000)), vuc = this.vuc, show = vuc.onFx;
-      vuc.onFx = (e) => { show(e); talk.on(e, vuc); };
+      const talk = this.vucTalk = new MateTalk(talkRandom(performance.now() * 1000)), boss = this.vucBossTalk = new BossTalk(talk), vuc = this.vuc, show = vuc.onFx;
+      vuc.onFx = (e) => { show(e); talk.on(e, vuc); boss.on(e, vuc); };
     }
     this.vucSaid = { at: '', n: Infinity };
     if (this.settings.voice === 'on') this.audio.preloadAnnouncer([...Array.from({ length: Math.max(...Object.values(VUC_RULES.spoken).map(Number)) }, (_, i) => `num_${i + 1}`), 'go']);
@@ -1697,7 +1698,7 @@ export class Game implements BotWorld {
     this.vucHud?.show(false);
     this.input.reserved = [];
     this.vucStage?.dispose();
-    this.vuc = this.vucStage = this.vucTalk = null;
+    this.vuc = this.vucStage = this.vucTalk = this.vucBossTalk = null;
     document.body.classList.remove('vuc');
   }
   /** VucHost: báo trúng và báo hướng bị đánh cho đúng người. */
@@ -1979,7 +1980,7 @@ export class Game implements BotWorld {
       if (c) this.infVisuals?.morph(c, 'form', m.slot(c).cls, this.time);
     } else if (e.t === 'mark') { if (e.id === p.id) this.audio.siren(1); else this.audio.beep(980, 0.1, 0.1); }
     else if (e.t === 'cleansed') this.audio.beep(e.id === p.id || e.by === p.id ? 1180 : 900, 0.16, 0.14);
-    else if (e.t === 'selected') { if (this.mode === 'client') this.grenades.clear(); for (const id of e.zombies) { const c = m.char(id); if (c) this.infVisuals?.morph(c, 'infect', m.slot(c).cls, this.time); } this.hud.radio('Quái vật', OPENING.vi, false, true); if (this.settings.voice === 'on') void this.audio.playAnnouncer(OPENING.file).then((ok) => { if (!ok) this.audio.siren(2); }); else this.audio.siren(2); this.infectionVoice('infection_start', 'Infection has started!', 2.3); }
+    else if (e.t === 'selected') { if (this.mode === 'client') this.grenades.clear(); for (const id of e.zombies) { const c = m.char(id); if (c) this.infVisuals?.morph(c, 'infect', m.slot(c).cls, this.time); } this.hud.radio('Quái vật', OPENING.vi, false, true); if (this.settings.voice === 'on') void this.audio.playAnnouncer(OPENING.file, this.audio.voiceGain).then((ok) => { if (!ok) this.audio.siren(2); }); else this.audio.siren(2); this.infectionVoice('infection_start', 'Infection has started!', 2.3); }
     else if (e.t === 'hero') { const h = m.char(e.id); if (h) this.infVisuals?.morph(h, 'hero', e.hero, this.time); this.audio.stinger('mvp'); if (e.id !== p.id) this.announce('A hero has arisen!'); }
     else if (e.t === 'offer') { this.audio.siren(1); if (e.ids.includes(p.id)) this.announce('Hero power available!'); }
     else if (e.t === 'supplies') this.audio.beep(740, 0.14, 0.12);
@@ -3072,7 +3073,7 @@ ${this.gpuName()}`;
     const ev = this.match.tick(dt, alive);
     this.roundElapsed = this.match.roundElapsed;
     if (this.inf) { this.inf.tick(dt); this.roundElapsed = this.match.roundElapsed; if (this.inf.rules.phase === 'over') ev.push('matchOver'); }
-    if (this.vuc) { this.vuc.tick(dt); const say = this.vucTalk?.tick(this.vuc); if (say) this.teamRadio(say.by, say.en, null, true, say.vi, say.urgent); if (this.vuc.phase === 'over') { this.match.phase = 'over'; ev.push('matchOver'); } }
+    if (this.vuc) { this.vuc.tick(dt); const cry = this.vucBossTalk?.tick(this.vuc); if (cry) this.vuc.fx({ k: 'bossSay', b: this.vuc.kind, ...cry }); const say = this.vucTalk?.tick(this.vuc); if (say) this.teamRadio(say.by, say.en, null, true, say.vi, say.urgent); if (this.vuc.phase === 'over') { this.match.phase = 'over'; ev.push('matchOver'); } }
     if (ev.length) this.onMatchEvents(ev);
     if (!this.running) { if (this.mode === 'host') this.onHostTick?.(true); return; }
     if (!this.inf && !this.vuc) for (const team of ['blue', 'orange'] as Team[]) {

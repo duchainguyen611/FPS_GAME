@@ -58,6 +58,8 @@ export class Beast implements BossPose {
   target = -1;
   readonly puzzle: PuzzleBox;
   born: number; opened = 0;
+  /** Chiêu sẽ ra sau quãng nghỉ này. */
+  get upcoming(): Skill { return this.next; }
   private cursor = 0; private next: Skill = 'A'; private beats: Beat[] = []; private start = 0; private side: 1 | -1 = 1; private r = 0; private hits = new Set<number>(); private aims: P2[] = [];
   private aimed: Record<number, number> = {}; private due = false; private idleAt = 0; private real = 0; private face0 = 0;
   private path: P2[] | null = null; private pi = 0; private pathAt = 0;
