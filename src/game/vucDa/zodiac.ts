@@ -64,8 +64,9 @@ export interface MobPose {
   /** Giây của trận và số riêng từng con (lệch pha hoạt ảnh). */ t: number; seed: number;
   /** m/s và bước chân cộng dồn (vòng, 1 = một chu kỳ hai chân). */ speed: number; gait: number;
   /** 0…1: tiến độ báo đòn đặc biệt; 0 khi không báo. */ wind: number;
-  /** 0…1: tiến độ vung đòn cận chiến thường; 0 khi không. */ swing: number;
+  /** Đòn đánh thường: 0…1 lấy đà và giáng (1: đúng lúc mất máu), 1…1,4 thu tay về; 0 khi không. */ swing: number;
   /** 1 → 0 trong 0,45 giây sau khi đòn nổ ra. */ strike: number;
+  /** Giây từ lúc chiêu riêng nổ ra, cho chiêu có nhiều nhịp; bỏ trống: lâu rồi. */ since?: number;
   /** 1 khi đang choáng (bị ngắt chiêu), giảm về 0. */ stun: number;
   /** 0 còn sống … 1 đã đổ xuống (0,7 giây). */ dead: number;
 }

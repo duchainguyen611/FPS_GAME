@@ -7,7 +7,7 @@ import { BOSS_VIEW } from './bosses';
 import { DanView } from './bosses/dan';
 import { HacLongView } from './bosses/hac_long_dia_tam';
 import { CaveFx } from './caveFx';
-import { MOB_KINDS, MOBS, type MobKind } from './config';
+import { MOB_KINDS, MOBS, RULES, type MobKind } from './config';
 import { deviceView } from './deviceModels';
 import type { Device, DeviceLook, DeviceView } from './devices';
 import type { Mob } from './mobs';
@@ -25,6 +25,7 @@ import { SideScene, type SideEnv } from './sideModels';
 import { SPECIES } from './species';
 import type { Strike } from './strikes';
 import { Breath } from './breath';
+import { attackPose } from './mobPose';
 import type { Voice } from './mouth';
 import { WEIGHT } from './art/crowd';
 import { SkillArt } from './art/show';
@@ -340,12 +341,12 @@ export class VucDaVisuals {
   }
   private pose: MobPose = { t: 0, seed: 0, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, stun: 0, dead: 0 };
   private poseMob(v: MobView, o: Mob, m: VucDaMode, t: number, dt: number) {
-    const S = MOBS[o.kind], p = this.pose, part = () => Math.min(1, Math.max(0, (t - o.at) / Math.max(0.1, o.until - o.at)));
+    const S = MOBS[o.kind], p = this.pose;
     v.gait += (dt * v.speed) / (v.def.stride ?? (S.size === 'small' ? 1.1 : S.size === 'mid' ? 1.7 : 2.2));
-    p.t = t; p.seed = o.seed; p.speed = v.speed; p.gait = v.gait; p.dead = 0; p.wind = o.state === 'wind' ? part() : 0; p.swing = o.state === 'swing' ? part() : 0; p.strike = Math.min(1, Math.max(0, 1 - (t - o.struck) / 0.45)); p.stun = o.state === 'stun' ? 1 - part() : 0; if (t < o.struck) p.strike = 0;
+    p.t = t; p.seed = o.seed; p.speed = v.speed; p.gait = v.gait; p.dead = 0; attackPose(p, o, t, RULES.melee[S.size][2]);
     setGlow(v.glow, t < (this.marks.get(o.id) ?? 0) ? 3 + Math.sin(t * 12) : p.wind > 0 ? 1.5 + p.wind * 1.7 + Math.sin(t * 24) * 0.3 : p.stun > 0 ? 0.3 : 1.2);
     v.def.animate(v.nodes, p, v.glow);
-    const sink = o.state === 'leave' ? part() : 0; v.root.position.set(v.x, v.y + S.fly * (1 - sink) - sink * (S.height + 0.3), v.z); v.root.rotation.y = v.yaw; void m;
+    const sink = o.state === 'leave' ? Math.min(1, Math.max(0, (t - o.at) / Math.max(0.1, o.until - o.at))) : 0; v.root.position.set(v.x, v.y + S.fly * (1 - sink) - sink * (S.height + 0.3), v.z); v.root.rotation.y = v.yaw; void m;
   }
   private updateDevices(m: VucDaMode, t: number, dt: number) {
     const live = new Set<number>();

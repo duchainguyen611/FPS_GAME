@@ -22,7 +22,7 @@ if (kind === 'mob') {
   const { SPECIES } = await import(`/src/game/vucDa/species/${id}.ts`), { BODIES } = await import(`/src/game/vucDa/species/${id}.body.ts`), P = { t: 1.3, seed: 0.37, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, stun: 0, dead: 0 };
   for (const [k, b] of Object.entries(BODIES)) {
     if (only !== 'all' && only !== k) continue;
-    const def = SPECIES[k], poses = [['đứng', {}, 'truoc'], ['ngang', {}, 'ngang'], ['sau', {}, 'sau'], ['chạy', { speed: 5, gait: 0.2 }, 'ngang'], ['báo đòn', { wind: 0.9 }, 'truoc'], ['nổ đòn', { strike: 0.8 }, 'truoc'], ['vung tay', { swing: 0.8 }, 'truoc'], ['choáng', { stun: 1 }, 'truoc'], ['đổ', { dead: 1 }, 'ngang']];
+    const def = SPECIES[k], poses = [['đứng', {}, 'truoc'], ['ngang', {}, 'ngang'], ['sau', {}, 'sau'], ['chạy', { speed: 5, gait: 0.2 }, 'ngang'], ['báo đòn', { wind: 0.9 }, 'truoc'], ['nổ đòn', { strike: 0.8 }, 'truoc'], ['vung tay', { swing: 1 }, 'truoc'], ['choáng', { stun: 1 }, 'truoc'], ['đổ', { dead: 1 }, 'ngang']];
     for (const [n, pose, view] of poses) { const m = def.build(), g = new THREE.Group(); rimMob(m.root); m.root.position.y = b.fly && !pose.dead ? b.fly : 0; g.add(m.root); def.animate(m.nodes, { ...P, ...pose }, m.glow); if (box) { const q = boxes(b.parts, 0x30ff60); q.add(boxes([b.cut], 0xff3030)); q.position.y = m.root.position.y; g.add(q); } snap(`${k} · ${n}`, g, Math.max(b.height + (b.fly ?? 0), b.radius * 3), view); if (n === 'đứng') notes.push(`${k}: ${count(m.root)}`); }
   }
 } else {

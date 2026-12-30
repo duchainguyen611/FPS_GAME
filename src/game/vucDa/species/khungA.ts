@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SWING } from '../mobPose';
 import type { MobNodes, MobPose, SpeciesDef } from '../zodiac';
 
 /**
@@ -287,7 +288,7 @@ function tinh(p: MobPose): The {
   const u = 1 - p.strike, no = p.strike > 0, o = 1 - p.dead;
   E.t = p.t + p.seed * 9; E.g = p.gait; E.r = kep(p.speed / 1.2) * o; E.w0 = p.wind;
   E.w = Math.max(mem(0, 0.45, p.wind), no ? 1 - mem(0, 0.16, u) : 0) * o; E.h = (no ? mem(0.02, 0.18, u) * (1 - mem(0.42, 1, u)) : 0) * o;
-  E.a = (p.swing <= 0 ? 0 : p.swing < 0.55 ? -mem(0, 0.5, p.swing) : p.swing < 0.8 ? -1 + 2 * mem(0.55, 0.78, p.swing) : 1 - mem(0.82, 1, p.swing)) * o;
+  E.a = (p.swing <= 0 ? 0 : p.swing < SWING.go ? -mem(0, SWING.back, p.swing) : p.swing < SWING.hold ? -1 + 2 * mem(SWING.go, 1, p.swing) : 1 - mem(SWING.hold, SWING.end, p.swing)) * o;
   E.s = p.stun * o; E.lao = Math.sin(E.t * 7.5) * E.s; E.d = p.dead; E.o = o; E.b = Math.sin(E.t * 2.1) * o; E.rung = Math.sin(E.t * 47) * p.wind * o;
   return E;
 }

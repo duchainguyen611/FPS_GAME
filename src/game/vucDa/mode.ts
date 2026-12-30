@@ -1137,7 +1137,7 @@ export class VucDaMode {
       mr: this.march ? [this.march.from, this.march.to, this.march.then === 'station' ? 1 : 0, this.march.step] : 0,
       p: PHASES.indexOf(this.phase), f: this.floor, s: this.stage, w: this.wave, l: L(this.until), ti: this.tier, won: this.won ? 1 : 0, ed: this.ended, en: this.enemies, wa: r2(this.water), di: this.defeatInfo, th: r1(this.thaw), se: this.run.seals, gt: TIER_ORDER.indexOf(tierAt(this.run, this.floor)), id: this.run.id, o: this.run.order.slice(0, this.floor + ahead).map((b) => BOSS_IDS.indexOf(b)),
       ta: k ? [k.kind, k.name, r2(k.x), r2(k.y), r2(k.z), k.r, r1(k.got), k.need, k.on ? 1 : 0, k.foe ? 1 : 0] : 0, c: this.cart ? [r2(this.cart.x), r2(this.cart.z), r1(this.cart.went), this.cart.moving ? 1 : 0] : 0, g: [this.guardian.state, this.guardian.max ? r2(this.guardian.hp / this.guardian.max) : 0],
-      m: this.mobs.list.map((o) => [o.id, MOB_KINDS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.z), r2(o.yaw), r2(o.hp / o.max), MOB_STATES.indexOf(o.state), r2(t - o.at), L(o.until), r2(o.seed), L(o.chill), L(o.shield), r2(Math.max(-9, o.struck - t)), L(o.burn ?? 0)]), bb: L(this.forge.bossBurn),
+      m: this.mobs.list.map((o) => [o.id, MOB_KINDS.indexOf(o.kind), r2(o.x), r2(o.y), r2(o.z), r2(o.yaw), r2(o.hp / o.max), MOB_STATES.indexOf(o.state), r2(t - o.at), L(o.until), r2(o.seed), L(o.chill), L(o.shield), r2(Math.max(-9, o.struck - t)), L(o.burn ?? 0), r2(Math.max(-9, o.swung - t))]), bb: L(this.forge.bossBurn),
       k: this.strikes.map((q) => [q.id, q.src, q.shape, r2(t - q.start), r2(q.fire - t), r2(q.until - t), q.mark ? 1 : 0, q.owner, q.sweep ?? 0]),
       b: this.boss ? [BOSS_IDS.indexOf(this.boss.kind), this.boss.net()] : 0,
       d: this.devices.map((o) => [o.id, o.tag, o.look, DEVICE_ACTS.indexOf(o.act), o.label, r2(o.x), r2(o.y), r2(o.z), DEVICE_STATES.indexOf(o.state), r2(o.hp), L(o.until), o.tell]),
@@ -1157,7 +1157,7 @@ export class VucDaMode {
     const old = new Map(this.mobs.list.map((o) => [o.id, o]));
     this.mobs.list = n.m.map((a: any[]) => {
       const o = old.get(a[0]) ?? ({ id: a[0], kind: MOB_KINDS[a[1]], vel: { x: 0, y: 0, z: 0 }, max: 1, lair: -1, target: -1, chillMul: 1 } as unknown as Mob);
-      return Object.assign(o, { x: a[2], y: a[3], z: a[4], yaw: a[5], hp: a[6], state: MOB_STATES[a[7]], at: t - a[8], until: t + a[9], seed: a[10], chill: t + a[11], shield: t + a[12], struck: t + a[13], burn: t + (a[14] ?? 0) });
+      return Object.assign(o, { x: a[2], y: a[3], z: a[4], yaw: a[5], hp: a[6], state: MOB_STATES[a[7]], at: t - a[8], until: t + a[9], seed: a[10], chill: t + a[11], shield: t + a[12], struck: t + a[13], burn: t + (a[14] ?? 0), swung: t + (a[15] ?? -9) });
     });
     this.strikes = n.k.map((a: any[]) => ({ id: a[0], src: a[1], shape: a[2], start: t - a[3], fire: t + a[4], until: t + a[5], mark: !!a[6], owner: a[7], sweep: a[8] || undefined, dmg: 0, hits: new Set() }));
     this.devices = n.d.map((a: any[]) => ({ id: a[0], tag: a[1], look: a[2], act: DEVICE_ACTS[a[3]], label: a[4], x: a[5], y: a[6], z: a[7], state: DEVICE_STATES[a[8]], hp: a[9], until: t + a[10], user: -1, tell: a[11] }));

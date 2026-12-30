@@ -88,7 +88,8 @@ export const ACTS: Record<string, MobAct> = {
   than_n1: { zones: (k) => [{ s: bar(T(k), k.yaw, 4, 1.2), active: 3 }] },
   than_n2: { zones: (k) => [{ s: bar(T(k), k.yaw, 5, 1), active: 0.3 }] },
   than_v1: { zones: (k) => [0, 1, 2, 3].map((i) => ({ s: circle(i ? at(k.tx, k.tz, k.yaw + (i * Math.PI * 2) / 3 + k.o.seed * 6, 3.6) : T(k), 1.6), at: 0.25 })) },
-  than_v2: { zones: (k) => [-1, 1].map((s, i) => ({ s: circle(at(k.tx, k.tz, k.yaw, 0, s * side(k) * 2), 2.5), at: i })) },
+  /** Đứng lại cho hết nhịp nện thứ hai rồi mới đi. */
+  than_v2: { rest: 0.4, zones: (k) => [-1, 1].map((s, i) => ({ s: circle(at(k.tx, k.tz, k.yaw, 0, s * side(k) * 2), 2.5), at: i })) },
   than_e: { ok: (k) => !!k.m.stallable(k.o), done: (k) => k.m.stall(k.o, 4) },
   // Dậu
   dau_n1: { rest: 1, zones: (k) => [{ s: strip(O(k), k.yaw, 5.4, 1.5), active: 0.5 }], run: (k) => [{ yaw: k.yaw, len: 5 }] },

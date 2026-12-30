@@ -1,5 +1,6 @@
 import { CREST_FACETS_LOW } from '../../../world/kheVong/crest';
 import * as THREE from 'three';
+import { SWING } from '../mobPose';
 import { glow, setGlow } from '../sculpt';
 import type { MobNodes, MobPose, SpeciesDef } from '../zodiac';
 
@@ -222,6 +223,7 @@ export interface Beat {
   t: number; seed: number; /** Đang di chuyển 0…1, chạy nhanh 0…1. */ move: number; run: number; /** Pha bước (radian). */ ph: number; /** Nhịp thở −1…1. */ br: number;
   /** Lấy đà đòn đặc biệt 0…1 (tan nhanh khi đòn nổ), bung đòn 0…1, rung khi sắp nổ. */ W: number; X: number; shake: number;
   /** Vung thường: co tay, giáng xuống. */ B: number; H: number; stun: number; dead: number;
+  /** Giây từ lúc chiêu riêng nổ ra (Infinity: lâu rồi). */ since: number;
 }
 export interface Limb { a: string; b: string; c: string }
 interface LimbData extends Limb { up: string[]; la: number; lb: number; qa: THREE.Quaternion; qb: THREE.Quaternion; pole: THREE.Vector3; foot: THREE.Vector3; phase: number }
@@ -279,9 +281,9 @@ export class Rig {
     const r = this.r, b = BEAT, G = r.gait, body = n[this.names[0]], h0 = this.local[0].y; this.reset(n);
     const u = 1 - p.strike, live = 1 - span(p.dead, 0, 0.25);
     b.t = p.t; b.seed = p.seed; b.move = span(p.speed, 0.05, 1) * live; b.run = span(p.speed, 2.6, 5) * live; b.ph = p.gait * TAU; b.br = Math.sin(p.t * 2.1 + p.seed * 9);
-    b.stun = p.stun * live; b.dead = p.dead;
+    b.stun = p.stun * live; b.dead = p.dead; b.since = p.since ?? Infinity;
     b.W = (p.strike > 0 ? 1 - span(u, 0, 0.16) : span(p.wind, 0, 0.8)) * live * (1 - p.stun); b.X = p.strike > 0 ? span(u, 0.02, 0.18) * (1 - span(u, 0.4, 1)) * live : 0; b.shake = p.wind > 0.55 ? Math.sin(p.t * 58) * (p.wind - 0.55) * 2 * live : 0;
-    b.B = p.swing > 0 ? span(p.swing, 0, 0.5) * (1 - span(p.swing, 0.55, 0.7)) * live : 0; b.H = p.swing > 0 ? span(p.swing, 0.55, 0.74) * (1 - span(p.swing, 0.84, 1)) * live : 0;
+    b.B = p.swing > 0 ? span(p.swing, 0, SWING.back) * (1 - span(p.swing, SWING.go, 1)) * live : 0; b.H = p.swing > 0 ? span(p.swing, SWING.go, 1) * (1 - span(p.swing, SWING.hold, SWING.end)) * live : 0;
     body.position.y += b.br * 0.006 * h0;
     for (let i = 0; i < this.feet.length; i++) {
       const F = this.feet[i], L = this.legs[i]; F.x = F.y = F.z = F.pitch = F.air = 0; if (!G) continue;
@@ -319,14 +321,14 @@ export class Rig {
     const low = (p: Partial<MobPose>) => { this.animate(m.nodes, { ...base, ...p }, m.glow); m.root.updateMatrixWorld(true); this.names.forEach((q, i) => M[i].multiplyMatrices(m.nodes[q].matrixWorld, inv[i])); let y = 1e9; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const a = t.copy(v).applyMatrix4(M[S.getX(i)]).y * W.getX(i), w = W.getY(i); y = Math.min(y, w ? a + t.copy(v).applyMatrix4(M[S.getY(i)]).y * w : a); } return y; };
     const drop = [0], pull = (f: (k: number) => Partial<MobPose>) => { const l = [0]; for (let k = 1; k <= 8; k++) l.push(Math.max(0, -(this.r.dig ?? 0.01) - low(f(k / 8)))); return l; };
     for (let k = 1; k <= 8; k++) { const y = low({ dead: k / 8 }); drop.push(this.r.fly ? -y * sat(k / 6) : -y); }
-    if (!this.r.fly) { this.liftW = pull((k) => ({ wind: ramp(k) * 0.8 })); this.liftX = pull((k) => ({ strike: 0.98 - 0.16 * ramp(k) })); this.liftH = pull((k) => ({ swing: 0.55 + 0.19 * ramp(k) })); }
+    if (!this.r.fly) { this.liftW = pull((k) => ({ wind: ramp(k) * 0.8 })); this.liftX = pull((k) => ({ strike: 0.98 - 0.16 * ramp(k) })); this.liftH = pull((k) => ({ swing: SWING.go + (1 - SWING.go) * ramp(k) })); }
     this.drop = drop; m.glow.dispose();
   }
 }
 /** Ngược của bậc mềm 3x² − 2x³: tham số cho ra giá trị k. */
 const ramp = (k: number) => 0.5 - Math.sin(Math.asin(1 - 2 * k) / 3);
 const _Qi2 = Q(), _Q2 = Q(), _P2 = V3(), IDENTITY = new THREE.Matrix4();
-const BEAT: Beat = { t: 0, seed: 0, move: 0, run: 0, ph: 0, br: 0, W: 0, X: 0, shake: 0, B: 0, H: 0, stun: 0, dead: 0 };
+const BEAT: Beat = { t: 0, seed: 0, move: 0, run: 0, ph: 0, br: 0, W: 0, X: 0, shake: 0, B: 0, H: 0, stun: 0, dead: 0, since: Infinity };
 
 /** Loài quái từ một công thức: khuôn nặn một lần ở con đầu tiên. `stride`: quãng đường một chu kỳ bước (m). */
 export function species(r: Recipe): SpeciesDef & { stride: number } {

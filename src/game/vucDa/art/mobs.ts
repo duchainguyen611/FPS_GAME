@@ -184,6 +184,10 @@ const rise = (t: Tone, ahead: number, w: number): Trick => ({
   wind(a, p, yaw, _h, f) { const q = go(p, yaw, ahead), y = yaw + Math.PI / 2; for (let n = a.often(26 * f); n > 0; n--) { const e = go(q, y, (Math.random() - 0.5) * w); a.sparks(e.x, p.y + 0.05, e.z, { n: 1, speed: 2.4, spread: 0.2, hex: t.body, grav: 1, life: 0.6, size: 0.026 }); } },
   done(a, p, yaw) { const q = go(p, yaw, ahead), y = yaw + Math.PI / 2; for (let i = 0; i < 4; i++) { const e = at3(go(q, y, ((i + 0.5) / 4 - 0.5) * w), p.y); a.play(0.02, () => { debris(a, e, { n: 3, kind: t.bit, hex: t.bitHex, glow: t.body, heat: 0.6, speed: 2, up: 6, size: 0.3, life: 1.2 }); a.smoke(t.puff, e.x, e.y + 0.3, e.z, 2, 1.6, 1.1, 0.8); a.sparks(e.x, e.y + 0.2, e.z, { n: 7, speed: 5, spread: 0.5, hex: t.body, life: 0.6, floor: e.y }); }, i * 0.05); } },
 });
+/** Móc phải của Khỉ Móc lúc giơ căng (khớp `hookR` trong species/than.ts): lệch phải, cao, chìa ra trước (m); từ phần `from` của giờ báo tay mới giơ xong; xích phóng xa `reach`, vút lên `rise`. */
+export const HOOK = { side: 0.31, up: 2.28, ahead: 1, from: 0.4, reach: 2.6, rise: 0.8 } as const;
+/** Đầu xích khi đã phóng được phần `u`; u = 0 là ngay chỗ móc. */
+export const hookAt = (p: V3, yaw: number, u: number): V3 => at3(go(p, yaw, HOOK.ahead + HOOK.reach * u, HOOK.side), p.y + HOOK.up + HOOK.rise * u);
 export const TRICKS: Record<MobKind, Trick> = {
   // Cắt đèn: hút hết ánh sáng quanh mình rồi phụt tối
   ty_rat_e: { wind(a, p, _y, h, f) { for (let i = 0; i < 4; i++) { const u = (i / 4) * TAU + a.t * 3, r = 2.6 * (1 - f) + 0.4; a.sprite('soul', p.x + Math.cos(u) * r, p.y + h * 0.7 + 0.3 * Math.sin(u * 2), p.z + Math.sin(u) * r, { size: 0.45, k: 0.8 * f, seed: i, hot: TY.hot, body: TY.body }); } }, done(a, p, _y, h) { const o = at3(p, p.y); a.play(0.9, (q) => { a.sprite('eclipse', p.x, p.y + h * 0.7, p.z, { size: 1 + q * 5, k: 0.85 * (1 - span(q, 0.3, 0.9)), hot: TY.hot, body: TY.body }); a.decal('shade', { ...o, r: 1 + q * 8, seed: 3, k: 1 - span(q, 0.3, 0.9), hot: TY.body, body: 0x010806, heat: 0.5 }); }); a.smoke('smoke', p.x, p.y + 1, p.z, 10, 5, 1.8, 1.1); } },
@@ -197,7 +201,10 @@ export const TRICKS: Record<MobKind, Trick> = {
   ti_snake_e: { wind(a, p, _y, h, f) { a.sprite('bubble', p.x, p.y + h * 0.6, p.z, { size: 0.5 + 1.1 * f, k: 0.85 * f, hot: TI.hot, body: TI.body }); }, done(a, p, _y, h) { a.play(0.8, (q) => a.sprite('bubble', p.x, p.y + h * 0.5, p.z, { size: 1.6 + 6.4 * ease(q / 0.8), k: 1 - span(q, 0.35, 0.8), hot: TI.hot, body: TI.body })); ripple(a, p, 8, TI.hot, 0x1f4a0c, { secs: 0.8, heat: 0.7 }); a.smoke('ti_snake', p.x, p.y + 0.6, p.z, 8, 5, 1.4, 1); } },
   mui_e: rise(MU, 4, 4),
   // Giật cầu dao: móc xích phóng lên, kéo giật, tia điện toé
-  than_e: { wind(a, p, yaw, h, f) { chain(a, { x: p.x, y: p.y + h * 0.8, z: p.z }, at3(go(p, yaw, 3 * f + 0.3), p.y + h * 0.8 + 0.8 * f), { hex: 0xb88a3a, glow: TN.body, heat: 0.5, s: 0.22, sag: 0.3 * (1 - f), max: 12 }); }, done(a, p, yaw, h) { const e = go(p, yaw, 3); a.sparks(e.x, p.y + h * 0.8 + 0.8, e.z, { n: 30, speed: 8, spread: 1, hex: 0xffd070, life: 0.7, floor: p.y }); a.play(0.2, (q) => a.sprite('flare', e.x, p.y + h * 0.8 + 0.8, e.z, { size: 1.4, k: 1 - q / 0.2, hot: TN.hot, body: TN.body })); } },
+  than_e: {
+    wind(a, p, yaw, _h, f) { const u = clamp((f - HOOK.from) / (1 - HOOK.from)); if (u > 0) chain(a, hookAt(p, yaw, 0), hookAt(p, yaw, u), { hex: 0xb88a3a, glow: TN.body, heat: 0.5, s: 0.22, sag: 0.3 * (1 - u), max: 12 }); },
+    done(a, p, yaw) { const e = hookAt(p, yaw, 1); a.sparks(e.x, e.y, e.z, { n: 30, speed: 8, spread: 1, hex: 0xffd070, life: 0.7, floor: p.y }); a.play(0.2, (q) => a.sprite('flare', e.x, e.y, e.z, { size: 1.4, k: 1 - q / 0.2, hot: TN.hot, body: TN.body })); },
+  },
   // Hiệu lệnh hừng đông: mặt trời mọc sau mào, tia nắng xoè
   dau_e: { wind(a, p, yaw, h, f) { const q = go(p, yaw, -0.5); a.sprite('sun', q.x, p.y + h * (0.5 + 0.6 * f), q.z, { size: 0.6 + 1.2 * f, k: 0.55 * f, spin: a.t * 0.8, hot: DU.hot, body: DU.body }); }, done(a, p, yaw, h) { const q = go(p, yaw, -0.5); a.play(0.9, (t) => { a.sprite('sun', q.x, p.y + h * 1.1, q.z, { size: 1.8 + 1.6 * t, k: 0.6 * (1 - span(t, 0.3, 0.9)), spin: t, hot: DU.hot, body: DU.body }); a.decal('sun', { x: p.x, y: p.y, z: p.z, r: 1 + 5 * ease(t), seed: 1, k: 0.5 * (1 - span(t, 0.4, 0.9)), hot: DU.hot, body: 0x7a5012, heat: 0.7, n: 12 }); }); } },
   thiet_giac_e: rise(HO, 2, 3.4),

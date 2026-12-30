@@ -72,6 +72,7 @@ export interface Mob {
   /** Các đoạn còn phải lao trong chiêu. */ run: { yaw: number; len: number }[];
   /** Sát thương đã ăn vào chỗ ngắt trong lần báo này. */ broken: number;
   /** Được giảm sát thương tới lúc này (Xà Y); đi chậm tới lúc này và hệ số; chiêu nổ lần cuối. */ shield: number; chill: number; chillMul: number; struck: number;
+  /** Đòn đánh thường gần nhất trúng đích lúc này (để thu tay về). */ swung: number;
   /** Gà Canh đã gáy. */ called: boolean;
   /** Bóng dụ của Chuông Ảo Ảnh: tới lúc này thì đuổi theo bóng. */ fooled: number;
   /** Đang cháy vì Họng Lửa: tới lúc này, nhịp kế, ai đốt, sát thương mỗi giây. */ burn?: number; burnNext?: number; burnBy?: number; burnDps?: number;
@@ -94,7 +95,7 @@ export class Mobs {
     const m = this.m, t = m.time, max = old?.max ?? m.mobHp(kind), lair = CAVES.findIndex((c) => c.stage === m.stage && x > c.minX - 0.01 && x < c.maxX + 0.01 && z > c.minZ && z < c.maxZ), side = lair < 0 ? 0 : CAVES[lair].side;
     const o: Mob = {
       id: old?.id ?? this.nextId++, kind, x, y: m.floorAt(x, z), z, yaw: side ? yawTo(-side, 0) : 0, hp: old?.hp ?? max, max, state: 'walk', at: t, until: 0, next: t + RULES.lair.grace + 1 + m.rand() * 2, hitAt: 0, born: t, vel: { x: -side * lairSpeed(kind), y: 0, z: 0 }, ground: true,
-      target: -1, retarget: 0, path: null, pi: 0, pathAt: 0, mark: { x, z, t }, summoned, seed: m.rand(), busy: t, lair, run: [], broken: 0, shield: 0, chill: 0, chillMul: 1, struck: -9, called: old?.called ?? false, fooled: 0,
+      target: -1, retarget: 0, path: null, pi: 0, pathAt: 0, mark: { x, z, t }, summoned, seed: m.rand(), busy: t, lair, run: [], broken: 0, shield: 0, chill: 0, chillMul: 1, struck: -9, swung: -9, called: old?.called ?? false, fooled: 0,
     };
     this.list.push(o);
     return o;
@@ -164,7 +165,7 @@ export class Mobs {
     if (o.state === 'leave') { if (t >= o.until) { const i = this.list.indexOf(o); if (i >= 0) this.list.splice(i, 1); m.keepGuardian(o); return; } }
     else if (o.state === 'stun') { if (t >= o.until) o.state = 'walk'; }
     else if (o.state === 'wind') { if (t >= o.until) this.release(o, c); }
-    else if (o.state === 'swing') { if (t >= o.until) { o.state = 'walk'; o.struck = t; } }
+    else if (o.state === 'swing') { if (t >= o.until) { o.state = 'walk'; o.swung = o.until; } }
     else if (o.state === 'act') {
       const r = o.run[0];
       if (r) { want = fwd(r.yaw); speed = RUN; sharp = true; o.yaw = r.yaw; r.len -= RUN * dt; if (r.len <= 0) o.run.shift(); } else if (t >= o.until) o.state = 'walk';
