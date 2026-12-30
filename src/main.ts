@@ -143,10 +143,11 @@ async function prepareAll() {
   show();
   const built = game.prebuildMaps(otherMaps, (id) => Promise.all([loadMapModel(id), navReady(id)]), (id, k) => { at = id; done = k; show(); });
   const cries = game.audio.preloadCries(CREATURE_FILES);   // tiếng quái con và giọng gầm của boss; câu thoại thì tải lúc vào từng ải
+  const guns = game.audio.preloadGuns();
   if (quick) { await allData; return; }
   const timer = setInterval(show, 200);
   // Ảnh đất, đá của Vượt ải: không có mạng thì thôi, không chờ quá 6 giây
-  await Promise.race([Promise.all([allData, cries, built.then(() => Promise.race([photosReady(), sleep(6000)]))]), stuck()]);
+  await Promise.race([Promise.all([allData, cries, guns, built.then(() => Promise.race([photosReady(), sleep(6000)]))]), stuck()]);
   clearInterval(timer);
   const fun = (id: string) => FUN_MODES.find((m) => m.id === id)?.name ?? id;
   const normal = (id: MapId) => { const keep = settings.map; settings.map = id; try { game.startMatch(); } finally { settings.map = keep; } };

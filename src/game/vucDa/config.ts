@@ -30,6 +30,8 @@ export const RULES = {
   slots: 5, bleed: 25, revive: 3, reviveHp: 60, reviveRange: 2, reviveGuard: 2, crawl: 0.22,
   /** Nhịp của một tầng (giây): chuẩn bị, nghỉ giữa hiệp, trạm trước boss, boss gục, điềm báo, chọn quà, hạn đi sang sân kế, đoạn kết. */
   ready: 20, waveGap: 8, station: 20, slain: 5, hint: 5, gift: 25, march: 75, outro: 9, /** Tầng 2 trở đi vào sân là đánh sau chừng này giây. */ arrive: 8, /** Nạp lại lượt đã lưu: đóng băng cho cả đội nhìn. */ thaw: 3,
+  /** Giọng Anh đọc lùi mỗi giây ở cuối các đồng hồ này, từ số ghi ở đây về 1 (người dùng 2026-12-30). Trạm trước boss chỉ đọc 10 giây cuối vì đầu trạm có lời dặn; chọn ấn chỉ giục 5 giây cuối. */
+  spoken: { prep: 20, gap: 8, station: 10, gift: 5 } as Partial<Record<string, number>>,
   fallDamage: 30, fallY: -1.5, emptySession: 90, useRange: 2.2,
   /** Túi cứu thương (G): chỉ băng cho chính mình (người dùng 2026-12-29). */ medkit: { time: 1.5, heal: 55 }, grenades: 2, nade: { damage: 360, radius: 4, /** Thân boss to: tính khoảng cách từ mặt ngoài. */ boss: 2 },
   /** Mỗi lần tiếp đạn là đầy cả kho lẫn băng đang lắp, mỗi người mỗi phút một lần (người dùng 2026-12-27). Thùng của Hộ vệ rơi ra cũng đầy như vậy. */
@@ -132,6 +134,26 @@ export const squad = (boss: BossKind, role: Role): MobKind => `${boss}_${role.to
 
 /** Lời của 12 boss. `sign`: con giáp; `name`: tên riêng. */
 export interface BossSpec { sign: string; name: string; hint: string; death: string; yard: string; thresholds: readonly number[]; expose: readonly number[]; phases: { attack: string; warn: number; dmg: number; cue: string; unlock: string; spot: string; second: { key: string; name: string; warn: number; dmg: number; cue: string; tip: string } }[] }
+/**
+ * Tên hình thái thứ hai và thứ ba của từng boss, thay cho chữ "pha" người chơi thấy (người dùng 2026-12-30: "sang hình thái gì gì đó theo mỗi boss").
+ * Hình thái đầu cố ý không có tên. Đặt theo thứ nhìn thấy trên thân boss ở lúc đó; ngắn để vừa dòng cạnh thanh máu.
+ */
+export const FORMS: Record<BossKind, readonly [string, string]> = {
+  ty_rat: ['Bia Mộ', 'Vạn Hồn'],                 // bia dựng sau vai; hồn ma nhập thân
+  suu: ['Nhổ Núi', 'Núi Lửa'],                   // nhổ tầng núi trên lưng làm búa; buồng lò dưới ức
+  dan: ['Tu La', 'Hỏa Hồn'],                     // bốn tay; vòng lửa và hai hồn hổ
+  mao: ['Trăng Tròn', 'Nguyệt Thực'],
+  hac_long_dia_tam: ['Quỷ Long', 'Kim Long'],    // sừng quỷ; vảy vàng
+  ti_snake: ['Thoát Xác', 'Tam Ảnh'],
+  ngo: ['Bánh Xe Lửa', 'Phần Thiên'],
+  mui: ['Rìu Băng', 'Thành Băng'],               // ba tháp băng trên lưng
+  than: ['Tứ Thủ', 'Lục Thủ'],                   // bốn rồi sáu tay
+  dau: ['Chiến Đao', 'Bạch Nhật'],               // mặt trời trong lồng ngực
+  tuat: ['Tam Thủ', 'Thiên Lôi'],                // ba đầu, tụ sét
+  thiet_giac: ['Vây Đá', 'Lò Nung'],             // vây vai dựng; sống lưng toả nhiệt
+};
+/** Tên hình thái ở pha `phase` (đếm từ 0); pha đầu trả chuỗi rỗng. */
+export const formOf = (kind: BossKind, phase: number) => FORMS[kind][phase - 1] ?? '';
 export const BOSSES: Record<BossKind, BossSpec> = Object.fromEntries(ZOD.bosses.map((b) => {
   const [sign, name] = b.name.split(' · ');
   return [b.id, { sign, name, hint: b.hint, death: b.death, yard: b.mapName, thresholds: ZOD.thresholds, expose: ZOD.exposure, phases: b.phases.map((p) => ({ attack: p.attack, warn: p.warningSeconds, dmg: p.damage, cue: p.cue, unlock: p.unlock, spot: p.weakSpot, second: { key: p.secondary.key, name: p.secondary.name, warn: p.secondary.warningSeconds, dmg: p.secondary.damage, cue: p.secondary.cue, tip: p.secondary.counter } })) } satisfies BossSpec];
@@ -196,3 +218,5 @@ export function dodge(src: string): { name: string; tip: string } | null {
   return p.second.key === a ? { name: p.second.name, tip: p.second.tip } : { name: p.attack, tip: p.cue };
 }
 export const roundHalfUp = (v: number) => Math.floor(v + 0.5);
+/** Số giọng Anh phải đọc khi đồng hồ của `phase` còn `left` giây; 0: chưa tới lúc đọc, hoặc giai đoạn không đọc. */
+export function spokenSecond(phase: string, left: number) { const n = Math.ceil(left); return n > 0 && n <= (RULES.spoken[phase] ?? 0) ? n : 0; }

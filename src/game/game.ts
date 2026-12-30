@@ -65,7 +65,7 @@ import { deathmatchSpawns, pickDeathmatchSpawn } from './deathmatchSpawns';
 import { addKill, eventAt, finalRanking, eventWarning, GUN_GAME, GUN_GAME_EVENTS, gunGameStandings, hasPicker, killCounts, LAST_LEVEL, LEVELS, pickEvents, tiedLeaders, totalOf, type GunGameEventId } from './gunGame';
 import { GunGameHud } from '../ui/gunGameHud';
 import { assignVariants, ROSTER_PER_OUTFIT } from './roster';
-import { BOSSES, BOTS as VUC_BOTS, RULES as VUC_RULES, tierOf, type Tier } from './vucDa/config';
+import { BOSSES, BOTS as VUC_BOTS, RULES as VUC_RULES, spokenSecond, tierOf, type Tier } from './vucDa/config';
 import { VucDaMode, type VucImpact, type Snapshot } from './vucDa/mode';
 import { flashOf, LIGHT_GUNS, lightOf } from './vucDa/lightGuns';
 import { recordRun } from './vucDa/save';
@@ -1648,6 +1648,8 @@ export class Game implements BotWorld {
       const talk = this.vucTalk = new MateTalk(talkRandom(performance.now() * 1000)), vuc = this.vuc, show = vuc.onFx;
       vuc.onFx = (e) => { show(e); talk.on(e, vuc); };
     }
+    this.vucSaid = { at: '', n: Infinity };
+    if (this.settings.voice === 'on') this.audio.preloadAnnouncer([...Array.from({ length: Math.max(...Object.values(VUC_RULES.spoken).map(Number)) }, (_, i) => `num_${i + 1}`), 'go']);
     this.vucHud.show(true);
     this.vucHud.onAct = (a, v) => { if (this.netCmd) this.netCmd({ k: 'vuc', a, v }); else this.vuc?.request(this.player, a, v); };
     this.shadows.track(this.scene, true);
@@ -1828,6 +1830,20 @@ export class Game implements BotWorld {
     if (n === this.infCount) return;
     this.infCount = n;
     if (n > 0 && n <= INFECTION.prepSeconds && this.settings.voice === 'on' && !this.paused) this.countVoice(`num_${n}`);
+  }
+  /** Lần đếm lùi đang đọc của Vượt ải: đồng hồ nào, số nhỏ nhất đã đọc (không đọc lại khi giờ của máy khách nhích lên). */
+  private vucSaid = { at: '', n: Infinity };
+  /** Vượt ải: giọng Anh đếm lùi trước mỗi hiệp quái, trước boss và lúc sắp hết giờ chọn ấn; vào hiệp thì "Go!" (mọi máy, theo giờ của trận). */
+  private vucCountdown(m: VucDaMode) {
+    const at = `${m.floor}:${m.phase}:${m.wave}`, voice = this.settings.voice === 'on' && !this.paused;
+    if (at !== this.vucSaid.at) {
+      if (voice && m.phase === 'wave' && this.vucSaid.n < Infinity) this.countVoice('go');
+      this.vucSaid = { at, n: Infinity };
+    }
+    const n = spokenSecond(m.phase, m.until - m.time);
+    if (!n || n >= this.vucSaid.n || m.frozen) return;
+    this.vucSaid.n = n;
+    if (voice) this.countVoice(`num_${n}`);
   }
   /** Giọng đếm lùi; tắt giọng hoặc thiếu file thì kêu bíp. */
   private countVoice(name: string) {
@@ -6186,6 +6202,7 @@ ${this.gpuName()}`;
       if (this.vuc) {
         this.vucHud!.reduced = this.settings.reducedFx === 'on';
         this.vucHud!.update(this.vuc, p, view, this.camera, tab, dt, this.vucStage!.scene);
+        this.vucCountdown(this.vuc);
       }
       const bots = this.online ? 'chơi online' : `bot ${diff}`;
       const mode = this.gunGame ? `Vua súng, ${bots}` : this.teamDm ? `Đấu đội, ${bots}` : this.deathmatch ? `Tử chiến, ${bots}` : `Đặt lõi, ${bots}`;
@@ -6261,6 +6278,7 @@ ${this.gpuName()}`;
       // Âm thanh: tai người nghe ở camera
       dirFromAngles(view.yaw, 0, _dir);
       this.audio.setListener(this.camera.position, _dir.x, _dir.y, _dir.z);
+      this.audio.holdGun(view.alive && !view.isReloading(this.time) ? view.weapon.def.id : null);
       this.effects.setViewport(this.renderer.domElement.height, this.camera.fov);
       this.effects.update(dt);
     }

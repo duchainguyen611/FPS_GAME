@@ -4,6 +4,7 @@ import type { Voice } from '../game/vucDa/mouth';
 import { curveAt, mouthCurve, loudest } from './envelope';
 import { hordeLine, MOB_CRY, MOB_RATE, NATURAL, NATURAL_RATE } from './monster';
 import { clothLayers, type ClothBeat } from './bandageSynth';
+import { CLIP_DRIFT, GUN_CLIPS } from './gunClips';
 import { impactLayers, reloadLayers, weaponShot, type Layer, type ReloadOpts } from './gunSynth';
 
 /** Khoảng cách tối thiểu (giây) giữa hai tiếng bị trúng đòn. */
@@ -14,6 +15,8 @@ const SWEEP_GAP = 0.25;
 const REVIVE_GAP = 500;
 /** Tần số lấy mẫu của các file tiếng kêu (public/assets/audio/creatures). */
 const CRY_RATE = 24000;
+/** Tần số lấy mẫu của tiếng súng dựng sẵn (public/assets/audio/guns). */
+const GUN_RATE = 44100;
 /** Hàm boss đi trước tiếng chừng này giây (một, hai khung hình), để hình hiện ra đúng lúc tai nghe; `CRY_IN`, `CRY_OUT`: tiếng nhận và trả hàm cho hoạt ảnh. */
 const CRY_LEAD = 0.02, CRY_IN = 0.05, CRY_OUT = 0.2;
 /** Tiếng bị cắt ngắn thì tắt dần ở chừng này phần cuối. */
@@ -112,6 +115,7 @@ export class Audio3D {
     this.live.clear();
     this.panners = []; this.longPanners = []; this.reloadPanners = []; this.cryPanners = []; this.singing = []; this.packCry = { name: '', at: -1 };
     this.sweepAt = 0;
+    this.ownBolt = null;
     this.lastHurt = -1;   // đồng hồ của bộ mới chạy lại từ 0
     this.ensure();
     if (street) this.startAmbient();
@@ -293,6 +297,7 @@ export class Audio3D {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
+    src.loop = true;   // đoạn nhiễu chỉ dài 1 giây: tiếng rền dài (sấm của Barrett) không bị cụt giữa chừng
     src.playbackRate.value = 0.8 + Math.random() * 0.4;
     const f = ctx.createBiquadFilter();
     f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -327,6 +332,7 @@ export class Audio3D {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
+    if (gunId && this.clipShot(gunId, pos, t)) return;
     const dest = this.out(pos, kind === 'knife' || kind === 'silenced' ? 2 : 6);
     const own = weaponShot(gunId, kind === 'silenced');
     if (own) { this.playLayers(dest, t, own); return; }
@@ -374,6 +380,45 @@ export class Audio3D {
     this.tone(dest, t, 0.12, kind === 'rifle' || kind === 'rifle2' || kind === 'heavy' ? 140 : 190, 45, kind === 'heavy' ? 1.1 : 0.9);
   }
 
+  private gunBufs = new Map<string, AudioBuffer>();
+  /** Tiếng kéo chốt của chính người chơi đang chờ phát. */
+  private ownBolt: { gun: string; end: number; src: AudioBufferSourceNode } | null = null;
+  /** Tải và giải mã trước các file tiếng súng; gọi được ở màn hình chờ, lúc trình duyệt chưa cho phát tiếng. */
+  async preloadGuns() {
+    await Promise.all(Object.values(GUN_CLIPS).flatMap((c) => [c!.shot, c!.bolt]).filter((n) => !this.gunBufs.has(n)).map(async (name) => {
+      try {
+        const r = await fetch(new URL(`../assets/audio/guns/${name}.wav`, location.href).href);
+        if (r.ok) this.gunBufs.set(name, await new OfflineAudioContext(1, 1, GUN_RATE).decodeAudioData(await r.arrayBuffer()));
+      } catch { /* không tải được: dùng tiếng tổng hợp */ }
+    }));
+  }
+  /** Bắn bằng file tiếng dựng sẵn rồi kéo chốt; false: khẩu này không có file hoặc file chưa tải xong. */
+  private clipShot(gun: string, pos: Vector3 | null, t: number): boolean {
+    const c = GUN_CLIPS[gun], shot = c && this.gunBufs.get(c.shot), bolt = c && this.gunBufs.get(c.bolt);
+    if (!c || !shot) return false;
+    // Tiếng nổ dài hơn 2 giây nên dùng bộ định vị cho tiếng dài, súng khác bắn dày không giành mất chỗ
+    this.clip(shot, this.out(pos, 6, true), t, c.shotGain);
+    if (!pos) this.holdGun(null);   // bắn nhanh hơn thường (ấn Vượt ải): phát mới cắt tiếng chốt còn dở
+    if (bolt) {
+      const src = this.clip(bolt, this.out(pos, 2, 'reload'), t + c.boltAt, c.boltGain);
+      if (!pos) this.ownBolt = { gun, end: t + c.boltAt + bolt.duration, src };
+    }
+    return true;
+  }
+  private clip(buf: AudioBuffer, dest: AudioNode, at: number, gain: number) {
+    const src = this.ctx!.createBufferSource(), g = this.ctx!.createGain();
+    src.buffer = buf; src.playbackRate.value = 1 + (Math.random() * 2 - 1) * CLIP_DRIFT; g.gain.value = gain;
+    src.connect(g).connect(dest); src.start(at);
+    this.track(g, at + buf.duration * (1 + 2 * CLIP_DRIFT) + 0.05, dest);
+    return src;
+  }
+  /** Khẩu đang cầm trên màn hình (null: không cầm hoặc đang nạp đạn): đổi súng hay nạp đạn thì thôi kéo chốt dở. */
+  holdGun(gun: string | null) {
+    const b = this.ownBolt;
+    if (!b || !this.ctx) return;
+    if (gun !== b.gun && this.ctx.currentTime < b.end) b.src.stop();
+    if (gun !== b.gun || this.ctx.currentTime >= b.end) this.ownBolt = null;
+  }
   private playLayers(dest: AudioNode, t: number, layers: Layer[]) {
     for (const l of layers) {
       if (l.type === 'noise') this.noiseBurst(dest, t + l.at, l.dur, l.freq, l.q, l.gain, l.filter);

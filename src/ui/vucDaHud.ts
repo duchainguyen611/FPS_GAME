@@ -4,11 +4,11 @@ import { outfitOf } from '../game/assets';
 import { headTopY, type Character } from '../game/character';
 import { GIFTS, GROUP_NAMES, keyed, SEAL_TIERS, SKILL_MAX, tierAt } from '../game/vucDa/an';
 import { FLOORS, sealGun, sealMag, sealReserve } from '../game/vucDa/run';
-import { BOSS_RULES as BR, BOSSES, BOTS, dodge, MOBS, RULES, TIERS, type MobKind } from '../game/vucDa/config';
+import { BOSS_RULES as BR, BOSSES, BOTS, dodge, formOf, MOBS, RULES, TIERS, type MobKind } from '../game/vucDa/config';
 import { sceneGloom, SCENES, type SceneId } from '../game/vucDa/cutscene';
 import './hacLong.css';
 import './vucDaSeals.css';
-import { bossSpots, lureSpot, objective, plan, planText, TIPS } from '../game/vucDa/guide';
+import { bossSpots, lureSpot, objective, plan, planText, TIPS, tipTime } from '../game/vucDa/guide';
 import type { Phase, VucDaMode, VucFx } from '../game/vucDa/mode';
 import { isElite, mvpPoints, points } from '../game/vucDa/rules';
 import { SIDE_TEXT, type SideKind } from '../game/vucDa/sideTypes';
@@ -166,7 +166,7 @@ export class VucDaHud {
       case 'state':
         if (e.p === 'prep') this.note(`Ải ${e.f} · ${room(e.s).name}`, `Bấm ${keybinds.label('buy')} để chọn súng`, 4);
         else if (e.p === 'wave') this.note(`Hiệp ${e.w + 1}/${m.waves}`, '', 2);
-        else if (e.p === 'station') this.note('Trạm nghỉ', 'Chọn súng trước khi gặp boss');
+        else if (e.p === 'station') { this.note('Trạm nghỉ', 'Chọn súng trước khi gặp boss'); this.tip('armour'); }
         else if (e.p === 'hint') this.note(`Đã qua ải ${e.f}`, `Sắp được chọn một ${SEAL_TIERS[tierAt(m.run, e.f)].name}`, 3, 'good');
         else if (e.p === 'defeat') this.note('Cả đội đã gục', 'Lượt leo kết thúc', 4, 'bad');
         break;
@@ -174,10 +174,10 @@ export class VucDaHud {
       case 'saveFail': this.note('Không lưu được lượt', 'Trận đấu tiếp tục', 4, 'bad'); break;
       case 'expose': this.note(e.by === p.id ? 'Bạn đã phá giáp' : `${who(e.by) || 'Đội'} đã phá giáp`, m.boss ? `Điểm yếu đã lộ, bắn vào đó ăn gấp ${(BR.spot[m.boss.phase] / BR.dull).toFixed(1).replace('.', ',')} lần` : '', 2.6, 'good'); break;
       case 'missed': if (e.why !== 'Boss đổi đòn') this.note('Chưa phá được giáp', `${e.why}. Lượt sau: ${e.tip}`, 3, 'warn'); break;
-      case 'phase': this.note(e.p === 2 ? 'Cuồng nộ, giáp kín lại' : 'Đổi pha, giáp kín lại', planText(m), 4, 'bad'); break;
+      case 'phase': this.note(m.boss ? `${e.p === 2 ? 'Hình thái cuối:' : 'Sang hình thái'} ${formOf(m.boss.kind, e.p)}` : 'Giáp kín lại', planText(m), 4, 'bad'); break;
       case 'latchMiss': this.note('Tuột tời', 'Hai người cần kéo gần cùng lúc', 2.6, 'warn'); break;
-      case 'down': if (e.c === p.id) { this.close(); this.note('Bạn đã gục', dodge(e.src)?.tip ?? '', 4.5, 'bad'); this.tip('down'); } else { this.note(`${who(e.c)} đã gục`, 'Tới cứu trước khi hết giờ', 2.4, 'warn'); this.tip('mate'); } break;
-      case 'out': if (e.c === p.id) this.note('Bạn đã bị loại khỏi đợt này', 'Trở lại khi đợt kết thúc hoặc boss đổi pha', 4, 'bad'); break;
+      case 'down': if (e.c === p.id) { this.close(); this.note('Bạn đã gục', dodge(e.src)?.tip ?? '', 4.5, 'bad'); } else { this.note(`${who(e.c)} đã gục`, 'Tới cứu trước khi hết giờ', 2.4, 'warn'); } break;
+      case 'out': if (e.c === p.id) this.note('Bạn đã bị loại khỏi đợt này', 'Trở lại khi đợt kết thúc hoặc boss đổi hình thái', 4, 'bad'); break;
       case 'revive': if (e.c === p.id) this.note(`${who(e.by)} đã cứu bạn`, 'Được bảo vệ 2 giây', 2, 'good'); break;
       case 'back': if (e.c === p.id) this.note('Bạn trở lại trận', '', 2, 'good'); break;
       case 'ping': if (e.c === p.id) this.note({ attack: 'Tập trung bắn', use: 'Thao tác máy này', revive: 'Cứu người này', go: 'Tập kết ở đây' }[e.p as string] ?? '', '', 1.2); break;
@@ -191,13 +191,13 @@ export class VucDaHud {
 
   update(m: VucDaMode, p: Character, view: Character, camera: PerspectiveCamera, tab: boolean, dt: number, scene: { id: SceneId; t: number } | null) {
     if (this.noteLeft > 0 && (this.noteLeft -= dt) <= 0) this.q('.vd-note').classList.remove('on');
-    if (this.tipLeft > 0) { if ((this.tipLeft -= dt) <= 0) this.q('.vd-tip').classList.remove('on'); } else if (this.tips.length && !scene && !this.panel) { this.q('.vd-tip').textContent = this.tips.shift()!; this.q('.vd-tip').classList.add('on'); this.tipLeft = 7; }
+    const rest = tipTime(m.floor, m.phase);
+    if (this.tipLeft > 0) { if ((this.tipLeft -= dt) <= 0 || !rest) { this.tipLeft = 0; this.q('.vd-tip').classList.remove('on'); } } else if (rest && this.tips.length && !scene && !this.panel) { this.q('.vd-tip').textContent = this.tips.shift()!; this.q('.vd-tip').classList.add('on'); this.tipLeft = 7; }
     const me = m.slot(p), down = me.state !== 'up';
     document.body.classList.toggle('vuc-scene', !!scene); document.body.classList.toggle('vuc-ket', !!scene?.id.startsWith('ket_')); document.body.classList.toggle('vuc-down', down && !scene);
     this.sceneHtml(scene, m);
     if (scene || m.phase === 'over') this.powers = false;
     const mine = this.powers && !tab;
-    if (!scene && m.boss?.puzzle.active) this.tip('armour');
     this.hits.update(camera, dt, this.reduced, !!this.panel || tab || mine || down, scene?.id);
     this.html('.vd-top', this.topHtml(m, p));
     this.showGuard(scene ? 0 : m.gifts.shieldOf(m.slot(view)));
@@ -205,7 +205,7 @@ export class VucDaHud {
     this.html('.vd-bag', `<span class="${me.kits ? '' : 'none'}"><kbd>${keybinds.label('drop')}</kbd>${CROSS}<b>${me.kits}</b></span><span>${TICKET}<b>${m.run.seals}</b> ấn</span><span><kbd>${keybinds.label('powers')}</kbd>Sức mạnh</span>`);
     this.html('.vd-skills', down || scene ? '' : this.skillsHtml(m, p));
     this.useHtml(m, p);
-    this.html('.vd-down', !down || scene ? '' : me.state === 'down' ? this.downHtml(m, p) : `<b>Đang xem ${esc(view.name)}</b><span>Bạn trở lại khi đợt này kết thúc hoặc boss đổi pha. Bấm chuột trái để đổi người</span>`);
+    this.html('.vd-down', !down || scene ? '' : me.state === 'down' ? this.downHtml(m, p) : `<b>Đang xem ${esc(view.name)}</b><span>Bạn trở lại khi đợt này kết thúc hoặc boss đổi hình thái. Bấm chuột trái để đổi người</span>`);
     this.drawMarks(scene ? [] : this.marks(m, p), camera);
     this.board.calm = this.reduced;
     this.board.draw(tab, () => this.boardView(m, p));
@@ -244,7 +244,7 @@ export class VucDaHud {
     const obj = `<div class="obj">${m.votes.yes ? `F2 lưu và rời (${m.votes.yes}/${m.votes.need}) · ` : ''}${esc(objective(m, p, f))}</div>`;
     if (!b || m.phase !== 'boss' || b.state === 'intro') return `<div class="line"><b>${room(m.stage).name}</b><i>Ải ${m.floor}/${FLOORS}</i>${m.phase === 'wave' ? `<i>Hiệp ${m.wave + 1}/${m.waves} · ${n} quái</i>` : ''}</div>${obj}${sideHtml(m, p, this.sideFor(m))}`;
     const d = BOSSES[b.kind], pct = b.hp / b.max * 100, weak = b.weak ? Math.max(0, b.weak.until - m.time) : 0;
-    return `<div class="line boss"><b>${d.name}</b><i>Ải ${m.floor}/${FLOORS} · Pha ${b.phase + 1}/3</i><i>${num(b.hp)} / ${num(b.max)}</i></div><div class="hp${b.weak ? ' weak' : !b.vulnerable ? ' off' : ''}"><u style="width:${pct.toFixed(1)}%"></u>${d.thresholds.map((t) => `<s style="left:${t}%"></s>`).join('')}</div>`
+    return `<div class="line boss"><b>${d.name}</b><i>Ải ${m.floor}/${FLOORS}${b.phase ? ` · Hình thái ${formOf(b.kind, b.phase)}` : ''}</i><i>${num(b.hp)} / ${num(b.max)}</i></div><div class="hp${b.weak ? ' weak' : !b.vulnerable ? ' off' : ''}"><u style="width:${pct.toFixed(1)}%"></u>${d.thresholds.map((t) => `<s style="left:${t}%"></s>`).join('')}</div>`
       + (b.weak ? `<div class="open">${AIM}<b>Điểm yếu mở</b> ${weak.toFixed(1)} giây</div>` : '') + this.planHtml(m) + obj;
   }
   /** Ảnh đại diện của người ở chỗ `i`, đặt làm biến CSS để bảng đội vẽ lại không phải nạp lại ảnh. false: chưa có ảnh. */
@@ -391,7 +391,7 @@ export class VucDaHud {
   /** Bảng giữ Tab: đang ở ải nào, còn mấy người, 12 ải đã qua tới đâu, và ai góp được gì. */
   private boardView(m: VucDaMode, p: Character): BoardView {
     const cols = '48px minmax(150px,1fr) 170px 110px 110px 110px 130px 100px', list = m.ranking(), max = Math.max(0, ...list.map((s) => s.score.damage)), up = list.filter((s) => s.state === 'up').length, b = m.boss;
-    const [mid, under] = m.phase === 'boss' && b ? [`${b.phase + 1}/3`, 'pha của boss'] : m.phase === 'wave' ? [`${m.wave + 1}/${m.waves}`, 'hiệp'] : [m.left > 0 && m.left < 600 ? clock(m.left) : '—', PHASE_NAME[m.phase] ?? ''];
+    const [mid, under] = m.phase === 'boss' && b ? [`${b.phase + 1}/3`, `hình thái ${formOf(b.kind, b.phase)}`.trim()] : m.phase === 'wave' ? [`${m.wave + 1}/${m.waves}`, 'hiệp'] : [m.left > 0 && m.left < 600 ? clock(m.left) : '—', PHASE_NAME[m.phase] ?? ''];
     const line = (s: (typeof list)[number]) => { const c = m.host.chars.find((x) => x.id === s.id)!; return row(cols, c, 'am', faceCell(c) + nameCell(c, s.state === 'down' ? 'Đang gục' : s.state === 'out' ? 'Chờ trở lại' : '') + damageCell(s.score.damage, max) + cell(int(s.tally.core)) + cell(s.tally.steps) + cell(s.tally.rescue) + cell(s.tally.cuts) + cell(int(points(s.score)), 'k')); };
     return {
       html: title(`Vượt ải, mức ${TIERS[m.tier].name}`, '')

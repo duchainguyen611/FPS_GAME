@@ -316,7 +316,7 @@ function openNews(on: boolean) {
 /** Có bản cập nhật thì tự mở bảng một lần cho người chơi biết sắp có gì; đóng rồi thì thôi. */
 let newsShown = '';
 
-/** Địa chỉ ảnh nền: ảnh nhẹ của launcher (scripts/launcher-art.py, ~100 KB). Mất mạng mà chưa từng xem ảnh đó thì lấy ảnh sảnh nằm sẵn trong game đã cài. */
+/** Địa chỉ ảnh nền: ảnh của launcher (scripts/launcher-art.py, 2560 x 1440). Mất mạng mà chưa từng xem ảnh đó thì lấy ảnh sảnh nằm sẵn trong game đã cài. */
 function artUrls(id: string) {
   const path = `assets/lobby/${id}.webp`, light = new URL(`art/${id}.webp`, APP).href;
   return navigator.serviceWorker?.controller && local?.manifest.files.some((f) => f.path === path) ? [light, gameUrl(path)] : [light];

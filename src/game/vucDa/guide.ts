@@ -81,9 +81,9 @@ function stepHint(m: VucDaMode, p: Character, f: string): string {
 }
 const low = (s: string) => s[0].toLowerCase() + s.slice(1);
 
+/** Ô gợi ý đen giữa màn hình chỉ hiện ở ải đầu và chỉ lúc nghỉ, vào đánh là tắt (người dùng 2026-12-30). */
+export const tipTime = (floor: number, phase: string) => floor === 1 && (phase === 'prep' || phase === 'gap' || phase === 'station');
 export const TIPS: Record<string, string> = {
   start: 'Giữ F để thao tác và cứu người. E, Q, C, X dùng ấn bấm phím, H xem các ấn đang có, G tự băng bó hồi máu cho mình. Chuột giữa chỉ mục tiêu cho bot. F2 đề nghị lưu và rời.',
   armour: 'Boss mặc giáp kín, giáp không tự mở. Làm lần lượt các bước hiện dưới thanh máu thì mới lộ điểm yếu. Bot phá cùng bạn, nhưng bạn phải ra tay trước.',
-  down: 'Bò lại gần đồng đội để được cứu.',
-  mate: 'Tới sát đồng đội gục và giữ F trong 3 giây.',
 };
