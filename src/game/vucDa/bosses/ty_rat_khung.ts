@@ -168,7 +168,7 @@ const KEYS = Object.keys(THE) as (keyof The)[];
 class Ban { x = 0; z = 0; yaw = 0; left = 0; dur = 0.3; up = 0; swing = false; k = 0; /** Vị trí trong hệ trục thân. */ readonly p = V(); turn = 0 }
 
 export class Thu {
-  readonly q: The; readonly goal: The;
+  readonly q: The; readonly goal: The; private readonly rest: The;
   readonly feet = [new Ban(), new Ban(), new Ban(), new Ban()];
   speed = 0; move = 0; run = 0; phase = 0; spin = 0;
   /** Nhún, chúi, lắc cộng thẳng vào thân (nhịp chạy, thở, rung), không qua bộ làm mềm. */
@@ -181,13 +181,18 @@ export class Thu {
   private readonly s = V(); private readonly w = V(); private readonly po = V(); private readonly qe = new THREE.Quaternion(); private readonly qn = new THREE.Quaternion(); private readonly qy = new THREE.Quaternion();
   /** `hand`, `foot`: chỗ chạm đất của bàn tay / bàn chân bên phải ở tư thế gốc. `lift`: độ nhấc chân. */
   constructor(readonly k: Khung, hand: XYZ, foot: XYZ, rest: Partial<The> = {}, readonly gait = { lift: 0.5, side: 1 }) {
-    this.q = { ...THE, ...rest }; this.goal = { ...this.q };
+    this.q = { ...THE, ...rest }; this.goal = { ...this.q }; this.rest = { ...this.q };
     this.arm = [new Chi(k, 'shL', 'elL', 'haL'), new Chi(k, 'shR', 'elR', 'haR')]; this.leg = [new Chi(k, 'hiL', 'knL', 'foL'), new Chi(k, 'hiR', 'knR', 'foR')];
     if (k.bind.shL2) this.arm2 = [new Chi(k, 'shL2', 'elL2', 'haL2'), new Chi(k, 'shR2', 'elR2', 'haR2')];
     this.sole = [new THREE.Vector3(-hand[0], hand[1], hand[2]), new THREE.Vector3(...hand), new THREE.Vector3(-foot[0], foot[1], foot[2]), new THREE.Vector3(...foot)];
     this.heel = ['haL', 'haR', 'foL', 'foR'].map((n, i) => new THREE.Vector3().subVectors(k.bind[n], this.sole[i]));
   }
   snap() { this.was.on = false; }
+  /** Quên hết trận trước: nhịp chân, đà chạy, tư thế về như vừa nặn. */
+  fresh() {
+    this.snap(); this.speed = this.move = this.run = this.phase = this.spin = this.vx = this.vz = this.dy = this.dp = this.dr = 0; Object.assign(this.q, this.rest); Object.assign(this.goal, this.rest);
+    for (const b of this.feet) { b.x = b.z = b.yaw = b.left = b.up = b.k = b.turn = 0; b.dur = 0.3; b.swing = false; b.p.set(0, 0, 0); }
+  }
   /** Kéo tư thế hiện tại về đích; `rate`: độ gắt. */
   blend(rate: number, dt: number) { const { q, goal } = this, k = 1 - Math.exp(-rate * dt); for (const n of KEYS) q[n] += (goal[n] - q[n]) * k; }
   put(o: Partial<The>) { Object.assign(this.goal, o); }

@@ -3,7 +3,7 @@ import { mapDoors } from '../../world/kheVong/data';
 import { crosses, GORGES, gorgeOf, LINK, room, ROOMS, toWorld, type Door } from '../../world/kheVong/layout';
 import type { AABB } from '../../world/collision';
 import type { Character } from '../character';
-import { BOSS_VIEW } from './bosses';
+import { freshen, giveBoss, takeBoss } from './bosses';
 import { DanView } from './bosses/dan';
 import { HacLongView } from './bosses/hac_long_dia_tam';
 import { CaveFx } from './caveFx';
@@ -130,7 +130,7 @@ export class VucDaVisuals {
     g.add(this.rays, this.cart.root, this.drop, this.decoy, ...this.gorges, ...this.crates, this.water, this.pall, this.zone, this.zoneFill, this.pads, this.aura, this.caves.root, this.air.root, this.veils.root, this.breath.mesh, this.art.brush.root); for (const p of this.pools) if (p.m) g.add(p.m);
     // Dựng sẵn cả 12 boss, 60 loài quái và đạo cụ lúc màn chờ còn che: trong trận không dựng, không biên dịch gì nữa
     const keep = (o: THREE.Object3D) => { o.position.y = -300; this.stash.push(o); g.add(o); };
-    for (const k of BOSS_IDS) { const v = this.bosses[k] = BOSS_VIEW[k](); keep(v.root); }
+    for (const k of BOSS_IDS) { const v = this.bosses[k] = takeBoss(k); keep(v.root); }
     const boar = this.bosses.thiet_giac;
     if ('wagon' in boar) boar.wagon = this.cart.root;
     for (const k of MOB_KINDS) { const v = this.newMob(k); this.pool.set(k, [v]); keep(v.root); }
@@ -157,8 +157,10 @@ export class VucDaVisuals {
     this.culled = []; this.hiddenAt = []; this.empty = [];
   }
   dispose() {
+    this.release();   // thoát lúc còn đang vẽ nháp: boss cất đi không được mang theo cờ ép vẽ
     this.sideFx.dispose(); this.caves.dispose(); this.air.dispose(); this.veils.dispose(); this.breath.dispose(); this.art.dispose(); this.water.material.dispose(); for (const o of this.stash) if (!o.parent) this.group.add(o);
     this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !this.shared(m)) m.geometry.dispose(); });
+    for (const k of BOSS_IDS) giveBoss(k, this.bosses[k]);
   }
   private shared(m: THREE.Mesh) { for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p.userData.shared) return true; return false; }
   private newTele() { const t = new Tele(); this.tele.push(t); this.group.add(t.root); return t; }
@@ -271,7 +273,7 @@ export class VucDaVisuals {
   voice: Voice | null = null;
   private updateBoss(m: VucDaMode, t: number, dt: number) {
     const b = m.boss, key = b ? `${b.kind}${b.born.toFixed(1)}${m.floor}` : '';
-    if (!!b !== !!this.boss || (b && !this.bossKey.startsWith(b.kind)) || (b && key.slice(-2) !== this.bossKey.slice(-2))) { this.boss?.root.removeFromParent(); this.boss = b ? this.bosses[b.kind] : null; if (this.boss) { this.group.add(this.boss.root); this.boss.reset(); this.boss.root.visible = true; } this.bossKey = key; }
+    if (!!b !== !!this.boss || (b && !this.bossKey.startsWith(b.kind)) || (b && key.slice(-2) !== this.bossKey.slice(-2))) { this.boss?.root.removeFromParent(); this.boss = b ? this.bosses[b.kind] : null; if (this.boss) { this.group.add(this.boss.root); freshen(this.boss); this.boss.root.visible = true; } this.bossKey = key; }
     if (!b || !this.boss) return;
     { const l = m.strikes.filter((s) => s.owner === -1 && s.shape.k === 'strip' && s.src === `${b.kind}:${b.action}`).map((s) => (s.shape as { len: number }).len); if (l.length) b.lanes = l; else if (b.state === 'warn' || b.state === 'track') b.lanes = []; }
     if (this.boss instanceof HacLongView) {

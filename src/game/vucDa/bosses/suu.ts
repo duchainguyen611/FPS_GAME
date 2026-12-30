@@ -19,7 +19,7 @@ class SuuView extends Hinh implements BossView {
   /** Búa: chỗ nắm tay phải (ngang, cao, ra trước) so với ngực, cán ngả trước / sau, sang bên; gl, gr: hai tay có nắm; gd: búa nằm dưới đất. Đền: nghiêng, mái tách, tường nhấc, mặt trời. */
   readonly e = new So({ bx: 0.6, by: -1.25, bz: 1.55, bp: -0.2, br: -0.75, gl: 1, gr: 1, gd: 0, dr: 0, dp: 0, mai: 0, tu: 0, nhat: 0, lo: 0.6, mat: 1.8 });
   constructor() { super(); this.root = this.k.root; this.root.scale.setScalar(this.m.size = 0.92); this.reset(); }
-  reset() { super.reset(); this.fx.reset(); this.m.snap(); this.lit.k1=0; }
+  reset() { super.reset(); this.fx.reset(); this.m.fresh(); this.lit.k1=0; }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
     const stand = ph < 1 ? 0 : ph === 1 ? this.m2 : 1, two = stand > 0.5;

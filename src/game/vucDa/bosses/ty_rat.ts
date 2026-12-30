@@ -23,7 +23,7 @@ class TyView extends Hinh implements BossView {
   private broken = false;
   private entering = false;
   constructor() { super(); this.root = this.k.root; this.reset(); }
-  reset() { super.reset(); this.m.snap(); this.entering = this.broken = false; }
+  reset() { super.reset(); this.m.fresh(); this.entering = this.broken = false; }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k, d } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
     const act = st === 'warn' || st === 'active' || st === 'recover'; let rate = 7, shake = 0, fly = -1, tr = 6;

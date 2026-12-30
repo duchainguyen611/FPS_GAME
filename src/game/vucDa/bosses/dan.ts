@@ -36,7 +36,7 @@ export class DanView extends Hinh implements BossView {
   /** Giây bay của cú vồ đang diễn: vồ xa thì bay lâu và vượt cao hơn (khớp chỗ đứng do beast.ts dời). */
   private fly = 0.45;
   constructor() { super(); this.root = this.k.root; const mat = hon(0xff4a0c, 0.6); this.bong = [0, 1, 2].map(() => new Bong(mat)); for (const g of this.bong) this.root.add(g.k.root); this.reset(); }
-  reset() { super.reset(); this.fx.embers.visible = false; this.m.snap(); this.seen = false; for (const g of this.bong) g.hide(); }
+  reset() { super.reset(); this.fx.embers.visible = false; this.m.fresh(); this.seen = false; this.fly = 0.45; for (const g of this.bong) { g.hide(); g.m.fresh(); } }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k, d } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
     const act = st === 'warn' || st === 'active' || st === 'recover', three = ph === 2; let rate = 7, shake = 0, air = 0, back = 0, er = 7;
