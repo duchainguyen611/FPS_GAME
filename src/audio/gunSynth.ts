@@ -210,16 +210,11 @@ export const WEAPON_SHOTS: Record<string, Layer[]> = {
   // Dựng theo súng thật: đạn 5,56 và 7,62 bay nhanh hơn tiếng động nên có tiếng xé gió chát ở đầu; đạn .45 và 9×39 bay chậm nên chỉ
   // "bụp" trầm; nòng dài thì đầm, nòng ngắn thì gắt; rồi tới tiếng khoá nòng riêng. Đo độ khác nhau bằng scripts/gun-sounds.mjs.
   /**
-   * Barrett, đạn 12,7 mm: tiếng sấm (người dùng 2026-12-30). Sét xé "xoẹt" mấy nhát sát nhau, "đoàng" rất trầm,
-   * rồi ầm ì lăn bốn đợt nhỏ dần khoảng 2 giây; mỗi đợt có phần 250–400 Hz để loa nhỏ vẫn nghe ra tiếng rền.
+   * Barrett, đạn 12,7 mm: tiếng lửa bùng dự phòng, chỉ dùng khi file barrett_fire (gunClips.ts) chưa tải xong. Toàn nhiễu, không
+   * có nốt trầm trượt cao độ: nốt đó nghe ra tiếng trống (người dùng 2026-12-31).
    */
   barrett: [
-    N(0, 0.4, 260, 0.4, 1.9), N(0, 0.1, 2400, 0.7, 1.05, 'highpass'), T(0, 0.7, 58, 16, 1.7), boom(1.1, 36, 1.0),
-    N(0.035, 0.07, 3100, 0.8, 0.8), N(0.085, 0.09, 1900, 0.8, 0.75), N(0.15, 0.12, 1100, 0.8, 0.7),
-    N(0.2, 1.6, 190, 0.7, 6.5, 'lowpass'), N(0.22, 1.2, 360, 0.6, 1.8),
-    N(0.55, 1.5, 140, 0.7, 7.5, 'lowpass'), N(0.58, 1.1, 300, 0.6, 1.7),
-    N(0.95, 1.2, 170, 0.7, 5.0, 'lowpass'), N(0.98, 0.9, 340, 0.6, 1.1),
-    N(1.35, 0.9, 120, 0.7, 4.0, 'lowpass'),
+    N(0, 0.6, 300, 0.4, 1.5), N(0, 0.05, 2000, 0.7, 0.6, 'highpass'), N(0, 0.9, 130, 0.5, 1.8), N(0, 0.8, 420, 0.7, 1.6, 'lowpass'),
   ],
   /** M200 gắn giảm thanh: "phụp" trầm, đạn vẫn xé gió "tách" rất cao, dội xa, rồi kéo khoá nòng êm. */
   'm200:s': [N(0, 0.12, 430, 0.7, 0.47), T(0, 0.12, 120, 42, 0.46), N(0.012, 0.03, 8200, 0.7, 0.16, 'highpass'), N(0.06, 0.5, 520, 0.7, 0.17, 'lowpass'), N(0.68, 0.05, 2500, 5, 0.26), N(0.78, 0.05, 2000, 5, 0.24)],

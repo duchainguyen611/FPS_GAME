@@ -11,9 +11,13 @@ const secs = (name: string) => {
 };
 
 describe('súng bắn bằng file tiếng dựng sẵn', () => {
+  it('Kar98k dùng tiếng tổng hợp; 3z dùng tiếng lửa bùng, không kéo chốt', () => {
+    expect(GUN_CLIPS.kar98k).toBeUndefined();
+    expect(GUN_CLIPS.barrett).toEqual({ shot: 'barrett_fire', shotGain: 1 });
+  });
   it.each(Object.entries(GUN_CLIPS))('%s: đủ file, kéo chốt xong trước phát kế tiếp, có tiếng tổng hợp dự phòng', (id, c) => {
     expect(secs(c!.shot)).toBeGreaterThan(0.4);
-    expect(c!.boltAt + secs(c!.bolt) * (1 + CLIP_DRIFT)).toBeLessThan(60 / WEAPONS[id as keyof typeof WEAPONS].rpm);
+    if (c!.bolt) expect(c!.bolt.at + secs(c!.bolt.file) * (1 + CLIP_DRIFT)).toBeLessThan(60 / WEAPONS[id as keyof typeof WEAPONS].rpm);
     expect(WEAPON_SHOTS[id]).toBeDefined();
   });
 });

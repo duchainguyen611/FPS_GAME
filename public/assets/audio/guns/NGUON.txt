@@ -2,3 +2,4 @@ TIẾNG SÚNG DỰNG SẴN: NGUỒN
 barrett_*.wav (3z, Dung Nham) và kar98k_*.wav (Hươu Cao Cổ) do dự án tự tạo bằng tools/gun-sounds/make_clips.py: nhiễu, xung và tiếng kim loại rung
 tính bằng công thức, không chứa đoạn nào của bản thu khác nên không vướng giấy phép của ai.
 Dáng chung của tiếng (trầm, vang bao lâu, nhịp kéo chốt) dựng theo hai file người dùng đưa làm mẫu ngày 2026-12-30; hai file mẫu đó không nằm trong game.
+barrett_fire.wav: tiếng lửa bùng 3z đang dùng (2026-12-31), tính bằng công thức, không theo mẫu nào. Các file còn lại game không phát nữa.

@@ -387,7 +387,7 @@ export class Audio3D {
   private ownBolt: { gun: string; end: number; src: AudioBufferSourceNode } | null = null;
   /** Tải và giải mã trước các file tiếng súng; gọi được ở màn hình chờ, lúc trình duyệt chưa cho phát tiếng. */
   async preloadGuns() {
-    await Promise.all(Object.values(GUN_CLIPS).flatMap((c) => [c!.shot, c!.bolt]).filter((n) => !this.gunBufs.has(n)).map(async (name) => {
+    await Promise.all(Object.values(GUN_CLIPS).flatMap((c) => [c!.shot, ...(c!.bolt ? [c!.bolt.file] : [])]).filter((n) => !this.gunBufs.has(n)).map(async (name) => {
       try {
         const r = await fetch(new URL(`../assets/audio/guns/${name}.wav`, location.href).href);
         if (r.ok) this.gunBufs.set(name, await new OfflineAudioContext(1, 1, GUN_RATE).decodeAudioData(await r.arrayBuffer()));
@@ -396,14 +396,14 @@ export class Audio3D {
   }
   /** Bắn bằng file tiếng dựng sẵn rồi kéo chốt; false: khẩu này không có file hoặc file chưa tải xong. */
   private clipShot(gun: string, pos: Vector3 | null, t: number): boolean {
-    const c = GUN_CLIPS[gun], shot = c && this.gunBufs.get(c.shot), bolt = c && this.gunBufs.get(c.bolt);
+    const c = GUN_CLIPS[gun], shot = c && this.gunBufs.get(c.shot), bolt = c?.bolt && this.gunBufs.get(c.bolt.file);
     if (!c || !shot) return false;
     // Tiếng nổ dài hơn 2 giây nên dùng bộ định vị cho tiếng dài, súng khác bắn dày không giành mất chỗ
     this.clip(shot, this.out(pos, 6, true), t, c.shotGain);
     if (!pos) this.holdGun(null);   // bắn nhanh hơn thường (ấn Vượt ải): phát mới cắt tiếng chốt còn dở
-    if (bolt) {
-      const src = this.clip(bolt, this.out(pos, 2, 'reload'), t + c.boltAt, c.boltGain);
-      if (!pos) this.ownBolt = { gun, end: t + c.boltAt + bolt.duration, src };
+    if (c.bolt && bolt) {
+      const src = this.clip(bolt, this.out(pos, 2, 'reload'), t + c.bolt.at, c.bolt.gain);
+      if (!pos) this.ownBolt = { gun, end: t + c.bolt.at + bolt.duration, src };
     }
     return true;
   }
