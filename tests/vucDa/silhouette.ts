@@ -30,7 +30,7 @@ export function look(kind: MobKind, def: SpeciesDef, pose: Partial<MobPose>, ang
       }
     }
   }
-  const p = mobParts(kind), S = MOBS[kind], unit = { x: 0, y: 0, z: 0, yaw: 0, reach: S.height + 0.9, parts: p.parts, over: pose.wind ? p.cut : undefined };
+  const p = mobParts(kind), S = MOBS[kind], unit = { x: 0, y: 0, z: 0, yaw: 0, reach: S.height + 0.9, parts: pose.wind ? p.raised : p.parts, over: pose.wind ? p.cut : undefined };
   for (let k = 0; k < depth.length; k++) {
     const x = ((k % N) + 0.5) * cell - R, y = (Math.floor(k / N) + 0.5) * cell + Y0, h = rayUnit(unit, { x: x * c - 5 * s, y, z: -x * s - 5 * c }, { x: s, y: 0, z: c }, 20), t = tag[k], bone = t.replace('*', '');
     if (!t) { if (h) out.air++; continue; }

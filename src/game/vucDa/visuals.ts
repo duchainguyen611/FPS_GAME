@@ -59,7 +59,7 @@ export const THEME: Record<BossKind, { hue: number; bits: number; grav: number; 
   than: { hue: 0xffc860, bits: 0x9a9080, grav: 11, h: 1.6 }, dau: { hue: 0xffe08a, bits: 0xff9a30, grav: 1, h: 2.2 }, tuat: { hue: 0x6ad0ff, bits: 0xd8f4ff, grav: 3, h: 2.4 }, thiet_giac: { hue: 0xff7a30, bits: 0x8a8478, grav: 10, h: 1.7 },
 };
 
-interface MobView { def: SpeciesDef; root: THREE.Group; nodes: MobNodes; glow: THREE.MeshBasicMaterial; kind: MobKind; x: number; y: number; z: number; yaw: number; gait: number; speed: number; fall: number; seed: number }
+interface MobView { def: SpeciesDef; root: THREE.Group; nodes: MobNodes; glow: THREE.MeshBasicMaterial; kind: MobKind; x: number; y: number; z: number; yaw: number; gait: number; speed: number; fall: number; seed: number; /** Hộ vệ đang rút xuống đất: rút xong là mất hẳn, không diễn cảnh gục. */ left?: boolean; /** Tư thế ở khung hình cuối lúc còn sống: cú gục riêng nối tiếp từ đúng thế này. */ last: MobPose }
 /** Bảy luồng nắng xiên từ miệng giếng xuống, sáng ở trên và tan dần khi gần đất. */
 function rayGeometry() {
   const pos: number[] = [], col: number[] = [];
@@ -164,7 +164,7 @@ export class VucDaVisuals {
   }
   private shared(m: THREE.Mesh) { for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p.userData.shared) return true; return false; }
   private newTele() { const t = new Tele(); this.tele.push(t); this.group.add(t.root); return t; }
-  private newMob(k: MobKind): MobView { const def = SPECIES[k], b = def.build(); rimMob(b.root); b.root.userData.shared = true; return { def, root: b.root, nodes: b.nodes, glow: b.glow, kind: k, x: 0, y: 0, z: 0, yaw: 0, gait: 0, speed: 0, fall: 0, seed: 0 }; }
+  private newMob(k: MobKind): MobView { const def = SPECIES[k], b = def.build(); rimMob(b.root); b.root.userData.shared = true; return { def, root: b.root, nodes: b.nodes, glow: b.glow, kind: k, x: 0, y: 0, z: 0, yaw: 0, gait: 0, speed: 0, fall: 0, seed: 0, last: { ...this.pose } }; }
   /** Lấy một con từ kho (hoặc nặn thêm: các con cùng loài dùng chung lưới). */
   private takeMob(k: MobKind): MobView { const v = this.pool.get(k)!.pop() ?? this.newMob(k); v.root.visible = true; v.root.rotation.set(0, 0, 0); this.group.add(v.root); return v; }
   private giveMob(v: MobView) { v.root.removeFromParent(); this.pool.get(v.kind)!.push(v); }
@@ -331,24 +331,26 @@ export class VucDaVisuals {
       const far = Math.hypot(o.x - v.x, o.z - v.z) > 4, k = far ? 1 : Math.min(1, dt * 18), px = v.x, pz = v.z;
       v.x += (o.x - v.x) * k; v.y += (o.y - v.y) * k; v.z += (o.z - v.z) * k; v.yaw += Math.atan2(Math.sin(o.yaw - v.yaw), Math.cos(o.yaw - v.yaw)) * k;
       const vx = far ? 0 : (v.x - px) / Math.max(dt, 1e-3), vz = far ? 0 : (v.z - pz) / Math.max(dt, 1e-3), sp = Math.hypot(vx, vz); v.speed += (sp - v.speed) * Math.min(1, dt * 10);
-      this.poseMob(v, o, m, t, dt);
+      v.left = o.state === 'leave'; this.poseMob(v, o, m, t, dt);
       if (sp > 0.8 && !MOBS[o.kind].fly) this.caves.step(o.id, v.x, v.z, vx, vz, MOBS[o.kind].size === 'elite');
     }
-    for (const [id, v] of this.mobs) if (!live.has(id)) { this.mobs.delete(id); v.fall = t; this.dying.push(v); }
+    for (const [id, v] of this.mobs) if (!live.has(id)) { this.mobs.delete(id); if (v.left) { this.giveMob(v); continue; } v.fall = t; this.dying.push(v); }
     this.dying = this.dying.filter((v) => {
-      const q = t - v.fall, S = MOBS[v.kind]; if (q >= 1.5 || q < 0) { this.giveMob(v); return false; }
-      const k = Math.min(1, q / 0.7); v.def.animate(v.nodes, { t, seed: v.seed, speed: 0, gait: v.gait, wind: 0, swing: 0, strike: 0, stun: 0, dead: k }, v.glow); setGlow(v.glow, Math.max(0, 1 - k * 1.6));
-      v.root.position.set(v.x, v.y + S.fly * (1 - k * k) - Math.max(0, q - 0.8) * S.height * 0.8, v.z); return true;
+      const q = t - v.fall, S = MOBS[v.kind], F = v.def.down, secs = F?.secs ?? 0.7, down = secs + (F?.lie ?? 0.1); if (q >= down + 0.7 || q < 0) { this.giveMob(v); return false; }
+      const k = Math.min(1, q / secs), low = Math.min(1, k / (F?.hit ?? 1)); v.def.animate(v.nodes, F ? Object.assign(v.last, { t, dead: k }) : { t, seed: v.seed, speed: 0, gait: v.gait, wind: 0, swing: 0, strike: 0, stun: 0, dead: k }, v.glow); setGlow(v.glow, Math.max(0, 1 - q / 0.44));
+      v.root.position.set(v.x, v.y + S.fly * (1 - low * low) - Math.max(0, q - down) * S.height * 0.8, v.z); return true;
     });
   }
   private pose: MobPose = { t: 0, seed: 0, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, stun: 0, dead: 0 };
   private poseMob(v: MobView, o: Mob, m: VucDaMode, t: number, dt: number) {
     const S = MOBS[o.kind], p = this.pose;
     v.gait += (dt * v.speed) / (v.def.stride ?? (S.size === 'small' ? 1.1 : S.size === 'mid' ? 1.7 : 2.2));
-    p.t = t; p.seed = o.seed; p.speed = v.speed; p.gait = v.gait; p.dead = 0; attackPose(p, o, t, RULES.melee[S.size][2]);
+    const sink = o.state === 'leave' ? Math.min(1, Math.max(0, (t - o.at) / Math.max(0.1, o.until - o.at))) : 0;
+    // Loài có cú gục riêng thì quỵ xuống (phần đầu của cú gục) trong lúc rút
+    p.t = t; p.seed = o.seed; p.speed = v.speed; p.gait = v.gait; p.dead = v.def.down ? 0.36 * Math.min(1, sink * 2.5) : 0; attackPose(p, o, t, RULES.melee[S.size][2]);
     setGlow(v.glow, t < (this.marks.get(o.id) ?? 0) ? 3 + Math.sin(t * 12) : p.wind > 0 ? 1.5 + p.wind * 1.7 + Math.sin(t * 24) * 0.3 : p.stun > 0 ? 0.3 : 1.2);
-    v.def.animate(v.nodes, p, v.glow);
-    const sink = o.state === 'leave' ? Math.min(1, Math.max(0, (t - o.at) / Math.max(0.1, o.until - o.at))) : 0; v.root.position.set(v.x, v.y + S.fly * (1 - sink) - sink * (S.height + 0.3), v.z); v.root.rotation.y = v.yaw; void m;
+    v.def.animate(v.nodes, p, v.glow); Object.assign(v.last, p);
+    v.root.position.set(v.x, v.y + S.fly * (1 - sink) - sink * (S.height + 0.3), v.z); v.root.rotation.y = v.yaw; void m;
   }
   private updateDevices(m: VucDaMode, t: number, dt: number) {
     const live = new Set<number>();

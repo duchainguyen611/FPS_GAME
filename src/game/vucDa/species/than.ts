@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SpeciesDef } from '../zodiac';
 import { BLACK, checker, GILDED, GILT, GOLD, hot, IRON, mix, NOBLE, OCHRE, rnd, skirt, span, species, crest, turn, vein, WORN, type Tone } from './khungB';
+import { BALLAST, ballastDie, ballastLimp, CAPTAIN, captainDie, captainLimp, DRAGONFLY, dragonflyDie, DRUMMER, drummerDie, drummerLimp, SCOUT, scoutDie, scoutLimp } from './than_guc';
 import { ballast, captain, dragonfly, drummer, scout } from './than_hinh';
 
 /** Đàn của Thân: da than nâu, bờm vàng rơm, giáp vàng chạm, ròng rọc, xích và quả cân của mỏ; ánh hổ phách. */
@@ -15,7 +16,7 @@ const A = new THREE.Vector3(), Q0 = new THREE.Quaternion(), grip = new THREE.Qua
 
 /** Khỉ Đinh: khỉ nhỏ lanh lẹ, túi đinh sáng đeo hông, giơ túi lên lắc rồi vãi đinh; túi là vùng ngắt. */
 const khiDinh = species({
-  hex: AMBER, idle: 1.15, reach: 0.9,
+  die: scoutDie, limp: scoutLimp, down: SCOUT, hex: AMBER, idle: 1.15, reach: 0.9,
   bones: { body: ['', 0, 0.46, 0.08], chest: ['body', 0, 0.6, 0.04], head: ['chest', 0, 0.82, -0.08], jaw: ['head', 0, .851, -.225], 'a1*': ['chest', 0.16, 0.74, -0.01], 'a2*': ['a1*', 0.3, 0.55, 0.05], 'a3*': ['a2*', 0.24, 0.37, -0.14], bag: ['chest', 0, 0.62, -0.2], tail: ['body', 0, 0.44, 0.18], tail2: ['tail', 0, 0.7, 0.44], 'l1*': ['body', 0.1, 0.44, 0.08], 'l2*': ['l1*', 0.22, 0.29, -0.07], 'l3*': ['l2*', 0.19, 0.07, 0.1] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 1.35, duty: 0.4, lift: 0.13, bob: 0.06, sway: 0.06, lean: 0.3, toe: 0.6 },
   carve(s, g) {
@@ -49,7 +50,7 @@ const khiDinh = species({
 
 /** Chuồn Máy: chuồn chuồn đồng chạy bánh răng, cặp cánh sau sáng rực khi sắp bổ; cặp cánh sau là vùng ngắt. */
 const chuon = species({
-  hex: AMBER, idle: 1.0, reach: 1, fly: true, fall: 0.22,
+  die: dragonflyDie, down: DRAGONFLY, hex: AMBER, idle: 1.0, reach: 1, fly: true,
   bones: { body: ['', 0, 0.5, 0], head: ['body', 0, 0.53, -0.22], ab1: ['body', 0, 0.5, 0.2], ab2: ['ab1', 0, 0.47, 0.5], 'w1*': ['body', 0.07, 0.62, -0.08], 'w2*': ['body', 0.07, 0.61, 0.1], 'c*': ['body', 0.07, 0.42, -0.04] },
   carve(s, g) {
     s.on('body').sweep(BRONZE, [[0, 0.5, -0.24, 0.055, 0.06], [0, 0.53, -0.1, 0.115, 0.12], [0, 0.52, 0.09, 0.105, 0.11], [0, 0.5, 0.22, 0.055, 0.06]], { n: 8, steps: 1, flat: true, even: true }); for (let i = 0; i < 3; i++) s.slab([0, 0.63 - Math.abs(i - 1) * 0.02, -0.2 + i * 0.12], [0, 0.0, 0.16], [0, 1, -0.2], 0.17, 0.03, i + 3, i === 1 ? GOLDEN : NOBLE);
@@ -82,7 +83,7 @@ const chuon = species({
 
 /** Đười Ươi Trống: đười ươi đeo trống da trước bụng, giơ dùi rồi nện hai nhịp; mặt trống là vùng ngắt. */
 const trong = species({
-  hex: AMBER, idle: 1.0, reach: 1.2,
+  die: drummerDie, limp: drummerLimp, down: DRUMMER, hex: AMBER, idle: 1.0, reach: 1.2,
   bones: { body: ['', 0, 0.94, 0.06], chest: ['body', 0, 1.25, 0.06], head: ['chest', 0, 1.72, -0.12], jaw: ['head', 0, 1.791, -.346], drum: ['chest', 0, 1.1, -0.3], 'a1*': ['chest', 0.4, 1.58, 0.02], 'a2*': ['a1*', 0.66, 1.2, 0.08], 'a3*': ['a2*', 0.54, 1.02, -0.3], 'l1*': ['body', 0.22, 0.86, 0.06], 'l2*': ['l1*', 0.36, 0.5, -0.06], 'l3*': ['l2*', 0.32, 0.13, 0.1] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 1.4, duty: 0.6, lift: 0.13, bob: 0.03, sway: 0.09, lean: 0.06, toe: 0.4 },
   carve(s, g) {
@@ -125,7 +126,7 @@ const trong = species({
 
 /** Tượng Đối Trọng: tượng đầu trâu vác chồng quả cân, hai tay xích quả tạ kéo qua khoen ngực; khoen là vùng ngắt. */
 const tuong = species({
-  hex: AMBER, idle: 1.2, reach: 1.3,
+  die: ballastDie, limp: ballastLimp, down: BALLAST, hex: AMBER, idle: 1.2, reach: 1.3,
   bones: { body: ['', 0, 1.02, 0.04], chest: ['body', 0, 1.35, 0.04], head: ['chest', 0, 1.82, -0.2], ring: ['chest', 0, 1.42, -0.3], 'a1*': ['chest', 0.44, 1.64, 0.02], 'a2*': ['a1*', 0.66, 1.26, 0.08], 'a3*': ['a2*', 0.6, 0.94, -0.1], 'wt*': ['a3*', 0.6, 0.86, -0.12], 'l1*': ['body', 0.2, 0.96, 0.04], 'l2*': ['l1*', 0.28, 0.55, -0.06], 'l3*': ['l2*', 0.26, 0.14, 0.08] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 1.45, duty: 0.62, lift: 0.13, bob: 0.03, sway: 0.08, lean: 0.03, toe: 0.4 },
   carve(s, g) {
@@ -163,7 +164,7 @@ const tuong = species({
 
 /** Khỉ Móc: hầu tướng cơ khí giáp vàng, hai tời cáp trên vai, móc phải nung sáng khi căng dây; đầu móc là vùng ngắt. */
 const khiMoc = species({
-  hex: AMBER, idle: 1.2, reach: 1.8,
+  die: captainDie, limp: captainLimp, down: CAPTAIN, hex: AMBER, idle: 1.2, reach: 1.8,
   bones: { body: ['', 0, 1.35, 0.2], chest: ['body', 0, 1.75, 0.06], head: ['chest', 0, 2.24, -0.36], jaw: ['head', 0, 2.313, -.627], 'reel*': ['chest', 0.77, 2.72, 0.12], 'line*': ['chest', ...sockets.R], 'a1*': ['chest', 0.6, 2.2, -0.04], 'a2*': ['a1*', 0.88, 1.62, 0.1], 'a3*': ['a2*', 0.78, 1.18, -0.36], 'hook*': ['a3*', ...hooks.R], tail: ['body', 0, 1.38, 0.42], tail2: ['tail', 0, 1.9, 0.98], 'l1*': ['body', 0.28, 1.3, 0.22], 'l2*': ['l1*', 0.44, 0.78, -0.04], 'l3*': ['l2*', 0.4, 0.2, 0.22] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 2.1, duty: 0.55, lift: 0.22, bob: 0.04, sway: 0.05, lean: 0.08, toe: 0.5 },
   carve(s, g) {
@@ -202,19 +203,25 @@ const khiMoc = species({
     const cx = .991 - .61 * up - 0.22 * x, cy = 1.058 + .02 * b.br + 1.194 * up + 0.85 * x + 0.8 * b.B + 0.1 * b.H, cz = -.457 - st * .18 - .443 * up - 0.78 * x + 0.35 * b.B - 0.75 * b.H; const sw = Math.max(b.B, b.H);   // co tay sát vai: khuỷu phải chúi xuống sau, không thì lật ra trước
     r.reach(n, 'a1R', cx - 0.25 * b.H + pull, cy + pull, cz, mix(.95, .4, sw), mix(-.35, -1, sw), mix(.35, .6, sw)); r.reach(n, 'a1L', -1.032 - .027 * w, 1.062 + 0.02 * b.br + 0.1 * w, -0.38 + st * 0.18 + 0.12 * w, -0.95, -0.25, 0.4);
     for (const k of ['R', 'L'] as const) {
-      const right = k === 'R', o = right ? n.hookR : n.hookL, line = right ? n.lineR : n.lineL;
+      const right = k === 'R', o = right ? n.hookR : n.hookL;
       r.spin(n, right ? 'a3R' : 'a3L', Q0);
       o.quaternion.copy(Q0.invert());
       const twist = Math.sin(b.t * 1.8 + (right ? 1 : 0)) * .069 - .1 * b.move;
       turn(o, twist + (right ? 1.35 * x + .7 * b.H - .5 * b.B : 0), right ? .234 * up : 0,
         Math.sin(b.t * 1.4 + (right ? 1 : 0)) * .072 + (right ? .12 * b.shake : 0));
+    }
+    F[0].x += .112; F[1].x -= .093; F[0].z += .109 + .061 * w - .1 * x; F[1].z -= .171 + .051 * w;
+  },
+  /** Cáp luôn nối từ tời tới gốc móc, cả lúc gục. */
+  late(n, r) {
+    for (const k of ['R', 'L'] as const) {
+      const right = k === 'R', line = right ? n.lineR : n.lineL;
       r.point(n, 'chest', sockets[k], A);
       r.point(n, right ? 'hookR' : 'hookL', hooks[k], cable);
       cable.sub(A).applyQuaternion(r.spin(n, 'chest', Q0).invert());
       line.scale.y = cable.length();
       line.quaternion.setFromUnitVectors(down, cable.normalize());
     }
-    F[0].x += .112; F[1].x -= .093; F[0].z += .109 + .061 * w - .1 * x; F[1].z -= .171 + .051 * w;
   },
 });
 

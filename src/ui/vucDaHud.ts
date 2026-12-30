@@ -19,7 +19,7 @@ import { GUN_TABS, listsOf } from './gunTabs';
 import type { RadarFoe } from './hud';
 import { sealIcon } from './skillIcons';
 import { VucDaHits } from './vucDaHits';
-import { sideHtml, sideMarks } from './vucDaSide';
+import { sideHtml, sideMarks, sidePrize } from './vucDaSide';
 import { clock, column, damageCell, faceCell, headRow, int, nameCell, num as cell, row, scoreBar, side, steps, TabBoard, title, type BoardView } from './tabBoard';
 
 /** Bảng chiến đấu, chọn súng và chọn ấn. Máy chủ xác nhận mọi lựa chọn. */
@@ -182,7 +182,7 @@ export class VucDaHud {
       case 'back': if (e.c === p.id) this.note('Bạn trở lại trận', '', 2, 'good'); break;
       case 'ping': if (e.c === p.id) this.note({ attack: 'Tập trung bắn', use: 'Thao tác máy này', revive: 'Cứu người này', go: 'Tập kết ở đây' }[e.p as string] ?? '', '', 1.2); break;
       case 'howl': this.tip('goi_bay'); break;
-      case 'side': if (e.e === 'done' && this.noteLeft <= 0) this.note(`Xong: ${SIDE_TEXT[e.s as SideKind].name}`, 'Cả đội nhận đạn và máu', 1.6, 'good'); break;
+      case 'side': if (e.e === 'done' && this.noteLeft <= 0) this.note(`Xong: ${SIDE_TEXT[e.s as SideKind].name}`, sidePrize(e.s as SideKind), 3, 'good'); break;
       case 'door': this.doors.push({ x: e.x, z: e.z, until: m.time + DOOR_SHOW }); break;
     }
   }

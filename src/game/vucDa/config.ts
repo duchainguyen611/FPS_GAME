@@ -99,7 +99,7 @@ export interface SideBlow { hurt: number; elite: number; stun?: number; chill?: 
  * need: đủ bấy nhiêu bước là xong; rest: giây nghỉ sau khi xong; hp: sát thương gốc cần để bắn vỡ; hold: giây giữ F một lần.
  */
 export const SIDE = {
-  /** Thưởng cả đội: phần kho đạn gốc, máu hồi. */ reward: { ammo: 0.25, heal: 5 },
+  /** Thưởng cả đội: phần kho đạn gốc, máu hồi, súng mạnh lên mấy lần trong mấy giây. */ reward: { ammo: 0.25, heal: 25, power: 1.15, keep: 15 },
   /** Hỏng lượt thì nghỉ chừng này giây. */ fail: 4,
   /** Tầm chạm / đứng vào (m), lệch cao cho phép (m). */ touch: 1.5, level: 1,
   /** Bot kỹ thuật: vào hiệp bao lâu mới để ý, nghỉ giữa hai lần làm (giây), có người thật trong bấy nhiêu mét thì nhường, độ ưa so với quái, số quái đáng để làm. */

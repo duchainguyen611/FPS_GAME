@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SWING } from '../mobPose';
-import type { MobNodes, MobPose, SpeciesDef } from '../zodiac';
+import type { Down, MobNodes, MobPose, SpeciesDef } from '../zodiac';
+import { plunge } from './khungB';
 
 /**
  * Khung nặn và khung hoạt ảnh dùng chung cho 30 loài quái của sáu tầng (Tý, Sửu, Dần, Mão, Thìn, Tỵ).
@@ -348,13 +349,55 @@ export interface Loai {
   dong(n: MobNodes, e: The, p: MobPose): void;
   /** Đổ về bên nào (1 phải, −1 trái) và nằm nghiêng tới góc nào (rad). */ do?: number; goc?: number; /** Phóng cả con (đế vẫn ở y = 0). */ to?: number;
   /** Độ sáng: lúc thường, lúc báo đòn đầy. */ sang?: [number, number];
+  /**
+   * Cú gục riêng, thay cho đổ nghiêng kiểu chung (cần cả `down`). `guc` đặt thân và đầu cho phần `k` 0…1, ngã lệch bên `s` (1 phải, −1 trái), trả về độ cao còn bay (m);
+   * khung hạ thân cho các khớp đỡ (`down.on`) vừa chạm đất rồi gọi `buong` đặt tay chân, `dat`: cao độ mặt đất trong hệ của con vật; `sau`: việc cuối cùng (kéo dây).
+   */
+  guc?(n: MobNodes, k: number, s: 1 | -1): number; buong?(n: MobNodes, k: number, s: 1 | -1, dat: number): void; sau?(n: MobNodes): void; down?: Down;
 }
+/** Thế đã chụp của một khớp. */
+interface The0 { p: THREE.Vector3; q: THREE.Quaternion; /** Bộ ba góc xoay gốc: có khớp chỉ được đặt lại một trục mỗi khung. */ r: THREE.Euler; s: THREE.Vector3; m: THREE.Matrix4 | null }
+const chup = (n: MobNodes, to: Record<string, The0>) => { for (const k in n) { const o = n[k], v = to[k] ??= { p: new THREE.Vector3(), q: new THREE.Quaternion(), r: new THREE.Euler(), s: new THREE.Vector3(), m: null }; v.p.copy(o.position); v.q.copy(o.quaternion); v.r.copy(o.rotation); v.s.copy(o.scale); v.m = o.matrixAutoUpdate ? null : (v.m ?? new THREE.Matrix4()).copy(o.matrix); } };
+const veNghi = (n: MobNodes, from: Record<string, The0>) => { for (const k in from) { const o = n[k], v = from[k]; o.position.copy(v.p); o.rotation.copy(v.r); o.scale.copy(v.s); } };
+/** Nối thế cũ `a` sang thế đang có, `w` 0…1. */
+const noi = (n: MobNodes, a: Record<string, The0>, w: number) => {
+  for (const k in a) { const o = n[k], v = a[k]; if (v.m && !o.matrixAutoUpdate) { const e = o.matrix.elements, f = v.m.elements; for (let i = 0; i < 16; i++) e[i] = f[i] + (e[i] - f[i]) * w; o.matrixWorldNeedsUpdate = true; } else { _q.copy(v.q).slerp(o.quaternion, w); o.quaternion.copy(_q); o.position.lerpVectors(v.p, o.position, w); o.scale.lerpVectors(v.s, o.scale, w); } }
+};
+/** Độ nóng còn lại của mắt, than, khe lửa khi đã chết. */
+const NGUOI = 0.1;
+/** Bản nguội của một lưới: dùng chung mọi thuộc tính, chỉ hạ độ nóng của màu tự sáng. Lưới không có màu tự sáng: null. */
+function nguoi(g: THREE.BufferGeometry): THREE.BufferGeometry | null {
+  const a = g.attributes.khac; if (!a) return null; let co = false; for (let i = 0; i < a.count && !co; i++) co = a.getW(i) > 0.05; if (!co) return null;
+  const c = new THREE.BufferGeometry(), b = a.clone(); for (let i = 0; i < b.count; i++) if (b.getW(i) > 0.05) b.setW(i, Math.max(0.06, b.getW(i) * NGUOI));
+  for (const k in g.attributes) c.setAttribute(k, k === 'khac' ? b : g.attributes[k]); c.setIndex(g.index); g.computeBoundingSphere(); c.boundingSphere = g.boundingSphere!.clone(); if (g.boundingBox) c.boundingBox = g.boundingBox.clone(); return c;
+}
+const TINH: The = { t: 0, r: 0, g: 0, w: 0, w0: 0, h: 0, a: 0, s: 0, lao: 0, d: 0, o: 0, b: 0, rung: 0 };
 const BAC = 40;
 /** Ghép một loài thành {@link SpeciesDef}: khuôn nặn một lần, mỗi con là bản chép dùng chung lưới, riêng vật liệu sáng. */
 export function loai(l: Loai): SpeciesDef {
   let khuon: { root: THREE.Group; glow: THREE.MeshBasicMaterial; nodes: Nut } | null = null;
   const [thuong, bao] = l.sang ?? [1.25, 3.4], ben = l.do ?? 1, nam = l.goc ?? 1.5;
+  // ── Cú gục riêng ──
+  const nghi: Record<string, The0> = {}, song: Record<string, The0> = {}, lanh = new Map<THREE.BufferGeometry, THREE.BufferGeometry>(), am = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+  let lun: [number[], number[]] | null = null;
+  const tatLua = (n: MobNodes, tat: boolean) => { const u = n.nga.userData; if (!!u.tat === tat) return; u.tat = tat; const doi = tat ? lanh : am; n.nga.traverse((o) => { const m = o as THREE.Mesh, c = m.isMesh && doi.get(m.geometry); if (c) m.geometry = c; }); };
+  const gucRieng = (n: MobNodes, p: MobPose) => {
+    const D = l.down!, k = p.dead, s = p.seed < 0.5 ? 1 : -1, w = mem(0, 0.14, k), f = n.nga;
+    veNghi(n, nghi); if (w < 1) { l.dong(n, tinh({ ...p, dead: 0 }), p); chup(n, song); veNghi(n, nghi); }
+    l.dong(n, TINH, p); const air = l.guc!(n, k, s); f.position.y = 0; f.rotation.set(0, 0, 0);
+    if (lun) {
+      const c = lun[s > 0 ? 0 : 1], x = k * (c.length - 1), i = Math.min(c.length - 2, Math.floor(x)), len = c[i] + (c[i + 1] - c[i]) * (x - i);
+      // Lún thì nâng ngay; còn hở thì rơi nhanh dần cho tới lúc chạm đất
+      f.position.y = air + (len < 0 ? len * plunge(k, D.from, D.hit) : len); l.buong?.(n, k, s, -f.position.y / f.scale.y);
+    }
+    if (w < 1) noi(n, song, w); l.sau?.(n);
+  };
   const animate = (n: MobNodes, p: MobPose, g: THREE.MeshBasicMaterial) => {
+    if (l.guc && l.down) {
+      tatLua(n, p.dead > 0.4);
+      if (p.dead > 0) { n.nga.userData.guc = true; gucRieng(n, p); const e = tinh(p); g.color.setScalar((thuong + (bao - thuong) * p.wind) * e.o * e.o + 0.04 * e.d); return; }
+      if (n.nga.userData.guc) { n.nga.userData.guc = false; veNghi(n, nghi); }
+    }
     const e = tinh(p), f = n.nga, d = e.d, roi = d < 0.8 ? (d / 0.8) ** 2.2 : 1 - Math.sin((d - 0.8) * 5 * Math.PI) * 0.035 * (1 - d) * 5;
     f.rotation.z = -ben * nam * roi + e.lao * 0.1; f.rotation.x = e.s * Math.cos(e.t * 5.3) * 0.05;
     f.position.y = 0; const c = f.userData.nang as number[] | undefined; if (d > 0 && c) { const x = d * BAC, i = Math.min(BAC - 1, Math.floor(x)); f.position.y = c[i] + (c[i + 1] - c[i]) * (x - i); }
@@ -366,6 +409,13 @@ export function loai(l: Loai): SpeciesDef {
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); glow.name = 'light'; glow.userData.hex = l.mau;
     datBang(l.chat); const { goc, nodes } = l.nan(glow), nga = khop([0, 0, 0], ...goc);
     nga.scale.setScalar(l.to ?? 1); const root = new THREE.Group(); root.add(nga); khuon = { root, glow, nodes: { ...nodes, nga } };
+    if (l.guc && l.down) {
+      chup(khuon.nodes, nghi); for (const k in nghi) nghi[k].m = null;
+      root.traverse((o) => { const m = o as THREE.Mesh, c = m.isMesh && m.material !== glow && !lanh.has(m.geometry) ? nguoi(m.geometry) : null; if (c) { lanh.set(m.geometry, c); am.set(c, m.geometry); } });
+      const N = 48, P: MobPose = { t: 0, seed: 0, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, stun: 0, dead: 0 }, nut = khuon.nodes, on = l.down.on.map((k) => nut[k]), rieng = new Set<THREE.Object3D>(Object.values(nut));
+      const dem = (seed: number) => Array.from({ length: N + 1 }, (_, i) => { if (!i) return 0; P.seed = seed; P.dead = i / N; animate(nut, P, glow); return -thapKhop(root, on, rieng); });
+      lun = [dem(0.2), dem(0.8)]; P.dead = 0; animate(nut, P, glow); veNghi(nut, nghi); return khuon;
+    }
     // Đo thật bằng đỉnh lưới: ở mỗi nấc đổ phải nâng thân bao nhiêu để điểm thấp nhất vừa chạm đất.
     const P: MobPose = { t: 0, seed: 0, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, stun: 0, dead: 0 }, nang: number[] = [];
     for (let i = 0; i <= BAC; i++) { P.dead = i / BAC; nga.userData = {}; animate(khuon.nodes, P, glow); nang.push(-thap(root)); }
@@ -373,13 +423,19 @@ export function loai(l: Loai): SpeciesDef {
     return khuon;
   };
   return {
-    animate,
+    animate, down: l.down,
     build() {
       const k = khuon ?? lam(), map = new Map<THREE.Object3D, THREE.Object3D>(), g = k.glow.clone(); g.userData = { ...k.glow.userData };
       const chep = (o: THREE.Object3D): THREE.Object3D => { const c = o.clone(false), m = c as THREE.Mesh; if (m.isMesh && m.material === k.glow) m.material = g; map.set(o, c); for (const x of o.children) c.add(chep(x)); return c; };
       const root = chep(k.root) as THREE.Group; return { root, glow: g, nodes: Object.fromEntries(Object.entries(k.nodes).map(([a, o]) => [a, map.get(o)!])) };
     },
   };
+}
+/** Điểm thấp nhất của các khớp `on`, chỉ tính lưới gắn thẳng vào khớp, bỏ lưới tự nó là một khớp (`rieng`, như sợi dây) (m). */
+function thapKhop(root: THREE.Object3D, on: THREE.Object3D[], rieng: Set<THREE.Object3D>): number {
+  let y = Infinity; root.updateMatrixWorld(true);
+  for (const k of on) for (const o of k.children) { const m = o as THREE.Mesh; if (!m.isMesh || rieng.has(m)) continue; const a = m.geometry.attributes.position, e = m.matrixWorld.elements; for (let i = 0; i < a.count; i++) y = Math.min(y, e[1] * a.getX(i) + e[5] * a.getY(i) + e[9] * a.getZ(i) + e[13]); }
+  return y;
 }
 /** Điểm thấp nhất của mọi lưới (m). */
 export function thap(root: THREE.Object3D): number {

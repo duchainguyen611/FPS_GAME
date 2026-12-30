@@ -14,7 +14,8 @@ Luật chung:
 - Chạy trong cả năm hiệp. Giữa hai hiệp thì tạm dừng: tiến độ giữ nguyên, lượt đang bấm giờ bị bỏ. Hết hiệp cuối thì cất hết, trận boss không có việc riêng.
 - Không đụng số quái, máu quái, năm việc của hiệp và boss. Riêng sân 13, toa lao thêm vài mét nhưng không vượt mốc của hiệp.
 - Không gây hại cho người. Không ăn lên quái còn trong hang và Hộ vệ đang rút.
-- Xong việc: cả đội nhận 25% kho đạn gốc và 5 máu. Mỗi người có góp được cộng một lần điểm mục tiêu.
+- Xong việc: cả đội nhận 25% kho đạn gốc, 25 máu và súng mạnh hơn 15% trong 15 giây (người dùng chốt 2026-12-30, trước đó chỉ 5 máu và không tăng sát thương). Phần mạnh hơn không nhân vào đòn của việc riêng, không cộng dồn, sang boss thì hết. HUD ghi rõ số nhận được và đếm lùi.
+- Trước khi làm: dưới tên việc có dòng "Hoàn thành: …" ghi đòn đánh quái và phần thưởng của đúng việc đó, hiện suốt lúc việc làm được; ẩn khi đang bấm giờ, đang nghỉ và giữa hai hiệp. Mỗi người có góp được cộng một lần điểm mục tiêu.
 - Việc phải chạm, vác hoặc đứng vào (cân than, gương, đua) chỉ người thật làm. Bot kỹ thuật thỉnh thoảng làm việc giữ F hoặc bắn, sau 10 giây đầu hiệp, và nhường khi có người thật trong 9 m. Đạn lạc của bot không tính.
 
 | Sân | Việc | Cách làm | Kết quả |
@@ -95,4 +96,5 @@ Cách đo: mức Thường, chỉ phần năm hiệp, năm người, đúng th�
 - Ải 9 vẫn dễ hơn khi đua đều. Bỏ sạch thưởng của việc đua thì số lần gục vẫn giảm 0,8 ± 0,5 (180 cặp), nên một phần lợi có sẵn khi có người chạy vòng quanh sân; đoán là do quái bị kéo theo, chưa đo riêng. Nghỉ đã kéo từ 32 lên 60 giây.
 - Ải 1 đến 6, 11, 12 hiếm khi thua ở mức Thường nên tỉ lệ thua ở đó không nói lên nhiều; nhìn số lần gục và máu mất.
 - Người chơi giả ngắm và né như bot, luôn biết lúc nào nên làm việc riêng. Người thật có thể lệch khỏi các số này; chưa có số của người thật.
+- Bảng trên đo với thưởng cũ (5 máu, không tăng sát thương). Thưởng mới 2026-12-30 (25 máu, súng +15% trong 15 giây), người chơi giả làm việc đều tay, so với thưởng cũ trên cùng trận: Thường 240 cặp, gục 0,58 / 0,58 (0,00 ± 0,18), máu mất +14 ± 41; Khó 252 cặp, gục −0,17 ± 0,25, máu mất −53 ± 40*, thua +1 ± 2 điểm phần trăm. Cả lượt 12 ải có boss, đội bot, 42 lượt mỗi bên: Thường 48% cũ, 52% mới; Khó 43% cũ, 48% mới; hiệu +5 ± 16 và +5 ± 18, chưa thấy khác biệt. Mức Dễ chưa đo lại.
 - Bản đo cũ trong tài liệu này (216 lượt, thua 55 và 56) sai cách: đánh ải không đúng tầng và đội không có kỹ năng, nên đã bỏ.

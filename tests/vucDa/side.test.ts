@@ -8,6 +8,7 @@ import { fwd } from '../../src/game/vucDa/strikes';
 import { BOSS_IDS } from '../../src/game/vucDa/zodiac';
 import { YARDS } from '../../src/game/vucDa/run';
 import { cavesOf, marks, RAIL_LEN, room, toRoom, toWorld } from '../../src/world/kheVong/layout';
+import { sideHtml, sideOffer, sidePrize } from '../../src/ui/vucDaSide';
 import type { Bench } from './host';
 import { bench, idle } from './drive';
 
@@ -281,6 +282,28 @@ describe('Việc riêng · nối với trận', () => {
     for (const c of h.chars) { expect(c.health).toBe(50 + SIDE.reward.heal); expect(c.slots.primary!.reserve).toBeGreaterThan(0); }
     expect(m.slot(a).score.objectives).toBe(1); expect(m.slot(b).score.objectives).toBe(0);
     const car = s.nodes[2], f = fwd(car.yaw); stand(b, { x: car.x + f.x * 4, y: 0, z: car.z + f.z * 4 }); idle(h, 1.5); expect(b.health).toBe(50 + SIDE.reward.heal);
+  });
+  it('xong việc thì súng cả đội mạnh lên một lúc rồi hết; đòn của việc riêng không được nhân', () => {
+    const { h, m, s, b } = open('lat'), gun = b.slots.primary!.def, ref = { kind: 'mob' as const, id: -1, part: 'body', t: 0 }, base = m.gunScale(b, gun, ref), R = SIDE.reward;
+    const car = s.nodes[2], f = fwd(car.yaw);
+    hold(h, s.nodes[0]); const o = mob(m, car.x + f.x * 4, car.z + f.z * 4); expect(m.gunScale(b, gun, ref) / base).toBeCloseTo(R.power);
+    const g = bench('thuong', 7, 5), guest = new VucDaMode(g, 'de', 42, true); g.time = h.time + 90;
+    guest.applyNet(JSON.parse(JSON.stringify({ ...m.net(), u: [] }))); expect(guest.side!.boost - guest.time).toBeCloseTo(m.side!.boost - m.time, 1);
+    expect(sideHtml(m, b, 0)).toContain('+15% sát thương súng');
+    idle(h, 1.5); expect(lost(o)).toBeCloseTo(SIDE.lat.blow.hurt);
+    idle(h, R.keep); expect(m.gunScale(b, gun, ref)).toBeCloseTo(base); expect(sideHtml(m, b, 0)).toContain('làm lại sau');
+    expect(SIDE_KINDS.every((k) => SIDE[k].rest > R.keep)).toBe(true);   // không cộng dồn
+    m['startStation'](); expect(m.quest.power).toBe(1);
+  });
+  it('dòng thưởng ghi đúng số của từng việc', () => {
+    expect(sidePrize('can')).toBe('Cả đội: +50% đạn, +25 máu, +15% sát thương súng (15 giây)');
+    expect(sidePrize('lat')).toContain('+25% đạn'); expect(sidePrize('dua')).toContain('+12% tốc chạy, +30% tốc nạp đạn (10 giây)');
+  });
+  it.each(SIDE_KINDS)('%s · nói trước làm xong được gì, lúc nghỉ và giữa hiệp thì ẩn', (kind) => {
+    const { h, m, a } = open(kind), says = (since: number) => sideHtml(m, a, since).includes(sideOffer(kind));
+    expect(sideOffer(kind)).toContain(`+${SIDE.reward.heal} máu`); expect(says(0)).toBe(true); expect(says(99)).toBe(true);
+    m.quest.done(m.side!.nodes[0]); expect(says(0)).toBe(false); idle(h, SIDE[kind].rest + 0.2); expect(says(99)).toBe(true);
+    m['setPhase']('gap', RULES.waveGap); expect(says(0)).toBe(false);
   });
   it('giữ tiến độ qua hiệp, bỏ lượt đang bấm giờ lúc nghỉ, cất hết khi hết hiệp cuối', () => {
     const { h, m, s, a } = open('lo'), n = s.nodes[0];

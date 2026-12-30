@@ -917,7 +917,7 @@ export class VucDaMode {
   /** Phát này trúng chỗ yếu đang ăn đủ sát thương (tia vàng thay vì bụi đá). */
   hot(ref: UnitRef) { return ref.part === 'weak' || ref.part === 'head' || ref.part === 'cut' || ref.kind === 'device' || ref.kind === 'side' || (ref.kind === 'boss' && isLock(ref.part)); }
   /** Phần súng của một người mạnh hơn số gốc bao nhiêu lần ở phát này: ấn đã qua, ấn tăng súng; bot bắn chính yếu hơn người. */
-  gunScale(att: Character, def: WeaponDef, ref: UnitRef) { return (!att.human && att.id !== this.standIn && def.slot === 'primary' ? BOT.gun : 1) * (def.slot === 'primary' || def.slot === 'secondary' ? sealGun(this.run.seals) * this.gifts.gunMul(this.slot(att), ref, def) : 1); }
+  gunScale(att: Character, def: WeaponDef, ref: UnitRef) { return (!att.human && att.id !== this.standIn && def.slot === 'primary' ? BOT.gun : 1) * (def.slot === 'primary' || def.slot === 'secondary' ? this.quest.power * sealGun(this.run.seals) * this.gifts.gunMul(this.slot(att), ref, def) : 1); }
   /** Tính một phát trúng. `mul`: phần sát thương còn lại sau khi xuyên vật; `d`: hướng đạn. */
   shot(att: Character, ref: UnitRef, def: WeaponDef, mul: number, d: { x: number; z: number }) {
     const s = this.slot(att), gun = def.slot === 'primary' || def.slot === 'secondary';

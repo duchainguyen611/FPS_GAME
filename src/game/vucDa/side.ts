@@ -338,7 +338,7 @@ export class SideQuest {
     if (m.side?.kind === kind) this.play.wave?.(this);
     else {
       this.work = noWork();
-      m.side = { kind, yard: m.stage, nodes: [], got: 0, need: SIDE[kind].need, until: 0, cool: 0, beam: null, done: 0 };
+      m.side = { kind, yard: m.stage, nodes: [], got: 0, need: SIDE[kind].need, until: 0, cool: 0, beam: null, done: 0, boost: 0 };
       this.nodes = this.play.build(this); this.play.arm?.(this);
     }
     this.work.botAt = m.time + SIDE.bot.first;
@@ -359,13 +359,15 @@ export class SideQuest {
   /** Xong việc: thưởng cả đội rồi nghỉ. */
   done(at: P3) {
     const m = this.m, s = this.side, S = SIDE[s.kind], ammo = 'ammo' in S ? S.ammo : SIDE.reward.ammo;
-    s.done++; s.got = s.need; s.until = 0; s.beam = null; s.cool = m.time + S.rest;
+    s.done++; s.got = s.need; s.until = 0; s.beam = null; s.cool = m.time + S.rest; s.boost = m.time + SIDE.reward.keep;
     this.rest();
     for (const c of m.up()) { m.giveAmmo(c, ammo); if (c.health < m.hpMax(c)) m.heal(c, SIDE.reward.heal); }
     for (const id of this.work.who) { const v = m.slots.get(id); if (v) { v.score.objectives++; v.tally.steps++; } }
     this.work.who = []; this.work.botAt = s.cool + SIDE.bot.again;
     this.fx('done', at);
   }
+  /** Hệ số sát thương súng của cả đội nhờ vừa xong việc. */
+  get power() { const s = this.m.side; return s && this.m.time < s.boost ? SIDE.reward.power : 1; }
   /** Hỏng lượt: nghỉ ngắn rồi làm lại từ đầu. */
   miss(at: P3) { const s = this.side; s.got = 0; s.until = 0; s.beam = null; s.cool = this.m.time + SIDE.fail; this.work.who = []; this.rest(); this.fx('fail', at); }
   /** Mọi món vào lúc nghỉ; đá đã vỡ thì vẫn là vỡ. */
@@ -471,17 +473,17 @@ export class SideQuest {
   load(d: ReturnType<SideQuest['dump']> | undefined, id: (v: number) => number) {
     this.clear();
     if (!d) return;
-    this.m.side = { ...d.side, nodes: d.side.nodes.map((n) => ({ ...n, by: n.by < 0 ? -1 : id(n.by) })) };
+    this.m.side = { ...d.side, boost: d.side.boost ?? 0, nodes: d.side.nodes.map((n) => ({ ...n, by: n.by < 0 ? -1 : id(n.by) })) };
     const w = d.work, by = <T extends { by: number }>(v: T): T => ({ ...v, by: id(v.by) });
     this.work = { ...noWork(), ...w, who: w.who.map(id), zones: w.zones.map(by), fall: w.fall.map(by), dash: w.dash && by(w.dash) };
   }
   /** Gói gọn cho máy khách: giờ gửi dạng "còn bao lâu"; 0: không có việc. */
   net() {
     const s = this.m.side, L = (v: number) => (v > this.m.time ? r2(v - this.m.time) : 0);
-    return s ? [SIDE_KINDS.indexOf(s.kind), s.yard, s.got, s.need, L(s.until), L(s.cool), s.done, s.beam ? s.beam.map(r2) : 0, s.nodes.map((n) => [n.id, SIDE_LOOKS.indexOf(n.look), SIDE_ACTS.indexOf(n.act), r2(n.x), r2(n.y), r2(n.z), r2(n.yaw), SIDE_STATES.indexOf(n.state), r2(n.hp), n.n, n.by])] : 0;
+    return s ? [SIDE_KINDS.indexOf(s.kind), s.yard, s.got, s.need, L(s.until), L(s.cool), s.done, s.beam ? s.beam.map(r2) : 0, s.nodes.map((n) => [n.id, SIDE_LOOKS.indexOf(n.look), SIDE_ACTS.indexOf(n.act), r2(n.x), r2(n.y), r2(n.z), r2(n.yaw), SIDE_STATES.indexOf(n.state), r2(n.hp), n.n, n.by]), L(s.boost)] : 0;
   }
   applyNet(a: any) {
     const t = this.m.time;
-    this.m.side = Array.isArray(a) && SIDE_KINDS[a[0]] ? { kind: SIDE_KINDS[a[0]], yard: a[1], got: a[2], need: a[3], until: a[4] ? t + a[4] : 0, cool: a[5] ? t + a[5] : 0, done: a[6], beam: a[7] || null, nodes: a[8].map((n: number[]) => ({ id: n[0], look: SIDE_LOOKS[n[1]], act: SIDE_ACTS[n[2]], x: n[3], y: n[4], z: n[5], yaw: n[6], state: SIDE_STATES[n[7]], hp: n[8], n: n[9], by: n[10] })) } : null;
+    this.m.side = Array.isArray(a) && SIDE_KINDS[a[0]] ? { kind: SIDE_KINDS[a[0]], yard: a[1], got: a[2], need: a[3], until: a[4] ? t + a[4] : 0, cool: a[5] ? t + a[5] : 0, done: a[6], beam: a[7] || null, boost: a[9] ? t + a[9] : 0, nodes: a[8].map((n: number[]) => ({ id: n[0], look: SIDE_LOOKS[n[1]], act: SIDE_ACTS[n[2]], x: n[3], y: n[4], z: n[5], yaw: n[6], state: SIDE_STATES[n[7]], hp: n[8], n: n[9], by: n[10] })) } : null;
   }
 }

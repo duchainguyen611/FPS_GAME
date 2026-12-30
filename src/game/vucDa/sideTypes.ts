@@ -40,13 +40,14 @@ export interface Side {
   /** Lúc làm lại được; lớn hơn giờ hiện tại là đang nghỉ. */ cool: number;
   /** Luồng sáng đang chiếu (gương trăng): từ, tới. */ beam: [number, number, number, number, number, number] | null;
   /** Số lần đã làm xong ở ải này. */ done: number;
+  /** Súng cả đội còn mạnh lên tới lúc này (thưởng lần xong gần nhất); 0: chưa có. */ boost: number;
 }
-/** Tên và cách làm, hiện trên HUD. */
-export const SIDE_TEXT: Record<SideKind, { name: string; how: string }> = {
-  can: { name: 'Cân than', how: 'Nhặt sọt than quái rơi, đem đặt lên bàn cân' }, lat: { name: 'Lật toa', how: 'Giữ F ở cần lật, đổ than đè quái' }, voi: { name: 'Xả van', how: 'Bắn van áp lực, vòi nước đẩy lùi quái' },
-  ray: { name: 'Dọn ray', how: 'Bắn vỡ đá chặn, toa lao lên tông quái' }, hon: { name: 'Gom hồn', how: 'Hạ quái quanh bia đang sáng' }, lo: { name: 'Kéo bễ lò', how: 'Giữ F ở bễ, xỉ nóng chảy chắn hang phía đó' },
+/** Tên, cách làm và đòn đánh quái khi xong (`hit`, chỉ ghi khi `how` chưa nói), hiện trên HUD. */
+export const SIDE_TEXT: Record<SideKind, { name: string; how: string; hit?: string }> = {
+  can: { name: 'Cân than', how: 'Nhặt sọt than quái rơi, đem đặt lên bàn cân', hit: 'nổ sóng quanh cân' }, lat: { name: 'Lật toa', how: 'Giữ F ở cần lật, đổ than đè quái' }, voi: { name: 'Xả van', how: 'Bắn van áp lực, vòi nước đẩy lùi quái' },
+  ray: { name: 'Dọn ray', how: 'Bắn vỡ đá chặn, toa lao lên tông quái' }, hon: { name: 'Gom hồn', how: 'Hạ quái quanh bia đang sáng', hit: 'nổ sóng quanh bia' }, lo: { name: 'Kéo bễ lò', how: 'Giữ F ở bễ, xỉ nóng chảy chắn hang phía đó' },
   bay: { name: 'Bẫy trúc', how: 'Bắn đứt dây khi quái bước vào vùng bẫy' }, guong: { name: 'Gương trăng', how: 'Đứng vào bệ gương, nhìn đâu rọi đó' }, dua: { name: 'Đua vòng lửa', how: 'Chạy qua đủ các mốc trước khi hết giờ' },
-  bang: { name: 'Nhũ băng', how: 'Bắn nhũ băng rơi trúng quái' }, set: { name: 'Nối sét', how: 'Bắn đủ ba cuộn dây trong vài giây' }, trong: { name: 'Trống hiệu', how: 'Nhìn trống nháy, bắn lại đúng thứ tự' },
+  bang: { name: 'Nhũ băng', how: 'Bắn nhũ băng rơi trúng quái' }, set: { name: 'Nối sét', how: 'Bắn đủ ba cuộn dây trong vài giây', hit: 'sét giật quái ở giữa' }, trong: { name: 'Trống hiệu', how: 'Nhìn trống nháy, bắn lại đúng thứ tự', hit: 'choáng quái cả sân' },
 };
 /**
  * Sự kiện trình diễn, gửi qua `VucDaMode.fx`: { k: 'side', e, s: SideKind, x, y, z, ... }.

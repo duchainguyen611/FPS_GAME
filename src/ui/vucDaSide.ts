@@ -1,7 +1,7 @@
 import type { Character } from '../game/character';
 import { SIDE } from '../game/vucDa/config';
 import type { VucDaMode } from '../game/vucDa/mode';
-import { SIDE_TEXT, type Side, type SideAct, type SideLook, type SideNode } from '../game/vucDa/sideTypes';
+import { SIDE_TEXT, type Side, type SideAct, type SideKind, type SideLook, type SideNode } from '../game/vucDa/sideTypes';
 import './vucDaSide.css';
 
 /**
@@ -20,14 +20,26 @@ const NODE: Record<SideLook, [string, number]> = {
 const far = (o: { x: number; z: number }, p: Character) => Math.hypot(o.x - p.pos.x, o.z - p.pos.z);
 const carried = (s: Side, p: Character) => s.nodes.find((n) => n.look === 'sot' && n.by === p.id);
 
+const pct = (v: number) => `+${Math.round(v * 100)}%`;
+/** Thưởng cả đội của một việc, ghi rõ số. */
+function gains(kind: SideKind): string {
+  const S = SIDE[kind], R = SIDE.reward, run = 'haste' in S ? `, ${pct(S.haste - 1)} tốc chạy, ${pct(S.reload - 1)} tốc nạp đạn (${S.keep} giây)` : '';
+  return `${pct('ammo' in S ? S.ammo : R.ammo)} đạn, +${R.heal} máu, ${pct(R.power - 1)} sát thương súng (${R.keep} giây)${run}`;
+}
+/** Dòng báo khi vừa xong việc. */
+export const sidePrize = (kind: SideKind) => `Cả đội: ${gains(kind)}`;
+/** Dòng cho biết trước: làm xong thì được gì. */
+export const sideOffer = (kind: SideKind) => `Hoàn thành: ${SIDE_TEXT[kind].hit ? `${SIDE_TEXT[kind].hit}, ` : ''}${gains(kind)}`;
+
 /** Dòng việc riêng dưới việc của hiệp; `since`: số giây từ lúc tới sân. */
 export function sideHtml(m: VucDaMode, p: Character, since: number): string {
   const s = m.side; if (!s) return '';
-  const S = SIDE[s.kind], text = SIDE_TEXT[s.kind], rest = s.cool - m.time, left = s.until - m.time, idle = m.phase !== 'wave';
+  const S = SIDE[s.kind], text = SIDE_TEXT[s.kind], rest = s.cool - m.time, left = s.until - m.time, boost = s.boost - m.time, idle = m.phase !== 'wave';
   let cls = '', count = '', fill = s.got / s.need, how = '';
   if (rest > 0) {
     const won = s.got >= s.need;
-    cls = won ? 'cool' : 'miss'; count = won ? `Xong, làm lại sau ${Math.ceil(rest)} giây` : `Hỏng lượt, thử lại sau ${Math.ceil(rest)} giây`; fill = 1 - rest / (won ? S.rest : SIDE.fail);
+    if (won && boost > 0) { cls = 'run'; count = `${pct(SIDE.reward.power - 1)} sát thương súng · còn ${Math.ceil(boost)} giây`; fill = boost / SIDE.reward.keep; }
+    else { cls = won ? 'cool' : 'miss'; count = won ? `Xong, làm lại sau ${Math.ceil(rest)} giây` : `Hỏng lượt, thử lại sau ${Math.ceil(rest)} giây`; fill = 1 - rest / (won ? S.rest : SIDE.fail); }
   } else {
     // Gương trăng đếm nhịp rọi, số to và nhảy nhanh nên hiện phần trăm
     if (s.need > 8) count = `${Math.round(fill * 100)}%`; else if (s.need > 1) count = `${s.got}/${s.need}`;
@@ -38,7 +50,7 @@ export function sideHtml(m: VucDaMode, p: Character, since: number): string {
     else if (!idle && !s.done && since < INTRO) how = text.how;
   }
   const bar = s.need > 1 || rest > 0 ? `<u><i style="width:${Math.round(Math.max(0, Math.min(1, fill)) * 100)}%"></i></u>` : '';
-  return `<div class="vd-side ${cls}"><p><b>${text.name}</b>${count ? `<span>${count}</span>` : ''}${bar}</p>${how ? `<small>${how}</small>` : ''}</div>`;
+  return `<div class="vd-side ${cls}"><p><b>${text.name}</b>${count ? `<span>${count}</span>` : ''}${bar}</p>${how ? `<small>${how}</small>` : ''}${rest <= 0 && left <= 0 && !idle ? `<small class="prize">${sideOffer(s.kind)}</small>` : ''}</div>`;
 }
 
 /** Món đang cần: một dấu cho món gần nhất, riêng nối sét đang đếm giờ thì chỉ mọi cuộn còn thiếu. Trống đang đánh thì không chỉ, kẻo lộ thứ tự. */

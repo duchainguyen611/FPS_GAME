@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Breath } from '../breath';
 import { MOBS, type MobKind } from '../config';
 import type { VucDaMode } from '../mode';
+import { BODIES } from '../species/bodies';
 import type { Strike } from '../strikes';
 import { type BossKind, type BossView, type Skill } from '../zodiac';
 import { BOSS_ART } from './boss';
@@ -31,7 +32,7 @@ export class SkillArt {
       if (!l) { const show = SkillArt.of(s); if (!show || t > s.until) continue; l = { c: this.cue(s, t, o.ground), show, fire: s.fire, until: s.until, fired: false }; this.live.set(s.id, l); }
       l.fire = s.fire; l.until = s.until; const c = l.c;
       if (s.owner === -1) { if (b) { const w = c.who; w.x = b.x; w.y = b.y; w.z = b.z; w.yaw = b.yaw; w.h = 6; const p = c.mouth; if (mouth) { p.x = mouth.x; p.y = mouth.y; p.z = mouth.z; } else { p.x = b.x - Math.sin(b.yaw) * 2; p.y = b.y + 3.4; p.z = b.z - Math.cos(b.yaw) * 2; } } }
-      else { const q = m.mobs.list.find((v) => v.id === s.owner); if (q) { const w = c.who, S = MOBS[q.kind as MobKind]; w.x = q.x; w.y = q.y + S.fly; w.z = q.z; w.yaw = q.yaw; w.h = S.height; c.mouth.x = q.x - Math.sin(q.yaw) * S.radius; c.mouth.y = w.y + S.height * 0.7; c.mouth.z = q.z - Math.cos(q.yaw) * S.radius; } }
+      else { const q = m.mobs.list.find((v) => v.id === s.owner); if (q) { const w = c.who, S = MOBS[q.kind as MobKind]; w.x = q.x; w.y = q.y + S.fly; w.z = q.z; w.yaw = q.yaw; w.h = S.height; const [x, y, z] = BODIES[q.kind].spark ?? [0, S.height * 0.7, -S.radius], cy = Math.cos(q.yaw), sy = Math.sin(q.yaw); c.mouth.x = q.x + x * cy + z * sy; c.mouth.y = w.y + y; c.mouth.z = q.z - x * sy + z * cy; } }
     }
     for (const [id, l] of this.live) {
       const { c, show } = l, was = l.fired; c.age = t - l.fire; c.life = Math.max(0.05, l.until - l.fire); c.f = clamp((t - c.s.start) / Math.max(0.05, l.fire - c.s.start));

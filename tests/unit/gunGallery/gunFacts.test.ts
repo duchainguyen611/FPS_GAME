@@ -62,7 +62,7 @@ function vuotAi(def: WeaponDef, kind: 'mob' | 'boss', part: string, how: 'shot' 
   const lens = (_s: unknown, r: Any, d: WeaponDef) => (d.id === 'forge_ray' && r.kind === 'boss' && r.part === 'weak' ? 1.35 : 1);
   const boss = Object.assign(Object.create(Beast.prototype), { weak: { x: 0 }, phase, hp: 1e9, hurt: (d: number) => { total += d; return d; }, x: 0, y: 0, z: 0 });
   const m = Object.assign(Object.create(VucDaMode.prototype), {
-    run: { seals: 0 }, slot: () => slot, gifts: { gunMul: lens, power: () => 1, hit() {} }, host: { boxes: [], vucHit() {} }, boss, trace: () => ref,
+    run: { seals: 0 }, quest: { power: 1 }, slot: () => slot, gifts: { gunMul: lens, power: () => 1, hit() {} }, host: { boxes: [], vucHit() {} }, boss, trace: () => ref,
     mobs: { get: () => mob, mul: (o: Any, p: string, d: { x: number; z: number }) => Mobs.prototype.mul.call({ m: { time: 0 } } as never, o as never, p, d), hurt: (_o: unknown, d: number) => { total += d; return { real: d, cut: false }; } },
   }) as Any;
   const who = { human: true, id: 0, damageDealt: 0, kills: 0, roundKills: 0, slots: { knife: { def } } };

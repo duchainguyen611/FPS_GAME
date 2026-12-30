@@ -58,7 +58,9 @@ export interface BossView {
 }
 
 /** Vùng trúng đạn của một loài quái. `cut`: bộ phận ngắt chiêu (bắn đủ breakHP khi đang báo đòn thì hỏng chiêu). `fly`: độ cao bay của gốc thân (m). */
-export interface MobBody { height: number; radius: number; fly?: number; parts: [string, ...Box6][]; cut: Box6 }
+export interface MobBody { height: number; radius: number; fly?: number; parts: [string, ...Box6][]; cut: Box6;
+  /** Vùng chỉ có trong lúc báo đòn, khi con vật giơ một bộ phận lớn lên (nắp hòm dựng làm khiên). */ raised?: [string, ...Box6][];
+  /** Chỗ lóe sáng lúc báo đòn, hệ của con vật (x phải, −z trước); bỏ trống: trước ngực. */ spark?: [number, number, number] }
 /** Tư thế một con quái. */
 export interface MobPose {
   /** Giây của trận và số riêng từng con (lệch pha hoạt ảnh). */ t: number; seed: number;
@@ -75,7 +77,9 @@ export type MobNodes = Record<string, THREE.Object3D>;
  * Hình một loài quái: `build` nặn khuôn một lần (các con sau dùng chung lưới), `nodes` là các khớp có tên mà `animate` điều khiển.
  * `animate` phải đặt lại mọi khớp nó dùng từ tư thế (không cộng dồn). Vị trí, hướng, độ cao bay và lúc chìm xuống đất do phần chung lo.
  */
-export interface SpeciesDef { /** Quãng đường một chu kỳ bước (m), để chân không trượt; bỏ trống: theo cỡ thân. */ stride?: number;
+/** Nhịp gục riêng của một loài: `secs` giây diễn xong, thân đổ từ phần `from` và chạm đất ở phần `hit` của cú gục, nằm lại `lie` giây rồi mới chìm; `on`: các khớp đỡ thân khi đã nằm. */
+export interface Down { secs: number; from: number; hit: number; lie: number; on: string[] }
+export interface SpeciesDef { /** Bỏ trống: đổ nghiêng kiểu chung trong 0,7 giây. */ down?: Down; /** Quãng đường một chu kỳ bước (m), để chân không trượt; bỏ trống: theo cỡ thân. */ stride?: number;
   build(): { root: THREE.Group; glow: THREE.MeshBasicMaterial; nodes: MobNodes };
   animate(n: MobNodes, p: MobPose, glow: THREE.MeshBasicMaterial): void;
 }

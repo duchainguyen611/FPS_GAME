@@ -2,7 +2,7 @@ import { CREST_FACETS_LOW } from '../../../world/kheVong/crest';
 import * as THREE from 'three';
 import { SWING } from '../mobPose';
 import { glow, setGlow } from '../sculpt';
-import type { MobNodes, MobPose, SpeciesDef } from '../zodiac';
+import type { Down, MobNodes, MobPose, SpeciesDef } from '../zodiac';
 
 /**
  * Khung nặn quái đi cùng boss Ngọ, Mùi, Thân, Dậu, Tuất, Hợi. Cùng cách nặn và ánh sáng với con lợn, con rồng (armorCarving trong models.ts):
@@ -217,7 +217,7 @@ export class Carve {
 // ───────────────────────── Khớp, chân, hoạt ảnh ─────────────────────────
 
 /** Mục tiêu một bàn chân: lệch so với lúc đứng (m), gập bàn chân, `air` 1 = treo theo thân, không bám đất. */
-export interface Foot { x: number; y: number; z: number; pitch: number; air: number }
+export interface Foot { x: number; y: number; z: number; pitch: number; air: number; /** Chỉ lúc gục riêng: 1 buông hẳn xuống mặt đất. */ lie: number }
 /** Nhịp chung đã làm mềm, mọi loài dùng. */
 export interface Beat {
   t: number; seed: number; /** Đang di chuyển 0…1, chạy nhanh 0…1. */ move: number; run: number; /** Pha bước (radian). */ ph: number; /** Nhịp thở −1…1. */ br: number;
@@ -236,6 +236,13 @@ export interface Recipe {
   /** Tay đặt theo điểm nắm: [vai, khuỷu, cổ tay]. */ arms?: [string, string, string][];
   /** Con bay (gốc ở độ cao fly). */ fly?: boolean; /** Cho phép bộ phận cắm xuống đất bao nhiêu khi ra đòn (m). */ dig?: number; /** Đổ về bên nào (1 phải), góc đổ. */ fall?: number; fallPitch?: number;
   pose(n: MobNodes, b: Beat, F: Foot[], r: Rig): void;
+  /**
+   * Cú gục riêng: đặt thân, đầu, chân cho phần `k` 0…1 của cú gục, ngã lệch bên `s` (1 phải, −1 trái); trả về độ cao còn bay (m).
+   * Khung tự nối mượt từ thế đang đứng, hạ thân cho bộ phận đỡ vừa chạm đất và kê bàn chân theo mặt đất. Không có: đổ nghiêng kiểu chung.
+   */
+  die?(n: MobNodes, k: number, s: 1 | -1, F: Foot[], r: Rig): number; down?: Down;
+  /** Tay buông theo cú gục, gọi khi thân đã nằm đúng độ cao nên đích của bàn tay tính thẳng từ mặt đất. */ limp?(n: MobNodes, k: number, s: 1 | -1, r: Rig): void;
+  /** Việc làm sau cùng, khi mọi khớp đã yên (kéo dây cáp tới móc…). */ late?(n: MobNodes, r: Rig): void;
   light?(b: Beat): number;
   /** Tầm bao để không bị cắt khung hình (m). */ reach?: number;
 }
@@ -245,6 +252,9 @@ function frame(dir: THREE.Vector3, pole: THREE.Vector3, out: THREE.Quaternion) {
 
 export class Rig {
   names: string[] = []; up: number[] = []; rest: THREE.Vector3[] = []; local: THREE.Vector3[] = []; legs: LimbData[] = []; arms: Record<string, LimbData> = {}; feet: Foot[] = [];
+  /** Cú gục riêng: độ hạ thân theo từng nấc, ngã phải và ngã trái; chỗ nhớ tạm thế đang đứng. */
+  private sink: [number[], number[]] = [[0, 0], [0, 0]]; private keepQ: THREE.Quaternion[] = []; private keepP: THREE.Vector3[] = []; private keepF: Foot[] = []; private weighing = false;
+  /** Các đỉnh của từng bàn chân, tính từ cổ chân. */ private soles: THREE.Vector3[][] = [];
   geo!: THREE.BufferGeometry; lamp!: THREE.BufferGeometry; drop = [0, 0, 0, 0, 0, 0, 0, 0, 0]; liftW = [...this.drop]; liftX = [...this.drop]; liftH = [...this.drop];
   constructor(public r: Recipe) {
     const add = (n: string, up: string, x: number, y: number, z: number) => { this.names.push(n); const i = up ? this.names.indexOf(up) : -1; if (up && i < 0) throw new Error(`khớp ${n} thiếu cha ${up}`); this.up.push(i); const p = new THREE.Vector3(x, y, z); this.rest.push(p); this.local.push(i < 0 ? p.clone() : p.clone().sub(this.rest[i])); };
@@ -254,7 +264,7 @@ export class Rig {
       const u = B.clone().sub(A), l = C.clone().sub(B), d = C.clone().sub(A).normalize(), pole = u.clone().addScaledVector(d, -u.dot(d)); if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1); pole.normalize();
       const la = u.length(), lb = l.length(); return { a, b, c, up, la, lb, qa: frame(u.normalize(), pole, Q()).invert(), qb: frame(l.normalize(), pole, Q()).invert(), pole, foot: C.clone(), phase };
     };
-    for (const [a, b, c, pr, pl] of r.legs ?? []) for (const [s, p] of [['R', pr], ['L', pl]] as const) { this.legs.push(limb(a + s, b + s, c + s, p)); this.feet.push({ x: 0, y: 0, z: 0, pitch: 0, air: 0 }); }
+    for (const [a, b, c, pr, pl] of r.legs ?? []) for (const [s, p] of [['R', pr], ['L', pl]] as const) { this.legs.push(limb(a + s, b + s, c + s, p)); this.feet.push({ x: 0, y: 0, z: 0, pitch: 0, air: 0, lie: 0 }); }
     for (const [a, b, c] of r.arms ?? []) { const pair = this.names.includes(a + 'R'); for (const s of pair ? ['R', 'L'] : ['']) this.arms[a + s] = limb(a + s, b + s, c + s, 0); }
     const s = new Carve(this.names, this.rest), g = new Carve(this.names, this.rest); s.twin = g; r.carve(s, g); this.geo = s.build(); this.lamp = g.build();
   }
@@ -276,7 +286,20 @@ export class Rig {
   point(n: MobNodes, bone: string, at: P3, out: THREE.Vector3): THREE.Vector3 { out.set(...at).sub(this.rest[this.names.indexOf(bone)]); for (let i = this.names.indexOf(bone); i >= 0; i = this.up[i]) out.applyQuaternion(n[this.names[i]].quaternion).add(n[this.names[i]].position); return out; }
   spin(n: MobNodes, bone: string, out: THREE.Quaternion): THREE.Quaternion { out.identity(); for (let i = this.names.indexOf(bone); i >= 0; i = this.up[i]) out.premultiply(n[this.names[i]].quaternion); return out; }
   reset(n: MobNodes) { for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; o.position.copy(this.local[i]); o.quaternion.identity(); o.scale.set(1, 1, 1); } }
-  private along(l: number[], k: number) { const i = Math.min(7.999, k * 8), j = Math.floor(i); return mix(l[j], l[j + 1], i - j); }
+  private along(l: number[], k: number) { const m = l.length - 1, i = Math.min(m - 0.001, k * m), j = Math.floor(i); return mix(l[j], l[j + 1], i - j); }
+  /** Cú gục riêng của loài, nối từ thế đang có trong `n`. */
+  private collapse(n: MobNodes, p: MobPose) {
+    const s = p.seed < 0.5 ? 1 : -1, k = p.dead, w = span(k, 0, 0.14), body = n[this.names[0]], D = this.r.down!;
+    if (w < 1) { for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; (this.keepQ[i] ??= Q()).copy(o.quaternion); (this.keepP[i] ??= V3()).copy(o.position); } this.feet.forEach((F, i) => { this.keepF[i] = { ...F }; }); }
+    this.reset(n); for (const F of this.feet) F.x = F.y = F.z = F.pitch = F.air = F.lie = 0;
+    const air = this.r.die!(n, k, s, this.feet, this), lift = this.along(this.sink[s > 0 ? 0 : 1], k);
+    // Lún thì nâng ngay; còn hở thì rơi nhanh dần cho tới lúc chạm đất
+    if (!this.weighing) { body.position.y += air + (lift < 0 ? lift * plunge(k, D.from, D.hit) : lift); this.r.limp?.(n, k, s, this); }
+    if (w < 1) {
+      for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; o.quaternion.copy(_Qi.copy(this.keepQ[i]).slerp(o.quaternion, w)); o.position.lerpVectors(this.keepP[i], o.position, w); }
+      this.feet.forEach((F, i) => { const o = this.keepF[i]; F.x = mix(o.x, F.x, w); F.y = mix(o.y, F.y, w); F.z = mix(o.z, F.z, w); F.pitch = mix(o.pitch, F.pitch, w); F.air = mix(o.air, F.air, w); F.lie *= w; });
+    }
+  }
   animate(n: MobNodes, p: MobPose, g: THREE.MeshBasicMaterial) {
     const r = this.r, b = BEAT, G = r.gait, body = n[this.names[0]], h0 = this.local[0].y; this.reset(n);
     const u = 1 - p.strike, live = 1 - span(p.dead, 0, 0.25);
@@ -286,7 +309,7 @@ export class Rig {
     b.B = p.swing > 0 ? span(p.swing, 0, SWING.back) * (1 - span(p.swing, SWING.go, 1)) * live : 0; b.H = p.swing > 0 ? span(p.swing, SWING.go, 1) * (1 - span(p.swing, SWING.hold, SWING.end)) * live : 0;
     body.position.y += b.br * 0.006 * h0;
     for (let i = 0; i < this.feet.length; i++) {
-      const F = this.feet[i], L = this.legs[i]; F.x = F.y = F.z = F.pitch = F.air = 0; if (!G) continue;
+      const F = this.feet[i], L = this.legs[i]; F.x = F.y = F.z = F.pitch = F.air = F.lie = 0; if (!G) continue;
       const k = p.gait + L.phase, f = k - Math.floor(k), S = G.stride * G.duty * b.move;
       if (f < G.duty) F.z = (f / G.duty - 0.5) * S; else { const w = (f - G.duty) / (1 - G.duty), e = w * w * (3 - 2 * w); F.z = (0.5 - e) * S; F.y = Math.sin(w * Math.PI) * G.lift * b.move; F.pitch = -Math.sin(w * Math.PI * 1.5) * (G.toe ?? 0.6) * b.move; }
     }
@@ -294,17 +317,21 @@ export class Rig {
     r.pose(n, b, this.feet, this);
     body.position.y += this.along(this.liftW, b.W) + this.along(this.liftX, b.X) + this.along(this.liftH, b.H);
     if (b.stun > 0) { const q = b.stun * (this.legs.length || r.fly ? 1 : 0.2); body.rotation.z += Math.sin(p.t * 7.3) * 0.1 * q; body.rotation.x += (Math.sin(p.t * 5.1) * 0.05 - 0.07) * q; body.position.x += Math.sin(p.t * 7.3 + 0.7) * 0.05 * h0 * q; body.position.y -= 0.07 * h0 * (this.legs.length ? q : 0); if (n.head) { n.head.rotation.x -= 0.32 * b.stun; n.head.rotation.z += Math.sin(p.t * 6.1) * 0.24 * b.stun; } }
-    if (p.dead > 0) {
-      const k = p.dead, side = r.fall ?? 1, a = Math.min(1, (k / 0.78) ** 2) - Math.sin(sat((k - 0.78) / 0.22) * Math.PI) * 0.05;
+    const own = p.dead > 0 && !!r.die, tip = own ? 0 : p.dead;
+    if (own) this.collapse(n, p);
+    if (tip > 0) {
+      const k = tip, side = r.fall ?? 1, a = Math.min(1, (k / 0.78) ** 2) - Math.sin(sat((k - 0.78) / 0.22) * Math.PI) * 0.05;
       _e.set((r.fallPitch ?? 0) * a, 0, -side * 1.5 * a); body.quaternion.premultiply(_Qa.setFromEuler(_e)); body.position.y += this.along(this.drop, k); body.position.x -= side * h0 * 0.35 * a;
       if (n.head) n.head.rotation.z += side * 0.18 * a;
     }
     for (let i = 0; i < this.legs.length; i++) {
-      const L = this.legs[i], F = this.feet[i], air = Math.max(F.air, span(p.dead, 0, 0.35)); let x = L.foot.x + F.x, y = L.foot.y + F.y, z = L.foot.z + F.z;
+      const L = this.legs[i], F = this.feet[i], air = Math.max(F.air, span(tip, 0, 0.35)); let x = L.foot.x + F.x, y = L.foot.y + F.y, z = L.foot.z + F.z;
       _e.set(F.pitch, 0, 0); _Qi2.setFromEuler(_e);
-      if (air > 0) { _P2.copy(L.foot); _P2.x += F.x; _P2.y += F.y + p.dead * 0.1 * h0; _P2.z += F.z + p.dead * 0.12 * h0 * (i % 4 < 2 ? 1 : -1); _P2.sub(this.local[0]).applyQuaternion(body.quaternion).add(body.position); x = mix(x, _P2.x, air); y = mix(y, _P2.y, air); z = mix(z, _P2.z, air); _Qi2.slerp(_Q2.copy(body.quaternion).multiply(_Qa.setFromEuler(_e)), air); }
+      if (air > 0) { _P2.copy(L.foot); _P2.x += F.x; _P2.y += F.y + tip * 0.1 * h0; _P2.z += F.z + tip * 0.12 * h0 * (i % 4 < 2 ? 1 : -1); _P2.sub(this.local[0]).applyQuaternion(body.quaternion).add(body.position); x = mix(x, _P2.x, air); y = mix(y, _P2.y, air); z = mix(z, _P2.z, air); _Qi2.slerp(_Q2.copy(body.quaternion).multiply(_Qa.setFromEuler(_e)), air); }
+      if (own) { let g = 0; for (const q of this.soles[i] ?? []) g = Math.max(g, -_P2.copy(q).applyQuaternion(_Qi2).y); y = Math.max(mix(y, g, F.lie), g); }
       this.solve(n, L, x, y, z, _Qi2);
     }
+    r.late?.(n, this);
     const base = r.idle ?? 1.25, lit = r.light ? r.light(b) : base * (1 + 0.08 * b.br) + b.W * 2 + b.X * 1.6 + b.H * 0.6 + Math.abs(b.shake) * 0.4;
     setGlow(g, mix(b.stun > 0 ? mix(lit, base * (Math.sin(p.t * 31) > 0.2 ? 0.75 : 0.12), sat(b.stun * 2)) : lit, 0.05, span(p.dead, 0.1, 0.75)), g.userData.hex as number);
   }
@@ -318,13 +345,21 @@ export class Rig {
   /** Đo thử lúc đổ và lúc ra đòn để con vật nằm đúng mặt đất, không lún. */
   settle() {
     const m = this.spawn(), v = new THREE.Vector3(), t = new THREE.Vector3(), M = this.names.map(() => new THREE.Matrix4()), P = this.geo.attributes.position, S = this.geo.attributes.skinIndex, W = this.geo.attributes.skinWeight, inv = this.rest.map((q) => new THREE.Matrix4().makeTranslation(-q.x, -q.y, -q.z)), base = { t: 0, seed: 0, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, stun: 0, dead: 0 };
-    const low = (p: Partial<MobPose>) => { this.animate(m.nodes, { ...base, ...p }, m.glow); m.root.updateMatrixWorld(true); this.names.forEach((q, i) => M[i].multiplyMatrices(m.nodes[q].matrixWorld, inv[i])); let y = 1e9; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const a = t.copy(v).applyMatrix4(M[S.getX(i)]).y * W.getX(i), w = W.getY(i); y = Math.min(y, w ? a + t.copy(v).applyMatrix4(M[S.getY(i)]).y * w : a); } return y; };
+    const low = (p: Partial<MobPose>, on?: Set<number>) => { this.animate(m.nodes, { ...base, ...p }, m.glow); m.root.updateMatrixWorld(true); this.names.forEach((q, i) => M[i].multiplyMatrices(m.nodes[q].matrixWorld, inv[i])); let y = 1e9; for (let i = 0; i < P.count; i++) { if (on && !on.has(S.getX(i))) continue; v.fromBufferAttribute(P, i); const a = t.copy(v).applyMatrix4(M[S.getX(i)]).y * W.getX(i), w = W.getY(i); y = Math.min(y, w ? a + t.copy(v).applyMatrix4(M[S.getY(i)]).y * w : a); } return y; };
     const drop = [0], pull = (f: (k: number) => Partial<MobPose>) => { const l = [0]; for (let k = 1; k <= 8; k++) l.push(Math.max(0, -(this.r.dig ?? 0.01) - low(f(k / 8)))); return l; };
-    for (let k = 1; k <= 8; k++) { const y = low({ dead: k / 8 }); drop.push(this.r.fly ? -y * sat(k / 6) : -y); }
+    if (!this.r.die) for (let k = 1; k <= 8; k++) { const y = low({ dead: k / 8 }); drop.push(this.r.fly ? -y * sat(k / 6) : -y); }
     if (!this.r.fly) { this.liftW = pull((k) => ({ wind: ramp(k) * 0.8 })); this.liftX = pull((k) => ({ strike: 0.98 - 0.16 * ramp(k) })); this.liftH = pull((k) => ({ swing: SWING.go + (1 - SWING.go) * ramp(k) })); }
-    this.drop = drop; m.glow.dispose();
+    this.drop = drop;
+    if (this.r.die && this.r.down) {
+      this.legs.forEach((L, k) => { const c = this.names.indexOf(L.c), pts: THREE.Vector3[] = []; for (let i = 0; i < P.count; i++) if (S.getX(i) === c) pts.push(new THREE.Vector3().fromBufferAttribute(P, i).sub(this.rest[c])); this.soles[k] = rim(pts); });
+      const N = 24, on = new Set(this.r.down.on.map((q) => this.names.indexOf(q))), side = (seed: number) => Array.from({ length: N + 1 }, (_, k) => (k ? -low({ dead: k / N, seed }, on) : 0));
+      this.weighing = true; this.sink = [side(0.2), side(0.8)]; this.weighing = false;
+    }
+    m.glow.dispose();
   }
 }
+/** Lọc lấy các đỉnh nhô ra xa nhất theo 26 hướng: đủ để biết khối chạm đất ở đâu dù xoay thế nào. */
+const rim = (pts: THREE.Vector3[]) => { const out = new Set<THREE.Vector3>(); for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { let top = -Infinity, best: THREE.Vector3 | undefined; for (const p of pts) { const d = p.x * x + p.y * y + p.z * z; if (d > top) { top = d; best = p; } } if (best) out.add(best); } return [...out]; };
 /** Ngược của bậc mềm 3x² − 2x³: tham số cho ra giá trị k. */
 const ramp = (k: number) => 0.5 - Math.sin(Math.asin(1 - 2 * k) / 3);
 const _Qi2 = Q(), _Q2 = Q(), _P2 = V3(), IDENTITY = new THREE.Matrix4();
@@ -333,8 +368,12 @@ const BEAT: Beat = { t: 0, seed: 0, move: 0, run: 0, ph: 0, br: 0, W: 0, X: 0, s
 /** Loài quái từ một công thức: khuôn nặn một lần ở con đầu tiên. `stride`: quãng đường một chu kỳ bước (m). */
 export function species(r: Recipe): SpeciesDef & { stride: number } {
   let rig: Rig | null = null; const get = () => { if (!rig) { rig = new Rig(r); rig.settle(); } return rig; };
-  return { stride: r.gait?.stride ?? 1.5, build: () => get().spawn(), animate: (n, p, g) => get().animate(n, p, g) };
+  return { stride: r.gait?.stride ?? 1.5, down: r.down, build: () => get().spawn(), animate: (n, p, g) => get().animate(n, p, g) };
 }
+/** Rơi: nhanh dần từ a tới b. */
+export const plunge = (x: number, a: number, b: number) => sat((x - a) / (b - a)) ** 2;
+/** Nhô lên rồi về 0 trong khoảng a…b. */
+export const bump = (x: number, a: number, b: number) => Math.sin(Math.PI * sat((x - a) / (b - a)));
 /** Xoay nối tiếp một khớp quanh ba trục (không cấp phát). */
 export const turn = (o: THREE.Object3D, x: number, y = 0, z = 0) => { o.rotation.set(o.rotation.x + x, o.rotation.y + y, o.rotation.z + z); };
 

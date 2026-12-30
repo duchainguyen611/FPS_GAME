@@ -30,11 +30,11 @@ export function rayUnit(u: Unit, o: { x: number; y: number; z: number }, d: { x:
   return best;
 }
 
-const PARTS = new Map<MobKind, { parts: Part[]; cut: Part[] }>();
-/** Vùng trúng đạn của một loài (dựng một lần). */
+const PARTS = new Map<MobKind, { parts: Part[]; cut: Part[]; raised: Part[] }>();
+/** Vùng trúng đạn của một loài (dựng một lần); `raised`: mọi vùng lúc đang báo đòn. */
 export function mobParts(kind: MobKind) {
   let p = PARTS.get(kind);
-  if (!p) { const b = BODIES[kind]; PARTS.set(kind, p = { parts: b.parts.map(([id, ...box]) => partOf(id, box)), cut: [partOf('cut', b.cut)] }); }
+  if (!p) { const b = BODIES[kind], parts = b.parts.map(([id, ...box]) => partOf(id, box)); PARTS.set(kind, p = { parts, cut: [partOf('cut', b.cut)], raised: b.raised ? [...parts, ...b.raised.map(([id, ...box]) => partOf(id, box))] : parts }); }
   return p;
 }
 /** Nửa bề ngang và nửa bề dài thân (m), tính từ các vùng trúng đạn. */
@@ -89,7 +89,7 @@ export class Mobs {
 
   clear() { this.list = []; }
   get(id: number) { return this.list.find((o) => o.id === id); }
-  unit(o: Mob): Unit { const p = mobParts(o.kind); return { x: o.x, y: o.y + MOBS[o.kind].fly, z: o.z, yaw: o.yaw, reach: MOBS[o.kind].height + 0.9, parts: p.parts, over: o.state === 'wind' ? p.cut : undefined }; }
+  unit(o: Mob): Unit { const p = mobParts(o.kind); return { x: o.x, y: o.y + MOBS[o.kind].fly, z: o.z, yaw: o.yaw, reach: MOBS[o.kind].height + 0.9, parts: o.state === 'wind' ? p.raised : p.parts, over: o.state === 'wind' ? p.cut : undefined }; }
   /** Thả một con. `old`: con kẹt hoặc Hộ vệ trở lại, giữ máu và số riêng. */
   add(kind: MobKind, x: number, z: number, summoned = false, old?: Pick<Mob, 'hp' | 'max' | 'id' | 'called'>): Mob {
     const m = this.m, t = m.time, max = old?.max ?? m.mobHp(kind), lair = CAVES.findIndex((c) => c.stage === m.stage && x > c.minX - 0.01 && x < c.maxX + 0.01 && z > c.minZ && z < c.maxZ), side = lair < 0 ? 0 : CAVES[lair].side;
