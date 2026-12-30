@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Bone, Group, Scene, Skeleton, SkinnedMesh } from 'three';
+import { Bone, Group, Scene, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { disposeSkeletons } from '../src/game/assets';
 import { Game } from '../src/game/game';
 
@@ -23,6 +23,30 @@ describe('match lifecycle', () => {
     const resetMatch = (Game.prototype as unknown as { resetMatch: (this: typeof game) => void }).resetMatch;
     resetMatch.call(game);
     for (const state of Object.values(previousActors)) expect(state.size).toBe(0);
+  });
+
+  it('hides the protection rings and the HUD notices of the match being left, and reuses the rings', () => {
+    type Rings = { shieldRings: Map<number, Group>; spareRings: Group[] };
+    const proto = Game.prototype as unknown as Record<'clearCharacterModels' | 'clearShieldRings', (this: unknown) => void>
+      & { updateShieldRings: (this: unknown, alpha: number, view: unknown) => void };
+    const actor = (id: number) => ({ id, alive: true, spawnProtectedUntil: 3, prevPos: new Vector3(id, 0, 0), pos: new Vector3(id, 0, 0) });
+    const scene = new Scene(), leaveMatch = vi.fn();
+    const game = {
+      models: new Map(), selfModel: null, scene, time: 0, inf: null, chars: [actor(1), actor(2)],
+      shieldRings: new Map(), spareRings: [], hud: { leaveMatch, spawnShield() {} }, clearShieldRings: proto.clearShieldRings,
+    } satisfies Rings & Record<string, unknown>;
+    const shown = () => scene.children.filter((ring) => ring.visible).length;
+
+    proto.updateShieldRings.call(game, 1, game.chars[0]);
+    expect(shown()).toBe(2);
+    proto.clearCharacterModels.call(game);
+    expect(shown()).toBe(0);
+    expect(leaveMatch).toHaveBeenCalledOnce();
+
+    game.chars = [actor(3), actor(4)];
+    proto.updateShieldRings.call(game, 1, game.chars[0]);
+    expect(shown()).toBe(2);
+    expect(scene.children).toHaveLength(2);
   });
 
   it('disposes a bone texture once when the mesh and outline share a skeleton', () => {

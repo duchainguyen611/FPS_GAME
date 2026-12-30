@@ -10,6 +10,7 @@ import { watchActivity } from './core/userActivity';
 import { clickKind, UiClick } from './audio/uiClick';
 import { openNavs } from './world/navStore';
 import { navReady, warmNavs } from './world/navWarm';
+import { isWeakGpu, probeGpu } from './game/frameLoad';
 import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
 import type { Difficulty } from './ai/types';
 import { closeShots, openShots, warmWeaponIcons } from './game/weaponIcons';
@@ -32,8 +33,12 @@ import './ui/hudSkin.css';   // sau cùng: đè lên CSS riêng của từng ch�
 const KEY = 'diem-nong-settings';
 const defaults: Settings = DEFAULT_SETTINGS;
 
+/** Chưa chọn đồ họa bao giờ: card yếu bắt đầu ở mức Thấp, còn lại mức Trung bình. Đã chọn rồi thì giữ đúng lựa chọn đó. */
+const firstQuality = (): Settings['quality'] => (isWeakGpu(probeGpu()) ? 'low' : defaults.quality);
 function load(): Settings {
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...defaults }; }
+  let saved: Partial<Settings> = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* cài đặt hỏng: dùng mặc định */ }
+  return { ...defaults, ...saved, quality: saved.quality ?? firstQuality() };
 }
 const settings = load();
 if (!isMapId(settings.map)) settings.map = DEFAULT_SETTINGS.map;

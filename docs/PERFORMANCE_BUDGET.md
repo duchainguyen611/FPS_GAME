@@ -43,8 +43,24 @@ Ngân sách tài nguyên (đề xuất):
 | `map_hue.glb` | 7.163.348 byte | `ls -la` |
 | Nhân vật (10 file) | 89.360 – 124.040 byte | `ls -la` |
 | `tp_animations.glb` | 1.388.152 byte | `ls -la` |
-| FPS, frame time, draw call, CPU AI, heap, VRAM, thời gian tải | **CHƯA ĐO** | G0-08 |
+| FPS trên card tích hợp thật, VRAM | **CHƯA ĐO** (máy đo chỉ có RTX 3060) | G0-08 |
 | Số tam giác mọi tài nguyên | **CHƯA ĐO** | G0-04, G0-05, G0-07 |
+
+### Mức Thấp, đo 2026-12-30
+Máy đo: Ryzen 5 5600X, RTX 3060, cửa sổ 1366×768 (vẽ 1024×576), bản dev. GPU: đồng hồ GPU, số giữa của 4 hướng nhìn, trước → sau khi có bản shader nhẹ. FPS: CPU bị hãm chậm 3 lần nhưng card vẫn là RTX 3060, nên chỉ nói lên phía CPU.
+| Chế độ | Lệnh vẽ | GPU ms/khung | FPS khi hãm CPU 3 lần |
+| --- | --- | --- | --- |
+| Đặt lõi, Cung Đình | 137 | 1,33 → 0,73 | 53 |
+| Đặt lõi, Phố Biển | 143 | 0,99 → 0,89 | 77 |
+| Đặt lõi, Ngõ Nhỏ / Thành Phố | — | — | 73 / 83 |
+| Vua súng / Tử chiến | — | — | 39 / 44 |
+| Đấu đội | 93 | 0,96 → 0,82 | 65 |
+| Đại Dịch | 104 | 0,99 → 1,02 | 65 |
+| Vượt ải 1 / 12 | 95 / 125 | 0,71 → 0,65 / 1,01 → 0,80 | 85 / 86 |
+
+Bấm vào Vượt ải (hãm CPU 3 lần, đo xen kẽ trong cùng một trang): dựng lại 12 boss 2.999–3.097 ms, lấy boss từ kho 621–730 ms; khung đứng dài nhất 3,5–3,6 giây → 0,9–1,2 giây.
+
+Vào sảnh 28–29 giây. Bộ nhớ JavaScript sau khi dọn: 1.404 MB, trong đó 510 MB là hình khối của 8 bản đồ dựng sẵn.
 
 ## 4. Cách đo
 - Đồ họa: `node scripts/gfx-cost.mjs --map=<map> --q=<mức> --rounds=3` (đo xen kẽ, lấy trung vị).

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import './singlePass';   // trước mọi vật liệu
+import { FrameLoad, gpuNameOf, isWeakGpu, probeGpu } from './frameLoad';
 import { keybinds } from '../core/keybinds';
 import { newStreak, streakCall, STREAK_VOICE } from './killstreak';
 import { DM_BOT_GUNS } from './match';
@@ -453,14 +455,10 @@ export class Game implements BotWorld {
   private shake = 0;
   private shadowFrame = 0;
   private nextShadowAt = 0;
-  /** Độ phân giải động: tỉ lệ so với độ phân giải gốc của mức chất lượng (0,6..1). */
-  private resScale = 1;
-  private frameEma = 16.7;
-  private slowFor = 0;
-  private fastFor = 0;
-  private upBlockedUntil = 0;
-  /** Bậc giảm tải (máy yếu): lần gần nhất đổi bậc → chờ rồi mới đổi tiếp. */
-  private perfBlockedUntil = 0;
+  /** Tự giảm tải: độ phân giải đang vẽ và bậc hiệu ứng, xem frameLoad.ts. */
+  private load = new FrameLoad();
+  /** JavaScript của khung vừa rồi chạy hết bao lâu (ms). */
+  private frameCpu = 0;
   private appliedQuality: string | null = null;
   private detailRemoved = false;
   private lostTimer: ReturnType<typeof setTimeout> | null = null;
@@ -523,7 +521,8 @@ export class Game implements BotWorld {
 
   constructor(container: HTMLElement, settings: Settings) {
     this.settings = settings;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Khử răng cưa của màn hình chỉ có ích ở mức Thấp (mức khác hậu kỳ tự làm) mà tốn bộ nhớ và băng thông ở mọi mức: card yếu thì bỏ
+    this.renderer = new THREE.WebGLRenderer({ antialias: !isWeakGpu(probeGpu()), powerPreference: 'high-performance' });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -811,8 +810,7 @@ export class Game implements BotWorld {
       voice.on = was.radio;
       this.rehearsing = audio.muted = false;
       document.body.classList.remove('rehearsing');
-      this.frameEma = 16.7;
-      this.slowFor = this.fastFor = 0;
+      this.load.reset();
     }
   }
 
@@ -1373,10 +1371,7 @@ export class Game implements BotWorld {
   /** Áp mức đồ họa đang chọn ngay lập tức. */
   private applyGraphics() {
     const q = this.settings.quality;
-    this.resScale = 1;
-    this.frameEma = 16.7;
-    this.slowFor = this.fastFor = 0;
-    this.upBlockedUntil = 0;
+    this.load.reset();
     const ratio = this.basePixelRatio();
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     // Đổi mức đồ họa → thử lại đầy đủ hiệu ứng (bậc giảm tải tính lại từ đầu)
@@ -1487,6 +1482,8 @@ export class Game implements BotWorld {
     for (const model of this.models.values()) this.removeCharacterModel(model);
     this.models.clear();
     this.selfModel = null;
+    this.clearShieldRings();
+    this.hud.leaveMatch();
   }
 
   private removeCharacterModel(model: CharacterModel | GlbCharacterModel) {
@@ -2879,18 +2876,20 @@ export class Game implements BotWorld {
         const cv = this.renderer.domElement;
         this.fpsEl.textContent = `${Math.round(this.fpsFrames * 1000 / (now - this.fpsLast))} FPS
 chậm nhất ${this.fpsWorst.toFixed(0)} ms
-${calls} lệnh vẽ${this.resScale < 1 ? `\nđộ phân giải ${Math.round(this.resScale * 100)}%` : ''}
+${calls} lệnh vẽ${this.load.scale < 1 ? `\nđộ phân giải ${Math.round(this.load.scale * 100)}%` : ''}
 vẽ ${cv.width}×${cv.height}
 ${this.postfx.describe()}
 ${this.gpuName()}`;
       }
       this.fpsFrames = 0; this.fpsWorst = 0; this.fpsLast = now;
     }
-    this.adaptResolution(rawDt, now);
+    this.adaptResolution(rawDt, this.frameCpu, now);
+    const cpuFrom = performance.now();
     const alpha = this.advance(dt);
     if (!this.running) this.lobbyPaint?.();
     if (this.lobbyIdle) return;
     this.render(alpha, this.paused && !this.online ? 0 : dt);
+    this.frameCpu = performance.now() - cpuFrom;
   }
 
   /** Sảnh phủ ảnh tĩnh kín màn hình (main.ts): không vẽ cảnh 3D nằm khuất phía sau, máy mát và bấm nút mượt hơn. */
@@ -2948,28 +2947,10 @@ ${this.gpuName()}`;
     this.hiddenDt = 0;
   }
 
-  /** Card đồ họa tích hợp trong CPU (yếu): Intel, AMD Radeon Graphics / Vega trong APU, card điện thoại, vẽ bằng CPU. */
-  private weakGpu(): boolean {
-    return /intel|uhd|iris|radeon(\(tm\))? graphics|vega \d+ graphics|mali|adreno|powervr|apple|swiftshader|llvmpipe|basic render/i.test(this.gpuName());
-  }
-
   private gpuLabel: string | null = null;
   /** Tên card đồ họa đang vẽ game (để so FPS giữa trình duyệt và launcher có cùng card không). */
-  private gpuName(): string {
-    if (this.gpuLabel === null) {
-      let name = '';
-      try {
-        const gl = this.renderer.getContext();
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-        // "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)" → "NVIDIA GeForce RTX 3050 Laptop GPU"
-        const m = /^ANGLE \([^,]*,\s*(.+?)(?:\s*\(0x[0-9a-f]+\))?(?:\s+Direct3D.*)?,/i.exec(name);
-        if (m) name = m[1];
-      } catch { /* trình duyệt giấu tên card */ }
-      this.gpuLabel = name;
-    }
-    return this.gpuLabel;
-  }
+  private gpuName() { return (this.gpuLabel ??= gpuNameOf(this.renderer.getContext())); }
+  private weakGpu() { return isWeakGpu(this.gpuName()); }
 
   /** Độ phân giải gốc theo mức chất lượng (mức Cao: theo màn hình nhưng tối đa 1,25×). */
   private basePixelRatio() {
@@ -2977,47 +2958,14 @@ ${this.gpuName()}`;
     return q === 'low' ? 0.75 : q === 'medium' ? 1 : q === 'ultra' ? Math.max(1.25, Math.min(window.devicePixelRatio * 1.25, 2)) : Math.min(window.devicePixelRatio, 1.25);
   }
 
-  /**
-   * Độ phân giải động: FPS tụt dưới ~50 liên tục 1 giây → giảm 10% độ phân giải cơ sở.
-   * Mượt ổn định (≥ ~57 FPS) 5 giây → tăng lại 5%. Vừa phải giảm thì 20 giây sau mới thử tăng.
-   */
-  private adaptResolution(rawDt: number, now: number) {
+  /** Tự giảm tải khi FPS tụt, trả lại khi mượt: luật ở frameLoad.ts. `cpuMs`: phần JavaScript của khung vừa rồi. */
+  private adaptResolution(rawDt: number, cpuMs: number, now: number) {
     if (!this.running || this.paused || this.gfxBusy || rawDt > 0.1 || rawDt <= 0) return;
-    const low = this.settings.quality === 'low';
-    if (low && !this.weakGpu()) return;
-    // Mức Thấp đã vẽ 75% kích thước cửa sổ. Chỉ giảm thêm một bậc trên GPU yếu.
-    const minScale = low ? 0.9 : 0.75;
-    const ms = rawDt * 1000;
-    this.frameEma += (ms - this.frameEma) * 0.1;
-    this.slowFor = this.frameEma > 20 ? this.slowFor + rawDt : 0;
-    this.fastFor = this.frameEma < 17.6 ? this.fastFor + rawDt : 0;
-    // Đã hạ độ phân giải hết mức mà vẫn giật 3 giây → giảm bớt hiệu ứng nặng (khử răng cưa, bloom, bóng đổ);
-    // mượt lâu (30 giây ở 100% độ phân giải) thì thử trả lại một bậc
-    if (!low && this.slowFor > 3 && this.resScale <= minScale && this.postfx.perf < 3 && now > this.perfBlockedUntil) {
-      this.slowFor = 0;
-      this.perfBlockedUntil = now + 8000;
-      this.stepPerf(this.postfx.perf + 1);
-      return;
-    }
-    if (!low && this.fastFor > 30 && this.resScale >= 1 && this.postfx.perf > 0 && now > this.perfBlockedUntil + 60000) {
-      this.fastFor = 0;
-      this.perfBlockedUntil = now;
-      this.stepPerf(this.postfx.perf - 1);
-      return;
-    }
-    let next = this.resScale;
-    if (this.slowFor > 1 && this.resScale > minScale) {
-      next = Math.max(minScale, this.resScale - 0.1);
-      this.upBlockedUntil = now + 20000;
-    } else if (this.fastFor > 5 && this.resScale < 1 && now > this.upBlockedUntil) {
-      next = Math.min(1, this.resScale + 0.05);
-    }
-    if (next !== this.resScale) {
-      this.resScale = next;
-      this.slowFor = this.fastFor = 0;
-      this.renderer.setPixelRatio(this.basePixelRatio() * next);
-      this.resize();
-    }
+    const act = this.load.step(rawDt, cpuMs, now, this.settings.quality === 'low', this.postfx.perf);
+    if (!act) return;
+    if ('perf' in act) { this.stepPerf(act.perf); return; }
+    this.renderer.setPixelRatio(this.basePixelRatio() * act.scale);
+    this.resize();
   }
 
   /** Đổi bậc giảm tải: cũng đổi kiểu bóng nên phải biên dịch trước như đổi mức đồ họa, không thì chính lúc đang giật lại đứng hình. */
@@ -3030,7 +2978,7 @@ ${this.gpuName()}`;
       this.postfx.setPerf(level);
       this.applyShadows();
       this.restartBlackWatch();
-      this.slowFor = this.fastFor = 0;
+      this.load.settle();
       this.mapsStale = true;
       console.info(`Giảm tải bậc ${level}`);
     });
@@ -3180,12 +3128,19 @@ ${this.gpuName()}`;
   }
 
   private shieldRings = new Map<number, THREE.Group>();
+  private spareRings: THREE.Group[] = [];
+  /** Hết trận: cất vòng của mọi người, trận sau lấy ra dùng lại. Không cất thì vòng của ai đang bất tử lúc thoát đứng lại mãi trong cảnh. */
+  private clearShieldRings() {
+    for (const g of this.shieldRings.values()) { g.visible = false; this.spareRings.push(g); }
+    this.shieldRings.clear();
+  }
   /** Vòng vàng quanh người đang bất tử sau hồi sinh (thấy ở cả góc nhìn thứ nhất lẫn thứ ba). */
   private updateShieldRings(alpha: number, view: Character) {
     for (const c of this.chars) {
       const left = c.alive && !this.inf?.turning(c) ? c.spawnProtectedUntil - this.time : 0;   // đang biến thành quái vật: hiệu ứng biến hình thay cho vòng vàng
       let g = this.shieldRings.get(c.id);
       if (left <= 0) { if (g) g.visible = false; continue; }
+      if (!g && (g = this.spareRings.pop())) this.shieldRings.set(c.id, g);
       if (!g) {
         g = new THREE.Group();
         const mat = new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });

@@ -482,6 +482,20 @@ export class Hud {
 
   clearFeed() { this.killfeed.innerHTML = ''; $('radio').innerHTML = ''; }
 
+  /**
+   * Rời trận: tắt mọi thứ báo chuyện của trận đó. Bảng sát thương giữ tới khi hồi sinh, dòng chữ giữa màn hình và số tiền thưởng chỉ đếm giờ
+   * trong trận, nên thoát lúc đang chết mà không tắt thì chúng theo sang trận sau, dù là chế độ khác.
+   */
+  leaveMatch() {
+    this.damageReport(null, []);
+    this.roundSummary('');
+    this.banner.clear();
+    this.clearFeed();
+    clearTimeout(this.mvpTimer);
+    this.centerTimer = this.moneyGainTimer = 0;
+    for (const el of [this.centerMsg, $('mvp'), $('money-gain')]) el.classList.remove('show');
+  }
+
   /** Bộ đàm: đồng đội AI báo vị trí địch, ném lựu, ập vào khu…; `monster`: boss Vượt ải nói, hiện cả trong phim. */
   radio(name: string, text: string, mine = false, monster = false) {
     const box = $('radio');

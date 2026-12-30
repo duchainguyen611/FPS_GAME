@@ -805,6 +805,11 @@ varying vec3 vDnNrm;`)
         vDnNrm = dnWn / max(length(dnWn), 1e-6);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
+// Mức Thấp vẽ thẳng ra màn hình nên three nén tông ngay trong shader (TONE_MAPPING), mức khác thì để hậu kỳ làm. Bản nhẹ cho card yếu:
+// một lượt nhiễu thay vì chín, không ảnh bề mặt, không gồ ghề; độ sáng trung bình giữ nguyên
+#ifdef TONE_MAPPING
+  #define DN_LITE
+#endif
 varying vec3 vDnPos;
 varying vec3 vDnNrm;
 uniform float dnStrength, dnBump;
@@ -823,7 +828,7 @@ vec3 dnTn = vec3(0.0, 0.0, 1.0);
 ${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
       .replace('#include <map_fragment>', untile === undefined ? '#include <map_fragment>' : UNTILE_MAP)
       .replace('#include <color_fragment>', `#include <color_fragment>
-#if DN_LAYER >= 0 || DN_LAYER == -2
+#if (DN_LAYER >= 0 || DN_LAYER == -2) && !defined(DN_LITE)
         if (dnTexOn > 0.5) {
           // Chiếu ảnh lên mặt hướng chính của khối; v = −y để ảnh đứng đúng chiều trên tường
           vec3 an = abs(vDnNrm);
@@ -857,6 +862,10 @@ ${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
         {
           vec3 p = vDnPos;
           float up = abs(vDnNrm.y);
+  #ifdef DN_LITE
+          dnBig = dnNoise(p * 0.5);
+          float g = mix(0.82, 1.07, dnBig) * mix(0.97, 0.94 * mix(0.86, 1.0, smoothstep(0.0, 1.4, p.y)), 1.0 - up);
+  #else
           // Loang màu lớn + bẩn vừa
           dnBig = dnNoise(p * 0.35) * 0.6 + dnNoise(p * 1.3) * 0.4;
           float g = mix(0.82, 1.07, dnBig);
@@ -868,11 +877,12 @@ ${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
           float dnPatch = smoothstep(0.62, 0.66, dnNoise(p * 0.22 + 7.0));
           // (có ảnh bề mặt thì hạt nhám theo nhiễu nhẹ đi: ảnh đã có vân thật)
           g *= mix(1.0, mix(mix(0.88, 1.06, grain), 1.0, 0.7 * dnUse) * mix(1.0, 0.88, dnPatch), up);
+  #endif
           diffuseColor.rgb *= mix(1.0, g, dnStrength);
         }
 #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-#if DN_LAYER != -1
+#if DN_LAYER != -1 && !defined(DN_LITE)
         {
           // Bump theo nhiễu: tường vữa sần, mặt đường nhám. Mờ dần ở xa để không nhấp nháy.
           float fade = smoothstep(28.0, 4.0, length(vViewPosition)) * dnBump;
@@ -1075,7 +1085,15 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
       uniform float time, clouds[5];
       varying vec3 vDir;
       ${NOISE_GLSL}
-      float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * dnNoise(p); p *= 2.03; a *= 0.5; } return s; }
+      // Mức Thấp (vẽ thẳng ra màn hình, xem DN_LITE): mây 3 lượt nhiễu thay vì 5, nhân lại cho mây dày như cũ
+      #ifdef TONE_MAPPING
+        #define OCTAVES 3
+        #define FULL 1.107
+      #else
+        #define OCTAVES 5
+        #define FULL 1.0
+      #endif
+      float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < OCTAVES; i++) { s += a * dnNoise(p); p *= 2.03; a *= 0.5; } return s * FULL; }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
