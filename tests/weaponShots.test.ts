@@ -50,10 +50,11 @@ describe('tiếng bắn riêng từng khẩu', () => {
     const base = (k: string) => k.replace(':s', ''), keys = Object.keys(WEAPON_SHOTS), prints = new Map(keys.map((k) => [k, shotPrint(WEAPON_SHOTS[k], 2)]));
     const close = keys.filter((k) => isFunGun(base(k))).flatMap((k) => keys.filter((o) => base(o) !== base(k)).map((o) => [k, o, printGap(prints.get(k)!, prints.get(o)!)] as const)).filter(([, , d]) => d < 2.5).map(([a, b, d]) => `${a} giống ${b}: ${d.toFixed(1)} dB`);
     expect(close).toEqual([]);
+    const normal = keys.filter((k) => !k.endsWith(':s') && !isFunGun(base(k))).map((k) => shotLoud(WEAPON_SHOTS[k], 2));
     for (const sil of [false, true]) {
       const loud = (fun: boolean) => keys.filter((k) => k.endsWith(':s') === sil && !k.startsWith('forge_') && isFunGun(base(k)) === fun).map((k) => shotLoud(WEAPON_SHOTS[k], 2)), old = loud(false);
-      // Trần rộng hơn sàn: súng ngắm gắn giảm thanh ngoài đời vẫn to hơn tiểu liên giảm thanh
-      for (const v of loud(true)) { expect(v).toBeGreaterThan(Math.min(...old) - 2); expect(v).toBeLessThan(Math.max(...old) + 3); }
+      // Giảm thanh của súng giải trí được to gần bằng súng thường (người dùng chê Sếu Đầu Đỏ, Mèo Mun bé, 2026-12-31), vẫn phải kém khẩu to nhất rõ rệt
+      for (const v of loud(true)) { expect(v).toBeGreaterThan(Math.min(...old) - 2); expect(v).toBeLessThan(sil ? Math.max(...normal) - 2 : Math.max(...old) + 3); }
     }
   });
 });

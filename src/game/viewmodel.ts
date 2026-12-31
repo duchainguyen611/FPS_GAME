@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { applyDraw, drawStyleFor } from './fpDraw';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { clamp } from '../core/math';
-import { applySwatArms, applyThiefArms, armSkinOf, fpModel, showSuppressor, swatArmsFor, weaponFile, outfitOf, type Outfit } from './assets';
+import { applySwatArms, applyThiefArms, armSkinOf, fpModel, looseSuppressor, showSuppressor, swatArmsFor, weaponFile, outfitOf, type Outfit } from './assets';
 import { muzzleFlashTexture } from './graphics';
 import { buildFlameProngs, flameTexture } from './effects';
 import type { Character } from './character';
@@ -314,7 +314,8 @@ export class ViewModel {
   private bombPend = { down: 0, reach: 0, key: new THREE.Vector3(), press: 0, lift: 0 };
   /** Hết động tác rút theo hình (≥ c.drawEnd): rút trong lúc tay gỡ bom đang rút xuống thì chạy lại từ đầu khi tay rút xong. */
   private lateDrawEnd = -1;
-  private drawEndOf(c: Character) { return Math.max(c.drawEnd, this.lateDrawEnd); }
+  /** Đang tháo / lắp ống giảm thanh cũng khoá bắn bằng drawEnd, nhưng súng vẫn trên tay: không phải đang rút. */
+  private drawEndOf(c: Character) { return c.muffle ? -1 : Math.max(c.drawEnd, this.lateDrawEnd); }
   /** Lựu đạn: tiến độ rút chốt, lấy đà, vung tay ném (giữ hình quả vừa ném tới hết động tác). */
   private pinAnim = -1;
   private lastPin = false;
@@ -570,12 +571,12 @@ export class ViewModel {
       // hai viên (hết giờ viên cũ, viên mới chưa tính) cũng vậy, không thì tay trái giật về ốp rồi quay lại
       const shellEnd = r.kind === 'gun' && !!def.shellReload && ((r.shell === 'end' && r.oneName === 'ReloadEnd') || (c.reloadEnd > 0 && (r.shell === 'start' || r.shell === 'loop')));
       const clip = drawing && r.kind !== 'knife' ? 'draw' as const : r.kind === 'gun' && (c.isReloading(time) || shellEnd) ? 'reload' as const : undefined;
-      const inspect = this.inspectT >= 0 ? this.inspectT : undefined;
+      const inspect = this.inspectT >= 0 ? this.inspectT : undefined, muffle = throwing ? undefined : c.muffleU(time);
       if (!oldDR()) {
         const reload = r.kind === 'gun' && c.isReloading(time) ? { t: time - (c.reloadEnd - c.loadTime(def)), dur: c.loadTime(def) } : undefined;
         const ds = r.kind === 'gun' && time < this.drawEndOf(c) && def.drawTime > 0 ? drawStyleFor(def.id, def.kind) : null;
         const draw = ds ? { p: Math.max(0, 1 - (this.drawEndOf(c) - time) / def.drawTime), tiltFrom: ds.tiltFrom, rackAt: ds.rackAt, rackBack: ds.rackBack } : undefined;
-        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, reload, draw, inspect });
+        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, reload, draw, inspect, muffle });
       } else {
         // Súng săn nạp từng viên: tiến độ không theo từng viên (không về chỗ cầm giữa các viên) — mở nạp 0→0,1,
         // nhét đạn 0,5, đóng nạp 0,5→1 (cửa sổ về chỗ cầm nằm trong đoạn đóng nạp)
@@ -587,7 +588,7 @@ export class ViewModel {
           : clip === 'reload' ? clamp(1 - (c.reloadEnd - time) / c.loadTime(def), 0, 1)
           : clip === 'draw' && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined;
         const feed = clip === 'reload' && def.shellReload && r.shell !== 'none' ? { phase: r.shell, q: prog, last: c.weapon.mag + 1 >= def.mag || c.weapon.reserve <= 1 } : undefined;
-        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, reload, feed, clip: held ? undefined : clip, clipP: held ? undefined : clipP, shotT: r.oneName === 'Fire' && r.one ? r.one.time : undefined, inspect, knife: r.kind === 'knife' && ka ? ka : undefined,
+        r.hands.update({ fire: r.trigT > 0 && !left ? 1 : 0, fireL: r.trigT > 0 && left ? 1 : 0, dt, reload, muffle, feed, clip: held ? undefined : clip, clipP: held ? undefined : clipP, shotT: r.oneName === 'Fire' && r.one ? r.one.time : undefined, inspect, knife: r.kind === 'knife' && ka ? ka : undefined,
           knifeDraw: r.kind === 'knife' && drawing && def.drawTime > 0 ? clamp(1 - (this.drawEndOf(c) - time) / def.drawTime, 0, 1) : undefined });
       }
     }
@@ -1474,6 +1475,13 @@ export class ViewModel {
   }
 
   /** Dựng sẵn mọi súng (hiện tạm) để biên dịch shader trước khi vào trận. */
+  /** Dựng trước một khẩu lúc còn ở sảnh (prepareAhead.ts); lượt prebuild sau đó bỏ qua khẩu đã có. */
+  prebuildOne(id: WeaponId) {
+    if (this.guns.has(id)) return;
+    const v = skipHiddenMatrices(this.build(id));
+    v.g.visible = false;
+    this.guns.set(id, v);
+  }
   prebuild(ids: WeaponId[]) {
     for (const id of ids) if (!this.guns.has(id)) this.guns.set(id, skipHiddenMatrices(this.build(id)));
     for (const v of this.guns.values()) v.g.visible = true;
@@ -1710,7 +1718,7 @@ export class ViewModel {
     // Xem súng: nâng lên, xoay nghiêng khoe thân súng, xoay chậm rồi hạ về
     if (this.inspectT >= 0) {
       const canInspect = (kind === 'rifle' || kind === 'smg' || kind === 'shotgun' || kind === 'sniper' || kind === 'pistol' || kind === 'knife' || kind === 'grenade' || (kind === 'bomb' && !!v.bomb?.hands && !c.action))
-        && !c.isReloading(time) && !c.pinPulled && !throwing && this.bombThrow < 0 && c.scope === 0 && time >= this.drawEndOf(c);
+        && !c.isReloading(time) && !c.pinPulled && !throwing && this.bombThrow < 0 && c.scope === 0 && !c.muffle && time >= this.drawEndOf(c);
       if (!canInspect) this.inspectT = -1;
       else {
         this.inspectT = Math.min(1, this.inspectT + dt / ViewModel.INSPECT_TIME);
@@ -1777,7 +1785,7 @@ export class ViewModel {
     // Lửa đầu nòng
     this.flashTime -= dt;
     const gun = def.slot === 'primary' || def.slot === 'secondary';
-    if (v.glb) showSuppressor(v.glb.gun, def.id, c.weapon.suppressorOff);
+    if (v.glb) { if (c.muffle) looseSuppressor(v.glb.gun, def.id); showSuppressor(v.glb.gun, def.id, c.weapon.suppressorOff || !!c.muffle); }
     if (v.glb && gun) { lightUp(v.glb.gun, this.light, gameTime); if (v.glb.gunL) lightUp(v.glb.gunL, this.light, gameTime); }
     this.flash.visible = this.flashTime > 0 && gun && !NO_SHELL.has(def.id) && (def.sound !== 'silenced' || !!c.weapon.suppressorOff);
     if (v.glb) {

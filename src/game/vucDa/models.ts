@@ -1,3 +1,4 @@
+import { HAT_MIN, NHAM_KHONG_DEU, noiKhoi } from './species/matNet';
 import * as THREE from 'three';
 import { dauThietTru } from './bosses/thiet_giac_dau';
 import { armBands, chestRelief, girdle, emberFace } from './bosses/hac_long_giap';
@@ -32,34 +33,38 @@ export function armorCarving(name: string) {
   metal.customProgramCacheKey = () => name;
   metal.onBeforeCompile = (shader) => {
     if (name === 'thiet-giac') shader.defines = { ...shader.defines, BOAR_ARMOR: 1 };
-    shader.vertexShader = 'varying vec3 vStone;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+    shader.vertexShader = 'varying vec3 vStone, vVan;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vStone = position;
+      // Vân tính theo mét thật: khớp bị phóng to một chiều thì vân không bị kéo nhòe
+      vVan = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
+      #ifdef USE_INSTANCING
+      vVan *= vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      #endif
     `);
     shader.fragmentShader = `
-      varying vec3 vStone;
-      float grain(vec3 p) {
-        p = fract(p * vec3(0.1031,0.1030,0.0973));
-        p += dot(p, p.yxz + 33.33);
-        return fract((p.x + p.y) * p.z);
-      }
-    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      varying vec3 vStone, vVan;
+      ${HAT_MIN}
+    ` + shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      ${NHAM_KHONG_DEU.replace('vStone', 'vVan')}
+    `).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${noiKhoi('0.0', 'step(0.0, vColor.r)', { tan: 52, cao: 0.0011, gan: 0.005, xa: 0.016 }).replace('vStone', 'vVan')}
+    `).replace('#include <opaque_fragment>', `
       vec3 viewDir = normalize(vViewPosition);
       float grazing = 1.0 - abs(dot(normal,viewDir));
-      float fleck = grain(floor(vStone * 95.0)) - 0.5;
-      float patina = grain(floor(vStone * 32.0)) - 0.5;
+      float fleck = 0.0, patina = cang(may(vVan * 6.0) * 0.6 + may(vVan * 19.0) * 0.4) - 0.5;
       float sky = smoothstep(-0.55, 0.86, normal.y);
       vec3 rim = mix(vec3(0.51,0.17,0.06), vec3(0.56,0.76,1.0), sky);
       vec3 halfLight = normalize(viewDir + vec3(-0.5,0.8,0.25));
       float shine = pow(max(dot(halfLight,normal),0.0),32.0);
       outgoingLight += diffuseColor.rgb * (0.21 + sky * 0.38);
       outgoingLight += rim * (0.42 * grazing * grazing * grazing + 0.15 * shine);
-      outgoingLight *= 1.0 + fleck * 0.2 + patina * 0.16;
+      outgoingLight *= 1.0 + fleck * 0.2 + patina * 0.2;
       #ifdef BOAR_ARMOR
-        float grit = grain(floor(vStone * 41.0)) * 0.42 + grain(floor(vStone * 13.0)) * 0.58;
-        float chips = smoothstep(0.73, 0.96, grit + fleck * 0.18);
+        float grit = cang(may(vVan * 29.0) * 0.4 + may(vVan * 9.0) * 0.6);
+        float chips = smoothstep(0.74, 0.84, grit);
         outgoingLight = mix(outgoingLight, vec3(0.12,0.074,0.051) * (0.65 + sky), chips * 0.24);
-        float hair = grain(floor(vec3(vStone.x * 174., (vStone.y - 0.3 * vStone.z) * 65., vStone.z * 10.)));
+        float hair = cang(may(vec3(vVan.x * 118., (vVan.y - 0.3 * vVan.z) * 44., vVan.z * 7.)));
         float fur = 1. - smoothstep(.04,.16, diffuseColor.r);
         outgoingLight *= mix(.86 + grit * .29, .53 + .29 * hair, fur);
         outgoingLight += vec3(.56,.152,.034) * grazing * grazing * (1. - sky) * .33;

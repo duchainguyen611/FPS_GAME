@@ -56,13 +56,18 @@ export function tha(o: THREE.Object3D, than: THREE.Object3D, x: number, z: numbe
 export function dat(o: THREE.Object3D, than: THREE.Object3D, p: THREE.Vector3, r: THREE.Quaternion, w: number) {
   than.updateMatrix(); M.copy(than.matrix).invert(); o.position.lerp(A.copy(p).applyMatrix4(M), w); o.quaternion.slerp(Q.copy(than.quaternion).invert().multiply(r), w);
 }
+/** Như {@link dat}, cho vật gắn sâu nhiều tầng: `cha` là chuỗi khớp cha từ ngoài vào trong. */
+export function datXa(o: THREE.Object3D, cha: THREE.Object3D[], p: THREE.Vector3, r: THREE.Quaternion, w: number) {
+  M.identity(); PQ.identity(); for (const c of cha) { c.updateMatrix(); M.multiply(c.matrix); PQ.multiply(c.quaternion); }
+  o.position.lerp(A.copy(p).applyMatrix4(M.invert()), w); o.quaternion.slerp(PQ.invert().multiply(r), w);
+}
 /**
- * Cụm chân một lưới ({@link xoChan}). `theo` 0: đế đứng trên đất cao độ `y`, dạt đi (`dx`, `dz`), hông bám thân nên chân khuỵu theo thân; 1: buông theo thân, vung quanh hông `rx`, co còn `co` lần.
+ * Cụm chân một lưới ({@link xoChan}); `ngang`: khép hai hàng chân vào giữa thân khi nằm nghiêng. `theo` 0: đế đứng trên đất cao độ `y`, dạt đi (`dx`, `dz`), hông bám thân nên chân khuỵu theo thân; 1: buông theo thân, vung quanh hông `rx`, co còn `co` lần.
  */
-export function cumChan(o: THREE.Object3D, than: THREE.Object3D, hx: number, hy: number, theo: number, y: number, dx = 0, dz = 0, rx = 0, co = 1) {
+export function cumChan(o: THREE.Object3D, than: THREE.Object3D, hx: number, hy: number, theo: number, y: number, dx = 0, dz = 0, rx = 0, co = 1, ngang = 1) {
   than.updateMatrix(); o.matrixAutoUpdate = false; const e = o.matrix.elements; A.set(hx, hy, 0).applyMatrix4(than.matrix);
   const vx = (A.x - hx - dx) / hy, vy = (A.y - y) / hy, vz = (A.z - dz) / hy, a = [1, 0, 0, 0, vx, vy, vz, 0, 0, 0, 1, 0, dx, y, dz, 1];
-  M.compose(A.set(hx, hy, 0), Q.setFromEuler(E.set(rx, 0, 0)), H.set(1, co, 1)); M.premultiply(than.matrix).multiply(N.makeTranslation(-hx, -hy, 0));
+  M.compose(A.set(hx, hy, 0), Q.setFromEuler(E.set(rx, 0, 0)), H.set(ngang, co, 1)); M.premultiply(than.matrix).multiply(N.makeTranslation(-hx, -hy, 0));
   for (let i = 0; i < 16; i++) e[i] = mix(a[i], M.elements[i], theo);
   if (theo > 0) { let low = y; for (const p of ria(o)) low = Math.min(low, e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]); e[13] += y - low; }
   o.matrixWorldNeedsUpdate = true;

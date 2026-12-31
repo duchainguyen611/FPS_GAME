@@ -24,6 +24,7 @@ class FakeContext {
   constructor() { for (const k of ['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ']) this.listener[k] = param(); }
   private node() { const n = new FakeNode(); for (const k of ['gain', 'frequency', 'Q', 'playbackRate', 'positionX', 'positionY', 'positionZ']) n[k] = param(); made.push(n); return n; }
   createGain() { return this.node(); } createOscillator() { return this.node(); } createBufferSource() { return this.node(); } createBiquadFilter() { return this.node(); } createPanner() { return this.node(); } createWaveShaper() { return this.node(); }
+  createDynamicsCompressor() { const n = this.node(); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = param(); return n; }
   createBuffer(_c: number, n: number) { return { duration: 1, getChannelData: () => new Float32Array(n) }; }
   async resume() { this.resumed++; this.state = 'running'; }
   async suspend() { this.state = 'suspended'; }
@@ -56,6 +57,50 @@ describe('âm thanh trong trận bắn dày', () => {
     expect(joined()).toBeGreaterThan(0);
     ctx.currentTime = 6; a.setListener(pos, 0, 0, -1);
     expect(joined()).toBe(0);
+  });
+  it('Hỏa tức qua tường: ba làn chồng đuôi lửa, tự tắt và không giữ nguồn khi phá giáp', () => {
+    const { a, ctx, joined } = start(), pos = new Vector3(4, 1, -8);
+    a.occluder = () => 0.6;
+    for (let i = 0; i < 3; i++) {
+      ctx.currentTime = 1.1 * i;
+      a.setListener(pos, 0, 0, -1);
+      a.bossSkill('breath', pos, 0.8);
+      a.bossSkill('embers', pos, 0.8);
+    }
+    ctx.currentTime = 3.7; a.setListener(pos, 0, 0, -1);
+    expect(joined()).toBe(1);
+    ctx.currentTime = 4.7; a.setListener(pos, 0, 0, -1);
+    expect([joined(), a.voices]).toEqual([0, 0]);
+    a.occluder = () => 0;
+    a.bossSkill('breath', pos, 3, true);
+    expect(joined()).toBe(1);
+    a.stopBossSkills();
+    ctx.currentTime += 0.5; a.setListener(pos, 0, 0, -1);
+    expect([joined(), a.voices]).toEqual([0, 0]);
+  });
+  it('bộ trộn êm tai: đồng đội bắn dồn thì thưa bớt, súng mình đủ phát; tắt đi thì mọi tiếng lại đủ', () => {
+    const { a, ctx } = start(), pos = new Vector3(3, 1, 2), volley = (p: Vector3 | null) => { const n = a.voices; for (let i = 0; i < 4; i++) a.shot('rifle', p, 'm249'); return a.voices - n; };
+    const all = volley(pos);
+    ctx.currentTime = 5; a.setCalm(true);
+    expect(volley(pos)).toBe(all / 4);
+    expect(volley(null)).toBe(all);
+    a.setCalm(false);
+    expect(volley(pos)).toBe(all);
+  });
+  it('quái con ra chiêu: nhiều nhất hai tiếng, con gần giành chỗ con xa, con xa hơn thì im', () => {
+    const { a, ctx } = start(), pos = new Vector3(4, 1, -8), cast = (far: number) => { const n = a.voices; a.mobSkill('slash', pos, far); return a.voices - n; };
+    expect([cast(10), cast(12), cast(15), cast(5), cast(11)]).toEqual([1, 1, 0, 1, 0]);
+    ctx.currentTime = 2; a.setListener(pos, 0, 0, -1);
+    expect([a.voices, cast(30)]).toEqual([0, 1]);
+  });
+  it('bộ trộn êm tai: tiếng đánh vang lên thì tiếng báo tắt, không chồng nhau', () => {
+    const { a, ctx, joined } = start(), pos = new Vector3(4, 1, -8);
+    a.setCalm(true); const idle = joined();
+    a.bossSkill('breath', pos, 3, true);
+    ctx.currentTime = 1; a.bossSkill('claw', pos, 0.3);
+    expect(joined() - idle).toBe(2);
+    ctx.currentTime = 1.5; a.setListener(pos, 0, 0, -1);
+    expect(joined() - idle).toBe(1);
   });
   it('bộ tiếng báo lỗi giữa trận: dựng bộ mới và phát tiếp được; đang tạm dừng thì chờ tới lúc chơi tiếp', async () => {
     const { a, ctx } = start(), pos = new Vector3(3, 1, 2);

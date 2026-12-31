@@ -15,7 +15,7 @@ const hooks = { R: [.78, 1.06, -.42], L: [-.78, 1.06, -.42] } satisfies Record<s
 const A = new THREE.Vector3(), Q0 = new THREE.Quaternion(), grip = new THREE.Quaternion(), tilt = new THREE.Euler();
 
 /** Khỉ Đinh: khỉ nhỏ lanh lẹ, túi đinh sáng đeo hông, giơ túi lên lắc rồi vãi đinh; túi là vùng ngắt. */
-const khiDinh = species({
+const khiDinh = species({ net: true,
   die: scoutDie, limp: scoutLimp, down: SCOUT, hex: AMBER, idle: 1.15, reach: 0.9,
   bones: { body: ['', 0, 0.46, 0.08], chest: ['body', 0, 0.6, 0.04], head: ['chest', 0, 0.82, -0.08], jaw: ['head', 0, .851, -.225], 'a1*': ['chest', 0.16, 0.74, -0.01], 'a2*': ['a1*', 0.3, 0.55, 0.05], 'a3*': ['a2*', 0.24, 0.37, -0.14], bag: ['chest', 0, 0.62, -0.2], tail: ['body', 0, 0.44, 0.18], tail2: ['tail', 0, 0.7, 0.44], 'l1*': ['body', 0.1, 0.44, 0.08], 'l2*': ['l1*', 0.22, 0.29, -0.07], 'l3*': ['l2*', 0.19, 0.07, 0.1] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 1.35, duty: 0.4, lift: 0.13, bob: 0.06, sway: 0.06, lean: 0.3, toe: 0.6 },
@@ -49,7 +49,7 @@ const khiDinh = species({
 });
 
 /** Chuồn Máy: chuồn chuồn đồng chạy bánh răng, cặp cánh sau sáng rực khi sắp bổ; cặp cánh sau là vùng ngắt. */
-const chuon = species({
+const chuon = species({ net: true,
   die: dragonflyDie, down: DRAGONFLY, hex: AMBER, idle: 1.0, reach: 1, fly: true,
   bones: { body: ['', 0, 0.5, 0], head: ['body', 0, 0.53, -0.22], ab1: ['body', 0, 0.5, 0.2], ab2: ['ab1', 0, 0.47, 0.5], 'w1*': ['body', 0.07, 0.62, -0.08], 'w2*': ['body', 0.07, 0.61, 0.1], 'c*': ['body', 0.07, 0.42, -0.04] },
   carve(s, g) {
@@ -82,7 +82,7 @@ const chuon = species({
 });
 
 /** Đười Ươi Trống: đười ươi đeo trống da trước bụng, giơ dùi rồi nện hai nhịp; mặt trống là vùng ngắt. */
-const trong = species({
+const trong = species({ net: true,
   die: drummerDie, limp: drummerLimp, down: DRUMMER, hex: AMBER, idle: 1.0, reach: 1.2,
   bones: { body: ['', 0, 0.94, 0.06], chest: ['body', 0, 1.25, 0.06], head: ['chest', 0, 1.72, -0.12], jaw: ['head', 0, 1.791, -.346], drum: ['chest', 0, 1.1, -0.3], 'a1*': ['chest', 0.4, 1.58, 0.02], 'a2*': ['a1*', 0.66, 1.2, 0.08], 'a3*': ['a2*', 0.54, 1.02, -0.3], 'l1*': ['body', 0.22, 0.86, 0.06], 'l2*': ['l1*', 0.36, 0.5, -0.06], 'l3*': ['l2*', 0.32, 0.13, 0.1] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 1.4, duty: 0.6, lift: 0.13, bob: 0.03, sway: 0.09, lean: 0.06, toe: 0.4 },
@@ -125,7 +125,7 @@ const trong = species({
 });
 
 /** Tượng Đối Trọng: tượng đầu trâu vác chồng quả cân, hai tay xích quả tạ kéo qua khoen ngực; khoen là vùng ngắt. */
-const tuong = species({
+const tuong = species({ net: true, da: true,
   die: ballastDie, limp: ballastLimp, down: BALLAST, hex: AMBER, idle: 1.2, reach: 1.3,
   bones: { body: ['', 0, 1.02, 0.04], chest: ['body', 0, 1.35, 0.04], head: ['chest', 0, 1.82, -0.2], ring: ['chest', 0, 1.42, -0.3], 'a1*': ['chest', 0.44, 1.64, 0.02], 'a2*': ['a1*', 0.66, 1.26, 0.08], 'a3*': ['a2*', 0.6, 0.94, -0.1], 'wt*': ['a3*', 0.6, 0.86, -0.12], 'l1*': ['body', 0.2, 0.96, 0.04], 'l2*': ['l1*', 0.28, 0.55, -0.06], 'l3*': ['l2*', 0.26, 0.14, 0.08] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 1.45, duty: 0.62, lift: 0.13, bob: 0.03, sway: 0.08, lean: 0.03, toe: 0.4 },
@@ -163,7 +163,7 @@ const tuong = species({
 });
 
 /** Khỉ Móc: hầu tướng cơ khí giáp vàng, hai tời cáp trên vai, móc phải nung sáng khi căng dây; đầu móc là vùng ngắt. */
-const khiMoc = species({
+const khiMoc = species({ net: true,
   die: captainDie, limp: captainLimp, down: CAPTAIN, hex: AMBER, idle: 1.2, reach: 1.8,
   bones: { body: ['', 0, 1.35, 0.2], chest: ['body', 0, 1.75, 0.06], head: ['chest', 0, 2.24, -0.36], jaw: ['head', 0, 2.313, -.627], 'reel*': ['chest', 0.77, 2.72, 0.12], 'line*': ['chest', ...sockets.R], 'a1*': ['chest', 0.6, 2.2, -0.04], 'a2*': ['a1*', 0.88, 1.62, 0.1], 'a3*': ['a2*', 0.78, 1.18, -0.36], 'hook*': ['a3*', ...hooks.R], tail: ['body', 0, 1.38, 0.42], tail2: ['tail', 0, 1.9, 0.98], 'l1*': ['body', 0.28, 1.3, 0.22], 'l2*': ['l1*', 0.44, 0.78, -0.04], 'l3*': ['l2*', 0.4, 0.2, 0.22] },
   legs: [['l1', 'l2', 'l3', 0, 0.5]], arms: [['a1', 'a2', 'a3']], gait: { stride: 2.1, duty: 0.55, lift: 0.22, bob: 0.04, sway: 0.05, lean: 0.08, toe: 0.5 },

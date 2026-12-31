@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash } from '../../../world/saPa/kit';
 import type { armorCarving, DragonModel } from '../models';
+import { giuDa } from './muot';
 
 /**
  * Ba lớp xác của Hắc Long (người dùng 2026-12-29: thân phải khác hẳn giữa ba pha, không chỉ khác vành sau lưng).
@@ -35,14 +36,15 @@ export function dragonSkins(m: DragonModel, Make: Carve, skin: THREE.Material, s
     // Đệm rêu trên lưng tảng đá
     if (k % 3 !== 2) c.add(new THREE.IcosahedronGeometry(1, 1).scale(r[0] * 0.78, r[1] * 0.4, r[2] * 0.78).translate(at[0], at[1] + r[1] * 0.68, at[2]), MOSS);
   };
+  const datDa = (o: THREE.Mesh) => { giuDa(o.geometry, STONE); o.material = da; return o; }, da = skin.clone(); da.userData.da = true; da.onBeforeCompile = skin.onBeforeCompile; da.customProgramCacheKey = skin.customProgramCacheKey;
   const crust = new Make();
   for (const s of [-1, 1]) {
     for (const [i, q] of ([[3.5, 10.9, -0.3, 1.5, 0.85, 1.6], [2.5, 11.4, 1.1, 1.2, 0.8, 1.2], [4.6, 10.2, 0.5, 1.0, 0.8, 1.2], [2.6, 8.4, 2.3, 1.3, 1.3, 0.8], [1.7, 5.6, 2.5, 1.2, 1.2, 0.7], [3.0, 3.4, 0.6, 0.7, 1.0, 1.1]] as const).entries()) rock(crust, [q[0] * s, q[1], q[2]], [q[3], q[4], q[5]], i * 2 + (s > 0 ? 1 : 0));
     // Rễ cây bò từ vai xuống sườn
     for (let i = 0; i < 3; i++) crust.sweep(i % 2 ? 0x4b3a26 : MOSS, Array.from({ length: 7 }, (_, j): Knot => { const u = j / 6, a = 0.75 + i * 0.32 + 0.16 * sin(j * 1.9 + i); return [s * sin(a) * (3.55 + 0.2 * sin(j)), 10.7 - u * (5.2 + i), 0.2 - cos(a) * (3.0 + 0.15 * cos(j * 2)), j === 6 ? 0.005 : 0.15 - 0.018 * j]; }), X, 5, 2);
   }
-  const shell = done(crust, m.body);
-  const cuffs = m.arms.map((a, i) => { const c = new Make(); for (let k = 0; k < 5; k++) { const b = k * 2.4 + i; rock(c, [cos(b) * 1.05, sin(b) * 1.05, 1.4 + k * 0.85], [0.75, 0.62, 0.85], k + i * 3); } const o = done(c, a.low); o.geometry.scale(1, 1, 1 / 9); return o; });
+  const shell = datDa(done(crust, m.body));
+  const cuffs = m.arms.map((a, i) => { const c = new Make(); for (let k = 0; k < 5; k++) { const b = k * 2.4 + i; rock(c, [cos(b) * 1.05, sin(b) * 1.05, 1.4 + k * 0.85], [0.75, 0.62, 0.85], k + i * 3); } const o = datDa(done(c, a.low)); o.geometry.scale(1, 1, 1 / 9); return o; });
   // Xích phong ấn: hai dải chéo từ vai này sang hông kia, ôm ngoài giáp ngực
   const wrap: THREE.Matrix4[] = [], at = new THREE.Vector3(), next = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), turn = new THREE.Quaternion(), one = new THREE.Vector3();
   const lie = (u: number, s: number, out: THREE.Vector3) => { const a = (u - 0.5) * 2.5 * s, y = 10.6 - 7.2 * u; return out.set(sin(a) * 4.05, y, 0.1 - cos(a) * (4.95 + 0.16 * s + 0.35 * max(0, 1 - Math.abs(y - 7) / 3)) + (y < 4.6 ? (4.6 - y) * 0.75 : 0)); };

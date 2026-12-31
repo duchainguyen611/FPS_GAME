@@ -22,6 +22,7 @@ import { BONES, clawPush, creatureGeometry, creatureMaterial, creatureMesh, crea
 import type { CreatureLook } from './infection/mode';
 import { TpBomb } from './tpBomb';
 import { TpHands, tpHandsOn } from './tpHands';
+import { TpMuffle } from './tpMuffle';
 import { TP_SEAT } from './tpSeat';
 import { lightUp, type LightKind } from './vucDa/lightGuns';
 import { WEAPONS, type WeaponId } from './weapons';
@@ -501,20 +502,22 @@ export class GlbCharacterModel {
     this.showGun(def.id);
     if (def.spinUp?.hold) turnBarrels(this.guns.get(def.id)?.g, c.spin, dt);
     const weaponModelInHand = this.guns.get(def.id);
-    if (weaponModelInHand) showSuppressor(weaponModelInHand.g, def.id, c.weapon.suppressorOff);
+    const muffleU = c.alive && !c.action ? c.muffleU(time) : undefined;
+    this.muffle.release(this.tpHands);
+    if (weaponModelInHand) showSuppressor(weaponModelInHand.g, def.id, c.weapon.suppressorOff || (muffleU !== undefined && !!this.tpHands));
     if (weaponModelInHand) { lightUp(weaponModelInHand.g, this.light, time); if (weaponModelInHand.left) lightUp(weaponModelInHand.left, this.light, time); }
     if (this.backpack) this.backpack.visible = c.hasBomb && def.kind !== 'bomb';
     // Đặt / gỡ bom: quỳ xuống, cất súng, hai tay làm việc trên quả bom (đứng dậy dần khi xong)
     this.work?.step(c, GlbCharacterModel.bombWorld, time, dt);
     const working = c.alive && !!this.work && (!!c.action || this.work.hides(def.kind === 'bomb'));
     const shown = this.shownGun ? this.guns.get(this.shownGun) : null;
-    const drawing = !c.action && def.drawTime > 0 && time < c.drawEnd && (c.drawEnd - time) / def.drawTime > 1 - TP_DRAW_HIDE;
+    const drawing = !c.action && !c.muffle && def.drawTime > 0 && time < c.drawEnd && (c.drawEnd - time) / def.drawTime > 1 - TP_DRAW_HIDE;
     // Tự băng bó (Vượt ải): cất súng, hai tay quấn băng (tpBandage.ts)
     const wrapping = this.bandageClock.step(this.bandageEnd, time, dt) && c.alive && !c.action && !this.skin, wrapW = wrapping ? 1 - this.bandageClock.sink : 0;
     if (shown) { shown.g.visible = !working && !drawing && wrapW <= 0; if (shown.left) shown.left.visible = !working && !drawing && wrapW <= 0; }
     if (this.skin && shown) { shown.g.visible = false; if (shown.left) shown.left.visible = false; if (this.backpack) this.backpack.visible = false; }
     const hold = holdOf(def.id);
-    if (!this.skin && !(working && c.action)) this.tpHands?.setHold(wrapW > 0 ? 'Bandage' : hold, c.alive);
+    if (!this.skin && !(working && c.action)) this.tpHands?.setHold(wrapW > 0 ? 'Bandage' : TpMuffle.gripping(muffleU) ? 'Muffle' : hold, c.alive);
     if (wrapW <= 0) this.bandage?.hide();
 
     if (!c.alive) {
@@ -590,13 +593,16 @@ export class GlbCharacterModel {
     if (this.creature) { this.poseCreature(c, this.creature, time); return; }
     // Ngẩng / cúi thân trên theo góc nhìn (xoay ngực quanh trục ngang, sau hoạt ảnh)
     // Cầm / ném lựu: người đứng thẳng, không ngửa ra sau khi ném xa hay cúi khi ném xuống thấp
-    if (!c.action && hold !== 'Grenade') this.tweak(this.chest, _q.setFromAxisAngle(_x, -c.pitch * 0.7 * (1 - wrapW) + 0.16 * wrapW));
+    if (!c.action && hold !== 'Grenade') this.tweak(this.chest, _q.setFromAxisAngle(_x, -c.pitch * 0.7 * (1 - wrapW) * TpMuffle.lean(this.tpHands ? muffleU : undefined) + 0.16 * wrapW));
     this.work?.poseBody(time);
     // Bàn tay 5 ngón bám súng như góc nhìn thứ nhất (IK sau hoạt ảnh); nạp đạn: tay trái theo clip
     if (this.tpHands) {
       const gunHold = hold !== 'Knife' && hold !== 'Grenade' && def.kind !== 'bomb';
       const wantR = gunHold && !c.action && !drawing && !!shown?.g.visible;
+      const tubeGun = shown?.g.visible ? shown.g : null;
+      if (tubeGun) this.muffle.tilt(this.root, tubeGun, this.tpHands, def.id, muffleU);
       this.tpHands.solve(this.root, shown?.g ?? null, shown?.left ?? null, def.id, hold, wantR, wantR && !c.isReloading(time), dt);
+      if (tubeGun) this.muffle.pose(this.root, tubeGun, this.tpHands);
       this.work?.poseHands(c, this.tpHands, GlbCharacterModel.bombWorld?.visible ? GlbCharacterModel.bombWorld : null, def.kind === 'bomb' ? shown?.g ?? null : null, time);
       if (wrapW > 0) { this.prepareBandage(); this.bandage?.pose(this.tpHands, this.bandageClock.f, wrapW); }
     }
@@ -705,6 +711,7 @@ export class GlbCharacterModel {
 
   /** Giây trận băng bó xong, −1 khi không băng (Game gán mỗi khung hình, chỉ Vượt ải). */
   bandageEnd = -1;
+  private muffle = new TpMuffle();
   private bandageClock = new BandageClock();
   private bandage: TpBandage | null = null;
   /** Dựng sẵn cuộn băng và dáng ngón tay (gọi lúc vào trận Vượt ải để lần băng đầu không dựng giữa trận). */

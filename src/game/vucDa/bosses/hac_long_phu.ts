@@ -1,3 +1,4 @@
+import { giuLuoi } from './muot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash } from '../../../world/saPa/kit';
@@ -25,17 +26,17 @@ export const LINKS = 46, WHIP = 26, PETALS = 5;
 function fuse(m: DragonModel, mood: DragonMood): THREE.MeshStandardMaterial {
   const mesh = (o: THREE.Object3D) => o as THREE.Mesh, skin = mesh(m.body.children[0]).material as THREE.MeshStandardMaterial, base = skin.onBeforeCompile;
   skin.onBeforeCompile = function (this: THREE.Material, sh, r) {
-    base.call(this, sh, r); sh.uniforms.uLava = { value: m.lava.color }; sh.uniforms.uGild = mood.gild; sh.uniforms.uHeat = mood.heat; sh.uniforms.uTips = this.userData.mane ? mood.tips : { value: 0 }; sh.uniforms.uSkin = this.userData.plain ? { value: new THREE.Vector3() } : mood.skin;
-    sh.fragmentShader = 'uniform vec3 uLava, uSkin;\nuniform float uGild, uHeat, uTips;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    base.call(this, sh, r); sh.uniforms.uLava = { value: m.lava.color }; sh.uniforms.uDa = { value: this.userData.da ? 1 : 0 }; sh.uniforms.uGild = mood.gild; sh.uniforms.uHeat = mood.heat; sh.uniforms.uTips = this.userData.mane ? mood.tips : { value: 0 }; sh.uniforms.uSkin = this.userData.plain ? { value: new THREE.Vector3() } : mood.skin;
+    sh.fragmentShader = 'uniform vec3 uLava, uSkin;\nuniform float uGild, uHeat, uTips, uDa;\n' + sh.fragmentShader.replace('float h = 0.0;', 'float h = 0.0; if (uDa > 0.0) h = .045 * smoothstep(.3, .65, may(vVan * 3.2)) + .02 * cang(may(vVan * 11.));').replace('#include <color_fragment>', `#include <color_fragment>
       // Vảy theo pha (uSkin: đá rêu, than đỏ, vàng chảy); gap là khe tối giữa hai vảy
       float tone = max(vColor.r, max(vColor.g, vColor.b)), rel = min(1.3, tone / .052), gap = smoothstep(.016, .004, tone) * step(0., vColor.r);
       float scaly = (1. - smoothstep(.04, .16, vColor.r - vColor.b)) * (1. - smoothstep(.09, .19, tone)) * step(0., vColor.r);
-      float speck = grain(floor(vStone * 26.)), lichen = smoothstep(.62, .8, grain(floor(vStone * 2.2)) * .55 + grain(floor(vStone * 7.)) * .45);
+      float speck = cang(may(vVan * 21.)), lichen = smoothstep(.57, .62, may(vVan * 1.7) * .46 + may(vVan * 6.) * .3 + may(vVan * 23.) * .24);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.2, .215, .21), vec3(.085, .125, .04), lichen) * (.22 + .78 * rel) * (.72 + .5 * speck), scaly * uSkin.x);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .013, .01) * (.12 + rel), scaly * uSkin.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.3, .115, .012), vec3(.74, .36, .05), rel * (.55 + .45 * speck)) * (.06 + .74 * rel * rel), scaly * uSkin.z);
     `).replace('#include <opaque_fragment>', `
-      float grainLong = grain(floor(vStone * 12.)) * .43 + (patina + .5) * .57;
+      float grainLong = cang(may(vVan * 9.)) * .43 + (patina + .5) * .57;
       float gilded = smoothstep(.04, .29, vColor.r - vColor.b);
       float aged = smoothstep(.62, .9, grainLong + fleck * .22);
       outgoingLight *= .81 + grainLong * .29 - aged * .29;
@@ -47,7 +48,7 @@ function fuse(m: DragonModel, mood: DragonMood): THREE.MeshStandardMaterial {
       outgoingLight += vec3(1., .56, .16) * gilded * max(0., uGild - 1.) * (.25 + .5 * grainLong);
       float core = uHeat * smoothstep(4.6, 1.4, distance(vStone, vec3(0., 7., -3.)));
       outgoingLight += vec3(1., .5, .13) * core * (.35 + 1.1 * grainLong);
-      outgoingLight += scaly * (vec3(1., .16, .012) * uSkin.y * (.5 * gap * (.35 + .65 * grain(floor(vStone * 5.))) + .8 * grazing * grazing * grazing) + vec3(1., .42, .06) * uSkin.z * (.42 * gap + .3 * grazing * grazing));
+      outgoingLight += scaly * (vec3(1., .16, .012) * uSkin.y * (.5 * gap * (.35 + .65 * may(vVan * 5.)) + .8 * grazing * grazing * grazing) + vec3(1., .42, .06) * uSkin.z * (.42 * gap + .3 * grazing * grazing));
       outgoingLight = mix(outgoingLight, outgoingLight * mix(vec3(1.15, .36, .1), vec3(1.15, .86, .46), uSkin.z), min(1., uTips) * smoothstep(-1.7, .9, vStone.z));
       outgoingLight += mix(vec3(1., .33, .05), vec3(1., .72, .32), uSkin.z) * uTips * smoothstep(.6, 5.2, vStone.z) * (.45 + .9 * grainLong);
       if (vColor.r < 0.0) outgoingLight = uLava;
@@ -79,7 +80,7 @@ export interface DragonMood { gild: { value: number }; heat: { value: number }; 
 /** Nắm vuốt: uốn bốn ngón và ngón cái quanh trục ngang bàn tay, chỉ tính lại khi độ nắm đổi. */
 export class Fist {
   private at: Float32Array; private out: Float32Array; private now = 0;
-  constructor(private geo: THREE.BufferGeometry) { this.at = Float32Array.from(geo.attributes.position.array); this.out = Float32Array.from(geo.attributes.normal.array); }
+  constructor(private geo: THREE.BufferGeometry) { giuLuoi(geo); this.at = Float32Array.from(geo.attributes.position.array); this.out = Float32Array.from(geo.attributes.normal.array); }
   /** `k` 0: xoè như lúc chống bệ, 1: nắm chặt. */
   pose(k: number) {
     if (Math.abs(k - this.now) < 0.004) return;

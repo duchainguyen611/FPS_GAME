@@ -19,6 +19,17 @@ let size = 1024, root = '';
 /** Cạnh ảnh (điểm ảnh): máy yếu dùng 512. Gọi trước khi dựng bản đồ; ảnh đã tải giữ cỡ cũ. */
 export function setPhotoSize(px: number) { size = px; }
 
+/** Ảnh chưa gọi tải: đang ở sảnh (map ẩn sau sảnh là bãi Luyện aim, dùng chung ảnh này), hoặc lần trước tải hỏng. */
+let held = false, later: (() => Promise<void>)[] = [];
+function request(job: () => Promise<void>) {
+  if (held) { later.push(job); return; }
+  waiting.push(job().catch((e) => { later.push(job); console.warn('Không tải được ảnh bề mặt', e); }));
+}
+/** Vào sảnh: khoan tải ảnh, đợi chế độ cần ảnh gọi {@link releasePhotos}. */
+export function holdPhotos() { held = true; }
+/** Tải các ảnh đang hoãn và ảnh lần trước tải hỏng. */
+export function releasePhotos() { held = false; const jobs = later; later = []; jobs.forEach(request); }
+
 const inPage = () => typeof document !== 'undefined' && typeof createImageBitmap === 'function';
 /** Ảnh xám 1 × 1 đứng chỗ cho tới khi ảnh thật tới (kiểm thử ngoài trình duyệt thì giữ luôn). */
 function blank(r: number, g: number, b: number) {
@@ -41,7 +52,7 @@ export function photo(name: Photo): PhotoSkin {
     const t = color ? blank(168, 166, 162) : blank(128, 128, 255), k = 1 / (TILE[name] ?? 3);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.flipY = false; t.repeat.set(k, k);
     if (color) t.colorSpace = THREE.SRGBColorSpace;
-    if (inPage()) waiting.push(fetchInto(t, file).catch((e) => console.warn('Không tải được ảnh bề mặt', name, e)));
+    if (inPage()) request(() => fetchInto(t, file));
     return t;
   };
   store.set(name, s = { map: make(`${name}.webp`, true), normalMap: make(`${name}_n.webp`, false) }); return s;

@@ -78,7 +78,8 @@ export type MobNodes = Record<string, THREE.Object3D>;
  * `animate` phải đặt lại mọi khớp nó dùng từ tư thế (không cộng dồn). Vị trí, hướng, độ cao bay và lúc chìm xuống đất do phần chung lo.
  */
 /** Nhịp gục riêng của một loài: `secs` giây diễn xong, thân đổ từ phần `from` và chạm đất ở phần `hit` của cú gục, nằm lại `lie` giây rồi mới chìm; `on`: các khớp đỡ thân khi đã nằm. */
-export interface Down { secs: number; from: number; hit: number; lie: number; on: string[] }
+export interface Down { secs: number; from: number; hit: number; lie: number; on: string[];
+  /** Xương của món cầm, cánh, roi, áo choàng: chạm đất thì gập theo mặt đất thay vì xuyên xuống. Khớp cha ghi trước khớp con. */ nam?: string[] }
 export interface SpeciesDef { /** Bỏ trống: đổ nghiêng kiểu chung trong 0,7 giây. */ down?: Down; /** Quãng đường một chu kỳ bước (m), để chân không trượt; bỏ trống: theo cỡ thân. */ stride?: number;
   build(): { root: THREE.Group; glow: THREE.MeshBasicMaterial; nodes: MobNodes };
   animate(n: MobNodes, p: MobPose, glow: THREE.MeshBasicMaterial): void;

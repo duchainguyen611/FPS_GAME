@@ -18,7 +18,7 @@ describe('độ khó Vượt ải', () => {
   it('máu lính nhân thêm theo bậc, Hộ vệ thì không', () => {
     const de = bench('de', 3).mode, kho = bench('kho', 3).mode, up = (k: string) => kho.mobHp(k) / de.mobHp(k);
     expect(up('suu_n1')).toBeCloseTo((TIERS.kho.hp * TIERS.kho.mob) / (TIERS.de.hp * TIERS.de.mob), 1);
-    expect(up('suu_e')).toBeCloseTo(TIERS.kho.hp / TIERS.de.hp, 1);
+    expect(up('suu_e')).toBeCloseTo((TIERS.kho.hp * TIERS.kho.boss) / (TIERS.de.hp * TIERS.de.boss), 1);
     expect(kho.pause(10)).toBeCloseTo(10 * TIERS.kho.pace);
   });
   it('Ải 8 chỉ bớt đòn quái con, đòn boss mèo và quái ải khác giữ nguyên', () => {
@@ -55,6 +55,12 @@ describe('độ khó Vượt ải', () => {
     const last = (['de', 'thuong', 'kho'] as const).map((t) => top(t, 12));
     expect(last[1]).toBeGreaterThan(last[0]); expect(last[2]).toBeGreaterThan(last[1]);
     expect(last[2]).toBeGreaterThan(top('kho', 6));
+  });
+  it('boss mức Khó trâu hơn và đánh đau hơn ngay từ Ải 1', () => {
+    const hit = (tier: 'thuong' | 'kho') => { const m = bench(tier, 3).mode, c = m.host.chars[0], k = m.run.order[0]; m.jump(1, k); m.slot(c).guard = m.slot(c).big = 0; c.health = m.maxHp; m.hurt(c, 999, `${k}:A`, { x: 0, z: 0 }, true); return { lost: 1 - c.health / m.maxHp, hp: m.bossHp() }; };
+    const a = hit('thuong'), b = hit('kho');
+    expect(b.lost).toBeGreaterThan(a.lost);
+    expect(b.hp / a.hp).toBeCloseTo((TIERS.kho.hp * TIERS.kho.boss) / (TIERS.thuong.hp * TIERS.thuong.boss), 2);
   });
   it('không đòn nào của địch hạ một người đang đầy máu chỉ bằng một phát, kể cả ở mức Khó', () => {
     const m = bench('kho', 3).mode, c = m.host.chars[0];

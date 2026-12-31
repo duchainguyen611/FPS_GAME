@@ -41,6 +41,7 @@ function setup() {
   if (renderer) return true;
   try {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
   } catch { return false; }
   renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 0);
@@ -189,11 +190,16 @@ export function shootCreatureHand(form: ZombieId): string | null {
   hand.position.y = -0.235; hand.rotation.set(-0.5, 0, 0.06); hand.scale.setScalar(1.3);
   lower.updateMatrixWorld(true);
   const li = BONES.indexOf('LowerArm_R'), hi = BONES.indexOf('Hand_R'), out: number[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const bone = skin.getX(i);
-    if (bone !== li && bone !== hi) continue;
-    v.fromBufferAttribute(pos, i).applyMatrix4(BIND_INVERSE[bone]).applyMatrix4((bone === hi ? hand : lower).matrixWorld);   // tư thế tạc → hệ xương → dáng nằm ngang
-    out.push(v.x, v.y, v.z);
+  // Lấy hoặc bỏ cả tam giác: ở lưới bo mịn, ba đỉnh của một mặt có thể bám ba xương khác nhau
+  for (let t = 0; t + 2 < pos.count; t += 3) {
+    let own = 0;
+    for (let i = t; i < t + 3; i++) if (skin.getX(i) === li || skin.getX(i) === hi) own++;
+    if (own < 2) continue;
+    for (let i = t; i < t + 3; i++) {
+      const bone = skin.getX(i) === hi ? hi : li;
+      v.fromBufferAttribute(pos, i).applyMatrix4(BIND_INVERSE[bone]).applyMatrix4((bone === hi ? hand : lower).matrixWorld);   // tư thế tạc → hệ xương → dáng nằm ngang
+      out.push(v.x, v.y, v.z);
+    }
   }
   if (flat !== src) flat.dispose();
   // Tay sau chếch lên và mờ hơn, tay trước rõ

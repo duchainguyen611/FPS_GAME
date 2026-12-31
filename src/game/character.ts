@@ -3,7 +3,7 @@ import { clamp, lerp, wrapAngle } from '../core/math';
 import { inWater, moveCharacter, WADE, type AABB } from '../world/collision';
 import type { HitGroup } from './damage';
 import { KNEEL_TOP, KNEEL_ZONES, kneelEase, WorkBreak, type KneelSpot } from './kneel';
-import { DEFAULT_PISTOL, GRENADES, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
+import { DEFAULT_PISTOL, GRENADES, suppressorOf, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 
 export type Team = 'blue' | 'orange';
 export type Side = 'attack' | 'defend';
@@ -126,6 +126,8 @@ export class Character {
   nextFire = 0;
   reloadEnd = 0;
   drawEnd = 0;
+  /** Đang tháo / lắp ống giảm thanh của khẩu `w`; xong mới đổi `suppressorOff`. Đổi súng, chết hay làm việc khác thì bỏ dở. */
+  muffle: { w: WeaponState; start: number; end: number } | null = null;
   semiReady = true;
   /** Ống ngắm: 0 = không ngắm, 1–2 = nấc phóng. */
   scope = 0;
@@ -259,6 +261,7 @@ export class Character {
     this.recoil = 0;
     this.reloadEnd = 0;
     this.drawEnd = 0;
+    this.muffle = null;
     this.nextFire = 0;
     this.scope = 0;
     this.rescopeLevel = 0;
@@ -332,6 +335,7 @@ export class Character {
     if (this.action) return;
     this.lastSlot = this.current;
     this.current = slot;
+    this.muffle = null;
     this.reloadEnd = 0;
     this.recoil = 0;
     this.scope = 0;
@@ -361,9 +365,41 @@ export class Character {
 
   /** Giây nạp khẩu này (súng nạp từng viên: mỗi viên), đã tính ấn nạp nhanh. */
   loadTime(def: { reloadTime: number }) { return def.reloadTime * this.reloadMul; }
+  /** Bắt đầu tháo / lắp ống giảm thanh: khoá bắn tới khi xong (cùng khoá với lúc rút súng). */
+  startMuffle(time: number): boolean {
+    const s = suppressorOf(this.weapon.def.id);
+    if (!s || this.muffle || !this.alive || this.action || this.reloadEnd > 0 || time < Math.max(this.drawEnd, this.nextFire)) return false;
+    this.muffle = { w: this.weapon, start: time, end: time + s.swap };
+    this.drawEnd = this.muffle.end;
+    return true;
+  }
+  /** Bỏ dở việc tháo / lắp ống (ống giữ nguyên như trước), bắn lại được ngay. */
+  dropMuffle(time: number) {
+    if (!this.muffle) return;
+    if (this.drawEnd === this.muffle.end) this.drawEnd = time;
+    this.muffle = null;
+  }
+  /** Tiến độ hoạt ảnh (muffleSwap.ts): 0 = ống trên nòng … 1 = đã cất ống; lắp thì đi ngược. undefined = không tháo lắp. */
+  muffleU(time: number): number | undefined {
+    const m = this.muffle;
+    if (!m) return undefined;
+    const p = clamp((time - m.start) / (m.end - m.start), 0, 1);
+    return m.w.suppressorOff ? 1 - p : p;
+  }
+  /** Mỗi nhịp: xong thì đổi trạng thái ống và trả true; khẩu trên tay đã khác hoặc người đã chết thì bỏ dở. */
+  tickMuffle(time: number): boolean {
+    const m = this.muffle;
+    if (!m) return false;
+    if (!this.alive || this.action || m.w !== this.weapon) { this.dropMuffle(time); return false; }
+    if (time < m.end) return false;
+    m.w.suppressorOff = !m.w.suppressorOff;
+    this.muffle = null;
+    return true;
+  }
+
   startReload(time: number): boolean {
     const w = this.weapon;
-    if (w.def.slot !== 'primary' && w.def.slot !== 'secondary') return false;
+    if (this.muffle || (w.def.slot !== 'primary' && w.def.slot !== 'secondary')) return false;
     // reloadEnd > 0 kể cả khi đã hết giờ: lượt nạp đó chưa cộng đạn vào băng (tickWeapon làm) — không nạp lại từ đầu
     if (w.mag >= magOf(w) || w.reserve <= 0 || this.isReloading(time) || this.reloadEnd > 0) return false;
     this.scope = 0;

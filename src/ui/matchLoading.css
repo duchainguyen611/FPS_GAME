@@ -1,0 +1,36 @@
+/* Màn hình tải trận (matchLoading.ts): cùng phông, cùng màu nhấn với sảnh (hub.css) */
+#match-load { position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #0c1016; color: #fff; font-family: var(--hub-head); cursor: none; }
+#match-load.hidden { display: none; }
+#match-load.failed { cursor: auto; }
+.ml-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ml-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(6, 8, 12, 0.94), rgba(6, 8, 12, 0.5) 34%, transparent 62%), linear-gradient(to right, rgba(6, 8, 12, 0.55), transparent 48%); }
+/* Tên trận nằm ngay trên phần tải: lời nhắc dài hay hiện thêm nút thì tự đẩy lên, không đè chữ */
+.ml-head { position: absolute; left: 0; right: 0; bottom: calc(100% + 40px); }
+.ml-head p, .ml-head h2, .ml-foot p { margin: 0; }
+.ml-kicker { color: var(--accent); font-size: 26px; font-weight: 700; line-height: 1.35; }
+.ml-title { font-size: 104px; font-weight: 800; line-height: 1.32; letter-spacing: 0.5px; text-transform: uppercase; }
+.ml-sub { font-size: 24px; font-weight: 600; line-height: 1.4; color: #e8ebf0; }
+.ml-foot { position: absolute; left: 64px; right: 64px; bottom: 44px; }
+.ml-tip { min-height: 1.5em; font-size: 19px; font-weight: 500; line-height: 1.5; color: #e8ebf0; text-wrap: pretty; }
+.ml-row { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 8px; font-size: 19px; font-weight: 600; color: var(--hub-sub); }
+.ml-pct { color: #fff; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ml-bar { position: relative; height: 6px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.ml-bar i { display: block; height: 100%; background: var(--accent); transform: scaleX(var(--k, 0)); transform-origin: 0 50%; transition: transform 0.35s ease-out; }
+/* Vệt sáng trôi trên thanh: còn trôi là còn đang tải, kể cả lúc con số đứng */
+.ml-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 22%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent); animation: ml-run 1.5s linear infinite; will-change: transform; }
+@keyframes ml-run { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
+.failed .ml-bar::after { display: none; }
+.failed .ml-text { color: #fff; }
+.failed .ml-tip { display: none; }
+.ml-acts { display: flex; gap: 10px; margin-top: 16px; }
+.ml-acts.hidden { display: none; }
+.ml-acts button { min-height: 48px; padding: 0 26px; border: 0; border-radius: 0; font: 700 19px var(--hub-head); cursor: pointer; background: var(--hub-btn); color: #fff; }
+.ml-acts .ml-retry { background: var(--accent); color: #14100a; }
+.ml-acts button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 1450px), (max-height: 820px) {
+  .ml-head { bottom: calc(100% + 30px); }
+  .ml-foot { left: 40px; right: 40px; bottom: 30px; }
+  .ml-kicker { font-size: 20px; } .ml-title { font-size: 72px; } .ml-sub { font-size: 19px; }
+  .ml-tip, .ml-row { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .ml-bar::after { animation: none; opacity: 0; } }

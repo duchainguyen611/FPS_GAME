@@ -1,5 +1,5 @@
 /**
- * Người chơi vừa bấm, vừa rê chuột lúc nào. Việc ngầm ở sảnh (Game.prebuildMaps) xem số này để nhường máy cho người bấm.
+ * Người chơi vừa bấm, vừa rê chuột lúc nào. Việc ngầm ở sảnh (LobbyArt.warm) xem số này để nhường máy cho người bấm.
  */
 const PRESS = ['pointerdown', 'pointerup', 'keydown'] as const, MOVE = ['pointermove', 'wheel', 'touchmove'] as const;
 

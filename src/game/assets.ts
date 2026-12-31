@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { bombObject } from './bombModel';
 import { glowGun, GUN_PAINT, GUN_PATTERN, paintGun, patternGun } from './gunPaint';
+import { gunZFix } from './gunZFix';
 import { isFunGun, rigOf } from './gunRigs';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { shareSkeletons } from './shadeMerge';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Side } from './character';
 import { mapInfo, type MapId } from '../world/mapData';
+import { hasMuffle, SUPPRESSOR_NODE, tubeCenter } from './muffleSwap';
 import { suppressorOf, WEAPONS, type WeaponId } from './weapons';
 import { fitFingerHands } from './fpHand';
 import { FP_GRIPS } from './fpGrips';
@@ -386,39 +389,83 @@ export function weaponModel(id: WeaponId): THREE.Object3D | null {
   return g ? g.scene.clone(true) : null;
 }
 
-const bareBarrels = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 const suppressedBodies = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
 const suppressorStates = new WeakMap<THREE.Object3D, boolean>();
 
-/** Hai mẫu .glb gộp ống giảm thanh vào thân kim loại. Mỗi khẩu dùng chung một hình học đã bỏ các tam giác của ống. */
+/** Thân kim loại tách làm hai phần: nòng trần và ống giảm thanh. */
+interface BarrelSplit { bare: THREE.BufferGeometry; tube: THREE.BufferGeometry }
+const barrelSplits = new WeakMap<THREE.BufferGeometry, BarrelSplit>();
+/**
+ * Hai mẫu .glb gộp ống giảm thanh vào thân kim loại: chia tam giác theo mặt cắt `cut` (z, hệ súng). Hai phần DÙNG CHUNG bộ đỉnh của
+ * hình gốc, chỉ khác danh sách tam giác → không chép đỉnh, không đưa đỉnh mới lên card. Kết quả giữ lại cho mọi bản sao của khẩu.
+ */
+function splitBarrel(original: THREE.BufferGeometry, cut: number): BarrelSplit {
+  const had = barrelSplits.get(original);
+  if (had) return had;
+  const p = original.getAttribute('position'), index = original.index, bare: number[] = [], tube: number[] = [];
+  for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+    const a = index ? index.getX(i) : i, b = index ? index.getX(i + 1) : i + 1, c = index ? index.getX(i + 2) : i + 2;
+    (Math.max(p.getZ(a), p.getZ(b), p.getZ(c)) <= cut ? bare : tube).push(a, b, c);
+  }
+  const part = (list: number[]) => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(original.attributes)) g.setAttribute(name, a);
+    g.setIndex(list);
+    return g;
+  };
+  const made = { bare: part(bare), tube: part(tube) };
+  barrelSplits.set(original, made);
+  return made;
+}
+const metalOf = (root: THREE.Object3D) => {
+  const list: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  root.getObjectByName('Body')?.traverse((o) => {
+    const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    if (mesh.isMesh && mesh.material.name === 'metal') list.push(mesh);
+  });
+  return list;
+};
+const cutOf = (spec: { bareMuzzle: number }) => spec.bareMuzzle + 0.003;
+/** Lúc tải súng: chia sẵn nòng / ống, để lần tháo lắp đầu tiên giữa trận không khựng (đo: scripts/muffle-perf.mjs). */
+function presplitBarrel(root: THREE.Object3D, file: string) {
+  const spec = suppressorOf(file as WeaponId);
+  if (spec) for (const mesh of metalOf(root)) splitBarrel(mesh.geometry, cutOf(spec));
+}
+
+/** Hiện / giấu ống giảm thanh liền nòng. */
 export function showSuppressor(root: THREE.Object3D, id: WeaponId, off = false) {
   const spec = suppressorOf(id);
   if (!spec || (suppressorStates.get(root) ?? false) === off) return;
   suppressorStates.set(root, off);
   const muzzle = root.getObjectByName('Muzzle');
   if (muzzle) muzzle.position.z = off ? spec.bareMuzzle : spec.muzzle;
-  root.getObjectByName('Body')?.traverse((o) => {
-    const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    if (!mesh.isMesh || mesh.material.name !== 'metal') return;
+  for (const mesh of metalOf(root)) {
     const original = suppressedBodies.get(mesh) ?? mesh.geometry;
-    if (!off) { mesh.geometry = original; return; }
-    let bare = bareBarrels.get(original);
-    if (!bare) {
-      const p = original.getAttribute('position'), index = original.index;
-      const indices: number[] = [];
-      for (let i = 0; i < (index?.count ?? p.count); i += 3) {
-        const a = index ? index.getX(i) : i;
-        const b = index ? index.getX(i + 1) : i + 1;
-        const c = index ? index.getX(i + 2) : i + 2;
-        if (Math.max(p.getZ(a), p.getZ(b), p.getZ(c)) <= spec.bareMuzzle + 0.003) indices.push(a, b, c);
-      }
-      bare = original.clone();
-      bare.setIndex(indices);
-      bareBarrels.set(original, bare);
-    }
-    suppressedBodies.set(mesh, original);
-    mesh.geometry = bare;
-  });
+    if (off) suppressedBodies.set(mesh, original);
+    mesh.geometry = off ? splitBarrel(original, cutOf(spec)).bare : original;
+  }
+}
+
+/**
+ * Ống giảm thanh rời (node Suppressor trong súng, gốc ở giữa ống trên trục nòng), dựng từ chính các tam giác mà showSuppressor bỏ đi.
+ * Mặc định ẩn; hoạt ảnh tháo / lắp (muffleSwap.ts) đặt chỗ và cho hiện. Trả null nếu khẩu không có ống tháo được.
+ */
+export function looseSuppressor(root: THREE.Object3D, id: WeaponId): THREE.Object3D | null {
+  const spec = suppressorOf(id), body = root.getObjectByName('Body');
+  if (!spec || !hasMuffle(id) || !body?.parent) return null;
+  const made = root.getObjectByName(SUPPRESSOR_NODE);
+  if (made) return made;
+  const node = new THREE.Group(), center = tubeCenter(id, new THREE.Vector3());
+  node.name = SUPPRESSOR_NODE;
+  node.visible = false;
+  for (const mesh of metalOf(root)) {
+    const m = new THREE.Mesh(splitBarrel(suppressedBodies.get(mesh) ?? mesh.geometry, cutOf(spec)).tube, mesh.material);
+    m.position.copy(center).negate();   // đỉnh còn ở hệ súng: dời để gốc nút nằm giữa ống
+    m.receiveShadow = mesh.receiveShadow; m.frustumCulled = false;
+    node.add(m);
+  }
+  body.parent.add(node);
+  return node;
 }
 
 /** Tên file gốc của bộ đồ mà nhân vật `variant` mặc (cùng cách chọn với characterModel, không dựng mô hình). */
@@ -534,7 +581,10 @@ export function applySwatArms(root: THREE.Object3D) {
 /** Bản sao nhân vật (khung xương riêng) + hoạt ảnh góc nhìn thứ ba dùng chung. `variant` (id nhân vật) → mục roster. */
 export function characterModel(outfit: Outfit, variant: number): { scene: THREE.Object3D; animations: THREE.AnimationClip[]; file: string } | null {
   const r = loadedEntry(outfit, variant);
-  return r && tpAnims ? { scene: cloneSkinned(rosterModels.get(r.id)!), animations: tpAnims, file: r.file } : null;
+  if (!r || !tpAnims) return null;
+  const scene = cloneSkinned(rosterModels.get(r.id)!);
+  shareSkeletons(scene);
+  return { scene, animations: tpAnims, file: r.file };
 }
 
 /**
@@ -591,50 +641,73 @@ function prepFingerHands(g: GLTF, file: string) {
   mx.uncacheRoot(g.scene);
 }
 
-/** Tải toàn bộ mô hình. onProgress(đã xong, tổng). Lỗi từng file chỉ ghi log, không chặn game. */
-export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'hue') {
-  const base = new URL('../assets/', location.href).href;
-  const loader = new GLTFLoader();
-  const jobs: [string, (g: GLTF) => void][] = [];
-  const files = new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)).filter((f) => !DERIVED[f]));
-  /** Dựng các mô hình phái sinh từ file vừa tải (bản sao riêng, không chia hình khối với gốc). */
-  /** Sơn màu + hoa văn theo bảng gunPaint.ts (súng bán trong cửa hàng, lựu). */
-  const paint = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); glowGun(root, file); matchDualLeft(root); };
-  const derive = (f: string, g: GLTF, set: (name: string, d: GLTF) => void) => {
-    for (const [name, d] of Object.entries(DERIVED)) {
-      if (d.from !== f) continue;
-      const scene = cloneSkinned(g.scene);
-      d.make(scene);
-      scene.traverse((o) => { if (o.name.endsWith(f)) o.name = o.name.slice(0, -f.length) + name; });
-      set(name, { ...g, scene: scene as THREE.Group });
+type AssetJob = [path: string, use: (g: GLTF) => void];
+/** Số lần thử một file .glb: mạng chập chờn thì lần sau thường được. */
+const TRIES = 3;
+
+/**
+ * Tải nhiều file cùng lúc. `onProgress(phần đã xong 0–1)`. Trả về tên các file không tải được sau {@link TRIES} lần;
+ * không ném lỗi, nơi gọi tự quyết (sảnh: vẫn mở; màn hình tải trận: mời thử lại).
+ */
+async function loadJobs(jobs: AssetJob[], onProgress?: (k: number) => void): Promise<string[]> {
+  const base = new URL('../assets/', location.href).href, loader = new GLTFLoader(), failed: string[] = [];
+  let done = 0;
+  await Promise.all(jobs.map(async ([path, use]) => {
+    for (let t = 1; ; t++) {
+      try { use(await loader.loadAsync(base + path)); break; } catch (e) {
+        if (t < TRIES) { await new Promise((r) => setTimeout(r, 600 * t)); continue; }
+        console.warn('Không tải được mô hình', path, e);
+        failed.push(path);
+        break;
+      }
     }
-  };
-  for (const f of files) {
-    jobs.push([`weapons/${glbName(f, true)}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => { weapons.set(n, d); paint(d.scene, n); }); paint(g.scene, f); }]);
-    if (f === 'bom') continue;   // bom không có bản góc nhìn thứ nhất (dựng bằng code)
-    if (isFunGun(f)) {   // chỉ có thân súng, tay mượn của khẩu khác (borrowRig)
-      jobs.push([`fp/guns/${f}.glb`, (g) => {
-        prep(g.scene, false);
-        g.scene.traverse((m) => { m.frustumCulled = false; });
-        paint(g.scene, f);
-        fpGuns.set(f, g.scene);
-      }]);
-      continue;
-    }
-    for (const o of ['police', 'thief'] as Outfit[]) {
-      jobs.push([`fp/${o}/${glbName(f)}.glb`, (g) => {
-        prep(g.scene, false);
-        if (o === 'police') policeBlue(g.scene);
-        // Mesh có khung xương: hộp bao lúc đứng yên không theo hoạt ảnh → tắt cắt theo khung nhìn
-        g.scene.traverse((m) => { m.frustumCulled = false; });
-        tuckSleeves(g.scene);
-        if (fpHandsOn() && FP_GRIPS[f]) prepFingerHands(g, f);
-        fp[o].set(f, g);
-        derive(f, g, (n, d) => { fp[o].set(n, d); paint(d.scene, n); });
-        paint(g.scene, f);
-      }]);
-    }
+    onProgress?.(++done / jobs.length);
+  }));
+  return failed;
+}
+
+/** Sơn màu + hoa văn theo bảng gunPaint.ts (súng bán trong cửa hàng, lựu). */
+const paintAll = (root: THREE.Object3D, file: string) => { paintGun(root, GUN_PAINT[file]); patternGun(root, file, GUN_PATTERN[file]); glowGun(root, file); gunZFix(root, file); presplitBarrel(root, file); matchDualLeft(root); };
+/** Dựng các mô hình phái sinh từ file vừa tải (bản sao riêng, không chia hình khối với gốc). */
+function derive(f: string, g: GLTF, set: (name: string, d: GLTF) => void) {
+  for (const [name, d] of Object.entries(DERIVED)) {
+    if (d.from !== f) continue;
+    const scene = cloneSkinned(g.scene);
+    d.make(scene);
+    scene.traverse((o) => { if (o.name.endsWith(f)) o.name = o.name.slice(0, -f.length) + name; });
+    set(name, { ...g, scene: scene as THREE.Group });
   }
+}
+const weaponFiles = () => [...new Set(Object.keys(WEAPONS).map((id) => weaponFile(id as WeaponId)).filter((f) => !DERIVED[f]))];
+/** Bộ tay + súng góc nhìn thứ nhất của một phe (bom dựng bằng code; súng giải trí mượn tay, xem borrowRig). */
+const fpJobs = (o: Outfit): AssetJob[] => weaponFiles().filter((f) => f !== 'bom' && !isFunGun(f)).map((f): AssetJob => [`fp/${o}/${glbName(f)}.glb`, (g) => {
+  prep(g.scene, false);
+  if (o === 'police') policeBlue(g.scene);
+  // Mesh có khung xương: hộp bao lúc đứng yên không theo hoạt ảnh → tắt cắt theo khung nhìn
+  g.scene.traverse((m) => { m.frustumCulled = false; });
+  tuckSleeves(g.scene);
+  if (fpHandsOn() && FP_GRIPS[f]) prepFingerHands(g, f);
+  fp[o].set(f, g);
+  derive(f, g, (n, d) => { fp[o].set(n, d); paintAll(d.scene, n); });
+  paintAll(g.scene, f);
+}]);
+
+/**
+ * Mọi mô hình của sảnh: 16 nhân vật (ảnh chân dung, khung xem trước ở Cài đặt), súng (ảnh súng, Bộ sưu tập). Phần còn lại
+ * của trận tải sau, ở màn hình tải trận: {@link loadMatchAssets}, {@link loadMapModel}.
+ */
+export async function loadLobbyAssets(onProgress?: (k: number) => void) {
+  const jobs: AssetJob[] = [];
+  for (const f of weaponFiles()) {
+    jobs.push([`weapons/${glbName(f, true)}.glb`, (g) => { prep(g.scene); weapons.set(f, g); derive(f, g, (n, d) => { weapons.set(n, d); paintAll(d.scene, n); }); paintAll(g.scene, f); }]);
+    if (f !== 'bom' && isFunGun(f)) jobs.push([`fp/guns/${f}.glb`, (g) => {   // chỉ có thân súng, tay mượn của khẩu khác (borrowRig)
+      prep(g.scene, false);
+      g.scene.traverse((m) => { m.frustumCulled = false; });
+      paintAll(g.scene, f);
+      fpGuns.set(f, g.scene);
+    }]);
+  }
+  jobs.push(...fpJobs('police'));   // Bộ sưu tập bày súng lấy từ bộ này
   for (const f of new Set(ROSTER.map((r) => r.file))) {
     jobs.push([`characters/${roundShoulderFile(f)}.glb`, (g) => {
       prep(g.scene);
@@ -643,20 +716,42 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
     }]);
   }
   jobs.push(['characters/tp_animations.glb', (g) => { tpAnims = g.animations; }]);
-  let done = 0;
-  const total = jobs.length + FORMS.length + 1;
-  await Promise.all([
-    ...jobs.map(async ([path, use]) => {
-      try { use(await loader.loadAsync(base + path)); }
-      catch (e) { console.warn('Không tải được mô hình', path, e); }
-      onProgress?.(++done, total);
-    }),
-    // Quái vật và Chiến Giáp của Đại Dịch (ảnh bề mặt giảm nửa cỡ ở mức Thấp)
-    ...FORMS.map(async (f) => {
-      try { await loadCreature(f, base, loader); } catch (e) { console.warn('Không tải được mô hình', f, e); }
-      onProgress?.(++done, total);
-    }),
-    loadMapModel(mapId).then(() => onProgress?.(++done, total)),
-  ]);
+  await loadJobs(jobs, onProgress);
   buildRoster();
+}
+
+/** Từng nhóm mô hình của trận đang tải hoặc đã tải xong: chơi lại thì không tải lại. */
+const matchLoads = new Map<string, Promise<void>>();
+function loadGroup(key: string, load: () => Promise<string[]>): Promise<void> {
+  let p = matchLoads.get(key);
+  if (!p) {
+    p = load().then((failed) => { if (failed.length) throw new Error(`Không tải được ${failed.length} file`); });
+    p.catch(() => matchLoads.delete(key));   // lần sau thử lại
+    matchLoads.set(key, p);
+  }
+  return p;
+}
+/** Tay phe khủng bố góc nhìn thứ nhất (chế độ nào cũng cần). Thiếu file thì báo lỗi, gọi lại thì tải lại. */
+export const loadMatchAssets = (onProgress?: (k: number) => void) => loadGroup('fp', () => loadJobs(fpJobs('thief'), onProgress)).then(() => onProgress?.(1));
+let heavyRest: () => Promise<void> = () => new Promise((r) => setTimeout(r, 0));
+/** Cách nghỉ giữa các việc nặng lúc tải mô hình. Ở sảnh: chờ người chơi ngơi tay (matchLoad.ts); bỏ trống: chỉ nhường một nhịp. */
+export const setHeavyRest = (f?: () => Promise<void>) => { heavyRest = f ?? (() => new Promise((r) => setTimeout(r, 0))); };
+/** Quái vật và Chiến Giáp của Đại Dịch (ảnh bề mặt giảm nửa cỡ ở mức Thấp). */
+export const loadCreatures = (onProgress?: (k: number) => void) => loadGroup('quai', async () => {
+  const base = new URL('../assets/', location.href).href, loader = new GLTFLoader(), failed: string[] = [];
+  let done = 0, line = Promise.resolve();
+  const turn = () => (line = line.then(() => heavyRest()));   // mỗi lúc một phần, không dồn cục
+  await Promise.all(FORMS.map(async (f) => {
+    try { await loadCreature(f, base, loader, turn); } catch (e) { console.warn('Không tải được mô hình', f, e); failed.push(f); }
+    onProgress?.(++done / FORMS.length);
+  }));
+  return failed;
+}).then(() => onProgress?.(1));
+
+/** Tải toàn bộ mô hình một lần: chỉ công cụ trong scripts/ dùng. Game tải sảnh trước, trận nào tải trận đó. */
+export async function loadAssets(onProgress?: (done: number, total: number) => void, mapId: MapId = 'hue') {
+  let done = 0;
+  const step = () => onProgress?.(++done, 4);
+  const soft = (p: Promise<void>) => p.catch((e) => console.warn(e)).then(step);
+  await Promise.all([loadLobbyAssets().then(step), soft(loadMatchAssets()), soft(loadCreatures()), soft(loadMapModel(mapId))]);
 }

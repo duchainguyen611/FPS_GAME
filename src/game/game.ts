@@ -41,7 +41,9 @@ import { AIM_MAPS, bombsiteAt, INFECTION_MAPS, inRect, isAnyMapId, isMapId, MAP_
 import { prepareMap, prepareMapAsync } from '../world/mapAuto';
 import { nextFrame, nextTask, whenHidden } from '../core/nextFrame';
 import { skinSteps } from '../world/warmSkins';
-import { applyMetalEnv, buildMapMeshes, glbZFixSteps } from '../world/mapBuilder';
+import { Stopped, type Rest } from './prepareAhead';
+import { BodyShade, DEPTH_LAYER, posesBegin, posesEnd, StillShade } from './shadeMerge';
+import { applyMetalEnv, buildMapMeshes, mapPrepSteps } from '../world/mapBuilder';
 import { setFlagWaveTime } from '../world/meshFlags';
 import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
 import { marketFill } from '../world/marketLights';
@@ -51,8 +53,7 @@ import { hasCharacterModels, mapReady, outfitOf, setDeathmatchCharacters, setLoc
 import { portraitUrl } from './portraits';
 import { CharacterModel } from './characterModel';
 import { GlbCharacterModel, setOutlineScale } from './glbCharacter';
-import type { Idle } from '../core/userActivity';
-import { LOBBY_FRAMING, LOBBY_QUIET, LOBBY_VIEWS, lobbySlots, type LobbyLayout, type LobbyPerson, type LobbyView } from './lobbyViews';
+import { LOBBY_FRAMING, LOBBY_VIEWS, lobbySlots, type LobbyLayout, type LobbyPerson, type LobbyView } from './lobbyViews';
 import { placeVi, radioVi } from '../ai/radioVi';
 import { SoloTalk, type SoloLine } from '../ai/soloTalk';
 import { appearanceOf } from './appearance';
@@ -72,7 +73,9 @@ import { VucDaMode, type VucImpact, type Snapshot } from './vucDa/mode';
 import { flashOf, LIGHT_GUNS, lightOf } from './vucDa/lightGuns';
 import { recordRun } from './vucDa/save';
 import { kheVongView, kheVongAir, setPhotoSize } from '../world/kheVong/build';
+import { holdPhotos } from '../world/kheVong/skins';
 import { balanceGauze } from './fpBandage';
+import { muffleBeats } from './muffleSwap';
 import { maskInput, VucDaStage } from './vucDa/stage';
 import { BossTalk, MateTalk } from './vucDa/talk';
 import { SKILL_KEYS, VucDaHud } from '../ui/vucDaHud';
@@ -98,7 +101,7 @@ import { bombObject } from './bombModel';
 import { bodyWorld } from './bodyGround';
 import { bombWorkSamples, poseDefusedBomb } from './tpBomb';
 import { kneelStep } from './kneel';
-import { currentRpm, DEFAULT_PISTOL, isGun, patternAt, shotDefinition, suppressorOf, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
+import { currentRpm, DEFAULT_PISTOL, isGun, patternAt, shotDefinition, WEAPONS, type GrenadeId, type GunId, type Slot, type WeaponDef, type WeaponId } from './weapons';
 import { AimSession } from './aim/session';
 import type { AimConfig } from './aim/config';
 import { saveAim } from './aim/store';
@@ -175,6 +178,18 @@ const CH_COLOR: Record<Settings['chColor'], string> = { green: '#4dff7a', white:
 const CH_SIZE: Record<Settings['chSize'], [number, number]> = { small: [5, 2], normal: [8, 2], large: [12, 3] };
 
 const STEP = 1 / 60;
+/** Bản đồ nằm sau ảnh nền sảnh: nhẹ nhất, dựng bằng mã nên không phải tải gì. */
+const LOBBY_MAP: MapId = AIM_MAPS[0].id;
+/** Màn hình tải trận: việc nặng chia thành từng lát chừng này (ms). */
+const BUILD_SLICE = 40;
+/** Dựng trước lúc còn ở sảnh thì mỗi lát ngắn hơn một khung hình 60 Hz (ms). */
+const AHEAD_SLICE = 10;
+/** Chuẩn bị ở sảnh: mỗi lượt dịch shader của bậc giảm tải lấy chừng này lưới. */
+const VARIANT_LOT = 24;
+/** Việc làm ngầm ở sảnh: `rest` chờ người chơi ngơi tay; `rushing`: người chơi đã bấm vào trận này, làm hết tốc lực. */
+export interface Background { rest: Rest; rushing: () => boolean }
+/** Chờ ảnh bề mặt (tường, đường, gạch) tối đa chừng này (ms); quá thì vào trận, ảnh hiện sau. */
+const SURFACE_WAIT = 15_000;
 const FAST_RPM = 1000;
 /** Mặt nước nằm dưới nóc hộp va chạm tối đa chừng này m thì đạn trúng nóc hộp tính là trúng nước (bể đài phun). */
 const WATER_UNDER_TOP = 0.6;
@@ -242,6 +257,8 @@ const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _occ = new THREE.Vector3();
 /** Hình đã dựng của một bản đồ (nhóm gốc, bầu trời, hoạt ảnh), giữ lại để đổi bản đồ ở menu khỏi dựng lại. */
+/** Khung hình ngắn hơn chừng này (giây, ~165 FPS) thì các tầng bóng xa vẽ thay phiên; chậm hơn thì vẽ đủ, không thì bóng người chạy bị rung. */
+const SHADE_FAST = 0.006;
 interface MapScene {
   root: THREE.Object3D;
   sky: THREE.Object3D | null;
@@ -249,6 +266,8 @@ interface MapScene {
   mixer: THREE.AnimationMixer | null;
   /** Đã gỡ chi tiết bề mặt (card không biên dịch được shader chi tiết). */
   noDetail: boolean;
+  /** Lưới đổ bóng gộp của bản đồ (shadeMerge.ts); undefined: chưa dựng, null: bản đồ này không cần. */
+  shade: StillShade | null | undefined;
 }
 /** Tiền phạt khi hạ đồng đội. */
 const TEAMKILL_PENALTY = 300;
@@ -264,7 +283,7 @@ export const SELF_LAYER = 1;
 function setModelLayer(root: THREE.Object3D, layer: number) {
   if (layer === 0 && root.userData.layer === 0) return;
   root.userData.layer = layer;
-  root.traverse((o) => o.layers.set(layer));
+  root.traverse((o) => { if (!o.userData.shadeProxy) o.layers.set(layer); });   // lưới bóng gộp luôn chỉ camera đổ bóng thấy
 }
 
 /** Tên lựu tiếng Việt hiện trên thanh bộ đàm khi hô "Fire in the hole!". */
@@ -520,10 +539,12 @@ export class Game implements BotWorld {
   onMatchEnd: () => void = () => {};
   onPauseChange: (p: boolean) => void = () => {};
 
-  constructor(container: HTMLElement, settings: Settings) {
+  /** `startMap`: bản đồ dựng ngay lúc mở game. Người chơi vào sảnh với {@link LOBBY_MAP} cho nhẹ; công cụ kiểm thử đưa bản đồ thật. */
+  constructor(container: HTMLElement, settings: Settings, startMap: MapId = LOBBY_MAP) {
     this.settings = settings;
     // Khử răng cưa của màn hình chỉ có ích ở mức Thấp (mức khác hậu kỳ tự làm) mà tốn bộ nhớ và băng thông ở mọi mức: card yếu thì bỏ
     this.renderer = new THREE.WebGLRenderer({ antialias: !isWeakGpu(probeGpu()), powerPreference: 'high-performance' });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;   // đọc nhật ký từng shader tốn hơn 1 giây mỗi lần vào trận, chỉ người viết mã cần
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -534,6 +555,7 @@ export class Game implements BotWorld {
     container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 400);
+    this.camera.layers.enable(DEPTH_LAYER);
     this.camera.rotation.order = 'YXZ';
     this.vmCamera = new THREE.PerspectiveCamera(VM_FOV, 1, 0.01, 10);
     this.vmScene.add(this.vmCamera);
@@ -563,7 +585,8 @@ export class Game implements BotWorld {
     this.vmScene.add(vmSun);
 
     if (!isMapId(this.settings.map)) this.settings.map = 'hue';
-    ({ map: this.map, nav: this.nav } = prepareMap(this.settings.map));
+    if (startMap === LOBBY_MAP) holdPhotos();   // sảnh không cần ảnh của trận
+    ({ map: this.map, nav: this.nav } = prepareMap(startMap));
     warmHeadingRead(this.nav, this.map);
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
@@ -651,8 +674,9 @@ export class Game implements BotWorld {
 
     this.menuCamera();
     this.audio.occluder = (pos) => this.occlusionAt(pos);
+    this.warmed = startMap !== LOBBY_MAP;
     this.applySettings();
-    this.prewarm();
+    if (this.warmed) this.prewarm();
     window.addEventListener('resize', () => this.resize());
     new ResizeObserver(([entry]) => {
       const height = entry.borderBoxSize[0].blockSize;
@@ -672,7 +696,7 @@ export class Game implements BotWorld {
    */
   private mapScenes = new Map<MapId, MapScene>();
   /** Bước chống nhấp nháy .glb đang chạy dở (dựng sẵn ở sảnh), theo bản đồ. */
-  private zPending = new Map<MapId, Generator<void, number, void>>();
+  private zPending = new Map<MapId, Generator<void, unknown, void>>();
 
   /** Dựng hình một bản đồ (chưa gắn vào cảnh): khối nhà, bầu trời có mây, chi tiết bề mặt. */
   private buildMapRoot(map: MapData): MapScene {
@@ -694,7 +718,7 @@ export class Game implements BotWorld {
     root.traverse((o) => { if (o.userData.mixer) mixer = o.userData.mixer as THREE.AnimationMixer; });
     // Kim loại của map (đồ bạc, đồng, khung) phản chiếu môi trường riêng đủ mạnh, không thì ra xám đen trong bóng râm
     applyMetalEnv(root, viewModelEnvironment(this.renderer));
-    return { root, sky, skyMat, mixer, noDetail: this.detailRemoved };
+    return { root, sky, skyMat, mixer, noDetail: this.detailRemoved, shade: undefined };
   }
 
   /** Hình của bản đồ `map`: lấy hình đã dựng nếu có, không thì dựng (và giữ lại nếu đã có .glb). */
@@ -733,6 +757,7 @@ export class Game implements BotWorld {
     this.sky = s.sky;
     this.skyMat = s.skyMat;
     this.mapMixer = s.mixer;
+    this.mapNow = s;
     // Card không biên dịch được shader chi tiết sau lúc hình này được dựng → gỡ luôn ở hình này
     if (this.detailRemoved && !s.noDetail) { removeSurfaceDetail(s.root); s.noDetail = true; }
     // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao (userData.lq: bản thay thế cho Thấp / Trung bình)
@@ -750,61 +775,153 @@ export class Game implements BotWorld {
     return this.attachMapScene(this.mapSceneOf(this.map));
   }
 
+  /** Trận đã dựng nhưng màn hình tải còn che: vẽ mà chưa cho chạy, người chơi không mất giây nào. */
+  hold = false;
+  /** Đang chạy nháp dưới màn hình tải trận: không tiếng, không lưu lượt chơi. */
+  private rehearsing = false;
+  /** Lượt chạy nháp đang chờ card dịch shader: chưa vẽ khung nào. */
+  private compiling = false;
+  /** `chế độ|bản đồ|mức đồ họa` đã chuẩn bị trong lần mở game này: chơi lại thì vào thẳng. */
+  private readied = new Set<string>();
+  /** Trận này đã chuẩn bị xong từ lần chơi trước, chỉ còn việc vào. */
+  matchReadied(kind: string, id: MapId) { return this.readied.has(`${kind}|${id}|${this.settings.quality}`); }
+
   /**
-   * Chuẩn bị sẵn các bản đồ khác (đã tải .glb): tính dữ liệu va chạm / đường đi, dựng hình, biên dịch shader
-   * và đưa hình lên card đồ họa — để đổi bản đồ ở menu là đổi ngay, không khựng.
-   * Mỗi bản đồ một nhịp (nhường luồng chính giữa các bản đồ). `load`: tải hình của bản đồ trước khi dựng.
-   * Đang trong trận thì tạm dừng, về sảnh làm tiếp. Bản đồ người chơi vừa xem tới (wantMap) được dựng trước.
-   * Bình thường làm hết dưới màn hình chờ, liền một mạch; `onMap` báo bản đồ sắp dựng và số bản đồ đã xong.
-   * Tải bị kẹt phải vào sảnh trước thì dừng ở đó, bản đồ còn thiếu chỉ dựng khi bấm VÀO TRẬN (`wantMap` gấp).
+   * Màn hình tải trận: dựng bản đồ `id` (đã tải .glb), biên dịch shader, chạy nháp trận một lượt rồi bỏ, để lúc vào thật không còn gì
+   * phải dựng giữa trận. `start`: hàm vào trận của chế độ `kind`. `step(phần đã xong 0–1)`. Hình đã dựng giữ lại cho lần chơi sau.
    */
-  async prebuildMaps(ids: MapId[], load: (id: MapId) => Promise<unknown>, onMap: (id: MapId, done: number) => void = () => {}) {
-    const left = [...ids];
+  async readyMatch(kind: string, id: MapId, start: () => void, step: (k: number) => void) {
+    while (this.gfxBusy) await nextFrame();   // vừa bấm đổi mức đồ họa: chờ đổi xong
+    if (this.running || this.matchReadied(kind, id)) return;
+    const key = `${kind}|${id}|${this.settings.quality}`;
     this.postfx.compilePasses();
+    if (this.surfaceOn()) await Promise.race([this.loadSurfaces(), new Promise((r) => setTimeout(r, SURFACE_WAIT))]);
+    await this.buildMap(id, (k) => step(k * 0.6));
+    this.useMap(id);
+    step(0.65);
+    await nextFrame();
+    if (!this.warmed) this.prewarm(); else { this.shadows.track(this.scene, true); this.postfx.precompileScene(); }
     await this.postfx.settle();
-    while (left.length) {
-      const want = this.wanted?.id, at = want ? left.indexOf(want) : -1;
-      const [id] = left.splice(Math.max(0, at), 1);
-      onMap(id, ids.length - left.length - 1);
-      await this.prebuildMap(id, load);
-      await nextTask();
-    }
-    this.mapDone(null);
+    step(0.75);
+    await nextFrame();
+    await this.rehearse(start);
+    this.readied.add(key);
+    step(1);
   }
 
-  /** Đang chạy nháp dưới màn hình chờ: không tiếng, không lưu lượt chơi. */
-  private rehearsing = false;
   /**
-   * Chạy nháp từng trận dưới màn hình chờ rồi bỏ: hình, ảnh, shader chỉ trận đó mới có (boss Vượt ải, quái Đại Dịch, súng
-   * giải trí…) làm xong từ đây, lúc người chơi vào thật là vào ngay (người dùng 2026-12-29). Xong thì trả mọi thứ như cũ.
-   * `go(i)`: gọi trước lượt thứ i, trả false thì dừng.
+   * Còn ở sảnh, người chơi đang ngơi tay (prepareAhead.ts): dựng trước bản đồ `id` và súng trên tay (đã tải file). Sau đó
+   * `readyMatch` chỉ còn lượt chạy nháp. Vào trận giữa chừng thì phần đã xong được dùng lại.
    */
-  async rehearse(starts: (() => void)[], go: (i: number) => boolean | Promise<boolean>) {
-    if (this.running) return;
+  async prepareAhead(id: MapId, bg: Background, step: (k: number) => void) {
+    await bg.rest(true);
+    if (this.running || this.gfxBusy) return;
+    if (this.surfaceOn()) await this.loadSurfaces();
+    await this.buildMap(id, (k) => step(k * 0.8), bg);
+    const guns = Object.keys(WEAPONS) as (keyof typeof WEAPONS)[];
+    for (const [i, w] of guns.entries()) {
+      await bg.rest();
+      if (this.running) return;
+      this.viewmodel.prebuildOne(w);
+      step(0.8 + (0.1 * (i + 1)) / guns.length);
+    }
+    await this.shadersAhead(id, guns, bg);
+    step(1);
+  }
+
+  /**
+   * Phần lâu nhất của màn hình tải là chờ card dịch shader (lần đầu trên máy tới 5 giây). Card tự dịch ở luồng riêng nên giao sớm
+   * từ sảnh: hậu kỳ, mọi khẩu súng, cả bậc giảm tải kế tiếp của bản đồ và súng. Người chơi bấm vào trận thì thôi ngay, phần còn
+   * lại lượt chạy nháp làm.
+   */
+  private async shadersAhead(id: MapId, guns: (keyof typeof WEAPONS)[], bg: Background) {
+    const q = this.settings.quality, off = () => bg.rushing() || this.running || this.gfxBusy || this.settings.quality !== q;
+    const pack = (ids: typeof guns) => {
+      const g = new THREE.Group();
+      for (const w of ids) { const m = weaponModel(w); if (m) g.add(m); }
+      this.shadows.track(g);
+      return g;
+    };
+    const compile = (o: THREE.Object3D) => this.postfx.precompileWith(o, this.camera, this.scene);
+    await bg.rest(true);
+    if (off()) return;
+    this.postfx.compilePasses();
+    for (const w of guns) {
+      await bg.rest();
+      if (off()) return;
+      compile(pack([w]));
+    }
+    await bg.rest(true);
+    if (off()) return;
+    if (!this.warmed) this.prewarm();
+    await this.postfx.settle();
+    if (q === 'low' || this.postfx.perf !== 0) return;
+    // Mỗi lượt vài chục vật liệu; lưới nào trùng vật liệu và kiểu lưới với lưới trước thì dùng chung shader, khỏi hỏi lại
+    const seen = new Set<string>(), todo: THREE.Mesh[] = [];
+    const list = (o: THREE.Object3D) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.shadeProxy) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      const key = `${mats.map((x) => x.uuid)}|${Object.keys(m.geometry.attributes)}|${(m as THREE.InstancedMesh).isInstancedMesh}|${(m as THREE.SkinnedMesh).isSkinnedMesh}|${m.receiveShadow}`;
+      if (!seen.has(key)) { seen.add(key); todo.push(m); }
+    };
+    this.mapScenes.get(id)?.root.traverse(list);
+    pack(guns).traverse(list);
+    for (let i = 0; i < todo.length; i += VARIANT_LOT) {
+      await bg.rest(true);
+      if (off()) return;
+      this.asVariant(q, 1, () => todo.slice(i, i + VARIANT_LOT).forEach(compile));
+    }
+    await this.postfx.settle();
+  }
+
+  /** Vừa gọi hàm vào trận xong, màn hình tải còn che: vẽ vài khung và chờ card biên dịch hết rồi mới mở màn. */
+  async settleMatch() {
+    this.renderWhole();
+    for (let i = 0; i < 4; i++) await nextFrame();   // Vượt ải, Đại Dịch vẽ nháp boss, quái, bóng trong vài khung đầu
+    await this.postfx.settle();
+    await nextFrame();
+    this.input.consumeMouse();   // chuột rê lúc chờ không làm quay góc nhìn
+    this.load.reset();
+    this.hold = false;
+  }
+
+  /**
+   * Chạy nháp một trận dưới màn hình tải rồi bỏ: hình, ảnh, shader chỉ trận đó mới có (boss Vượt ải, quái Đại Dịch, súng
+   * giải trí…) làm xong từ đây. Xong thì trả mọi thứ như cũ.
+   */
+  private async rehearse(start: () => void) {
     const { audio, voice, settings } = this;
-    const was = { map: this.map.id, side: settings.dmSide, variant: this.playerVariant, seed: this.nextLookSeed, voice: audio.voiceOn, radio: voice.on };
+    const was = { side: settings.dmSide, map: settings.map, variant: this.playerVariant, seed: this.nextLookSeed, voice: audio.voiceOn, radio: voice.on };
     this.rehearsing = audio.muted = true;
     document.body.classList.add('rehearsing');
     audio.voiceOn = voice.on = false;
     try {
-      for (const [i, start] of starts.entries()) {
-        if (!await go(i)) break;
-        try {
-          start();
-          this.renderWhole();
-          this.infHud?.warm(true);
-          for (let k = 0; k < 2; k++) { await nextTask(); this.advance(STEP); this.render(1, STEP); }
-          await this.postfx.settle();   // giữ cả shader chỉ lộ ra lúc vẽ thật, không thì thoát lượt nháp là bị xoá
-          // Cho trình duyệt vẽ giao diện trong trận ít nhất một lần (style.css: body.rehearsing)
-          const until = performance.now() + (this.inf ? 900 : 120);
-          do await nextFrame(); while (performance.now() < until && !document.hidden);
-        } catch (e) { console.warn('Không chạy nháp được trận', i, e); }
-        this.quit();
-        await nextTask();
-      }
+      this.compiling = true;
+      start();
+      this.aim?.showAll();
+      await this.postfx.settle();   // vẽ ngay thì phải đứng chờ từng shader chưa dịch xong
+      this.compiling = false;
+      this.renderWhole();
+      this.infHud?.warm(true);
+      for (let k = 0; k < 2; k++) { await nextTask(); this.advance(STEP); this.render(1, STEP); }
+      await this.postfx.settle();   // giữ cả shader chỉ lộ ra lúc vẽ thật, không thì thoát lượt nháp là bị xoá
+      // Cho trình duyệt vẽ giao diện trong trận ít nhất một lần (style.css: body.rehearsing)
+      const until = performance.now() + (this.inf ? 900 : 120);
+      do await nextFrame(); while (performance.now() < until && !document.hidden);
+      // Tới đây ảnh cửa hàng, biển hiệu đã về và mọi vật đã hiện: gộp bóng bản đồ, vẽ lại một lượt để lưới gộp lên card
+      this.shadeMap();
+      this.renderWhole();
+      // Máy yếu sẽ tự hạ một bậc hiệu ứng giữa trận (stepPerf): dịch sẵn bậc đó, không thì đúng lúc đang chậm lại khựng thêm 1–2 giây
+      const q = settings.quality;
+      if (this.postfx.perf === 0 && q !== 'low') { await this.warmVariant(q, 1); this.perfReady.add(`${this.map.id}|${q}`); }
+    } catch (e) {
+      console.warn('Không chạy nháp được trận', e);   // vẫn vào trận thật: cùng lắm vài giây đầu khựng
     } finally {
-      this.useMap(was.map);
+      this.compiling = false;
+      this.quit();
       settings.dmSide = was.side;
+      settings.map = was.map;
       this.playerVariant = was.variant;
       this.nextLookSeed = was.seed;
       audio.voiceOn = was.voice;
@@ -823,129 +940,63 @@ export class Game implements BotWorld {
     for (const o of hid) o.frustumCulled = true;
   }
 
-  /** Người chơi đã ngừng bấm, ngừng rê chuột bao lâu (ms); main.ts gắn vào. */
-  lobbyIdleMs: () => Idle = () => ({ press: Infinity, any: Infinity });
   /**
-   * Việc ngầm cho bản đồ `id` dừng tới lúc được làm tiếp: không trong trận, và người chơi đã yên tay đủ lâu (LOBBY_QUIET).
-   * Có người bấm VÀO TRẬN chờ một bản đồ (wantMap gấp): bản đồ đó làm liền, việc khác nhường hết.
+   * Dựng hình một bản đồ thành từng lát ngắn (thanh tải vẫn chạy, trang không bị coi là treo): lưới đường đi, chống nhấp nháy,
+   * ảnh bề mặt, hình khối, shader, đưa ảnh lên card. Đã dựng rồi thì xong ngay.
    */
-  private async lobbyRest(id: MapId | null, work: 'light' | 'heavy') {
-    const calm = () => (work === 'light' ? this.lobbyIdleMs().press >= LOBBY_QUIET.light : this.lobbyIdleMs().any >= LOBBY_QUIET.heavy);
-    for (;;) {
-      const rush = this.wanted?.urgent ? this.wanted.id : null;
-      if (!this.running && (rush ? rush === id : calm())) return;
-      await new Promise((r) => setTimeout(r, this.running ? 250 : 40));
-    }
-  }
-
-  private mapJobs = new Map<MapId, Promise<void>>();
-  /** Chuẩn bị sẵn một bản đồ; đang làm dở thì chờ chung. */
-  private prebuildMap(id: MapId, load: (id: MapId) => Promise<unknown>): Promise<void> {
-    let job = this.mapJobs.get(id);
-    if (!job) {
-      job = this.runPrebuild(id, load).catch((e) => console.warn('Không dựng sẵn được bản đồ', id, e)).then(() => { this.mapJobs.delete(id); this.mapDone(id); });
-      this.mapJobs.set(id, job);
-    }
-    return job;
-  }
-
-  private async runPrebuild(id: MapId, load: (id: MapId) => Promise<unknown>) {
-    /**
-     * Một bước nặng không chia nhỏ được: chờ người chơi yên tay lâu hơn, làm xong thì nghỉ gấp `LOBBY_QUIET.gap` lần thời gian vừa làm (không quá `heavy`),
-     * để lỡ đang yên mà bấm thì hiếm khi trúng. Đang ở màn hình chờ, hoặc đã bấm VÀO TRẬN, thì làm liền.
-     */
-    const heavy = async <T>(work: () => T | Promise<T>): Promise<T> => {
-      await this.lobbyRest(id, 'heavy');
-      const t0 = performance.now(), out = await work(), free = performance.now() + Math.min(LOBBY_QUIET.heavy, (performance.now() - t0) * LOBBY_QUIET.gap);
-      while (performance.now() < free && !this.wanted?.urgent && this.lobbyIdleMs().any !== Infinity) await new Promise((r) => setTimeout(r, 40));
-      return out;
-    };
-    await heavy(() => load(id).catch(() => { /* chưa tải được: lúc cần sẽ tải lại */ }));
-    await this.lobbyRest(id, 'light');
-    if (id !== this.map.id && !this.mapScenes.has(id) && mapReady(id)) {
-      // Lưới đường đi (1–4 giây CPU) dựng từng lát ≤ 8 ms giữa các khung → sảnh không đứng hình
-      // Đang trong trận thì tạm dừng (không lấy 8 ms mỗi khung của trận)
-      // Có người đang chờ (màn hình chờ, vừa bấm VÀO TRẬN): không đợi khung hình kế, làm liền lát sau
-      const rush = () => !!this.wanted?.urgent || this.lobbyIdleMs().any === Infinity;
-      const idle = async () => { await (rush() ? nextTask() : nextFrame()); await this.lobbyRest(id, 'light'); };
-      await this.lobbyRest(id, 'heavy');   // bước đầu đọc cả hộp va chạm của bản đồ, ~0,1 giây một mạch
-      const slice = () => (rush() ? LOBBY_QUIET.rush : 8);
-      await prepareMapAsync(id, idle, slice);
-      if (id === this.map.id || this.mapScenes.has(id)) return;
-      // Chống nhấp nháy hình .glb (~0,3–1 giây CPU) cũng chia lát ≤ 8 ms; cần bản đồ giữa chừng thì mapSceneOf làm nốt
-      const it = glbZFixSteps(prepareMap(id).map);
-      prepareMap(this.map.id);
-      if (it) {
-        this.zPending.set(id, it);
-        for (let more = true; more && this.zPending.get(id) === it;) {
-          await idle();
-          const t0 = performance.now();
-          for (const ms = slice(); performance.now() - t0 < ms;) if (it.next().done) { more = false; break; }
-        }
-        this.zPending.delete(id);
-      }
-      if (id === this.map.id || this.mapScenes.has(id)) return;
-      // Ảnh bề mặt của bản đồ dựng bằng mã: mỗi khung vẽ một tấm, không dồn vào lúc dựng hình
-      for (const step of skinSteps(id)) { await heavy(step); await idle(); }
-      const s = await heavy(() => {
-        if (id === this.map.id || this.mapScenes.has(id)) return null;
-        const made = this.mapSceneOf(prepareMap(id).map);
-        // Trả kích thước bản đồ chung (ORIGIN / MAP_SIZE) về bản đồ đang chọn ngay: các bước sau có thể dừng chờ rất lâu, có khi cả trận
+  private async buildMap(id: MapId, step: (k: number) => void, bg?: Background) {
+    if (this.mapBuilt(id)) return;
+    let at = performance.now();
+    /** Quá `BUILD_SLICE` ms liền mạch thì nhường một nhịp. */
+    const slice = () => (bg && !bg.rushing() ? AHEAD_SLICE : BUILD_SLICE), pause = bg ? () => bg.rest() : nextTask;
+    const breathe = async () => { if (performance.now() - at > slice()) { await pause(); at = performance.now(); } };
+    await prepareMapAsync(id, pause, slice);
+    step(0.3);
+    // Sửa hình .glb, dựng nhà Huế (~1–2 giây CPU) cũng chia lát; cần bản đồ giữa chừng thì mapSceneOf làm nốt
+    const it = this.zPending.get(id) ?? mapPrepSteps(prepareMap(id).map);   // còn dở từ lượt chuẩn bị trước ở sảnh thì làm tiếp
+    prepareMap(this.map.id);
+    if (it) {
+      this.zPending.set(id, it);
+      for (let over = false; !over;) {
+        prepareMap(id);   // kích thước bản đồ chung phải là của bản đồ đang dựng, nhường nhịp thì trả lại
+        over = !!it.next().done;
         prepareMap(this.map.id);
-        return made;
-      });
-      if (!s) return;
-      await idle();
-      // Biên dịch shader với đèn / môi trường của cảnh chính mà không gắn hình vào cảnh (menu không bị nháy)
-      this.shadows.track(s.root);
-      try {
-        // Trang ẩn: trình duyệt hãm nhịp hỏi "biên dịch xong chưa" → không chờ, card tự biên dịch tiếp
-        await heavy(() => Promise.race([this.postfx.precompileMap(s.root), whenHidden()]));
-        // Đưa ảnh lên card đồ họa từng phần (≤ 8 ms mỗi khung), không dồn một lần
-        const texs = new Set<THREE.Texture>();
-        s.root.traverse((o) => {
-          const m = o as THREE.Mesh;
-          if (!m.isMesh) return;
-          for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
-            for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) texs.add(v as THREE.Texture);
-          }
-        });
-        let t0 = performance.now();
-        for (const t of texs) {
-          if (performance.now() - t0 > slice()) { await idle(); t0 = performance.now(); }
-          const im = t.image as { width?: number; height?: number } | undefined;
-          if ((im?.width ?? 0) * (im?.height ?? 0) > LOBBY_QUIET.bigTexture) await heavy(() => this.renderer.initTexture(t));
-          else this.renderer.initTexture(t);
-        }
-      } catch (e) { console.warn('Không biên dịch sẵn được bản đồ', id, e); }
+        await breathe();
+      }
+      this.zPending.delete(id);
     }
+    step(0.5);
+    // Ảnh bề mặt của bản đồ dựng bằng mã: mỗi nhịp vẽ một tấm, không dồn vào lúc dựng hình
+    const skins = skinSteps(id);
+    for (const [i, draw] of skins.entries()) { draw(); step(0.5 + (0.2 * (i + 1)) / skins.length); await pause(); }
+    await bg?.rest(true);
+    const s = this.mapSceneOf(prepareMap(id).map);
+    prepareMap(this.map.id);   // trả kích thước bản đồ chung (ORIGIN / MAP_SIZE) về bản đồ đang gắn trong cảnh
+    step(0.8);
+    await (bg ? bg.rest(true) : nextTask());
+    // Biên dịch shader với đèn / môi trường của cảnh chính mà không gắn hình vào cảnh
+    this.shadows.track(s.root);
+    try {
+      // Trang ẩn: trình duyệt hãm nhịp hỏi "biên dịch xong chưa" → không chờ, card tự biên dịch tiếp
+      await Promise.race([this.postfx.precompileMap(s.root), whenHidden()]);
+      step(0.9);
+      const texs = new Set<THREE.Texture>();
+      s.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) for (const v of Object.values(mt)) if ((v as THREE.Texture)?.isTexture) texs.add(v as THREE.Texture);
+      });
+      at = performance.now();
+      for (const t of texs) { await breathe(); this.renderer.initTexture(t); }
+    } catch (e) {
+      if (e instanceof Stopped) throw e;
+      console.warn('Không biên dịch sẵn được bản đồ', id, e);
+    }
+    step(1);
   }
 
-  /** Bản đồ người chơi đang xem tới mà chưa dựng xong; `urgent`: đã bấm VÀO TRẬN, đang chờ. */
-  private wanted: { id: MapId; done: Promise<void>; ok: () => void; urgent: boolean } | null = null;
-  /** `id` xong (null: hết hàng đợi) → báo cho nơi đang chờ. */
-  private mapDone(id: MapId | null) {
-    if (this.wanted && (id === null || this.wanted.id === id)) { this.wanted.ok(); this.wanted = null; }
-  }
   /** Hình bản đồ đã dựng sẵn, đổi tới là đổi ngay. */
   mapBuilt(id: MapId) { return id === this.map.id || this.mapScenes.has(id); }
-  /**
-   * Dựng bản đồ này trước các bản đồ khác; xong khi đổi tới không còn khựng. `load` = đang chờ vào trận: làm ngay, liền một mạch,
-   * không chờ người chơi yên tay; không có thì chỉ xếp lên đầu hàng (cần prebuildMaps đang chạy).
-   */
-  wantMap(id: MapId, load?: (id: MapId) => Promise<unknown>): Promise<void> {
-    if (this.mapBuilt(id)) return Promise.resolve();
-    if (this.wanted?.id !== id) {
-      if (this.wanted?.urgent && !load) return Promise.resolve();   // đang có bản đồ gấp: việc xem trước không chen ngang
-      this.wanted?.ok();
-      let ok = () => {};
-      const done = new Promise<void>((r) => { ok = r; });
-      this.wanted = { id, done, ok, urgent: false };
-    }
-    const w = this.wanted!;
-    if (load && !w.urgent) { w.urgent = true; void this.prebuildMap(id, load); }
-    return w.done;
-  }
 
   /**
    * Đổi bản đồ (trước khi vào trận): gỡ hình bản đồ cũ, dựng dữ liệu va chạm, lưới tìm đường,
@@ -980,7 +1031,9 @@ export class Game implements BotWorld {
     }
   }
 
+  private warmed = false;
   private prewarm() {
+    this.warmed = true;
     this.prewarmAI();
     const dummy = new Character('', 'blue', false);
     this.grenades.prewarm(dummy);
@@ -1258,7 +1311,7 @@ export class Game implements BotWorld {
       this.lobby.push({ c, m });
     });
     this.renderer.shadowMap.needsUpdate = true;
-    this.warmLobbyOtherSide();
+    if (!this.lobbyCovered) this.warmLobbyOtherSide();   // sảnh ảnh tĩnh chỉ có một người ở khung xem trước, không đổi phe
   }
 
   /** Nguồn âm bị che: sau tường → bí và nhỏ; khác tầng (chênh > 2,5 m) → bí thêm. */
@@ -1303,6 +1356,7 @@ export class Game implements BotWorld {
     this.syncFpsBox();
     this.audio.voiceOn = st.voice === 'on';
     this.voice.on = st.voice === 'on';
+    this.voice.onTalk = (secs) => this.audio.duck('radio', secs);
     this.voice.volume = st.volume;
     if (st.ambient === 'on' && this.running) this.audio.startAmbient();
     if (st.ambient !== 'on') this.audio.stopAmbient();
@@ -1327,46 +1381,34 @@ export class Game implements BotWorld {
     void this.warmVariant(q, 0).catch((e) => console.warn('Không biên dịch trước được mức đồ họa', e)).then(() => {
       if (job !== this.gfxJob) return;   // đã bấm mức khác
       this.gfxEnd();
-      this.applyGraphics();
-      void this.rewarmMaps();
+      this.applyGraphics();   // bản đồ khác đã dựng mang shader mức cũ: màn hình tải trận sau biên dịch lại (readyMatch)
     });
   }
   private gfxEnd() { this.gfxBusy = false; this.gfxNote?.classList.remove('on'); }
 
   /** Biên dịch trước mọi thứ đang có (cảnh, tay súng, súng, lựu, quái vật) cho mức đồ họa `q` ở bậc giảm tải `perf`. */
   private async warmVariant(q: Settings['quality'], perf: number) {
+    this.asVariant(q, perf, () => {
+      if (this.running) this.compileMatch(); else this.postfx.precompileScene();
+      if (q !== 'high' && q !== 'ultra') return;
+      const solid: THREE.Mesh[] = [];   // ảnh pháp tuyến cho che sáng môi trường (GTAO)
+      this.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material) && !m.material.transparent) solid.push(m); });
+      this.postfx.precompileAoOverride(solid, true);
+    });
+    await this.postfx.settle();
+  }
+  /** Chạy `compile` như thể đang vẽ ở mức đồ họa `q`, bậc giảm tải `perf`, rồi trả lại như cũ. */
+  private asVariant(q: Settings['quality'], perf: number, compile: () => void) {
     const on = q !== 'low' && perf < 3, sm = this.renderer.shadowMap, was = { on: sm.enabled, cast: this.sun.castShadow }, cfg = on ? this.cascadeConfig(q, perf) : null;
     this.postfx.trial(this.postfx.usesPost(q), () => {
       sm.enabled = on;
       this.sun.castShadow = on && !cfg;
       try {
-        this.shadows.trial(cfg, () => {
-          if (this.running) this.compileMatch(); else this.postfx.precompileScene();
-          if (q !== 'high' && q !== 'ultra') return;
-          const solid: THREE.Mesh[] = [];   // ảnh pháp tuyến cho che sáng môi trường (GTAO)
-          this.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material) && !m.material.transparent) solid.push(m); });
-          this.postfx.precompileAoOverride(solid, true);
-        });
+        this.shadows.trial(cfg, compile);
       }
       finally { sm.enabled = was.on; this.sun.castShadow = was.cast; }
     });
     sm.needsUpdate = true;
-    await this.postfx.settle();
-  }
-
-  /** Bản đồ khác đã dựng sẵn vẫn mang shader của mức cũ: ở sảnh thì biên dịch lại ngầm, từng bản đồ một. */
-  private mapsStale = false;
-  private async rewarmMaps() {
-    this.mapsStale = true;
-    if (this.running) return;
-    const job = this.gfxJob;
-    for (const [id, s] of this.mapScenes) {
-      if (this.running || job !== this.gfxJob) return;
-      if (id === this.map.id) continue;
-      this.shadows.track(s.root);
-      await this.postfx.precompileMap(s.root);
-    }
-    this.mapsStale = false;
   }
 
   /** Áp mức đồ họa đang chọn ngay lập tức. */
@@ -1410,9 +1452,10 @@ export class Game implements BotWorld {
     return (q === 'high' || q === 'ultra') && !this.detailRemoved;
   }
 
+  private loadSurfaces() { return loadSurfaceTextures(new URL('../assets/tex/', location.href).href, this.weakGpu() ? 512 : 1024); }
   private applySurfaceTextures() {
     const on = this.surfaceOn();
-    if (on) void loadSurfaceTextures(new URL('../assets/tex/', location.href).href, this.weakGpu() ? 512 : 1024);
+    if (on && this.warmed) void this.loadSurfaces();   // ở sảnh chưa chơi trận nào thì chưa tải (readyMatch tải)
     setSurfaceTextures(on);
     setAtmosphere(this.scene.fog as THREE.Fog, on, FOG_NEAR, FOG_FAR, moodOf(this.map.id).visibility);
     this.mapRoot?.traverse((o) => { if (o.userData.hq) o.visible = on; else if (o.userData.lq) o.visible = !on; });
@@ -2154,6 +2197,11 @@ export class Game implements BotWorld {
       this.viewmodel.prepareBandage(this.player);
       for (const m of this.models.values()) if ('prepareBandage' in m) m.prepareBandage();
     }
+    // Súng / lựu góc nhìn thứ nhất theo phe người chơi: dựng sẵn (ẩn, không vẽ) trước lượt biên dịch để vải, da tay của phe đó
+    // cũng được dịch luôn; ảnh đưa lên card ở dưới — lần rút đầu giữa trận khỏi dựng mô hình và tải ảnh (đo 2026-12-24: +3–5 ảnh mỗi khẩu lần đầu)
+    // Nhân vật mặc đồ của phe ở lần cập nhật đầu: làm trước lượt biên dịch, không thì shader da, vải của họ dịch lúc vẽ khung đầu
+    for (const c of this.chars) this.models.get(c.id)?.update(c, 1, 0, 0);
+    const held = this.player ? this.viewmodel.prepareFor(this.player, this.match.deathmatch ? undefined : isFunGun) : [];
     const { g, clear } = this.compileMatch(false);
     // renderer.compile chỉ biên dịch shader, không đưa ảnh lên card đồ họa: lần vẽ đầu một khẩu / nhân vật mới vẫn phải
     // tải ảnh + tạo mipmap giữa trận. Đưa hết ảnh lên ngay ở đây (mỗi ảnh một lần; ảnh đã lên rồi thì Three bỏ qua).
@@ -2171,11 +2219,7 @@ export class Game implements BotWorld {
     g.traverse(upload);
     this.scene.traverse(upload);
     this.vmScene.traverse(upload);
-    // Súng / lựu góc nhìn thứ nhất theo phe người chơi: dựng sẵn (ẩn, không vẽ) + đưa ảnh lên card — lần rút đầu
-    // giữa trận khỏi dựng mô hình và tải ảnh (đo 2026-12-24: +3–5 ảnh mỗi khẩu lần đầu)
-    const tv = performance.now();
-    if (this.player) for (const t of this.viewmodel.prepareFor(this.player, this.match.deathmatch ? undefined : isFunGun)) if (!seen.has(t)) { seen.add(t); this.renderer.initTexture(t); }
-    if (import.meta.env.DEV) console.info(`prewarmMatch viewmodel ${Math.round(performance.now() - tv)} ms`);
+    for (const t of held) if (!seen.has(t)) { seen.add(t); this.renderer.initTexture(t); }
     clear();
     void this.postfx.settle();
     if (import.meta.env.DEV) console.info(`prewarmMatch ${Math.round(performance.now() - t0)} ms`);
@@ -2835,7 +2879,6 @@ export class Game implements BotWorld {
     this.lobbyHold = false;
     this.menuCamera();
     this.syncFpsBox();
-    if (this.mapsStale) void this.rewarmMaps();
   }
 
   // ───────────────────────── Vòng lặp ─────────────────────────
@@ -2888,19 +2931,20 @@ ${this.gpuName()}`;
     const cpuFrom = performance.now();
     const alpha = this.advance(dt);
     if (!this.running) this.lobbyPaint?.();
-    if (this.lobbyIdle) return;
+    if (this.lobbyIdle || this.compiling) return;
     this.render(alpha, this.paused && !this.online ? 0 : dt);
     this.frameCpu = performance.now() - cpuFrom;
   }
 
   /** Sảnh phủ ảnh tĩnh kín màn hình (main.ts): không vẽ cảnh 3D nằm khuất phía sau, máy mát và bấm nút mượt hơn. */
   lobbyCovered = false;
-  /** Vẫn vẽ khi: đang trong trận, khung xem trước ở Cài đặt chờ chụp, hoặc còn đang dò lỗi màn hình đen của card đồ họa. */
-  private get lobbyIdle() { return this.lobbyCovered && !this.running && this.previewDirty <= 0 && this.blackNext === Infinity; }
+  /** Vẫn vẽ khi: đang trong trận, hoặc khung xem trước ở Cài đặt chờ chụp. Dò màn hình đen thì làm trong trận. */
+  private get lobbyIdle() { return this.lobbyCovered && !this.running && this.previewDirty <= 0; }
 
   /** Chạy mô phỏng thêm `dt` giây theo bước cố định; trả phần lẻ để nội suy hình. */
   private advance(dt: number): number {
     let alpha = 1;
+    if (this.hold) return alpha;
     // Chơi online: trận không dừng khi một người mở menu tạm dừng (người đó chỉ đứng yên)
     if (this.running && (!this.paused || this.online)) {
       if (!this.paused) this.mouseLook();
@@ -2970,17 +3014,18 @@ ${this.gpuName()}`;
   }
 
   /** Đổi bậc giảm tải: cũng đổi kiểu bóng nên phải biên dịch trước như đổi mức đồ họa, không thì chính lúc đang giật lại đứng hình. */
+  private perfReady = new Set<string>();
   private stepPerf(level: number) {
-    const job = ++this.gfxJob;
+    const job = ++this.gfxJob, q = this.settings.quality;
     this.gfxBusy = true;
-    void this.warmVariant(this.settings.quality, level).catch(() => { /* đổi luôn */ }).then(() => {
+    const ready = level === 0 || (level === 1 && this.perfReady.has(`${this.map.id}|${q}`));   // bậc 0 dịch lúc vào trận, bậc 1 ở màn hình tải (rehearse)
+    void (ready ? Promise.resolve() : this.warmVariant(q, level)).catch(() => { /* đổi luôn */ }).then(() => {
       if (job !== this.gfxJob) return;
       this.gfxBusy = false;
       this.postfx.setPerf(level);
       this.applyShadows();
       this.restartBlackWatch();
       this.load.settle();
-      this.mapsStale = true;
       console.info(`Giảm tải bậc ${level}`);
     });
   }
@@ -3047,6 +3092,7 @@ ${this.gpuName()}`;
       const h = this.humanOf(c);
       const firing = h ? h.input.mouseLeft && !(h.local && (this.buyMenu.open || this.paused)) : t - c.lastShotTime < 0.2;
       c.tickWeapon(t, dt, firing);
+      this.stepMuffle(c, dt);
       const turn = c.tickSpin(t, dt); if (turn) this.charSound(c, turn);   // Thần Công: tiếng nòng quay / dừng
       const f = this.feet(c, dt);
       // Tiếng bước chân / tiếp đất: địch nghe được
@@ -3999,11 +4045,7 @@ ${this.gpuName()}`;
       } else if (def.burst && !p.burstLeft && t >= p.drawEnd && !p.reloadEnd) {
         w.burstMode = !w.burstMode;
         this.ui(p, 'msg', `<small>${w.burstMode ? 'Chế độ bắn loạt 3 viên' : def.automatic ? 'Chế độ tự động' : 'Chế độ bắn từng viên'}</small>`, 1.2);
-      } else if (suppressorOf(def.id) && !p.action && !p.reloadEnd && t >= Math.max(p.drawEnd, p.nextFire)) {
-        w.suppressorOff = !w.suppressorOff;
-        p.drawEnd = t + def.drawTime;
-        this.ui(p, 'msg', `<small>${w.suppressorOff ? 'Đã tháo ống giảm thanh' : 'Đã lắp ống giảm thanh'}</small>`, 1.2);
-      }
+      } else p.startMuffle(t);   // tháo / lắp ống giảm thanh: xong mới đổi (stepMuffle)
     }
 
     if (def.kind === 'grenade') {
@@ -5320,6 +5362,14 @@ ${this.gpuName()}`;
     c.switchTo(slot, this.time);
   }
 
+  /** Tháo / lắp ống giảm thanh: tiếng vặn theo đúng nhịp tay, xong thì báo cho người chơi. */
+  private stepMuffle(c: Character, dt: number) {
+    const m = c.muffle;
+    if (!m) return;
+    const t = this.time, len = m.end - m.start;
+    for (const f of muffleBeats((t - dt - m.start) / len, (t - m.start) / len, !!m.w.suppressorOff)) this.charSound(c, 'click', f);
+    if (c.tickMuffle(t)) this.ui(c, 'msg', `<small>${m.w.suppressorOff ? 'Đã tháo ống giảm thanh' : 'Đã lắp ống giảm thanh'}</small>`, 1.2);
+  }
   startReload(c: Character) {
     if (c.startReload(this.time)) {
       this.charSound(c, 'reload');
@@ -6257,6 +6307,7 @@ ${this.gpuName()}`;
     this.renderer.info.reset();
     this.shadowFrame++;
     const renderTime = performance.now() / 1000;
+    this.frameAvg += (Math.min(dt, 0.1) - this.frameAvg) * 0.05;
     const shadowMap = this.renderer.shadowMap;
     // Giữ nhịp tối đa khoảng 30 Hz trong trận, kể cả trên màn hình 144/240 Hz.
     // Vẫn chỉ vẽ tối đa cách một khung khi FPS thấp và xử lý ngay yêu cầu vẽ lại từ cài đặt.
@@ -6273,7 +6324,7 @@ ${this.gpuName()}`;
         ?Math.max(renderTime + 1 / 60, this.nextShadowAt + 1 / 30)
         : renderTime + 1 / 30;
       // Bóng nhiều tầng bám theo camera: chỉ dời các tầng ở khung vẽ lại bóng, để ảnh bóng và vị trí tầng khớp nhau
-      this.shadows.update();
+      this.shadows.update(this.running && this.frameAvg < SHADE_FAST);
     }
     // Vật mới xuất hiện (nhân vật, súng rơi, lựu…) phải gắn bóng nhiều tầng trước khi vẽ
     this.shadows.track(this.scene, true);
@@ -6282,10 +6333,44 @@ ${this.gpuName()}`;
     this.sky?.position.copy(this.camera.position);
     if (this.skyMat) this.skyMat.uniforms.time.value = renderTime;
     this.mapMixer?.update(dt);
-    this.renderWater(alpha, dt);
-    this.postfx.render(this.running, renderTime);
+    // Vị trí mọi vật tính một lần cho cả khung; các lượt vẽ sau (bóng, mặt nước, AO, cảnh chính) dùng lại, không tính lại
+    this.scene.updateMatrixWorld();
+    this.shadeNow();
+    if (shadowMap.enabled && shadowMap.needsUpdate) this.mergeShade();
+    this.scene.matrixWorldAutoUpdate = false;
+    posesBegin();
+    try {
+      this.renderWater(alpha, dt);
+      this.postfx.render(this.running, renderTime);
+    } finally { this.scene.matrixWorldAutoUpdate = true; posesEnd(); }
     this.renderSettingsPreview();
     this.blackWatch();
+  }
+
+  private mapNow: MapScene | null = null;
+  /** Thời gian trung bình một khung hình (giây). */
+  private frameAvg = 1 / 60;
+  private bodyShades = new WeakMap<object, BodyShade>();
+  /** Gộp lưới đổ bóng của bản đồ (~50 ms, một lần). Khe Vọng đã có lưới bóng riêng, và các sân của nó ẩn hiện theo ải. */
+  private shadeMap() {
+    const s = this.mapNow;
+    if (s && s.shade === undefined && this.renderer.shadowMap.enabled) s.shade = s.root.getObjectByName('khe-vong') ? null : StillShade.of(s.root);
+  }
+  /** Mỗi khung: vật nào của bản đồ vừa động hay vừa ẩn thì tách khỏi lưới gộp (lưới này còn vẽ trước độ sâu nên phải luôn khớp). */
+  private shadeNow() {
+    const at = this.mapNow;
+    // Dựng cuối lượt chạy nháp (shadeMap); trận vào thẳng không qua chạy nháp thì dựng ở đây
+    if (at && at.shade === undefined && this.running && !this.rehearsing) this.shadeMap();
+    at?.shade?.sync();
+  }
+  /** Gộp lưới đổ bóng trước khi vẽ bóng: bản đồ một nhóm lưới, mỗi nhân vật vài lưới (shadeMerge.ts). */
+  private mergeShade() {
+    const budget = { left: 2 };
+    for (const m of this.models.values()) {
+      let s = this.bodyShades.get(m);
+      if (!s) this.bodyShades.set(m, s = new BodyShade(m.root));
+      s.sync(budget);
+    }
   }
 
   /**
@@ -6304,6 +6389,18 @@ ${this.gpuName()}`;
   lobbyPaint: (() => void) | null = null;
   /** Hậu kỳ đang bật: tay súng được vẽ vào bộ đệm tuyến tính, không vẽ thẳng ra màn hình. */
   get hdrOn() { return this.postfx.enabled; }
+  /** Xong khi card đã dịch hết shader vừa giao (không chặn khung hình). */
+  settleShaders() { return this.postfx.settle(); }
+  /** Màn hình chờ: dịch shader và vẽ thử một lần khung xem trước ở Cài đặt, để mở Tâm ngắm là hiện ngay. */
+  async warmPreview(crew: LobbyPerson[]) {
+    this.setLobbyCrew(crew, 'right');
+    this.shadows.track(this.scene);
+    this.postfx.precompileScene();
+    await this.postfx.settle();
+    if (this.running) return;
+    this.render(1, 0);
+    this.setLobbyCrew(null, 'right');
+  }
   private previewCanvas: HTMLCanvasElement | null = null;
   private previewDirty = 0;
   private previewNext = 0;

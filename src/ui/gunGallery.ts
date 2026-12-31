@@ -1,3 +1,4 @@
+import { nextFrame } from '../core/nextFrame';
 import type { Game } from '../game/game';
 import { GunStage } from '../game/gunStage';
 import { SEAL_TIERS } from '../game/vucDa/an';
@@ -23,6 +24,8 @@ const ALL = GALLERY_LISTS.flatMap((l) => l.items);
  */
 export class GunGallery {
   private stage: GunStage;
+  /** Xong khi mở màn này là hiện ngay; màn hình chờ đợi tới lúc đó. */
+  readonly ready: Promise<void>;
   private on = false;
   private id: WeaponId = 'ak47';
   /** Loại đang lọc, -1: tất cả. */
@@ -48,15 +51,18 @@ export class GunGallery {
     this.stage = new GunStage(this.q<HTMLCanvasElement>('.bst-stage'));
     game.lobbyPaint = () => this.stage.paint(game.renderer, game.hdrOn);
     this.listen();
-    if (!quick) this.warm();
+    this.ready = quick ? Promise.resolve() : this.warm();
   }
   private q<T extends Element = HTMLElement>(s: string) { return this.root.querySelector<T>(s)!; }
 
   /** Lúc còn màn hình chờ: dựng danh sách, tách sẵn mô hình và vẽ thử từng khẩu, để sau đó mở màn và đổi khẩu đều hiện ngay. */
-  private warm() {
+  private async warm() {
+    const { game, stage } = this;
     try {
       this.build();
-      for (const id of ALL) this.stage.warm(this.game.renderer, this.game.hdrOn, id);
+      stage.compile(game.renderer, game.hdrOn, ALL);
+      await game.settleShaders();
+      for (const [i, id] of ALL.entries()) { stage.warm(game.renderer, game.hdrOn, id); if (i % 8 === 7) await nextFrame(); }
       // Dàn trang thử một lần trong lúc còn khuất: trình duyệt nhớ sẵn hình chữ, lần mở đầu tiên bớt được chừng 30 ms
       const css = this.root.style;
       css.display = 'grid'; css.visibility = 'hidden';

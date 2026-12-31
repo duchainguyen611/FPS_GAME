@@ -11,12 +11,12 @@ import { BOSS_IDS, type BossKind, type Role } from './zodiac';
  */
 export type { BossKind } from './zodiac';
 export type Tier = 'de' | 'thuong' | 'kho';
-/** Hệ số của địch theo độ khó: hp máu chung; mob nhân thêm cho máu lính thường (không tính Hộ vệ); dmg sát thương; pace giây nghỉ giữa hai đòn (nhỏ = dồn dập hơn), không rút thời gian báo đòn; grit sát thương cần để ngắt chiêu quái; crowd số quái được đánh thêm vào một người cùng lúc; cap nới trần một đòn của quái và boss, tăng đều từ 0 ở Ải 1 tới đủ số này ở Ải 12 (từ giữa lượt đòn nào cũng chạm trần nên tăng dmg không còn ăn thua). Không có vé thử lại: cả đội gục là hết lượt.
+/** Hệ số của địch theo độ khó: hp máu chung; mob nhân thêm cho máu lính thường (không tính Hộ vệ); dmg sát thương; pace giây nghỉ giữa hai đòn (nhỏ = dồn dập hơn), không rút thời gian báo đòn; grit sát thương cần để ngắt chiêu quái; crowd số quái được đánh thêm vào một người cùng lúc; cap nới trần một đòn của quái và boss, tăng đều từ 0 ở Ải 1 tới đủ số này ở Ải 12 (từ giữa lượt đòn nào cũng chạm trần nên tăng dmg không còn ăn thua); boss nhân thêm cho máu boss và Hộ vệ; blow nới trần một đòn của boss ngay từ Ải 1. Không có vé thử lại: cả đội gục là hết lượt.
  * Đích thắng trọn 12 ải người dùng chốt 2026-12-30: Dễ 100 %, Thường 60–70 %, Khó 30–40 %; đo bằng `node scripts/vuc-da-sim.mjs <mức> 96 <hạt> ra.json ca-luot`. */
-export const TIERS: Record<Tier, { name: string; /** Lời ở sảnh. */ note: string; hp: number; mob: number; dmg: number; pace: number; grit: number; crowd: number; cap: number }> = {
-  de: { name: 'Dễ', note: 'quái yếu, đánh thưa', hp: 0.8, mob: 1.5, dmg: 1.2, pace: 0.5, grit: 2, crowd: 0, cap: 0 },
-  thuong: { name: 'Thường', note: 'quái đông, đánh dồn, phải che cho nhau', hp: 1, mob: 2.1, dmg: 2.2, pace: 0.22, grit: 6, crowd: 3, cap: 0.15 },
-  kho: { name: 'Khó', note: 'quái lì, đòn đau, dễ thua', hp: 1.2, mob: 1.85, dmg: 2.5, pace: 0.2, grit: 6, crowd: 3, cap: 0.2 },
+export const TIERS: Record<Tier, { name: string; /** Lời ở sảnh. */ note: string; hp: number; mob: number; dmg: number; pace: number; grit: number; crowd: number; cap: number; boss: number; blow: number }> = {
+  de: { name: 'Dễ', note: 'quái yếu, đánh thưa', hp: 0.8, mob: 1.5, dmg: 1.2, pace: 0.5, grit: 2, crowd: 0, cap: 0, boss: 1, blow: 0 },
+  thuong: { name: 'Thường', note: 'quái đông, đánh dồn, phải che cho nhau', hp: 1, mob: 2.1, dmg: 2.2, pace: 0.22, grit: 6, crowd: 3, cap: 0.15, boss: 1, blow: 0 },
+  kho: { name: 'Khó', note: 'quái lì, đòn đau, dễ thua', hp: 1.2, mob: 1.88, dmg: 2.5, pace: 0.2, grit: 6, crowd: 3, cap: 0.235, boss: 1.17, blow: 0.08 },
 };
 export const isTier = (v: unknown): v is Tier => v === 'de' || v === 'thuong' || v === 'kho';
 /** Độ khó bot của sảnh → bậc của chế độ. */

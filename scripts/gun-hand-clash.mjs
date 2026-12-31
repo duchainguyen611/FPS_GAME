@@ -2,10 +2,10 @@
  * Đo tay lún vào súng ở góc nhìn thứ nhất: mỗi khung hình (đồng hồ giả, đúng 1/60 giây mỗi bước nên không phụ thuộc máy nhanh chậm)
  * lấy điểm trên mặt bàn tay và ống tay, xét điểm nào nằm TRONG khối súng (thân, nòng, băng đạn, khóa nòng) và sâu bao nhiêu mm.
  * In theo pha: cầm yên, bắn, xem súng, rút, nạp. Tay = bàn tay + ngón, ống = cổ tay + tay áo.
- * Dùng: SHOT_URL=http://localhost:5199/ node scripts/gun-hand-clash.mjs <attack|defend> [--chi-tiet] [--nap: chỉ đo lúc nạp] <mã súng…>   (máy chủ: scripts/shot-server.mjs)
+ * Dùng: SHOT_URL=http://localhost:5199/ node scripts/gun-hand-clash.mjs <attack|defend> [--chi-tiet] [--nap: chỉ đo lúc nạp] [--ong: chỉ đo lúc tháo rồi lắp ống giảm thanh; thêm --quet=x,x/y,y/z,z để thử nhiều độ vòng tay MUFFLE_GUN.bow] <mã súng…>   (máy chủ: scripts/shot-server.mjs)
  */
 import { chromium } from 'playwright';
-const args = process.argv.slice(2), detail = args.includes('--chi-tiet'), reloadOnly = args.includes('--nap'), [side, ...guns] = args.filter((a) => !a.startsWith('--')), base = process.env.SHOT_URL ?? 'http://localhost:5199/';
+const args = process.argv.slice(2), detail = args.includes('--chi-tiet'), reloadOnly = args.includes('--nap'), tubeOnly = args.includes('--ong'), sweep = args.find((a) => a.startsWith('--quet='))?.slice(7), [side, ...guns] = args.filter((a) => !a.startsWith('--')), base = process.env.SHOT_URL ?? 'http://localhost:5199/';
 let browser;
 for (const channel of [undefined, 'msedge', 'chrome']) { try { browser = await chromium.launch({ channel, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] }); break; } catch {} }
 const page = await (await browser.newContext({ viewport: { width: 480, height: 270 } })).newPage();
@@ -35,8 +35,8 @@ await page.evaluate(async (side) => {
         for (const dir of [1, -1]) { let n = dir > 0 ? wp : wn; for (const [d, s] of hit.filter((h) => h[0] * dir > 0).sort((x, y) => Math.abs(x[0]) - Math.abs(y[0]))) { n -= s * dir; if (n <= 0) { best = Math.min(best, Math.abs(d)); break; } } } }
       return inside >= 2 && best < 1 ? best : 0; }
   }
-  const MOVE = /^(Magazine|Bolt|Pump|Barrels|Shell)/;
-  window.__clash = (id) => {
+  const MOVE = /^(Magazine|Bolt|Pump|Barrels|Shell|Suppressor)/;
+  window.__clash = async (id) => {
     const me = g.player, w = window.__newWeapon(id), step = window.__step; me.slots.primary = w; me.current = 'knife'; me.switchTo('primary', g.time);
     const rows = { 'rút': [], 'cầm': [], 'bắn': [], 'xem': [], 'nạp': [] }; let solids = null, arm = null, hands = null;
     const build = () => { const v = g.viewmodel.guns.get(id).glb, roots = [v.gun, v.gunL].filter(Boolean); solids = []; for (const root of roots) { const moving = new Set(root.children.filter((c) => MOVE.test(c.name))); root.traverse((o) => { if (MOVE.test(o.name)) moving.add(o); }); solids.push(new Solid(root, { moving })); for (const m of moving) solids.push(new Solid(m, { moving: new Set([...moving].filter((x) => x !== m)) })); } solids = solids.filter((s) => s.tri.length);
@@ -46,8 +46,20 @@ await page.evaluate(async (side) => {
     const a = new V3(), b = new V3(), c = new V3(), q = new V3(), im = new M4();
     const measure = (phase, prog) => { const vg = g.viewmodel.guns.get(id).g; vg.updateWorldMatrix(true, true); const inv = solids.map((s) => new M4().copy(s.node.matrixWorld).invert()), r = {}; const sm = new Set(arm.map((x) => x[0])); for (const m of sm) m.skeleton.update();
       for (const [o, t, lab] of arm) { o.getVertexPosition(t[0], a).applyMatrix4(o.matrixWorld); o.getVertexPosition(t[1], b).applyMatrix4(o.matrixWorld); o.getVertexPosition(t[2], c).applyMatrix4(o.matrixWorld);
-        for (const [x, y] of lab[0] === 't' ? N_HAND : N_ARM) { for (let s = 0; s < solids.length; s++) { q.set(a.x * (1 - x - y) + b.x * x + c.x * y, a.y * (1 - x - y) + b.y * x + c.y * y, a.z * (1 - x - y) + b.z * x + c.z * y).applyMatrix4(inv[s]); const d = solids[s].depth([q.x, q.y, q.z]) * 1000; if (d > 0) { const e = (r[lab] ??= { d: 0, n: 0, at: '' }); if (d > 3) e.n++; if (d > e.d) { e.d = d; e.at = `${solids[s].node.name.replace(/Weapon_.*/, 'thân')}(${q.x.toFixed(3)},${q.y.toFixed(3)},${q.z.toFixed(3)})`; } } } } }
+        for (const [x, y] of lab[0] === 't' ? N_HAND : N_ARM) { for (let s = 0; s < solids.length; s++) { if (!solids[s].node.visible) continue; q.set(a.x * (1 - x - y) + b.x * x + c.x * y, a.y * (1 - x - y) + b.y * x + c.y * y, a.z * (1 - x - y) + b.z * x + c.z * y).applyMatrix4(inv[s]); const d = solids[s].depth([q.x, q.y, q.z]) * 1000; if (d > 0) { const e = (r[lab] ??= { d: 0, n: 0, at: '' }); if (d > 3) e.n++; if (d > e.d) { e.d = d; e.at = `${solids[s].node.name.replace(/Weapon_.*/, 'thân')}(${q.x.toFixed(3)},${q.y.toFixed(3)},${q.z.toFixed(3)})`; } } } } }
       rows[phase].push([prog, r]); };
+    if (window.__tubeOnly) {
+      for (let i = 0; i < w.def.drawTime * 60 + 46; i++) step();
+      const out = { 'tháo': [], 'lắp': [] }; Object.assign(rows, out);
+      if (window.__sweep) {   // --quet: thử nhiều độ vòng tay (MUFFLE_GUN.bow), in tổng điểm lún của từng bộ
+        const { MUFFLE_GUN } = await import('/src/game/muffleSwap.ts'), G = MUFFLE_GUN[id], res = [], hold = (u) => { const m = me.muffle; m.start = g.time - u * 2; m.end = m.start + 2; me.drawEnd = m.end; step(); };
+        me.startMuffle(g.time); step(); build();
+        for (const bow of window.__sweep) { G.bow = bow; const p = []; rows['tháo'] = p; for (const u of [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.095, 0.11, 0.125, 0.14, 0.155, 0.17, 0.895, 0.915, 0.93, 0.945, 0.955, 0.965, 0.975, 0.985]) { hold(u); measure('tháo', u); } res.push([bow, p.reduce((s, [, r]) => s + (r['tayL']?.n ?? 0) + (r['ốngL']?.n ?? 0), 0), p.filter(([, r]) => (r['tayL']?.n ?? 0) > 1).map(([u, r]) => `${u}:${r['tayL'].n}/${r['tayL'].d.toFixed(0)}`).join(' ')]); }
+        return res;
+      }
+      for (const ph of ['tháo', 'lắp']) { me.startMuffle(g.time); const m = me.muffle; step(); build(); while (me.muffle) { measure(ph, (g.time - m.start) / (m.end - m.start)); step(); } for (let i = 0; i < 40; i++) step(); }
+      return out;
+    }
     for (let i = 0; i < 3; i++) step(); build();
     const T = w.def.drawTime; if (window.__reloadOnly) for (let i = 0; i < T * 60 + 46; i++) step(); else { for (let i = 0; i < T * 60 + 6; i++) { step(); if (i % 3 === 0) measure('rút', i / (T * 60)); }
     for (let i = 0; i < 40; i++) step(); measure('cầm', 0); for (let i = 0; i < 20; i++) step(); measure('cầm', 1);
@@ -57,11 +69,14 @@ await page.evaluate(async (side) => {
     return rows;
   };
 }, side);
+if (tubeOnly) await page.evaluate(() => { window.__tubeOnly = true; });
+if (sweep) await page.evaluate((s) => { const [x, y, z] = s.split('/').map((l) => l.split(',').map(Number)); window.__sweep = x.flatMap((a) => y.flatMap((b) => z.map((c) => [a, b, c]))); }, sweep);
 if (reloadOnly) await page.evaluate(() => { window.__reloadOnly = true; });
 for (const id of guns) {
   const rows = await page.evaluate((id) => window.__clash(id), id), out = [];
+  if (sweep) { rows.sort((a, b) => a[1] - b[1]); console.log(id); for (const r of rows.slice(0, 6)) console.log('  ', JSON.stringify(r[0]), r[1], 'điểm', r[2]); continue; }
   for (const [ph, list] of Object.entries(rows)) { const w = {}; for (const [p, r] of list) for (const [k, e] of Object.entries(r)) if (e.n > 0 && (!w[k] || e.n > w[k].n)) w[k] = { ...e, p }; const s = Object.entries(w).sort().map(([k, e]) => `${k} sâu ${e.d.toFixed(0)}mm ${e.n} điểm @${e.p.toFixed(2)}${detail ? ' ' + e.at : ''}`).join(' · '); out.push(`  ${ph}: ${s || 'sạch'}`);
-    if (detail && (ph === 'nạp' || ph === 'bắn' || ph === 'xem')) out.push(...list.filter(([, r]) => Object.values(r).some((e) => e.n > 2)).map(([p, r]) => `     ${p.toFixed(2)} ${Object.entries(r).filter(([, e]) => e.n > 2).map(([k, e]) => `${k}:${e.d.toFixed(0)}mm/${e.n} ${e.at}`).join('  ')}`)); }
+    if (detail && (ph === 'nạp' || ph === 'bắn' || ph === 'xem' || ph === 'tháo' || ph === 'lắp')) out.push(...list.filter(([, r]) => Object.values(r).some((e) => e.n > 2)).map(([p, r]) => `     ${p.toFixed(2)} ${Object.entries(r).filter(([, e]) => e.n > 2).map(([k, e]) => `${k}:${e.d.toFixed(0)}mm/${e.n} ${e.at}`).join('  ')}`)); }
   console.log(id + '\n' + out.join('\n'));
 }
 await browser.close();

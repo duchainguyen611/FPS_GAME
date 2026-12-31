@@ -8,13 +8,8 @@ import type { ZombieId } from './infection/config';
 import type { Side } from './character';
 import type { WeaponId } from './weapons';
 
-/**
- * Việc dựng ngầm ở sảnh nhường người chơi (ms). `light`: lát ngắn (≤ 8 ms mỗi khung) chạy cả khi rê chuột, chỉ dừng chừng này sau mỗi lần bấm.
- * `heavy`: bước nặng không chia nhỏ được (0,1–0,5 giây) chờ yên tay hẳn chừng này, tính cả rê chuột; `gap`: xong bước nặng thì nghỉ gấp mấy lần thời gian vừa làm;
- * `rush`: đã bấm VÀO TRẬN, chỉ còn chờ: mỗi lát dài chừng này cho nhanh xong;
- * `bigTexture`: ảnh bề mặt nhiều điểm ảnh hơn chừng này đưa lên card mất 30–100 ms, tính là bước nặng.
- */
-export const LOBBY_QUIET = { light: 250, heavy: 1500, gap: 3, rush: 60, bigTexture: 1024 * 1024 };
+/** Việc ngầm ở sảnh (xếp lại ảnh nền) chờ người chơi yên tay chừng này (ms). */
+export const LOBBY_QUIET = 250;
 
 export interface LobbyView {
   /** Tâm chỗ đứng (m, toạ độ bản đồ). Độ cao mặt đất game tự dò. */

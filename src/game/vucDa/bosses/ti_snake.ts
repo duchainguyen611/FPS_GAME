@@ -43,6 +43,7 @@ class XaView extends Hinh implements BossView {
   private readonly pos = Array.from({ length: DOT }, V); private readonly ups = Array.from({ length: DOT }, V); private readonly sp = Array.from({ length: LINH }, V);
   /** Các điểm trên trục cổ mà xương mang bám vào. */ private readonly moc = Array.from({ length: SUON + 1 }, V);
   /** Mặt sàn dưới từng đốt so với chỗ đứng, và phần của đốt đi theo nó (cổ dựng cao: 0, thân cuộn: 1). */ private readonly san = new Float32Array(DOT); private readonly theo = new Float32Array(DOT);
+  /** Đường thân cho lụa né theo. */ private readonly than = { p: this.pos, r: Float32Array.from({ length: DOT }, (_, i) => day(i * KHUC)) };
   private dist = 0; private go = 0; private px = 0; private pz = 0; private pyaw = 0; private turn = 0; private on = false; private who = 1;
   constructor() { super(); this.root = this.k.root; this.reset(); }
   reset() { super.reset(); this.on = false; this.dist = 0; this.go = this.turn = 0; }
@@ -207,7 +208,7 @@ class XaView extends Hinh implements BossView {
     (k.meshes.linh[0].material as THREE.Material).opacity = span(this.m3, 0.03, 0.42) * live;
     k.metal.color.setScalar(st === 'dead' ? mix(1, 0.64, span(el, 1.69, 3.68)) : 1);
     k.light('mat', q.mat);
-    this.fx.update(t, this.m2, this.m3, this.open, st === 'intro' ? b.introT : -1, this.dead, q.low, q.ngoc);
+    this.fx.update(t, this.m2, this.m3, this.open, st === 'intro' ? b.introT : -1, this.dead, q.low, q.ngoc, this.than);
   }
 
   /**

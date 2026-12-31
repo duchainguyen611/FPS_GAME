@@ -1,3 +1,5 @@
+import { HAT_MIN, noiKhoi } from '../species/matNet';
+import { giuLuoi } from './muot';
 import * as THREE from 'three';
 import { carveCrest } from '../crestCarve';
 import { glow, type XYZ } from '../sculpt';
@@ -163,9 +165,12 @@ export function thanModel() {
   const quang = C.metal.clone();
   sonHauVuong(quang, true);
   const mats = { eyes: glow(0xff4208), vein: glow(0xffb63a, 1), weak: lit(0.4) };
-  const m = { skin: skin.skin(), gold: gold.skin(), iron: iron.skin(), ore: ore.skin(quang), pil: pil.skin(), vein: vein.skin(mats.vein), eye: eye.skin(mats.eyes), weak: weak.skin(mats.weak), spark: spark.skin(mats.vein) };
+  const m = { skin: skin.skin(), gold: gold.skin(), iron: iron.skin(), ore: tangDa(ore.skin(quang)), pil: pil.skin(), vein: vein.skin(mats.vein), eye: eye.skin(mats.eyes), weak: weak.skin(mats.weak), spark: spark.skin(mats.vein) };
   return { rig, arms, legs, mats, m };
 }
+
+/** Tảng quặng là đá: giữ nguyên mặt đẽo, không bo tròn. */
+const tangDa = (o: THREE.SkinnedMesh) => { giuLuoi(o.geometry); return o; };
 
 /** Lông than và kim loại xước trên cùng một lưới. Vân tính ở tư thế gốc để bám theo từng khớp. */
 function sonHauVuong(m: THREE.MeshStandardMaterial, rock = false) {
@@ -175,29 +180,35 @@ function sonHauVuong(m: THREE.MeshStandardMaterial, rock = false) {
       #include <begin_vertex>
       bindPos = position;
     `);
-    shader.fragmentShader = 'varying vec3 bindPos;\n' + shader.fragmentShader
+    shader.fragmentShader = `varying vec3 bindPos;\n${rock ? HAT_MIN : ''}\n` + shader.fragmentShader
+      .replace('#include <normal_fragment_maps>', rock ? `#include <normal_fragment_maps>
+        // Mặt đá: hốc sứt to, sần nhỏ, và khe nứt lõm xuống quanh mạch kim
+        vec3 q = bindPos*3.6 + .22*sin(bindPos.zyx*8.) + .06*sin(bindPos.yzx*35.);
+        float crack = abs(sin(q.x+.63*q.y)+sin(q.z-1.28*q.y)*.84+.31*sin(q.z*2.65));
+        float hoc = smoothstep(.3,.62,may(bindPos*7.)), san = cang(may(bindPos*24.)), khoang = smoothstep(.72,.8,may(bindPos*41.))*(1.-smoothstep(.006,.016,length(fwidth(bindPos))));
+        ${noiKhoi('.02*hoc + .006*san - .03*exp(-crack*9.)', '1.0', { tan: 36, cao: 0.0014, gan: 0.006, xa: 0.018 }).replace('vStone', 'bindPos')}
+      ` : '#include <normal_fragment_maps>')
       .replace('#include <roughnessmap_fragment>', `
         // Da mặt và răng ngả hồng, vàng thì gần như không có xanh lam: tách theo tỉ lệ để da không bóng như kim loại.
         float tint = vColor.b/max(vColor.r,.001);
         float hide = smoothstep(.28,.32,tint)*(1.-smoothstep(.62,.8,tint))*smoothstep(.02,.055,vColor.r);
         float metal = smoothstep(.065, .24, vColor.r-vColor.b)*smoothstep(.03,.17,vColor.g)*(1.-hide);
-        float roughnessFactor = mix(.77,.34,metal);
+        float roughnessFactor = ${rock ? '.95' : 'mix(.77,.34,metal)'};
       `)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .08 + .58*metal;')
+      .replace('#include <metalnessmap_fragment>', rock ? 'float metalnessFactor = 0.;' : 'float metalnessFactor = .08 + .58*metal;')
       .replace('#include <opaque_fragment>', `
         vec3 p=bindPos;
         float strand=abs(p.x)*182.+p.z*93.+sin(p.y*5.+p.z*4.)*17.+sin(p.y*17.+p.x*21.)*2.;
         float scratch=sin(strand)*.105+sin(strand*2.4+p.z*21.)*.065;
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.), 2.7);
         float up = smoothstep(-.55,.8,normal.y+.26*normal.x);
-        outgoingLight *= .93+scratch*(1.-hide)*(1.-smoothstep(1.2,4.,fwidth(strand)));
+        ${rock ? `outgoingLight *= (.7+.24*hoc+.22*san)*(1.-.45*exp(-crack*6.));
+        outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight,vec3(.34)))*vec3(1.06,1.,.95), .2) + khoang*.05;` : 'outgoingLight *= .93+scratch*(1.-hide)*(1.-smoothstep(1.2,4.,fwidth(strand)));'}
         outgoingLight += diffuseColor.rgb*(.16+.22*up+.26*metal);
-        outgoingLight += rim*mix(vec3(.17,.095,.11),vec3(1.05,.58,.21),up)*(.44+.61*metal);
+        outgoingLight += ${rock ? '.3*' : ''}rim*mix(vec3(.17,.095,.11),vec3(1.05,.58,.21),up)*(.44+.61*metal);
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         outgoingLight /= 1.+.37*max(peak-.96,0.);
         ${rock ? `
-          vec3 q = p*3.6 + .22*sin(p.zyx*8.) + .06*sin(p.yzx*35.);
-          float crack = abs(sin(q.x+.63*q.y)+sin(q.z-1.28*q.y)*.84+.31*sin(q.z*2.65));
           outgoingLight += vec3(1.,.38,.048)*(.23*exp(-crack*7.)+2.8*exp(-crack*37.));
         ` : ''}
         #include <opaque_fragment>

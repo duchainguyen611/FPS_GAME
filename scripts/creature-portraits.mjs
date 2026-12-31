@@ -1,5 +1,6 @@
 // Chụp sẵn chân dung, toàn thân, icon bàn vuốt / vũ khí của mọi quái vật / Chiến Giáp (Đại Dịch) → public/assets/ui/infection/forms/*.webp
 // Chạy lại khi đổi mô hình: node scripts/creature-portraits.mjs [dạng,dạng] [thư mục ra] [chỉ ảnh có tên kết thúc bằng: weapon,hand,full,face]
+// Bàn vuốt và vũ khí (hand, weapon) là icon nét: chụp từ lưới bo mịn thì rối nét, hình lại không đổi, nên giữ ảnh cũ; đổi dáng thân thì chỉ chụp full,face.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';

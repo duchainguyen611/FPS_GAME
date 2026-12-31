@@ -8,6 +8,8 @@ const LONG = 0x262329, LUNG = 0x403a40, XAM = 0x625655, BAC = 0xab9381, NGA = 0x
 const DA_BO = 0x61453b, DA_THU = 0x492d26, DONG = 0x794525, VANG = 0xb37735, SANG = 0xe9b46a;
 export const HONG = 0xff4a0b, CAM = 0xff9122;
 const NONG = 0xffdaa1, KHE = nung(0xff6413, 1.52), THAN_HONG = nung(0xf33104, 1.26);
+/** Người đá: gạch và đá lò có mặt sần, sứt thay vì nhẵn như da. */
+export const CHAT_DA = () => ({ ...CHAT, da: [DA_LO, SOI, MUOI, GACH, DAT] });
 export const CHAT = { long: [LONG, LUNG, XAM, BAC, NGA], kim: [DONG, VANG, SANG], thep: [SAT, THEP, CANH], vai: [DO, VIEN], uot: [0x271c1b] };
 const TAU = Math.PI * 2, O: XYZ = [0, 0, 0], NGANG: XYZ = [Math.PI / 2, 0, 0], TRUOC: XYZ = [-Math.PI / 2, 0, 0];
 

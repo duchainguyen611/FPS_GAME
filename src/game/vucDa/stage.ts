@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Audio3D } from '../../audio/audio';
+import { bossSound } from '../../audio/bossSynth';
+import { mobSound } from '../../audio/mobSynth';
 import { MOB_CRY } from '../../audio/monster';
 import type { InputSource } from '../../net/netInput';
 import { VucDaHud } from '../../ui/vucDaHud';
@@ -7,13 +9,16 @@ import type { AABB } from '../../world/collision';
 import type { Character } from '../character';
 import type { Effects } from '../effects';
 import { BANDAGE_BEATS } from '../fpBandage';
-import { MOBS, RULES } from './config';
+import { HacLongView } from './bosses/hac_long_dia_tam';
+import { BOSSES, MOBS, RULES } from './config';
 import { beatsBetween, filmFrame, sceneCam, type Frame, type SceneId } from './cutscene';
 import { bossLine, LAST_WORDS, lineFiles, LINES, TAUNTS, tauntLine, type Cue, type Moment } from './lines';
 import type { VucDaMode, VucFx } from './mode';
+import { MOVES } from './moves';
 import type { SideFxKind } from './sideTypes';
+import { along, fwd } from './strikes';
 import { VucDaVisuals } from './visuals';
-import type { BossKind } from './zodiac';
+import type { BossKind, Skill } from './zodiac';
 
 /** Những thứ phần trình diễn mượn của Game. */
 export interface StageHost {
@@ -60,9 +65,10 @@ export class VucDaStage {
       burst: (p, n, color, count, speed, size, life, gravity) => h.effects.burst(p, n, color, h.reduced() ? Math.ceil(count * 0.5) : count, speed, size, life, gravity),
       shake: (at, k) => this.shake(at, k), reduced: () => h.reduced(),
     });
+    h.audio.setCalm(true);
     mode.onFx = (e) => this.event(e);
   }
-  dispose() { this.visuals.dispose(); this.mode.onFx = () => {}; this.mode.dispose(); }
+  dispose() { this.h.audio.stopBossSkills(); this.h.audio.setCalm(false); this.visuals.dispose(); this.mode.onFx = () => {}; this.mode.dispose(); }
   private shake(at: { x: number; z: number }, k: number) { if (!this.h.reduced()) this.h.shake(k * Math.max(0, 1 - Math.hypot(at.x - this.h.camera.position.x, at.z - this.h.camera.position.z) / 42)); }
   private pos(e: VucFx, up = 1) { return this.at.set(e.x ?? 0, (e.y ?? 0) + up, e.z ?? 0).clone(); }
 
@@ -90,6 +96,7 @@ export class VucDaStage {
 
   private event(e: VucFx) {
     const m = this.mode, a = this.h.audio, me = this.me();
+    if (e.k === 'state' || e.k === 'expose' || e.k === 'phase' || e.k === 'bossDie') a.stopBossSkills();
     // Ba phim gục này có nhịp âm thanh và hạt riêng, tránh phát hai lần.
     const customFall = e.k === 'bossDie' && (e.b === 'suu' || e.b === 'mui' || e.b === 'ngo' || e.b === 'dan' || e.b === 'dau' || e.b === 'tuat' || e.b === 'ty_rat' || e.b === 'mao' || e.b === 'than' || e.b === 'thiet_giac');
     if (!customFall) this.visuals.event(e, m.time, this.me());
@@ -98,7 +105,8 @@ export class VucDaStage {
       case 'state': if (e.p === 'wave') a.siren(1); else if (e.p === 'station') { a.chime(); this.h.announce(RADIO.station); } else if (e.p === 'hint') a.chime(); else if (e.p === 'lift') a.clash(null); else if (e.p === 'defeat') { a.stinger('lose'); this.h.announce(RADIO.defeat); } break;
       case 'door': this.lairs = [...this.lairs.filter((l) => m.time < l.until + LAIR.secs), { x: e.x ?? 0, y: (e.y ?? 0) + 1.2, z: e.z ?? 0, until: e.until ?? m.time }]; if (e.big) a.siren(1); break;
       case 'mud': a.splash(this.pos(e), 0.5); break;
-      case 'slam': a.explosion(this.pos(e), false); break;
+      case 'slam': this.mobSkill(e); break;
+      case 'cast': if (MOBS[e.mob]?.size === 'elite') this.mobSkill(e, true); break;
       case 'pillar': a.explosion(this.pos(e), true); a.clash(this.pos(e)); break;
       case 'splash': a.splash(this.pos(e), 1); break;
       case 'expose': a.chime(); this.h.announce(RADIO.expose); break;
@@ -110,18 +118,7 @@ export class VucDaStage {
       case 'bossSay': { const k = e.b as BossKind, l = TAUNTS[k]?.[e.c as Cue]?.[e.i]; if (l) this.say(k, tauntLine(k, e.c as Cue, e.i), l[1]); break; }
       case 'phase': this.speak(e.p === 2 ? 2 : 1, e.b as BossKind); break;
       case 'bossDie': this.speak(LAST_WORDS, e.b as BossKind); if (!customFall) a.explosion(this.pos(e), true); break;
-      // Mỗi đòn có tiếng báo riêng, nghe là biết phải né kiểu gì
-      case 'bossWarn': switch (e.a) {
-        case 'discharge': a.siren(3); break;
-        case 'dive': for (const w of [0, 280, 560]) setTimeout(() => a.splash(null, 0.8), w); break;
-        case 'slash': a.whoosh(); break;
-        case 'cocoon': a.splash(this.pos(e), 0.6); break;
-        case 'scales': a.clash(null); a.beep(140, 0.3, 0.12); break;
-        case 'breath': a.whoosh(); break;
-        case 'eclipse': a.beep(58, 1.6, 0.25); break;
-        default: a.whoosh();
-      } break;
-      case 'bossFire': if (e.a === 'discharge') a.zap(null, true); else if (e.a === 'slash') { a.whoosh(); a.clash(this.pos(e)); } else a.explosion(this.pos(e), e.a === 'eclipse' || e.a === 'breath'); break;
+      case 'bossWarn': case 'bossFire': this.skillSound(e); break;
       case 'machine': case 'ammo': a.clash(e.x === undefined ? null : this.pos(e)); a.beep(660, 0.1, 0.12); break;
       case 'latchMiss': a.beep(180, 0.35, 0.2); break;
       case 'down': this.cloth.get(e.c as number)?.(); this.cloth.delete(e.c as number); a.beep(e.c === me.id ? 160 : 320, 0.4, 0.2); if (e.c !== me.id && m.time > this.saidDown) { this.saidDown = m.time + 12; this.h.announce(RADIO.down); } break;
@@ -137,6 +134,42 @@ export class VucDaStage {
       case 'side': this.sideSound(e); break;
       case 'ping': a.beep(e.p === 'attack' ? 520 : 760, 0.09, 0.14); break;
     }
+  }
+
+  /** Quái con tung chiêu (`warn`: con tinh nhuệ bắt đầu lấy đà). Cắn, cào thường và lúc chết không có tiếng, cho khỏi rối tai. */
+  private mobSkill(e: VucFx, warn = false) {
+    const sound = mobSound(e.mob), at = this.pos(e, warn ? 0 : 1);
+    if (sound) this.h.audio.mobSkill(sound, at, at.distanceTo(this.h.camera.position), warn);
+  }
+
+  /** Máy chủ và máy khách nhận một bossFire mỗi nhịp, kể cả khi một nhịp có nhiều vùng đánh. */
+  private skillSound(e: VucFx) {
+    const m = this.mode, audio = this.h.audio, b = m.boss, view = this.visuals.bossView;
+    const kind = e.b as BossKind, skill = e.a as Skill, beat = e.n ?? 0;
+    const sound = bossSound(kind, skill, beat);
+    if (!sound) return;
+    const at = this.pos(e), breath = sound === 'breath';
+    const source = breath && view instanceof HacLongView ? view.breathSource(new THREE.Vector3()) : at;
+    if (e.k === 'bossWarn') {
+      const lead = b?.action === skill && b.beatFire > m.time ? b.beatFire - m.time : breath ? BOSSES[kind].phases[1].warn : 1;
+      audio.bossSkill(sound, source, lead, true);
+      return;
+    }
+
+    // Cú lao dài ngắn theo quãng đường. Máy khách chưa nhận được vùng đánh thì dùng thời lượng trên thẻ chiêu.
+    const strike = m.strikes.find(s => s.owner === -1 && !s.mark && s.src === `${kind}:${skill}` && Math.abs(s.fire - m.time) < 0.35);
+    const def = skill === 'X' || skill === 'Y' ? undefined : MOVES[kind][skill].beats[beat];
+    const secs = strike ? strike.until - strike.fire : def?.active ?? 0.25;
+    audio.bossSkill(sound, source, secs);
+    if (!breath) return;
+    // Người nghe gần đoạn nào nhất trên làn đã khoá thì nghe lửa cháy từ đoạn đó.
+    const lane = strike?.shape, ear = this.h.camera.position;
+    if (lane?.k === 'strip') {
+      const d = Math.max(0, Math.min(lane.len, along(lane, ear.x, ear.z).a)), dir = fwd(lane.yaw);
+      at.x = lane.x + d * dir.x; at.z = lane.z + d * dir.z;
+    }
+    at.y = (e.y ?? 0) + 0.3;
+    audio.bossSkill('embers', at, secs);
   }
 
   /** Tiếng lúc một ấn vừa chạy trên người: chỉ các ấn người chơi cần biết là đã chạy. */

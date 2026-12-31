@@ -175,6 +175,27 @@ export class GunStage {
     cv.getContext('2d', { alpha: false })!.drawImage(src, 0, src.height - h, w, h, 0, 0, w, h);
   }
 
+  /** Đích vẽ khẩu súng khi đồ họa có hậu kỳ. */
+  private target(renderer: THREE.WebGLRenderer, w: number, h: number) {
+    if (this.rt) { this.rt.setSize(w, h); return this.rt; }
+    const ext = renderer.extensions, float = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+    return this.rt = new THREE.WebGLRenderTarget(w, h, { type: float ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 });
+  }
+
+  /**
+   * Giao một lượt shader của mọi khẩu `ids` cho card dịch song song (mỗi khẩu một hoa văn, một shader). Chờ card xong rồi mới gọi
+   * {@link warm}: vẽ thử ngay thì trình duyệt phải chờ từng cái một, sảnh đứng cả phút.
+   */
+  compile(renderer: THREE.WebGLRenderer, hdr: boolean, ids: readonly WeaponId[]) {
+    const all = new THREE.Group();
+    for (const id of ids) { const m = this.model(id); if (m && m !== this.shown) all.add(m.root); }
+    this.scene.environment = viewModelEnvironment(renderer);
+    this.pivot.add(all);
+    const back = renderer.getRenderTarget();
+    renderer.setRenderTarget(hdr ? this.target(renderer, 64, 36) : null);
+    try { renderer.compile(this.scene, this.camera); } finally { renderer.setRenderTarget(back); this.pivot.remove(all); all.clear(); }
+  }
+
   private draw(renderer: THREE.WebGLRenderer, hdr: boolean, w: number, h: number) {
     const s = this.shown, cam = this.camera, u = this.blit.uniforms;
     this.scene.environment = viewModelEnvironment(renderer);
@@ -191,11 +212,7 @@ export class GunStage {
     const back = { rt: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), view: renderer.getViewport(new THREE.Vector4()) };
     const pr = renderer.getPixelRatio();
     if (hdr) {
-      if (!this.rt) {
-        const ext = renderer.extensions, float = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
-        this.rt = new THREE.WebGLRenderTarget(w, h, { type: float ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 });
-      } else this.rt.setSize(w, h);
-      renderer.setRenderTarget(this.rt);
+      renderer.setRenderTarget(this.target(renderer, w, h));
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
       if (s) renderer.render(this.scene, cam);

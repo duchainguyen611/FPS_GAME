@@ -1,15 +1,15 @@
+import { restNote } from './ui/restNote';
 import { watchUpdates } from './ui/updateNotice';
-import { loadAssets, loadMapModel, mapReady } from './game/assets';
+import { loadCreatures, loadLobbyAssets, loadMapModel, loadMatchAssets } from './game/assets';
 import { mountKeybindsPanel } from './ui/keybindsPanel';
 import { AIM_MAPS, ALL_MAPS, INFECTION_MAPS, isAnyMapId, isMapId, MAPS, TDM_MAPS, VUC_DA_MAPS, type MapId } from './world/mapData';
 import { claimRun, savedRuns } from './game/vucDa/save';
-import { TIERS, tierOf } from './game/vucDa/config';
-import { CREATURE_FILES } from './game/vucDa/lines';
+import { TIERS } from './game/vucDa/config';
+import { KIND_OF, prepareMatch, startSolo, watchAhead, type MatchKind, type Wish } from './game/matchLoad';
 import { nextFrame } from './core/nextFrame';
 import { watchActivity } from './core/userActivity';
 import { clickKind, UiClick } from './audio/uiClick';
 import { openNavs } from './world/navStore';
-import { navReady, warmNavs } from './world/navWarm';
 import { isWeakGpu, probeGpu } from './game/frameLoad';
 import { DEFAULT_SETTINGS, Game, type OnlineMode, type Settings } from './game/game';
 import type { Difficulty } from './ai/types';
@@ -19,14 +19,15 @@ import { WEAPONS, type WeaponId } from './game/weapons';
 import type { Side, Team } from './game/character';
 import { portraitUrl } from './game/portraits';
 import { ROSTER_PER_OUTFIT } from './game/roster';
-import { photosReady } from './world/kheVong/skins';
-import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, MAP_BLURB, ONLINE_RULE, SLOGAN } from './ui/hubData';
+import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, LOAD_TIPS, MAP_BLURB, ONLINE_RULE, SLOGAN } from './ui/hubData';
 import { LobbyArt } from './ui/lobbyArt';
+import { openGrips } from './game/gripStore';
+import { MatchLoading } from './ui/matchLoading';
 import { GunGallery } from './ui/gunGallery';
 import { AimPanel } from './ui/aimPanel';
 import { AIM_DRILLS } from './game/aim/config';
 import { loadAim, saveAim } from './game/aim/store';
-import { LOBBY_QUIET } from './game/lobbyViews';
+import { LOBBY_QUIET, type LobbyPerson } from './game/lobbyViews';
 import { DIFFICULTIES, hostRoom, joinRoom, maxHumans, teamSize, type BotCounts, type ClientSession, type HostSession } from './net/session';
 import './ui/hudSkin.css';   // sau cùng: đè lên CSS riêng của từng chế độ
 
@@ -62,21 +63,18 @@ if (!gl2) {
 const art = new LobbyArt($('hub-art'));
 void art.load(settings.map).catch(() => {});   // nền của màn mở đầu: tải ngay từ màn hình chờ
 /** Mỗi phần việc của màn hình chờ xong thì thanh tiến độ tới đâu (theo thời gian đo được lúc mở lần đầu). */
-const PART = { models: 0.09, faces: 0.13, town: 0.32, maps: 0.73, rehearse: 0.99 };
-let shown = 0, movedAt = performance.now();
+const PART = { models: 0.6, faces: 0.75, game: 0.85, guns: 0.95 };
+let shown = 0;
 /** Màn hình chờ: đang làm gì, và thanh tiến độ của cả lượt tải (0–1, không bao giờ lùi). */
 function progress(text: string, k: number) {
-  if (k > shown) { shown = k; movedAt = performance.now(); }
+  shown = Math.max(shown, k);
   $('loading-text').textContent = `${text}… ${Math.round(shown * 100)}%`;
   $('loading').style.setProperty('--k', shown.toFixed(3));
 }
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** Thứ tự dựng sẵn các bản đồ còn lại: map riêng của từng chế độ giải trí trước. */
-const otherMaps = [...new Set<MapId>(['da_nang', 'sai_gon', 'co_lang', 'sa_pa', 'khe_vong', ...ALL_MAPS.map((m) => m.id)])].filter((id) => id !== settings.map);
-// Lưới đường đi của bot: lấy bản cất từ lần mở trước, thiếu thì tính ở luồng phụ, song song với mọi việc bên dưới
-const navs = openNavs().then(() => warmNavs([settings.map, ...otherMaps]));
-// Tải mô hình nhân vật, tay súng, súng, map (.glb) trước khi dựng cảnh
-await loadAssets((done, total) => progress('Đang tải mô hình', (done / total) * PART.models), settings.map);
+// Vào game chỉ tải sảnh; chế độ nào chơi mới tải chế độ đó, ở màn hình tải trận (người dùng 2026-12-31)
+const navs = openNavs();   // lưới đường đi đã cất từ lần chơi trước
+const models = openGrips().then(() => loadLobbyAssets((k) => progress('Đang tải sảnh', k * PART.models)));
 /** Mọi ảnh nền sảnh; tải và giải mã song song với việc chuẩn bị bên dưới. */
 const ART_IDS = [...FUN_MODES.map((m) => m.id), ...MAPS.map((m) => m.id), 'online', 'aim'];
 for (const id of ART_IDS) void art.load(id).catch(() => { /* lỗi mạng: lúc bấm tới tải lại */ });
@@ -85,97 +83,34 @@ for (const id of ART_IDS) void art.load(id).catch(() => { /* lỗi mạng: lúc 
 const inLauncher = navigator.userAgent.includes('Electron/');
 const inApp = location.pathname.includes('/app/g/');
 
-/** Hình trên tường, ảnh nền sảnh và giọng đọc game chỉ lấy khi cần tới: tải trước vào bộ nhớ đệm trình duyệt. Lỗi thì thôi, lúc cần sẽ tải lại. */
-async function fetchExtras() {
-  const m = (await (await fetch(new URL('../manifest.json', location.href))).json()) as { files: { path: string }[] };
-  const want = m.files.filter((f) => /^assets\/(tex|lobby|audio\/announcer_v2)\//.test(f.path));
-  await Promise.all(want.map(async (f) => { await (await fetch(new URL(`../${f.path}`, location.href))).arrayBuffer(); }));
-}
-/**
- * Trang web: tải hết dữ liệu ngay ở màn hình chờ (người dùng 2026-12-26), chạy song song với lúc chụp chân dung, dựng khu phố.
- * Launcher / ứng dụng đã có sẵn file trên máy nên không phải chờ.
- */
-const mapFrac = new Map<MapId, number>();
-const allData = inLauncher || inApp ? null : Promise.all([
-  ...otherMaps.map((id) => loadMapModel(id, (f) => mapFrac.set(id, f)).catch(() => { /* lỗi mạng: lúc chọn bản đồ sẽ tải lại */ }).then(() => { mapFrac.set(id, 1); })),
-  fetchExtras().catch(() => { /* chạy dev không có manifest.json */ }),
-]);
+await models;
 progress('Đang chuẩn bị chân dung', PART.models);
 await openShots();   // bản đã cài: ảnh chụp từ lần mở trước, khỏi chụp lại
 await warmPortraits();
-progress('Đang dựng khu phố', PART.faces);
+progress('Đang chuẩn bị sảnh', PART.faces);
 await nextFrame();
 // Vẽ sẵn hình súng (bảng hạ gục, menu mua) để không giật khung hình ở lần hạ gục đầu tiên
 const ALL_IDS = Object.keys(WEAPONS) as WeaponId[];
-warmWeaponIcons(ALL_IDS, ALL_IDS);   // bản có màu dùng cho menu mua, thông báo hạ, bảng điểm Tab
+await warmWeaponIcons(ALL_IDS, ALL_IDS);   // bản có màu dùng cho menu mua, thông báo hạ, bảng điểm Tab
 void closeShots();
 await navs;
-await navReady(settings.map);
-const game = new Game($('game'), settings);
+/**
+ * Công cụ kiểm thử lúc chạy dev mở trang cả trăm lần và tự gọi hàm vào trận: tải sẵn mọi mô hình, không qua màn hình tải trận.
+ * Muốn đi đúng đường của người chơi thật thì mở `/play/?taihet`.
+ */
+const quick = import.meta.env.DEV && navigator.webdriver && !new URLSearchParams(location.search).has('taihet');
+if (quick) await Promise.all([loadMatchAssets(), loadCreatures(), ...ALL_MAPS.map((m) => loadMapModel(m.id))]).catch((e) => console.warn(e));
+progress('Đang chuẩn bị sảnh', PART.game);
+await nextFrame();
+const game = new Game($('game'), settings, quick ? settings.map : undefined);
 game.lobbyCovered = true;
 const idleMs = watchActivity();
-let waiting = true;   // còn màn hình chờ: chưa có gì để bấm
-// Vào sảnh rồi thì không dựng gì ngầm nữa, bấm nút không bao giờ vướng (người dùng 2026-12-29); cửa sổ đang ẩn thì cứ làm nốt
-game.lobbyIdleMs = () => (waiting || document.hidden ? { press: Infinity, any: Infinity } : { press: 0, any: 0 });
 // Chỉ khi chạy dev: cho công cụ kiểm thử (Playwright) điều khiển trận không cần vẽ hình
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
 
 const mapName = (id: MapId) => ALL_MAPS.find((m) => m.id === id)?.name ?? id;
 /** Chờ người chơi yên tay một chút rồi sang khung hình kế. */
-const calm = async () => { while (idleMs().any < LOBBY_QUIET.light) await sleep(40); await nextFrame(); };
-/** Đã bấm VÀO TRẬN: dựng bản đồ này ngay, liền một mạch, chờ tới khi xong. */
-async function buildNow(id: MapId) {
-  if (game.mapBuilt(id)) return;
-  await nextFrame();   // cho dòng "Đang dựng bản đồ…" hiện ra trước
-  await game.wantMap(id, (m) => loadMapModel(m));
-}
-/**
- * Làm hết mọi thứ ngay ở màn hình chờ, cả trang web lẫn launcher / ứng dụng (người dùng 2026-12-29: "lúc chờ vào game tải hết đi"):
- * dựng mọi bản đồ rồi chạy nháp từng chế độ, vào sảnh xong bấm trận nào cũng vào ngay. Máy chậm thì chờ lâu hơn chứ không vào
- * sớm; chỉ khi kẹt thật (`STUCK` ms không nhích, thường do mất mạng) mới cho vào sảnh, bản đồ thiếu sẽ dựng lúc bấm VÀO TRẬN.
- */
-const STUCK = 90_000;
-const stuck = async () => { while (performance.now() - movedAt < STUCK) await sleep(1000); };
-/** Công cụ kiểm thử lúc chạy dev mở trang cả trăm lần: khỏi chờ, bấm trận nào mới dựng bản đồ đó. Muốn thử đúng màn hình chờ thật thì mở `/play/?taihet`. */
-const quick = import.meta.env.DEV && navigator.webdriver && !new URLSearchParams(location.search).has('taihet');
-async function prepareAll() {
-  const n = otherMaps.length;
-  let at: MapId = otherMaps[0], done = 0;
-  const show = () => {
-    const f = allData ? mapFrac.get(at) ?? 0 : 1;   // bản đã cài: file có sẵn trên máy
-    progress(`${f < 1 ? 'Đang tải' : 'Đang dựng'} bản đồ ${mapName(at)}`, PART.town + ((PART.maps - PART.town) * (done + f / 2)) / n);
-  };
-  show();
-  const built = game.prebuildMaps(otherMaps, (id) => Promise.all([loadMapModel(id), navReady(id)]), (id, k) => { at = id; done = k; show(); });
-  const cries = game.audio.preloadCries(CREATURE_FILES);   // tiếng quái con và giọng gầm của boss; câu thoại thì tải lúc vào từng ải
-  const guns = game.audio.preloadGuns();
-  if (quick) { await allData; return; }
-  const timer = setInterval(show, 200);
-  // Ảnh đất, đá của Vượt ải: không có mạng thì thôi, không chờ quá 6 giây
-  await Promise.race([Promise.all([allData, cries, guns, built.then(() => Promise.race([photosReady(), sleep(6000)]))]), stuck()]);
-  clearInterval(timer);
-  const fun = (id: string) => FUN_MODES.find((m) => m.id === id)?.name ?? id;
-  const normal = (id: MapId) => { const keep = settings.map; settings.map = id; try { game.startMatch(); } finally { settings.map = keep; } };
-  // Nặng nhất làm trước: lỡ có trận hỏng thì trận còn lại cũng vào nhanh
-  const runs: [string, () => void][] = [
-    [fun('vucda'), () => game.startVucDa(tierOf(settings.difficulty))],
-    [fun('infection'), () => game.startInfection()],
-    [fun('teamdeathmatch'), () => game.startTeamDeathmatch()],
-    [fun('gungame'), () => game.startGunGame(settings.map)],
-    ['Luyện aim', () => game.startAim(loadAim())],
-    ...MAPS.map((m): [string, () => void] => [`bản đồ ${m.name}`, () => normal(m.id)]),
-  ];
-  await game.rehearse(runs.map(([, go]) => go), async (i) => {
-    if (!otherMaps.every((id) => game.mapBuilt(id))) return false;
-    progress(`Đang chuẩn bị ${runs[i][0]}`, PART.maps + (PART.rehearse - PART.maps) * (i ? 0.6 + (0.4 * i) / runs.length : 0));   // riêng lượt đầu (Vượt ải) đã hơn nửa thời gian
-    await nextFrame();
-    return true;
-  });
-  progress('Sắp xong', PART.rehearse);
-}
-await prepareAll().catch((e) => console.warn('Chưa chuẩn bị xong ở màn hình chờ', e));   // lỗi gì cũng phải vào được sảnh, thiếu đâu thì lúc cần làm tiếp
-// Card nhận sẵn ảnh nền các màn (mạng chậm thì không chờ quá 3 giây) → bỏ màn hình chờ
-void Promise.race([art.warm(ART_IDS, nextFrame).then(nextFrame), sleep(3000)]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { waiting = false; $('loading').classList.add('hidden'); })));
+const calm = async () => { while (idleMs().any < LOBBY_QUIET) await sleep(40); await nextFrame(); };
 // ───────────── Sảnh game (SANH_GAME.md) ─────────────
 const menu = $('menu'), pause = $('pause'), end = $('end');
 const settingsEl = $('settings');
@@ -249,23 +184,17 @@ function artId(): string {
   const mode = host ? host.mode : clientMode;
   return { bomb: host ? settings.map : clientMap, dm: 'deathmatch', gg: 'gungame', tdm: 'teamdeathmatch', inf: 'infection', vd: 'vucda' }[mode];
 }
-/** Bản đồ sẽ chơi nếu bấm vào trận ở màn đang mở (null = bốc lúc vào trận): dựng ngầm trước các bản đồ khác. */
-function nextMap(): MapId | null {
-  if (screen === 'aim' || screen === 'guns') return AIM_MAPS[0].id;   // Bộ sưu tập có nút Bắn thử
-  if (screen === 'fun') return { teamdeathmatch: TDM_MAPS[0].id, infection: INFECTION_MAPS[0].id, vucda: VUC_DA_MAPS[0].id }[funSel.mode.id] ?? null;
-  return screen === 'online' ? null : settings.map;
-}
 /** Đổi ảnh nền + dòng chữ đè lên ảnh cho khớp màn đang mở. Cảnh 3D phía sau không vẽ (Game.lobbyCovered) nên bấm gì cũng hiện ngay. */
 function updateLobby() {
   if (game.running) return;
   void art.show(artId());
   $('hub-slogan').textContent = screen === 'fun' ? funSel.mode.slogan : screen === 'aim' ? SLOGAN.aim : screen === 'online' && !(host || client) ? SLOGAN.online : '';
-  const map = nextMap();
-  if (map) void game.wantMap(map);   // bản đồ sắp chơi: dựng ngầm trước các bản đồ khác, lúc người chơi yên tay
   updatePreviewRect();
 }
 
 /** Cài đặt: gắn canvas trong khung xem trước để game vẽ ảnh nhân vật (vẽ lại khi đổi nhân vật / cửa sổ); màn khác thì tắt. */
+const PREVIEW_CREW: Record<Side, LobbyPerson> = { attack: { side: 'attack', weapon: CREW_WEAPONS.attack[0], variant: 3 }, defend: { side: 'defend', weapon: CREW_WEAPONS.defend[0], variant: 3 } };
+const previewSide = (): Side => (settings.side === 'attack' ? 'attack' : 'defend');
 const previewCanvas = document.createElement('canvas');
 previewCanvas.className = 'set-preview-cv';
 document.querySelector('#set-preview .set-preview-box')?.prepend(previewCanvas);
@@ -278,8 +207,7 @@ function updatePreviewRect(force = false) {
   if (on && game.settingsPreviewCanvas !== previewCanvas) previewCanvas.getContext('2d')?.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
   // Sảnh không có nhân vật 3D: chỉ dựng một người khi cần chụp khung xem trước, đóng khung thì dọn
   if (!game.running) {
-    const side: Side = settings.side === 'attack' ? 'attack' : 'defend';
-    game.setLobbyCrew(on ? [{ side, weapon: CREW_WEAPONS[side][0], variant: 3 }] : null, 'right');
+    game.setLobbyCrew(on ? [PREVIEW_CREW[previewSide()]] : null, 'right');
   }
   game.settingsPreviewCanvas = on ? previewCanvas : null;
 }
@@ -311,7 +239,7 @@ document.querySelectorAll<HTMLElement>('.hub-tab[data-screen]').forEach((t) => t
 // Phím: nằm trong Cài đặt › Phím (src/ui/keybindsPanel.ts), không còn ở thanh đầu
 mountKeybindsPanel($('keys-list'), $('keys-msg'), $('keys-reset-all') as HTMLButtonElement);
 
-/** Chọn bản đồ: đổi ảnh nền ngay, tải hình bản đồ ngầm, báo phòng online. */
+/** Chọn bản đồ: đổi ảnh nền ngay, báo phòng online. Bản đồ chỉ tải khi vào trận. */
 function onMapPicked() {
   const id = settings.map;
   updateMapLabels();
@@ -323,15 +251,6 @@ function updateMapLabels() {
   $('menu-sub').textContent = MAP_BLURB[settings.map] ?? '';
 }
 updateMapLabels();
-
-/** Tải hình bản đồ trước khi vào trận (thường đã tải sẵn từ lúc chọn nên xong ngay). */
-async function ensureMap(id: MapId, show: (t: string) => void) {
-  let shown = false;
-  const t = setTimeout(() => { shown = true; show(`Đang tải bản đồ ${mapName(id)}…`); }, 150);
-  await loadMapModel(id, (f) => { if (shown) show(`Đang tải bản đồ ${mapName(id)}… ${Math.round(f * 100)}%`); });
-  clearTimeout(t);
-  if (shown) show('');
-}
 
 // ── Cài đặt: 6 nhóm, cùng khóa localStorage như trước ──
 const slider = (id: string, key: 'sensitivity' | 'volume' | 'fov', fmt: (v: number) => string) => {
@@ -422,11 +341,11 @@ if (!inLauncher && !inApp && location.protocol.startsWith('http')) {
 // ── Luyện aim: bài tập và lựa chọn, cùng một bảng ở sảnh và lúc tạm dừng ──
 const aimCfg = loadAim();
 const aimPanel = new AimPanel($('aim'), aimCfg, () => saveAim(aimCfg));
-aimPanel.onStart = () => void startLocal({ aim: true });
+aimPanel.onStart = () => void startLocal('aim');
 const aimTools = new AimPanel($('aim-tools'), aimCfg, () => { saveAim(aimCfg); game.aim?.configure(aimCfg); }, true);
 aimTools.onStart = () => { game.aim?.restart(); game.input.lock(); };
 // ── Bộ sưu tập: Bắn thử thì vào thẳng Luyện aim với khẩu đang xem ──
-const gallery = new GunGallery($('guns'), game, (id) => { aimCfg.gun = id; saveAim(aimCfg); void startLocal({ aim: true }); });
+const gallery = new GunGallery($('guns'), game, (id) => { aimCfg.gun = id; saveAim(aimCfg); void startLocal('aim'); });
 
 // Tiếng bấm nút ở sảnh, cài đặt, tạm dừng, kết quả
 const clicks = new UiClick();
@@ -436,53 +355,88 @@ document.addEventListener('click', (e) => {
   if (b) clicks.play(clickKind(b), settings.volume);
 }, true);
 
+// ── Vào trận: màn hình tải trận riêng cho từng chế độ (ui/matchLoading.ts), tải xong mới mở màn ──
+const loading = new MatchLoading();
+/** Chữ và ảnh trên màn hình tải của chế độ `kind` ở bản đồ `map`. */
+function openLoading(kind: MatchKind, map: MapId) {
+  const fun = FUN_MODES.find((m) => m.id === kind), tips = fun ? fun.rules.split(/(?<=\.) /) : LOAD_TIPS[kind as keyof typeof LOAD_TIPS];
+  if (fun) loading.open({ art: fun.id, accent: fun.accent, kicker: fun.id === 'vucda' ? 'Đấu giải trí' : `Bản đồ ${mapName(map)}`, title: fun.name, sub: fun.slogan, tips });
+  else if (kind === 'aim') loading.open({ art: 'aim', accent: ACCENT.aim, kicker: mapName(map), title: 'Luyện aim', sub: SLOGAN.aim, tips });
+  else loading.open({ art: map, accent: ACCENT.normal, kicker: 'Đặt lõi, 5 đấu 5', title: mapName(map), sub: MAP_BLURB[map], tips });
+}
+/** Tải và chuẩn bị một trận dưới màn hình tải. Trả false nếu người chơi về sảnh hoặc `alive()` báo thôi (phòng đã đóng). */
+async function loadMatch(kind: MatchKind, map: MapId, alive: () => boolean = () => true): Promise<boolean> {
+  openLoading(kind, map);
+  await nextFrame();   // màn hình tải hiện ra trước, việc nặng làm sau
+  for (;;) {
+    try { await prepareMatch(game, kind, map, mapName(map), aimCfg, (t, k) => loading.step(t, k), alive); break; } catch (e) {
+      console.warn('Chưa tải được trận', e);
+      if (!alive()) break;
+      const why = !navigator.onLine && !inApp ? 'Đang mất mạng. Có mạng lại thì bấm Thử lại.'
+        : `${(e as Error).message}. Kiểm tra mạng rồi bấm Thử lại.`;
+      if (!await loading.fail(why)) { void loading.close(true); return false; }
+    }
+  }
+  if (!alive()) { void loading.close(true); return false; }
+  loading.step('Đang vào trận', 0.99);
+  return true;
+}
+/** Trận đã dựng xong phía dưới: cất sảnh, chờ hình lên đủ, mở màn, khóa chuột. */
+async function reveal() {
+  menu.classList.add('hidden');
+  gallery.show(false);
+  art.sleep();
+  for (const el of [end, pause, settingsEl]) el.classList.add('hidden');
+  await game.settleMatch();
+  loading.step('Đang vào trận', 1);
+  void loading.close();
+  if (!game.running) return;   // phòng đóng đúng lúc này
+  game.input.lock();
+  if (!game.input.locked) game.hud.message('<small>Bấm phím bất kỳ hoặc click để điều khiển</small>', 3);
+}
+
 let starting = false;
-async function startLocal(practice?: { aim: true }, deathmatch = false, fun: string = 'deathmatch', resume = false) {
-  const gunGame = fun === 'gungame', teams = fun === 'teamdeathmatch', infection = fun === 'infection', vucda = fun === 'vucda';
+async function startLocal(kind: MatchKind, resume = false) {
   if (starting) return;
   starting = true;
-  const map = vucda ? VUC_DA_MAPS[0].id : infection ? INFECTION_MAPS[0].id : teams ? TDM_MAPS[0].id : deathmatch ? MAPS[Math.floor(Math.random() * MAPS.length)].id : practice ? AIM_MAPS[0].id : settings.map;
-  const loading = practice ? aimPanel.note : $(deathmatch ? 'dm-load' : 'menu-load');
+  const map = kind === 'bomb' ? settings.map : kind === 'aim' ? AIM_MAPS[0].id : funMap(kind);
   const goBtns = [...['play', 'dm-start', 'vd-continue'].map((id) => $(id) as HTMLButtonElement), aimPanel.go];
   goBtns.forEach((b) => { b.disabled = true; });
   leaveOnline();
   game.input.enterFullscreen();
+  let again = false;
   try {
-    if (!mapReady(map)) await ensureMap(map, (text) => { loading.textContent = text; });
-    if (!game.mapBuilt(map)) { loading.textContent = `Đang dựng bản đồ ${mapName(map)}…`; await buildNow(map); }
-    // Vượt ải: chờ ảnh đất, đá tải xong kẻo vào trận thấy vách trơn rồi mới hiện vân; mạng chậm thì thôi chờ sau 6 giây
-    if (vucda) { loading.textContent = 'Đang tải hình bề mặt…'; await Promise.race([photosReady(), new Promise((r) => setTimeout(r, 6000))]); }
-    if (practice) {
-      loading.textContent = 'Đang chuẩn bị trường bắn…';
-      await nextFrame();
-      game.startAim(aimCfg);
-    } else if (deathmatch) {
-      loading.textContent = 'Đang chuẩn bị hình ảnh trận…';
-      await nextFrame();
-      if (vucda && resume && !await takeSaved('vd-saves')) return;
-      settings.dmSide = funRoll.side;
-      game.playerVariant = funRoll.variant;
-      if (gunGame) game.startGunGame(map); else if (teams) game.startTeamDeathmatch(map); else if (infection) game.startInfection(map); else if (vucda) game.startVucDa(tierOf(settings.difficulty), map); else game.startDeathmatch(map);
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      if (vucda) for (let i = 0; i < 4; i++) await nextFrame();   // Vượt ải vẽ nháp boss, quái và bóng trong vài khung đầu (visuals.ts): che cho hết
-    } else {
-      game.playerVariant = null;   // Đặt bom: cả đội theo hạt giống đã bốc ở sảnh
-      game.nextLookSeed = normalSeed;
-      game.startMatch();
-    }
-    menu.classList.add('hidden');
-    gallery.show(false);
-    art.sleep();
-    settingsEl.classList.add('hidden');
-      game.input.lock();
-    if (!game.input.locked) game.hud.message('<small>Bấm phím bất kỳ hoặc click để điều khiển</small>', 3);
+    if (!await loadMatch(kind, map)) return;
+    if (resume && !await takeSaved('vd-saves')) { void loading.close(true); return; }
+    game.hold = true;
+    if (kind === 'bomb') { game.playerVariant = null; game.nextLookSeed = normalSeed; }   // cả đội theo hạt giống đã bốc ở sảnh
+    else if (kind !== 'aim') { settings.dmSide = funRoll.side; game.playerVariant = funRoll.variant; }
+    startSolo(game, kind, map, aimCfg);
+    await reveal();
+    delete nextFunMap[kind];
+  } catch (e) {
+    console.error('Không vào được trận', e);
+    if (game.running) game.quit();
+    backToHub();
+    again = await loading.fail('Không dựng được trận này.');
+    void loading.close(true);
   } finally {
+    game.hold = false;
     starting = false;
     goBtns.forEach((b) => { b.disabled = false; });
-    loading.textContent = '';
   }
+  if (again) await startLocal(kind, resume);
 }
-$('play').addEventListener('click', () => void startLocal());
+/** Bản đồ đã bốc cho lần chơi tới của Tử chiến, Vua súng. */
+const nextFunMap: Partial<Record<MatchKind, MapId>> = {};
+/** Bản đồ của chế độ giải trí: Đấu đội, Đại Dịch, Vượt ải có bản đồ riêng; Tử chiến, Vua súng bốc ngẫu nhiên. */
+function funMap(kind: MatchKind): MapId {
+  const own = { teamdeathmatch: TDM_MAPS, infection: INFECTION_MAPS, vucda: VUC_DA_MAPS }[kind as string];
+  if (own) return own[0].id;
+  // Bốc sẵn bản đồ cho trận tới từ lúc còn ở sảnh, để chuẩn bị trước đúng bản đồ đó; vào trận rồi thì bốc bản đồ khác
+  return nextFunMap[kind] ??= MAPS[Math.floor(Math.random() * MAPS.length)].id;
+}
+$('play').addEventListener('click', () => void startLocal('bomb'));
 
 // ── Đấu giải trí: thẻ chế độ dựng từ FUN_MODES ──
 const funList = $('fun-list');
@@ -517,7 +471,7 @@ async function takeSaved(id: string) {
   game.vucResume = snap;
   return true;
 }
-$('vd-continue').addEventListener('click', () => void startLocal(undefined, true, 'vucda', true));
+$('vd-continue').addEventListener('click', () => void startLocal('vucda', true));
 function selectFunMode(i: number) {
   funSel.mode = FUN_MODES[i];
   $('fun-diff').classList.toggle('vuc', FUN_MODES[i].id === 'vucda');
@@ -539,10 +493,7 @@ funList.addEventListener('click', (e) => {
   selectFunMode(Number(c.dataset.i));
 });
 selectFunMode(0);
-dmStart.addEventListener('click', async () => {
-  dmStart.disabled = true;
-  try { await startLocal(undefined, true, funSel.mode.id); } finally { dmStart.disabled = false; }
-});
+dmStart.addEventListener('click', () => void startLocal(funSel.mode.id as MatchKind));
 
 // ── Trong trận: bảng tạm dừng ──
 /** Dòng phụ ở bảng tạm dừng / kết thúc: chế độ · bản đồ, đổi màu nhấn theo chế độ đang chơi (SANH_GAME.md mục 5). */
@@ -581,7 +532,7 @@ $('game').addEventListener('click', () => {
 // Vào trận mà trình duyệt chưa cho khóa chuột (tải lâu quá nên lượt bấm hết hạn): phím nào cũng khóa lại, không bắt phải click
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.altKey || e.metaKey || /^(Escape|Tab|F\d+|Alt|Meta)/.test(e.code) || (e.target as HTMLElement).closest?.('input, textarea, select')) return;
-  if (game.running && !game.paused && !game.input.locked && game.match.phase !== 'over') game.input.lock();
+  if (game.running && !loading.shown && !game.paused && !game.input.locked && game.match.phase !== 'over') game.input.lock();
 });
 
 game.onMatchEnd = () => { $('end-mode').textContent = matchModeLine(); end.classList.remove('hidden'); };
@@ -712,6 +663,7 @@ function leaveOnline(msg = '') {
   host?.close();
   client?.close();
   host = client = null;
+  if (was) void loading.close(true);   // phòng đóng giữa lúc đang tải trận
   clientPlayers = [];
   clientBots = undefined;
   clientMap = 'hue';
@@ -721,17 +673,6 @@ function leaveOnline(msg = '') {
   if (was && !starting) backToHub('online');
   renderLobby();
   if (was || msg) status(msg);
-}
-
-/** Vào trận online: ẩn sảnh, khóa chuột (trình duyệt chặn thì click vào màn hình để chơi). */
-function enterMatch() {
-  menu.classList.add('hidden');
-  art.sleep();
-  end.classList.add('hidden');
-  pause.classList.add('hidden');
-  settingsEl.classList.add('hidden');
-  game.input.lock();
-  if (!game.input.locked) game.hud.message('<small>Bấm phím bất kỳ hoặc click để điều khiển</small>', 3);
 }
 
 $('on-back').addEventListener('click', () => leaveOnline());
@@ -763,13 +704,22 @@ const join = async () => {
       clientPlayers = players; clientBots = bots;
       if (mode) clientMode = mode;
       if (diff) clientDiff = diff;
-      if (map && isAnyMapId(map)) { clientMap = map; void loadMapModel(map); }
+      if (map && isAnyMapId(map)) { clientMap = map; }
       renderLobby();
     };
-    c.onLoading = (t) => status(t);
+    let turn = 0;
+    c.onLoad = async (mode, map) => {
+      const mine = ++turn, here = () => client === c && mine === turn;
+      starting = true;
+      try {
+        if (await loadMatch(KIND_OF[mode], map, here)) loading.step('Đang chờ cả phòng tải xong', 0.99);
+        else if (here()) leaveOnline('Chưa tải được trận, hãy vào lại phòng.');
+      } finally { starting = false; }
+    };
+    c.onUnload = () => { turn++; void loading.close(true); status('Chủ phòng chưa vào trận được, chờ bắt đầu lại.'); };
     c.onError = (m) => leaveOnline(m);
     c.onClosed = () => leaveOnline('Chủ phòng đã đóng phòng hoặc mất kết nối.');
-    c.onStart = enterMatch;
+    c.onStart = () => void reveal();
     status('Đã vào phòng. Chờ chủ phòng bắt đầu.');
     renderLobby();
   } catch (e) {
@@ -803,17 +753,27 @@ function startRoom(resume: boolean) {
   const bots = host.bots(), players = host.players();
   const empty = host.mode === 'dm' || host.mode === 'gg' || host.mode === 'inf' || host.mode === 'vd' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
   if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
+  if (starting) return;
   game.input.enterFullscreen();
-  const h = host;
+  const h = host, kind = KIND_OF[h.mode], here = () => host === h;
   // Tử chiến / Vua súng: bản đồ ngẫu nhiên như chơi đơn; trận dựng xong thì trả lựa chọn bản đồ của phòng
-  const map = h.mode === 'vd' ? VUC_DA_MAPS[0].id : h.mode === 'inf' ? INFECTION_MAPS[0].id : h.mode === 'tdm' ? TDM_MAPS[0].id : h.mode === 'bomb' ? settings.map : MAPS[Math.floor(Math.random() * MAPS.length)].id;
-  const go = async () => {
-    if (resume && (h.mode !== 'vd' || !await takeSaved('on-vd-saves'))) return;
-    h.map = map; h.start(); h.map = settings.map; enterMatch(); };
+  const map = kind === 'bomb' ? settings.map : funMap(kind);
+  starting = true;
   void (async () => {
-    if (!mapReady(map)) await ensureMap(map, status);
-    if (!game.mapBuilt(map)) { status(`Đang dựng bản đồ ${mapName(map)}…`); await buildNow(map); status(''); }
-    if (host === h) await go();
+    try {
+      h.load(map);   // cả phòng cùng hiện màn hình tải
+      if (!await loadMatch(kind, map, here)) { if (here()) h.cancelLoad(); return; }
+      await h.everyoneReady((n) => loading.step(`Đang chờ ${n} người tải xong`, 0.99));
+      if (!here()) { void loading.close(true); return; }
+      if (resume && (kind !== 'vucda' || !await takeSaved('on-vd-saves'))) { h.cancelLoad(); void loading.close(true); return; }
+      h.map = map; h.start(); h.map = settings.map;
+      await reveal();
+      delete nextFunMap[kind];
+    } catch (e) {
+      console.error('Không vào được trận', e);
+      void loading.close(true);
+      leaveOnline('Lỗi khi vào trận, hãy tạo lại phòng.');
+    } finally { starting = false; }
   })();
 }
 
@@ -840,3 +800,21 @@ window.addEventListener('keydown', (e) => {
 const pickedFun = FUN_MODES.findIndex((m) => m.id === picked);
 if (pickedFun >= 0) selectFunMode(pickedFun);
 showScreen(pickedFun >= 0 ? 'fun' : 'normal');
+
+// Sảnh đủ mọi thứ rồi mới bỏ màn hình chờ: Bộ sưu tập, ảnh nền các màn nằm sẵn trên card (mạng chậm thì không chờ quá 5 giây)
+progress('Đang chuẩn bị Bộ sưu tập', PART.game);
+await Promise.all([gallery.ready, quick ? null : game.warmPreview([PREVIEW_CREW[previewSide()]]).catch((e) => console.warn(e))]);
+progress('Sắp xong', PART.guns);
+await Promise.race([art.warm(ART_IDS, nextFrame).then(nextFrame), sleep(5000)]);
+progress('Sắp xong', 1);
+await nextFrame();
+$('loading').classList.add('hidden');
+
+// Sảnh đã hiện: trong lúc người chơi ngơi tay thì chuẩn bị trước trận đang chọn, rồi tải nốt file các chế độ khác (matchLoad.ts)
+const wishNow = (): Wish | null => {
+  if (starting || host || client || game.running) return null;
+  const kind: MatchKind = screen === 'aim' ? 'aim' : screen === 'fun' ? funSel.mode.id as MatchKind : 'bomb';
+  const map = kind === 'bomb' ? settings.map : kind === 'aim' ? AIM_MAPS[0].id : funMap(kind);
+  return { kind, map, name: mapName(map), label: kind === 'bomb' ? mapName(map) : kind === 'aim' ? 'Luyện aim' : funSel.mode.name };
+};
+if (!quick) watchAhead(game, wishNow, () => idleMs().any, inApp ? null : new URL('../', location.href), isWeakGpu(probeGpu()) || (navigator.hardwareConcurrency || 4) <= 4, inApp ? undefined : restNote($('rest-load')));

@@ -1,3 +1,4 @@
+import { giuLuoi } from './muot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash } from '../../../world/saPa/kit';
@@ -70,7 +71,7 @@ export function boarGear(m: BoarModel): BoarGear {
   const solid = (c: Carving) => { const o = c.mesh(skin); o.castShadow = o.receiveShadow = true; return o; };
   const many = (g: THREE.BufferGeometry, mat: THREE.Material, n: number, shade: boolean) => { const o = new THREE.InstancedMesh(g, mat, n); o.castShadow = o.receiveShadow = shade; o.userData.noBulletHoles = true; o.frustumCulled = false; return o; };
   const rock = new Carve(), vein = new Carve(); blade(rock); bladeVeins(vein);
-  const rockGeo = solid(rock).geometry, veinGeo = vein.mesh().geometry, fire = () => { const f = glow(0xffffff, 1); f.name = 'light'; return f; };
+  const rockGeo = giuLuoi(solid(rock).geometry), veinGeo = vein.mesh().geometry, fire = () => { const f = glow(0xffffff, 1); f.name = 'light'; return f; };
   const fins = many(rockGeo, skin, FIN_Z.length, true), finFire = many(veinGeo, fire(), FIN_Z.length, false), thrown = many(rockGeo, skin, 3, true), thrownFire = many(veinGeo, finFire.material as THREE.Material, 3, false);
   fins.name = 'kiemHoi';
   m.body.add(fins, finFire); m.root.add(thrown, thrownFire);

@@ -16,7 +16,7 @@ import { buildHueDecor, buildRowHouses } from './hue/decor';
 import { DAI_NOI_HOUSES, DAI_NOI_SHOPS } from './hue/frontage';
 import { applyLakeWater } from './lakeWater';
 import { buildSaPaMeshes } from './saPa/build';
-import { buildCoLangMeshes } from './coLang/build';
+import { buildCoLangMeshes, coLangReady, coLangSteps } from './coLang/build';
 import { buildKheVongMeshes } from './kheVong/build';
 import { buildAimRangeMeshes } from './aimRange/build';
 import { buildStallUmbrellas, buildCartHandles } from './daNangScenery';
@@ -872,21 +872,9 @@ function buildHue(scene: THREE.Object3D, map: MapData) {
   const group = new THREE.Group();
   group.name = 'hue_map';
   scene.add(group);
-  const city = buildHueMeshes(map);
-  city.add(buildHueLanterns(map));
-  const decor = buildHueDecor(map);
-  const shops = decor.getObjectByName('hue-shops');
-  if (shops) decor.remove(shops);
-  city.add(decor);
-  const [rowHouses, rowShops] = buildRowHouses(DAI_NOI_HOUSES, DAI_NOI_SHOPS);
-  city.add(rowHouses);
-  const glb = mapModel('hue');
-  if (glb) city.add(buildGates());
+  const { city, shops, rowShops } = hueCity ?? runAll(hueCitySteps(map)), glb = mapModel('hue');
+  hueCity = null;
   group.add(city);
-  fixZFighting(rowHouses);
-  // Cùng tông màu với di tích (file đã chỉnh sẵn); cửa hàng thêm sau (ảnh biển quán tải không đồng bộ, chỉnh màu
-  // lúc ảnh chưa tải sẽ chép ra ảnh đen)
-  gradeHue(city);
   if (shops) group.add(shops);
   group.add(rowShops);
   group.add(buildDecals(map, null));
@@ -912,6 +900,31 @@ function buildHue(scene: THREE.Object3D, map: MapData) {
   } else group.add(buildHueWater());
   buildBackdrop(scene, 'hue');
   return group;
+}
+
+interface HueCity { city: THREE.Group; shops: THREE.Object3D | undefined; rowShops: THREE.Object3D }
+/** Nhà cửa Huế đã dựng trước từng bước ({@link mapPrepSteps}), chờ buildHue lấy. */
+let hueCity: HueCity | null = null;
+function runAll<T>(it: Generator<void, T, void>): T { for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** Nhà cửa Huế, chia bước để dựng ở sảnh không khựng. */
+function* hueCitySteps(map: MapData): Generator<void, HueCity, void> {
+  const city = buildHueMeshes(map);
+  yield;
+  city.add(buildHueLanterns(map));
+  const decor = buildHueDecor(map);
+  yield;
+  const shops = decor.getObjectByName('hue-shops');
+  if (shops) decor.remove(shops);
+  city.add(decor);
+  const [rowHouses, rowShops] = buildRowHouses(DAI_NOI_HOUSES, DAI_NOI_SHOPS);
+  city.add(rowHouses);
+  yield;
+  if (mapModel('hue')) city.add(buildGates());
+  yield* fixZFightingSteps(rowHouses);
+  // Cùng tông màu với di tích (file đã chỉnh sẵn); cửa hàng thêm sau (ảnh biển quán tải không đồng bộ, chỉnh màu
+  // lúc ảnh chưa tải sẽ chép ra ảnh đen)
+  yield* gradeHueSteps(city);
+  return { city, shops, rowShops };
 }
 
 /** Nước Huế (hồ sen giữa map, hào thành phía đông): màu nước sâu xanh ngọc, hợp lá sen hơn xanh lam hồ Hà Nội. */
@@ -961,14 +974,14 @@ function gradeHueTexture(tex: THREE.Texture) {
   tex.needsUpdate = true;
 }
 
-function gradeHue(root: THREE.Object3D) {
+/** Mỗi bước tối đa một lưới hoặc một ảnh. */
+function* gradeHueSteps(root: THREE.Object3D): Generator<void, void, void> {
   const doneGeo = new WeakSet<THREE.BufferAttribute>(), doneMat = new WeakSet<THREE.Material>(), doneTex = new WeakSet<THREE.Texture>();
-  const o3 = [0, 0, 0];
-  root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+  const o3 = [0, 0, 0], all: THREE.Mesh[] = [];
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) all.push(o as THREE.Mesh); });
+  for (const m of all) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
-    if (mats.every((mt) => HUE_GRADE.skip.test(mt.name))) return;
+    if (mats.every((mt) => HUE_GRADE.skip.test(mt.name))) continue;
     const col = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
     if (col && !doneGeo.has(col)) {
       doneGeo.add(col);
@@ -977,14 +990,15 @@ function gradeHue(root: THREE.Object3D) {
         col.setXYZ(i, o3[0], o3[1], o3[2]);
       }
       col.needsUpdate = true;
+      yield;
     }
     for (const mt of mats as THREE.MeshStandardMaterial[]) {
       if (doneMat.has(mt) || HUE_GRADE.skip.test(mt.name)) continue;
       doneMat.add(mt);
       if (mt.color) { gradeHueRGB(mt.color.r, mt.color.g, mt.color.b, o3); mt.color.setRGB(o3[0], o3[1], o3[2]); }
-      if (mt.map && !doneTex.has(mt.map)) { doneTex.add(mt.map); gradeHueTexture(mt.map); }
+      if (mt.map && !doneTex.has(mt.map)) { doneTex.add(mt.map); gradeHueTexture(mt.map); yield; }
     }
-  });
+  }
 }
 
 
@@ -1001,34 +1015,47 @@ function fixGlbZFighting(glb: THREE.Object3D) {
 const GLB_ZSKIP = (m: THREE.Mesh) => m.name === 'decals' || m.name.startsWith('col_');
 
 /** Sửa hình .glb (Hà Nội / Sài Gòn / Đà Nẵng) trước bước chống nhấp nháy: ẩn hộp va chạm, xóa vật thừa, kim loại, đổi tên biển. Một lần mỗi hình. */
-function prepGlb(map: MapData, glb: THREE.Object3D) {
+const prepGlb = (map: MapData, glb: THREE.Object3D) => runAll(prepGlbSteps(map, glb));
+function* prepGlbSteps(map: MapData, glb: THREE.Object3D): Generator<void, void, void> {
   if (glb.userData.prepped) return;
   glb.userData.prepped = true;
   for (const n of ['Collision', 'Markers']) { const o = glb.getObjectByName(n); if (o) o.visible = false; }
   glb.traverse((o) => { if (o.name.startsWith('col_')) o.visible = false; });
   removeGlbBoxes(glb, GLB_REMOVE[map.id] ?? []);
   if (map.id === 'ha_noi' || map.id === 'sai_gon') { const old = oldTree(map.id); removeGlbTris(glb, (a, b, c, mat, color) => old([a.x, a.y, a.z], [b.x, b.y, b.z], [c.x, c.y, c.z], mat, color)); }   // tán đa giác cũ
+  yield;
   removeGlbPoles(glb, hiddenPoles(map.id, map.flags ?? []));
+  yield;
   if (map.id === 'da_nang') removeGlbOutside(glb, COAST.rim, 0.4);   // cầu, vòng quay, núi, biển cũ quanh phố
-  if (map.id === 'da_nang') { retileWalls(glb); for (const m of NORTH_COPIES.flatMap((c) => copyGlb(glb, c))) glb.add(m); }   // lan can kè nam chép sang đầu phố bắc
+  if (map.id === 'da_nang') {
+    yield;
+    retileWalls(glb);
+    const more: THREE.Mesh[] = [];
+    for (const c of NORTH_COPIES) { yield; more.push(...copyGlb(glb, c)); }
+    for (const m of more) glb.add(m);
+  }   // lan can kè nam chép sang đầu phố bắc
   tuneGlbMetal(glb);
   applySignRenames(map.id, glb);   // tên đường / địa danh thật → tên hư cấu
 }
 
 /**
- * Chống nhấp nháy hình .glb của bản đồ (~0,3–1 giây CPU) làm trước, chia bước (mỗi `next()` một phần nhỏ) — dựng sẵn
- * bản đồ ở sảnh không đứng hình. Chạy HẾT các bước rồi mới gọi buildMapMeshes (dựng hình sẽ bỏ qua bước này).
- * Kết quả y hệt làm trong lúc dựng: các bước trước nó (prepGlb) được làm y như vậy, các bước sau chưa chạy.
- * `null`: không có gì phải làm (Huế, chưa tải .glb, đã làm rồi).
- * @example const it = glbZFixSteps(map); if (it) while (!it.next().done) await nextFrame();
+ * Phần nặng của việc dựng hình bản đồ (0,8–2 giây CPU) làm trước, chia bước (mỗi `next()` một phần nhỏ) — dựng sẵn bản đồ
+ * ở sảnh không đứng hình. Bản đồ .glb: sửa file và chống nhấp nháy; Huế: dựng nhà cửa; Di Tích Cổ: cả hình. Chạy HẾT các bước, mỗi bước trong
+ * phạm vi bản đồ đó (prepareMap), rồi mới gọi buildMapMeshes (dựng hình lấy kết quả ra dùng, y hệt làm trong lúc dựng).
+ * `null`: không có gì phải làm (chưa tải .glb, đã làm rồi).
+ * @example const it = mapPrepSteps(map); if (it) while (!it.next().done) await nextFrame();
  */
-export function glbZFixSteps(map: MapData): Generator<void, number, void> | null {
-  const g = map.id === 'hue' ? null : mapModel(map.id)?.scene;
+export function mapPrepSteps(map: MapData): Generator<void, unknown, void> | null {
+  if (map.id === 'hue') return hueCity ? null : (function* () { hueCity = yield* hueCitySteps(map); })();
+  if (map.id === 'co_lang') return coLangReady() ? null : coLangSteps();
+  const g = mapModel(map.id)?.scene;
   if (!g || g.userData.zFixed) return null;
-  prepGlb(map, g);
   g.userData.zFixed = true;
-  g.updateWorldMatrix(true, true);
-  return fixZFightingSteps(g, GLB_ZSKIP);
+  return (function* () {
+    yield* prepGlbSteps(map, g);
+    g.updateWorldMatrix(true, true);
+    yield* fixZFightingSteps(g, GLB_ZSKIP);
+  })();
 }
 
 /**

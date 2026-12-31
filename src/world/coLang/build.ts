@@ -449,20 +449,38 @@ function weather(g: THREE.BufferGeometry, f: Weather) {
 
 /** Dựng toàn bộ hình Di Tích Cổ, mỗi lớp vật liệu một lưới. */
 export function buildCoLangMeshes(): THREE.Group {
+  if (!ready) for (const _ of coLangSteps()) { /* chạy hết */ }
+  const g = ready!;
+  ready = null;
+  return g;
+}
+/** Hình đã dựng trước từng bước, chờ {@link buildCoLangMeshes} lấy. */
+let ready: THREE.Group | null = null;
+export const coLangReady = () => !!ready;
+/** Dựng hình thành từng bước ngắn để sảnh không khựng (mapBuilder.ts: mapPrepSteps). */
+export function* coLangSteps(): Generator<void, void, void> {
   const k = new Kit(), group = new THREE.Group();
   group.name = 'co-lang';
   for (const a of [fires, halos, plumes, pools, swarms]) a.length = 0;
   ground(k);
+  yield;
   for (const s of SOLIDS) solid(k, s);
+  yield;
   for (const r of ROOFS) roof(k, r);
-  details(k); ramparts(k); litter(k, paved); scenery(k);
+  yield;
+  details(k); ramparts(k);
+  yield;
+  litter(k, paved); scenery(k);
+  yield;
   const put = (g: THREE.BufferGeometry, m: THREE.Material, name: string, o: { cast?: boolean; receive?: boolean; hit?: boolean; order?: number } = {}) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = !!o.cast; q.receiveShadow = !!o.receive; if (!o.hit) q.userData.noBulletHoles = true; q.renderOrder = o.order ?? 0; group.add(q); return q; };
   for (const l of k.layers) {
     const g = k.geometry(l)!, o = LOOK[l], w = o?.weather, lit = l !== 'glow' && l !== 'far' && l !== PINE;
     if (w) weather(g, w);
     put(g, material(l), `colang-${l}`, { cast: o?.cast ?? l === BARK, receive: lit, hit: !!o || l === 'atlas' || l === BARK });
+    yield;
   }
   dropNoise(); near.clear();
+  yield;
   { const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); m.name = 'colang-nui'; put(mountains(), m, 'colang-nui'); }
   { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }); m.name = 'colang-suong'; put(mistGeometry(), m, 'colang-suong', { order: -1 }); }
   group.add(grassField(leafMat('colang-co'), paved), buildFlames({ fires, plumes, halos }), buildGlims(pools, swarms));
@@ -472,5 +490,5 @@ export function buildCoLangMeshes(): THREE.Group {
     const w = put(g, water, 'colang-water', { order: 1 }); w.position.set((a + b) / 2, POND.water, (POND.z0 + POND.z1) / 2);
     w.onBeforeRender = () => { u.uTime.value = (performance.now() / 1000) * LAKE.speed; };
   }
-  return group;
+  ready = group;
 }

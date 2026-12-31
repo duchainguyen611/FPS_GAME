@@ -48,8 +48,8 @@ export const INFECTION = {
   bannedGrenades: ['luuMoi'] as GrenadeId[],
   defaultPrimary: 'm4a4' as GunId,
   defaultSecondary: 'deagle' as GunId,
-  /** Sát thương súng vào zombie nhân thêm chừng này (máu zombie tính bằng nghìn); trên hệ số này mới tới buff theo số người nhiễm. */
-  gunVsZombie: 1.7,
+  /** Sát thương súng vào zombie nhân thêm chừng này (máu zombie tính bằng nghìn); trên hệ số này mới tới buff theo số người nhiễm. Trước là 1,7 (người dùng 2026-12-31: phe người thắng quá nhiều nên cho súng yếu đi). */
+  gunVsZombie: 1.5,
   /** Nhân tốc độ chạy của mọi chủng zombie. */
   zombieSpeed: 0.88,
   /** 3 zombie đầu vòng biến đổi chừng này giây rồi mới cào được. */
@@ -87,7 +87,7 @@ export const TALK = {
 
 /** Lực đẩy của đạn lên zombie, có trần. Người dùng 2026-12-26: lúc nào trúng đạn cũng phải thấy bị đẩy lùi (mạnh hơn V4.1.1 mục 2.1); AK trúng liên tục thì đẩy quái lùi. */
 export const KNOCKBACK = {
-  perDamage: 0.083,      // m/s mỗi điểm sát thương
+  perDamage: 0.094,      // m/s mỗi điểm sát thương; 0,083 × 1,7 / 1,5 để súng yếu đi mà lực đẩy mỗi phát giữ nguyên
   maxPerHit: 5,          // m/s mỗi phát
   maxSpeed: 5,           // đẩy lùi không nhanh hơn chừng này
   slow: 0,               // phần tốc độ chạy mất khi trúng đạn: đạn không huỷ lệnh chạy
@@ -381,7 +381,7 @@ type Patch<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K]
 const heroV4 = (dmg: number, hits: number[], interval: number, range: number, arc: number): HeroHit => ({ dmg, hits, interval, range, arc, max: 99 });
 /** Các số của V4 khác V4.1.1. Đủ để chạy lại đúng luật cũ: điểm, Hero, kỹ năng, hòm đạn. */
 export const V4 = {
-  INFECTION: { heroDeath: 'infect', heroShareLock: false, bossSight: false },
+  INFECTION: { heroDeath: 'infect', heroShareLock: false, bossSight: false, gunVsZombie: 1.7 },
   KNOCKBACK: { perDamage: 0.03, maxPerHit: 2, heroMul: 2.2, slow: 0.4, windowCap: 1e9, resistAll: true },
   CHASE: { tiers: [{ min: 0, gun: 1, push: 1, floor: 0 }], floor: 0, cap: 99 },
   REGEN: { hp: 0 },
@@ -412,7 +412,7 @@ export const V4 = {
   SCORE: { damagePer: 0, gunKill: 1, knifeKill: 3, heroKill: 3, heroBossKill: 3, infect: 3, heroDown: 3, surviveWin: 0, zombieWin: 3, survive: 5, humanWin: 3, assist: 1 },
   SUPPLY: { at: [30, 60, 90, 120, 150], perWave: 3, clustered: false, warn: 0, nearest: 99 },
 } satisfies {
-  INFECTION: Patch<{ heroDeath: string; heroShareLock: boolean; bossSight: boolean }>; KNOCKBACK: Patch<typeof KNOCKBACK>; CHASE: Patch<typeof CHASE>; REGEN: Patch<typeof REGEN>; ZOMBIES: Patch<typeof ZOMBIES>; SKILL: Patch<typeof SKILL>;
+  INFECTION: Patch<{ heroDeath: string; heroShareLock: boolean; bossSight: boolean; gunVsZombie: number }>; KNOCKBACK: Patch<typeof KNOCKBACK>; CHASE: Patch<typeof CHASE>; REGEN: Patch<typeof REGEN>; ZOMBIES: Patch<typeof ZOMBIES>; SKILL: Patch<typeof SKILL>;
   CLAW: Patch<typeof CLAW>; HEROES: Patch<typeof HEROES>; HERO_LIST: HeroId[]; HERO_HEAL: Patch<typeof HERO_HEAL>; HERO_WINDOW: Patch<typeof HERO_WINDOW>; SCORE: Patch<typeof SCORE>; SUPPLY: Patch<typeof SUPPLY>;
 };
 

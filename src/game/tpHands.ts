@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HAND, POSES, buildHand, hideBlockHands, setPose, type HandPose, type Side } from './fpHand';
 import type { HandGrip } from './fpGrips';
 import { gripFrame } from './fpHandRig';
+import { TUBE_HOLD } from './muffleSwap';
 import { TP_SEAT, measureRear, seatOffset, type GunRear, type Torso } from './tpSeat';
 
 /**
@@ -62,6 +63,7 @@ const WRAP: HandPose = { t: [0.45, 0.9, 0.3, 0.3, 0.35], f: [[0.0, 1.25, 1.2, 0.
 export const HOLD_POSES: Record<string, [HandPose, HandPose]> = {
   Rifle: [TRIGGER, CRADLE], SMG: [TRIGGER, CRADLE], Shotgun: [TRIGGER, CRADLE], Sniper: [TRIGGER, CRADLE], MG: [TRIGGER, CRADLE],
   Bandage: [POSES.grab, { t: [0.55, 0.8, 0.35, 0.35, 0.4], f: [[0.02, 0.95, 1.05, 0.6], [0, 1.0, 1.1, 0.6], [-0.02, 1.0, 1.1, 0.6], [-0.05, 1.0, 1.1, 0.6]] }],   // tự băng bó: cầm cuộn băng, tay kia nắm hờ
+  Muffle: [TRIGGER, TUBE_HOLD],   // tháo / lắp ống giảm thanh: tay trái ôm ống
   Pistol: [TRIGGER, WRAP], Dual: [TRIGGER, TRIGGER], Knife: [POSES.fist, POSES.relaxed], Grenade: [POSES.grab, POSES.relaxed],
 };
 const DEAD: [HandPose, HandPose] = [POSES.relaxed, POSES.relaxed];

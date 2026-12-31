@@ -3,13 +3,17 @@ import { describe, expect, it } from 'vitest';
 import type { MobKind } from '../../src/game/vucDa/config';
 import { mobParts, rayUnit } from '../../src/game/vucDa/mobs';
 import { BODIES } from '../../src/game/vucDa/species/bodies';
+import { SPECIES as DAN } from '../../src/game/vucDa/species/dan';
+import { SPECIES as THIN } from '../../src/game/vucDa/species/hac_long_dia_tam';
+import { SPECIES as MAO } from '../../src/game/vucDa/species/mao';
 import { SPECIES as SUU } from '../../src/game/vucDa/species/suu';
+import { SPECIES as TI } from '../../src/game/vucDa/species/ti_snake';
 import { SPECIES as TY } from '../../src/game/vucDa/species/ty_rat';
 import type { MobPose } from '../../src/game/vucDa/zodiac';
 
-const ALL = { ...TY, ...SUU }, IDS = Object.keys(ALL) as MobKind[], rest: MobPose = { t: 1.07, seed: 0.2, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, dead: 0, stun: 0 };
-/** Dải vải, tua, dây và đuôi mềm được phép ép vào đất; còn lại không lún quá `DIG` (m). `SPIN`: bộ phận quay tít nên không đo giật khung. */
-const SOFT = /^(dai|tua|day|bac)/, SPIN = /^(quat|duoi|dai|tua|day)/, DIG = 0.08, GAP = 0.03, v = new Vector3();
+const ALL = { ...TY, ...SUU, ...DAN, ...MAO, ...THIN, ...TI }, IDS = Object.keys(ALL) as MobKind[], rest: MobPose = { t: 1.07, seed: 0.2, speed: 0, gait: 0, wind: 0, swing: 0, strike: 0, dead: 0, stun: 0 };
+/** Dải vải, tua, dây, nước và đuôi mềm được phép ép vào đất; còn lại không lún quá `DIG` (m). `SPIN`: bộ phận quay tít nên không đo giật khung. */
+const SOFT = /^(dai|tua|day|bac|nuoc)/, SPIN = /^(quat|duoi|dai|tua|day)/, DIG = 0.08, GAP = 0.03, v = new Vector3();
 
 function spawn(id: string) {
   const def = ALL[id], m = def.build(), name = new Map<Object3D, string>(Object.entries(m.nodes).map(([k, o]) => [o, k])), mesh: [string, Mesh][] = [];
@@ -23,7 +27,7 @@ function spawn(id: string) {
 /** Quãng dời xa nhất của một điểm giữa hai lần chụp, bỏ các bộ phận quay tít. */
 const moved = (a: ReturnType<ReturnType<typeof spawn>['points']>, b: typeof a) => { let far = 0; for (const [i, p] of a) if (!SPIN.test(p[0])) { const q = b.get(i)!; far = Math.max(far, Math.hypot(p[1] - q[1], p[2] - q[2], p[3] - q[3])); } return far; };
 
-describe.each(IDS)('Cú gục của quái con Tý, Sửu · %s', (id) => {
+describe.each(IDS)('Cú gục của quái con Tý, Sửu, Dần, Mão, Thìn, Tỵ · %s', (id) => {
   const a = spawn(id), down = a.def.down!, frames = Math.round(down.secs * 60);
   it.each([0.2, 0.8])('nằm hẳn xuống đất, không lơ lửng, không lún, không giật khung (hướng ngã %s)', (seed) => {
     let last: ReturnType<typeof a.points> | null = null;
@@ -33,7 +37,8 @@ describe.each(IDS)('Cú gục của quái con Tý, Sửu · %s', (id) => {
       if (i % 4 === 0 && i / frames >= (BODIES[id].fly ? down.hit : 0)) for (const [k, y] of a.lows()) if (!SOFT.test(k)) expect(y, `${k} ở ${(i / frames).toFixed(2)}`).toBeGreaterThan(-DIG);
     }
     const low = a.lows(); expect(Math.abs(Math.min(...down.on.map((k) => low.get(k)!)))).toBeLessThan(GAP);
-    for (const k of ['tay', 'tayT', 'bua']) if (low.has(k)) expect(low.get(k)!, k).toBeLessThan(0.3);
+    // Nằm nghiêng thì tay trên gác lên thân, chỉ cần tay dưới chạm đất
+    const arms = ['tay', 'tayT'].filter((k) => low.has(k)).map((k) => low.get(k)!); if (arms.length) expect(Math.min(...arms)).toBeLessThan(0.3); for (const k of ['bua', 'liem', 'kich', 'neo', 'kinh', 'gia']) if (low.has(k)) expect(low.get(k)!, k).toBeLessThan(0.15);
   });
   it('ngã hai bên khác nhau', () => { a.pose({ seed: 0.2, dead: 1 }); const p = a.points(); a.pose({ seed: 0.8, dead: 1 }); expect(moved(p, a.points())).toBeGreaterThan(0.1); });
   it.each([['đang đứng', {}], ['đang chạy', { speed: 5, gait: 0.3 }], ['đang vung tay', { swing: 0.7 }], ['đang ra chiêu', { wind: 0.9 }], ['vừa nện xong', { strike: 0.6 }]] as [string, Partial<MobPose>][])('gục lúc %s thì không giật thế', (_, from) => {

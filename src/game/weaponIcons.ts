@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { BOX_WAIT, localBox } from '../core/localDb';
 import { weaponModel } from './assets';
 import type { WeaponId } from './weapons';
 
@@ -14,7 +15,8 @@ const cache = new Map<WeaponId, string | null>();
 // Bản đã cài qua launcher (/app/): ảnh chụp ở lần mở đầu tiên được cất vào IndexedDB, các lần sau lấy ra dùng ngay.
 // Khóa gồm mã bản dựng (đổi khi bất kỳ file nào của game đổi) và các cờ đổi mô hình → cập nhật game là tự chụp lại.
 // Trang web và bản chạy thử (dev) không dùng kho này: luôn chụp mới.
-const SHOTS_DB = 'diem-nong-anh', SHOTS_STORE = 'anh', MODEL_FLAGS = ['diem-nong-gun-v2', 'diem-nong-bomb-v2', 'diem-nong-vai-tron'];
+const shotBox = localBox<{ key: string; urls: [string, string][] }>('diem-nong-anh', 'anh');
+const MODEL_FLAGS = ['diem-nong-gun-v2', 'diem-nong-bomb-v2', 'diem-nong-vai-tron'];
 const shots = { key: '', saved: new Map<string, string>(), fresh: false };
 
 /** Mã bản dựng đang chơi, '' nếu không phải bản đã cài. */
@@ -26,30 +28,17 @@ async function installedBuild(): Promise<string> {
   } catch { return ''; }
 }
 
-function shotsDb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open(SHOTS_DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(SHOTS_STORE);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result, tx = db.transaction(SHOTS_STORE, mode), req = run(tx.objectStore(SHOTS_STORE));
-      tx.oncomplete = () => { db.close(); resolve(req.result); };
-      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
-    };
-  });
-}
-
 /** Gọi trước khi chụp sẵn ảnh: lấy ảnh đã cất của đúng bản này. Lỗi hoặc quá 1,5 giây thì thôi, chụp như thường. */
 export async function openShots(): Promise<void> {
   const read = (async () => {
     const build = await installedBuild();
     if (!build) return;
     const key = [build, ...MODEL_FLAGS.map((f) => localStorage.getItem(f) ?? '')].join('|');
-    const rec = await shotsDb<{ key: string; urls: [string, string][] } | undefined>('readonly', (s) => s.get('ban'));
+    const rec = await shotBox.get();
     shots.key = key;
     if (rec?.key === key) shots.saved = new Map(rec.urls);
   })().catch(() => { /* không có kho: chụp như thường */ });
-  await Promise.race([read, new Promise((r) => setTimeout(r, 1500))]);
+  await Promise.race([read, new Promise((r) => setTimeout(r, BOX_WAIT))]);
 }
 
 /** Ảnh đã cất, undefined nếu chưa có. */
@@ -66,7 +55,7 @@ export function keepShot(id: string, url: string, gl: { isContextLost(): boolean
 export async function closeShots(): Promise<void> {
   const { key, fresh, saved } = shots;
   shots.fresh = false;
-  if (key && fresh) await shotsDb('readwrite', (s) => s.put({ key, urls: [...saved] }, 'ban')).catch(() => { /* hết chỗ: lần sau chụp lại */ });
+  if (key && fresh) await shotBox.put({ key, urls: [...saved] }).catch(() => { /* hết chỗ: lần sau chụp lại */ });
 }
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
@@ -83,6 +72,7 @@ function setup() {
   if (renderer) return true;
   try {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
   } catch { return false; }
   renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 0);
@@ -135,6 +125,21 @@ export function weaponIconUrl(id: WeaponId): string | null { return snap(id, fal
  */
 export function colorIconUrl(id: WeaponId): string | null { return snap(id, true); }
 
+/** Ánh phản chiếu phòng sáng cho ảnh có màu (dựng một lần). */
+function light() {
+  if (envTex) return;
+  const pm = new THREE.PMREMGenerator(renderer!);
+  envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  pm.dispose();
+}
+/** Đèn của ảnh có màu / ảnh một màu. */
+function setLights(colored: boolean) {
+  scene!.environment = colored ? envTex : null;
+  scene!.environmentIntensity = colored ? COLOR_ENV : 1;
+  for (const l of lights) l.visible = !colored;
+  for (const l of colorLights) l.visible = colored;
+}
+
 function snap(id: WeaponId, colored: boolean): string | null {
   const store = colored ? colorCache : cache;
   if (store.has(id)) return store.get(id)!;
@@ -143,11 +148,7 @@ function snap(id: WeaponId, colored: boolean): string | null {
   const obj = weaponModel(id);
   if (!obj) return null;                       // chưa tải xong: không lưu, lần sau thử lại
   if (!setup()) { store.set(id, null); return null; }
-  if (colored && !envTex) {
-    const pm = new THREE.PMREMGenerator(renderer!);
-    envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    pm.dispose();
-  }
+  if (colored) light();
   // Súng đôi: khẩu tay trái (LeftGun) nằm ngay cạnh khẩu chính nên nhìn ngang bị che khuất hẳn.
   // Dời nó ra sau và xuống dưới một chút, tô tối hơn: icon thấy rõ 2 khẩu chồng lên nhau.
   const left = obj.getObjectByName('LeftGun');
@@ -170,10 +171,7 @@ function snap(id: WeaponId, colored: boolean): string | null {
   cam.up.set(0, 1, 0);
   cam.lookAt(c);
   cam.updateProjectionMatrix();
-  scene!.environment = colored ? envTex : null;
-  scene!.environmentIntensity = colored ? COLOR_ENV : 1;
-  for (const l of lights) l.visible = !colored;
-  for (const l of colorLights) l.visible = colored;
+  setLights(colored);
   renderer!.render(scene!, cam);
   const url = trimmed(renderer!.domElement);
   scene!.remove(obj);
@@ -188,10 +186,21 @@ function snap(id: WeaponId, colored: boolean): string | null {
 }
 
 /**
- * Vẽ sẵn hình mọi súng một lần lúc màn hình chờ còn hiện (~3 ms mỗi khẩu).
+ * Vẽ sẵn hình mọi súng một lần lúc màn hình chờ còn hiện (~3 ms mỗi khẩu). Mỗi khẩu có hoa văn riêng là một shader riêng: giao cả
+ * loạt cho card dịch song song trước, vẽ sau, không thì trình duyệt chờ từng cái một (đo 2026-12-31: 4,2 giây).
  * Không vẽ sẵn thì lần đầu ai đó bị hạ bằng một khẩu, bảng hạ gục phải vẽ ngay giữa nhịp game → giật khung hình.
  */
-export function warmWeaponIcons(ids: WeaponId[], colored: WeaponId[] = []) {
+export async function warmWeaponIcons(ids: WeaponId[], colored: WeaponId[] = []) {
+  const fresh = colored.filter((id) => !colorCache.has(id) && !savedShot(`mau:${id}`));
+  if (fresh.length && setup()) {
+    light();
+    const all = new THREE.Group();
+    for (const id of fresh) { const m = weaponModel(id); if (m) all.add(m); }
+    setLights(true);
+    scene!.add(all);
+    await renderer!.compileAsync(scene!, camera!).catch(() => { /* card không báo được: vẽ thẳng, chậm hơn chút */ });
+    scene!.remove(all);
+  }
   for (const id of ids) weaponIconUrl(id);
   for (const id of colored) colorIconUrl(id);   // ảnh có màu cho menu mua (biên dịch shader hoa văn trước khi vào trận)
 }

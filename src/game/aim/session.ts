@@ -91,6 +91,11 @@ export class AimSession {
     this.face(c);
     t.parked = false; t.dir = this.rnd() < 0.5 ? -1 : 1; t.turnAt = 0; t.stopTill = 0;
   }
+  /** Lượt chạy nháp dưới màn hình tải: mọi bia đứng ngay trước mặt để được vẽ thử, kẻo hết đếm ngược chúng hiện ra cùng lúc thì khựng. */
+  showAll() {
+    const p = this.host.player, x = -Math.sin(p.yaw), z = -Math.cos(p.yaw);
+    this.targets.forEach((t, i) => this.place(t, { x: p.pos.x + x * (4 + i), y: p.pos.y, z: p.pos.z + z * (4 + i) }));
+  }
   private face(c: Character) { const p = this.host.player.pos; c.yaw = Math.atan2(-(p.x - c.pos.x), -(p.z - c.pos.z)); c.pitch = 0; }
 
   /** Lấy một bia rảnh; hết thì dùng lại xác nằm lâu nhất. */

@@ -8,7 +8,6 @@ import { shotDefinition, WEAPONS, type GrenadeId, type Slot, type WeaponId } fro
 import { NetInput, packInput, type InputPacket } from './netInput';
 import { ClientRoom, HostRoom, NET_VERSION } from './room';
 import { MAX_PLAYERS } from '../game/teamDeathmatch';
-import { loadMapModel, mapReady } from '../game/assets';
 import { isAnyMapId, type MapId } from '../world/mapData';
 
 /**
@@ -60,6 +59,7 @@ function encodeSlow(c: Character) {
     sl, cu: c.current, ls: c.lastSlot, gr: c.grenades, sd: c.side, rn: c.roleName,
     rc: r(c.recoil, 10), sc: c.scope, rl: c.rescopeLevel, sp: r(c.spin, 100), pp: c.pinPulled ? 1 : 0,
     t: [c.lastShotTime, c.nextFire, c.reloadEnd, c.drawEnd, c.rescopeAt, c.blindUntil, c.blindDur, c.deathTime, c.lastHurtTime].map((x) => r(x, 1000)),
+    mf: c.muffle ? [r(c.muffle.start, 1000), r(c.muffle.end, 1000)] : 0,
     ac: c.action ? [c.action.kind, r(c.action.start, 1000), r(c.action.end, 1000)] : 0,
     st: [c.kills, c.deaths, c.assists, Math.round(c.damageDealt), c.headshots, c.mvps, c.roundKills, c.roundStartMoney],
     dg: [...c.dmgGiven].map(([id, d]) => [id, d.dmg, d.hits]),
@@ -100,6 +100,7 @@ function applySlow(g: Game, c: Character, o: Slow) {
   c.current = o.cu as Slot; c.lastSlot = o.ls as Slot; c.grenades = o.gr as GrenadeId[]; c.side = o.sd as Character['side']; c.roleName = o.rn;
   c.recoil = o.rc; c.scope = o.sc; c.rescopeLevel = o.rl; c.spin = o.sp; c.pinPulled = !!o.pp;
   [c.lastShotTime, c.nextFire, c.reloadEnd, c.drawEnd, c.rescopeAt, c.blindUntil, c.blindDur, c.deathTime, c.lastHurtTime] = o.t;
+  c.muffle = Array.isArray(o.mf) ? { w: c.weapon, start: o.mf[0], end: o.mf[1] } : null;
   c.action = Array.isArray(o.ac) ? { kind: o.ac[0] as 'plant' | 'defuse', start: o.ac[1] as number, end: o.ac[2] as number } : null;
   [c.kills, c.deaths, c.assists, c.damageDealt, c.headshots, c.mvps, c.roundKills, c.roundStartMoney] = o.st;
   c.dmgGiven = new Map(o.dg.map(([id, dmg, hits]) => [id, { dmg, hits }]));
@@ -135,6 +136,9 @@ function encodeBomb(g: Game) {
 const vec = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
 // ───────────── Máy chủ phòng ─────────────
+
+/** Chủ phòng chờ cả phòng tải xong tối đa chừng này (ms) kể từ lúc máy mình xong. */
+const LOAD_WAIT = 60_000;
 
 export class HostSession {
   readonly lobby = new Map<string, LobbyPlayer>();
@@ -229,7 +233,7 @@ export class HostSession {
     switch (msg.k) {
       case 'hello': {
         if (msg.v !== NET_VERSION) { this.room.send(key, { k: 'err', msg: 'Phiên bản game khác chủ phòng — hãy tải lại trang (Ctrl+F5) rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
-        if (this.inMatch) { this.room.send(key, { k: 'err', msg: 'Phòng đang trong trận — chờ hết trận rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
+        if (this.inMatch || this.loading) { this.room.send(key, { k: 'err', msg: 'Phòng đang trong trận — chờ hết trận rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
         const all = this.players();
         const cap = maxHumans(this.mode);
         if (all.length >= cap) { this.room.send(key, { k: 'err', msg: `Phòng đã đủ ${cap} người.` }); setTimeout(() => this.room.kick(key), 500); return; }
@@ -248,6 +252,7 @@ export class HostSession {
         }
         break;
       }
+      case 'ready': this.loading?.waiting.delete(key); this.loading?.check(); break;
       case 'in': this.inputs.get(key)?.push(msg.p as InputPacket); break;
       case 'bye': this.room.kick(key); this.onLeave(key); break;
       case 'cmd': { const c = this.charOf.get(key); if (c && msg.c && typeof msg.c === 'object') this.game.hostCommand(c, msg.c); break; }
@@ -256,6 +261,8 @@ export class HostSession {
 
   private onLeave(key: string) {
     this.lastSeen.delete(key);
+    this.loading?.waiting.delete(key);
+    this.loading?.check();
     const c = this.charOf.get(key);
     if (this.inMatch && c) {
       this.game.humanLeft(c);
@@ -266,9 +273,38 @@ export class HostSession {
     if (this.lobby.delete(key)) this.sendLobby();
   }
 
+  /** Cả phòng đang ở màn hình tải trận: ai chưa tải xong, và việc cần làm mỗi khi danh sách đó đổi. */
+  private loading: { waiting: Set<string>; check: () => void } | null = null;
+  /** Bắt đầu tải trận: báo mọi máy khách cùng tải chế độ, bản đồ này (người mới không vào được nữa). */
+  load(map: MapId) {
+    this.loading = { waiting: new Set(this.lobby.keys()), check: () => {} };
+    this.room.broadcast({ k: 'load', map, mode: this.mode });
+  }
+  /** Thôi không vào trận nữa (tải lỗi): cả phòng về phòng chờ. */
+  cancelLoad() {
+    this.loading?.waiting.clear();
+    this.loading?.check();
+    this.loading = null;
+    this.room.broadcast({ k: 'unload' });
+  }
+  /**
+   * Xong khi mọi người đã tải xong, hoặc sau {@link LOAD_WAIT} ms: máy ai còn tải dở thì vào trận sau. `onWait(số người còn thiếu)`.
+   * Người rời phòng giữa chừng không bị chờ.
+   */
+  everyoneReady(onWait: (left: number) => void): Promise<void> {
+    const l = this.loading;
+    if (!l) return Promise.resolve();
+    return new Promise((done) => {
+      const timer = setTimeout(done, LOAD_WAIT);
+      l.check = () => { if (l.waiting.size) onWait(l.waiting.size); else { clearTimeout(timer); done(); } };
+      l.check();
+    });
+  }
+
   /** Bắt đầu trận với những người đang trong phòng (thiếu người thì bot vào thay). */
   start() {
     const g = this.game;
+    this.loading = null;
     this.events = [];
     this.slowCache.clear();
     this.tickN = 0;
@@ -325,6 +361,8 @@ export class HostSession {
 
   close() {
     this.inMatch = false;
+    this.loading?.waiting.clear();
+    this.loading?.check();
     clearInterval(this.timer);
     this.room.broadcast({ k: 'bye' });
     setTimeout(() => this.room.close(), 200);
@@ -338,9 +376,12 @@ interface Sample { tm: number; f: Fast }
 export class ClientSession {
   onLobby: (players: { name: string; team: Team; host?: boolean }[], bots?: BotCounts, map?: MapId, mode?: OnlineMode, diff?: Difficulty) => void = () => {};
   onStart: () => void = () => {};
-  /** Báo đang tải bản đồ lúc vào trận ('' = xong). */
-  onLoading: (text: string) => void = () => {};
-  /** Đang tải hình bản đồ để vào trận: tin của chủ phòng giữ lại, tải xong xử lý tiếp theo đúng thứ tự. */
+  /** Chủ phòng bấm bắt đầu: hiện màn hình tải, tải và dựng trận này; xong khi sẵn sàng vào. */
+  onLoad: (mode: OnlineMode, map: MapId) => Promise<void> = () => Promise.resolve();
+  /** Chủ phòng thôi không vào trận nữa. */
+  onUnload: () => void = () => {};
+  private prep: Promise<void> | null = null;
+  /** Đang tải dở mà trận đã bắt đầu: tin của chủ phòng giữ lại, tải xong xử lý tiếp theo đúng thứ tự. */
   private held: any[] | null = null;
   onError: (msg: string) => void = () => {};
   onClosed: () => void = () => {};
@@ -390,29 +431,26 @@ export class ClientSession {
       case 'lobby': this.onLobby(msg.players, msg.bots, msg.map, isMode(msg.mode) ? msg.mode : 'bomb', DIFFICULTIES.includes(msg.diff) ? msg.diff : 'hard'); break;
       case 'err': this.onError(msg.msg); break;
       case 'bye': this.lost(); break;
+      case 'load': this.prep = this.load(msg).then(() => { if (!this.closed) this.room.send({ k: 'ready' }); }); break;
+      case 'unload': this.prep = null; this.onUnload(); break;
       case 'start': {
-        const map: MapId = isAnyMapId(msg.map) ? msg.map : 'hue';
-        if (!mapReady(map)) {
-          // Chưa tải xong bản đồ: chờ tải, giữ lại các tin tới trong lúc đó
-          this.held = [];
-          this.onLoading('Đang tải bản đồ…');
-          loadMapModel(map).then(() => {
-            const held = this.held ?? [];
-            this.held = null;
-            this.onLoading('');
-            if (this.closed) return;
-            // Tải lỗi thì bản đồ được dựng bằng khối đơn giản, vẫn vào trận như thường
-            this.startMatch(msg, map);
-            for (const m of held) this.onMessage(m);
-          });
-          break;
-        }
-        this.startMatch(msg, map);
+        const held: any[] = this.held = [], prep = this.prep ?? this.load(msg);
+        this.prep = null;
+        void prep.then(() => {
+          this.held = null;
+          if (this.closed) return;
+          this.startMatch(msg, isAnyMapId(msg.map) ? msg.map : 'hue');
+          for (const m of held) this.onMessage(m);
+        });
         break;
       }
       case 'ui': if (g.running) g.runUi(msg.m, msg.a); break;
       case 't': if (g.mode === 'client' && g.chars.length) this.applyTick(msg); break;
     }
+  }
+
+  private load(msg: any): Promise<void> {
+    return this.onLoad(isMode(msg.mode) ? msg.mode : 'bomb', isAnyMapId(msg.map) ? msg.map : 'hue').catch((e) => console.warn('Chưa chuẩn bị xong trận', e));
   }
 
   private startMatch(msg: any, map: MapId) {

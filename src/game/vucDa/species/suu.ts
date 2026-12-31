@@ -1,7 +1,7 @@
 import type { SpeciesDef } from '../zodiac';
 import { dungChan, loai, xoChan } from './khungA';
 import { BO, boBuong, boGuc, HAT, hatGuc, LO, loBuong, loGuc, NGHE, ngheBuong, ngheGuc, REN, renBuong, renGuc } from './suu_guc';
-import { bo, hat, ren, lo, nghe, CAM, HONG, CHAT, CT, CS, CTT, CST } from './suu_hinh';
+import { bo, hat, ren, lo, nghe, CAM, HONG, CHAT, CHAT_DA, CT, CS, CTT, CST } from './suu_hinh';
 
 const TAU = Math.PI * 2;
 
@@ -63,7 +63,7 @@ const thoRen = loai({
 
 /** V2 Lò Sống: người đá lưng đội mái đao, bụng là cửa lò hai cánh sắt, lưng ống khói; cửa lò mở là chỗ ngắt chiêu. */
 const loSong = loai({
-  chat: CHAT, mau: CAM, do: -1, goc: 1.25, to: 0.93,
+  chat: CHAT_DA(), mau: CAM, do: -1, goc: 1.25, to: 0.93,
   nan: lo, guc: loGuc, buong: loBuong, down: LO,
   dong(n, e) {
     const c = Math.sin(e.g * TAU), danh = Math.max(0, e.a), keo = Math.max(0, -e.a), mo = 0.12 + Math.max(0, Math.sin(e.t * 1.9)) * 0.08 * e.o + e.w * 2.05 + e.h * 2.1 + e.s * 0.4 + e.rung * 0.05;

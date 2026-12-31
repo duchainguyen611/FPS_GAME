@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { HandPose } from './fpHand';
+import { handFrame } from './handFrame';
+export { handFrame };
 import { registerReloadStyle, type ReloadPart, type ReloadSample } from './fpReloadApi';
 
 /**
@@ -39,14 +41,6 @@ export function track(keys: readonly Key[], u: number): { p: THREE.Vector3; r: T
   return { p: chan((k) => k.p), r: chan((k) => k.r ?? [0, 0, 0]) };
 }
 
-/** Khung cổ tay trái (hệ súng / hệ vật): `at` = chỗ điểm `local` của bàn tay chạm vào, `f` hướng ngón, `n` hướng lòng bàn tay. */
-export function handFrame(at: V3, f: V3, n: V3, local: V3): THREE.Matrix4 {
-  const F = v(f).normalize(), N = v(n);
-  N.addScaledVector(F, -N.dot(F)).normalize();
-  const Y = F.clone().negate(), Z = N.negate(), X = new THREE.Vector3().crossVectors(Y, Z);
-  const M = new THREE.Matrix4().makeBasis(X, Y, Z);
-  return M.setPosition(v(at).sub(v(local).applyMatrix4(M)));
-}
 const mat = (p: THREE.Vector3, r: THREE.Vector3) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(r.x, r.y, r.z)), IDENT);
 /** Trộn hai khung (vị trí thẳng, hướng slerp). */
 function mixFrame(a: THREE.Matrix4, b: THREE.Matrix4, k: number): THREE.Matrix4 {

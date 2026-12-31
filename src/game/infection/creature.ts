@@ -3,6 +3,8 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { HeroId, ZombieId } from './config';
 import { BLADE, COMBO, CUT_POWER, CUTS, DASH_POSE, DUAL_SHOULDER, gripOne, gripSword, handMatrix, isDual, mapSword, POWER, SHOULDER, SWORD, type ArmPose, type DualCut, type DualId, type DualStroke, type SwordKind, type SwordPose } from './grip';
 import { clawLonger, HERO_LOOK, SKILL, ZOMBIES } from './config';
+import { BEAST_SKIN } from './skinFx';
+import { smoothCreature } from './smooth';
 import { CLAW_TIP, RAKE_KICK, RAKE_POWER, RAKE_WEIGHT, RAKES, rakeStroke, type RakePose, type RakeStroke } from './rake';
 
 /**
@@ -61,10 +63,14 @@ EMPTY.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(new Array(12).fil
 EMPTY.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.5);
 
 /** Tải một dạng: khối đa giác, màu và chất liệu nằm trên đỉnh (`_TINT`, `_SURF`), không có ảnh bề mặt nên nhìn gần không nhòe. */
-export async function loadCreature(form: FormId, base: string, loader: GLTFLoader) {
+export async function loadCreature(form: FormId, base: string, loader: GLTFLoader, rest: () => Promise<void> = async () => {}) {
   const g = await loader.loadAsync(`${base}creatures/${form}.glb`);
-  const geo = (n: Part) => { const m = (g.scene.getObjectByName(n) ?? g.scene.getObjectByName('tp')) as THREE.Mesh; m.geometry.computeBoundingSphere(); m.geometry.name = `creature:${form}:${n}`; return m.geometry; };
-  models.set(form, { tp: geo('tp'), far: geo('far'), fp: geo('fp') });
+  const geo = (n: Part) => { const m = (g.scene.getObjectByName(n) ?? g.scene.getObjectByName('tp')) as THREE.Mesh, o = smoothCreature(form, n, m.geometry); o.computeBoundingSphere(); o.name = `creature:${form}:${n}`; return o; };
+  // Làm mịn mỗi phần 0,1–0,4 giây: nghỉ một nhịp giữa các phần cho sảnh, màn hình tải không đứng
+  await rest(); const tp = geo('tp');
+  await rest(); const far = geo('far');
+  await rest(); const fp = geo('fp');
+  models.set(form, { tp, far, fp });
 }
 
 /** Hình khối của một dạng ở tư thế tạc (gắn với BIND_INVERSE). */
@@ -83,8 +89,6 @@ export const CREATURE_LIGHT = {
   lift: 0.1, sky: 0.2,
   /** Viền sáng quanh dáng và vệt bóng trên cạnh. */
   rim: 0.5, shine: 0.16, warm: [0.56, 0.2, 0.08], cool: [0.5, 0.68, 0.95],
-  /** Vân mịn rất nhẹ cho mảng phẳng đỡ trống. */
-  grain: 0.07,
   /** Màu tay góc nhìn thứ nhất: cảnh tay sáng hơn cảnh chính nên hạ xuống cho mảng màu không cháy. */
   fpTint: 0.6,
 } as const;
@@ -110,23 +114,25 @@ export function creatureMaterial(f: Finish): THREE.MeshStandardMaterial {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 _tint;   // màu (sRGB), tự sáng
 attribute vec4 _surf;   // nhám, kim loại, phần không bị che, độ mềm
+attribute vec3 _seal;   // huy hiệu: x, y trong đĩa, loại (0: dạng không có)
+varying vec3 vSeal;
 varying vec4 vTint; varying vec4 vSurf;
 varying vec3 vRest;
 uniform float beastTime;`)
         // Vải, cánh, đuôi: đu đưa nhẹ, càng xa gốc càng nhiều
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 vRest = position;
-vTint = _tint; vSurf = _surf;
+vTint = _tint; vSurf = _surf; vSeal = _seal;
 float fx = _surf.w * _surf.w;
 transformed += fx * vec3(0.03 * sin(beastTime * 2.3 + position.y * 5.0), 0.012 * sin(beastTime * 3.1 + position.x * 7.0), 0.055 * sin(beastTime * 1.7 + position.y * 3.0));`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec4 vTint; varying vec4 vSurf;
-varying vec3 vRest;
+varying vec3 vRest; varying vec3 vSeal;
 uniform float glowK; uniform float beastTime;
-float beastGrain(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }`)
+${BEAST_SKIN.head}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float beastPulse = glowK * (0.86 + 0.14 * sin(beastTime * 2.6));
-totalEmissiveRadiance += beastTint * vTint.a * beastPulse;
+totalEmissiveRadiance += beastTint * beastGlow * beastPulse;
 float beastOpen = vSurf.z;`)
         .replace('#include <opaque_fragment>', `
 { vec3 toEye = normalize(vViewPosition);
@@ -134,11 +140,18 @@ float beastOpen = vSurf.z;`)
   float shine = pow(max(dot(normalize(toEye + vec3(-0.5, 0.8, 0.25)), normal), 0.0), 32.0);
   outgoingLight += diffuseColor.rgb * (${L.lift.toFixed(3)} + up * ${L.sky.toFixed(3)});
   outgoingLight += mix(${vec(L.warm)}, ${vec(L.cool)}, up) * (${L.rim.toFixed(3)} * graze * graze * graze + ${L.shine.toFixed(3)} * shine) * beastOpen;
-  outgoingLight *= 1.0 + (beastGrain(floor(vRest * 210.0)) - 0.5) * ${(L.grain * 2).toFixed(3)}; }
+  ${BEAST_SKIN.light} }
 #include <opaque_fragment>`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 beastTint = pow(vTint.rgb, vec3(2.2));\ndiffuseColor.rgb *= beastTint * (0.3 + 0.7 * vSurf.z);')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * vSurf.x;')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * vSurf.y;');
+        .replace('#include <color_fragment>', `#include <color_fragment>
+// Ở mép tam giác giá trị nội suy có khi âm một chút: pow của số âm ra điểm đen
+vec3 beastTint = pow(max(vTint.rgb, 0.0), vec3(2.2)); float beastGlow = max(vTint.a, 0.0);
+${BEAST_SKIN.color}
+diffuseColor.rgb *= beastTint * (0.3 + 0.7 * vSurf.z);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+${BEAST_SKIN.relief}`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * vSurf.x;
+${BEAST_SKIN.rough}`)
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * clamp(vSurf.y, 0.0, 1.0) * (1.0 - sealInk);');
     };
     m.customProgramCacheKey = () => 'creature';
     mats.set(f, m);

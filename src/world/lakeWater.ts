@@ -347,7 +347,7 @@ export class WaterReflection {
     cam.up.set(0, 1, 0).applyMatrix4(_rot).reflect(_up);
     cam.lookAt(_target);
     cam.far = camera.far; cam.near = camera.near;
-    cam.layers.mask = camera.layers.mask;
+    cam.layers.mask = camera.layers.mask & 1;   // bỏ lớp vẽ trước độ sâu của camera chính (shadeMerge.ts)
     cam.updateMatrixWorld();
     cam.projectionMatrix.copy(camera.projectionMatrix);
     // Chỉ vẽ phần cảnh nhìn qua ô mặt nước trên màn hình: thu khung nhìn camera gương về ô đó (ít vật phải vẽ hơn,

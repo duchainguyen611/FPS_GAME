@@ -261,7 +261,7 @@ export class VucDaMode {
   per(every: number) { return Math.floor((this.floor - 1) / every); }
   /** Khẩu lò rèn của người này; null: chưa có ấn lò rèn. */
   forged(s: Slot): WeaponId | null { return (s.took.find((id) => GIFTS[id]?.set === 'forge') as WeaponId | undefined) ?? null; }
-  bossHp() { return half(bossHpAt(this.floor, TIERS[this.tier].hp) * (RULES.tune[this.kind]?.bossHp ?? 1) * (1 + RULES.foe.bossHp * this.might.attack)); }
+  bossHp() { return half(bossHpAt(this.floor, TIERS[this.tier].hp) * TIERS[this.tier].boss * (RULES.tune[this.kind]?.bossHp ?? 1) * (1 + RULES.foe.bossHp * this.might.attack)); }
   mobHp(kind: MobKind) { return isElite(kind) ? half(RULES.elite.hp * this.bossHp()) : half(MOBS[kind].hp * (RULES.tune[MOBS[kind].boss]?.hp ?? 1) * mobHpAt(this.floor) * TIERS[this.tier].hp * TIERS[this.tier].mob * (1 + RULES.foe.mobHp * this.might.attack)); }
   /** Hệ số sát thương của mọi địch ở tầng này, trước độ khó: theo tầng và theo sức thủ của đội. */
   get foeDmg() { return damageAt(this.floor) * (1 + RULES.foe.hit * (this.floor - 1)) * (1 + RULES.foe.dmg * this.might.guard); }
@@ -690,7 +690,7 @@ export class VucDaMode {
     if (!this.standing(c) || t < s.guard || (t < s.big && !fall) || this.gifts.immortal(s)) return false;
     const tune = RULES.tune[boss ? this.kind : MOBS[src]?.boss];
     let dmg = fall ? base : half(base * ((boss ? tune?.bossDmg : tune?.dmg) ?? 1) * TIERS[this.tier].dmg * this.gifts.armour(c, s, !boss));
-    if (boss) dmg = Math.min(dmg, Math.floor(max * Math.min(G.boss, G.bossCap + F.bossCap * n + loose + (tune?.bossCap ?? 0))));
+    if (boss) dmg = Math.min(dmg, Math.floor(max * Math.min(G.boss, G.bossCap + TIERS[this.tier].blow + F.bossCap * n + loose + (tune?.bossCap ?? 0))));
     else if (!fall) {
       if (t - s.recent.at >= 1) s.recent = { at: t, sum: 0 };
       dmg = Math.min(dmg, Math.floor(max * Math.min(G.mob, G.mobCap + F.mobCap * n + loose + (tune?.mobCap ?? 0))), Math.floor(max * Math.min(G.mob, G.mobPerSecond + F.mobPerSecond * n + loose + (tune?.mobCap ?? 0))) - s.recent.sum);
@@ -725,7 +725,7 @@ export class VucDaMode {
   private down(c: Character, src: string) {
     const s = this.slot(c);
     c.health = 0; s.state = 'down'; s.bleed = RULES.bleed; s.use = null; s.heal = null; s.shield = { hp: 0, until: 0 };
-    c.reloadEnd = 0; c.scope = 0; c.pinPulled = false;
+    c.reloadEnd = 0; c.dropMuffle(this.host.time); c.scope = 0; c.pinPulled = false;
     this.stats.downs[src] = (this.stats.downs[src] ?? 0) + 1;
     c.deaths++;
     this.fx({ k: 'down', c: c.id, src });
@@ -815,7 +815,7 @@ export class VucDaMode {
       const by = now.kind === 'ammo' ? null : this.userOf(now.kind, now.id, c);
       if (by) this.slot(by).use = null;   // người thật được ưu tiên hơn bot
       s.use = now;
-      c.reloadEnd = 0; c.scope = 0; c.pinPulled = false; s.guard = 0;
+      c.reloadEnd = 0; c.dropMuffle(this.host.time); c.scope = 0; c.pinPulled = false; s.guard = 0;
     }
     s.use.held += dt;
     if (s.use.held >= s.use.need) this.finishUse(c, s.use);
@@ -849,7 +849,7 @@ export class VucDaMode {
     const s = this.slot(c), t = this.time;
     if (!this.standing(c) || s.heal || s.kits <= 0) return false;
     if (c.health >= this.hpMax(c) - 1) return false;
-    s.use = null; c.reloadEnd = 0; c.scope = 0; c.pinPulled = false;
+    s.use = null; c.reloadEnd = 0; c.dropMuffle(this.host.time); c.scope = 0; c.pinPulled = false;
     s.heal = { until: t + RULES.medkit.time };
     this.fx({ k: 'bandage', c: c.id });
     return true;

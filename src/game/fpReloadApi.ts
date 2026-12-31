@@ -28,7 +28,10 @@ export interface ReloadSample {
   /** Vị trí / ẩn băng đạn (hệ súng) nếu style tự điều khiển băng; null = để clip gốc. */
   magPos?: THREE.Vector3 | null; magVisible?: boolean;
   /** Tư thế ngón tay trái riêng (đè leftHand; leftPoseW: trọng số, mặc định theo leftTarget.w), hướng cẳng tay trái (khuỷu → cổ tay, hệ súng), các vật style tự đặt. */
-  leftPose?: HandPose; leftPoseW?: number; leftFore?: THREE.Vector3; parts?: ReloadPart[];
+  leftPose?: HandPose; leftPoseW?: number;
+  /** Mức bốn ngón trái duỗi ra từ chính tư thế đang nắm (0..1) trước khi theo leftPose: tay rời / về chỗ cầm mà ngón không cào qua súng. */
+  leftFree?: number;
+  leftFore?: THREE.Vector3; parts?: ReloadPart[];
 }
 
 export interface ReloadStyle {

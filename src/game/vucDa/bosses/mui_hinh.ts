@@ -1,3 +1,4 @@
+import { giuDa } from './muot';
 import * as THREE from 'three';
 import { glow, type XYZ } from '../sculpt';
 import { carver, Clay, coreDisc, Hull, Limb, lit, mix, ramp, Rig, rnd, TAU, v3, type Knot } from './ngo_khung';
@@ -18,7 +19,7 @@ export function muiModel() {
   C.metal.onBeforeCompile=(shader,renderer)=>{
     carve.call(C.metal,shader,renderer);
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float tufts=grain(floor(vec3((vStone.x+.052*sin(vStone.y*6.))*137.,vStone.y*13.,vStone.z*63.)));
+      float tufts=cang(may(vec3((vStone.x+.052*sin(vStone.y*6.))*96.,vStone.y*9.,vStone.z*44.)));
       outgoingLight*=mix(1.,.72+.31*tufts,smoothstep(.31,.65,diffuseColor.r));
       float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
       outgoingLight*=vec3(.88,.956,1.)/(1.+.397*peak);
@@ -332,6 +333,7 @@ export function muiModel() {
   const iceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.05, emissive: 0x073788, emissiveIntensity: 0.42 }), maskMat = iceMat.clone(); maskMat.transparent = true; maskMat.opacity = 0.82; maskMat.emissiveIntensity = 0.7;
   iceMat.color.setScalar(.76);
   const mats = { eyes: glow(0xff7a12), vein: glow(0x5ab8ff, 1), weak: lit(0.4), ice: iceMat, mask: maskMat };
-  const m = { skin: skin.skin(), armor: armor.skin(), royal: royal.skin(), ice: ice.skin(iceMat), fort: fort.skin(iceMat), wall: wall.skin(), vein: vein.skin(mats.vein), eye: eye.skin(mats.eyes), weak: weak.skin(mats.weak), mask: mask.skin(maskMat) };
+  const da = skin.skin(); giuDa(da.geometry, [STONE, STONE2], ['padL', 'padR'].map((n) => rig.index(n))); // vai đá
+  const m = { skin: da, armor: armor.skin(), royal: royal.skin(), ice: ice.skin(iceMat), fort: fort.skin(iceMat), wall: wall.skin(), vein: vein.skin(mats.vein), eye: eye.skin(mats.eyes), weak: weak.skin(mats.weak), mask: mask.skin(maskMat) };
   return { rig, arms, legs, mats, m };
 }

@@ -18,7 +18,7 @@
  * Mọi cánh tay duỗi THẲNG như tư thế bắn hai tay thẳng: vai – khuỷu – cổ tay – bàn tay một đường (fpHandRig.ts, STRAIGHT),
  *   nên trục bàn tay (pitch / yaw của tay trái, độ nghiêng tay phải trên báng) quyết định cánh tay đi về đâu.
  */
-export interface HandGrip { top: [number, number, number]; bottom: [number, number, number]; halfW: number; front: number; trigger: [number, number, number]; index: number; thumb?: number; /** Tay phải súng dài: độ chếch bàn tay riêng (rad) thay GRIP_BENT.down; âm = ngón chúc xuống về trước, cho báng liền cổ (Kar98k). */ down?: number; /** Cò bị thân súng che (AUG): lúc bắn ngón trỏ đứng yên, không bóp. */ covered?: boolean; /** Khe cò hẹp hơn ngón tay (P90): ngón trỏ cứ lách vào cò, không duỗi ra vì chạm mép khe. */ snug?: boolean }
+export interface HandGrip { top: [number, number, number]; bottom: [number, number, number]; halfW: number; front: number; trigger: [number, number, number]; index: number; thumb?: number; /** Dạng thêm gốc ngón cái (rad) khi đốt giữa còn lún vào lưng báng vài mm mà hậu kiểm không bắt được. */ thumbOpen?: number; /** Tay phải súng dài: độ chếch bàn tay riêng (rad) thay GRIP_BENT.down; âm = ngón chúc xuống về trước, cho báng liền cổ (Kar98k). */ down?: number; /** Cò bị thân súng che (AUG): lúc bắn ngón trỏ đứng yên, không bóp. */ covered?: boolean; /** Khe cò hẹp hơn ngón tay (P90): ngón trỏ cứ lách vào cò, không duỗi ra vì chạm mép khe. */ snug?: boolean }
 export interface GripSpec {
   right?: HandGrip;
   left?: {
@@ -240,7 +240,7 @@ export const FP_GRIPS: Record<string, GripSpec> = {
   },
   // Súng chỉ có ở chế độ giải trí (gunRigs.ts), số đo từ tools/weapon-rebuild/cf_guns.py
   barrett: {
-    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0195 },
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0215, thumbOpen: 0.15 },
     left: { at: [-0.018, 0.0111, 0.29], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0351, 0.35], mode: 'mag', fore: [0.955, 0.284] },
   },
   m200: {
@@ -254,7 +254,7 @@ export const FP_GRIPS: Record<string, GripSpec> = {
     foreR: [0.9, 0.4, 0.2],
   },
   vsk94: {
-    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0125 },
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.0125, thumbOpen: 0.15 },
     left: { at: [-0.018, 0.0031, 0.215], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.275], mode: 'mag', fore: [0.955, 0.284] },
   },
   scar_l: {

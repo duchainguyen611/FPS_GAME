@@ -76,6 +76,16 @@ export const FUN_MODES: FunMode[] = [
 /** Dòng chữ lớn đè lên ảnh nền ở Chơi online và Luyện aim (Đặt bom dùng tên bản đồ + MAP_BLURB). Để trống '' thì không hiện. */
 export const SLOGAN = { online: 'Rủ bạn bè vào bắn chung', aim: 'Bắn nhiều thì tay quen' } as const;
 
+/** Mẹo ở màn hình tải trận. Chế độ giải trí thì lấy từng câu trong `rules` của chế độ đó. */
+export const LOAD_TIPS = {
+  bomb: [
+    'Phe tấn công đặt Lõi Nóng trong khu sơn đỏ. Phe phòng thủ giữ khu, hoặc gỡ lõi trước khi nổ.',
+    'Thua liền nhiều vòng thì tiền bù mỗi vòng tăng dần, đủ để mua lại súng.',
+    'Đi chậm hoặc ngồi thì địch không nghe thấy bước chân.',
+  ],
+  aim: ['Hạ bia: hạ con này thì con khác hiện ngay.', 'Phản xạ: địch ló ra sau vách rồi rút vào, bắn trước khi khuất.', 'Ghìm súng: đưa tâm ngắm theo chấm xanh để đạn dồn vào giữa.'],
+} as const;
+
 /** Luật một câu dưới ô chọn chế độ ở phòng chờ online. */
 export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf' | 'vd', string> = {
   bomb: '5 đấu 5, đặt hoặc gỡ Lõi Nóng.',

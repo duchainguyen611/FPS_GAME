@@ -215,10 +215,12 @@ export class HacLongView implements BossView {
     this.whips(b, t, doing, w, hit, odd);
     this.fx.update(b, t, g.ring, q.eye, q.open * min(q.sun, 1), q.gain > 0.02 || intro ? q.hot : 0.06, q.mane, q);
     if (doing && a === 'B') {
-      const origin = this.fromBody(_a.set(0, -0.98, -3.36), true);
-      this.fx.breath(origin, lx, lz, t, w, hit >= 0);
+      this.fx.breath(this.breathOrigin(_a), lx, lz, t, w, hit >= 0);
     }
   }
+  private breathOrigin(out: THREE.Vector3) { return this.fromBody(out.set(0, -0.98, -3.36), true); }
+  /** Điểm phát tiếng dùng cùng gốc với luồng lửa, đổi sang toạ độ thế giới. */
+  breathSource(out: THREE.Vector3) { return this.root.localToWorld(this.breathOrigin(out)); }
   private toLocal(x: number, z: number, b: BossPose, base: number, out: THREE.Vector3) { const dx = x - b.x, dz = z - b.z, c = cos(base), s = sin(base); return out.set(dx * c - dz * s, 0, dx * s + dz * c); }
   /** Điểm trong hệ của thân (hoặc đầu) sang hệ của gốc. */
   private fromBody(p: THREE.Vector3, head = false) { if (head) p.applyMatrix4(this.m.head.matrix); return p.applyMatrix4(this.m.body.matrix).applyMatrix4(this.m.root.matrix); }

@@ -1,3 +1,7 @@
+import { DA_CAO, DA_MAU, DA_VAN, DOI_DA, HAT_MIN, noiKhoi } from './matNet';
+import { muotLuoi } from './muotLuoi';
+import { cungMau, nanBung, type Bung } from './bungNguoi';
+import { hanMat } from '../bosses/muot';
 import { CREST_FACETS_LOW } from '../../../world/kheVong/crest';
 import * as THREE from 'three';
 import { SWING } from '../mobPose';
@@ -49,6 +53,33 @@ function stone(): THREE.MeshStandardMaterial {
       #include <opaque_fragment>`);
   };
   return skin;
+}
+
+const skinNet = new Map<string, THREE.MeshStandardMaterial>();
+/** Bản mặt sạch của {@link stone}: cùng màu, cùng ánh viền, thay hạt vuông bằng loang mượt và vân da mảnh. Loài nào khai `net` thì dùng. */
+/** `da`: con tạc bằng đá, chỗ màu đất đá có hốc sứt và sần nổi khối; vải, vàng, sừng thì không. `lo`: độ rõ của lỗ chân lông 0…1 (kim loại, thân sứa là 0). */
+/** `tat`: độ sáng còn lại của lửa sơn trên thân (1 đang sống, 0 đã tắt). Con nào có lửa trên thân thì có vật liệu riêng để tắt riêng; cùng một shader nên không biên dịch thêm. */
+function stoneNet(da = false, lo = 1, tat?: { value: number }): THREE.MeshStandardMaterial {
+  const ten = `${da} ${lo}`, co = tat ? undefined : skinNet.get(ten); if (co) return co;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
+  if (!tat) skinNet.set(ten, m); m.name = 'vucda-dan-quai-net'; m.userData.surface = -1; m.defines = { ...m.defines, VUCDA_RIM: 1 }; m.customProgramCacheKey = () => 'vucda-dan-quai-net';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vStone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = position;'); sh.uniforms.uDa = { value: da ? 1 : 0 }; sh.uniforms.uLo = { value: lo }; sh.uniforms.uTat = tat ?? { value: 1 };
+    sh.fragmentShader = `varying vec3 vStone; uniform float uDa, uLo, uTat;
+      ${HAT_MIN}
+    ` + sh.fragmentShader.replace('#include <color_fragment>', 'vec3 heat = mix(vec3(0.03, 0.025, 0.022), vColor.rgb * vColor.a, uTat); diffuseColor.rgb *= vColor.rgb * (1.0 - vColor.a);\nfloat hoc = 0.0, san = 0.0, tho = 0.0; if (uDa > 0.0) { float lon = max(vColor.r, max(vColor.g, vColor.b)); tho = (1.0 - smoothstep(0.62, 0.74, 1.0 - min(vColor.g, vColor.b) / max(lon, 0.001))) * (1.0 - smoothstep(0.16, 0.26, lon)) * (1.0 - vColor.a); ' + DA_VAN.replace('float hoc', 'hoc') + ' diffuseColor.rgb *= mix(1.0, ' + DA_MAU + ', tho * 0.6); }').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${noiKhoi('tho * (' + DA_CAO + ')', 'uLo * (1.0 - vColor.a)')}`).replace('#include <opaque_fragment>', `
+      { vec3 eye = normalize(vViewPosition);
+      float edge = 1.0 - abs(dot(normal, eye)), sky = smoothstep(-0.55, 0.86, normal.y);
+      ${DOI_DA}
+      vec3 rim = mix(vec3(0.51, 0.17, 0.06), vec3(0.56, 0.76, 1.0), sky);
+      float shine = pow(max(dot(normalize(eye + vec3(-0.5, 0.8, 0.25)), normal), 0.0), 32.0);
+      outgoingLight += diffuseColor.rgb * (0.29 + sky * 0.38) + rim * (0.42 * edge * edge * edge + 0.15 * shine);
+      outgoingLight *= 1.0 + patina * 0.26;
+      outgoingLight = mix(outgoingLight, heat, vColor.a); }
+      #include <opaque_fragment>`);
+  };
+  return m;
 }
 
 // ───────────────────────── Bộ nặn ─────────────────────────
@@ -245,16 +276,26 @@ export interface Recipe {
   /** Việc làm sau cùng, khi mọi khớp đã yên (kéo dây cáp tới móc…). */ late?(n: MobNodes, r: Rig): void;
   light?(b: Beat): number;
   /** Tầm bao để không bị cắt khung hình (m). */ reach?: number;
+  /** Bo mịn lưới và dùng mặt da sạch (muotLuoi.ts, matNet.ts). */ net?: boolean; /** Con tạc bằng đá: mặt sần, sứt. */ da?: boolean;
+  /** Hàn các mặt gãy của cùng một khối thành mặt cong trước khi bo (cần `net`); băng luôn giữ cạnh, con `da` thì đá xám cũng giữ. */ han?: boolean; /** Độ rõ của lỗ chân lông 0…1; bỏ trống là 1. */ lo?: number;
+  /** Bụng người nặn thêm (bungNguoi.ts). */ bung?: Bung; /** Các màu phải giữ cạnh sắc khi hàn (vảy thép). */ cung?: number[];
 }
 const Q = () => new THREE.Quaternion(), V3 = () => new THREE.Vector3();
 const _P = V3(), _H = V3(), _T = V3(), _D = V3(), _N = V3(), _K = V3(), _y = V3(), _z = V3(), _Q = Q(), _Qa = Q(), _Qb = Q(), _Qi = Q(), _e = new THREE.Euler(), _M = new THREE.Matrix4();
 function frame(dir: THREE.Vector3, pole: THREE.Vector3, out: THREE.Quaternion) { _z.crossVectors(dir, pole).normalize(); _y.crossVectors(_z, dir); _M.makeBasis(dir, _y, _z); return out.setFromRotationMatrix(_M); }
 
+/** Hàn mặt cho quái con: mặt gãy dưới 57° và cùng màu là một mặt cong. */
+const HAN_QUAI = { goc: 0.54, mau: 0.72, sac: 0.2 };
+/** Đỉnh phải giữ cạnh đẽo: băng (xanh lam rõ), và đá xám khi con vật tạc bằng đá. */
+function giuCanh(g: THREE.BufferGeometry, da: boolean, cung?: number[]) { const C = g.attributes.color.array, sac = cung && cungMau(C, cung); return (v: number) => { if (sac?.(v)) return true; const r = C[v * 4], n = C[v * 4 + 1], b = C[v * 4 + 2], lon = Math.max(r, n, b); if (C[v * 4 + 3] > 0.5) return false; return (b > r * 2.2 && b > 0.1 && n > r) || (da && lon < 0.3 && Math.min(r, n, b) > lon * 0.5); }; }
+
 export class Rig {
   names: string[] = []; up: number[] = []; rest: THREE.Vector3[] = []; local: THREE.Vector3[] = []; legs: LimbData[] = []; arms: Record<string, LimbData> = {}; feet: Foot[] = [];
   /** Cú gục riêng: độ hạ thân theo từng nấc, ngã phải và ngã trái; chỗ nhớ tạm thế đang đứng. */
-  private sink: [number[], number[]] = [[0, 0], [0, 0]]; private keepQ: THREE.Quaternion[] = []; private keepP: THREE.Vector3[] = []; private keepF: Foot[] = []; private weighing = false;
+  private sink: [number[], number[]] = [[0, 0], [0, 0]]; private keepQ: THREE.Quaternion[] = []; private keepP: THREE.Vector3[] = []; private keepS: THREE.Vector3[] = []; private keepF: Foot[] = []; private weighing = false;
   /** Các đỉnh của từng bàn chân, tính từ cổ chân. */ private soles: THREE.Vector3[][] = [];
+  /** Các đỉnh nhô ra của từng món trong `down.nam`, tính từ khớp của nó. */ private tips: [string, THREE.Vector3[]][] = [];
+  /** Thân có chỗ sơn lửa tự sáng. */ private lua = false;
   geo!: THREE.BufferGeometry; lamp!: THREE.BufferGeometry; drop = [0, 0, 0, 0, 0, 0, 0, 0, 0]; liftW = [...this.drop]; liftX = [...this.drop]; liftH = [...this.drop];
   constructor(public r: Recipe) {
     const add = (n: string, up: string, x: number, y: number, z: number) => { this.names.push(n); const i = up ? this.names.indexOf(up) : -1; if (up && i < 0) throw new Error(`khớp ${n} thiếu cha ${up}`); this.up.push(i); const p = new THREE.Vector3(x, y, z); this.rest.push(p); this.local.push(i < 0 ? p.clone() : p.clone().sub(this.rest[i])); };
@@ -266,7 +307,10 @@ export class Rig {
     };
     for (const [a, b, c, pr, pl] of r.legs ?? []) for (const [s, p] of [['R', pr], ['L', pl]] as const) { this.legs.push(limb(a + s, b + s, c + s, p)); this.feet.push({ x: 0, y: 0, z: 0, pitch: 0, air: 0, lie: 0 }); }
     for (const [a, b, c] of r.arms ?? []) { const pair = this.names.includes(a + 'R'); for (const s of pair ? ['R', 'L'] : ['']) this.arms[a + s] = limb(a + s, b + s, c + s, 0); }
-    const s = new Carve(this.names, this.rest), g = new Carve(this.names, this.rest); s.twin = g; r.carve(s, g); this.geo = s.build(); this.lamp = g.build();
+    const s = new Carve(this.names, this.rest), g = new Carve(this.names, this.rest); s.twin = g; r.carve(s, g); this.geo = s.build(); this.lamp = g.build(); if (r.han) { this.geo.userData.da = giuCanh(this.geo, !!r.da, r.cung); this.geo = hanMat(this.geo, HAN_QUAI); this.lamp = hanMat(this.lamp, HAN_QUAI); }
+    if (r.net) { const thu = r.han ? 0.92 : undefined; this.geo = muotLuoi(this.geo, undefined, undefined, thu); this.lamp = muotLuoi(this.lamp, undefined, undefined, thu); }
+    if (r.bung) this.geo = nanBung(this.geo, this.lamp, r.bung);
+    const mau = this.geo.attributes.color; if (mau.itemSize > 3) for (let i = 0; i < mau.count && !this.lua; i++) this.lua = mau.getW(i) > 0.05;
   }
   /** Vị trí và hướng của khớp cha trong hệ con vật → _P, _Q. */
   private parent(n: MobNodes, up: string[]) { _P.set(0, 0, 0); _Q.identity(); for (const k of up) { const o = n[k]; _P.add(_D.copy(o.position).applyQuaternion(_Q)); _Q.multiply(o.quaternion); } }
@@ -290,14 +334,27 @@ export class Rig {
   /** Cú gục riêng của loài, nối từ thế đang có trong `n`. */
   private collapse(n: MobNodes, p: MobPose) {
     const s = p.seed < 0.5 ? 1 : -1, k = p.dead, w = span(k, 0, 0.14), body = n[this.names[0]], D = this.r.down!;
-    if (w < 1) { for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; (this.keepQ[i] ??= Q()).copy(o.quaternion); (this.keepP[i] ??= V3()).copy(o.position); } this.feet.forEach((F, i) => { this.keepF[i] = { ...F }; }); }
+    if (w < 1) { for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; (this.keepQ[i] ??= Q()).copy(o.quaternion); (this.keepP[i] ??= V3()).copy(o.position); (this.keepS[i] ??= V3()).copy(o.scale); } this.feet.forEach((F, i) => { this.keepF[i] = { ...F }; }); }
     this.reset(n); for (const F of this.feet) F.x = F.y = F.z = F.pitch = F.air = F.lie = 0;
     const air = this.r.die!(n, k, s, this.feet, this), lift = this.along(this.sink[s > 0 ? 0 : 1], k);
     // Lún thì nâng ngay; còn hở thì rơi nhanh dần cho tới lúc chạm đất
     if (!this.weighing) { body.position.y += air + (lift < 0 ? lift * plunge(k, D.from, D.hit) : lift); this.r.limp?.(n, k, s, this); }
     if (w < 1) {
-      for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; o.quaternion.copy(_Qi.copy(this.keepQ[i]).slerp(o.quaternion, w)); o.position.lerpVectors(this.keepP[i], o.position, w); }
+      for (let i = 0; i < this.names.length; i++) { const o = n[this.names[i]]; o.quaternion.copy(_Qi.copy(this.keepQ[i]).slerp(o.quaternion, w)); o.position.lerpVectors(this.keepP[i], o.position, w); o.scale.lerpVectors(this.keepS[i], o.scale, w); }
       this.feet.forEach((F, i) => { const o = this.keepF[i]; F.x = mix(o.x, F.x, w); F.y = mix(o.y, F.y, w); F.z = mix(o.z, F.z, w); F.pitch = mix(o.pitch, F.pitch, w); F.air = mix(o.air, F.air, w); F.lie *= w; });
+    }
+    if (!this.weighing && !(this.r.fly && k < D.hit)) for (const [b, l] of this.tips) this.lay(n, b, l);
+  }
+  /** Đầu món thò xuống dưới mặt đất thì xoay món quanh khớp cho tới khi nó nằm trên mặt; khớp cũng ở dưới đất thì nhấc cả khớp lên. */
+  private lay(n: MobNodes, b: string, tips: THREE.Vector3[]) {
+    const o = n[b], at = this.rest[this.names.indexOf(b)], up = this.up[this.names.indexOf(b)], cha = up < 0 ? _Q3.identity() : this.spin(n, this.names[up], _Q3);
+    for (let lap = 0; lap < 4; lap++) {
+      const goc = this.point(n, b, [at.x, at.y, at.z], _P3), y0 = goc.y; if (y0 < 0.03) { o.position.add(_P2.set(0, 0.03 - y0, 0).applyQuaternion(_Q2.copy(cha).invert())); }
+      const y = Math.max(y0, 0.03); _Qi2.copy(cha).multiply(o.quaternion); let low = -0.012; _d.set(0, 0, 0);
+      for (const q of tips) { _P2.copy(q).applyQuaternion(_Qi2); if (_P2.y + y < low) { low = _P2.y + y; _d.copy(_P2); } }
+      const L = _d.length(), h = Math.hypot(_d.x, _d.z); if (L < 1e-4) return;
+      _P2.set(h > 1e-4 ? -_d.z / h : 1, 0, h > 1e-4 ? _d.x / h : 0); _Q2.setFromAxisAngle(_P2, Math.asin(Math.max(-1, -y / L)) - Math.asin(Math.max(-1, Math.min(1, _d.y / L))));
+      o.quaternion.copy(cha).invert().multiply(_Q2).multiply(_Qi2);
     }
   }
   animate(n: MobNodes, p: MobPose, g: THREE.MeshBasicMaterial) {
@@ -328,18 +385,19 @@ export class Rig {
       const L = this.legs[i], F = this.feet[i], air = Math.max(F.air, span(tip, 0, 0.35)); let x = L.foot.x + F.x, y = L.foot.y + F.y, z = L.foot.z + F.z;
       _e.set(F.pitch, 0, 0); _Qi2.setFromEuler(_e);
       if (air > 0) { _P2.copy(L.foot); _P2.x += F.x; _P2.y += F.y + tip * 0.1 * h0; _P2.z += F.z + tip * 0.12 * h0 * (i % 4 < 2 ? 1 : -1); _P2.sub(this.local[0]).applyQuaternion(body.quaternion).add(body.position); x = mix(x, _P2.x, air); y = mix(y, _P2.y, air); z = mix(z, _P2.z, air); _Qi2.slerp(_Q2.copy(body.quaternion).multiply(_Qa.setFromEuler(_e)), air); }
-      if (own) { let g = 0; for (const q of this.soles[i] ?? []) g = Math.max(g, -_P2.copy(q).applyQuaternion(_Qi2).y); y = Math.max(mix(y, g, F.lie), g); }
+      if (own) { let g = 0; for (const q of this.soles[i] ?? []) g = Math.max(g, -_P2.copy(q).applyQuaternion(_Qi2).y); y = mix(y, Math.max(mix(y, g, F.lie), g), span(p.dead, 0, 0.1)); }
       this.solve(n, L, x, y, z, _Qi2);
     }
     r.late?.(n, this);
     const base = r.idle ?? 1.25, lit = r.light ? r.light(b) : base * (1 + 0.08 * b.br) + b.W * 2 + b.X * 1.6 + b.H * 0.6 + Math.abs(b.shake) * 0.4;
+    if (g.userData.tat) g.userData.tat.value = 1 - span(p.dead, 0.1, 0.75);
     setGlow(g, mix(b.stun > 0 ? mix(lit, base * (Math.sin(p.t * 31) > 0.2 ? 0.75 : 0.12), sat(b.stun * 2)) : lit, 0.05, span(p.dead, 0.1, 0.75)), g.userData.hex as number);
   }
   spawn(): { root: THREE.Group; glow: THREE.MeshBasicMaterial; nodes: MobNodes } {
-    const nodes: MobNodes = {}, bones = this.names.map((k, i) => { const o = new THREE.Bone(); o.name = k; o.position.copy(this.local[i]); nodes[k] = o; return o; }), root = new THREE.Group(), g = glow(this.r.hex, this.r.idle ?? 1.25); g.vertexColors = true;
+    const nodes: MobNodes = {}, bones = this.names.map((k, i) => { const o = new THREE.Bone(); o.name = k; o.position.copy(this.local[i]); nodes[k] = o; return o; }), root = new THREE.Group(), g = glow(this.r.hex, this.r.idle ?? 1.25); g.vertexColors = true; if (this.r.net && this.lua) g.userData.tat = { value: 1 };
     bones.forEach((o, i) => { if (this.up[i] < 0) root.add(o); else bones[this.up[i]].add(o); });
     const sk = new THREE.Skeleton(bones, this.rest.map((q) => new THREE.Matrix4().makeTranslation(-q.x, -q.y, -q.z))), S = this.geo.boundingSphere!, ball = new THREE.Sphere(S.center.clone(), S.radius + (this.r.reach ?? S.radius * 0.6));
-    for (const [geo, m] of [[this.geo, stone()], [this.lamp, g]] as const) { const o = new THREE.SkinnedMesh(geo, m); o.bind(sk, IDENTITY); o.boundingSphere = ball; o.userData.noBulletHoles = true; o.castShadow = o.receiveShadow = m !== g; root.add(o); }
+    for (const [geo, m] of [[this.geo, this.r.net ? stoneNet(this.r.da, this.r.lo, g.userData.tat) : stone()], [this.lamp, g]] as const) { const o = new THREE.SkinnedMesh(geo, m); o.bind(sk, IDENTITY); o.boundingSphere = ball; o.userData.noBulletHoles = true; o.castShadow = o.receiveShadow = m !== g; root.add(o); }
     return { root, glow: g, nodes };
   }
   /** Đo thử lúc đổ và lúc ra đòn để con vật nằm đúng mặt đất, không lún. */
@@ -352,6 +410,7 @@ export class Rig {
     this.drop = drop;
     if (this.r.die && this.r.down) {
       this.legs.forEach((L, k) => { const c = this.names.indexOf(L.c), pts: THREE.Vector3[] = []; for (let i = 0; i < P.count; i++) if (S.getX(i) === c) pts.push(new THREE.Vector3().fromBufferAttribute(P, i).sub(this.rest[c])); this.soles[k] = rim(pts); });
+      this.tips = (this.r.down.nam ?? []).map((q) => { const c = this.names.indexOf(q), pts: THREE.Vector3[] = []; for (const e of [this.geo, this.lamp]) for (let i = 0; i < e.attributes.position.count; i++) if (e.attributes.skinIndex.getX(i) === c) pts.push(new THREE.Vector3().fromBufferAttribute(e.attributes.position, i).sub(this.rest[c])); return [q, rim(pts)]; });
       const N = 24, on = new Set(this.r.down.on.map((q) => this.names.indexOf(q))), side = (seed: number) => Array.from({ length: N + 1 }, (_, k) => (k ? -low({ dead: k / N, seed }, on) : 0));
       this.weighing = true; this.sink = [side(0.2), side(0.8)]; this.weighing = false;
     }
@@ -362,7 +421,7 @@ export class Rig {
 const rim = (pts: THREE.Vector3[]) => { const out = new Set<THREE.Vector3>(); for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { let top = -Infinity, best: THREE.Vector3 | undefined; for (const p of pts) { const d = p.x * x + p.y * y + p.z * z; if (d > top) { top = d; best = p; } } if (best) out.add(best); } return [...out]; };
 /** Ngược của bậc mềm 3x² − 2x³: tham số cho ra giá trị k. */
 const ramp = (k: number) => 0.5 - Math.sin(Math.asin(1 - 2 * k) / 3);
-const _Qi2 = Q(), _Q2 = Q(), _P2 = V3(), IDENTITY = new THREE.Matrix4();
+const _Qi2 = Q(), _Q2 = Q(), _P2 = V3(), _Q3 = Q(), _P3 = V3(), _d = V3(), IDENTITY = new THREE.Matrix4();
 const BEAT: Beat = { t: 0, seed: 0, move: 0, run: 0, ph: 0, br: 0, W: 0, X: 0, shake: 0, B: 0, H: 0, stun: 0, dead: 0, since: Infinity };
 
 /** Loài quái từ một công thức: khuôn nặn một lần ở con đầu tiên. `stride`: quãng đường một chu kỳ bước (m). */

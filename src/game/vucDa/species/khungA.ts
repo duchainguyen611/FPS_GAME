@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { SWING } from '../mobPose';
 import type { Down, MobNodes, MobPose, SpeciesDef } from '../zodiac';
 import { plunge } from './khungB';
+import { DA_CAO, DA_MAU, DA_VAN, DOI_DA, HAT_MIN, noiKhoi, VET_SUT } from './matNet';
+import { khoaCho, muotLuoi } from './muotLuoi';
 
 /**
  * Khung nặn và khung hoạt ảnh dùng chung cho 30 loài quái của sáu tầng (Tý, Sửu, Dần, Mão, Thìn, Tỵ).
@@ -25,8 +27,8 @@ const V = (p: XYZ) => new THREE.Vector3(...p);
 // ───────────────────────── 0. Chất liệu ─────────────────────────
 
 /** Mặt của từng màu: kim (đồng, vàng: bóng, khắc hồi văn), thep (bóng trơn), lông, vảy, gỗ, vải (gấm), ướt. Màu không khai là đá than. */
-export type Chat = Partial<Record<'long' | 'vay' | 'go' | 'vai' | 'uot' | 'kim' | 'thep', number[]>>;
-const KIEU = { long: 1, vay: 2, go: 3, vai: 4, uot: 7 } as const;
+export type Chat = Partial<Record<'long' | 'vay' | 'go' | 'vai' | 'uot' | 'da' | 'kim' | 'thep', number[]>>;
+const KIEU = { long: 1, vay: 2, go: 3, vai: 4, uot: 7, da: 8 } as const;
 /** Bảng mặt của loài đang nặn (đặt trong {@link loai}). */
 const bang = new Map<number, number>();
 const datBang = (c: Chat = {}) => { bang.clear(); for (const [k, i] of Object.entries(KIEU)) for (const h of c[k as keyof typeof KIEU] ?? []) bang.set(h, i); for (const h of c.kim ?? []) bang.set(h, 16); for (const h of c.thep ?? []) bang.set(h, 21); };
@@ -36,7 +38,7 @@ export const nung = (hex: number, k = 1.6) => Math.round(k * 10) * 0x1000000 + h
 let da: THREE.MeshStandardMaterial | null = null;
 /**
  * Một vật liệu cho cả 30 loài, cùng ánh sáng với armorCarving của boss (ánh lạnh mép giáp, ánh hắt ấm, vân đá, vết sứt) nên quái và boss nhìn như một nhà.
- * Vân khắc vẽ trong shader theo toạ độ mặt (thuộc tính `khac`: u, v mét, kiểu mặt, độ nóng; `mep`: 0 ở mép phiến, 1 ở giữa), tự mờ khi ở xa. Đã có viền sáng của quái nên rimMob bỏ qua.
+ * Vân khắc vẽ trong shader theo toạ độ mặt (thuộc tính `khac`: u, v mét, kiểu mặt, độ nóng; `mep`: 0 ở mép phiến, 1 ở giữa), tự mờ khi ở xa; mặt sạch, không hạt vuông (matNet.ts). Đã có viền sáng của quái nên rimMob bỏ qua.
  */
 function chatLieu(): THREE.MeshStandardMaterial {
   if (da) return da;
@@ -45,28 +47,29 @@ function chatLieu(): THREE.MeshStandardMaterial {
   da.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute vec4 khac; attribute float mep; varying vec3 vStone; varying vec4 vKhac; varying float vMep;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = position; vKhac = khac; vMep = mep;');
     sh.fragmentShader = `varying vec3 vStone; varying vec4 vKhac; varying float vMep;
-      float grain(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      ${HAT_MIN}
       const int HOI[7] = int[7](127, 65, 93, 85, 117, 5, 125);
       float mo(float x) { return 1.0 - smoothstep(0.3, 1.0, fwidth(x)); }
     ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float kim = step(15.5, vKhac.z), net = 1.0; int mat = int(vKhac.z - kim * 16.0 + 0.5); vec2 uv0 = vKhac.xy;
       if (kim > 0.5) { vec2 q = uv0 * 12.0; ivec2 o = ivec2(fract(q) * 7.0); float ro = float((HOI[o.y] >> o.x) & 1); if (vMep < 0.0 && mat == 0) net = mix(1.0, 0.62 + 0.5 * ro, mo(q.x * 2.0 + q.y * 2.0) * 0.8); }
-      else if (mat == 1) { vec2 q = uv0 * vec2(48.0, 8.0); float c = floor(q.x), s1 = grain(vec3(c, floor(q.y + grain(vec3(c, 3.0, 7.0)) * 5.0), 2.0)); net = mix(1.0, 0.56 + 0.86 * s1, mo(q.x) * 0.8); }
-      else if (mat == 2) { vec2 q = uv0 * vec2(11.0, 9.0); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = vec2(fract(q.x) - 0.5, fract(q.y)); float d = length(vec2(f.x * 1.3, f.y * 0.9)); net = mix(1.0, (1.3 - 0.5 * d) * (1.0 - 0.6 * smoothstep(0.56, 0.72, d)), mo(q.x) * 0.9); }
-      else if (mat == 3) { float w = uv0.x * 17.0; w += sin(uv0.y * 7.0 + floor(w) * 2.4) * 0.3; float l = abs(fract(w) - 0.5) * 2.0; net = mix(1.0, (0.5 + 0.62 * smoothstep(0.04, 0.4, l)) * (0.86 + 0.28 * grain(vec3(floor(w), 5.0, 9.0))), mo(w)); }
+      else if (mat == 1) { vec2 q = uv0 * vec2(52.0, 7.0); float s1 = may2(q), s2 = may2(q * vec2(2.3, 1.7) + 9.0); net = mix(1.0, 0.66 + 0.68 * s1, mo(q.x) * 0.9) * mix(1.0, 0.8 + 0.4 * s2, mo(q.x * 2.3) * 0.9); }
+      else if (mat == 2) { net = max(0.05, 0.6 * (fwidth(uv0.x * 11.0) + fwidth(uv0.y * 9.0))); vec2 q = uv0 * vec2(11.0, 9.0); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = vec2(fract(q.x) - 0.5, fract(q.y)); float d = length(vec2(f.x * 1.3, f.y * 0.9)); net = mix(1.0, (1.3 - 0.5 * d) * (1.0 - 0.62 * smoothstep(0.64 - net, 0.64 + net, d)), mo(uv0.x * 11.0) * 0.9); }
+      else if (mat == 3) { float w = uv0.x * 17.0; w += sin(uv0.y * 7.0 + floor(w) * 2.4) * 0.3; float l = abs(fract(w) - 0.5) * 2.0; net = mix(1.0, (0.5 + 0.62 * smoothstep(0.04, 0.4, l)) * (0.86 + 0.28 * grain(vec3(floor(w), 5.0, 9.0))), mo(uv0.x * 17.0)); }
       else if (mat == 4) { vec2 q = uv0 * 12.0, f = abs(fract(q) - 0.5); float d = f.x + f.y; net = mix(1.0, 0.9 + 0.5 * (1.0 - smoothstep(0.02, 0.08, abs(d - 0.34))) + 0.4 * (1.0 - smoothstep(0.05, 0.1, d)), mo(q.x) * 0.75); }
+      float hoc = 0.0, san = 0.0; if (mat == 8) { ${DA_VAN.replace('float hoc', 'hoc')} net = ${DA_MAU}; }
       if (vMep >= 0.0 && mat != 1 && mat != 3) { float a = fwidth(vMep) + 0.012, m1 = 1.0 - smoothstep(0.03, 0.03 + a, abs(vMep - 0.36)), m2 = 1.0 - smoothstep(0.025, 0.025 + a, abs(vMep - 0.45)), g = mo(vMep * 5.0);
         net *= 1.0 - m1 * g * (0.34 + kim * 0.26) + m2 * g * (0.18 + kim * 0.4); if (kim > 0.5) net *= 1.0 - 0.5 * g * (1.0 - smoothstep(0.03, 0.03 + a, abs(vMep - 0.74))) + 0.4 * g * smoothstep(0.84, 0.9, vMep); }
-      diffuseColor.rgb *= net;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = kim > 0.5 ? 0.34 : mat == 7 ? 0.2 : mat == 4 || mat == 1 ? 0.7 : roughnessFactor;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = kim > 0.5 ? 0.5 : mat == 0 ? metalnessFactor : 0.05;').replace('#include <opaque_fragment>', `
+      diffuseColor.rgb *= net;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = kim > 0.5 ? 0.34 : mat == 7 ? 0.2 : mat == 8 ? 0.94 : mat == 4 || mat == 1 ? 0.7 : roughnessFactor;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = kim > 0.5 ? 0.5 : mat == 0 || mat == 5 ? metalnessFactor : 0.05;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${noiKhoi('kim < 0.5 && (mat == 1 || mat == 3) ? net * 0.002 : mat == 8 ? ' + DA_CAO + ' : 0.0', 'mat == 0 && kim < 0.5 ? 1.0 : mat == 7 ? 0.35 : 0.0')}`).replace('#include <opaque_fragment>', `
       { vec3 eye = normalize(vViewPosition);
       float edge = 1.0 - abs(dot(normal, eye)), sky = smoothstep(-0.55, 0.86, normal.y);
-      float fleck = grain(floor(vStone * 120.0)) - 0.5, patina = grain(floor(vStone * 41.0)) - 0.5;
+      ${DOI_DA}
       vec3 rim = mix(vec3(0.5, 0.2, 0.09), vec3(0.56, 0.76, 1.0), sky);
       float shine = pow(max(dot(normalize(eye + vec3(-0.5, 0.8, 0.25)), normal), 0.0), 32.0);
       outgoingLight += diffuseColor.rgb * (0.27 + sky * 0.36) + rim * (0.4 * edge * edge * edge + (0.12 + kim * 0.14) * shine);
-      outgoingLight *= 1.0 + fleck * 0.16 + patina * 0.15;
-      float chips = smoothstep(0.8, 0.97, grain(floor(vStone * 52.0)) * 0.42 + grain(floor(vStone * 17.0)) * 0.58);
-      outgoingLight *= 1.0 - chips * (mat == 4 || mat == 1 ? 0.2 : 0.42);
+      outgoingLight *= 1.0 + patina * (mat == 4 || mat == 1 ? 0.14 : 0.24);
+      if (mat == 5 || mat == 8) { ${VET_SUT} outgoingLight *= 1.0 - sut * 0.24; }
       if (vKhac.w > 0.05) outgoingLight = vColor.rgb * vKhac.w; }
       #include <opaque_fragment>`);
   };
@@ -98,7 +101,7 @@ export class Nan {
   private xong(q: number[], mau: (i: number, ny: number) => number, o: { ho?: boolean; mem?: number; uv?: number[]; mep?: number[] } = {}) {
     let v = 0;
     if (!o.ho) for (let i = 0; i < q.length; i += 9) v += q[i] * (q[i + 4] * q[i + 8] - q[i + 5] * q[i + 7]) + q[i + 1] * (q[i + 5] * q[i + 6] - q[i + 3] * q[i + 8]) + q[i + 2] * (q[i + 3] * q[i + 7] - q[i + 4] * q[i + 6]);
-    const doi = (v < 0) !== this.lat, id = this.id++, F: { p: number[]; n: XYZ; f: number; u: number[]; m: number[] }[] = [], ke = new Map<string, number[]>(), khoa = (p: number[], j: number) => `${Math.round(p[j] * 2e3)},${Math.round(p[j + 1] * 2e3)},${Math.round(p[j + 2] * 2e3)}`;
+    const doi = (v < 0) !== this.lat, id = this.id++, F: { p: number[]; n: XYZ; f: number; u: number[]; m: number[] }[] = [], ke = new Map<number, number[]>(), khoa = (p: number[], j: number) => khoaCho(p[j], p[j + 1], p[j + 2]);
     for (let i = 0, f = 0; i < q.length; i += 9, f++) {
       const t = doi ? [0, 2, 1] : [0, 1, 2], p: number[] = [], u: number[] = [], m: number[] = [];
       for (const j of t) { _a.set(q[i + j * 3], q[i + j * 3 + 1], q[i + j * 3 + 2]).applyMatrix4(this.M); p.push(_a.x, _a.y, _a.z); u.push(o.uv?.[f * 6 + j * 2] ?? _a.x + _a.z, o.uv?.[f * 6 + j * 2 + 1] ?? _a.y); m.push(o.mep?.[f * 3 + j] ?? -1); }
@@ -108,11 +111,13 @@ export class Nan {
     }
     for (const t of F) {
       const L = Math.hypot(...t.n), ny = t.n[1] / L, ma = mau(t.f, ny), hex = ma % 0x1000000, nong = Math.floor(ma / 0x1000000) / 10; _c.setHex(hex);
-      const lem = this.sang || nong ? 0 : (so(t.f, id, 3) - 0.5) * 2 * (o.mem === undefined ? this.lem : this.lem * 0.4), kieu = bang.get(hex) ?? 0;
+      const lem = this.sang || nong || o.mem !== undefined ? 0 : (so(t.f, id, 3) - 0.5) * 2 * this.lem, mat = o.mem === undefined ? hex : mau(t.f, 0), kieu = bang.get(mat < 0x1000000 ? mat : hex) ?? (o.mem === undefined ? 5 : 0);   // mặt phẳng không khai là đá, giáp (5: có vết sứt), mặt cong là da (0); một khối cong chỉ một kiểu vân (lấy ở sườn), không đổi vân giữa lưng và bụng
       for (let j = 0; j < 9; j += 3) {
         _n.set(t.n[0], t.n[1], t.n[2]);
         if (o.mem !== undefined) { _n.set(0, 0, 0); for (const g of ke.get(khoa(t.p, j))!) { const w = F[g].n, d = (w[0] * t.n[0] + w[1] * t.n[1] + w[2] * t.n[2]) / (Math.hypot(...w) * L); if (d > o.mem) _n.add(_p.set(w[0], w[1], w[2])); } }
-        _n.normalize(); const k = this.sang ? 1 - so(t.f, id) * 0.12 : nong ? 1 : (1 + lem) * (0.74 + 0.36 * (_n.y * 0.5 + 0.5));
+        // Mặt cong: màu lưng, sườn, bụng lấy theo từng đỉnh nên chuyển đều, không lộ mảng tam giác
+        _n.normalize(); if (o.mem !== undefined && !nong) { const m = mau(t.f, _n.y); _c.setHex(m < 0x1000000 ? m : hex); }
+        const k = this.sang ? 1 - so(t.f, id) * 0.12 : nong ? 1 : (1 + lem) * (0.74 + 0.36 * (_n.y * 0.5 + 0.5));
         this.P.push(t.p[j], t.p[j + 1], t.p[j + 2]); this.N.push(_n.x, _n.y, _n.z); this.C.push(_c.r * k, _c.g * k, _c.b * k); this.U.push(t.u[(j / 3) * 2], t.u[(j / 3) * 2 + 1], kieu, nong); this.Me.push(t.m[j / 3]);
       }
     }
@@ -141,7 +146,7 @@ export class Nan {
       if (nhon(i + 1)) tri(A, B, tam(i + 1), s, k, [...a, ...b, ...c]); else if (nhon(i)) tri(tam(i), D, C, s, k, [...a, ...d, ...c]); else if ((k + i) % 2) { tri(A, B, C, s, k, [...a, ...b, ...c]); tri(C, B, D, s, k, [...c, ...b, ...d]); } else { tri(A, B, D, s, k, [...a, ...b, ...d]); tri(A, D, C, s, k, [...a, ...d, ...c]); }
     }
     for (const [i, x] of [[0, 1], [N - 1, 0]] as const) if (!nhon(i)) { const c = tam(i); for (let k = 0; k < n; k++) { const a = R[i][k], b = R[i][(k + 1) % n]; const u = [k * cv, 0, k * cv + cv, 0, k * cv, cv]; if (x) tri(b, a, c, 0, k, u); else tri(a, b, c, 1, k, u); } }
-    return this.xong(q, typeof mau === 'number' ? () => mau : (f, ny) => mau(T[f], ny, K[f]), { uv: U, mem: n < 5 || o.phang ? undefined : 0.55 });
+    return this.xong(q, typeof mau === 'number' ? () => mau : (f, ny) => mau(T[f], ny, K[f]), { uv: U, mem: n < 5 || o.phang ? undefined : Math.min(0.55, Math.cos(PI2 / n) - 0.1) });
   }
   /** Ống thon theo đường cong (dây, đuôi, cổ). */
   ong(mau: Mau, pts: XYZ[], r0: number, r1: number, n = 5, min = 2, meo = 0.03) { const L = pts.length - 1; return this.khoi(mau, pts.map((p, i) => [...p, r0 + (r1 - r0) * (i / L)] as Vong), { n, min, meo }); }
@@ -196,7 +201,7 @@ export class Nan {
       const tri = (a: number[], b: number[], c: number[], t: number, k: number, u: number[]) => { q.push(...a, ...b, ...c); T.push(t); K.push(k); U.push(...u); };
       for (let i = 0; i < N - 1; i++) for (let k = 0; k < n; k++) { const t = (i + 0.5) / (N - 1), A = v(i, k), B = v(i, k + 1), C = v(i + 1, k), D = v(i + 1, k + 1), a = [k * cv, dai[i]], b = [k * cv + cv, dai[i]], c = [k * cv, dai[i + 1]], d = [k * cv + cv, dai[i + 1]]; if (hinh[i][0] > 0.003) tri(A, B, D, t, k, [...a, ...b, ...d]); if (hinh[i + 1][0] > 0.003) tri(A, D, C, t, k, [...a, ...d, ...c]); }
       for (const [i, x] of [[0, 1], [N - 1, 0]] as const) if (hinh[i][0] > 0.003) for (let k = 0; k < n; k++) { const c = [0, hinh[i][1], 0], u = [k * cv, 0, k * cv + cv, 0, k * cv, cv]; if (x) tri(v(i, k + 1), v(i, k), c, 0, k, u); else tri(v(i, k), v(i, k + 1), c, 1, k, u); }
-      this.xong(q, typeof mau === 'number' ? () => mau : (f, ny) => mau(T[f], ny, K[f]), { uv: U, mem: n < 5 ? undefined : 0.62 });
+      this.xong(q, typeof mau === 'number' ? () => mau : (f, ny) => mau(T[f], ny, K[f]), { uv: U, mem: n < 5 ? undefined : n < 7 ? 0.62 : Math.min(0.62, Math.cos(PI2 / n) - 0.05) });
     });
   }
   /** Tấm vải / màng có nếp: lưới `nx`×`ny` ô theo hàm mặt cong (u ngang 0…1, v dọc 0…1), dày `day`, hai mặt. */
@@ -248,8 +253,9 @@ export class Nan {
   }
   /** Xuất lưới. */
   luoi(m: THREE.Material): THREE.Mesh {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.computeBoundingSphere();
-    const lit = !(m as THREE.MeshBasicMaterial).isMeshBasicMaterial, o = new THREE.Mesh(g, m); if (lit) { g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('khac', new THREE.Float32BufferAttribute(this.U, 4)); g.setAttribute('mep', new THREE.Float32BufferAttribute(this.Me, 1)); }
+    const lit = !(m as THREE.MeshBasicMaterial).isMeshBasicMaterial; let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
+    if (lit) { g.setAttribute('khac', new THREE.Float32BufferAttribute(this.U, 4)); g.setAttribute('mep', new THREE.Float32BufferAttribute(this.Me, 1)); }
+    g = muotLuoi(g); if (!lit) g.deleteAttribute('normal'); const o = new THREE.Mesh(g, m);
     o.castShadow = o.receiveShadow = lit; o.userData.noBulletHoles = true; return o;
   }
 }

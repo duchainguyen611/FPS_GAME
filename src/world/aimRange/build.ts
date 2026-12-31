@@ -129,10 +129,10 @@ export function buildAimRangeMeshes(): THREE.Group {
   // Tường chắn đạn và bảng
   put(k, CRETE, BACKSTOP, 0xb9bcb8, { ao: 0.9 });
   k.box(CRETE, BACKSTOP.x0 - 0.1, BACKSTOP.y1, BACKSTOP.z0 - 0.1, BACKSTOP.x1 + 0.1, BACKSTOP.y1 + 0.2, BACKSTOP.z1 + 0.06, 0xa9aca8);
-  k.box('plain', BOARD.x0, BOARD.y0, BACKSTOP.z1, BOARD.x1, BOARD.y1, BOARD.z - 0.002, 0x59615c, { skip: 'n' });
+  k.box('plain', BOARD.x0, BOARD.y0, BACKSTOP.z1, BOARD.x1, BOARD.y1, BOARD.z, 0x59615c, { skip: 'ns' });   // bỏ mặt trước: nằm sát sau bảng thì nhìn xa bị nháy sọc đen
   k.panel(BOARDS, 's', BOARD.cx, BOARD.z, BOARD.y0, BOARD.y1, BOARD.x1 - BOARD.x0, 0, uvOf(CELL.board));
   // Bậc khán đài, bục góc: mép bậc sơn vàng nhạt để thấy độ cao
-  for (const b of TIERS) { put(k, CRETE, b, STEP, { top: 0xd2d0ca, ao: 0.8 }); const e = 0.1; if (b.x0 === -30) k.box(PAINT, b.x1 - e, b.y1 - 0.05, b.z0, b.x1 + 0.006, b.y1 + 0.004, b.z1, EDGE, { skip: 'bw' }); else k.box(PAINT, b.x0, b.y1 - 0.05, b.z0 - 0.006, b.x1, b.y1 + 0.004, b.z0 + e, EDGE, { skip: 'bs' }); }
+  for (const b of TIERS) { put(k, CRETE, b, STEP, { top: 0xd2d0ca, ao: 0.8 }); const e = 0.1; if (b.x0 === -30) k.box(PAINT, b.x1 - e, b.y1 - 0.05, b.z0 - 0.006, b.x1 + 0.006, b.y1 + 0.004, b.z1 + 0.006, EDGE, { skip: 'bw' }); else k.box(PAINT, b.x0 - 0.006, b.y1 - 0.05, b.z0 - 0.006, b.x1 + 0.006, b.y1 + 0.004, b.z0 + e, EDGE, { skip: 'bs' }); }
   for (const b of DECKS) put(k, CRETE, b, STEP, { top: 0xd2d0ca, ao: 0.8 });
   // Vách phản xạ: tấm bê tông có viền sơn hai mép
   for (const p of PANELS) {

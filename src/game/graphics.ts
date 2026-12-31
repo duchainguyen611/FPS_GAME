@@ -214,11 +214,24 @@ export class SunShadows {
     else root.traverse(visit);
   }
 
-  /** Gọi trong khung hình sẽ vẽ lại bóng: dời các tầng theo camera. */
-  update() {
+  private turn = 0;
+  private facing = new THREE.Vector3();
+  /**
+   * Gọi trong khung hình sẽ vẽ lại bóng: dời các tầng theo camera. `stagger` (đang chạy nhanh, xem SHADE_FAST): tầng gần vẽ
+   * mọi khung, các tầng xa thay phiên nhau, trễ nhất một khung (~5 ms, người chạy lệch chưa tới một điểm ảnh bóng của tầng đó).
+   * Tầng không vẽ giữ nguyên ảnh bóng lẫn vị trí cũ nên vẫn khớp nhau. Quay nhanh thì vẽ đủ, để mép màn hình không thiếu bóng.
+   */
+  update(stagger = false) {
     if (!this.csm) return;
     this.camera.updateMatrixWorld();
     this.csm.update();
+    const e = this.camera.matrixWorld.elements, steady = this.facing.x * e[8] + this.facing.y * e[9] + this.facing.z * e[10] > 0.9986;   // dưới ~3°
+    this.facing.set(e[8], e[9], e[10]);
+    this.turn++;
+    this.csm.lights.forEach((l, i) => {
+      l.shadow.autoUpdate = !(stagger && steady) || i === 0;
+      if (!l.shadow.autoUpdate) l.shadow.needsUpdate = i % 2 === this.turn % 2;
+    });
   }
 
   /** Camera đổi góc nhìn / FOV → tính lại các đoạn. */
@@ -292,6 +305,9 @@ const SANITIZE_GLSL = /* glsl */ `
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
+    /** Quầng sáng (bloom) cộng ở đây luôn, khỏi thêm một lượt phủ màn hình 4 mẫu. */
+    tBloom: { value: null as THREE.Texture | null },
+    bloomOn: { value: 0 },
     vignette: { value: 0.32 },
     saturation: { value: 1.16 },
     contrast: { value: 1.06 },
@@ -304,8 +320,8 @@ const GradeShader = {
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float vignette, saturation, contrast, grain, time;
+    uniform sampler2D tDiffuse, tBloom;
+    uniform float vignette, saturation, contrast, grain, time, bloomOn;
     uniform vec3 tint, shadowTint;
     varying vec2 vUv;
     ${SANITIZE_GLSL}
@@ -313,6 +329,7 @@ const GradeShader = {
     float rnd(vec2 fc) { fc += floor(fract(time * 7.13) * 64.0) * vec2(5.588238, 5.588238); return fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
+      if (bloomOn > 0.5) c.rgb += texture2D(tBloom, vUv).rgb;
       vec3 col = dnSafe(c.rgb);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // Bóng tối hơi xanh lạnh, vùng sáng ấm — tạo chiều sâu màu
@@ -355,8 +372,59 @@ function makeGtao(scene: THREE.Scene, camera: THREE.Camera) {
     });
   };
   q._restoreVisibility = () => { for (const o of hidden) o.visible = true; hidden.length = 0; };
+  // Độ sâu lấy thẳng từ lượt vẽ chính, pháp tuyến suy ra từ độ sâu đó bằng một lượt phủ màn hình. Trước đây GTAO vẽ lại cả cảnh
+  // lần nữa chỉ để có hai ảnh này: thêm ~170 lệnh vẽ và ~800 nghìn tam giác mỗi khung (2026-12-31)
+  const n = p as unknown as AoFromDepth, redraw = p.render.bind(p);
+  n.normalFromDepth = normalFromDepthMaterial();
+  // Nhân thẳng góc tối vào ảnh cảnh, không chép ảnh cảnh sang bộ đệm khác trước (mỗi lần chép là một lượt khử răng cưa 4 mẫu)
+  p.needsSwap = false;
+  p.output = GTAOPass.OUTPUT.Off;
+  p.render = (renderer, writeBuffer, readBuffer, dt, mask) => {
+    const depth = n.redrawScene ? null : readBuffer.depthTexture;
+    const tDepth = depth ?? n.normalRenderTarget.depthTexture;
+    for (const m of [n.gtaoMaterial, n.pdMaterial]) m.uniforms.tDepth.value = tDepth;
+    n._renderGBuffer = !depth;
+    if (depth) {
+      n.normalFromDepth.uniforms.tDepth.value = depth;
+      n.normalFromDepth.uniforms.unproject.value.copy((camera as THREE.PerspectiveCamera).projectionMatrixInverse);
+      n._renderPass(renderer, n.normalFromDepth, n.normalRenderTarget, 0x7777ff, 1);
+    }
+    redraw(renderer, writeBuffer, readBuffer, dt, mask);
+    n.blendMaterial.uniforms.intensity.value = p.blendIntensity;
+    n.blendMaterial.uniforms.tDiffuse.value = n.pdRenderTarget.texture;
+    n._renderPass(renderer, n.blendMaterial, readBuffer);
+  };
   p.enabled = false;
   return p;
+}
+interface AoFromDepth {
+  normalFromDepth: THREE.ShaderMaterial; gtaoMaterial: THREE.ShaderMaterial; pdMaterial: THREE.ShaderMaterial;
+  blendMaterial: THREE.ShaderMaterial; normalRenderTarget: THREE.WebGLRenderTarget; pdRenderTarget: THREE.WebGLRenderTarget; _renderGBuffer: boolean;
+  /** Vẽ lại cả cảnh lấy pháp tuyến như bản cũ (để so ảnh). */
+  redrawScene?: boolean;
+  _renderPass(r: THREE.WebGLRenderer, m: THREE.Material, to: THREE.WebGLRenderTarget, color?: number, alpha?: number): void;
+}
+/** Pháp tuyến từ ảnh độ sâu: mỗi chiều lấy phía nào nối tiếp mặt phẳng tốt hơn, để mép vật không bị bẻ cong (như GTAOShader). */
+function normalFromDepthMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'phap-tuyen-tu-do-sau', depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    uniforms: { tDepth: { value: null }, unproject: { value: new THREE.Matrix4() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform highp sampler2D tDepth; uniform mat4 unproject;
+      float at(ivec2 p) { return texelFetch(tDepth, p, 0).r; }
+      vec3 view(vec2 px, vec2 size, float d) { vec4 v = unproject * vec4(vec3((px + 0.5) / size, d) * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+      void main() {
+        vec2 size = vec2(textureSize(tDepth, 0)); ivec2 p = clamp(ivec2(vUv * size), ivec2(2), ivec2(size) - 3); vec2 f = vec2(p);
+        float c = at(p), l = at(p - ivec2(1, 0)), r = at(p + ivec2(1, 0)), b = at(p - ivec2(0, 1)), t = at(p + ivec2(0, 1));
+        float dl = abs(2.0 * l - at(p - ivec2(2, 0)) - c), dr = abs(2.0 * r - at(p + ivec2(2, 0)) - c);
+        float db = abs(2.0 * b - at(p - ivec2(0, 2)) - c), dt = abs(2.0 * t - at(p + ivec2(0, 2)) - c);
+        vec3 o = view(f, size, c);
+        vec3 dx = dl < dr ? o - view(f - vec2(1, 0), size, l) : view(f + vec2(1, 0), size, r) - o;
+        vec3 dy = db < dt ? o - view(f - vec2(0, 1), size, b) : view(f + vec2(0, 1), size, t) - o;
+        gl_FragColor = vec4(normalize(cross(dx, dy)) * 0.5 + 0.5, 1.0);
+      }`,
+  });
 }
 
 /**
@@ -402,7 +470,10 @@ export class PostFX {
     this.maxSamples = Number(gl.getParameter(gl.MAX_SAMPLES)) || 0;
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: this.floatOk ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 0 });
     this.composer = new EffectComposer(renderer, rt);
-    this.composer.addPass(new RenderPass(scene, camera));
+    const main = new RenderPass(scene, camera), drawMain = main.render.bind(main);
+    // Độ sâu chỉ cần gộp mẫu một lần, sau lượt vẽ cảnh (GTAO đọc); các lượt vẽ đè sau đó thì không
+    main.render = (r, w, read, dt, mask) => { read.resolveDepthBuffer = this.gtao.enabled; drawMain(r, w, read, dt, mask); read.resolveDepthBuffer = false; };
+    this.composer.addPass(main);
     this.gtao = makeGtao(scene, camera);
     this.composer.addPass(this.gtao);
     this.vmPass = new RenderPass(vmScene, vmCamera);
@@ -419,6 +490,9 @@ void main() {`)
     if (!hp.fragmentShader.includes('dnSafe( texel')) console.warn('PostFX: không vá được shader bloom');
     hp.needsUpdate = true;
     this.composer.addPass(this.bloom);
+    // Bước cuối của bloom (cộng quầng sáng vào ảnh cảnh) do bước chỉnh màu làm, xem GradeShader
+    const quad = (this.bloom as unknown as { _fsQuad: { material: THREE.Material; render(r: THREE.WebGLRenderer): void } })._fsQuad, drawQuad = quad.render.bind(quad);
+    quad.render = (r) => { if (quad.material !== this.bloom.blendMaterial) drawQuad(r); };
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
@@ -460,14 +534,25 @@ void main() {`)
     this.smaa.enabled = aa === 'smaa';
     const type = this.floatOk && this.safe < 2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
     // Đổi số mẫu / kiểu phải tạo lại bộ đệm (đổi thuộc tính trên bộ đệm đã cấp phát khiến driver chạy đường chậm)
+    // Cảnh, góc tối, súng trên tay vẽ vào bộ đệm 2 (khử răng cưa nhiều mẫu); các bước chỉnh ảnh phủ màn hình chỉ cần bộ đệm 1 thường
     for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (rt.samples !== samples || rt.texture.type !== type) { rt.samples = samples; rt.texture.type = type; rt.dispose(); }
+      const main = rt === this.composer.renderTarget2, n = main ? samples : 0;
+      // GTAO đọc độ sâu của lượt vẽ chính (makeGtao); tắt GTAO thì khỏi giữ
+      const deep = main && this.gtao.enabled;
+      if (rt.samples !== n || rt.texture.type !== type || deep !== !!rt.depthTexture) {
+        rt.dispose();
+        rt.samples = n; rt.texture.type = type;
+        rt.depthTexture = deep ? new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType) : null;
+      }
     }
   }
 
+  /** Khung nào cũng bắt đầu bằng bộ đệm 2, dù số bước hậu kỳ là chẵn hay lẻ. */
+  private resetBuffers() { const c = this.composer; c.readBuffer = c.renderTarget2; c.writeBuffer = c.renderTarget1; }
+
   /** Mô tả ngắn cho bảng F3. */
   describe() {
-    const aa = !this.enabled ? '—' : this.smaa.enabled ? 'SMAA' : this.fxaa.enabled ? 'FXAA' : `MSAA ${this.composer.renderTarget1.samples}×`;
+    const aa = !this.enabled ? '—' : this.smaa.enabled ? 'SMAA' : this.fxaa.enabled ? 'FXAA' : `MSAA ${this.composer.renderTarget2.samples}×`;
     return `hậu kỳ ${this.enabled ? 'bật' : 'tắt'}, AA ${aa}${this.gtao.enabled ? `, AO ${Math.round(this.aoScale * 100)}%` : ''}${this.safe ? `, an toàn ${this.safe}` : ''}${this.perf ? `, giảm tải ${this.perf}` : ''}${this.floatOk ? '' : ', không HDR'}`;
   }
 
@@ -509,7 +594,7 @@ void main() {`)
    * đục đầu tiên (khói) làm +1 shader giữa trận. Biên dịch sẵn bản đó cho các lưới `meshes` (chỉ khi GTAO bật).
    */
   precompileAoOverride(meshes: THREE.Mesh[], force = false) {
-    if ((!this.gtao.enabled && !force) || !meshes.length) return;
+    if (!force || !meshes.length || (this.gtao as unknown as AoFromDepth).redrawScene !== true) return;   // AO không còn vẽ lại cảnh bằng vật liệu thay thế
     const nm = (this.gtao as unknown as { normalMaterial: THREE.Material }).normalMaterial;
     const keep = meshes.map((m) => m.material);
     for (const m of meshes) m.material = nm;
@@ -657,7 +742,11 @@ void main() {`)
     }
     this.vmPass.enabled = withViewModel;
     this.grade.uniforms.time.value = time % 100;
+    this.grade.uniforms.bloomOn.value = this.bloom.enabled ? 1 : 0;
+    this.grade.uniforms.tBloom.value = this.bloom.enabled ? this.bloom.renderTargetsHorizontal[0].texture : null;
+    this.resetBuffers();
     this.composer.render();
+    this.resetBuffers();
   }
 }
 
@@ -753,7 +842,7 @@ export function loadSurfaceTextures(baseUrl: string, size: number): Promise<void
   })).then(([detail, normal]) => {
     surfU.dnDetail.value = detail;
     surfU.dnNormalTex.value = normal;
-  }).catch((e) => { console.warn('Không tải được ảnh bề mặt', e); });
+  }).catch((e) => { surfLoad = null; console.warn('Không tải được ảnh bề mặt', e); });   // trận sau tải lại
   return surfLoad;
 }
 
@@ -869,14 +958,19 @@ ${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
           // Loang màu lớn + bẩn vừa
           dnBig = dnNoise(p * 0.35) * 0.6 + dnNoise(p * 1.3) * 0.4;
           float g = mix(0.82, 1.07, dnBig);
-          // Tường: vệt nước mưa chảy dọc + chân tường bẩn hơn
-          float streak = dnNoise(vec3((p.x + p.z) * 2.6, p.y * 0.12, (p.x - p.z) * 0.5));
-          g *= mix(1.0, mix(0.84, 1.04, streak) * mix(0.86, 1.0, smoothstep(0.0, 1.4, p.y)), 1.0 - up);
-          // Mặt ngang (đường, mái): hạt nhám nhỏ + mảng vá
-          float grain = dnNoise(p * 9.0) * 0.6 + dnNoise(p * 23.0) * 0.4;
-          float dnPatch = smoothstep(0.62, 0.66, dnNoise(p * 0.22 + 7.0));
-          // (có ảnh bề mặt thì hạt nhám theo nhiễu nhẹ đi: ảnh đã có vân thật)
-          g *= mix(1.0, mix(mix(0.88, 1.06, grain), 1.0, 0.7 * dnUse) * mix(1.0, 0.88, dnPatch), up);
+          // Mỗi mặt chỉ tính phần nhiễu có góp vào màu của nó: mặt đứng khỏi tính hạt nhám đường, mặt ngang khỏi tính vệt mưa
+          if (up < 0.998) {
+            // Tường: vệt nước mưa chảy dọc + chân tường bẩn hơn
+            float streak = dnNoise(vec3((p.x + p.z) * 2.6, p.y * 0.12, (p.x - p.z) * 0.5));
+            g *= mix(1.0, mix(0.84, 1.04, streak) * mix(0.86, 1.0, smoothstep(0.0, 1.4, p.y)), 1.0 - up);
+          }
+          if (up > 0.002) {
+            // Mặt ngang (đường, mái): hạt nhám nhỏ + mảng vá
+            float grain = dnNoise(p * 9.0) * 0.6 + dnNoise(p * 23.0) * 0.4;
+            float dnPatch = smoothstep(0.62, 0.66, dnNoise(p * 0.22 + 7.0));
+            // (có ảnh bề mặt thì hạt nhám theo nhiễu nhẹ đi: ảnh đã có vân thật)
+            g *= mix(1.0, mix(mix(0.88, 1.06, grain), 1.0, 0.7 * dnUse) * mix(1.0, 0.88, dnPatch), up);
+          }
   #endif
           diffuseColor.rgb *= mix(1.0, g, dnStrength);
         }

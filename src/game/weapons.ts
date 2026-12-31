@@ -15,9 +15,10 @@ export type WeaponKind = 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'kn
 export type BuySide = 'both' | 'attack' | 'defend';
 export type ShotSound = 'rifle' | 'rifle2' | 'smg' | 'shotgun' | 'sniper' | 'pistol' | 'heavy' | 'silenced' | 'knife';
 
+/** `swap`: giây tháo hoặc lắp ống (đứng tay suốt lúc ấy, đổi súng thì bỏ dở, ống giữ nguyên như trước). */
 export const SUPPRESSORS = {
-  usp_s: { bareMuzzle: 0.181, muzzle: 0.331, sound: 'pistol', radius: 57 },
-  m4a1s: { bareMuzzle: 0.500, muzzle: 0.700, sound: 'rifle2', radius: 72 },
+  usp_s: { bareMuzzle: 0.181, muzzle: 0.331, sound: 'pistol', radius: 57, swap: 1.8 },
+  m4a1s: { bareMuzzle: 0.500, muzzle: 0.700, sound: 'rifle2', radius: 72, swap: 2.1 },
 } as const;
 
 export function suppressorOf(id: WeaponId) {
@@ -232,7 +233,6 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 26, armorPen: 0.69, rangeMod: 0.86, penetration: 1, rpm: 857, automatic: true,
     mag: 50, reserve: 100, reloadTime: 3.3, drawTime: 1.0, speed: 5.9,
     spreadStand: 0.55, spreadCrouch: 0.45, spreadMove: 2.4, spreadAir: 7, spreadPerShot: 0.13,
-    scope: { fov: [60], spread: 0.36, speedMul: 0.9, keep: true, sight: 'dot' },
     pattern: makePattern(50, 0.36, 1.3, 0.8), range: 150, killReward: 300, sound: 'smg', soundRadius: 60,
   },
   // ─── Hạng nặng ───
@@ -273,7 +273,6 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 33, armorPen: 0.8, rangeMod: 0.97, penetration: 2, rpm: 750, automatic: true,
     mag: 100, reserve: 200, reloadTime: 5.7, drawTime: 1.2, speed: 4.9,
     spreadStand: 0.65, spreadCrouch: 0.45, spreadMove: 6, spreadAir: 10, spreadPerShot: 0.11,
-    scope: { fov: [58], spread: 0.4, speedMul: 0.76, keep: true, sight: 'dot' },
     pattern: makePattern(100, 0.42, 2.0, 0.6), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
   },
   negev: {
@@ -282,7 +281,6 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     mag: 150, reserve: 200, reloadTime: 5.0, drawTime: 1.2, speed: 5.0,
     spreadStand: 0.8, spreadCrouch: 0.6, spreadMove: 6.5, spreadAir: 10, spreadPerShot: 0.12,
     spinUp: { rpmStart: 450, time: 1.0 },
-    scope: { fov: [62], spread: 0.35, speedMul: 0.76, keep: true, sight: 'iron' },
     pattern: makePattern(150, 0.4, 2.3, 1.7), range: 200, killReward: 300, sound: 'heavy', soundRadius: 80,
   },
   // ─── Bắn tỉa ───
@@ -389,6 +387,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     damage: 34, armorPen: 0.76, rangeMod: 0.97, penetration: 2, rpm: 600, automatic: true,
     mag: 35, reserve: 105, reloadTime: 2.1, drawTime: 0.9, speed: 5.5,
     spreadStand: 0.28, spreadCrouch: 0.19, spreadMove: 5.4, spreadAir: 9, spreadPerShot: 0.11,
+    scope: { fov: [55], spread: 0.14, speedMul: 0.85, keep: true, sight: 'dot' },
     pattern: makePattern(35, 0.56, 1.7, 2.9), range: 200, killReward: 300, sound: 'rifle', soundRadius: 70,
   },
   // AR-70: chuột phải đổi sang bắn loạt 3 viên

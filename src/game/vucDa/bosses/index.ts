@@ -1,5 +1,6 @@
 import type { Object3D, Quaternion, Vector3 } from 'three';
 import type { BossKind, BossView } from '../zodiac';
+import { muotBoss } from './muot';
 import { view as TyRat } from './ty_rat';
 import { view as Suu } from './suu';
 import { view as Dan } from './dan';
@@ -35,7 +36,7 @@ const barn = new Map<BossKind, BossView>();
 export function takeBoss(kind: BossKind): BossView {
   let v = barn.get(kind);
   if (v) { barn.delete(kind); freshen(v); return v; }
-  v = BOSS_VIEW[kind]();
+  v = BOSS_VIEW[kind](); muotBoss(v.root);
   const all: Rest[] = [];
   v.root.traverse((o) => all.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), shown: o.visible }));
   rest.set(v, all);

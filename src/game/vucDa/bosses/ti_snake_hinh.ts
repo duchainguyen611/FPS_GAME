@@ -1,3 +1,4 @@
+import { HAT_MIN } from '../species/matNet';
 import * as THREE from 'three';
 import { buou, dai, Khung, mix, SIDES, tien, vong, type Bind } from './ty_rat_khung';
 import { dau, mien, ngoc } from './ti_snake_dau';
@@ -186,22 +187,20 @@ function men(m: THREE.MeshStandardMaterial) {
       #include <begin_vertex>
       vSkin = position;
     `);
-    shader.fragmentShader = 'varying vec3 vSkin;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader = `varying vec3 vSkin;\n${HAT_MIN}\n` + shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 eye = normalize(vViewPosition);
       float fres = pow(1.0 - clamp(dot(normal,eye), 0., 1.), 3.0);
       float gold = smoothstep(0.07, 0.28, diffuseColor.r - diffuseColor.b);
-      vec3 p = fract(floor(vSkin * 135.) * vec3(.1031, .103, .0973));
-      p += dot(p,p.yxz + 33.33);
-      float grain = fract((p.x + p.y)*p.z);
+      float van = cang(may(vSkin * 9.) * .6 + may(vSkin * 38.) * .4);
       float glint = pow(max(dot(normal,normalize(eye + vec3(-.65,.76,.05))),0.), 42.);
       vec3 rim = mix(vec3(.29,.74,.61), vec3(1.,.77,.39), gold);
-      float patina = smoothstep(.86, 1., grain);
+      float patina = smoothstep(.62, 1., van);
       float jade = smoothstep(.008,.044,diffuseColor.g-diffuseColor.r);
       outgoingLight *= 1. - .18 * jade - .14 * gold;
       outgoingLight += diffuseColor.rgb * (.13 + .24 * normal.y);
-      outgoingLight += vec3(.125,.095,.032) * patina * (gold + jade * .54);
+      outgoingLight += vec3(.125,.095,.032) * patina * gold;
       outgoingLight += rim * (.21 * fres + glint * (.34 + .4 * gold)) * smoothstep(-.85,.5,normal.y);
-      outgoingLight *= .86 + .28 * grain;
+      outgoingLight *= .92 + .16 * van;
       #include <opaque_fragment>
     `);
   };

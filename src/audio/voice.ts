@@ -6,6 +6,8 @@
 export class TeamVoice {
   on = true;
   volume = 0.7;
+  /** Bắt đầu đọc một câu, ước chừng dài bao nhiêu giây: giọng máy phát ngoài bộ tiếng của game nên phải báo để tiếng khác nhường. */
+  onTalk: (secs: number) => void = () => {};
   private voices: SpeechSynthesisVoice[] = [];
 
   constructor() {
@@ -39,6 +41,7 @@ export class TeamVoice {
     u.pitch = 0.75;
     u.rate = 0.95;
     u.volume = Math.min(1, this.volume * 1.4);
+    u.onstart = () => this.onTalk(0.5 + text.length * 0.065);
     synth.speak(u);
     return true;
   }
@@ -56,6 +59,7 @@ export class TeamVoice {
     u.rate = 1.12;
     if (monster) { u.voice = this.voices.find((v) => /david|mark|guy|male/i.test(v.name)) ?? u.voice; u.pitch = 0; u.rate = 0.9; }
     u.volume = Math.min(1, this.volume * 1.2);
+    u.onstart = () => this.onTalk(0.5 + text.length * 0.065);
     synth.speak(u);
   }
 }
