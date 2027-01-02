@@ -1,0 +1,5 @@
+GIỌNG BỘ ĐÀM VÀ GIỌNG DẪN TRẬN: NGUỒN VÀ GIẤY PHÉP
+Lời viết riêng cho game (src/audio/spokenLines.ts). Giọng đọc máy Kokoro-82M, giấy phép Apache 2.0 (https://huggingface.co/hexgrad/Kokoro-82M),
+cắt lặng hai đầu, lọc ù, cân độ to. Không dùng giọng người thật nào.
+- doi_m1…m6.bin: sáu giọng đồng đội, mọi chế độ. dich_*: thêm cho Đại Dịch. boss_*: thêm cho Vượt ải. trong_tai.bin: giọng dẫn trận.
+Làm lại hoặc thêm câu: node tools/radio-voice/doc_bo_dam.mjs <thư mục tạm>, rồi thêm --gop. Nghe lại bằng máy: node tools/radio-voice/nghe_lai.mjs <tệp .bin>.

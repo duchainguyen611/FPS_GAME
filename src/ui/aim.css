@@ -1,4 +1,4 @@
-/* Luyện aim: bảng chọn ở sảnh, bản gọn trong bảng tạm dừng, HUD trong lượt tập (docs/SANH_GAME.md) */
+/* Khởi động: bảng chọn ở sảnh, bản gọn trong bảng tạm dừng, HUD trong lượt tập (docs/SANH_GAME.md) */
 .aim-panel { width: 470px !important; }
 .aim-desc { margin: 2px 0 12px; font-size: 17px; line-height: 1.4; color: #e8ebf0; text-wrap: pretty; }
 .aim-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }

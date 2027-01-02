@@ -5,6 +5,7 @@ import { box, C, paint, tiledRoof } from '../hue/temple';
 import type { Drop, Zone } from './glbEdit';
 import { ell, flame, limb, slab, tube, V, type P } from './sculpt';
 import { lotusBud } from './thuDo';
+import { seaCoverGeometry } from './seaCoverArt';
 
 /**
  * Phố Biển: những hình còn giống công trình có thật được thay bằng vật cùng loại, cùng cỡ, cùng chỗ nhưng hư cấu (người dùng
@@ -238,6 +239,8 @@ export function shellTile(): THREE.CanvasTexture {
 export function retileWalls(glb: THREE.Object3D): void {
   glb.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    // Cửa cuốn: gờ nan bắt nắng quá gắt (độ nhám 0,5), vệt sáng mảnh hơn một điểm ảnh nên quầng sáng chớp cả mảng khi nhích chuột (2027-01-02)
+    if (m?.name === 'rolling') m.roughness = Math.max(m.roughness, 0.62);
     if (!m || m.name !== 'carving' || !m.map || m.userData.shell) return;
     const t = shellTile(); t.flipY = m.map.flipY; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; t.channel = m.map.channel;
     m.map = t; m.normalMap = null; m.userData.shell = true; m.needsUpdate = true;
@@ -246,7 +249,7 @@ export function retileWalls(glb: THREE.Object3D): void {
 
 /** Mọi hình thay thế của Phố Biển: một mesh, một lệnh vẽ. */
 export function buildPhoBien(): THREE.Mesh {
-  const mesh = new THREE.Mesh(mergeGeometries([unicornGeometry(), carpFountainGeometry(), brickTowerGeometry(), stoneworkGeometry()])!, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const mesh = new THREE.Mesh(mergeGeometries([unicornGeometry(), carpFountainGeometry(), brickTowerGeometry(), stoneworkGeometry(), seaCoverGeometry()])!, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'pho-bien-hu-cau';
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;

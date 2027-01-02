@@ -84,14 +84,17 @@ export class AngleChecker {
   private clearAcc = 0;
   private lastT = 0;
   private rearUntil = 0;
-  private nextRear = 0;
+  private nextRear = -1;
+  /** Lúc thôi ngắm góc gần nhất (để nghỉ một nhịp, không soi liên tiếp hai bên). */
+  private freeAt = -10;
 
   reset(t: number) {
     this.focus = null;
     this.clearAcc = 0;
     this.lastT = t;
     this.rearUntil = 0;
-    this.nextRear = t + ANGLES.rearCheckEvery[0];
+    this.freeAt = -10;
+    this.nextRear = -1;
   }
 
   /** Chọn điểm cần ngắm (hoặc null: nhìn theo hướng đi). Gọi mỗi nhịp suy nghĩ (10 Hz). */
@@ -100,7 +103,8 @@ export class AngleChecker {
     const dt = Math.min(0.25, Math.max(0, t - this.lastT));
     this.lastT = t;
 
-    // Ngoái lại sau lưng (người đi cuối)
+    // Ngoái lại sau lưng (người đi cuối). Hẹn giờ từ nhịp đầu của vòng: trước đây tính từ giây 0 của cả trận nên vòng nào cũng ngoái ngay lúc xuất phát
+    if (this.nextRear < 0) this.nextRear = t + ANGLES.rearCheckEvery[0];
     if (ctx.rearmost && t >= this.nextRear) {
       this.rearUntil = t + 0.7;
       const [a, b] = ANGLES.rearCheckEvery;
@@ -137,6 +141,7 @@ export class AngleChecker {
       if (this.clearAcc >= ANGLES.clearTime) { team.clear(c.id, t); this.focus = null; }
       else if (dist > ANGLES.range || moveOff > ANGLES.maxOffDeg * DEG || t - this.focusSince > ANGLES.dwell * 2.5) this.focus = null;
       else if (!visible && t - this.focusSince > ANGLES.dwell) this.focus = null;
+      if (!this.focus) this.freeAt = t;
     }
 
     if (!this.focus) {
@@ -148,8 +153,11 @@ export class AngleChecker {
         if (team.claimedByOther(c.id, ctx.me, t)) continue;
         const moveOff = Math.abs(wrap(yawOf(c.x - eye.x, c.z - eye.z) - ctx.moveYaw));
         if (moveOff > ANGLES.maxOffDeg * DEG) continue;
+        // Vừa soi xong: chỉ soi tiếp góc nằm gần hướng đang nhìn, không quật sang phía kia
+        const turn = Math.abs(wrap(yawOf(c.x - eye.x, c.z - eye.z) - ctx.yaw)) / DEG;
+        if (t - this.freeAt < ANGLES.rest && turn > ANGLES.restFreeDeg) continue;
         const p = team.prob(c, t, ctx.elapsed, ctx.enemySide);
-        if (p < 0.12) continue;
+        if (p < ANGLES.minProb * (1 + turn / ANGLES.turnCost)) continue;
         // Gần hơn thì nguy hiểm hơn một chút
         cands.push({ c, p: p * (1.2 - dist / (ANGLES.range * 2)) });
       }

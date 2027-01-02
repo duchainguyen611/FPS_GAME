@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bump, clamp, rnd, span, TAU, type Rig } from './ngo_khung';
+import { clamp, rnd, span, TAU, type Rig } from './ngo_khung';
 import { HEADS } from './tuat_hinh';
 
 const heads = ['M', 'L', 'R'] as const;
@@ -78,12 +78,12 @@ export class TuatFx {
     }
   }
 
-  update(t: number, p2: number, p3: number, live: number, open: number, rage: number, intro: number, dead: number) {
+  update(t: number, p2: number, p3: number, live: number, open: number, rage: number, landed: number, dead: number, gL = 0, gR = 0) {
     const { a, b, c, bolts, rig } = this, frame = Math.floor(t * 17);
     bolts.count = 0;
     for (const name of heads) {
       const [x, y, z] = HEADS[name], bone = 'head' + name, mid = name === 'M', s = mid ? 1.14 : 0.931;
-      const k = live * (mid ? 1 : span(p2, 0.36, 0.88)) * (1 - open * 0.91);
+      const k = live * (mid ? 1 : Math.max(span(p2, 0.36, 0.88), name === 'L' ? gL : gR)) * (1 - open * 0.91);
       if (k < 0.01) continue;
       for (const side of [-1, 1]) {
         rig.carry(bone, a.set(x + side * s * 0.425, y + 0.133 * s, z - 0.812 * s), a);
@@ -101,7 +101,7 @@ export class TuatFx {
       }
       if (!mid && p3 < 1) {
         rig.carry(bone, a.set(x, y, z), a);
-        this.draw(a, a, 1.91, 0.74 * k * (1 - p3));
+        this.draw(a, a, 1.91, (gL + gR > 0 ? 0.3 : 0.74) * k * (1 - p3));
       }
     }
     const breakUp = dead < 0 ? 0 : span(dead, 0.23, 1.34);
@@ -112,7 +112,7 @@ export class TuatFx {
       this.ring(-t, h + 0.637, 3.46 * charge, 0.91 * charge, 73);
     }
     // Tia lửa lóe dưới bàn chân khi tiếp đất và lúc gục xuống.
-    const age = intro >= 0 ? intro - 2.117 : dead - 1.885;
+    const age = landed >= 0 ? landed : dead - 1.885;
     if (age >= 0 && age < 1.1) {
       for (let i = 0; i < 64; i++) {
         const v = rnd(i, 19) * 4.2 + 1.9, d = age * (rnd(i, 5) * 5 + 1.3), ang = i * 2.4;
@@ -121,16 +121,6 @@ export class TuatFx {
         a.set((i % 2 ? 1.21 : -1.21) + Math.cos(ang) * d, y, -1.91 + Math.sin(ang) * d);
         b.copy(a); b.x -= Math.cos(ang) * 0.129; b.y -= (v - 15.4 * age) * 0.052;
         this.draw(a, b, 0.044, 1 - age);
-      }
-    }
-    const flash = intro >= 0 ? bump(intro, 4.79, 5.01, 5.29, 5.81) : 0;
-    if (flash > 0) {
-      for (const k of [-1, 1]) {
-        a.set(k * 1.83, 0.03, -1.1);
-        for (let j = 1; j <= 21; j++) {
-          b.set(k * (1.72 + j * 0.166 + rnd(frame, j, k) * 0.72), j * 0.49, -0.61 + rnd(frame, j, 4));
-          this.draw(a, b, 0.193, flash); a.copy(b);
-        }
       }
     }
     bolts.visible = bolts.count > 0;

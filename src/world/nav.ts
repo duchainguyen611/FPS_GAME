@@ -7,6 +7,8 @@ const BODY_R = 0.4;
 const BODY_H = 1.8;
 /** Sụt xuống tối đa coi là vẫn đi bộ (bám mặt khi xuống bậc / dốc, như moveCharacter). */
 const SNAP_DOWN = STEP_HEIGHT + 0.05;
+/** Đoạn đi lên cao hơn mức này (m) thì dò kỹ xem nhân vật có leo được thật không. */
+const CLIMB_CHECK = 0.6;
 /** Danh sách vật đặt trên một mặt dài hơn chừng này thì dò theo ô gần (covered) thay vì duyệt hết. */
 const COVER_SCAN = 12;
 /** Nhảy xuống tối đa (chỉ một chiều: từ trên cao xuống). */
@@ -406,7 +408,41 @@ export class NavGrid {
       h = this.settle(x, z, y);
       if (!this.clear(x, z, h)) return null;
     }
+    if (h - ha > CLIMB_CHECK && !this.climbable(ax, az, ha, bx, bz)) return null;
     return { y: h, drop };
+  }
+
+  /**
+   * Lên cao hơn một bậc: dò lại từng 4 cm đúng luật bước của nhân vật (stepUp trong collision.ts), mỗi bậc phải đứng lọt cả
+   * thân rồi mới lên bậc kế. Kệ hàng, vách nhiều tấm chồng nhau thì nhân vật không leo được, mà `settle` lại coi là cầu
+   * thang: bot nhận đường đó là đứng kẹt dưới chân kệ (chơi thử 2027-01-02, chợ Thành Phố).
+   */
+  private climbable(ax: number, az: number, ha: number, bx: number, bz: number): boolean {
+    const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.04);
+    let h = ha;
+    for (let s = 1; s <= steps; s++) {
+      const x = ax + ((bx - ax) * s) / steps, z = az + ((bz - az) * s) / steps, from = h;
+      for (let k = 0; ; k++) {
+        const top = this.blockTop(x, z, h);
+        if (top === -Infinity) break;
+        if (k > 4 || top - from > STEP_HEIGHT || (k > 0 && top - h > 0.1)) return false;
+        h = top;
+      }
+      const y = this.supportAt(x, z, h - STEP_HEIGHT + 0.01);
+      if (y > -Infinity && y < h) h = y;
+    }
+    return true;
+  }
+
+  /** Mặt trên cao nhất của các khối chạm thân người đứng ở độ cao h; -Infinity nếu không vướng gì. */
+  private blockTop(x: number, z: number, h: number): number {
+    let best = -Infinity;
+    for (const b of this.near[this.cellOf(x, z)]) {
+      if (!(x + BODY_R > b.minX && x - BODY_R < b.maxX && z + BODY_R > b.minZ && z - BODY_R < b.maxZ) || b.minY >= h + BODY_H) continue;
+      const top = b.ramp && walkableRamp(b) ? topIn(b, x, z, BODY_R) : b.maxY;
+      if (top > h + 1e-3 && top > best) best = top;
+    }
+    return best;
   }
 
   cellOf(x: number, z: number): number {

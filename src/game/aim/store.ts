@@ -1,4 +1,4 @@
-/** Luyện aim: nhớ lựa chọn và kỷ lục trên máy này (localStorage). */
+/** Khởi động: nhớ lựa chọn và kỷ lục trên máy này (localStorage). */
 import { WEAPONS, isGun } from '../weapons';
 import { AIM_DRILLS, AIM_OPTIONS, DEFAULT_AIM, type AimConfig, type AimOption } from './config';
 

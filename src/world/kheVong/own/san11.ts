@@ -1,3 +1,4 @@
+import { SIDE } from '../../../game/vucDa/config';
 import { hash, noise, type Layer, type V3 } from '../../saPa/kit';
 import type { Forge } from '../forge';
 import { floored, tracks } from '../ground';
@@ -124,6 +125,17 @@ const fall = (f: Forge, q: number) => {
   skin(f, ICE, P, BLUE, { k: (i, j) => (0.7 + h[j] * 0.4) * (0.88 + hash(i, q, 3) * 0.2) * GAIN, uv: (p) => [p[0] * 0.6, p[1] * 0.35] }); for (let i = 0; i < 16; i++) { const x = -2.5 + (i / 15) * 5, v = 0.25 + hash(i, q, 5) * 0.5, l = 0.6 + hash(i, q, 6) * 1.1, e = 1 - Math.abs(x / 2.85) ** 2.4; f.lathe(PAINT, x, 1 + v * (4.6 + e * 3.9) - l, -0.32 - 1.25 * v ** 1.5 + 0.4 - (1 - e) * 2.2, [[0, 0], [0.05, l * 0.45], [0.13, l]], 6, PALE); }
   for (let i = 0; i < 7; i++) mound(f, -2.7 + i * 0.9, 1.05, -0.5 - hash(i, q, 7) * 0.2, 0.75, 0.42 + hash(i, q, 8) * 0.25, 0.5, q + i); for (let i = 0; i < 7; i++) shard(f, -2.5 + i * 0.83, 1.1, -0.16, 0.13 + hash(i, q, 9) * 0.08, 0.6 + hash(i, q, 10) * 0.9, (i - 3) * 0.1, 0.12, q + i * 3); gloom(f, 2.5, 1.2, 6.5, 0.4);
 };
+/**
+ * Giá treo nhũ băng của việc riêng (SIDE.bang): cần gỗ chống lò đóng băng cắm vào vách trên miệng hang, hai thanh sắt néo lên vách, chùm nhũ mọc dưới đầu cần.
+ * Người dùng 2027-01-02: đồ tương tác không được lơ lửng. Khung tại chân chùm nhũ, vách ở phía −x.
+ */
+function jib(f: Forge, s: Forge, q: number) {
+  const Y = SIDE.bang.high + 0.35, hex = LOG[q % 4]; beam(f, WOOD, [-8.7, Y + 0.12, 0], [0.8, Y, 0], 0.34, 0.38, hex, 0.04); beam(f, WOOD, [0, Y - 0.02, -0.72], [0, Y - 0.02, 0.72], 0.3, 0.28, LOG[(q + 1) % 4], 0.035);
+  for (const m of [-1, 1]) { f.pipe(IRON, [[0.3, Y + 0.16, m * 0.1], [-9.3, 9.9, m * 0.5]], 0.035, 6, 0x5a5552); f.pipe(IRON, [[-4.2, Y + 0.2, m * 0.1], [-9.2, 8.7, m * 0.42]], 0.03, 6, 0x5a5552); }
+  for (const x of [0.3, -4.2]) f.box(IRON, x - 0.07, Y - 0.22, -0.2, x + 0.07, Y + 0.27, 0.2, 0x55504d); f.box(IRON, 0.72, Y - 0.2, -0.18, 0.83, Y + 0.2, 0.18, 0x4d4946);
+  snow(f, -7.4, -4.35, Y + 0.25, -0.15, 0.15, 0.13, q, 0.5); snow(f, -4.05, 0.2, Y + 0.21, -0.15, 0.15, 0.14, q + 3, 0.5); drip(s, -7.2, -0.7, Y - 0.17, 0.1, 15, 0.5, q + 7); drip(s, -7.0, -0.7, Y - 0.17, -0.1, 11, 0.42, q + 11);
+  for (const [x, z, h] of [[0.5, 0.05, 0.42], [-0.5, 0.06, 0.5], [0.05, 0.62, 0.38], [-0.04, -0.6, 0.46]]) f.lathe(PAINT, x, Y - 0.16 - h, z, [[0, 0], [0.045, h * 0.5], [0.09, h]], 6, PALE);
+}
 /** Mặt hồ đóng băng giữa sân, tuyết thổi phủ mép; hai đầu lối ván. */
 function pond(yd: Yard) {
   const s = 1.25, ok = (x: number, y: number) => x > 0.35 && y > 0.3 && x < yd.W - 0.35 && y < yd.D - 0.3 && floored(yd, x, y) && yd.toSolid(x, y) > 0.12, D = (x: number, y: number) => Math.hypot((x - 26) / 11.5, (y - 24) / 9.5) - N3(x * 0.3, y * 0.3, 5) * 0.4, h = 0.012;
@@ -141,7 +153,7 @@ function snowBank(yd: Yard, side: Side, a: number, b: number) {
 export const own: Own = {
   cover: (yd, p) => { if (p.name === 'ice') { iceBlock(yd, p); return true; } if (p.name === 'block') { hourglass(yd, p); return true; } if (p.name === 'pool') { ditch(yd, p); return true; } return false; }, wall, gate, lamp,
   dress: function* (yd) {
-    pond(yd); yield 'trang trí'; tracks(yd, [[26, 0.8], [25.4, 14], [26.8, 30], [26, 47]], 41, 0.7); yield 'trang trí';
+    pond(yd); yield 'trang trí'; for (const [i, [x, y]] of SIDE.bang.at.entries()) { const X = yd.wx(x), Z = yd.wz(y), r = x < yd.W / 2 ? 0 : Math.PI, f = yd.big(y), s = yd.small(y); f.at(X, 0, Z, r, () => s.at(X, 0, Z, r, () => jib(f, s, i))); } yield 'trang trí'; tracks(yd, [[26, 0.8], [25.4, 14], [26.8, 30], [26, 47]], 41, 0.7); yield 'trang trí';
     for (const [y, z, m] of [[0.3, 0.33, 1], [47.7, 0.02, 2]] as const) { const f = yd.big(y); f.at(yd.wx(26), 0, yd.wz(y) + z, 0, () => drip(f, -4, 4, 4.14, 0, 18, 0.62, m)); } corners(yd, -0.6, 5.5, (x, y, _, i) => { const f = yd.base(Math.max(0, y)), X = yd.wx(x), Z = yd.wz(y), m = x < 26 ? 1 : -1; for (let q = 0; q < 5; q++) shard(f, X + (hash(q, i) - 0.5), 0.9, Z + (q - 2) * 0.66, 0.3 + hash(q, i, 1) * 0.32, 1.8 + hash(q, i, 2) * 3.2, m * hash(q, i, 3) * 0.6, (q - 2) * 0.38, i * 9 + q); mound(f, X + m * 0.2, 1.05, Z, 0.5, 0.5, 1.9, i); });
     yield 'trang trí';
     yield* rig(yd, { lamps: [6, 19.2, 28.8, 42], lamp, own: [sled, tools, casks, winch], low, grass: 0, grand: { at: yd.D / 2, half: 3.1, draw: fall } }, (side, a, b) => snowBank(yd, side, a, b)); return [];

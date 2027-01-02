@@ -50,7 +50,7 @@ export class TyFx {
     this.glow.setColorAt(i, this.color.setHex(hex).multiplyScalar(power));
   }
 
-  update(t: number, intro: number, death: number, bell: number, magic: number, eye: number) {
+  update(t: number, death: number, bell: number, magic: number, eye: number) {
     const { glow, rocks, dummy, p, k: { bone: b } } = this;
     glow.count = rocks.count = 0;
     for (const side of [-1, 1]) {
@@ -82,15 +82,15 @@ export class TyFx {
         this.mote(p.x, p.y, p.z, i % 4 ? 0.12 : 1.47, 0x22ffbf, b.anTy.scale.x * (1 - u) * 0.56);
       }
     }
-    const emerging = intro >= 0 && intro < 1.85;
-    const age = emerging ? intro + 0.19 : intro > 0 ? intro - 2.07 : death - 2.27;
+    // Đá vụn bắn lên lúc thân đổ sập xuống sàn.
+    const age = death - 2.27;
     if (age >= 0 && age < 1.72) {
       const floor = Math.max(0, -this.k.root.position.y);
       for (let i = 0; i < 52; i++) {
-        const s = seed(i), a = i * 2.4, dt = age - seed(i + 10) * (emerging ? 0.58 : 0.16);
+        const s = seed(i), a = i * 2.4, dt = age - seed(i + 10) * 0.16;
         if (dt <= 0) continue;
         const d = (0.53 + dt * 3.8) * (0.53 + s), x = Math.cos(a) * d, z = -2.57 + Math.sin(a) * d * 0.53;
-        const y = dt * ((emerging ? 5 : 2) + 5.6 * seed(i + 26) - dt * 8.3);
+        const y = dt * (2 + 5.6 * seed(i + 26) - dt * 8.3);
         const size = (0.047 + 0.147 * seed(i + 18)) * clamp(1 + 3 * y);
         if (size === 0) continue;
         dummy.position.set(x, floor + y, z); dummy.rotation.set(i + dt * 5, a + dt * 3, dt);

@@ -31,7 +31,7 @@ export function quill(c: Carve, at: XYZ, dir: XYZ, len: number, w: number, out: 
 }
 
 export function dauModel() {
-  const rig = new Rig(), C = carver('dau', false), sides = [['L', -1], ['R', 1]] as const;
+  const rig = new Rig(), C = carver('dau', false), /* lông đuôi mềm, không bóng như thép: bóng thì nắng hắt thành đốm trắng nhảy từ lông này sang lông kia lúc bay (người dùng 2027-01-02) */ S = carver('dau-duoi', false), sides = [['L', -1], ['R', 1]] as const;
   rig.bone('body', [0, 2.4, 0.25]); rig.bone('chest', [0, 3.2, 0.05], 'body'); rig.bone('neck', [0, 4.55, -0.12], 'chest'); rig.bone('nec1', [0, 4.95, -0.3], 'neck'); rig.bone('head', [0, 5.3, -0.5], 'nec1'); rig.bone('jaw', [0, 5.24, -0.78], 'head'); rig.bone('comb', [0, 5.7, -0.55], 'head'); rig.bone('com1', [0, 6.0, 0.0], 'comb');
   for (const [n, k] of sides) {
     rig.bone('wat' + n, [k * 0.13, 5.12, -0.9], 'jaw'); rig.bone('gate' + n, [k * 0.6, SUN[1], SUN[2]], 'chest'); rig.bone('pad' + n, [k * 1.0, 4.55, 0], 'chest');
@@ -43,7 +43,7 @@ export function dauModel() {
   const legs = sides.map(([, k]) => new Limb(rig, k < 0 ? 'c' : 'd', 'body', [[k * 0.6, 2.3, 0.2], [k * 0.82, 1.6, -0.42], [k * 0.78, 0.95, 0.3], [k * 0.8, SOLE, -0.02]], [0, 0, -1]));
   const WR = (k: number): XYZ => [k * 1.62, 2.35, -0.25], arms = sides.map(([, k]) => new Limb(rig, k < 0 ? 'a' : 'b', 'chest', [[k * 1.12, 4.4, -0.08], [k * 1.52, 3.4, 0.12], WR(k)], [0, 0, 1])); arms.forEach((l, i) => handBones(rig, l, WR(i ? 1 : -1), i ? 1 : -1, HAND));
   rig.bone('dao', [0, 0, 0]); rig.bone('dao2', [0, 0, 0]); rig.bone('ring', [0, 0, 0]); rig.bone('knot', [-1, 0, 0], 'ring'); rig.bone('long', [0, 0, 0]); for (let i = 0; i < SHOTS; i++) rig.bone('phi' + i, [0, 0, 0]); for (let i = 0; i < FLOCK; i++) rig.bone('chim' + i, [0, 0, 0]);
-  const both = new Clay(rig, C), night = new Clay(rig, C), dawn = new Clay(rig, C), iron = new Clay(rig, C), mail = new Clay(rig, C), war = new Clay(rig, C), dao = new Clay(rig, C), edge = new Clay(rig, C), hot = new Clay(rig, C), eye = new Clay(rig, C), weak = new Clay(rig, C), ring = new Clay(rig, C), knot = new Clay(rig, C), shot = new Clay(rig, C), flock = new Clay(rig, C), relic = new Clay(rig, C);
+  const both = new Clay(rig, C), night = new Clay(rig, C), dawn = new Clay(rig, C), fan = new Clay(rig, S), comet = new Clay(rig, S), iron = new Clay(rig, C), mail = new Clay(rig, C), war = new Clay(rig, C), dao = new Clay(rig, C), edge = new Clay(rig, C), hot = new Clay(rig, C), eye = new Clay(rig, C), weak = new Clay(rig, C), ring = new Clay(rig, C), knot = new Clay(rig, C), shot = new Clay(rig, C), flock = new Clay(rig, C), relic = new Clay(rig, C);
 
   // ── Thân lông: bản đồng tối (pha 1, 2) và bản trắng vàng (pha 3)
   const T = new Hull([[0, 1.7, 0.42, 0.1], [0, 1.9, 0.38, 0.55, 0.52], [0, 2.45, 0.2, 0.84, 0.78], [0, 3.15, 0.04, 1.02, 0.94], [0, 3.85, -0.06, 1.1, 0.98], [0, 4.4, -0.06, 0.9, 0.78], [0, 4.8, -0.16, 0.5, 0.5], [0, 4.92, -0.2, 0.08]], [0, 0, -1]);
@@ -55,8 +55,8 @@ export function dauModel() {
     legs.forEach((l, i) => { const k = i ? 1 : -1, c = clay.chain(l.names.slice(0, 2), 0.18, true), H = new Hull([[k * 0.5, 2.55, 0.25, 0.42], [k * 0.62, 2.2, 0.1, 0.5, 0.56], [k * 0.78, 1.72, -0.3, 0.36, 0.4], [k * 0.82, 1.42, -0.2, 0.24, 0.26], [k * 0.8, 1.25, -0.02, 0.1]], [0, 0, -1]); c.sweep(base, H.knots, [1, 0, 0], 9, 1, 0.04); for (let r = 0; r < 4; r++) for (let q = 0; q < 8; q++) { const t = 0.24 + r * 0.15, a = ((q + (r % 2) * 0.5) / 8) * TAU, p = H.at(t, a, 0.01), n = H.out(t, a); quill(c, [p.x, p.y, p.z], [n.x * 0.35, -1, n.z * 0.35 - 0.25], 0.56, 0.32, [n.x, 0.2, n.z], tones[(r + q) % tones.length], [n.x * 0.12, 0, n.z * 0.12], 3, q + r * 9); } });
   }
   // Đuôi: chùm lông liềm (pha 1, 2) và đuôi sao chổi (pha 3)
-  const tn = night.chain(['tail0', 'tail1', 'tail2'], 0.4, true); for (let i = -6; i <= 6; i++) { const u = i / 6, big = 1 - Math.abs(u) * 0.35; for (const s of [0, 1]) quill(tn, [u * 0.32, 2.15 - s * 0.12, 0.7 + s * 0.05], [u * (0.55 + s * 0.35), -0.02 - s * 0.32 - Math.abs(u) * 0.25, 1], (3.7 - s * 1.2) * big, 0.46, [u * 0.4, 1, 0.1], s ? ramp(0x6a2a1c, RED, 0xe8a04a) : i % 2 ? ramp(0x2f4a42, 0x4c7a62, 0xd9b45c) : ramp(0x2b3b3c, 0x3f6458, 0xb8924a), [u * 0.12, -0.42, 0], 5, i + s * 20); }
-  const td = dawn.chain(['tail0', 'tail1', 'tail2', 'tail3'], 0.45, true); for (let i = -6; i <= 6; i++) { const u = i / 6, L = 4.5 - Math.abs(u) * 1.5 - (i % 2 ? 0.6 : 0); quill(td, [u * 0.35, 2.1 + 0.08 * (i % 2), 0.7], [u * 0.42, -0.2 - 0.08 * (i % 2), 1], L, 0.44, [u * 0.4, 1, 0.1], FLAME[Math.abs(i) % 2], [u * 0.1 + 0.06 * (i % 2 ? 1 : -1), -0.12, 0], 6, i); }
+  S.metal.roughness = 0.86; S.metal.metalness = 0.02; const tn = fan.chain(['tail0', 'tail1', 'tail2'], 0.4, true); for (let i = -6; i <= 6; i++) { const u = i / 6, big = 1 - Math.abs(u) * 0.35; for (const s of [0, 1]) quill(tn, [u * 0.32, 2.15 - s * 0.12, 0.7 + s * 0.05], [u * (0.55 + s * 0.35), -0.02 - s * 0.32 - Math.abs(u) * 0.25, 1], (3.7 - s * 1.2) * big, 0.46, [u * 0.4, 1, 0.1], s ? ramp(0x6a2a1c, RED, 0xe8a04a) : i % 2 ? ramp(0x2f4a42, 0x4c7a62, 0xd9b45c) : ramp(0x2b3b3c, 0x3f6458, 0xb8924a), [u * 0.12, -0.42, 0], 5, i + s * 20); }
+  const td = comet.chain(['tail0', 'tail1', 'tail2', 'tail3'], 0.45, true); for (let i = -6; i <= 6; i++) { const u = i / 6, L = 4.5 - Math.abs(u) * 1.5 - (i % 2 ? 0.6 : 0); quill(td, [u * 0.35, 2.1 + 0.08 * (i % 2), 0.7], [u * 0.42, -0.2 - 0.08 * (i % 2), 1], L, 0.44, [u * 0.4, 1, 0.1], FLAME[Math.abs(i) % 2], [u * 0.1 + 0.06 * (i % 2 ? 1 : -1), -0.12, 0], 6, i); }
 
   // ── Cổ, đầu: dùng chung cả ba pha (mỏ vàng, mào đỏ)
   const N = new Hull([[0, 4.3, 0, 0.62, 0.6], [0, 4.75, -0.18, 0.5, 0.5], [0, 5.1, -0.38, 0.4, 0.4], [0, 5.4, -0.52, 0.34, 0.34]], [0, 0, -1]), nk = both.chain(['chest', 'neck', 'nec1', 'head'], 0.2, true); nk.sweep(0xe9dabb, N.knots, [1, 0, 0], 10, 2, 0.04);
@@ -261,7 +261,7 @@ export function dauModel() {
   }
 
   const mats = { eyes: glow(0xff8308), weak: lit(0.4), hot: lit(1.2), edge: glow(0x33fff2, 1), knot: glow(0xff9a2a), fly: lit(1.5) };
-  const m = { both: both.skin(), night: night.skin(), dawn: dawn.skin(), iron: iron.skin(), mail: mail.skin(), war: war.skin(), dao: dao.skin(), edge: edge.skin(mats.edge), hot: hot.skin(mats.hot), eye: eye.skin(mats.eyes), weak: weak.skin(mats.weak), ring: ring.skin(), knot: knot.skin(mats.knot), shot: shot.skin(mats.fly), flock: flock.skin(mats.fly), relic: relic.skin() };
+  const m = { both: both.skin(), night: night.skin(), dawn: dawn.skin(), fan: fan.skin(), comet: comet.skin(), iron: iron.skin(), mail: mail.skin(), war: war.skin(), dao: dao.skin(), edge: edge.skin(mats.edge), hot: hot.skin(mats.hot), eye: eye.skin(mats.eyes), weak: weak.skin(mats.weak), ring: ring.skin(), knot: knot.skin(mats.knot), shot: shot.skin(mats.fly), flock: flock.skin(mats.fly), relic: relic.skin() };
   m.dao.name = 'truongDao';
   m.edge.name = 'luoiNgoc';
   return { rig, legs, arms, mats, m };

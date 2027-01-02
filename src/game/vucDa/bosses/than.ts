@@ -2,9 +2,14 @@
 import * as THREE from 'three';
 import { singing, type Voice } from '../mouth';
 import { setGlow } from '../sculpt';
-import type { BossPose, BossView } from '../zodiac';
-import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, span, TAU } from './ngo_khung';
+import { craft, type BossPose, type BossView } from '../zodiac';
+import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, span, TAU, wrap } from './ngo_khung';
 import { curl, hold, trailing } from './ngo_nguoi';
+import { drumPhase, RIP } from '../boast';
+import { Rock } from '../films/rock';
+import { ROCKS } from '../films/rockData';
+import { Way } from '../films/way';
+import { SpiritLimbs } from '../spirit';
 import { ThanFx } from './than_fx';
 import { LINKS, PALM, SEG, SOLE, thanModel } from './than_hinh';
 
@@ -19,22 +24,28 @@ const _g = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3
 /** Bàn tay có lòng quay về `n`, ngón chĩa về `f`. */
 const palmTo = (k: number, n: THREE.Vector3, f: THREE.Vector3, out: THREE.Quaternion) => { _a.copy(n).multiplyScalar(-k).normalize(); _b.copy(f).negate(); _b.addScaledVector(_a, -_b.dot(_a)).normalize(); return out.setFromRotationMatrix(_m.makeBasis(_a, _b, _c.crossVectors(_a, _b))); };
 
+/** Phim ra mắt: giờ rời nóc cầu; cao độ bàn chân trên nóc cầu băng tải ở vách trái và ở chỗ phóng (xem `overpass` trong world/kheVong/props.ts); rơi nhanh bằng chừng này m/giây². */
+const LEAP = .74, G = 18;
+/** Sườn núi bên trái và nóc cầu băng tải, đo thật; `END`: khựng lại ở đâu so với chỗ đứng cuối (phải, sâu vào). */
+const END = [-11.4, -5] as const, TOP = new Rock(ROCKS.than), SPOT = new Way([{ t: 0, x: 24, y: 30, h: 0 }], TOP), roofAt = (X: number) => TOP.ride(24 + X, 30 + END[1], 0.9), roof0 = roofAt(END[0]);
 /** Thân · Lục Tý Hầu Vương. Pha 1 hai tay và xích móc, pha 2 mở cặp tay giữa nâng quặng, pha 3 đủ sáu tay, đôi cột đồng và bánh răng ngực. */
 export const view = (): BossView => {
   const { rig, arms, legs, mats, m } = thanModel(), B = rig.b, q = { ...REST }, to = { ...REST }, beat = new Beat(), morph = new Morph(), cur: Arms = new Float32Array(6 * N), goal: Arms = new Float32Array(6 * N);
-  const fx = new ThanFx(rig.root);
+  const fx = new ThanFx(rig.root), spirit = new SpiritLimbs(rig.root, new Set(arms.slice(2).flatMap((l) => rig.list.filter((o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (l.names.includes(q.name)) return true; return false; }).map((o) => o.name))), 0x2a0d3a, 0xffb648);
   const gait = new Gait([{ x: -1.25, z: -1.95, walk: 0.25, run: 0.5 }, { x: 1.25, z: -1.95, walk: 0.75, run: 0.62 }, { x: -0.85, z: 0.1, walk: 0, run: 0 }, { x: 0.85, z: 0.1, walk: 0.5, run: 0.14 }], { walk: 1.5, dash: 2.6, lift: 0.36, leap: 0.6, duty: 0.62, fly: 0.36, v0: 5, v1: 10, arm: 1.5 });
   let dark = 0, fresh = true, spin = 0, turn = 0, t0 = -1; const rock = [0, 0, 0], thrown = [false, false, false], aim = [0, 1, 2].map(() => new THREE.Vector3()), seen = [false, false, false], pilS = [0, 0], hand = Array.from({ length: 6 }, () => new THREE.Vector3()), P = Array.from({ length: 25 }, () => new THREE.Vector3()), pc = [new THREE.Vector3(), new THREE.Vector3()], pd = [new THREE.Vector3(), new THREE.Vector3()];
   // Giữ thế thả cột gần nhất. Lúc bị hạ, hai cột có thể đã lăn xa hoặc đang nằm dưới đất.
+  /** Lúc đứng nói: khuỷu từng tay chĩa về đâu, lòng bàn tay quay về đâu (hệ thân), và đang theo đó mấy phần. */ const bend = Array.from({ length: 6 }, () => new THREE.Vector3(0, -1, 0)), palm = Array.from({ length: 6 }, () => new THREE.Vector3(0, 0, -1)); let held = 0;
   const releasePose = [0,1].map(() => ({ at: new THREE.Vector3(), rot: new THREE.Quaternion(), size: 0 }));
   const falling = [false,false];
   let lastPose = false;
-  const reset = () => { lastPose = false; falling.fill(false); Object.assign(q, REST); gait.reset(); morph.reset(); dark = spin = turn = 0; fresh = true; rock.fill(0); thrown.fill(false); seen.fill(false); pilS.fill(0); t0 = -1; };
+  let from: BossPose | null = null, steep = 1; /* Chỗ đá nghiêng thì bàn chân hạ theo phía thấp để gót không hở. */ const under = (x: number, z: number) => { const c = SPOT.under(from!, x, z); let low = c; for (let n = 0; n < 8; n++) low = Math.min(low, SPOT.under(from!, x + 0.45 * Math.cos((n * Math.PI) / 4), z + 0.45 * Math.sin((n * Math.PI) / 4))); return c - 0.5 * Math.min(0.5, c - low) * steep; };
+  const reset = () => { lastPose = false; gait.ground = null; falling.fill(false); Object.assign(q, REST); gait.reset(); morph.reset(); dark = spin = turn = 0; fresh = true; rock.fill(0); thrown.fill(false); seen.fill(false); pilS.fill(0); t0 = -1; };
   const A = (j: number, x: number, y: number, z: number, fist = 0.5, ground = 0) => { const o = j * N; goal[o] = x; goal[o + 1] = y; goal[o + 2] = z; goal[o + 3] = fist; goal[o + 4] = ground; };
   const both = (p: number, x: number, y: number, z: number, fist = 0.5, ground = 0) => { A(p * 2, x, y, z, fist, ground); A(p * 2 + 1, x, y, z, fist, ground); };
   function update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     morph.read(b.phase, dt); beat.read(b, t); Object.assign(to, REST);
-    const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead, ph0 = b.phase === 0; let x = b.x, z = b.z, y = b.y, rate = 7, hop = 0, flyPil = -1, slam = -1;
+    const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead, ph0 = b.phase === 0; let x = b.x, z = b.z, y = b.y, rate = 7, hop = 0, face = 0, perch = 0, dashing = false, flyPil = -1, slam = -1;
     const s1 = Math.sin(t * 1.3), s2 = Math.sin(t * 0.9 + 1); to.look = gaze(b, x, z, b.yaw, 0.9);
     // Thế nghỉ từng pha
     const fold = (p: number) => both(p, 0.42 + (p - 1) * 0.1, 3.95 - (p - 1) * 0.5, 1.22, 0.45);
@@ -61,29 +72,24 @@ export const view = (): BossView => {
       to.spread = !a && st === 'ready' ? 1 : 0;
     }
     if (st === 'intro') {
-      // Đu chéo từ giàn trên cao, buông xích rồi nện hai tay.
-      const i = b.introT, flight = span(i, .36, 2.48), release = span(i, 1.87, 2.47);
-      const far = 6.2*(1-flight), across = -1.48*(1-flight);
-      x += Math.sin(b.yaw)*far + Math.cos(b.yaw)*across;
-      z += Math.cos(b.yaw)*far - Math.sin(b.yaw)*across;
-      hop = (3.24 - 1.87*flight + .44*Math.sin(6*flight)) * (1-release);
+      // Phi trên nóc cầu băng tải từ vách trái, khựng ở mép nóc nhìn xuống, phóng chéo ra giữa sân rồi nện hai tay. X, Y: lệch khỏi chỗ đứng theo sân (phải, sâu vào).
+      const i = b.introT, u = clamp((i + 3.5) / 2.6), fly = clamp((i - LEAP) / (2.48 - LEAP)), air = i > LEAP && i < 2.48, ts = (2.48 - LEAP) * fly;
+      const X = i < LEAP ? mix(-54, END[0], 1 - (1 - u) ** 1.12) : END[0] * (1 - fly), Y = END[1] * (1 - fly), gaze = span(i, -.86, -.5) * (1 - span(i, .5, .8)), sink = bump(i, .38, .66, .7, .8);
+      x += Math.sin(b.yaw) * Y - Math.cos(b.yaw) * X; z += Math.cos(b.yaw) * Y + Math.sin(b.yaw) * X;
+      hop = i < LEAP ? roofAt(X) : air ? roof0 * (1 - fly) + G / 2 * ts * (2.48 - LEAP - ts) : 0;
+      face = Math.PI / 2 * (1 - span(i, 1.25, 2.3)) * (1 - .05 * gaze); dashing = i < LEAP; perch = span(X, -27, -22);
       rate = 23;
       to.look = 0;
       if (i < 2.48) {
-        to.air = 1-release;
-        to.slack = release;
-        to.hx = mix(2.54-across, 3.46, release);
-        to.hy = mix(14.37-hop, .19, release);
-        to.hz = mix(2.41-far, -.63, release);
-        to.cr = release;
-        to.yaw = -.32*(1-release);
-        to.pitch = (.19-.43*flight)*(1-release);
-        to.roll = .16*(1-release);
-        to.head = -.2+.22*flight;
-        to.rage = .3+flight*.66;
-        to.jaw = .13+.54*flight;
-        A(1,mix(1.6,1.25,release),mix(6.59,.52,release),mix(-.22,-1.95,release),1,release);
-        A(0,mix(2.31,1.25,release),mix(3.63,.52,release),-1.89,.97,release);
+        const up = span(i, .74, 1.16) * (1 - span(i, 2.16, 2.46)), down = span(i, 2.2, 2.46);
+        rate = i < .7 ? 9 : 15;
+        to.cr = mix(1, 0, up) * (1 - .3 * gaze) ; to.air = air ? 1 - down : 0;
+        to.dy = -.55 * sink; to.look = -1.05 * gaze; to.head = -.12 * gaze - .18 * up + .2 * down; to.neck = -.2 * gaze;
+        to.pitch = -.3 * sink + .34 * up - .4 * down; to.roll = .12 * up;
+        to.rage = .35 + .65 * Math.max(gaze, up); to.jaw = .14 + .2 * gaze + .5 * up;
+        both(0, mix(1.25, .95, up), mix(.52, 6.75, up), mix(-1.95, -.3, up) - .2 * down, 1, air ? 0 : 1);
+        // Xích: kéo lê sau lưng lúc chạy, tung lên vẽ vòng sau đầu lúc bay, quật xuống theo cú nện
+        to.slack = air ? .25 : .8; to.hx = mix(mix(1.9, 4.9, up), 3.46, down); to.hy = mix(mix(.2, 8.6, up), .19, down); to.hz = mix(mix(4.6, 2.6, up), -.63, down);
       } else {
         const land = bump(i,2.39,2.53,2.64,3.24), rise = span(i,3.12,4.05);
         const roar = bump(i,4.22,4.67,5.39,6.16), lift = bump(i,4.01,4.53,5.63,6.42);
@@ -147,21 +153,53 @@ export const view = (): BossView => {
       }
       to.hx = 3.14; to.hz = -1.77;
     } else { const c = (t * 0.15) % 1, sc = bump(c, 0.5, 0.54, 0.68, 0.72) * (1 - gait.move); to.jaw += 0.25 * bump(c, 0.2, 0.23, 0.27, 0.33); to.head += 0.06 * s2 + 0.1 * bump(c, 0.2, 0.22, 0.26, 0.31); if (ph0 && sc > 0.4) A(0, 0.75, 4.3 + 0.12 * Math.sin(t * 17), -1.0, 0.35); if (sc > 0) to.look += 0.3 * sc; }
+    // Đang nói "Sáu cánh tay này sẽ xé xác các ngươi!": đứng thẳng đấm ngực, chụm hai nắm tay ghì lấy rồi xé toạc sang hai bên; bốn tay bóng làm theo trễ một nhịp.
+    // `grip[j]`: khuỷu tay chĩa về đâu, lòng bàn tay quay về đâu, để khuỷu và cổ tay gập như tay người
+    const s = b.boast ?? 0, boast = b.boast === undefined ? 0 : span(s, 0, .11) * (1 - span(s, .9, .99));
+    held = damp(held, boast > 0 ? 1 : 0, 9, dt);
+    if (boast > 0) {
+      const hold = span(s, .46, .57), rip = span(s, RIP - .03, RIP + .05), drum = boast * (1 - hold), o = drumPhase(s), strain = hold * (1 - rip), shiver = .05 * Math.sin(t * 47) * strain;
+      for (const i of [0, 1]) {
+        const k = i ? 1 : -1, far = ease(.5 + .5 * Math.sin(o + i * Math.PI));   // 0: nắm tay chạm ngực, 1: vung ra trước
+        const x = mix(mix(1.02, 1.5, far), mix(.52, 3.05, rip), hold), y = mix(mix(3.95, 3.7, far), mix(4.05, 4.75, rip), hold), z = mix(mix(-1.05, -1.75, far), mix(-1.95, -1.0, rip), hold);
+        // Đi thẳng từ chỗ tay đang giơ vào ngực: lấy thế chống đất làm gốc thì tay vừa giơ lên lại hạ xuống (người dùng 2027-01-02)
+        const o0 = i * N; A(i, mix(goal[o0], x, boast), mix(goal[o0 + 1], y, boast) + shiver, mix(goal[o0 + 2], z, boast), mix(1, .12, rip), goal[o0 + 4] * (1 - boast));
+        bend[i].set(k, mix(-.3, -.75, rip), mix(.35, .15, hold)); palm[i].set(0, mix(.1, mix(-1, .25, rip), hold), mix(1, mix(.15, -1, rip), hold));
+      }
+      to.yaw = .09 * Math.sin(o) * drum; to.roll = .03 * Math.sin(o) * drum; to.cr = mix(to.cr, .1 * strain, boast); to.dy = -.05 * drum * Math.abs(Math.cos(o)) - .22 * strain; to.dz = .12 * strain - .2 * rip; to.pitch = .07 * drum - .16 * strain + .16 * rip; to.head = .12 * rip; to.neck = .05; to.look *= .3; to.rage = 1; rate = rip > 0 ? 20 : 15;
+      // Tay bóng: xòe cao và xòe ngang như nan quạt, khép nhẹ lúc ghì, bung hết cỡ lúc xé
+      const late = span(s, RIP, RIP + .09), shut = strain * (1 - late);
+      both(1, mix(.9, 2.75 - .75 * shut + .25 * late, boast), mix(4.2, 6.35 - .5 * shut + .12 * s2, boast), mix(.9, -.05 - .55 * shut, boast), .2);
+      both(2, mix(.9, 2.85 - .8 * shut + .3 * late, boast), mix(3.8, 3.35 + .2 * shut + .12 * s1, boast), mix(.9, -.1 - .7 * shut, boast), .2);
+      for (let j = 2; j < 6; j++) { const k = j % 2 ? 1 : -1; bend[j].set(k * (j < 4 ? .55 : .3), -1, .35); palm[j].set(-k * .25, j < 4 ? 0 : .25, -1); }
+    }
+    const mk = craft(b);
+    if (mk && ph0) {   // Quăng móc lên cầu băng tải: xoay móc trên đầu, phóng vút lên mắc vào dầm, giật mạnh cho chắc rồi buông xích; cái móc còn lại treo ở đó
+      const u = mk.t, pre = clamp((u + 0.45) / 0.95), up = span(u, 0.5, 0.72), free = span(u, 1.2, 1.6), tug = bump(u, 0.82, 0.94, 1.02, 1.2), dx = mk.x - x, dz = mk.z - z, c = Math.cos(b.yaw), s = Math.sin(b.yaw), tx = dx * c - dz * s, tz = dx * s + dz * c, o = t * mix(6, 15, pre), k = ease(pre * 1.6);
+      to.cr = mix(0.25, 1, free); to.rage = 1 - free; to.look = clamp(wrap(Math.atan2(-tx, -tz)), -1, 1) * (1 - free); to.head = 0.3 * (1 - free); to.neck = 0.12 * (1 - free); to.jaw = 0.15 + 0.5 * bump(u, 0.45, 0.6, 1, 1.2); to.pitch = 0.1 * pre * (1 - up) + 0.16 * up * (1 - free) - 0.2 * tug; to.dy = -0.12 * pre - 0.42 * tug; to.dz = 0.25 * tug;
+      if (up <= 0) { to.slack = 0; to.hx = 0.9 + Math.cos(o) * 1.7 * k; to.hy = 7.3; to.hz = -0.4 + Math.sin(o) * 1.7 * k; A(1, 1.1, 6.35, -0.2, 1); rate = 15; }
+      else if (free <= 0) { to.slack = 0; to.hx = tx; to.hy = mk.y + 11.9 - y; to.hz = tz; const l = Math.hypot(tx, tz) || 1; A(1, 1.15 + 0.7 * (tx / l), mix(6.9, 5.1, tug), 0.9 * (tz / l), 1); rate = u < 0.8 ? 30 : 18; }
+      else { to.slack = free; to.hx = mix(tx * 0.35, 2.7, free); to.hy = mix(6, 0.19, free); to.hz = mix(tz * 0.35, -0.63, free); A(1, 1.6, mix(4.6, 1.6, free), -0.9, 0.9); rate = 9; }
+      A(0, 1.45, mix(3.1, 1.5, free), -1.6, 0.7, 0);
+    } else if (mk) {   // Nện hai nắm đấm xuống sân cho cầu băng tải rung, thùng quặng nứt rơi xuống
+      const u = mk.t, k = span(u, -0.45, -0.05) * (1 - span(u, 0.02, 0.14)), hit = span(u, 0.04, 0.16) * (1 - span(u, 0.55, 1)); to.cr = 0.3 + 0.5 * hit; to.rage = Math.max(k, hit); to.jaw = 0.2 + 0.6 * hit; to.pitch = 0.18 * k - 0.24 * hit; to.dy = -0.35 * hit; to.head = 0.15 * k; rate = u > 0 && u < 0.3 ? 30 : 11;
+      if (k > 0.02) both(0, 0.9, mix(3.4, 6.4, k), mix(-1.2, -0.4, k), 1); else if (hit > 0.02) both(0, 1.1, 0.5, -2.35, 1, 1);
+    }
     if (weak) to.open = 1; if (fresh) { Object.assign(q, to); cur.set(goal); } chase(q, to, rate, dt); { const k = 1 - Math.exp(-rate * 1.15 * dt); for (let i = 0; i < cur.length; i++) cur[i] += (goal[i] - cur[i]) * k; } fresh = false;
     dark = dead ? span(el, 1.55, 3.32) : 0; const live = 1 - dark; spin += dt * q.gear; turn = a === 'C' && beat.on ? turn + dt * mix(3, 13, h < 0 ? w : 1) : damp(turn, Math.round(turn / Math.PI) * Math.PI, 6, dt);
 
-    for (const i of [0, 1]) { const k = i ? 1 : -1, f = gait.feet[i], g = gait.feet[i + 2]; f.x = k * 1.25; f.z = -1.95; g.x = k * (0.85 + 0.35 * q.splay + 0.22 * q.cr); g.z = 0.1 + 0.35 * q.cr; }
-    if (st === 'intro' || q.air > 0.5) gait.reset(); y += hop; gait.update(x, y, z, b.yaw, dt); const move = gait.move, run = gait.run, ph = gait.clock * TAU, br = Math.sin(t * 1.9), sway = move * Math.sin(ph);
-    rig.root.position.set(x, y, z); rig.root.rotation.y = b.yaw;
+    gait.ground = dashing ? under : null; const roof = dashing ? perch : 0; steep = 1 - roof; if (dashing) from = b; for (const i of [0, 1]) { const k = i ? 1 : -1, f = gait.feet[i], g = gait.feet[i + 2]; f.x = k * mix(1.25, 0.52, roof); f.z = -1.95; g.x = k * (0.85 + 0.35 * q.splay + 0.22 * q.cr) * mix(1, 0.5, roof); g.z = 0.1 + 0.35 * q.cr; }
+    if ((st === 'intro' && !dashing) || q.air > 0.5) gait.reset(); y += hop; gait.update(x, y, z, b.yaw + face, dt); const move = gait.move, run = gait.run, ph = gait.clock * TAU, br = Math.sin(t * 1.9), sway = move * Math.sin(ph);
+    rig.root.position.set(x, y, z); rig.root.rotation.y = b.yaw + face;
     rig.set('body', q.pitch - 0.95 * q.cr + 0.1 * run * Math.sin(ph + 0.9), q.yaw * 0.55 + 0.07 * sway, q.roll + 0.045 * sway - gait.spin * 0.04, 0.05 * sway, q.dy - 0.72 * q.cr + move * 0.07 * Math.cos(ph * 2) + 0.02 * br, q.dz + 0.6 * q.cr);
     rig.set('chest', 0.02 * br, q.yaw * 0.55 - 0.12 * sway + q.look * 0.12, 0); B.chest.scale.setScalar(1 + 0.014 * br);
     rig.set('neck', q.neck * 0.6 + 0.45 * q.cr - 0.4 * q.pitch, q.look * 0.4 - q.yaw * 0.3, 0); rig.set('head', q.head + q.neck * 0.4 + 0.42 * q.cr - 0.4 * q.pitch + 0.03 * br, q.look * 0.5 - q.yaw * 0.3, 0.06 * Math.sin(t * 0.7)); q.jaw = singing(b.kind, q.jaw, voice); rig.set('jaw', -q.jaw);
     const lean = q.pitch - 0.95 * q.cr; for (const [n, k] of [['L', -1], ['R', 1]] as const) {
       for (let i = 0; i < 4; i++) rig.set('fea' + n + i, (i ? 0.05 : 0.1) * Math.sin(t * 2.1 - i * 0.7 + k) - 0.12 * move - 0.1 * q.air + 0.06 * q.head, 0, k * 0.05 * Math.sin(t * 1.6 - i * 0.6));
-      rig.set('sash' + n, -lean * 0.8 + 0.1 * Math.sin(t * 1.9 + k) + 0.25 * sway * k - 0.5 * q.air + 1.1 * q.sit, 0, k * 0.05); rig.set('sasb' + n, 0.12 * Math.sin(t * 1.9 - 0.8 + k) - 0.2 * run - 0.35 * q.air + 0.25 * q.sit); rig.set('scar' + n, 0.12 * Math.sin(t * 1.7 + k) - 0.15 * run + 0.35 * q.sit, k * 0.1 * Math.sin(t * 1.3), 0); rig.set('scab' + n, 0.2 * Math.sin(t * 1.7 - 0.9 + k) + 0.25 * q.sit, k * 0.16 * Math.sin(t * 1.5 - 0.8), 0);
+      rig.set('sash' + n, -lean * 0.8 + 0.1 * Math.sin(t * 1.9 + k) + 0.25 * sway * k - 0.5 * q.air + 1.1 * q.sit - 0.65 * roof, 0, k * 0.05); rig.set('sasb' + n, 0.12 * Math.sin(t * 1.9 - 0.8 + k) - 0.2 * run - 0.35 * q.air + 0.25 * q.sit - 0.3 * roof); rig.set('scar' + n, 0.12 * Math.sin(t * 1.7 + k) - 0.15 * run + 0.35 * q.sit, k * 0.1 * Math.sin(t * 1.3), 0); rig.set('scab' + n, 0.2 * Math.sin(t * 1.7 - 0.9 + k) + 0.25 * q.sit, k * 0.16 * Math.sin(t * 1.5 - 0.8), 0);
       const pg = clamp(p2 * 1.6 - (k > 0 ? 0.35 : 0.2)); B['pad' + n].scale.setScalar(Math.max(0.001, ease(pg) * (1 + 0.3 * Math.sin(pg * Math.PI)))); const o = q.open * (b.phase === 2 ? 1 : 0); rig.set('gate' + n, 0, -k * 2.05 * o, 0, k * 0.14 * o, 0, 0); B['gate' + n].scale.setScalar(Math.max(0.001, ease(p3 * 1.5 - 0.3)));
     }
-    rig.set('back', -lean * 0.5 + 0.08 * Math.sin(t * 1.6) + 0.1 * move + 0.5 * q.air + 0.9 * q.sit); rig.set('bac1', 0.12 * Math.sin(t * 1.6 - 0.8) + 0.15 * move + 0.4 * q.sit);
+    rig.set('back', -lean * 0.5 + 0.08 * Math.sin(t * 1.6) + 0.1 * move + 0.5 * q.air + 0.9 * q.sit - 0.55 * roof); rig.set('bac1', 0.12 * Math.sin(t * 1.6 - 0.8) + 0.15 * move + 0.4 * q.sit);
     const o0 = q.open * (ph0 ? 1 : 0); B.sock.scale.setScalar(Math.max(0.001, 1 - ease(p2 * 2))); rig.set('lidA', 1.9 * o0, 0, 0, 0, 0.08 * o0, 0); rig.set('lidB', -1.9 * o0, 0, 0, 0, -0.08 * o0, 0); const gr = Math.max(0.001, ease(p3 * 1.5 - 0.3)); rig.set('gear', 0, 0, spin, 0, 0, 0); B.gear.scale.setScalar(gr); rig.set('hub', 0, 0, 0); B.hub.scale.setScalar(gr); B.palm.scale.setScalar(b.phase === 1 ? Math.max(0.001, q.open) : 0.001);
     const sight = dead ? 1-span(el,1.95,2.83) : st === 'intro' ? 1-bump(b.introT,2.34,2.53,3.24,3.56) : 1;
     B.eyeL.scale.y = B.eyeR.scale.y = Math.max(.001,sight);
@@ -178,9 +216,11 @@ export const view = (): BossView => {
 
     for (let j = 0; j < 6; j++) {
       const l = arms[j], p = j >> 1, k = j % 2 ? 1 : -1, o = j * N, gd = clamp(cur[o + 4]), up = clamp((cur[o + 1] - 4.6) / 1.6); let fist = cur[o + 3];
-      rig.carry('chest', _w.set(k * cur[o], cur[o + 1], cur[o + 2] - 0.25 * sway * k * (p ? 0.4 : 1) * (1 - gd)), _g); if (gd > 0.01) { _w.set(k * cur[o], cur[o + 1], cur[o + 2]); if (!p && ph0 && st !== 'exposed') { const f = gait.feet[j]; _w.set(f.out.x, f.out.y + 0.52, f.out.z + 0.1); } _g.lerp(_w, ease(gd)); }
+      rig.carry('chest', _w.set(k * cur[o], cur[o + 1], cur[o + 2] - 0.25 * sway * k * (p ? 0.4 : 1) * (1 - gd)), _g); if (gd > 0.01) { _w.set(k * cur[o], cur[o + 1], cur[o + 2]); if (!p && ph0 && st !== 'exposed') { const f = gait.feet[j]; _w.set(f.out.x, f.out.y + 0.52 + roof * (0.17 * gait.move - 0.18 * j * (1 - gait.move)), f.out.z + 0.1); } _g.lerp(_w, ease(gd)); }
       _pole.set(k * 0.85, -0.35 * up + 0.1 * gd, 0.65 - 0.2 * up); const folded = p > 0 && cur[o + 2] > 0.95 && cur[o] < 0.9; if (folded) _pole.set(k * 1, 0.1, -0.15);
+      if (held > .002) _pole.lerp(_w.copy(bend[j]).normalize(), held);
       l.reach(_g, 0, _pole); trailing(l, FRONT, _q);
+      if (held > .002) { _d.copy(l.ankle).sub(l.knee).normalize(); _w.crossVectors(_d, palm[j]).multiplyScalar(k); _q.slerp(trailing(l, _w, _s), held); }
       const rk = p === 1 ? j - 2 : j === 0 ? 2 : -1, carry = rk >= 0 ? clamp(rock[rk] * 1.4) * (thrown[rk] ? 0 : 1) * clamp(up * 2.2) : 0; if (carry > 0.02) { _q.slerp(palmTo(k, _d.set(-k * 0.35, 1, 0), _w.set(k * 0.35, 0.25, 0.85), _s), carry); fist = mix(fist, 0.12, carry); }
       if (j === 0 && b.phase === 1 && q.open > 0.02) { _q.slerp(palmTo(k, _d.set(0, 0.06, -1), _w.set(-0.25, 1, 0), _s), ease(q.open)); fist = mix(fist, -0.12, q.open); }
       const pi = j >= 4 ? j - 4 : eOn && p === 1 ? j - 2 : -1, gp = pi >= 0 && pilS[pi] > 0.3 && havePil && flyPil < 0 && !dead && st !== 'exposed' ? 1 : 0;
@@ -188,7 +228,7 @@ export const view = (): BossView => {
       l.foot.scale.setScalar(j === 0 && b.phase === 1 ? 1 + 0.25 * q.open : 1); curl(rig, l, k, fist, -1.65*clamp(fist)); hand[j].set(-k * 0.2 * PALM, -0.46 * PALM, 0).applyQuaternion(l.foot.quaternion).add(l.ankle);
       // Mỗi đoạn tay dùng xương độc lập. Thu cả ba về đúng ổ vai trước khi bung.
       if (p > 0) {
-        const growth = Math.max(.001, span(p === 1 ? p2 : p3, .22, .61));
+        const growth = Math.max(.001, span(p === 1 ? p2 : p3, .22, .61), ph0 ? boast : 0);
         for (const name of l.names) {
           const joint = B[name];
           joint.scale.setScalar(growth);
@@ -234,7 +274,7 @@ export const view = (): BossView => {
       }
       O.quaternion.copy(_q); O.scale.setScalar(Math.max(0.001, s));
     }
-    lastPose = true;
+    lastPose = true; spirit.show(ph0 ? boast : 0, t);
     // Xích: đường cong từ nắm tay phải tới móc, chia đều từng khúc
     { const H = hand[1]; _a.set(q.hx, q.hy, q.hz); if (st === 'solve' || dead) _a.y = Math.max(0.16, _a.y); _b.copy(H).add(_a).multiplyScalar(0.5); _c.set(mix(_b.x, H.x + 0.25, q.slack), mix(_b.y - 0.02 * H.distanceTo(_a), -0.35, q.slack), mix(_b.z, H.z, q.slack)); let L = 0; for (let i = 0; i < 25; i++) { const u = i / 24, v = 1 - u; P[i].copy(H).multiplyScalar(v * v).addScaledVector(_c, 2 * u * v).addScaledVector(_a, u * u); if (P[i].y < 0.13 && y - b.y < 0.1) P[i].y = 0.13; if (i) L += P[i].distanceTo(P[i - 1]); }
       const n = Math.min(LINKS, Math.max(1, Math.round(L / SEG))), step = L / n; let i = 1, run0 = 0; _d.copy(P[0]); for (let s = 0; s < LINKS; s++) { const o = B['link' + s]; if (s >= n) { o.position.copy(_d); o.scale.setScalar(0.001); continue; } const end = (s + 1) * step; while (i < 24 && run0 + P[i].distanceTo(P[i - 1]) < end) { run0 += P[i].distanceTo(P[i - 1]); i++; } _w.copy(P[i]).sub(P[i - 1]); const l = Math.max(1e-4, _w.length()); _w.multiplyScalar(clamp((end - run0) / l)).add(P[i - 1]); o.position.copy(_d); _g.copy(_w).sub(_d); const g = Math.max(1e-3, _g.length()); o.quaternion.setFromUnitVectors(Z, _g.divideScalar(g)); o.scale.set(1, 1, g / SEG); _d.copy(_w); }
@@ -247,7 +287,7 @@ export const view = (): BossView => {
       }
     }
     for (let i = 0; i < 2; i++) {
-      const l = legs[i], f = gait.feet[i + 2], k = i ? 1 : -1; _g.set(f.out.x, f.out.y + SOLE, f.out.z); let toe = -0.8 * clamp(f.lift / 0.7) - 0.3 * clamp(f.lift * 3); if (q.air > 0.01) { rig.carry('body', _w.set(k * 0.72, 1.17 - .37 * k, -.28 + .92 * k), _w); _g.lerp(_w, ease(q.air)); toe = mix(toe, i ? -.71 : .61, q.air); } if (q.sit > 0.01) { _g.lerp(_w.set(k * 1.15, 0.36, -1.35 - 0.2 * k), q.sit); toe = mix(toe, 0.95, q.sit); }
+      const l = legs[i], f = gait.feet[i + 2], k = i ? 1 : -1; _g.set(f.out.x, f.out.y + SOLE, f.out.z); let toe = -0.8 * clamp(f.lift / 0.7) - 0.3 * clamp(f.lift * 3); toe *= 1 - 0.7 * roof; if (q.air > 0.01) { rig.carry('body', _w.set(k * 0.72, 1.17 - .37 * k, -.28 + .92 * k), _w); _g.lerp(_w, ease(q.air)); toe = mix(toe, i ? -.71 : .61, q.air); } if (q.sit > 0.01) { _g.lerp(_w.set(k * 1.15, 0.36, -1.35 - 0.2 * k), q.sit); toe = mix(toe, 0.95, q.sit); }
       l.reach(_g, 0, _pole.set(k * (0.35 + 0.35 * q.cr + 0.3 * q.splay), 0.55 * q.sit, -1)); l.foot.quaternion.setFromEuler(_e.set(toe, -k * (0.18 + 0.2 * q.splay), 0, 'YXZ'));
     }
     m.ore.visible = rock[0] + rock[1] + rock[2] > 0.02; m.pil.visible = B.pil0.scale.x > .01 || B.pil1.scale.x > .01; m.spark.visible = p3 > 0.5 && (a === 'C' || q.rage > 0.6) && !dead && Math.sin(t * 47) > -0.3;

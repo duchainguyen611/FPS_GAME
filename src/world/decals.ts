@@ -493,7 +493,8 @@ export function buildDecals(map: MapData, visual: THREE.Object3D | null = null):
   tex.anisotropy = 8;
   const mat = new THREE.MeshStandardMaterial({
     map: tex, transparent: true, depthWrite: false, roughness: 0.92,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    // Khoảng đẩy cố định, nhỏ hơn cửa và mái hiên (NUDGE ở hue/decor.ts): tờ giấy khuất sau cửa thì vẫn khuất
+    polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4,
   });
   mat.name = 'decal_atlas';
   const mesh = new THREE.Mesh(geo, mat);

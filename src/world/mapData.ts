@@ -13,9 +13,14 @@ import FLAG_POLE_BOXES from './maps/flagPoleBoxes.json';
 import { FLAGS_IN_PLAY } from './wallFlags';
 import HOLE_PATCH from './maps/holePatch.json';
 import { northRailBoxes, openNorthBeach } from './fiction/northBeach';
+import { seaCoverBoxes } from './maps/seaCover';
 import { beachPalmBoxes, dropOldPalmBoxes, streetPalmBoxes } from './fiction/palmSpots';
 import { moveTrunkBoxes } from './trees/spots';
 import { MAP_PROPS, type MapProp } from './maps/mapProps';
+import { cutBoxes } from './maps/mapCuts';
+import { moveBoxes } from './maps/mapMoves';
+import { addRowBoxes, inFill } from './maps/houseRows';
+import { tuckBoxes } from './maps/houseTuck';
 
 /**
  * Các bản đồ, lấy từ file .glb trong public/assets/map/ (scripts/import-map.mjs xuất hộp va chạm,
@@ -71,7 +76,7 @@ export const INFECTION_MAPS: { id: MapId; name: string; file: string | null }[] 
 export const VUC_DA_MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'khe_vong', name: 'Vượt ải', file: null },
 ];
-/** Bản đồ riêng của Luyện aim, dựng hoàn toàn bằng code (world/aimRange/). */
+/** Bản đồ riêng của Khởi động, dựng hoàn toàn bằng code (world/aimRange/). */
 export const AIM_MAPS: { id: MapId; name: string; file: string | null }[] = [
   { id: 'truong_ban', name: 'Thao Trường', file: null },
 ];
@@ -256,15 +261,15 @@ interface MapJson {
 }
 /**
  * Ô đặt bom nới rộng cho phe Công (người dùng 2026-12-26), thay ô ghi trong file .glb: ôm cả vật che để đặt được ở mọi phía của chúng.
- * Khu không có ở đây giữ ô của file (Hà Nội B quanh hồ đã 25 × 27 m). Huế: SITES trong hue/layout.ts. Đổi thì chạy lại gen:lineups.
+ * Thành Phố A, B thu lại theo sân đã hẹp (người dùng 2027-01-02). Khu không có ở đây giữ ô của file (Hà Nội B quanh hồ đã 25 × 27 m). Huế: SITES trong hue/layout.ts. Đổi thì chạy lại gen:lineups.
  */
 const SITE_RECTS: Partial<Record<GlbMapId, Partial<Record<SiteId, Rect>>>> = {
   ha_noi: { A: { minX: -42, minZ: -24, maxX: -22, maxZ: -4 } },
-  sai_gon: { A: { minX: -74, minZ: 12, maxX: -54, maxZ: 30 }, B: { minX: 39, minZ: 13, maxX: 57, maxZ: 31 }, C: { minX: -14, minZ: 21, maxX: 6, maxZ: 38 } },
+  sai_gon: { A: { minX: -73, minZ: 12, maxX: -56, maxZ: 28 }, B: { minX: 40, minZ: 14, maxX: 56, maxZ: 30 }, C: { minX: -14, minZ: 21, maxX: 6, maxZ: 38 } },
   da_nang: { A: { minX: 37, minZ: -35, maxX: 59, maxZ: -19 }, B: { minX: -58, minZ: -34, maxX: -42, maxZ: -19 } },
 };
 /** Tâm khu (đích của bot) khi chỗ ghi trong file bị vật che thêm chiếm. */
-const SITE_CENTERS: Partial<Record<GlbMapId, Partial<Record<SiteId, P>>>> = { ha_noi: { A: { x: -32, z: -11.6, y: 0 } } };
+const SITE_CENTERS: Partial<Record<GlbMapId, Partial<Record<SiteId, P>>>> = { ha_noi: { A: { x: -32, z: -11.6, y: 0 } }, sai_gon: { A: { x: -62, z: 16.8, y: 0 } } };
 /** Chỗ sơn chữ khu khi giữa ô có vật che. */
 const SITE_LETTERS: Partial<Record<GlbMapId, MapData['letterAt']>> = { ha_noi: { A: { x: -30.4, z: -8.6 } } };
 const JSONS: Record<GlbMapId, MapJson> = { ha_noi: haNoi as MapJson, sai_gon: saiGon as MapJson, da_nang: daNang as MapJson };
@@ -411,8 +416,13 @@ function buildGenericMap(id: GlbMapId): MapData {
   let { shapes, boxes } = readColliders(j);
   if (id === 'da_nang') { shapes = openNorthBeach(shapes); boxes = dropOldPalmBoxes(openNorthBeach(boxes)); boxes.push(...northRailBoxes(), ...streetPalmBoxes(), ...beachPalmBoxes()); }   // đầu phố bắc nhìn thẳng ra biển
   if (id !== 'da_nang') { shapes = moveTrunkBoxes(id, shapes); boxes = moveTrunkBoxes(id, boxes); }   // thân cây ngả, cây đã dời: trees/spots.ts
+  shapes = cutBoxes(id, shapes); boxes = cutBoxes(id, boxes);   // đồ thừa đã bỏ: maps/mapCuts.ts
+  shapes = moveBoxes(id, shapes); boxes = moveBoxes(id, boxes);   // vật dời sang chỗ khác: maps/mapMoves.ts
+  shapes = tuckBoxes(id, shapes); boxes = tuckBoxes(id, boxes);   // nhà góc lùi vào cho rộng lối: maps/houseTuck.ts
+  shapes = addRowBoxes(id, shapes); boxes = addRowBoxes(id, boxes);   // dãy nhà kéo vào sân: maps/houseRows.ts
   const glbShapes = shapes.length;
   boxes.push(...holePatchBoxes(id));
+  if (id === 'da_nang') { const sea = seaCoverBoxes(); shapes.push(...sea); boxes.push(...sea.map((b) => ({ ...b }))); }   // thuyền hoa, vỏ sò: maps/seaCover.ts
   const props = MAP_PROPS[id] ?? [];
   for (const p of props) {
     const b: AABB = { minX: p.min[0], minY: p.min[1], minZ: p.min[2], maxX: p.max[0], maxY: p.max[1], maxZ: p.max[2], kind: p.kind };
@@ -436,7 +446,7 @@ function buildGenericMap(id: GlbMapId): MapData {
     glbShapes,
     auto: true,
     midName: meta.mid,
-    grid: j.navGrid.rows.map((r) => r.split('')),
+    grid: j.navGrid.rows.map((r, i) => r.split('').map((ch, c) => (inFill(id, ORIGIN + (c + 0.5) * CELL, ORIGIN + (i + 0.5) * CELL) ? '#' : ch))),
     boxes,
     shapes,
     zones: [

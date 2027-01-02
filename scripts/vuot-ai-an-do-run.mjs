@@ -8,7 +8,7 @@ const pick = Object.values(GIFTS).filter((g) => !what || g.tier === what || what
 const list = [...floors.map((floor) => ({ id: '', tier: '', floor })), ...pick.map((g) => ({ id: g.id, tier: g.tier, floor: FLOOR[g.tier] }))].flatMap((q) => Array.from({ length: +n }, (_, s) => ({ ...q, seed: 901 + s })));
 for (const q of list.filter((_, i) => i % +jobs === +j)) {
   const b = new Bench('thuong', q.seed, { dt: 1 / 30, standIn: true }), m = b.mode, need = q.id && ['incense', 'time_seal', 'twin_seal'].includes(q.id) ? ['firecracker', 'med_beacon'] : [];
-  for (const c of b.chars) { const s = m.slot(c); s.took = q.id ? [...need, q.id] : []; for (const id of s.took) { m.gifts.taken(s, id); if (GIFTS[id].set === 'forge') s.gun.primary = id; } }
+  for (const c of b.chars) { const s = m.slot(c); s.took = q.id ? [...need, q.id] : []; for (const id of s.took) { m.gifts.taken(s, id); if (GIFTS[id].set === 'forge') s.gun.relic = true; } }
   if (q.id === 'piggy' || q.id === 'dragon_grow') for (const c of b.chars) m.slot(c).g[q.id].n = q.id === 'piggy' ? 3 : 1;   // giữa chừng quãng dùng
   m.jump(q.floor); if (q.id === 'piggy' || q.id === 'dragon_grow') for (const c of b.chars) m.slot(c).g[q.id].n = q.id === 'piggy' ? 3 : 1;
   const t0 = b.time; let took = 0; const fx = m.onFx; m.onFx = (e) => { if (e.k === 'took') took += e.dmg; fx(e); };

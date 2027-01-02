@@ -1,5 +1,5 @@
 /**
- * Thao trường (map của chế độ Luyện aim): mọi số đo ở đây, hộp va chạm (data.ts) và hình (build.ts) cùng đọc nên luôn khớp nhau.
+ * Thao trường (map của chế độ Khởi động): mọi số đo ở đây, hộp va chạm (data.ts) và hình (build.ts) cùng đọc nên luôn khớp nhau.
  * Đơn vị mét. Người chơi đứng giữa sân (0, 0). Bắc (−Z): bảng ghìm súng. Đông (+X): dãy vách phản xạ. Tây, nam: bậc khán đài cho bia đứng cao thấp.
  */
 import type { AABB, BoxKind } from '../collision';

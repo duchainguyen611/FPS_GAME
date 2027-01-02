@@ -7,7 +7,7 @@ import { add, block, quadN, sheet, tube, unit } from './shape';
  * Mái Di Tích Cổ: ngói ống từng hàng thật, dốc võng, góc hất, bờ nóc và đầu đao cong. Mặt mái nhấp nhô quanh hộp dốc va chạm;
  * mái thấp với tới được chỉ lệch vài cm, mái cao (trên 4 m) mới võng và hất nhiều.
  */
-const CRYSTAL = 0x7fe6e0, TAU = 6.28319;
+const TAU = 6.28319;
 /** Một hàng ngói ống + máng ngói cạnh nó dọc theo các điểm `P(s, t, lên)`; `T`: mốc chia theo dốc. */
 function row(k: Kit, l: Layer, P: (s: number, t: number, up: number) => V3, N: (t: number) => V3, S: V3, s: number, w: number, rr: number, T: number[], len: number, id: number) {
   const v0 = Math.floor(hash(id, 3) * 8) / 8, g = 214 + (hash(id, 5) * 41 | 0), hex = (g << 16) | (g << 8) | g, J = 3, off = (hash(id, 7) - 0.5) * 0.012, c = Array.from({ length: J + 1 }, (_, j) => { const a = (j / J) * Math.PI; return [-Math.cos(a), Math.sin(a)]; });
@@ -75,10 +75,8 @@ export function roof(k: Kit, r: Roof) {
     tube(k, 'granite', pts, rad, 5, 0xccc8b6, 1, true);
   }
   if (!royal || hi - lo < 6) return;
-  // Đỉnh nóc hư cấu: viên pha lê trên trăng khuyết, mây cuộn thấp dần hai bên
-  const c = (lo + hi) / 2, b = Math.min(1, (hi - lo) / 13), top = y1 + bh + 0.06, gem = V(c, 0, top + 0.3 * b);
-  k.lathe('glow', gem[0], gem[1], gem[2], [[0, 0], [0.17 * b, 0.28 * b], [0.12 * b, 0.46 * b], [0, 0.8 * b]], 6, CRYSTAL);
-  tube(k, 'gilt', Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (1.06 + (i / 12) * 0.88); return V(c + Math.cos(a) * 0.52 * b, 0, top + (0.56 + Math.sin(a) * 0.52) * b); }), Array.from({ length: 13 }, (_, i) => (0.022 + 0.07 * Math.sin((i / 12) * Math.PI)) * b), 7, 0xc8b070);
+  // Chỉ giữ các cuộn mây bằng đá trên nóc.
+  const c = (lo + hi) / 2, b = Math.min(1, (hi - lo) / 13), top = y1 + bh + 0.06;
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) scroll(c + s * (0.95 + i * 0.72) * b, top - 0.06, s, (0.3 - i * 0.07) * b, i % 2 ? 0x9fb4b0 : 0xd4d0be, 'granite');
 }
 

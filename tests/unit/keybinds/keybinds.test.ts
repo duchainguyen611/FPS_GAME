@@ -81,4 +81,28 @@ describe('Keybinds', () => {
     expect(keyLabel('ControlRight')).toBe('Ctrl');
     expect(keyLabel('Digit4')).toBe('4');
   });
+
+  it('~ là bảng ấn của đội, H là bảng ấn của riêng mình, nhãn của ~ là ~', () => {
+    const kb = new Keybinds(memStore());
+    expect(kb.get('powers')).toEqual(['Backquote', null]); expect(kb.get('ownSeals')).toEqual(['KeyH', null]);
+    expect(kb.translate('Backquote')).toBe('Backquote');
+    expect(kb.translate('KeyH')).toBe('KeyH');
+    expect(keyLabel('Backquote')).toBe('~');
+  });
+
+  it('bản lưu phím cũ chưa đổi phím này: vẫn có ~; đã tự đổi thì giữ nguyên', () => {
+    const old = (powers: (string | null)[], v?: number) => new Keybinds(memStore({ [KEYBINDS_STORAGE_KEY]: JSON.stringify({ reload: ['KeyV', null], powers, v }) }));
+    for (const kept of [old(['KeyH', null]), old(['Backquote', 'KeyH'], 2)]) {
+      expect(kept.get('powers')).toEqual(['Backquote', null]); expect(kept.get('ownSeals')).toEqual(['KeyH', null]);
+      expect(kept.translate('KeyV')).toBe('KeyR');
+    }
+    for (const own of [old(['KeyJ', null]), old(['KeyJ', 'KeyH'], 2)]) { expect(own.get('powers')).toEqual(['KeyJ', null]); expect(own.get('ownSeals')).toEqual(['KeyH', null]); }
+  });
+
+  it('đã bỏ ~ ở bản mới thì lần sau mở game không tự thêm lại', () => {
+    const store = memStore(), kb = new Keybinds(store);
+    kb.set('powers', 0, 'KeyJ');
+    expect(new Keybinds(store).translate('KeyJ')).toBe('Backquote');
+    expect(new Keybinds(store).get('powers')).toEqual(['KeyJ', null]);
+  });
 });

@@ -52,7 +52,7 @@ export interface Person { x: number; y: number; z: number }
 
 /** Mặt đất quanh chỗ chết (nhớ từng ô đã dò): sàn, bậc thang thật, thềm, và mặt trên của các xác đang nằm. */
 export class Field {
-  private cells = new Map<number, number>(); private low = new Map<number, number>();
+  private cells = new Map<number, number>(); private low = new Map<number, number>(); private quads = new Map<number, number>();
   private walls = new Map<number, boolean>();
   private x0: number; private z0: number;
   constructor(private w: BodyWorld, x: number, private y: number, z: number, private slabs: Slab[] = [], readonly cell: number = CORPSE.cell) {
@@ -72,8 +72,10 @@ export class Field {
   }
   /** Mặt đỡ ở (x, z), tính cả người nằm bên dưới: cao nhất trong 4 ô quanh điểm, để mũi bậc thang không lọt giữa hai ô dò. */
   top(x: number, z: number): number {
-    const u = (x - this.x0) / this.cell, v = (z - this.z0) / this.cell, i = Math.floor(u), j = Math.floor(v);
-    return Math.max(this.topAt(i, j), this.topAt(i + 1, j), this.topAt(i, j + 1), this.topAt(i + 1, j + 1));
+    const u = (x - this.x0) / this.cell, v = (z - this.z0) / this.cell, i = Math.floor(u), j = Math.floor(v), k = this.key(i, j);
+    let h = this.quads.get(k);
+    if (h === undefined) this.quads.set(k, h = Math.max(this.topAt(i, j), this.topAt(i + 1, j), this.topAt(i, j + 1), this.topAt(i + 1, j + 1)));
+    return h;
   }
   private topAt(i: number, j: number): number {
     if (!this.slabs.length) return this.at(i, j);
@@ -140,6 +142,9 @@ const WEIGHT = [1.6, 1.3, 1.6, 1.6, 0.7, 0.7, 0.7, 0.7, 1, 0.8, 1, 0.8, 1.6, 0.8
 const TIP: Record<string, THREE.Vector3> = { Head: V(0, 0.2, 0), Neck: V(0, 0.2, 0), Foot_L: V(0, 0, 0.18), Foot_R: V(0, 0, 0.18) };
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = V(), _a = V(), _b = V(), UP = V(0, 1, 0), X = V(1, 0, 0);
+const _dp = V(), _ds = V();
+/** Hướng thế giới đọc thẳng từ ma trận đang đúng (getWorldQuaternion tính lại cả chuỗi xương cha mỗi lần hỏi). */
+const rotOf = (o: THREE.Object3D, out: THREE.Quaternion) => { o.matrixWorld.decompose(_dp, out, _ds); return out; };
 interface Try { pose: EndPose; yaw: number; x: number; z: number; score: number }
 
 /**
@@ -157,18 +162,21 @@ const NAMES = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm
 export class CorpseSolver {
   /** Bộ xương nháp: chép vị trí khớp, tỉ lệ của bộ xương thật; thử dáng ở đây, không đụng tới hình đang vẽ. */
   private bones = new Map<string, THREE.Object3D>(); private root = new THREE.Object3D();
+  /** Xương thật theo tên, tìm một lần lúc dựng. */
+  private real = new Map<string, THREE.Object3D>();
   private pts = new Map<THREE.Object3D, THREE.Vector3[]>(); private few = new Map<THREE.Object3D, THREE.Vector3[]>();
   private field: Field | null = null;
-  constructor(liveRoot: THREE.Object3D, private live: THREE.Object3D, parts: BodyPart[]) {
+  constructor(liveRoot: THREE.Object3D, live: THREE.Object3D, parts: BodyPart[]) {
     const twin = new Map<THREE.Object3D, THREE.Object3D>([[liveRoot, this.root]]);
     const copy = (o: THREE.Object3D): THREE.Object3D => {
       let t = twin.get(o); if (t) return t;
       t = new THREE.Object3D(); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); t.name = o.name;
+      t.quaternion._onChange(() => { /* bộ xương nháp chỉ dùng quaternion: khỏi đổi sang góc Euler ở mỗi lần thử */ });
       twin.set(o, t); copy(o.parent!).add(t);
       return t;
     };
     live.updateMatrixWorld(true);
-    const real = new Map<string, THREE.Object3D>();
+    const real = this.real;
     for (const n of NAMES) { const b = live.getObjectByName(n); if (b) { real.set(n, b); this.bones.set(n, copy(b)); } }
     // Điểm của vật gắn cứng (bàn tay 5 ngón) quy về xương gần nhất
     for (const { bone, points } of parts) {
@@ -181,7 +189,7 @@ export class CorpseSolver {
   }
   get ready() { return this.bones.size === NAMES.length; }
   /** Xương thật ứng với một tên. */
-  bone(n: string) { return this.live.getObjectByName(n)!; }
+  bone(n: string) { return this.real.get(n)!; }
 
   /** Đặt bộ xương vào dáng cuối của một kiểu ngã, chân ở (x, y, z). */
   private put(p: EndPose, x: number, y: number, z: number, yaw: number) {
@@ -319,7 +327,7 @@ export class CorpseSolver {
 
   /** Xoay một xương quanh trục thế giới `axis` góc `a` tính từ hướng gốc `q0` (thế giới). */
   private aim(b: THREE.Object3D, axis: THREE.Vector3, a: number, q0: THREE.Quaternion) {
-    b.parent!.getWorldQuaternion(_pq).invert();
+    rotOf(b.parent!, _pq).invert();
     b.quaternion.copy(_pq.multiply(_q.setFromAxisAngle(axis, a)).multiply(q0));
     b.updateMatrixWorld(true);
   }

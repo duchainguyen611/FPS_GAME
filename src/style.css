@@ -87,7 +87,6 @@ body.rehearsing #hud { z-index: 60; opacity: 0.004; }
 .portrait.dead .ava { filter: grayscale(1) brightness(0.45); }
 .portrait.dead .pname { color: #888; text-decoration: line-through; }
 .portrait.me { outline: 2px solid #fff; }
-.portrait .hpbar { position: absolute; left: 0; bottom: 0; height: 3px; background: #9f9; }
 .score { width: 46px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; border-radius: 4px; }
 .score.blue { background: rgba(33,96,230,0.85); } .score.orange { background: rgba(240,107,18,0.85); }
 #timer-box { background: rgba(0,0,0,0.65); padding: 2px 14px; border-radius: 4px; text-align: center; min-width: 86px; }
@@ -104,11 +103,12 @@ body.rehearsing #hud { z-index: 60; opacity: 0.004; }
 #row-deathmatch .pkills { position: absolute; inset: auto 0 13px; background: #151820; text-align: center; font-size: 11px; font-weight: 700; line-height: 12px; }
 #row-deathmatch .pname { background: #151820; font-size: 9px; line-height: 10px; text-overflow: ellipsis; }
 
-#bigmap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); z-index: 30; pointer-events: none; }
+#bigmap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30; pointer-events: none; }
 #bigmap.hidden { display: none; }
-#bigmap canvas { width: min(82vh, 82vw); height: min(82vh, 82vw); border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
-#bigmap .bigmap-hint { margin-top: 10px; color: #eee; font-size: 14px; text-align: center; text-shadow: 0 1px 2px #000; line-height: 1.5; }
-#radar { position: absolute; top: 12px; left: 12px; width: 200px; height: 200px; border-radius: 6px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15); }
+#bigmap canvas { width: min(82vh, 82vw); height: min(82vh, 82vw); }
+/* Nền bản đồ trong suốt: cất tâm ngắm kẻo lọt qua giữa bản đồ */
+#hud:has(#bigmap:not(.hidden)) #crosshair { visibility: hidden; }
+#radar { position: absolute; top: 12px; left: 12px; width: 200px; height: 200px; border-radius: 50%; }
 #zone-name { position: absolute; top: 218px; left: 12px; width: 200px; text-align: center; font-size: 13px; color: #ddd; }
 #radio { position: absolute; top: 240px; left: 12px; width: 300px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .rd { background: rgba(0,0,0,0.5); border-left: 3px solid #6c9dff; padding: 3px 8px; font-size: 13px; color: #e8e8e8; animation: rdIn 0.2s ease-out; }
@@ -176,7 +176,11 @@ tr.sep td { height: 8px; }
 #end-score { font-size: 40px; font-weight: 800; margin-bottom: 14px; }
 
 /* ─── Giai đoạn 3 ─── */
-#flash-white { position: absolute; inset: 0; background: #fff; opacity: 0; }
+/* Trên FPS (15) và toàn bộ HUD, kể cả bản đồ lớn (30 trong HUD). Menu tạm dừng (20) vẫn dùng được. */
+#hud.blinded { z-index: 19; }
+#flash-white { display: none; position: absolute; inset: 0; z-index: 100; background: #fff; pointer-events: none; }
+#hud.blinded #flash-white { display: block; }
+#hud.blinded ~ #vcursor { visibility: hidden; }
 #spawn-shield { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 18px rgba(255, 205, 40, 0.75); border: 3px solid rgba(255, 210, 60, 0.8); }
 #scope { position: absolute; inset: 0; display: none; }
 #scope.on { display: block; }
@@ -273,7 +277,7 @@ body.fps-on #killfeed { top: var(--fps-h, 80px); }
 body.playing:not(.panel-open) #game, body.playing:not(.panel-open) #hud { cursor: none; }
 #gfx-note { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 90; padding: 8px 18px; font-size: 14px; color: #fff; background: rgba(16,18,22,0.92); border-left: 3px solid #ffb224; pointer-events: none; visibility: hidden; }
 #gfx-note.on { visibility: visible; }
-#fps { position: fixed; right: 12px; top: 12px; z-index: 15; font: 12px/1.4 Consolas, monospace; color: #9f9; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; pointer-events: none; white-space: pre-wrap; max-width: 300px; }
+#fps { position: fixed; right: 12px; top: 12px; z-index: 15; font: 13px/1.4 Consolas, monospace; color: #9f9; background: rgba(0,0,0,0.6); padding: 2px 8px; border-radius: 4px; pointer-events: none; white-space: pre-wrap; max-width: 300px; }
 
 /* Tiêu đề cột Vũ khí: cùng bề ngang ô súng để chữ nằm giữa ngay trên hình súng */
 
@@ -709,14 +713,14 @@ body.vuc #topbar, body.vuc #row-deathmatch, body.vuc #money-row, body.vuc #buy-h
 .vd-top .boss { width: 100%; } .vd-top .boss i:last-child { margin-left: auto; }
 .vd-top .obj { font-size: 16px; font-weight: 600; color: #ffe0a0; text-wrap: balance; }
 .vd-top .hp { position: relative; width: 100%; height: 14px; background: rgba(8,8,8,0.75); box-shadow: 0 0 0 1px rgba(255,255,255,0.28); } .vd-top .hp u { position: absolute; inset: 0 auto 0 0; background: var(--ember); transition: width 0.15s linear; } .vd-top .hp s { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; }
-.vd-top .hp.weak u { background: var(--amber); } .vd-top .hp.off u { background: #6d7a80; }
+.vd-top .hp.weak u { background: var(--amber); } .vd-top .hp.fin u { background: var(--jade); } .vd-top .hp s.end { background: var(--jade); width: 3px; } .vd-top .hp.off u { background: #6d7a80; }
 .vd-top .plan { list-style: none; margin: 2px 0 0; padding: 5px 14px 6px; background: rgba(8,10,10,0.5); display: grid; gap: 2px; justify-items: center; font-size: 15px; } .vd-top .plan li { display: flex; align-items: center; gap: 8px; color: #d3d9d6; } .vd-top .plan em { font-style: normal; font-size: 12px; font-weight: 700; width: 19px; height: 19px; line-height: 19px; border-radius: 50%; background: rgba(8,8,8,0.7); box-shadow: inset 0 0 0 1px currentColor; text-shadow: none; }
 .vd-top .plan .now { color: #fff; font-size: 17px; font-weight: 700; } .vd-top .plan .now em { background: #fff; color: #101413; } .vd-top .plan .now b { color: var(--jade); } .vd-top .plan .done { color: var(--jade); opacity: 0.85; }
 #vd-hud:has(.plan) .vd-note { top: clamp(190px, 27%, 100vh); } .vd-note span { max-width: min(560px, 42vw); text-wrap: balance; } #vd-hud:has(.vd-down:not(:empty)) .vd-tip { bottom: 262px; }
-/* Đang đánh boss: thông báo nằm ở khoảng trống bên phải, giữa tin hạ gục và ô súng, để giữa màn hình thấy trọn boss (người dùng 2026-12-30) */
-#vd-hud:has(.line.boss) .vd-note { top: 34%; left: auto; right: 18px; transform: none; justify-items: end; text-align: right; max-width: 290px; padding: 9px 14px 10px; background: rgba(8, 10, 10, 0.66); border-right: 3px solid #e5e8e4; }
-#vd-hud:has(.line.boss) .vd-note.bad { border-color: #ff7a58; } #vd-hud:has(.line.boss) .vd-note.warn { border-color: var(--amber); } #vd-hud:has(.line.boss) .vd-note.good { border-color: var(--jade); }
-#vd-hud:has(.line.boss) .vd-note b { font-size: 23px; } #vd-hud:has(.line.boss) .vd-note span { font-size: 15px; max-width: 100%; }
+/* Đang đánh boss: thông báo nằm ở khoảng trống bên phải, giữa tin hạ gục và ô súng, để giữa màn hình thấy trọn boss (người dùng 2026-12-30); tin thả thang cũng vậy, để thấy trọn trực thăng */
+:is(#vd-hud:has(.line.boss) .vd-note, #vd-hud .vd-note.ladder) { top: max(34%, calc(var(--job-top, 0px) + var(--job-h, 0px) + 10px)); left: auto; right: 18px; transform: none; justify-items: end; text-align: right; max-width: 290px; padding: 9px 14px 10px; background: rgba(8, 10, 10, 0.66); border-right: 3px solid #e5e8e4; }
+:is(#vd-hud:has(.line.boss) .vd-note, #vd-hud .vd-note.ladder).bad { border-color: #ff7a58; } :is(#vd-hud:has(.line.boss) .vd-note, #vd-hud .vd-note.ladder).warn { border-color: var(--amber); } :is(#vd-hud:has(.line.boss) .vd-note, #vd-hud .vd-note.ladder).good { border-color: var(--jade); }
+:is(#vd-hud:has(.line.boss) .vd-note, #vd-hud .vd-note.ladder) b { font-size: 23px; } :is(#vd-hud:has(.line.boss) .vd-note, #vd-hud .vd-note.ladder) span { font-size: 15px; max-width: 100%; }
 @media (max-width: 1400px) { #vd-hud .vd-note { max-width: 330px; } #vd-hud .vd-note b { font-size: 24px; } #vd-hud .vd-note span { font-size: 14px; max-width: 330px; } } @media (max-width: 1100px) { #vd-hud .vd-note, #vd-hud .vd-note span { max-width: 270px; } }
 @media (max-height: 640px) { #vd-hud:has(.vd-down:not(:empty)) .vd-tip { visibility: hidden; } }
 .vd-top .open { display: flex; align-items: center; gap: 7px; font-size: 16px; color: var(--amber); }
@@ -733,12 +737,12 @@ body.vuc #chat.open #chat-log { max-height: clamp(20px, calc(100vh - 168px - var
 body.vuc #center-msg { top: 38%; box-sizing: border-box; padding: 0 486px; }
 @media (max-height: 700px) { body.vuc { --vd-radar: 130px; } body.vuc .vd-note b { font-size: 22px; } body.vuc .vd-note span { font-size: 14px; } }
 /* Bảng nâng cấp, kho súng, bảng điểm mở: cất các ô xung quanh */
-body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) :is(#radar, #zone-name, #radio, #chat:not(.open), #weaponbox, #killfeed, #viewers, #center-msg, .vd-note, .vd-marks, .vd-tip, .vd-team, .vd-bag, .vd-skills) { visibility: hidden; }
+body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) :is(#radar, #zone-name, #radio, #chat:not(.open), #weaponbox, #killfeed, #viewers, #center-msg, .vd-note, .vd-job, .vd-marks, .vd-tip, .vd-team, .vd-bag, .vd-skills) { visibility: hidden; }
 .vd-team > div { display: flex; align-items: center; gap: 7px; padding: 2px 7px 2px 3px; background: rgba(12,14,14,0.62); }
 .vd-team em { display: grid; place-items: center; width: 26px; height: 26px; flex: none; font: 700 14px/1 system-ui, sans-serif; background: #37514b center 12% / 118% no-repeat; color: #fff; text-shadow: none; } .vd-team .me em { background-color: #86601a; }
 .vd-team span { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 7px; align-items: baseline; } .vd-team span u { grid-column: 1 / -1; } .vd-team b { font-size: 14px; } .vd-team small { font-size: 12px; color: #c9cfcc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vd-team u { display: flex; height: 4px; margin-top: 3px; background: rgba(255,255,255,0.18); } .vd-team u i { display: block; flex: none; height: 100%; background: #7fd39a; } .vd-team strong { font-size: 16px; }
 .vd-team .low u i { background: var(--ember); } .vd-team .down { background: rgba(120,24,12,0.78); } .vd-team .down u i { background: #fff; } .vd-team .help u i { background: var(--jade); } .vd-team .out { opacity: 0.55; }
-.vd-bag { position: absolute; left: 50%; bottom: 152px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 118px); justify-items: center; font-size: 14px; white-space: nowrap; } .vd-bag span { display: flex; align-items: center; gap: 5px; } .vd-bag b { font-size: 18px; } .vd-bag .none { opacity: 0.4; }
+.vd-bag { position: absolute; left: 50%; bottom: 152px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 124px); justify-items: center; font-size: 14px; white-space: nowrap; } .vd-bag span { display: flex; align-items: center; gap: 5px; } .vd-bag b { font-size: 18px; } .vd-bag .none { opacity: 0.4; }
 /* Bốn ô kỹ năng E Q C X trên một hàng ngang */
 .vd-skills { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 134px); gap: 6px; }
 .vd-skills > div { display: grid; justify-items: center; gap: 3px; }
@@ -748,6 +752,7 @@ body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) :is(#radar, #zone-n
 .vd-skills .none { opacity: 0.55; } .vd-skills .none > i, .vd-skills .cool > i { border-color: #555b58; } .vd-skills .on > i { border-color: var(--jade); background: rgba(24,74,58,0.78); }
 .vd-skills > div > i > b { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font: 700 20px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 4px #000, 0 0 2px #000; }
 .vd-use { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; font-size: 16px; } .vd-use u { width: 220px; height: 6px; background: rgba(0,0,0,0.6); } .vd-use i { display: block; height: 100%; background: var(--amber); }
+.vd-use b.save { padding: 7px 14px; background: rgba(8,14,16,0.72); border-left: 3px solid #35f0d0; }
 .vd-note { position: absolute; top: clamp(96px, 23%, 100vh); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; text-align: center; opacity: 0; transition: opacity 0.18s; max-width: 74vw; } .vd-note.on { opacity: 1; } .vd-note b { font-size: 30px; line-height: 1.15; } .vd-note span { font-size: 16px; color: #e5e8e4; text-wrap: balance; } .vd-note.good b { color: var(--jade); } .vd-note.bad b { color: #ff7a58; } .vd-note.warn b { color: var(--amber); }
 .vd-tip { position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); width: max-content; max-width: min(520px, 60vw); text-align: center; padding: 11px 14px; font-size: 14px; line-height: 1.45; background: rgba(12,14,14,0.78); opacity: 0; transition: opacity 0.2s; } .vd-tip.on { opacity: 1; }
 .vd-down { position: absolute; left: 50%; bottom: 190px; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; text-align: center; } .vd-down b { font-size: 22px; color: #ff8a68; } .vd-down span { font-size: 15px; }
@@ -762,21 +767,20 @@ body.vuc #hudbar .line { left: 172px; right: 172px; } .vd-team > div u i.sh { ba
 .vd-panel button { position: relative; font: inherit; color: inherit; cursor: pointer; background: #2b2f2d; border: 1px solid #414744; border-radius: 3px; } .vd-panel button:not(.an-card):is(:hover, .hover) { background: #3b413e; border-color: #e6eae7; } .vd-panel button.on:not(.an-card) { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); } .vd-panel button:disabled { opacity: 0.4; }
 .vd-panel footer { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-size: 13px; color: #b3bab6; } .vd-panel footer button { padding: 8px 15px; font-size: 14px; color: #fff; white-space: nowrap; } .vd-panel footer .vd-ready { margin-left: auto; background: #7a5510; border-color: var(--amber); }
 .vd-board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(860px, 92vw); box-sizing: border-box; padding: 16px 22px; background: rgba(20,22,21,0.95); text-shadow: none; } .vd-board table { width: 100%; border-collapse: collapse; font-size: 15px; } .vd-board th { color: #b3bab6; font-weight: 600; font-size: 13px; } .vd-board th, .vd-board td { padding: 7px 8px; text-align: right; } .vd-board th:first-child, .vd-board td:first-child { text-align: left; } .vd-board .me td, #end-table .me td { color: #ffd34d; font-weight: 700; }
-/* Bảng sức mạnh của mình (phím H) */
-.vd-board.mine { width: min(760px, 92vw); max-height: 86vh; overflow: hidden; border-top: 3px solid var(--amber); }
-.mine h4 { margin: 14px 0 7px; font-size: 13px; font-weight: 600; color: #b3bab6; } .mine p { margin: 3px 0 5px; font-size: 15px; line-height: 1.4; } .mine .none { color: #d5dad6; }
-.mine .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .mine .stats div { display: grid; padding: 8px 12px; background: #2b2f2d; border-radius: 3px; } .mine .stats b { font-size: 20px; color: var(--jade); } .mine .stats span { font-size: 13px; color: #c9cfcc; }
-.mine ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; } .mine li { display: grid; grid-template-columns: 20px 150px 1fr 84px; gap: 9px; align-items: center; font-size: 13px; line-height: 1.3; } .mine li b { font-size: 14px; } .mine li span { color: #c9cfcc; } .mine li small { font-size: 12px; text-align: right; color: #b3bab6; } .mine li .key { color: var(--amber); font-weight: 700; }
-@media (max-height: 820px) { .vd-board.mine { width: min(980px, 92vw); padding: 12px 20px; } .mine h4 { margin: 9px 0 5px; } .mine .stats div { padding: 5px 12px; } }
 /* Phim ra mắt boss: chỉ còn hai dải đen, tên boss (không bỏ qua được) */
 body.vuc-scene #hud > *:not(#vd-hud) { visibility: hidden !important; } body.vuc-scene #vd-hud > div:not(.vd-scene):not(.vd-flash) { display: none; }
-/* Boss nói trong phim: chỉ còn câu của nó, ở giữa, ngay trên dải đen dưới */
+/* Người nói trong phim: chỉ còn câu của họ, ở giữa */
 body.vuc-scene #radio { top: auto; bottom: 15vh; left: 50%; transform: translateX(-50%); width: min(720px, 80vw); align-items: center; z-index: 6; }
-body.vuc-scene:not(.vuc-ket) #radio .rd:not(.quai), body.vuc-scene #radio .rd:not(:last-child) { display: none; }
+body.vuc-scene:not(.vuc-ket) #radio .rd:not(.quai, .phim), body.vuc-scene:not(.vuc-ket) #radio .rd:has(~ :is(.quai, .phim)), body.vuc-ket #radio .rd:not(:last-child) { display: none; }
+/* Phim ra mắt: nói hết câu mới hiện tên boss, nên tên hiện thì cất lời thoại kẻo hai chữ chạm nhau */
+body.vuc-scene:not(.vuc-ket):has(.vd-scene .name:not([class*="chet_"], .mo_dau)) #radio { display: none; }
 body.vuc-scene #radio .rd { visibility: visible; font-size: 19px; padding: 7px 16px; text-align: center; }
 .vd-scene { position: absolute; inset: 0; } .vd-scene .bar { position: absolute; left: 0; right: 0; top: 0; height: 11vh; background: #000; animation: vd-bar 0.45s ease-out; } .vd-scene .bar.low { top: auto; bottom: 0; }
 .vd-scene .name { position: absolute; left: 6vw; bottom: 16vh; display: grid; gap: 2px; animation: vd-name 0.5s cubic-bezier(0.2, 0.9, 0.3, 1); } .vd-scene .name b { font-size: clamp(44px, 7.4vw, 112px); line-height: 1; font-weight: 800; letter-spacing: -0.02em; color: #ffd9a0; text-shadow: 0 3px 22px #000; } .vd-scene .name span { font-size: clamp(17px, 1.7vw, 26px); color: #fff; } .vd-scene .liem_trieu b { color: #a6f3ec; } .vd-scene .hac_long_dia_tam b { color: #ff9560; } .vd-scene .ket b { font-size: clamp(34px, 5vw, 76px); }
 .vd-flash i { position: absolute; inset: 0; background: #000; opacity: 0; animation: vd-cut 0.5s ease-out; }
+/* Phim mở màn và phim boss: lời thoại nằm gọn trong dải đen dưới như phụ đề phim, không che chân ai, không chạm tên boss */
+body.vuc-scene:is(:has(.vd-cast), :not(.vuc-ket)) #radio { bottom: 0; height: 11vh; justify-content: center; width: 90vw; z-index: 8; } body.vuc-scene:not(.vuc-ket) #radio .rd:is(.phim, .quai) { max-width: none; font-size: min(2.9vh, 1.7vw); background: none; border: 0; }
+/* Tựa nằm dưới chân cả đội */ .vd-scene .name.mo_dau { bottom: 12.5vh; gap: 0; } .vd-scene .name.mo_dau b { font-size: min(4.6vw, 8.4vh); } .vd-scene .name.mo_dau span { font-size: min(1.4vw, 2.6vh); }
 .vd-scene:has(.than, .chet_than) { background-image: linear-gradient(65deg, #120d17ef, #27142080 31%, transparent 56%); }
 .vd-scene .name:is(.than, .chet_than) { left: 5vw; bottom: 21vh; max-width: 42vw; gap: 1.4vh; }
 .vd-scene .name:is(.than, .chet_than) b { font: bold min(4.8vw, 8.3vh)/1.1 "Times New Roman", serif; letter-spacing: .005em; color: #ffe1a1; text-shadow: 0 3px 10px #170811, 0 0 23px #e4642191; text-wrap: balance; }
@@ -807,6 +811,12 @@ body.vuc-scene #radio .rd { visibility: visible; font-size: 19px; padding: 7px 1
 .vd-scene .name:is(.thiet_giac, .chet_thiet_giac) b { font: bold min(4.8vw, 8.3vh)/1.06 "Times New Roman", serif; letter-spacing: .005em; color: #ffdfae; text-shadow: 0 3px 9px #1b0905, 0 0 23px #ed641e82; text-wrap: balance; }
 .vd-scene .name:is(.thiet_giac, .chet_thiet_giac) span { font-size: min(1.4vw, 2.7vh); color: #fff2d9; letter-spacing: .055em; text-shadow: 0 2px 6px #1a0702; }
 .vd-scene .name:is(.thiet_giac, .chet_thiet_giac)::before { content: ""; width: 12vw; height: 3px; background: linear-gradient(90deg, #ffdb94, #fa7224, transparent); }
+/* Rắn: cùng kiểu thẻ tên với các boss kia, màu nọc độc */
+.vd-scene:has(.ti_snake, .chet_ti_snake) { background-image: linear-gradient(61deg, #03150aed, #06291399 28%, transparent 54%); }
+.vd-scene .name:is(.ti_snake, .chet_ti_snake) { left: 5vw; bottom: 21vh; max-width: 40vw; gap: 1.3vh; }
+.vd-scene .name:is(.ti_snake, .chet_ti_snake) b { font: bold min(4.7vw, 8.1vh)/1.07 "Times New Roman", serif; letter-spacing: 0; color: #f3ffd0; text-shadow: 0 3px 9px #031211, 0 0 24px #3fe06c6b; text-wrap: balance; }
+.vd-scene .name:is(.ti_snake, .chet_ti_snake) span { font-size: min(1.4vw, 2.7vh); color: #d9ffd6; letter-spacing: .04em; text-shadow: 0 2px 6px #041812; }
+.vd-scene .name:is(.ti_snake, .chet_ti_snake)::before { content: ""; width: 12vw; height: 3px; background: linear-gradient(90deg, #fde093, #4fe070, transparent); }
 .vd-scene:has(.mao, .chet_mao) { background-image: linear-gradient(69deg, #0a061be8, #170d354a 43%, transparent 60%); }
 .vd-scene .name:is(.mao, .chet_mao) { left: 5vw; bottom: 21vh; max-width: 43vw; gap: 1.3vh; text-shadow: 0 2px 6px #100629; }
 .vd-scene .name:is(.mao, .chet_mao) b { font: 700 min(4.7vw, 8vh)/1.13 Georgia, "Times New Roman", serif; color: #fff6e3; text-wrap: balance; text-shadow: 0 2px 14px #120b23, 0 0 26px #ab72fa75; }
@@ -823,10 +833,10 @@ body.vuc-scene #radio .rd { visibility: visible; font-size: 19px; padding: 7px 1
 /* Cửa sổ nhỏ (dưới 1100×700): tin hạ gục lùi xuống dưới dải trên, chat đang gõ thấp lại để không chạm radio */
 @media (max-width: 1100px) { body:not(.vuc):not(.fps-on) #killfeed { top: 142px; } body.gg #chat { width: min(440px, calc(50vw - 150px)); } }
 @media (max-height: 700px) { body:not(.vuc) #chat.open #chat-log { max-height: clamp(24px, calc(100vh - 560px), 190px); } }
-@media (max-width: 1100px) { body:not(.vuc) #radar { width: 194px; height: 194px; } body.vuc #radio { width: 150px; } body.vuc #center-msg { font-size: 17px; padding: 0 384px; } #topbar { transform: translateX(-50%) scale(0.8); transform-origin: top; } }
+@media (max-width: 1100px) { body.vuc:not(.vuc-scene) #radio { width: 150px; } body.vuc #center-msg { font-size: 17px; padding: 0 384px; } #topbar { transform: translateX(-50%) scale(0.8); transform-origin: top; } }
 @media (max-width: 1300px) { body.tdm:not(.fps-on) #killfeed { top: 78px; } }
 @media (max-height: 700px) { #killfeed .kf:nth-last-child(n+4) { display: none; } body.inf #killfeed .kf:nth-last-child(n+3) { display: none; } body:not(.vuc) #chat:not(.open) #chat-log { max-height: 50px; } }
-@media (max-height: 700px) { body.vuc #radio { top: 192px; } body.vuc #radio .rd:nth-last-child(n+4) { display: none; } }
+@media (max-height: 700px) { body.vuc:not(.vuc-scene) #radio { top: 192px; } body.vuc #radio .rd:nth-last-child(n+4) { display: none; } }
 /* Súng của chế độ giải trí: nâng sáng nhẹ hình trong bảng chọn cho dễ thấy trên nền tối, màu vẫn đúng như súng cầm tay */
 .fun-ic { filter: brightness(1.15) saturate(1.1); }
 /* Đại Dịch: bảng báo vòng đang hiện thì cất dòng chữ giữa màn */

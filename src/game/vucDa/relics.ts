@@ -25,8 +25,8 @@ export const noGift = (): GiftState => ({ cd: 0, until: 0, n: 0, at: 0, used: fa
  * `done`: theo id: máu đã nhận (med), giây đã nằm trong đèn (lotus), đã dính (trail); `next`: nhịp kế của mưa tên; `src`: ấn sinh ra nó.
  */
 export interface Field { id: number; k: 'med' | 'lotus' | 'smoke' | 'trail' | 'rain' | 'lob'; x: number; z: number; y?: number; yaw: number; r: number; len: number; until: number; owner: number; done: Record<number, number>; next?: number; src?: string }
-/** Ấn mà máy khách cũng cần biết bộ đếm `n`: máu tối đa và số mạng còn lại hiện trên HUD. */
-export const COUNTED: ReadonlySet<string> = new Set(['piggy', 'dragon_grow', 'death_ward']);
+/** Ấn mà máy khách cũng cần biết bộ đếm `n`: máu tối đa, số mạng còn lại, và Tản Đạn Thiết Phiến đã lên nòng, để hiện trên HUD. */
+export const COUNTED: ReadonlySet<string> = new Set(['piggy', 'dragon_grow', 'death_ward', 'iron_fan']);
 
 /** Ấn tự ném lựu, mỗi ấn hồi riêng. */
 const LOBS = ['nade_pouch', 'bloom', 'powder_keg'];
@@ -234,7 +234,7 @@ export class Gifts {
       if (!GIFTS[id]) continue;
       const p = GIFTS[id].p;
       if (id === 'burst_coil' && primary && this.ready(s, id)) { this.spend(c, s, id); this.of(s, id).until = t + p.duration; }
-      else if (id === 'tiger_fang' && flat(o, c) <= p.distance && this.ready(s, id)) { this.spend(c, s, id, undefined, { tx: o.x, ty: o.y, tz: o.z }); this.m.heal(c, p.heal); this.hasten(s, p.speedMul, p.duration); }
+      else if (id === 'tiger_fang' && flat(o, c) <= p.distance && this.ready(s, id)) { this.spend(c, s, id, undefined, { tx: o.x, ty: o.y, tz: o.z }); this.of(s, id).until = t + p.duration; this.m.heal(c, p.heal); this.hasten(s, p.speedMul, p.duration); }
       else if (id === 'rat_coin' && ++this.of(s, id).n >= p.kills && this.ready(s, id)) { this.of(s, id).n = 0; this.spend(c, s, id, undefined, { tx: o.x, ty: o.y, tz: o.z }); this.m.giveAmmo(c, p.reserve); this.m.early = p.preview; }
       else if (id === 'chain_thunder') this.chain(c, o, p);
     }
@@ -309,7 +309,7 @@ export class Gifts {
   absorb(c: Character, s: Slot, dmg: number, from: { x: number; z: number } = c.pos): number {
     const p = GIFTS.ward.p, max = this.m.hpMax(c);
     // Lá chắn đỡ trước, Bùa Bình An chỉ dùng tới khi phần lọt qua thật sự làm máu tụt sâu
-    if (s.shield.hp > 0) { const had = this.guards(s).length; dmg = this.guard(s, dmg); if (had && s.shield.hp <= 0) this.m.fx({ k: 'shieldOut', c: c.id }); }
+    if (s.shield.hp > 0) { const had = this.guards(s).length; dmg = this.guard(s, dmg); for (const id of ['boar_arm', 'sun_crest']) if (this.on(s, id) && !this.guards(s).some((q) => q.id === id)) this.of(s, id).until = 0; if (had && s.shield.hp <= 0) this.m.fx({ k: 'shieldOut', c: c.id }); }
     if (dmg > 0 && this.has(s, 'ward') && !this.of(s, 'ward').used && c.health - dmg < max * p.threshold) { this.of(s, 'ward').used = true; dmg = Math.max(0, dmg - p.absorb); this.spend(c, s, 'ward', 0, { yaw: flat(from, c) > 0.05 ? yawTo(from.x - c.pos.x, from.z - c.pos.z) : c.yaw }); }
     return dmg;
   }
@@ -319,7 +319,7 @@ export class Gifts {
     if (!this.has(s, 'boar_arm') || !this.ready(s, 'boar_arm')) return;
     const p = GIFTS.boar_arm.p, g = this.of(s, 'boar_arm');
     if ((g.sum += real) < p.damageTaken) return;
-    g.sum = 0; this.spend(c, s, 'boar_arm'); this.shield(s, 'boar_arm', p.shield, p.duration);
+    g.sum = 0; this.spend(c, s, 'boar_arm'); g.until = this.m.time + p.duration; this.shield(s, 'boar_arm', p.shield, p.duration);
     for (const o of this.near(c.pos, p.radius).slice(0, p.maxTargets)) { const d = flat(o, c) || 1, x = ((o.x - c.pos.x) / d) * 0.25, z = ((o.z - c.pos.z) / d) * 0.25; for (let i = 0; i < p.push / 0.25; i++) if (!this.m.mobs.nudge(o, x, z)) break; }
   }
 
@@ -340,7 +340,7 @@ export class Gifts {
     if (k === 'pickup' && this.has(s, 'monkey_hook')) { this.spend(c, s, 'monkey_hook', 0, at && { tx: at.x, ty: at.y, tz: at.z }); this.of(s, 'monkey_hook').until = m.time + GIFTS.monkey_hook.p.duration; }
     if (!this.has(s, id)) return;
     this.spend(c, s, id, undefined, other && { to: other.id });
-    if (k !== 'pickup') { this.shield(s, id, p.shield, p.duration); if (other) this.shield(m.slot(other), id, p.shield, p.duration); }
+    if (k !== 'pickup') { this.of(s, id).until = m.time + p.duration; this.shield(s, id, p.shield, p.duration); if (other) this.shield(m.slot(other), id, p.shield, p.duration); }
     else for (const o of m.up()) if (o !== c && dist(o.pos, c.pos) <= p.radius) m.giveAmmo(o, p.fraction);
   }
 
@@ -415,7 +415,7 @@ export class Gifts {
         if (v < 3 || !this.ready(s, id)) { g.sum = 0; g.at = t; break; }
         g.sum += v * dt;
         if (t - g.at > p.window) { g.sum = 0; g.at = t; }
-        if (g.sum >= p.distance) { g.sum = 0; this.spend(c, s, id); const l = Math.hypot(c.vel.x, c.vel.z) || 1; m.addField({ k: 'trail', x: c.pos.x, z: c.pos.z, yaw: yawTo(-c.vel.x / l, -c.vel.z / l), r: 0.8, len: p.length, until: t + p.duration, owner: c.id }); }
+        if (g.sum >= p.distance) { g.sum = 0; g.until = t + p.duration; this.spend(c, s, id); const l = Math.hypot(c.vel.x, c.vel.z) || 1; m.addField({ k: 'trail', x: c.pos.x, z: c.pos.z, yaw: yawTo(-c.vel.x / l, -c.vel.z / l), r: 0.8, len: p.length, until: t + p.duration, owner: c.id }); }
         break;
       }
     }

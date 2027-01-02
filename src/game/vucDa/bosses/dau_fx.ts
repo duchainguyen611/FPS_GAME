@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bump, rnd, span, TAU, type Rig } from './ngo_khung';
 import { FLOCK } from './dau_hinh';
+import { M } from './dau_phim';
 
 /** Ánh mắt, tàn lửa và hào quang dùng chung một lệnh vẽ. Tọa độ theo khung xương, kể cả khi chuyển pha. */
 export class DauFx {
@@ -62,7 +63,7 @@ export class DauFx {
   update(t: number, intro: number, death: number, phoenix: number, rage: number, open: number, blade: number) {
     const { rig, a, b, embers } = this;
     const dying = death >= 0, live = dying ? 1 - span(death, .81, 1.46) : 1;
-    const impact = bump(intro, 1.75, 1.85, 1.94, 2.63);
+    const impact = bump(intro, M.land - .02, M.land + .06, M.land + .14, M.land + .8);
     const burst = bump(death, .68, 1.11, 1.22, 1.82);
     embers.count = 0;
     if (live > .001) {
@@ -108,7 +109,7 @@ export class DauFx {
       }
     }
     if (impact > 0 || burst > 0) {
-      const power = Math.max(impact, burst), u = dying ? death-.7 : intro-1.75;
+      const power = Math.max(impact, burst), u = dying ? death-.7 : Math.max(0, intro-M.land);
       a.set(0, dying ? 3.85 : .13, 0);
       this.draw(a, a, dying ? 6 : 4, power*(dying ? 1.67 : .71));
       for (let i=0; i<60; i++) {
@@ -132,7 +133,7 @@ export class DauFx {
       }
     }
     // Tàn lửa bốc lên quanh cánh và chiếc lông rơi.
-    const fire = dying ? 1 - span(death, 3.3, 5) : intro >= 0 ? .85 : .65*phoenix;
+    const fire = dying ? 1 - span(death, 3.3, 5) : intro > -99 ? .85*span(intro, M.land, M.land + .5) : .65*phoenix;
     if (fire > 0) for (let i=0; i<40; i++) {
       const u=(rnd(i,7)+t*(.28+.17*rnd(i,2)))%1, theta=i*2.4+.43*u;
       const r=.59+rnd(i,17)*(dying ? 2.15 : 4.83);

@@ -5,6 +5,7 @@ import { BODY } from '../../src/game/vucDa/bosses/dan.body';
 import { RULES } from '../../src/game/vucDa/config';
 import { INTRO, type BossPose } from '../../src/game/vucDa/zodiac';
 import { sceneCam, SCENES } from '../../src/game/vucDa/cutscene';
+import { film } from '../../src/game/vucDa/films/dan';
 
 function tiger() {
   const model = view();
@@ -99,12 +100,12 @@ describe('Dần · Hổ Vương Tu La', () => {
   it('tiếp đất đúng chỗ kể cả khi bỏ qua, hai hồn bay lên và tắt khi gục', () => {
     const { pose, b, model, get, fx } = tiger();
     b.x=7; b.y=.41; b.z=2; b.yaw=Math.PI/2;
-    pose('intro', 0, 1.3);
-    expect(get('hips').position.y).toBeGreaterThan(5);
-    expect(model.root.position.x).toBeGreaterThan(b.x+1);
+    pose('intro', 0, 1.7);   // đang bay từ nóc cổng sang vách phải
+    expect(model.root.position.y).toBeGreaterThan(b.y+8);
+    expect(Math.hypot(model.root.position.x-b.x, model.root.position.z-b.z)).toBeGreaterThan(10);
     pose('ready', 0, .05);
     expect(model.root.position.toArray()).toEqual([b.x,b.y,b.z]);
-    pose('intro', 0, 2.7);
+    pose('intro', 0, 5);
     expect(fx.count).toBeGreaterThan(40);
     pose('ready', 2, 1);
     const height = get('hoL').position.y;
@@ -120,6 +121,56 @@ describe('Dần · Hổ Vương Tu La', () => {
     expect(get('than').visible).toBe(true);
   });
 
+  it('phim ra mắt: rình trên vách ngoài sân, đi liền mạch, trượt tới đúng chỗ rồi đứng yên', () => {
+    const { model, b } = tiger(), root = model.root.position, was = new Vector3(), open = SCENES.dan.open ?? 0;
+    b.x=7; b.y=.41; b.z=2; b.yaw=Math.PI/2;
+    let longest = 0;
+    for (let n = Math.round(-open*60); n <= 5.6*60; n++) {
+      const i = n/60;
+      model.update({ ...b, state: 'intro', introT: i }, i+open, 1/60);
+      if (n > -open*60) longest = Math.max(longest, was.distanceTo(root));
+      was.copy(root);
+      if (i < -1.9) {
+        expect(root.y).toBeGreaterThan(b.y+12);
+        expect(Math.hypot(root.x-b.x, root.z-b.z)).toBeGreaterThan(30);
+      }
+      if (i >= film.calm[0]) {
+        expect(root.distanceTo(new Vector3(b.x,b.y,b.z))).toBeLessThan(.02);
+        expect(model.root.rotation.y).toBeCloseTo(b.yaw);
+        expect(model.root.rotation.x).toBeCloseTo(0);
+      }
+    }
+    expect(longest).toBeLessThan(1.2);   // không khung nào nhảy cóc
+  });
+
+  it('lúc nói: rảo sang bên rồi về, chồm lên xé, hết câu đứng đúng chỗ và hướng cũ', () => {
+    const { model, b, get } = tiger(), root = model.root.position;
+    b.x=7; b.y=.41; b.z=2; b.yaw=Math.PI/2;
+    let aside = 0, tall = 0; const still: number[] = [];
+    for (let n = 0; n <= 236; n++) {
+      const s = n/236;
+      model.update({ ...b, state: 'intro', introT: 5+.87*s, boast: s }, 20+n/60, 1/60);
+      aside = Math.max(aside, Math.hypot(root.x-b.x, root.z-b.z));
+      if (n === 0) still.push(get('head').position.y);
+      tall = Math.max(tall, get('head').position.y);
+    }
+    expect(aside).toBeGreaterThan(2);
+    expect(aside).toBeLessThan(4);
+    expect(tall).toBeGreaterThan(still[0]+2);
+    expect(root.distanceTo(new Vector3(b.x,b.y,b.z))).toBeLessThan(.02);
+    expect(model.root.rotation.y).toBeCloseTo(b.yaw);
+  });
+
+  it('máy quay phim ra mắt nằm trong sân 52 × 52, cảnh đứng nói đủ dài', () => {
+    for (const v of SCENES.dan.shots) for (const p of [v.from, v.to ?? v.from]) {
+      expect(Math.min(p[0], p[1])).toBeGreaterThanOrEqual(0);
+      expect(Math.max(p[0], p[1])).toBeLessThanOrEqual(52);
+    }
+    expect(film.calm[0]).toBeGreaterThanOrEqual(film.stood);
+    expect(film.calm[1]-film.calm[0]).toBeGreaterThan(.3);
+    expect(SCENES.dan.shots.at(-1)!.at).toBeLessThan(6.6);
+  });
+
   it('phim xuất hiện và phim gục bám vị trí sân, giữ thời lượng và nhịp theo thứ tự', () => {
     for (const id of ['dan', 'chet_dan'] as const) {
       const scene = SCENES[id];
@@ -128,7 +179,7 @@ describe('Dần · Hổ Vương Tu La', () => {
       expect(scene.title).toBeLessThan(scene.secs);
       const times = scene.beats.map(b => b.at);
       expect(times).toEqual([...times].sort((a, b) => a - b));
-      for (const { at } of scene.shots) {
+      for (const { at } of scene.shots.filter(v => !v.yard)) {
         const cam = sceneCam(id, at, { x: 0, z: 0, yaw: 0 });
         const turned = sceneCam(id, at, { x: 7, z: 11, yaw: Math.PI / 2 });
         expect(turned.x).toBeCloseTo(7 + cam.z);

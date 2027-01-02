@@ -1,23 +1,30 @@
 import * as THREE from 'three';
 import { singing, type Voice } from '../mouth';
 import { setGlow } from '../sculpt';
+import { SpiritLimbs } from '../spirit';
 import type { BossPose, BossView } from '../zodiac';
-import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, rnd, span, TAU } from './ngo_khung';
+import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, rnd, span, TAU, wrap } from './ngo_khung';
+import { T, turned, WAY } from './tuat_duong';
 import { TuatFx } from './tuat_fx';
 import { PAW, tuatModel } from './tuat_hinh';
 
-/** Dáng: thân; `M`, `L`, `R`: ba cổ ngẩng (+) / gục (−), `yM`…: quay ngang, `jM`…: há hàm; `fore`, `hind`: chân rời đất theo thân; `sweep`: đuôi quất ngang; `turn`: xoay cả thân để quật đuôi về phía người bị nhắm. */
-const REST = { dy: 0, dz: 0, pitch: 0, roll: 0, yaw: 0, turn: 0, look: 0, M: 0, L: 0, R: 0, yM: 0, yL: 0, yR: 0, jM: 0.06, jL: 0.08, jR: 0.08, ear: 0, tail: 0, sweep: 0, fore: 0, hind: 0, paw: 0, open: 0, rage: 0, snarl: 0, splay: 0, lie: 0, spark: 0 };
+/** Dáng: thân; `M`, `L`, `R`: ba cổ ngẩng (+) / gục (−), `yM`…: quay ngang, `jM`…: há hàm; `fore`, `hind`: chân rời đất theo thân; `sweep`: đuôi quất ngang; `turn`: xoay cả thân để quật đuôi về phía người bị nhắm.
+ *  Phim ra mắt: `liL`, `liR` nhấc chân trước; `fy, fz, hy, hz` chỗ bàn chân trước, sau lúc bay; `perch` bốn chân chụm trên đầu cột; `puM`…: cổ vươn tới (m); `wing` hai đầu bên doãng ra; `whip` xích cổ bạt về sau. */
+const REST = { dy: 0, dz: 0, pitch: 0, roll: 0, yaw: 0, turn: 0, look: 0, M: 0, L: 0, R: 0, yM: 0, yL: 0, yR: 0, jM: 0.06, jL: 0.08, jR: 0.08, ear: 0, tail: 0, sweep: 0, fore: 0, hind: 0, paw: 0, open: 0, rage: 0, snarl: 0, splay: 0, lie: 0, spark: 0, liL: 0, liR: 0, fy: 1.25, fz: -2.4, hy: 1, hz: 2.7, perch: 0, puM: 0, puL: 0, puR: 0, wing: 0, whip: 0 };
 const N3 = ['M', 'L', 'R'] as const, Z = new THREE.Vector3(0, 0, 1);
 const _g = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /** Tuất · Tam Thủ Lôi Khuyển. Pha 1 một đầu, hai đầu bên khoá dưới chụp giáp; pha 2 đủ ba đầu và cuộn dây sét trên lưng; pha 3 gông đồng chung, tụ điện dưới cổ. */
 export const view = (): BossView => {
   const { rig, legs, mats, m } = tuatModel(), B = rig.b, q = { ...REST }, to = { ...REST }, beat = new Beat(), morph = new Morph();
-  const fx = new TuatFx(rig);
+  const fx = new TuatFx(rig), kin = (n: string) => rig.list.filter((o) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name === n) return true; return false; }).map((o) => o.name);
+  /** Hai đầu bóng lúc nói "Ba cái đầu": đúng hai đầu bên của pha 2, cháy như tia chớp; thân thật vẫn một đầu. */
+  const spirit = new SpiritLimbs(rig.root, new Set([...kin('neckL'), ...kin('neckR')]), 0x0a2480, 0x9fe4ff, 2);
+  const soft = [0, 1, 2, 3].map(() => new THREE.Vector3(NaN));
   const gait = new Gait([{ x: -1.0, z: -1.12, walk: 0.25, run: 0.5 }, { x: 1.0, z: -1.12, walk: 0.75, run: 0.6 }, { x: -0.82, z: 1.52, walk: 0, run: 0 }, { x: 0.82, z: 1.52, walk: 0.5, run: 0.1 }], { walk: 1.5, dash: 3.1, lift: 0.36, leap: 0.7, duty: 0.62, fly: 0.3, v0: 4, v1: 9, arm: 1.5 });
-  let dark = 0, step = 0, used = 0, aimX = 0, aimZ = 0;
-  const reset = () => { Object.assign(q, REST); gait.reset(); morph.reset(); dark = 0; };
+  let dark = 0, step = 0, used = 0, aimX = 0, aimZ = 0, tilt = 0;
+  let from: BossPose | null = null; const under = (x: number, z: number) => WAY.under(from!, x, z);
+  const reset = () => { Object.assign(q, REST); gait.reset(); gait.ground = null; morph.reset(); dark = tilt = 0; for (const v of soft) v.x = NaN; };
   /** Tia sét thứ i từ điểm gốc `a` của xương `na` tới điểm `b` của `nb` (rỗng: hệ thân); `rate`: phần thời gian có tia. */
   const arc = (na: string, ax: number, ay: number, az: number, nb: string, bx: number, by: number, bz: number, rate: number, w = 1) => {
     const i = used++; if (i > 5) return; const o = B['arc' + i]; if (rnd(step, i, 2) > rate) return;
@@ -28,27 +35,50 @@ export const view = (): BossView => {
   };
   function update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     morph.read(b.phase, dt); beat.read(b, t); Object.assign(to, REST);
-    const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead; let x = b.x, y = b.y, z = b.z, rate = 7, hop = 0;
+    const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead; let x = b.x, y = b.y, z = b.z, rate = 7, flying = false, face = 0, slope = 0, wag = 0, gL = 0, gR = 0, bite = 0, hatch = 0;
     const g = gaze(b, x, z, b.yaw, 0.8); to.look = g; const s1 = Math.sin(t * 0.9), s2 = Math.sin(t * 1.13 + 2);
     // Đầu bên tự đảo mắt, không nhìn cùng một chỗ
     to.M = 0.05 * s1; to.L = -0.05 + 0.1 * s2; to.R = -0.05 + 0.1 * Math.sin(t * 1.02 + 4); to.yL = 0.22 + 0.12 * Math.sin(t * 0.7); to.yR = -0.22 + 0.12 * Math.sin(t * 0.8 + 1);
+    if (st !== 'intro') gait.ground = null;
     if (st === 'intro') {
-      // Mở mắt trong bóng cổng, lấy đà rồi phóng tới vị trí vào trận.
-      const i = b.introT, air = clamp((i - 1.27) / 0.88), far = 3.1 * (1 - air);
-      x += Math.sin(b.yaw) * far; z += Math.cos(b.yaw) * far;
-      hop = 2.46 * 4 * air * (1 - air); rate = 15;
-      const low = 1 - span(i, 1.08, 1.45), land = bump(i, 2.02, 2.19, 2.32, 2.91);
-      const howl = bump(i, 4.64, 5.13, 5.89, 6.54), look = bump(i, 2.81, 3.61, 3.74, 4.44);
-      const fly = bump(i, 1.19, 1.49, 1.87, 2.14), bow = bump(i, 3.96, 4.44, 4.58, 4.99);
-      to.dy = -0.41 * low - 0.736 * land - 0.23 * bow;
-      to.snarl = 0.73 * low + 0.521 * look + span(i, 6.07, 6.64);
-      to.splay = 0.53 * span(i, 1.97, 2.35);
-      to.M = -0.181 * span(i, 6.01, 6.67) - 0.31 * low - 0.275 * land + 0.867 * howl - 0.352 * bow - 0.176 * fly;
-      to.pitch = 0.297 * fly * (1 - 2 * air) - 0.114 * land + 0.122 * howl;
-      to.fore = to.hind = fly; to.paw = 0.186 * fly - 0.52 * land;
-      to.jM = 0.268 + 0.589 * howl + 0.188 * fly + 0.125 * look - 0.165 * bow;
-      to.look = 0.54 * look; to.ear = -0.48 * (howl + land) + 0.36 * look;
-      to.tail = 0.5 * howl; to.rage = howl + land; to.spark = howl + land + 0.35 * low;
+      const i = b.introT, p = WAY.at(b, i), run = span(i, T.go, T.go + .3) * (1 - span(i, -.3, -.02)); x = p.x; y = p.y; z = p.z;
+      face = turned(i, wrap(p.yaw - b.yaw)); flying = (i > T.leap && i < T.post) || (i > T.kick && i < T.land); slope = i < T.edge ? clamp(p.pitch, -.55, .55) * .8 : 0; from = b; gait.ground = i < T.leap ? under : null;
+      rate = i < 3.4 ? 24 : 15; to.look = -.32 * bump(i, .58, .9, 1.06, 1.2); to.snarl = 1; to.M = -.18; to.jM = .36; to.splay = .5; to.dy = -.07; to.pitch = -.02;
+      if (i < T.leap) to.splay = -.85;   // gờ đá hẹp: chụm chân
+      if (i < T.edge + .7) { to.M = -.2 * run; to.jM = .12 + .34 * run; to.ear = -.75 * run; to.tail = .2 + .25 * run; to.dy = -.22 * run; to.rage = .35 + .3 * run; to.spark = .3 + .5 * run; to.whip = run; }
+      if (i < 3.7) {
+        // Khựng ở mép, ngửa cổ há miệng nuốt trọn tia sét, ngậm lại, thu mình lấy đà
+        const brake = bump(i, -.32, -.1, .02, .26), up = bump(i, .06, .24, T.gulp - .06, T.gulp + .12), full = span(i, T.bolt, T.bolt + .05) * (1 - span(i, 3.3, 4.2)), low = bump(i, .76, 1.02, 1.08, 1.19), go = bump(i, 1.1, 1.2, 1.34, 1.69);
+        // Bay: duỗi hết thân, rồi chụm bốn chân lên đầu cột, đạp đi, chúi đầu bổ xuống, bẹp người lúc chạm đất
+        const air = span(i, T.leap - .06, T.leap + .06), long = bump(i, 1.22, 1.48, 1.78, 2.1), perch = bump(i, 2.02, T.post, T.kick, T.kick + .12), fall = bump(i, T.kick + .05, 2.54, 2.74, T.land + .02), land = bump(i, T.land - .05, T.land + .07, 3.08, 3.6);
+        to.dy += -.5 * brake - .38 * bump(i, -.04, .1, .8, 1.05) - .5 * low + .2 * go - .75 * perch - 1.25 * land; to.dz = .5 * brake - .1 * up + .5 * low - .15 * go; to.M += .35 * brake + 1.2 * up - .1 * low + .25 * long + .2 * fall - .5 * land; to.pitch += .1 * brake + .17 * up - .05 * low + .46 * go - .1 * span(i, 1.34, 2.02) * (1 - span(i, 2.12, 2.28)) - .1 * perch - .5 * fall - .08 * land;
+        to.jM += .85 * bump(i, .1, .22, T.gulp - .02, T.gulp + .03) + .35 * long + .5 * fall - .2 * land; to.ear -= .5 * full; to.tail += .45 * long + .9 * fall - .2 * land; to.rage += 1.5 * bump(i, T.bolt, T.bolt + .04, T.gulp, 1.6) + .7 * full; to.spark = Math.max(to.spark, full);
+        to.roll = .035 * Math.sin(i * 95) * bump(i, T.bolt, T.bolt + .03, .5, T.gulp) - .3 * bump(i, 1.48, 1.82, 1.98, T.post) + .22 * fall; to.splay += .5 * land; to.whip = Math.max(to.whip, air * (1 - span(i, T.land, T.land + .2)));
+        to.fore = air * (1 - span(i, T.land - .12, T.land)); to.hind = span(i, T.leap, T.leap + .1) * (1 - span(i, T.land - .06, T.land + .05)); to.perch = perch;
+        to.fy = mix(1.7, 2.35, long) - .75 * fall; to.fz = mix(-2.1, -3.45, long) - .4 * fall; to.hy = mix(1.1, 2.15, long) + .9 * fall; to.hz = mix(2.9, 4.15, long) + .7 * fall;
+      }
+      // Rũ mình như chó vừa lên bờ: đầu dẫn trước, sóng lắc chạy dần về đuôi, xích đứt văng ra
+      wag = bump(i, T.shake, 3.74, 4.12, 4.4); to.dy -= .2 * bump(i, 3.5, 3.62, 4.15, 4.45); to.M -= .22 * wag; to.ear += .5 * wag; to.splay += .3 * wag; to.spark = Math.max(to.spark, wag); to.jM -= .2 * wag;
+      to.M += .5 * bump(i, 4.3, 4.5, 4.62, 4.9); to.rage += .5 * bump(i, 4.3, 4.5, 4.7, 4.95) + .6 * bump(i, 5.95, 6.15, 6.6, 7.3);
+      // "Ba cái đầu, đầu nào cũng đói!": hai đầu bóng xé chụp giáp vươn lên, cả bầy thay nhau đớp, rồi cùng vồ tới cắn xé
+      if (b.boast !== undefined) {
+        const s = b.boast, on = span(s, .03, .1) * (1 - span(s, .94, .99)), fan = bump(s, .33, .39, .42, .46), rear = bump(s, .65, .745, .76, .79), pin = bump(s, .765, .79, .91, .955), tear = bump(s, .8, .825, .9, .93), w = s * 108, stare = bump(s, .9, .935, .97, .995);
+        /** Một cú đớp vào lúc `at`: rụt cổ lấy đà rồi phóng ra. */ const wind = (at: number) => bump(s, at - .07, at - .028, at - .024, at - .004), snap = (at: number) => bump(s, at - .022, at, at + .022, at + .075), chew = (at: number) => bump(s, at - .065, at - .03, at - .006, at + .006);
+        /** Đầu bóng chui ra lúc `at`: cúi trong chụp giáp, giật ngược lên rồi về chỗ. */ const born = (at: number) => 1 - span(s, at - .02, at + .03), burst = (at: number) => bump(s, at, at + .035, at + .05, at + .1);
+        gL = span(s, .135, .2) * (1 - span(s, .935, .97)); gR = span(s, .235, .3) * (1 - span(s, .935, .97)); face = -.5 * span(s, 0, .09) * (1 - span(s, .89, .985));   // quay chếch về phía máy cho thấy rõ cả ba đầu
+        hatch = span(s, .1, .14) * (1 - span(s, .95, .98)); rate = 24;
+        const L = .47, M = .53, R = .61, l = snap(L), m = snap(M), r = snap(R), br = Math.sin(t * 7.5);
+        to.M = mix(to.M, -.1 - .3 * bump(s, .1, .14, .15, .2) + .5 * fan + .35 * wind(M) - .5 * m + .55 * rear - .62 * pin - .18 * stare, on); to.puM = .42 * m + .4 * pin - .12 * wind(M);
+        to.L = .5 - 1.4 * born(.15) + .55 * burst(.16) + .35 * fan + .4 * wind(L) - .6 * l + .5 * rear - .62 * pin - .1 * stare; to.R = .5 - 1.4 * born(.25) + .55 * burst(.26) + .35 * fan + .4 * wind(R) - .6 * r + .5 * rear - .62 * pin - .1 * stare;
+        to.puL = .28 + .4 * l + .3 * pin; to.puR = .28 + .4 * r + .3 * pin; to.wing = .3 + .1 * fan - .08 * pin;
+        to.yL = .2 + .25 * burst(.16) + .14 * fan - .16 * l - .1 * rear - .2 * pin + .34 * tear * Math.sin(w + 1.3) - .12 * stare; to.yR = -.2 - .25 * burst(.26) - .14 * fan + .16 * r + .1 * rear + .2 * pin + .34 * tear * Math.sin(w + 2.9) + .12 * stare; to.yM = .12 * burst(.26) - .12 * burst(.16) + .3 * tear * Math.sin(w);
+        to.jL = .2 + .07 * br + .62 * burst(.16) + .25 * fan + .75 * chew(L) - .12 * l + .6 * rear - .1 * pin - .1 * stare; to.jR = .2 + .07 * Math.sin(t * 6.7 + 2) + .62 * burst(.26) + .25 * fan + .75 * chew(R) - .12 * r + .6 * rear - .1 * pin - .1 * stare; to.jM = .3 + .3 * fan;
+        // Hai chân trước giậm đúng nhịp từng đầu; lấy đà thì chồm hẳn hai chân lên rồi dập xuống, ghì con mồi
+        const stamp = (at: number, k = 1) => k * bump(s, at - .065, at - .03, at - .018, at - .002), dip = (at: number) => bump(s, at - .004, at + .006, at + .014, at + .05); to.liL = stamp(.18) + stamp(L) + stamp(R, .9) + .95 * rear; to.liR = stamp(.28) + stamp(M) + .8 * rear;
+        const d = dip(.18) + dip(.28) + dip(L) + dip(M) + dip(R);
+        to.dy = on * (-.07 + .1 * fan - .2 * d + .06 * rear - .72 * pin + .1 * tear * Math.sin(w * 2) - .12 * stare); to.dz = on * (-.24 * (l + m + r) + .3 * rear - .42 * pin + .3 * tear * (.5 + .5 * Math.sin(w * .5)) + .12 * (wind(L) + wind(M) + wind(R))); to.pitch = on * (-.02 + .06 * fan + .4 * rear - .1 * pin - .03 * d);
+        to.roll = on * (.07 * burst(.16) - .07 * burst(.26) + .05 * (r - l) + .07 * tear * Math.sin(w + .6)); to.yaw = on * (.12 * l - .12 * r + .1 * tear * Math.sin(w + .4)); to.splay = mix(.5, .75 + .35 * pin, on); to.ear = -.7 * on; to.tail = on * (.3 + .35 * rear); to.sweep = on * .5 * Math.sin(t * 5.2); to.rage = on * (.55 + .5 * fan + .6 * (rear + pin)); to.spark = on * (.5 + .5 * (fan + pin)); bite = tear;
+      }
     } else if (beat.on || a) {
       const pre = h < 0, act = beat.on;
       if (a === 'A') {   // Táp sét: tai giật, nép xuống rồi lao, hàm giữa táp liên tiếp
@@ -91,23 +121,27 @@ export const view = (): BossView => {
     if (weak) to.open = 1;
     chase(q, to, rate, dt); if (dead) dark = damp(dark, span(el, 1.4, 3.2), 6, dt); const live = 1 - dark;
 
-    const yaw = b.yaw + q.turn; for (const i of [0, 1, 2, 3]) { const f = gait.feet[i], k = i % 2 ? 1 : -1; f.x = k * ((i < 2 ? 1.0 : 0.82) + 0.38 * q.splay + 0.3 * q.lie); f.z = i < 2 ? -1.12 - 0.35 * q.splay - 0.95 * q.lie : 1.52 + 0.1 * q.splay - 0.75 * q.lie; }
-    if (hop > 0.02) gait.reset(); y += hop; gait.update(x, y, z, yaw, dt); const run = gait.run, move = gait.move, ph = gait.clock * TAU, br = Math.sin(t * 2.1);
+    const yaw = b.yaw + q.turn + face; tilt = damp(tilt, slope, 12, dt); gait.o.dash = st === 'intro' ? 2.3 : 3.1; for (const i of [0, 1, 2, 3]) { const f = gait.feet[i], k = i % 2 ? 1 : -1; f.x = k * ((i < 2 ? 1.0 : 0.82) + 0.38 * q.splay + 0.3 * q.lie); f.z = i < 2 ? -1.12 - 0.35 * q.splay - 0.95 * q.lie : 1.52 + 0.1 * q.splay - 0.75 * q.lie; }
+    if (flying) gait.reset(); gait.update(x, y, z, yaw, dt); const run = gait.run, move = gait.move, ph = gait.clock * TAU, br = Math.sin(t * 2.1);
     rig.root.position.set(x, y, z); rig.root.rotation.y = yaw;
     const bob = move * (0.05 * Math.sin(ph * 2) * (1 - run) + 0.2 * run * Math.sin(ph + 2.2)), nod = run * Math.sin(ph + 0.9);
-    rig.set('body', q.pitch + 0.13 * nod, q.yaw * 0.6, q.roll - gait.spin * 0.05 + 0.035 * move * (1 - run) * Math.sin(ph), 0, q.dy + bob + 0.025 * br, q.dz);
-    rig.set('chest', 0.16 * run * Math.sin(ph + 2.7), q.yaw * 0.4 + 0.04 * move * Math.sin(ph) + q.look * 0.12, 0); B.chest.scale.setScalar(1 + 0.012 * br);
-    for (const j of ['jM', 'jL', 'jR'] as const) q[j] = singing(b.kind, q[j], voice);   // ba đầu cùng sủa
+    /** Sóng rũ mình, chậm dần từ đầu về đuôi. */ const wave = (late: number) => wag * Math.sin(b.introT * 35 - late);
+    rig.set('body', q.pitch + tilt + 0.13 * nod, q.yaw * 0.6, q.roll + 0.13 * wave(1.9) - gait.spin * 0.05 + 0.035 * move * (1 - run) * Math.sin(ph), 0, q.dy + bob + 0.025 * br, q.dz);
+    rig.set('chest', 0.16 * run * Math.sin(ph + 2.7), q.yaw * 0.4 + 0.04 * move * Math.sin(ph) + q.look * 0.12, 0.16 * wave(1)); B.chest.scale.setScalar(1 + 0.012 * br);
+    for (const j of ['jM', 'jL', 'jR'] as const) if (j === 'jM' || b.boast === undefined) q[j] = singing(b.kind, q[j], voice);   // ba đầu cùng sủa; lúc khoe đầu thì hai đầu bóng tự há
     for (const n of N3) {
       const side = n === 'M' ? 0 : n === 'L' ? -1 : 1, v = q[n] - (n === 'M' ? 0.06 : 0.04) * nod + 0.015 * br, yw = (n === 'M' ? q.yM : n === 'L' ? q.yL : q.yR) + q.look * (n === 'M' ? 0.9 : 0.6), J = n === 'M' ? q.jM : n === 'L' ? q.jL : q.jR, up = Math.max(0, v), dn = Math.min(0, v);
-      rig.set('neck' + n, 0.32 * up + 0.52 * dn, yw * 0.3, side * -0.06 * up); rig.set('neck' + n + '1', 0.28 * up + 0.42 * dn, yw * 0.3, 0); rig.set('head' + n, 0.4 * up - 0.62 * dn - (side ? 0.224 : 0.31) * q.snarl - q.pitch * 0.5 + (n === 'M' ? 0.74 * q.open * (1 - p2) : 0), yw * 0.4, side * 0.05 + 0.05 * Math.sin(t * 0.8 + side)); rig.set('jaw' + n, -J);
-      for (let k = 0; k < 2; k++) B['ear' + n + k].rotation.set(-q.ear * 0.9 + 0.39 * q.snarl + 0.08 * Math.sin(t * 2.7 + side + k * 2), 0, (k ? -1 : 1) * (0.22 * q.ear + 0.26 * q.snarl));
-      if (side) B['neck' + n].scale.setScalar(Math.max(0.001, ease(p2 * 1.5 - 0.25)));
+      const pu = n === 'M' ? q.puM : n === 'L' ? q.puL : q.puR, ro = side ? q.roll * -0.5 : -0.4 * q.roll;
+      rig.set('neck' + n, 0.32 * up + 0.52 * dn, yw * 0.3, side * (-0.06 * up - q.wing) + 0.16 * wave(0.4), 0, 0, -0.3 * pu); rig.set('neck' + n + '1', 0.28 * up + 0.42 * dn, yw * 0.3, 0.12 * wave(0.2), 0, 0, -0.36 * pu); rig.set('head' + n, 0.4 * up - 0.62 * dn - (side ? 0.224 : 0.31) * q.snarl - (q.pitch + tilt) * 0.5 - (side < 0 ? 0.5 * gL : side ? 0.5 * gR : 0) + (n === 'M' ? 0.74 * q.open * (1 - p2) : 0), yw * 0.4, side * (0.05 + 0.5 * q.wing) + ro + 0.3 * wave(0) + 0.3 * bite * Math.sin((b.boast ?? 0) * 108 + side * 1.7 + 0.5) + 0.05 * Math.sin(t * 0.8 + side), 0, 0, -0.34 * pu); rig.set('jaw' + n, -J);
+      for (let k = 0; k < 2; k++) B['ear' + n + k].rotation.set(-q.ear * 0.9 + 0.39 * q.snarl + 0.08 * Math.sin(t * 2.7 + side + k * 2), 0, (k ? -1 : 1) * (0.22 * q.ear + 0.26 * q.snarl) - 0.5 * wave(1.2));
+      if (side) B['neck' + n].scale.setScalar(Math.max(0.001, ease(p2 * 1.5 - 0.25), side < 0 ? gL : gR));
     }
-    for (let i = 0; i < 5; i++) rig.set('tail' + i, 0.34 * q.tail * (i < 3 ? 1 : 0.7) + 0.06 * Math.sin(t * 1.9 - i * 0.7) - 0.05 * run, 0.26 * q.sweep + 0.07 * Math.sin(t * 1.5 - i * 0.6) + 0.08 * move * Math.sin(ph - i * 0.5), 0);
-    for (const k of [0, 1]) rig.set('hang' + k, 0.1 * Math.sin(t * 2.2 + k) + 0.3 * run * Math.sin(ph + k) - q.pitch, 0, 0.06 * Math.sin(t * 1.7 + k * 2) - q.roll);
+    for (let i = 0; i < 5; i++) rig.set('tail' + i, 0.34 * q.tail * (i < 3 ? 1 : 0.7) + 0.06 * Math.sin(t * 1.9 - i * 0.7) - 0.05 * run, 0.26 * q.sweep + 0.07 * Math.sin(t * 1.5 - i * 0.6) + 0.08 * move * Math.sin(ph - i * 0.5) + 0.2 * wave(2.6 + i * 0.5), 0);
+    for (const k of [0, 1]) rig.set('hang' + k, 0.1 * Math.sin(t * 2.2 + k) + 0.3 * run * Math.sin(ph + k) - q.pitch - 0.85 * q.whip, 0, 0.06 * Math.sin(t * 1.7 + k * 2) - q.roll + (k ? 0.35 : -0.35) * q.whip + 0.7 * wave(1.5));
     // Chụp giáp nứt văng khi hai đầu bên thoát ra; yếm nhường chỗ cho tụ điện
-    for (const [n, k] of [['L', -1], ['R', 1]] as const) for (const [d, e] of [['dome', 0], ['dom2', 1]] as const) { const o = B[d + n], r = o.userData.rest as THREE.Vector3, f = clamp(p2 * 1.6 - 0.08 * e), sh = p2 > 0 ? Math.sin(t * 60 + e) * 0.02 : 0; o.position.set(r.x + k * f * (2.6 + 1.4 * e) + sh, r.y + f * ((e ? 1.4 : 3) - 5.4 * f), r.z + f * (e ? -2 : 0.9)); o.rotation.set(f * 4, f * 2 * k, -k * f * 3.5); o.scale.setScalar(Math.max(0.001, 1 - ease((f - 0.7) / 0.3))); }
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) for (const [d, e] of [['dome', 0], ['dom2', 1]] as const) { const o = B[d + n], r = o.userData.rest as THREE.Vector3, f = clamp(p2 * 1.6 - 0.08 * e), sh = p2 > 0 ? Math.sin(t * 60 + e) * 0.02 : 0; o.position.set(r.x + k * f * (2.6 + 1.4 * e) + sh, r.y + f * ((e ? 1.4 : 3) - 5.4 * f), r.z + f * (e ? -2 : 0.9)); o.rotation.set(f * 4, f * 2 * k, -k * f * 3.5); o.scale.setScalar(Math.max(0.001, 1 - ease((f - 0.7) / 0.3)));
+      // Đầu bóng thoát ra thì chụp giáp hé như vỏ trai, xong khép lại
+      if (hatch > 0) { const g = hatch * ease((k < 0 ? gL : gR) * 2), jit = hatch * (1 - g) * 0.03 * Math.sin(t * 70 + e + k); o.position.x += k * (e ? 0.2 : 0.02) * g + jit; o.position.y += (e ? -0.26 : 0.1) * g; o.position.z += (e ? 0.05 : 0.34) * g; o.rotation.z -= k * (e ? 0.5 : -0.12) * g; o.rotation.x -= (e ? 0 : 0.5) * g; } }
     const grow = (n: string, k: number) => B[n].scale.setScalar(Math.max(0.001, k)), cg = ease(p2 * 1.4 - 0.4), yg = ease(p3 * 1.3 - 0.2), wk = q.open * (b.phase === 1 ? 1 : 0), ck = q.open * (b.phase === 2 ? 1 : 0);
     const silver = cg * (1 - yg), gold = yg * (1 - q.lie);
     grow('shoulders', silver * (1 - q.open));
@@ -127,8 +161,10 @@ export const view = (): BossView => {
     rig.solve();
 
     for (let i = 0; i < 4; i++) {
-      const l = legs[i], f = gait.feet[i], k = i % 2 ? 1 : -1, fr = i < 2, foot = l.foot; _g.set(f.out.x, f.out.y + PAW, f.out.z); let toe = -0.95 * clamp(f.lift / 0.7) - 0.25 * clamp(f.lift * 3); const free = clamp(fr ? q.fore : q.hind);
-      if (free > 0) { _w.set(k * (fr ? 0.95 : 0.8), fr ? 1.25 : 1.0, fr ? -2.4 : 2.7); rig.carry(fr ? 'chest' : 'body', _w, _w); _g.lerp(_w, free); toe = mix(toe, fr ? -0.35 : -1.1, free); }
+      const l = legs[i], f = gait.feet[i], k = i % 2 ? 1 : -1, fr = i < 2, foot = l.foot; _g.set(f.out.x, f.out.y + PAW, f.out.z); let toe = -0.95 * clamp(f.lift / 0.7) - 0.25 * clamp(f.lift * 3); const free = clamp(fr ? q.fore : q.hind), li = fr ? (i ? q.liR : q.liL) : 0; if (tilt && !gait.ground) _g.y -= Math.tan(tilt) * _g.z;
+      const soften = st === 'intro' ? bump(b.introT, -.2, -.1, .3, .5) : 0; if (soften > 0 && soft[i].x === soft[i].x) _g.copy(soft[i].lerp(_g, mix(1, 1 - Math.exp(-20 * dt), soften))); else soft[i].copy(_g);   // lúc phanh, bàn chân không nhảy chỗ
+      if (li > 0.005) { _g.y += 1.15 * li; _g.z -= 0.42 * li; toe -= 0.7 * li; }
+      if (free > 0) { _w.set(k * (fr ? 0.95 : 0.8), fr ? q.fy : q.hy, fr ? q.fz : q.hz); rig.carry(fr ? 'chest' : 'body', _w, _w); _g.lerp(_w, free); toe = mix(toe, fr ? -0.35 : -1.1, free); if (q.perch > 0) { _g.lerp(_w.set(k * 0.42, PAW, fr ? -0.42 : 0.4), q.perch); toe *= 1 - q.perch; } }
       if (i === 1 && Math.abs(q.paw) > 0.01) { const u = Math.max(0, q.paw), d = Math.max(0, -q.paw); _g.y += 1.5 * u + 0.35 * bump(d, 0, 0.2, 0.6, 1); _g.z -= 0.9 * u + 1.15 * d; _g.x += 0.35 * u - 0.75 * d; toe += 0.75 * u; }
       l.reach(_g, clamp(f.lift) * 0.5); foot.quaternion.setFromEuler(_e.set(toe, k * (-0.1 - 0.25 * q.splay), 0)); if (free > 0) { rig.quat(fr ? 'chest' : 'body', _q).multiply(_r.setFromEuler(_e)); foot.quaternion.slerp(_q, free); }
     }
@@ -146,7 +182,7 @@ export const view = (): BossView => {
       if (p2 < 0.5) { arc('jawM', -0.34, 3.4, -3.4, 'jawM', 0.34, 3.4, -3.4, 0.2 + 0.7 * sp, 0.7); arc('headM', 0.25, 3.6, -4.2, '', 0.8 - rnd(step, 9) * 1.6, 0.05, -5.2, a === 'A' ? 0.7 * sp : 0, 0.8); arc('jawM', -0.3, 3.3, -3.9, 'headM', 0.2, 3.75, -4.1, 0.6 * sp, 0.6); }
       else { arc('coil', 0, 5.2, 0.1, 'headL', -1.5, 4.1, -2.3, 0.22 + 0.6 * sp, 0.8); arc('coil', 0, 5.2, 0.1, 'headR', 1.5, 4.1, -2.3, 0.22 + 0.6 * sp, 0.8); if (p3 > 0.5) { arc('headL', -1.4, 3.6, -3.2, 'headM', -0.3, 3.8, -3.6, 0.25 + 0.5 * sp, 0.8); arc('headM', 0.3, 3.8, -3.6, 'headR', 1.4, 3.6, -3.2, 0.25 + 0.5 * sp, 0.8); } }
     }
-    fx.update(t, p2, p3, live, q.open, q.rage, st === 'intro' ? b.introT : -1, dead ? el : -1);
+    spirit.show(b.phase === 0 && p2 <= 0 ? 1.5 * Math.max(gL, gR) : 0, t); fx.update(t, p2, p3, live, q.open, q.rage, st === 'intro' ? b.introT - T.land : -1, dead ? el : -1, gL, gR);
     // Ảnh điện ở pha hai kết thành hai đầu lông than khi gông khóa lại.
     m.spirits.visible = p2 > 0.14;
     mats.ghost.emissiveIntensity = (1 - p3) * live * (0.8 + 0.164 * Math.sin(t * 6));

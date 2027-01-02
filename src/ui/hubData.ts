@@ -69,11 +69,11 @@ export const FUN_MODES: FunMode[] = [
   {
     id: 'vucda', name: 'Vượt ải', tagline: '5 người, 12 ải, 12 boss', accent: '#ffb224', weapon: 'ak47',
     slogan: 'Năm người, mười hai boss',
-    rules: 'Cùng 4 đồng đội vượt 12 ải. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Qua ải chọn một ấn: 6 Bạc, 3 Vàng, 2 Kim Cương. Ấn đầu: Dễ Bạc, Thường Vàng, Khó Kim Cương. Ấn bấm phím dùng E, Q, C, X và chỉ lấy được 4, ấn tự chạy giữ hết. F2 đề nghị lưu và rời. Cả đội gục là hết lượt.',
+    rules: 'Cùng 4 đồng đội vượt 12 ải. Mỗi ải có một boss và một thử thách riêng. Giữ F để thao tác hoặc cứu đồng đội, G để hồi máu. Vào trận là chọn ấn đầu tiên: Dễ Bạc, Thường Vàng, Khó Kim Cương. Sau đó qua mỗi ải chọn thêm một, cả lượt 5 Bạc, 4 Vàng, 3 Kim Cương. Ấn bấm phím dùng E, Q, C, X và chỉ lấy được 4, ấn tự chạy giữ hết. Hạ xong boss, F2 ở thang dây để lưu game. Cả đội gục là hết lượt.',
   },
 ];
 
-/** Dòng chữ lớn đè lên ảnh nền ở Chơi online và Luyện aim (Đặt bom dùng tên bản đồ + MAP_BLURB). Để trống '' thì không hiện. */
+/** Dòng chữ lớn đè lên ảnh nền ở Chơi online và Khởi động (Đặt bom dùng tên bản đồ + MAP_BLURB). Để trống '' thì không hiện. */
 export const SLOGAN = { online: 'Rủ bạn bè vào bắn chung', aim: 'Bắn nhiều thì tay quen' } as const;
 
 /** Mẹo ở màn hình tải trận. Chế độ giải trí thì lấy từng câu trong `rules` của chế độ đó. */
@@ -93,8 +93,15 @@ export const ONLINE_RULE: Record<'bomb' | 'dm' | 'gg' | 'tdm' | 'inf' | 'vd', st
   gg: 'Ai cũng là địch, đi hết 8 vũ khí trước thì thắng.',
   tdm: '8 đấu 8, đội hạ nhiều hơn thắng. Phe bốc lúc vào trận.',
   inf: '3 người đầu tiên thành quái vật, lây dần cả phòng. 12 vòng, tính điểm cá nhân.',
-  vd: '5 người cùng vượt 12 ải. Bot thay chỗ trống. F2 bỏ phiếu lưu lượt trên máy chủ phòng.',
+  vd: '5 người cùng vượt 12 ải. Bot thay chỗ trống. Hạ xong boss, F2 ở thang dây để lưu game.',
 };
+
+/** Thay cho luật trên khi phòng không có bot và chưa có đối thủ: vào một mình xem bản đồ (người dùng 2027-01-01). */
+export const NO_FOE_RULE = {
+  bomb: 'Không có đối thủ: đi xem bản đồ thoải mái, vòng không tính giờ.',
+  vd: 'Vượt ải một mình: quái và boss vẫn đủ, không ai cứu, gục là hết lượt.',
+  other: 'Không có đối thủ: đi xem bản đồ thoải mái.',
+} as const;
 
 /** Súng 5 nhân vật sảnh cầm theo phe (chỉ để nhìn). */
 export const CREW_WEAPONS: Record<'attack' | 'defend', WeaponId[]> = {

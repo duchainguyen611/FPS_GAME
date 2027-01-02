@@ -1,7 +1,7 @@
 import './aim.css';
 import type { AimView } from '../game/aim/session';
 
-/** HUD của Luyện aim: dải số trên cùng, số đếm ngược giữa màn hình, bảng kết quả khi xong lượt. */
+/** HUD của Khởi động: dải số trên cùng, số đếm ngược giữa màn hình, bảng kết quả khi xong lượt. */
 export class AimHud {
   private root = document.createElement('div');
   private strip = document.createElement('div');

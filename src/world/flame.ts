@@ -72,6 +72,33 @@ float flFlick(float t, float s) {
   return 1.0 + 0.11 * sin(t * 7.3 + s * 11.0) + 0.08 * sin(t * 12.7 + s * 5.0 + 1.3 * sin(t * 2.1)) + 0.05 * sin(t * 23.0 + s * 3.0) + 0.09 * sin(t * 1.9 + s * 17.0);
 }`;
 
+/** Một tấm lửa đứng (uv.x −1…1, uv.y 0…1; `asp` rộng / cao; `s` hạt giống): màu cộng sáng và độ đặc 0..1. Cần `uNoise` = {@link flameNoise}. */
+export const FLAME_SHEET = /* glsl */ `
+vec4 flSheet(vec2 uv, float asp, float s, float t, vec3 hue, float bright) {
+  // ── Tấm lửa: nhiễu cuộn lên bẻ cong trục lửa, chiều cao mỗi cột đổi liên tục thành nhiều lưỡi, ngọn rách thành sợi
+  float y = uv.y;
+  vec2 u = vec2(uv.x * asp, y);
+  float sway = texture2D(uNoise, vec2(u.x * 0.10 + s * 0.731, y * 0.14 - t * 0.20)).r - 0.5;
+  vec4 b = texture2D(uNoise, vec2(u.x * 0.19 + s * 1.371 + sway * 0.05, y * 0.17 - t * 0.37));
+  float lick = b.r - 0.5, x = uv.x + (sway * 1.15 + lick * 0.95) * y;
+  float col1 = texture2D(uNoise, vec2(x * asp * 0.17 + s * 0.37, t * 0.10 + s * 0.61)).g;
+  float hill = 1.0 - x * x, top = mix(0.30, 1.12, smoothstep(0.22, 0.80, col1)) * (0.18 + 0.82 * max(hill, 0.0));
+  vec4 c = texture2D(uNoise, vec2(x * asp * 0.42 + s * 2.1, y * 0.24 - t * 0.62 + lick * 0.06));
+  vec4 f = texture2D(uNoise, vec2(x * asp * 0.75 - s * 1.7, y * 0.36 - t * 1.02));
+  float rise = 1.0 - y / max(top, 0.06);
+  float d = rise * 1.25 + (c.g - 0.5) * (0.55 + 1.5 * y) + (f.b - 0.5) * (0.25 + 0.75 * y);
+  // Mép tấm rách theo nhiễu, chân lửa vòng lên hai đầu: không lộ cạnh thẳng của tấm
+  float rag = (b.g - 0.5) * 0.5 + (c.b - 0.5) * 0.35, side = abs(uv.x);
+  d *= smoothstep(1.0, 0.55, abs(x) + rag * 0.4) * smoothstep(1.0, 0.8, y);
+  d -= smoothstep(0.62, 1.0, side + rag * 0.35) * 1.3;
+  float body = smoothstep(0.06, 0.62, d), edge = smoothstep(0.02, 0.24, d) * (1.0 - body);
+  // Gốc lửa sát củi gần như trong suốt, lõi giữa đặc nhất
+  float foot = smoothstep(0.0, 0.2, y - 0.16 * side * side + (c.r - 0.5) * 0.16), hot = body * (0.35 + 0.95 * smoothstep(0.25, 1.05, d)) * mix(1.0, 0.55, y);
+  vec3 col = hue * (hot * hot * 1.9 + hot * 0.75 + edge * 0.30) * foot * bright;
+  col += vec3(0.02, 0.05, 0.16) * smoothstep(0.14, 0.0, y) * smoothstep(0.75, 0.1, abs(x)) * smoothstep(0.0, 0.05, y);   // ánh xanh ở chân lửa
+  return vec4(col, body * foot);
+}`;
+
 // Loại mảnh hình (aInfo.x): 0 tấm lửa, 1 quầng sáng, 2 tàn lửa, 3 khói, 4 than / củi cháy dở, 5 ngọn nến
 const VS = /* glsl */ `
 attribute vec2 aUv; attribute vec4 aSize, aInfo; attribute vec3 aTint;
@@ -116,31 +143,11 @@ const FS = /* glsl */ `
 uniform float uTime, uBright, uCoal; uniform vec3 uHue; uniform sampler2D uNoise;
 varying vec2 vUv; varying vec4 vInfo; varying vec3 vTint; varying vec4 vMix;
 ${FLICKER}
+${FLAME_SHEET}
 void main() {
   float kind = vInfo.x, s = vInfo.y, t = uTime, a = 0.0; vec3 col = vec3(0.0);
   if (kind < 0.5) {
-    // ── Tấm lửa: nhiễu cuộn lên bẻ cong trục lửa, chiều cao mỗi cột đổi liên tục thành nhiều lưỡi, ngọn rách thành sợi
-    float y = vUv.y, asp = vMix.y;
-    vec2 u = vec2(vUv.x * asp, y);
-    float sway = texture2D(uNoise, vec2(u.x * 0.10 + s * 0.731, y * 0.14 - t * 0.20)).r - 0.5;
-    vec4 b = texture2D(uNoise, vec2(u.x * 0.19 + s * 1.371 + sway * 0.05, y * 0.17 - t * 0.37));
-    float lick = b.r - 0.5, x = vUv.x + (sway * 1.15 + lick * 0.95) * y;
-    float col1 = texture2D(uNoise, vec2(x * asp * 0.17 + s * 0.37, t * 0.10 + s * 0.61)).g;
-    float hill = 1.0 - x * x, top = mix(0.30, 1.12, smoothstep(0.22, 0.80, col1)) * (0.18 + 0.82 * max(hill, 0.0));
-    vec4 c = texture2D(uNoise, vec2(x * asp * 0.42 + s * 2.1, y * 0.24 - t * 0.62 + lick * 0.06));
-    vec4 f = texture2D(uNoise, vec2(x * asp * 0.75 - s * 1.7, y * 0.36 - t * 1.02));
-    float rise = 1.0 - y / max(top, 0.06);
-    float d = rise * 1.25 + (c.g - 0.5) * (0.55 + 1.5 * y) + (f.b - 0.5) * (0.25 + 0.75 * y);
-    // Mép tấm rách theo nhiễu, chân lửa vòng lên hai đầu: không lộ cạnh thẳng của tấm
-    float rag = (b.g - 0.5) * 0.5 + (c.b - 0.5) * 0.35, side = abs(vUv.x);
-    d *= smoothstep(1.0, 0.55, abs(x) + rag * 0.4) * smoothstep(1.0, 0.8, y);
-    d -= smoothstep(0.62, 1.0, side + rag * 0.35) * 1.3;
-    float body = smoothstep(0.06, 0.62, d), edge = smoothstep(0.02, 0.24, d) * (1.0 - body);
-    // Gốc lửa sát củi gần như trong suốt, lõi giữa đặc nhất
-    float foot = smoothstep(0.0, 0.2, y - 0.16 * side * side + (c.r - 0.5) * 0.16), hot = body * (0.35 + 0.95 * smoothstep(0.25, 1.05, d)) * mix(1.0, 0.55, y);
-    col = uHue * (hot * hot * 1.9 + hot * 0.75 + edge * 0.30) * foot * uBright * vInfo.z;
-    col += vec3(0.02, 0.05, 0.16) * smoothstep(0.14, 0.0, y) * smoothstep(0.75, 0.1, abs(x)) * smoothstep(0.0, 0.05, y) * vInfo.z;   // ánh xanh ở chân lửa
-    a = 0.10 * body * foot;
+    vec4 f = flSheet(vUv, vMix.y, s, t, uHue, uBright); col = f.rgb * vInfo.z; a = 0.10 * f.a;
   } else if (kind < 1.5) {
     float r = length(vUv); if (r >= 1.0) discard;
     float q = 1.0 - r; col = vTint * (q * q * q * 0.75 + q * 0.06) * vMix.x * vInfo.z;

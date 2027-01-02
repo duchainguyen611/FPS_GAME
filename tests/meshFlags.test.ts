@@ -18,8 +18,8 @@ function distToPole(p: THREE.Vector3, f: MeshFlag) {
 }
 
 describe('cờ trong khu chơi đã tắt (2026-12-26)', () => {
-  it('chỉ còn 4 lá ngoài khu chơi ở Đà Nẵng, không còn cờ tường ở ba map kia', () => {
-    expect(shownMapFlags('da_nang', flags)).toHaveLength(4);
+  it('không còn lá cờ nào ở cả bốn map (2027-01-01)', () => {
+    expect(shownMapFlags('da_nang', flags)).toEqual([]);
     for (const id of ['hue', 'ha_noi', 'sai_gon', 'da_nang']) expect(shownWallFlags(id)).toEqual([]);
   });
 });

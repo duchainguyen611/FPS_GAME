@@ -73,7 +73,7 @@ export function buildMountains(o: MountainLook): THREE.Mesh[] {
   // Mảng tán trên sườn xa và dọc sống núi: phá đường viền thẳng của lưới
   for (let i = 0, n = 0; i < T.far * 6 && n < T.far; i++) {
     const d = 120 + hash(i, 91) ** 1.5 * 760, s = hash(i, 92) * N, q = web.at(s, web.ringOf(d)), r = relief(q[0], q[2], d, L)[1]; if (r < 0.62 + hash(i, 93) * 0.35) continue;
-    const w = 15 + d * 0.034 + hash(i, 94) * 8; n++; t.add(q[0], q[1] - w * 0.16, q[2], w, w * 0.5, W[i % 3], 0.72 + hash(i, 95) * 0.4, hash(i, 96) ** 3 * 0.6, 0);
+    const w = 15 + d * 0.034 + hash(i, 94) * 8; n++; t.add(q[0], q[1] - w * 0.16, q[2], w, w * 0.5, W[i % 3], 0.72 + hash(i, 95) * 0.4, hash(i, 96) ** 3 * 0.6, -1);
   }
   return [sceneryMesh(k.geometry(), landMaterial(o.map, H, FOREST), 'ngoai-nui'), t.mesh(o.map, H, leafSheet('hue'), 'ngoai-rung')];
 }

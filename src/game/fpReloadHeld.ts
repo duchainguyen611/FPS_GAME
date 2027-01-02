@@ -13,7 +13,7 @@ import { registerReloadStyle, type ReloadPart, type ReloadSample } from './fpRel
  */
 type V3 = readonly [number, number, number];
 /** Khoá đường đi: u, vị trí, góc (Euler XYZ), stop = dừng hẳn ở khoá (vận tốc 0). */
-interface Key { u: number; p: V3; r?: V3; stop?: boolean }
+export interface Key { u: number; p: V3; r?: V3; stop?: boolean }
 
 const v = (a: V3) => new THREE.Vector3(a[0], a[1], a[2]);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -41,7 +41,7 @@ export function track(keys: readonly Key[], u: number): { p: THREE.Vector3; r: T
   return { p: chan((k) => k.p), r: chan((k) => k.r ?? [0, 0, 0]) };
 }
 
-const mat = (p: THREE.Vector3, r: THREE.Vector3) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(r.x, r.y, r.z)), IDENT);
+export const mat = (p: THREE.Vector3, r: THREE.Vector3) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(r.x, r.y, r.z)), IDENT);
 /** Trộn hai khung (vị trí thẳng, hướng slerp). */
 function mixFrame(a: THREE.Matrix4, b: THREE.Matrix4, k: number): THREE.Matrix4 {
   const pa = new THREE.Vector3(), qa = new THREE.Quaternion(), pb = new THREE.Vector3(), qb = new THREE.Quaternion(), s = new THREE.Vector3();
@@ -54,9 +54,9 @@ const mixP = (a: HandPose, b: HandPose, k: number): HandPose => ({ t: a.t.map((x
 const PALM: V3 = [0, -0.055, -0.013];
 
 /** Khoá bàn tay tự do: khung cổ tay, tư thế ngón. */
-interface HandKey { u: number; m: THREE.Matrix4; pose: HandPose }
+export interface HandKey { u: number; m: THREE.Matrix4; pose: HandPose }
 /** Tay theo các khoá: hướng / ngón trộn mềm giữa hai khoá, vị trí đi liền mạch. */
-function handAt(keys: readonly HandKey[], u: number): { m: THREE.Matrix4; pose: HandPose } {
+export function handAt(keys: readonly HandKey[], u: number): { m: THREE.Matrix4; pose: HandPose } {
   let i = 0;
   while (i < keys.length - 2 && u >= keys[i + 1].u) i++;
   const a = keys[i], b = keys[i + 1], k = smooth(a.u, b.u, u);

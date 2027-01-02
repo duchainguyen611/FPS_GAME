@@ -5,18 +5,18 @@
 
 ## 1. Tổng quan
 
-Mỗi ải có một trò chỉ ải đó có, làm được trong lúc đánh năm hiệp. Không bắt buộc. Làm xong thì hại hoặc cản quái, cả đội được thưởng, nghỉ một lúc rồi làm lại được. Mười hai ải là mười hai động tác khác nhau: vác, kéo cần, bắn van, dọn ray, dụ quái, kéo bễ, canh bẫy, rọi gương, chạy đua, bắn đồ treo, bắn nối, nhớ thứ tự.
+Mỗi ải có một trò chỉ ải đó có, làm được trong lúc đánh năm hiệp (không bắt buộc) và là đòn kết liễu trong trận boss (mục 2b). Làm xong thì hại hoặc cản quái, cả đội được thưởng, nghỉ một lúc rồi làm lại được. Mười hai ải là mười hai động tác khác nhau: vác, kéo cần, bắn van, dọn ray, dụ quái, kéo bễ, canh bẫy, rọi gương, chạy đua, bắn đồ treo, bắn nối, nhớ thứ tự.
 
 ## 2. Luật
 
 Luật chung:
 
-- Chạy trong cả năm hiệp. Giữa hai hiệp thì tạm dừng: tiến độ giữ nguyên, lượt đang bấm giờ bị bỏ. Hết hiệp cuối thì cất hết, trận boss không có việc riêng.
-- Không đụng số quái, máu quái, năm việc của hiệp và boss. Riêng sân 13, toa lao thêm vài mét nhưng không vượt mốc của hiệp.
+- Chạy trong cả năm hiệp. Giữa hai hiệp thì tạm dừng: tiến độ giữ nguyên, lượt đang bấm giờ bị bỏ. Hết hiệp cuối thì cất hết, vào trận boss thì bày lại từ đầu (mục 2b).
+- Không đụng số quái, máu quái và năm việc của hiệp. Riêng sân 13, toa lao thêm vài mét nhưng không vượt mốc của hiệp.
 - Không gây hại cho người. Không ăn lên quái còn trong hang và Hộ vệ đang rút.
-- Xong việc: cả đội nhận 25% kho đạn gốc, 25 máu và súng mạnh hơn 15% trong 15 giây (người dùng chốt 2026-12-30, trước đó chỉ 5 máu và không tăng sát thương). Phần mạnh hơn không nhân vào đòn của việc riêng, không cộng dồn, sang boss thì hết. HUD ghi rõ số nhận được và đếm lùi.
-- Trước khi làm: dưới tên việc có dòng "Hoàn thành: …" ghi đòn đánh quái và phần thưởng của đúng việc đó, hiện suốt lúc việc làm được; ẩn khi đang bấm giờ, đang nghỉ và giữa hai hiệp. Mỗi người có góp được cộng một lần điểm mục tiêu.
-- Việc phải chạm, vác hoặc đứng vào (cân than, gương, đua) chỉ người thật làm. Bot kỹ thuật thỉnh thoảng làm việc giữ F hoặc bắn, sau 10 giây đầu hiệp, và nhường khi có người thật trong 9 m. Đạn lạc của bot không tính.
+- Xong việc: cả đội nhận 25% kho đạn gốc, 25 máu và súng mạnh hơn 15% trong 15 giây (người dùng chốt 2026-12-30, trước đó chỉ 5 máu và không tăng sát thương). Phần mạnh hơn không nhân vào đòn của việc riêng, không cộng dồn, về trạm thì hết. HUD ghi rõ số nhận được và đếm lùi.
+- Trước khi làm: trong thẻ có dòng "Hoàn thành: …" ghi đòn đánh quái và phần thưởng của đúng việc đó, hiện suốt lúc việc làm được; ẩn khi đang bấm giờ, đang nghỉ và giữa hai hiệp. Mỗi người có góp được cộng một lần điểm mục tiêu.
+- Bot làm được mọi việc, người chơi không bắt buộc phải làm (người dùng 2027-01-02). Mỗi lúc một bot nhận việc, sau 10 giây đầu hiệp, nghỉ 14 giây giữa hai lượt; riêng đá chắn ray thì bắn ngay. Bot chưa nhận việc thì đạn lạc hay chạy ngang qua không tính. Người thật bước vào bệ gương thì bot nhường.
 
 | Sân | Việc | Cách làm | Kết quả |
 |---|---|---|---|
@@ -32,6 +32,33 @@ Luật chung:
 | 11 | Nhũ băng | Bắn rơi, sau 0,5 giây chạm đất; đủ 3 lần trúng quái | Đóng băng 1,6 giây trong 3,4 m; nhũ mọc lại sau 22 giây |
 | 12 | Nối sét | Bắn đủ 3 cuộn dây trong 6 giây | Sét giật mọi quái trong tam giác ba cuộn, nới 2,5 m |
 | 5 | Trống đồng | Bốn trống nháy theo thứ tự, bắn lại đúng thứ tự trong 10 giây | Choáng cả sân 2 giây |
+
+## 2b. Trong trận boss: điểm yếu để bào máu, nhiệm vụ để kết liễu
+
+Người dùng 2027-01-01: "tôi muốn làm sao mà vừa dựa vào điểm yếu vừa dựa vào nhiệm vụ để chiến thắng", đã duyệt cách dưới đây. Thay cho luật cũ (mỗi hình thái làm một lần, mỗi lượt boss mất tới 3% máu).
+
+- **Từ đầy máu tới 9%** (`SIDE.fin.at`): chỉ phá giáp rồi bắn điểm yếu như cũ. Nhiệm vụ chưa mở, món đồ tắt; thẻ nhiệm vụ còn một dòng "Kết liễu khi boss còn 9% máu".
+- **Còn 9% máu, boss hoá điên**: đạn không trừ máu nữa, các bước phá giáp tắt, đồng đội đã bị loại trở lại. Boss nghỉ giữa hai đòn ngắn hơn một phần tư; sát thương và giờ báo đòn giữ nguyên. Bốc lửa, thanh máu đổi sang màu ngọc.
+- **Làm xong nhiệm vụ của ải là đòn kết liễu**: đòn bay tới chỗ boss, boss đứng đâu cũng trúng và gục. Hỏng lượt thì làm lại sau 1,2 giây, boss không hồi máu.
+- Quái con vẫn ra. Số phải làm giữ nguyên ở ải 1 (5 sọt) và ải 5 (6 hồn).
+- Hai bot cùng làm việc kết liễu, bắt đầu sau 3 giây để người chơi kịp đọc; số còn lại giữ chân quái (người dùng 2027-01-02). Không còn người chơi nào đứng thì bot làm ngay.
+- Trong hiệp quái nhỏ, nhiệm vụ vẫn theo mục 2, không đổi.
+
+| Việc | Lúc kết liễu khác hiệp quái ở chỗ |
+|---|---|
+| Lật toa | Phải lật cả hai toa |
+| Xả van | Vỡ cả hai van; van dày gấp 4 |
+| Dọn ray | Đá dày gấp 2,5; vỡ đá cuối thì toa bật khỏi ray lao vào boss |
+| Gom hồn | Vòng gom rộng gấp đôi (13 m) |
+| Bẫy trúc | Bắn đứt cả bốn dây, không cần quái dính bẫy |
+| Đua vòng lửa | Cổng mốc nằm dưới đất trong lúc đánh thường, trồi lên khi boss hoá điên |
+| Nhũ băng | Bắn rơi cả bốn, không cần trúng quái |
+| Nối sét | Cuộn dây dày gấp đôi |
+| Trống hiệu | Hạn 20 giây thay vì 10 |
+
+- Việc có bấm giờ (đua, nối sét, trống): mỗi lần lỡ hạn thì lượt sau thêm 30% thời gian, nhiều nhất gấp đôi.
+- Boss đi lại, lao và gục đều tránh món đồ, toa than và cổng mốc (`SIDE.solid`, `SIDE.gate`). Sọt than dưới chân boss thì dạt ra mép thân. Đo bằng `scripts/vuot-ai-xuyen-viec.mjs`; `TAT=1` bỏ vật cản để thử lại chính công cụ.
+- Quái con trong trận boss: mỗi hình thái một đợt đầu đông (9, 10, 9 suất), nhiều nhất 8 con cùng sống; còn từ 3 con trở xuống thì sau 5 giây ra thêm một đợt, lặp lại. Đông gấp đôi trước nên từng con yếu hơn: 50% máu, 45% sát thương (`RULES.spawn.weak`), không tính Hộ vệ.
 
 ## 3. Công thức và số
 
@@ -63,13 +90,14 @@ Hộ vệ không bị choáng và chỉ chậm bằng nửa mức trên; máu H�
 - Trống: tiếng đầu bắn lệch thì bỏ qua, từ tiếng thứ hai sai mới hỏng lượt. Không ai đánh trong 12 giây thì nháy lại đúng thứ tự cũ.
 - Hai đoạn rãnh xỉ giao nhau ở góc: mỗi nhịp một con quái chỉ bỏng một lần.
 - Bỏ kéo bễ 4 giây thì mỗi giây nguội một nhịp; giờ nghỉ giữa hai hiệp không tính.
-- Lưu lượt rồi chơi tiếp: tiến độ và người đang vác còn nguyên. Lượt lưu từ trước khi có việc riêng thì hiệp sau mới bày.
+- Lưu game ở thang dây rồi vào lại: tiến độ và người đang vác còn nguyên. Lượt lưu từ trước khi có việc riêng thì hiệp sau mới bày.
 - Chơi online: máy chủ phòng chạy luật; máy khách dựng lại đủ từ một gói (`net().si`).
 
 ## 5. Tiêu chí
 
 - Mỗi sân đúng một việc. Mọi món đứng được, tới được, cách vật che ít nhất 0,8 m, cách miệng hang ít nhất 3 m, không chồng máy, thùng đạn hay chỗ boss.
 - Từng việc: bắt đầu, làm, xong, nghỉ rồi làm lại được; hỏng lượt thì về đầu.
+- Trong trận boss: đạn không bao giờ hạ được boss dưới 9% máu; việc của ải nào cũng kết liễu được boss của ải đó; thân boss không đi xuyên món đồ; giờ mở giáp không chậm đi vì các món.
 - Không ai làm việc riêng thì hiệp vẫn qua bình thường, sân 13 vẫn tới đủ ba mốc.
 - Người chơi làm việc riêng đều tay thì được lợi vừa phải, không làm trận dễ hẳn: tỉ lệ thua không giảm quá sai số so với tắt việc riêng. Ải 9 chưa đạt, xem mục 6.
 

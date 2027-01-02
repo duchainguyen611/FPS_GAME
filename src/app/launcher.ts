@@ -356,7 +356,6 @@ function show(i: number) {
   if (!first) { title.classList.remove('in'); void title.offsetWidth; title.classList.add('in'); }
   cards.forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-pressed', String(k === i)); });
   cards[i].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: first ? 'auto' : 'smooth' });
-  if (!first) try { localStorage.setItem('diem-nong-launcher-the', s.id); } catch { /* chế độ riêng tư */ }
   loadArt(s.id).then((img) => {
     if (shown !== i) return;   // đã bấm sang thẻ khác trong lúc tải
     fade(img);
@@ -380,9 +379,7 @@ function buildStrip() {
   }
   // Dải thẻ dài hơn cửa sổ: lăn chuột để cuộn ngang
   $('strip').addEventListener('wheel', (e) => { $('strip').scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
-  let last: string | null = null;
-  try { last = localStorage.getItem('diem-nong-launcher-the'); } catch { /* chế độ riêng tư */ }
-  show(firstShow(last, saved.map));
+  show(firstShow(saved.map));
 }
 
 /** Vừa bấm Thoát game mà trình duyệt không cho tự đóng cửa sổ (main.ts): nhắc người chơi tự đóng. */

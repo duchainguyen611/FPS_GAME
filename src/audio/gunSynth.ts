@@ -21,7 +21,7 @@ export const GUN_TUNING = {
 const jit = (r: Rand, amt: number) => 1 + (r() * 2 - 1) * amt;
 
 /** Kiểu nạp đạn quyết định chuỗi tiếng. */
-export type ReloadStyle = 'rifle' | 'smg' | 'pistol' | 'shell' | 'bolt' | 'box' | 'topmag' | 'revolver';
+export type ReloadStyle = 'rifle' | 'smg' | 'pistol' | 'shell' | 'bolt' | 'box' | 'topmag' | 'revolver' | 'dual';
 export interface ReloadOpts { style?: ReloadStyle; duration?: number; shells?: number; shellTime?: number }
 
 /** Thông số nạp đạn. Mốc thời gian tính theo phần của thời gian nạp (0..1). */
@@ -34,13 +34,15 @@ export const RELOAD_TUNING = {
   shellLead: 0.3,
   /** Kéo khóa nòng bằng tay của sniper bolt-action. */
   boltGuns: ['awp', 'ssg08', 'm200', 'kar98k'] as readonly string[],
+  /** Súng đôi: hai băng rơi, lắp lần lượt từng khẩu (fpReloadDual.ts). */
+  dualGuns: ['dual_berettas', 'kriss_dual'] as readonly string[],
   boxGuns: ['m249', 'negev', 'gatling', 'm240b', 'm240_tesla', 'forge_flame'] as readonly string[],
 } as const;
 
 /** Chọn kiểu nạp + thời gian từ định nghĩa súng. `missing` = số viên cần nạp (cho shotgun nạp từng viên). */
 export function reloadOptsFor(def: Pick<WeaponDef, 'id' | 'kind' | 'reloadTime' | 'shellReload'>, missing = 1): ReloadOpts {
   if (def.shellReload) return { style: 'shell', shells: Math.max(1, missing), shellTime: def.reloadTime };
-  const style: ReloadStyle = def.id === 'p90' ? 'topmag' : def.id === 'r8' ? 'revolver' : RELOAD_TUNING.boltGuns.includes(def.id) ? 'bolt'
+  const style: ReloadStyle = def.id === 'p90' ? 'topmag' : def.id === 'r8' ? 'revolver' : RELOAD_TUNING.dualGuns.includes(def.id) ? 'dual' : RELOAD_TUNING.boltGuns.includes(def.id) ? 'bolt'
     : RELOAD_TUNING.boxGuns.includes(def.id) ? 'box'
     : def.kind === 'pistol' ? 'pistol' : def.kind === 'smg' ? 'smg' : 'rifle';
   return { style, duration: def.reloadTime };
@@ -57,6 +59,10 @@ const RELOAD_STEPS: Record<Exclude<ReloadStyle, 'shell'>, Step[]> = {
   topmag: [[0.17, 3000, 4, 0.26, 0.03], [0.22, 1500, 1.2, 0.15, 0.1], [0.6, 1200, 1.5, 0.2, 0.05], [0.65, 3400, 5, 0.32, 0.035], [0.77, 1100, 1.2, 0.26, 0.05]],
   // R8: bật ổ quay, đẩy vỏ, vỏ rơi leng keng, tra kẹp, vặn núm, đóng ổ
   revolver: [[0.09, 3400, 5, 0.24, 0.03], [0.15, 1900, 3, 0.2, 0.04], [0.25, 2300, 4, 0.24, 0.035], [0.4, 5200, 7, 0.1, 0.05], [0.44, 4600, 7, 0.08, 0.05], [0.59, 1500, 2, 0.26, 0.05], [0.62, 3800, 5, 0.22, 0.025], [0.77, 2600, 4, 0.34, 0.04]],
+  // Khớp fpReloadDual.ts: hai nút nhả băng, hai băng rơi đất, rồi mỗi khẩu: băng vào miệng ổ, trượt tới đáy, vỗ khớp
+  dual:  [[0.07, 3400, 5, 0.24, 0.025], [0.087, 3100, 5, 0.22, 0.025], [0.2, 1700, 2, 0.14, 0.06], [0.23, 2100, 2.5, 0.11, 0.05],
+    [0.315, 1500, 2, 0.18, 0.04], [0.358, 1100, 1.5, 0.22, 0.05], [0.434, 3600, 5, 0.32, 0.03],
+    [0.688, 1600, 2, 0.18, 0.04], [0.733, 1150, 1.5, 0.22, 0.05], [0.806, 3900, 5, 0.32, 0.03]],
   box:   [[0.12, 1600, 3, 0.32, 0.05], [0.2, 2200, 2, 0.2, 0.1], [0.45, 1200, 1, 0.22, 0.35, 'bandpass'], [0.72, 1500, 3, 0.4, 0.05], [0.88, 2300, 4, 0.35, 0.04]],
 };
 
@@ -82,7 +88,8 @@ export function reloadLayers(rand: Rand, opts: ReloadOpts = {}): Layer[] {
     L.push({ type: 'noise', at: f * dur, dur: d, freq: hz * p(), q, gain: g, filter: filter ?? 'bandpass' });
   }
   // Băng đạn chạm khe: cú "bịch" trầm (trừ súng ngắn)
-  if (opts.style !== 'pistol' && opts.style !== 'revolver') L.push({ type: 'tone', at: 0.5 * dur, dur: 0.06, f0: 180 * p(), f1: 90, gain: 0.18, wave: 'sine' });
+  const thud = opts.style === 'dual' ? [0.434, 0.806] : opts.style === 'pistol' || opts.style === 'revolver' ? [] : [0.5];
+  for (const f of thud) L.push({ type: 'tone', at: f * dur, dur: 0.06, f0: 180 * p(), f1: 90, gain: 0.18, wave: 'sine' });
   return L.sort((a, b) => a.at - b.at);
 }
 

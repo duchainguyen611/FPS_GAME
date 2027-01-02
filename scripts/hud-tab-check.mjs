@@ -77,7 +77,7 @@ const run = async (mode) => {
         ok(await ev((id) => { const e = document.querySelector(`.tabb .br[data-id="${id}"]`); return !!e.__cu && [...e.parentElement.querySelectorAll('.br[data-id]')].indexOf(e) === 0; }, keep), 'người vừa vượt lên đứng đầu cột, giữ nguyên phần tử');
       }
       await p.keyboard.up('Tab'); await wait(120); ok(!(await seen('.tabb')) && !(await ev(() => document.body.classList.contains('tab-on'))), 'thả Tab: bảng tắt ngay');
-    } else { await p.keyboard.down('Tab'); await wait(200); ok(!(await seen('.tabb')), 'Luyện aim không có bảng Tab'); await p.keyboard.up('Tab'); }
+    } else { await p.keyboard.down('Tab'); await wait(200); ok(!(await seen('.tabb')), 'Khởi động không có bảng Tab'); await p.keyboard.up('Tab'); }
     if (SHOOT.includes(mode)) {
       await ev(() => { const g = window.__game, f = g.chars.find((c) => c !== g.player && c.alive && (g.ffa || c.team !== g.player.team)); window.__hit(f, g.player, false); }); await wait(500);
       ok(await card() === 0, 'chết: thẻ mất'); await shot('4_chet');

@@ -2,8 +2,10 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { view } from '../../src/game/vucDa/bosses/ty_rat';
 import { BODY } from '../../src/game/vucDa/bosses/ty_rat.body';
+import { C, M } from '../../src/game/vucDa/bosses/ty_rat_phim';
 import { RULES } from '../../src/game/vucDa/config';
 import { sceneCam, SCENES } from '../../src/game/vucDa/cutscene';
+import { film } from '../../src/game/vucDa/films/ty_rat';
 import { INTRO, type BossPose } from '../../src/game/vucDa/zodiac';
 
 function rat() {
@@ -31,15 +33,67 @@ function inside(point: Vector3, box: readonly number[]) {
 }
 
 describe('Tý · Phán Quan Âm Phủ', () => {
-  it('trồi khỏi đất, có thể bỏ qua phim trước khi nện vuốt', () => {
+  it('phim ra mắt: chui ra từ vách ngoài sân, bò chúc đầu, đi liền mạch tới đúng chỗ rồi đứng yên', () => {
+    const { model, b } = rat(), root = model.root, was = new Vector3(), open = SCENES.ty_rat.open ?? 0, spot = new Vector3(7, .41, 2), head = new Vector3();
+    b.x = spot.x; b.y = spot.y; b.z = spot.z; b.yaw = Math.PI / 2;
+    let longest = 0, steep = 0;
+    for (let n = Math.round(-open * 60); n <= film.calm[1] * 60; n++) {
+      const i = n / 60;
+      model.update({ ...b, state: 'intro', introT: i }, i + open, 1 / 60);
+      if (n > -open * 60) longest = Math.max(longest, was.distanceTo(root.position));
+      was.copy(root.position);
+      if (i < M.burst - .2) {
+        expect(root.position.y).toBeGreaterThan(b.y + 7);
+        expect(Math.hypot(root.position.x - b.x, root.position.z - b.z)).toBeGreaterThan(26);
+      }
+      // Bám vách: mũi chúc thẳng xuống, lưng quay ra sân
+      if (i > M.cling && i < M.kick) steep = Math.max(steep, -head.set(0, 0, -1).applyQuaternion(root.quaternion).y);
+      if (i > M.land) expect(root.position.y).toBeGreaterThan(b.y - .6);
+      if (i >= film.calm[0]) {
+        expect(root.position.distanceTo(spot)).toBeLessThan(.02);
+        expect(root.rotation.y).toBeCloseTo(b.yaw);
+        expect(root.rotation.x).toBeCloseTo(0);
+      }
+    }
+    expect(steep).toBeGreaterThan(.8);
+    expect(longest).toBeLessThan(1.2);   // không khung nào nhảy cóc
+  });
+  it('bỏ qua phim giữa chừng thì đứng ngay đúng chỗ, không còn nghiêng theo vách', () => {
     const { model, pose, get, point } = rat();
-    pose('intro', 0, 0.54);
-    expect(model.root.position.y).toBeLessThan(-1);
-    expect(get('daTy').visible).toBe(true);
-    pose('ready', 0, 0.57, 0.57);
-    expect(model.root.position.y).toBe(0);
+    pose('intro', 0, .5);
+    expect(model.root.position.y).toBeGreaterThan(4);
+    pose('ready', 0, .53, .53);
+    expect(model.root.position.toArray()).toEqual([0, 0, 0]);
+    expect(model.root.rotation.x).toBeCloseTo(0);
+    expect(model.root.rotation.z).toBeCloseTo(0);
     expect(point('head').y).toBeGreaterThan(2);
     expect(get('daTy').visible).toBe(false);
+  });
+  it('lúc nói: dựng hai chân chỉ mặt, rạp xuống gạch bốn đường, rồi giáng bàn tay đúng chữ cuối', () => {
+    const { model, b, point } = rat(), tall: number[] = [], low = (s: number) => tall[Math.round(s * 196)];
+    let palm = 9;
+    for (let n = 0; n <= 196; n++) {
+      const s = n / 196;
+      model.update({ ...b, state: 'intro', introT: M.stood + .8 * s, boast: s }, 20 + n / 60, 1 / 60);
+      tall.push(point('head').y);
+      if (n === Math.round((C.seal + .02) * 196)) palm = point('haR').y;
+    }
+    for (const c of C.jab) expect(low(c)).toBeGreaterThan(tall[0] + 1.5);
+    for (const c of C.mark) expect(low(c + .02)).toBeLessThan(tall[0]);
+    expect(low(.82)).toBeGreaterThan(tall[0] + 1.5);
+    expect(palm).toBeLessThan(.7);
+    // Hết cảnh hiện tên thì đã lùi về chỗ đứng
+    for (let n = 0; n <= 102; n++) model.update({ ...b, state: 'intro', introT: M.hush + n / 60 }, 24 + n / 60, 1 / 60);
+    expect(model.root.position.length()).toBeLessThan(.05);
+  });
+  it('máy quay phim ra mắt nằm trong sân 52 × 44, cảnh đứng nói đủ dài', () => {
+    for (const v of SCENES.ty_rat.shots) for (const p of [v.from, v.to ?? v.from]) {
+      expect(Math.min(p[0], p[1])).toBeGreaterThanOrEqual(0);
+      expect(p[0]).toBeLessThanOrEqual(52); expect(p[1]).toBeLessThanOrEqual(44);
+    }
+    expect(film.calm[0]).toBeGreaterThanOrEqual(film.stood);
+    expect(film.calm[1] - film.calm[0]).toBeGreaterThan(.3);
+    expect(SCENES.ty_rat.shots.at(-1)!.at).toBeLessThan(6.6);
   });
   it('pha hai ghì xích, pha ba giương tay và mở vòng ấn cùng áo choàng', () => {
     const { get, pose, point } = rat();
@@ -100,7 +154,7 @@ describe('Tý · Phán Quan Âm Phủ', () => {
       expect(scene.secs).toBe(id === 'ty_rat' ? INTRO : RULES.slain);
       expect(scene.title).toBeLessThan(scene.secs);
       expect(scene.shots.length).toBeGreaterThanOrEqual(4);
-      for (const { at } of scene.shots) {
+      for (const { at } of scene.shots.filter(v => !v.yard)) {
         const c = sceneCam(id, at, { x: 0, z: 0, yaw: 0 });
         const moved = sceneCam(id, at, { x: 13, z: -6, yaw: Math.PI / 2 });
         expect(moved.x).toBeCloseTo(13 + c.z);

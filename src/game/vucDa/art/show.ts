@@ -47,7 +47,16 @@ export class SkillArt {
       const f = clamp((t - q.at) / Math.max(0.05, q.until - q.at)); this.winding.set(q.id, true); aura(a, MOBS[q.kind].boss, p, q.yaw, MOBS[q.kind].height, f); k.wind?.(a, p, q.yaw, MOBS[q.kind].height, f);
     }
     if (this.winding.size > 40) this.winding.clear();
+    if (b?.fin && b.state !== 'dead') this.rage(b.kind, { x: b.x, y: o.ground(b.x, b.z), z: b.z }, b.girth, b.body.height, t);
     o.more?.(); a.end(o.warm);
+  }
+  /** Boss hoá điên: lửa theo màu riêng của nó bốc quanh thân, vành sáng đập dưới chân từng nhịp; nhìn là biết đạn không còn ăn nữa. */
+  private rage(k: BossKind, p: { x: number; y: number; z: number }, girth: number, tall: number, t: number) {
+    const T = BOSS_ART[k]?.tone; if (!T) return; const a = this.brush, r = girth + 0.9, beat = (t * 1.1) % 1;
+    a.wall('light', { x: p.x, y: p.y, z: p.z, yaw: 0, r, arc: Math.PI * 2, h: Math.min(3.4, tall * 0.55) * (0.85 + 0.15 * Math.sin(t * 9)), k: 0.3 + 0.12 * Math.sin(t * 11), seed: 3, up: 1.5, hot: T.hot, body: T.body });
+    a.decal('shock', { x: p.x, y: p.y, z: p.z, r: r + 1.8, seed: 5, grow: 0.35 + beat * 0.65, k: 0.55 * (1 - beat), hot: T.hot, body: T.body, heat: 0.8, n: 0.8 });
+    for (let i = a.often(20); i > 0; i--) { const q = Math.random() * Math.PI * 2; a.sparks(p.x + Math.sin(q) * r, p.y + 0.3, p.z + Math.cos(q) * r, { n: 2, speed: 3.6, spread: 0.3, dir: { x: 0, y: 1, z: 0 }, grav: -1.5, hex: T.hot, life: 0.9, area: 0.3 }); }
+    if (a.often(3)) { const q = Math.random() * Math.PI * 2; a.smoke(T.puff, p.x + Math.sin(q) * r, p.y + 0.6, p.z + Math.cos(q) * r, 1, 1.2, 1.4, 1.1); }
   }
   /** Quái con gục. */
   mobGone(kind: MobKind, p: { x: number; y: number; z: number }) { mobGone(this.brush, kind, p); }

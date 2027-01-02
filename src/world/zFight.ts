@@ -34,10 +34,15 @@ interface Tri {
   /** Nhóm màu: vật liệu + màu đỉnh; hai tam giác cùng nhóm trùng nhau thì nhìn không ra. */
   look: string;
   n: THREE.Vector3;
-  /** Lớp ưu tiên vẽ (polygonOffset, 0 = không có): khác lớp thì card đã biết mặt nào trước, chỉ mặt cùng lớp mới tranh nhau (hai mái bạt). */
+  /**
+   * Lớp ưu tiên vẽ (polygonOffset, 0 = không có; số nhỏ hơn nằm trước). Khác lớp mà trùng mặt phẳng thì lớp trước được nhấc ra thật: nhìn
+   * chéo từ xa, tọa độ làm tròn của hai hình lệch nhau nhiều hơn phần polygonOffset bù (biển quán trên bảng gỗ vẫn nháy, 2027-01-02).
+   */
   layer: number;
   /** Khoảng cách mặt phẳng theo pháp tuyến đã quy về một chiều (để mặt trên / mặt dưới chung khóa). */
   d: number;
+  /** Khóa mặt phẳng trong bảng tra, và chiều của pháp tuyến so với chiều tăng của `d`. */
+  plane: number; sg: number;
   /** Vật liệu vẽ cả hai mặt (side = DoubleSide). */
   double: boolean;
   /** Đẩy ra bao xa (m) nếu được chọn. */
@@ -199,7 +204,7 @@ export function* fixZFightingSteps(
       const key = ((Math.round(sg * n.x * 50) + 50) * 101 + Math.round(sg * n.y * 50) + 50) * 101 + Math.round(sg * n.z * 50) + 50;
       const plane = key * PLANES + Math.round(d / dStep) + PLANES / 2;
       const mt = groupMat(t);
-      const tri: Tri = { mesh: mi, tri: t, look: lookOf(mt, col, i0), n, layer: mt.polygonOffset ? mt.polygonOffsetFactor : 0, d, double: mt.side === THREE.DoubleSide, liftBy: 0, p, area: area2 / 2, cx: (va.x + vb.x + vc.x) / 3, cy: (va.y + vb.y + vc.y) / 3, cz: (va.z + vb.z + vc.z) / 3 };
+      const tri: Tri = { mesh: mi, tri: t, look: lookOf(mt, col, i0), n, plane, sg, layer: mt.polygonOffset ? mt.polygonOffsetFactor || mt.polygonOffsetUnits : 0, d, double: mt.side === THREE.DoubleSide, liftBy: 0, p, area: area2 / 2, cx: (va.x + vb.x + vc.x) / 3, cy: (va.y + vb.y + vc.y) / 3, cz: (va.z + vb.z + vc.z) / 3 };
       const list = planes.get(plane);
       if (list) list.push(tri); else planes.set(plane, [tri]);
     }
@@ -242,14 +247,15 @@ export function* fixZFightingSteps(
         if (seen.has(pk)) continue;
         seen.add(pk);
         const A = all[ia], B = all[ib];
-        if (A.look === B.look || A.layer !== B.layer || Math.abs(A.d - B.d) > ZFIGHT.planeTol) continue;
+        if (A.look === B.look || Math.abs(A.d - B.d) > ZFIGHT.planeTol) continue;
         const dot = A.n.dot(B.n);
         // Cùng hướng: luôn tranh nhau. Ngược hướng (mặt trên / mặt dưới của tấm mỏng như lá sen): chỉ tranh khi vẽ
         // cả hai mặt, không thì mặt quay lưng đã bị bỏ
         const opposite = dot < -ZFIGHT.normalDot;
+        if (opposite && A.layer !== B.layer) continue;
         if (!(dot > ZFIGHT.normalDot || (opposite && (A.double || B.double)))) continue;
         if (separated(A.p, B.p, ZFIGHT.overlapTol)) continue;
-        if (opposite) { lift(A, ZFIGHT.lift / 2); lift(B, ZFIGHT.lift / 2); } else pairs.push([A, B]);
+        if (opposite) { lift(A, ZFIGHT.lift / 2); lift(B, ZFIGHT.lift / 2); } else if (A.layer !== B.layer) lift(A.layer < B.layer ? A : B, ZFIGHT.lift); else pairs.push([A, B]);
       }
     }
   }
@@ -268,6 +274,25 @@ export function* fixZFightingSteps(
   }
   // Cả hai mặt của một cặp cùng bị đẩy (mỗi mặt còn trùng một mặt thứ ba: hai mái bạt gối nhau) thì vẫn trùng → đẩy mặt nhỏ thêm một nấc
   for (const [A, B] of pairs) if (A.liftBy === B.liftBy) lift(sizeOf(A) < sizeOf(B) ? A : B, A.liftBy + ZFIGHT.lift);
+
+  // Mặt bị đẩy có thể tới đúng chỗ (hoặc vượt qua) một mặt vốn nằm trước nó vài mm: tấm biển trước bảng gỗ ở Thủ Đô, Thành Phố. Mặt
+  // nằm trước ấy (kể cả khi nó có polygonOffset) phải dời theo cùng quãng, giữ nguyên thứ tự trước sau (người dùng 2027-01-02)
+  for (let queue = [...lifted.values()].flatMap((l) => [...l.values()]), round = 0; queue.length && round < 4; round++) {
+    const next: Tri[] = [];
+    for (const T of queue) {
+      if ((++np2 & 63) === 0) yield;
+      const sg = T.sg, c = [0, 1].map((k) => [Math.min(T.p[k], T.p[k + 2], T.p[k + 4]), Math.max(T.p[k], T.p[k + 2], T.p[k + 4])]);
+      const reach = T.liftBy + ZFIGHT.planeTol;
+      for (let k = 0; k <= Math.ceil(reach / dStep) + 1; k++) for (const O of planes.get(T.plane + sg * k) ?? []) {
+        const gap = sg * (O.d - T.d);
+        if (O.look === T.look || gap <= ZFIGHT.planeTol || gap + O.liftBy > reach || O.liftBy >= T.liftBy) continue;
+        if (O.n.dot(T.n) < ZFIGHT.normalDot || [0, 1].some((j) => Math.min(O.p[j], O.p[j + 2], O.p[j + 4]) > c[j][1] || Math.max(O.p[j], O.p[j + 2], O.p[j + 4]) < c[j][0])) continue;
+        if (separated(T.p, O.p, ZFIGHT.overlapTol)) continue;
+        lift(O, T.liftBy); next.push(O);
+      }
+    }
+    queue = next;
+  }
 
   // Đẩy đỉnh của tam giác đã chọn ra theo pháp tuyến (tọa độ cục bộ của mesh)
   let total = 0;

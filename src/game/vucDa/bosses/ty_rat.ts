@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { singing, type Voice } from '../mouth';
 import { TyFx } from './ty_rat_fx';
-import type { BossPose, BossView } from '../zodiac';
+import { craft, type BossPose, type BossView } from '../zodiac';
 import { clamp, damp, Duoi, Hinh, mix, nhip, quay, SIDES, So, span, Thu, vai, type Khung, type The } from './ty_rat_khung';
 import { FOOT, HAND, TAIL, tyHinh } from './ty_rat_hinh';
+import { M, TyPhim } from './ty_rat_phim';
 
 /** Tư thế chuẩn: bò bốn chân (pha 1), đứng gù hai chân (pha 2, 3). */
 const QUAD: Partial<The> = { y: 2.35, z: 1.7, pit: 0, ben: 0, nec: 0.04, hp: 0, lg: 1, rg: 1, la: 0, ra: 0, lgx: 1.32, rgx: 1.32, lgz: 1.6, rgz: 1.6, lfx: 1.25, rfx: 1.25, lfz: -1.25, rfz: -1.25, lo: 0.35, ro: 0.35, lf: 0, rf: 0, lx: 1.5, rx: 1.5, ly: -1.3, ry: -1.3, lz: 1.2, rz: 1.2 };
@@ -18,15 +19,19 @@ class TyView extends Hinh implements BossView {
   /** bon: đang bò bốn chân; xoay: quay lưng; lun: chìm dưới đất; bia: hai bia lớn dựng (0 rạp, 1 đứng); van: lư văng theo hướng đuôi; vh: bán kính vành hồn, vk: tâm vành hồn (0 quanh lư, 1 quanh thân); rang, chu: độ sáng. */
   readonly e = new So({ phep: 1, bon: 0, xoay: 0, lun: 0, bia: 0, len: 0, van: 0, vh: 1.2, vk: 0, rang: 1.1, chu: 0.35, tai: 0, mat: 1.7 });
   private readonly fx = new TyFx(this.k);
+  private readonly phim = new TyPhim();
   private readonly fang = new THREE.Vector3();
   private readonly fangQ = new THREE.Quaternion();
   private broken = false;
   private entering = false;
+  /** Phim ra mắt đã chiếu tới giờ nào. */
+  private seen = 0;
   constructor() { super(); this.root = this.k.root; this.reset(); }
   reset() { super.reset(); this.m.fresh(); this.entering = this.broken = false; }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k, d } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
     const act = st === 'warn' || st === 'active' || st === 'recover'; let rate = 7, shake = 0, fly = -1, tr = 6;
+    const film = st === 'intro' ? this.phim : null;
     e.home();
     // Thu áo và hồn khi cần ngắm khóa. Chuyển dần để tránh mất hình đột ngột.
     x.phep = st === 'solve' || st === 'exposed' ? 0 : 1;
@@ -59,23 +64,8 @@ class TyView extends Hinh implements BossView {
     const sniff = Math.sin(t * 11) * Math.max(0, Math.sin(t * 0.9)); if (st === 'ready' || st === 'track') { g.hp += 0.03 * sniff; g.jaw += 0.03 * Math.max(0, sniff); }
 
     if (st === 'intro') {
-      // Lộ mắt trên mặt đất, cào khỏi hố, nện hai tay rồi rít thẳng vào máy.
-      const i = b.introT, rise = span(i, 0.1, 1.58), rear = span(i, 0.53, 1.48) - span(i, 1.61, 2.08);
-      const slam = span(i, 1.73, 2.11) - span(i, 2.19, 2.94), watch = span(i, 2.55, 3.48) - span(i, 3.6, 4.32);
-      const bow = span(i, 4, 4.61) - span(i, 4.72, 5.13), roar = span(i, 4.75, 5.12) - span(i, 5.78, 6.68);
-      rate = 15;
-      e.q.lun = x.lun = 2.65 * (1 - rise);
-      g.pit += 0.33 * rear + 0.146 * roar - 0.085 * slam;
-      g.ben += 0.12 * rear; g.nec += 0.105 * roar - 0.17 * bow;
-      g.hp += -0.315 * rear + 0.048 * roar - 0.19 * bow + 0.039 * Math.sin(i * 17) * watch;
-      g.jaw = 0.19 + 0.5 * roar + 0.26 * rear + 0.116 * rise - 0.2 * bow;
-      g.y += 0.29 * roar - 0.29 * bow - 0.32 * slam;
-      g.lg = g.rg = 1 - rear; g.lx = g.rx = 1.67;
-      g.ly = 0.3 + 0.42 * Math.sin(i * 6); g.ry = 0.54 - 0.39 * Math.sin(i * 6);
-      g.lz = g.rz = 1.89; g.lgz += 0.58 * slam; g.rgz += 0.38 * slam;
-      g.hy = 0.37 * watch; g.nyw = 0.16 * watch; g.hr = 0.113 * watch;
-      x.mat = 1.7 + 2.6 * bow; x.tai = roar; shake = roar * 0.47 + slam + 0.26 * (1 - rise);
-      x.rang = 1.1 + 1.4 * rear + roar; x.chu = 0.35 + 1.3 * roar; x.bia = 0.45 * roar;
+      // Xé vách chui ra, bò chúc đầu xuống, chạy chữ chi, chồm tới; lúc nói thì gạch tên lên đá: xem ty_rat_phim.ts
+      film!.pose(b, t, m, x, d); rate = film!.rate; shake = film!.shake; tr = 14;
     } else if (st === 'warn' || st === 'track' || st === 'select') {
       const w = st === 'warn' ? up : 0.15 * span(el, 0, 0.5); x.mat = 1.7 + 1.6 * w;
       if (a === 'A') { const c = Math.sin(t * 17) * w; g.pit = -0.16 * w; g.y -= 0.25 * w; g.z += 0.3 * w; g.nec = -0.3 * w; g.hp = -0.12 * w; g.lgz += 0.5 + 0.35 * c; g.rgz += 0.5 - 0.35 * c; g.lu = Math.max(0, 0.4 * c); g.ru = Math.max(0, -0.4 * c); x.rang = 1.1 + 1.6 * w; x.lun = 0.7 * w * w; x.bia = 0.25 + 0.5 * w; shake = 0.4 * w; }
@@ -120,13 +110,19 @@ class TyView extends Hinh implements BossView {
       g.lg = g.rg = lie; g.lgx = g.rgx = 1.95; g.lgz = 2.3; g.rgz = 1.7; g.lx = g.rx = 1.9; g.ly = g.ry = mix(0.4, -0.8, fall); g.lz = g.rz = 1; g.lfz = g.rfz = -1.5; g.lfx = g.rfx = 1.6; shake = 0.8 * (1 - span(el, 0.5, 1)) + 0.4 * (span(el, 2.3, 2.45) - span(el, 2.5, 2.9));
       d.put({ p: -0.55, c1: 0.02, c2: 0, y: 1.19, s1: 0.15, s2: 0.12, w: 0.03 * (1 - lie) }); x.bia = 1 - 0.7 * lie; x.mat = 2.4 * (1 - span(el, 1.2, 2.6)); x.rang = 1.5 * (1 - span(el, 1.4, 2.6)); x.chu = 1.5 * (1 - span(el, 1.5, 3.4)); x.tai = -0.8 * lie; tr = 4; x.vh = 1.2;
     }
-    // Bỏ qua phim ngay khi đang đào đất phải trả cả thân về tư thế chiến đấu.
-    if (this.entering && st !== 'intro') this.first = true;
-    this.entering = st === 'intro';
+    const mk = craft(b);
+    if (mk) {   // Đùn đất: chồm lên rồi nện hai chân trước, đất chạy ngầm đi đội thành mô
+      const u = mk.t, k = span(u, -0.45, -0.05) * (1 - span(u, 0, 0.1)); if (u > 0.02 && u < 0.75) { this.slam(); shake = 0.6 * (1 - span(u, 0.02, 0.4)); rate = 26; } else { g.pit = mix(g.pit, 1.0, k); g.ben = mix(g.ben, 0.4, k); g.ly = g.ry = mix(-0.4, 0.85, k); g.jaw = 0.35 * k; g.y += 0.12 * k; rate = 10; } x.rang = 1.1 + 1.4 * k; x.mat = 2.2;
+    }
+    // Bỏ qua phim giữa chừng phải trả cả thân về tư thế chiến đấu ngay; xem hết phim thì chuyển êm.
+    if (this.entering !== !!film && (film || this.seen < M.stood + 1.5)) this.first = true;
+    if (film) this.seen = b.introT;
+    this.entering = !!film;
     if (this.first) { Object.assign(m.q, g); e.snap(); d.e.snap(); this.first = false; } else { m.blend(rate, dt); e.blend(st === 'active' ? 11 : 6.5, dt); d.e.blend(tr, dt); }
     const q = e.q, yaw = b.yaw + q.xoay, sink = q.lun;
-    this.root.position.set(b.x, b.y - sink, b.z); this.root.rotation.y = yaw; m.steps(b.x, b.z, yaw, dt, 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1, 2) : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
-    m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve();
+    if (film) { this.root.position.copy(film.p); this.root.quaternion.copy(film.q); film.walk(m, b.introT, dt); } else { this.root.position.set(b.x, b.y - sink, b.z); this.root.rotation.set(0, yaw, 0); m.steps(b.x, b.z, yaw, dt, 1 - stand); }
+    m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1, 2) : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
+    film?.pin(m); m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve();
 
     // Giáp ngực và đai bám theo thân, tà áo rủ theo trọng lực.
     const upright = stand * (st === 'dead' ? 1 - span(el, 1, 2.13) : 1);
@@ -161,7 +157,7 @@ class TyView extends Hinh implements BossView {
     quay(B.den2.quaternion, Math.sin(t * 2.1) * 0.09, 0, Math.sin(t * 1.6) * 0.1 + m.dr * 2);
 
     // Đuôi, lư hương, hồn.
-    d.update(0, t, sink * 0.2, m.spin); this.censer(t, ph, st === 'dead' ? el : -1);
+    d.update(0, t, film ? film.floor : sink * 0.2, m.spin); this.censer(t, ph, st === 'dead' ? el : -1);
     // Nắp chốt hàm, nắp túi sau tai, nắp ổ trục.
     const o = this.open, o1 = ph === 0 ? o : 0, o2 = ph === 1 ? o : 0, o3 = ph === 2 ? o : 0;
     k.nudge('chot', 0.55 * o1, -0.4 * o1, 0.12 * o1, 0.5 * o1, 0, -1.3 * o1); for (const s of SIDES) k.nudge(s < 0 ? 'tuiL' : 'tuiR', s * 0.72 * o2, -0.42 * o2, 0.45 * o2, 0.5 * o2, 0, -s * 1.7 * o2);
@@ -193,7 +189,7 @@ class TyView extends Hinh implements BossView {
 
     k.show('p2', this.m2 > 0.2); k.show('p3', ph === 2); const dim = st === 'dead' ? 1 - span(el, 1, 3.4) : 1; k.metal.color.setScalar(st === 'dead' ? mix(1, 0.62, span(el, 1.6, 3.8)) : 1);
     k.light('mat', q.mat); k.light('rang', q.rang + 0.12 * Math.sin(t * 6)); k.light('chu', q.chu + 0.08 * Math.sin(t * 3)); k.light('den', (1 + 0.25 * Math.sin(t * 7) * Math.sin(t * 3.1)) * dim); k.light('lua', (1.3 + 0.35 * Math.sin(t * 8) + (a === 'F' ? 1 : 0)) * dim); k.light('hon', 1.15 * q.phep);
-    this.fx.update(t, st === 'intro' ? b.introT : -1, st === 'dead' ? el : -1,
+    this.fx.update(t, st === 'dead' ? el : -1,
       ph === 0 ? 0 : B.lu.scale.x * q.phep, this.m3 * q.phep, q.mat * dim);
     k.light('yeu1', ph === 0 ? this.beat(t) : 0); k.light('yeu2', ph === 1 ? this.beat(t) : 0); k.light('yeu3', ph === 2 ? this.beat(t) : 0);
   }

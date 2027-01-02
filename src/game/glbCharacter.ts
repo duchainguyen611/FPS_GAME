@@ -11,9 +11,11 @@ const OUTLINE_SKIP = new Set(['decal', 'sleeve_badge', 'glass']);
 export const OLD_HEAD_SCALE = { width: 0.95, height: 0.82 };
 import type { Character } from './character';
 import { bodyWorld } from './bodyGround';
+import { FIT } from './bodyTouchup';
 import { bodyParts } from './bodyShape';
 import { CORPSE, CorpseSolver, curlOf, endOf, seeded, type EndPose, type Rest, type Slab } from './corpsePose';
 import { turnBarrels } from './gunBarrels';
+import { restWhile } from './shadeMerge';
 import { TP_FIT } from './gunRigs';
 import { BOMB_IN_HAND, handBomb, updateHandBomb } from './infection/handBomb';
 import { BandageClock } from './fpBandage';
@@ -253,11 +255,14 @@ export class GlbCharacterModel {
    * → thân trên (và đầu) cúi gập / ngửa dần ra sau.
    */
   private tweaked = new Map<THREE.Object3D, THREE.Quaternion>();
+  private spare: THREE.Quaternion[] = [];
+  /** Nhớ tư thế gốc của một xương trước khi chỉnh (một lần mỗi khung). */
+  private hold(bone: THREE.Object3D) { if (!this.tweaked.has(bone)) this.tweaked.set(bone, (this.spare.pop() ?? new THREE.Quaternion()).copy(bone.quaternion)); }
 
   /** Xoay thêm một xương (sau hoạt ảnh), ghi nhớ tư thế gốc để khung sau trả lại. */
   private tweak(bone: THREE.Object3D | null, q: THREE.Quaternion) {
     if (!bone) return;
-    if (!this.tweaked.has(bone)) this.tweaked.set(bone, bone.quaternion.clone());
+    this.hold(bone);
     bone.quaternion.multiply(q);
   }
 
@@ -266,14 +271,14 @@ export class GlbCharacterModel {
     this.tpHands?.restore();
     this.work?.restore();
     if (this.hipsBase) { this.hipsBone?.position.copy(this.hipsBase); this.hipsBase = null; }
-    for (const [bone, base] of this.tweaked) bone.quaternion.copy(base);
+    for (const [bone, base] of this.tweaked) { bone.quaternion.copy(base); this.spare.push(base); }
     for (const a of [this.upperArmL, this.upperArmR]) if (a) a.position.z = a.userData.restZ;
     this.tweaked.clear();
   }
 
   /** Như tweak nhưng xoay theo trục của xương cha. */
   private tweakFirst(bone: THREE.Object3D, q: THREE.Quaternion) {
-    if (!this.tweaked.has(bone)) this.tweaked.set(bone, bone.quaternion.clone());
+    this.hold(bone);
     bone.quaternion.premultiply(q);
   }
 
@@ -366,7 +371,7 @@ export class GlbCharacterModel {
     for (const b of BONES) {
       const r = pose[b as Bone], o = r && this.body!.getObjectByName(b);
       if (!r || !o) continue;
-      if (!this.tweaked.has(o)) this.tweaked.set(o, o.quaternion.clone());
+      this.hold(o);
       o.quaternion.setFromEuler(_eu.set(r[0], r[1], r[2]));
     }
     if (k.swing && !k.bomb && !isHeroForm(k.form)) for (const [s, arm] of [['L', this.upperArmL], ['R', this.upperArmR]] as const) if (arm) arm.position.z = arm.userData.restZ + clawPush(k.form, k.swing, s);   // vai rướn theo nhát cào
@@ -411,7 +416,12 @@ export class GlbCharacterModel {
       return o;
     }, TP_SEAT.torso[outfit]) : null;
     const skinned: THREE.SkinnedMesh[] = [];
-    m.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
+    m.scene.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh);
+      // Xương chỉ xoay bằng quaternion (hoạt ảnh, IK, xác). Mỗi lần ghi three còn đổi sang góc Euler (bone.rotation) mà không ai đọc,
+      // ~50 lần mỗi người mỗi khung: bỏ. Vì vậy đừng đọc hay ghi bone.rotation của nhân vật.
+      if ((o as THREE.Bone).isBone) o.quaternion._onChange(() => { /* không đổi sang Euler */ });
+    });
     for (const sm of skinned) {
       // Mảnh mỏng dán sát mặt (logo ngực, khiên vai, cấp hiệu, kính): vỏ viền phồng ra sẽ tô đỏ che kín
       // khi bị ngắm → bỏ qua; viền quanh thân vẫn còn nhờ vỏ của áo, giáp, mũ.
@@ -423,9 +433,12 @@ export class GlbCharacterModel {
       hull.frustumCulled = false;
       hull.visible = this.outlined;
       sm.parent?.add(hull);
+      restWhile(hull, () => !hull.visible);
       this.outlines.push(hull);
     }
     this.root.add(m.scene);
+    // Xác đã nằm yên: vị trí các khúc không đổi nữa, lượt tính vị trí chung mỗi khung khỏi đi qua ~110 nút của nó
+    restWhile(m.scene, () => this.lying && !this.outlined && this.calm++ > 2);
     this.culled = skinned.filter((o) => o.frustumCulled);
     this.hipsBone = m.scene.getObjectByName('Hips') ?? null; this.hipsBase = null;
     this.standUp();
@@ -454,9 +467,11 @@ export class GlbCharacterModel {
     // Bom đeo sau lưng người mang (mặt sau ngực là −Z của mô hình)
     this.backpack = weaponModel('bom');
     if (this.backpack && this.chest) {
-      this.backpack.position.set(0, 0.06, -0.19);
+      // Gốc bom ở mặt đáy. Ép hai đai vào áo 4 mm để cả thân bom tựa lên lưng.
+      this.backpack.position.set(0, 0.09, -FIT.chest.to.z + 0.004);
       this.backpack.rotation.set(-Math.PI / 2, 0, 0);
       this.chest.add(this.backpack);
+      const pack = this.backpack; restWhile(pack, () => !pack.visible);
     }
     this.fallback.position.set(0, 1.4, 0.6);
     m.scene.add(this.fallback);
@@ -601,7 +616,7 @@ export class GlbCharacterModel {
       const wantR = gunHold && !c.action && !drawing && !!shown?.g.visible;
       const tubeGun = shown?.g.visible ? shown.g : null;
       if (tubeGun) this.muffle.tilt(this.root, tubeGun, this.tpHands, def.id, muffleU);
-      this.tpHands.solve(this.root, shown?.g ?? null, shown?.left ?? null, def.id, hold, wantR, wantR && !c.isReloading(time), dt);
+      this.tpHands.solve(shown?.g ?? null, shown?.left ?? null, def.id, hold, wantR, wantR && !c.isReloading(time), dt);
       if (tubeGun) this.muffle.pose(this.root, tubeGun, this.tpHands);
       this.work?.poseHands(c, this.tpHands, GlbCharacterModel.bombWorld?.visible ? GlbCharacterModel.bombWorld : null, def.kind === 'bomb' ? shown?.g ?? null : null, time);
       if (wrapW > 0) { this.prepareBandage(); this.bandage?.pose(this.tpHands, this.bandageClock.f, wrapW); }
@@ -622,6 +637,8 @@ export class GlbCharacterModel {
   private job: Generator<string, Rest | null> | null = null;
   private solver: CorpseSolver | null = null;
   private fallen = false; private lying = false;
+  /** Số lượt tính vị trí đã qua từ lúc nằm yên. */
+  private calm = 0;
   private rest: Rest | null = null; private restW = 0;
   private hipsBone: THREE.Object3D | null = null; private hipsBase: THREE.Vector3 | null = null;
   private diedAt = new THREE.Vector3();
@@ -637,7 +654,7 @@ export class GlbCharacterModel {
     for (const o of this.culled) (o.boundingSphere ??= new THREE.Sphere()).copy(GlbCharacterModel.SEEN[as]).applyMatrix4(_see.copy(o.matrixWorld).invert().multiply(this.root.matrixWorld));
   }
 
-  private standUp() { this.seeAll('up'); if (GlbCharacterModel.turn === this) GlbCharacterModel.turn = null; this.fallen = this.lying = false; this.rest = this.job = this.solver = null; this.place.slabs = []; }
+  private standUp() { this.seeAll('up'); if (GlbCharacterModel.turn === this) GlbCharacterModel.turn = null; this.fallen = this.lying = false; this.calm = 0; this.rest = this.job = this.solver = null; this.place.slabs = []; }
 
   /** Chọn chỗ nằm (một lần), rồi ngã dần vào đó; nằm yên rồi thì không tính gì nữa. */
   private fall(c: Character, dt: number, time: number) {
@@ -664,7 +681,7 @@ export class GlbCharacterModel {
     this.untweak();
     this.mixer.update(dt);
     if (!r) return;
-    for (const [n, q] of r.q) { const b = this.solver!.bone(n); this.tweaked.set(b, b.quaternion.clone()); b.quaternion.slerp(q, e); }
+    for (const [n, q] of r.q) { const b = this.solver!.bone(n); this.hold(b); b.quaternion.slerp(q, e); }
     this.hipsBase = this.hipsBone!.position.clone();
     this.hipsBone!.position.lerp(r.hips, e);
     if (this.restW >= 1 && since > CORPSE.still) { this.lying = true; this.solver = null; return; }
@@ -748,14 +765,15 @@ export class GlbCharacterModel {
       o = { g, left };
       this.guns.set(id, o);
       this.socket.add(g);
-    }
+      for (const x of left ? [g, left] : [g]) restWhile(x, () => this.shownGun !== id);
+    } else for (const x of [o.g, o.left]) x?.updateWorldMatrix(true, true);   // lúc cất không được tính vị trí
     o.g.visible = true;
     if (o.left) o.left.visible = true;
     this.shownGun = id;
   }
 
+  /** Đầu nòng khẩu đang cầm (thế giới). getWorldPosition tự tính lại mọi nút cha. */
   muzzleWorld(out: THREE.Vector3) {
-    this.root.updateMatrixWorld(true);
     const o = this.shownGun ? this.guns.get(this.shownGun) : null;
     const g = o && this.leftShot && o.left ? o.left : o?.g;
     const m = g?.getObjectByName('Muzzle') ?? g ?? this.fallback;

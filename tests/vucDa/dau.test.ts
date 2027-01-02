@@ -2,9 +2,11 @@ import { InstancedMesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { view } from '../../src/game/vucDa/bosses/dau';
 import { BODY } from '../../src/game/vucDa/bosses/dau.body';
+import { C, M, WAY } from '../../src/game/vucDa/bosses/dau_phim';
 import { RULES } from '../../src/game/vucDa/config';
 import { INTRO, type BossPose } from '../../src/game/vucDa/zodiac';
 import { sceneCam, SCENES } from '../../src/game/vucDa/cutscene';
+import { FILMS } from '../../src/game/vucDa/films';
 
 function rooster() {
   const model = view();
@@ -97,16 +99,83 @@ describe('Dậu · Kim Kê Phá Nhật', () => {
   });
 
   it('tiếp đất đúng điểm xuất phát và không bị treo giữa không trung khi bỏ qua', () => {
-    const { b, model, pose, fx } = rooster();
+    const { b, model, pose, fx, get } = rooster();
     b.x = 12; b.y = 0.51; b.z = -22; b.yaw = Math.PI / 2;
     pose('intro', 0, 0.74);
     expect(model.root.position.y).toBeGreaterThan(b.y + 2);
+    expect(Math.hypot(get('body').rotation.x, get('body').rotation.z)).toBeGreaterThan(.5);
     pose('ready', 0, 0);
     expect(model.root.position.toArray()).toEqual([b.x, b.y, b.z]);
+    expect(model.root.rotation.toArray().slice(0, 3)).toEqual([0, b.yaw, 0]);
     model.reset();
-    pose('intro', 0, 2.32);
-    expect(model.root.position.toArray()).toEqual([b.x, b.y, b.z]);
+    pose('intro', 0, M.land + .2, M.land - 1);
+    expect(model.root.position.y).toBeCloseTo(b.y);
     expect(fx.count).toBeGreaterThan(20);
+    pose('intro', 0, M.stop + .1, M.land + .2);
+    expect(model.root.position.toArray()).toEqual([b.x, b.y, b.z]);
+  });
+
+  it('bay từ ngoài sân vào liền một mạch, không có khung nào nhảy chỗ', () => {
+    const { b, model } = rooster();
+    const first = WAY.spot(M.show), last = WAY.spot(M.stop);
+    expect(first.x < 0 && first.y < 0 && first.h > 30).toBe(true);
+    expect([last.x, last.y, last.h]).toEqual([20, 30, 0]);
+    const was = new Vector3(), head = new Vector3(), old = new Vector3();
+    let far = 99;
+    for (let n = Math.round(M.show * 60); n <= M.stood * 60; n++) {
+      model.update({ ...b, state: 'intro', introT: n / 60 }, n / 60 + 9, 1 / 60);
+      model.root.updateMatrixWorld(true);
+      const p = model.root.position, step = p.distanceTo(was), d = Math.hypot(p.x, p.z);
+      model.root.getObjectByName('head')!.getWorldPosition(head);
+      if (n > M.show * 60) {
+        expect(step).toBeLessThan(n / 60 < M.low - .2 ? 5 : 1.1);
+        if (n / 60 > M.low - .2) expect(head.distanceTo(old)).toBeLessThan(2);
+      }
+      expect(p.y).toBeGreaterThan(-.001);
+      if (n / 60 > M.brake) { expect(d).toBeLessThanOrEqual(far + .001); far = d; }
+      was.copy(p); old.copy(head);
+    }
+    expect(model.root.position.length()).toBeCloseTo(0);
+  });
+
+  it('đứng yên một chỗ suốt cảnh nói, hai cú đá giơ đúng chân, hai cánh khép chéo rồi về thế nghỉ', () => {
+    const { b, model } = rooster();
+    const film = FILMS.dau, at = (name: string) => model.root.getObjectByName(name)!;
+    const tip = (side: 'L' | 'R') => at('ir0' + side).localToWorld(new Vector3(side === 'L' ? -.5 : .5, -3.4, .1));
+    const go = (s: number, from: number) => {
+      for (let n = Math.round(from * 90); n <= Math.round(s * 90); n++) {
+        const k = n / 90;
+        model.update({ ...b, state: 'intro', introT: film.calm[0] + .3, boast: k }, 20 + k * 3, 1 / 30);
+        expect(model.root.position.x).toBeCloseTo(0);
+        expect(model.root.position.z).toBeCloseTo(0);
+        expect(model.root.position.y).toBeLessThan(2.2);
+      }
+      model.root.updateMatrixWorld(true);
+    };
+    go(C.rise + .03, 0);
+    expect(tip('R').x - tip('L').x).toBeGreaterThan(7);
+    go(C.kick[0], C.rise + .03);
+    expect(model.root.position.y).toBeGreaterThan(.8);
+    expect(at('cF').position.z).toBeLessThan(at('dF').position.z - 1);
+    go(C.kick[1], C.kick[0]);
+    expect(at('dF').position.z).toBeLessThan(at('cF').position.z - 1);
+    go(C.cut + .02, C.kick[1]);
+    expect(model.root.position.y).toBeCloseTo(0);
+    expect(tip('R').x).toBeLessThan(tip('L').x);
+    go(1, C.cut + .02);
+    for (let n = 0; n <= 60; n++) model.update({ ...b, state: 'intro', introT: M.hush + n / 40 }, 24 + n / 30, 1 / 30);
+    model.update({ ...b, state: 'ready' }, 27, 1 / 30);
+    expect(model.root.position.toArray()).toEqual([0, 0, 0]);
+  });
+
+  it('máy quay của phim luôn đứng trong sân, tiếng và cú đánh lấy đúng mốc của thân', () => {
+    const { scene, cues, hits } = FILMS.dau;
+    for (const v of scene.shots) for (const [x, y, h] of [v.from, v.to]) {
+      expect(x > 0 && x < 40 && y > 0 && y < 38 && h > .3).toBe(true);
+    }
+    for (const t of [M.stick, M.pull, M.fold, M.snap, M.jerk]) expect(cues.some((c) => c[0] === t)).toBe(true);
+    expect(cues.some((c) => c[1] === 'd' && Math.abs(c[0] - M.land) < .05)).toBe(true);
+    expect(hits).toEqual([C.kick[0], C.kick[1], C.down, C.cut]);
   });
 
   it('tan thành đàn chim, để lại lông đồng rồi khôi phục khi chơi lại', () => {
@@ -135,7 +204,7 @@ describe('Dậu · Kim Kê Phá Nhật', () => {
       expect(scene.title).toBeLessThan(scene.secs);
       const times = scene.beats.map(b => b.at);
       expect(times).toEqual([...times].sort((a, b) => a - b));
-      for (const { at } of scene.shots) {
+      for (const { at } of scene.shots.filter(v => !v.yard)) {
         const cam = sceneCam(id, at, { x: 0, z: 0, yaw: 0 });
         const turned = sceneCam(id, at, { x: 7, z: 11, yaw: Math.PI / 2 });
         expect(turned.x).toBeCloseTo(7 + cam.z);

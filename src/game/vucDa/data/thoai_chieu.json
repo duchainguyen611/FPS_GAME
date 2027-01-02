@@ -6,8 +6,13 @@
     "D": [["My teeth drill through stone!", "Răng ta khoan thủng cả đá!"], ["I will grind you to dust!", "Ta sẽ nghiền ngươi thành bụi!"]],
     "E": [["Your gravestone is ready!", "Bia mộ của ngươi dựng xong rồi!"]],
     "F": [["Souls, close the circle!", "Hồn ma, khép vòng lại!"]],
+    "X": [["Too close! Feel my claws!", "Gần quá rồi! Nếm vuốt ta đi!"]],
+    "Y": [["Catch this rock, thief!", "Đỡ lấy hòn đá này, tên trộm!"]],
     "shut": [["You tore one page. I write another!", "Rách một trang, ta viết trang khác!"]],
-    "kill": [["One more name, crossed out!", "Lại gạch thêm một cái tên!"]]
+    "kill": [["One more name, crossed out!", "Lại gạch thêm một cái tên!"]],
+    "hurt": [["Argh! My jaw!", "Á! Hàm của ta!"], ["My ear! It burns!", "Tai ta! Rát quá!"], ["Aargh! Not my tail!", "Á á! Đừng bắn đuôi ta!"]],
+    "mad": [["Enough! I burn the whole book!", "Đủ rồi! Ta đốt luôn cả sổ tử!"], ["Bullets cannot kill the dead!", "Đạn không giết được kẻ đã chết!"]],
+    "call": [["Crawl out, my little rats!", "Bò ra đây, lũ chuột con của ta!"], ["Graves, open! Feed on them!", "Mộ kia, mở ra! Ăn thịt chúng đi!"]]
   },
   "suu": {
     "A": [["My horns split the earth!", "Sừng ta xẻ đôi mặt đất!"], ["Out of my way, little ones!", "Tránh đường cho ta, lũ nhóc!"]],
@@ -16,8 +21,13 @@
     "D": [["Eat dirt, all of you!", "Ăn đất hết đi!"], ["I throw the ground at you!", "Ta hất cả nền đất vào ngươi!"]],
     "E": [["A star falls on my anvil!", "Sao rơi xuống đe của ta!"]],
     "F": [["Walls, crush them!", "Tường kia, đè bẹp chúng!"]],
+    "X": [["Stand there and be crushed!", "Cứ đứng đó mà bị nghiền nát!"]],
+    "Y": [["My quarry falls on you!", "Cả mỏ đá đổ lên đầu ngươi!"]],
     "shut": [["Stone heals. You do not!", "Đá tự liền lại. Các ngươi thì không!"]],
-    "kill": [["Another pebble under my hoof!", "Thêm một viên sỏi dưới móng ta!"]]
+    "kill": [["Another pebble under my hoof!", "Thêm một viên sỏi dưới móng ta!"]],
+    "hurt": [["Argh! My horn!", "Á! Gãy sừng ta mất!"], ["My leg! You broke my leg!", "Chân ta! Các ngươi làm gãy chân ta!"], ["Aargh! My heart burns!", "Á á! Tim ta cháy mất!"]],
+    "mad": [["Now the mountain is angry!", "Giờ thì núi nổi giận rồi!"], ["Your bullets are only pebbles!", "Đạn của các ngươi chỉ là sỏi vụn!"]],
+    "call": [["Forge workers, to me!", "Thợ rèn đâu, tới đây với ta!"], ["Come, my herd! Trample them!", "Ra đây, đàn trâu! Giẫm nát chúng!"]]
   },
   "dan": {
     "A": [["You cannot outrun a tiger!", "Ngươi không chạy nổi khỏi hổ đâu!"], ["I leap, and you fall!", "Ta vồ tới, ngươi gục xuống!"]],
@@ -26,8 +36,13 @@
     "D": [["I smell your fear!", "Ta ngửi thấy nỗi sợ của ngươi!"], ["Stand still, little prey!", "Đứng yên nào, con mồi nhỏ!"]],
     "E": [["Caught between my claws!", "Kẹp giữa hai vuốt của ta rồi!"]],
     "F": [["No one walks away from this!", "Không ai thoát được đòn này!"]],
+    "X": [["You smell my breath? Too near!", "Ngửi thấy hơi thở ta à? Gần quá rồi!"]],
+    "Y": [["Run far. My stones run faster!", "Cứ chạy xa đi. Đá ta còn nhanh hơn!"]],
     "shut": [["A scratch. Nothing more!", "Xước da thôi. Chẳng là gì!"]],
-    "kill": [["The weak feed my forest!", "Kẻ yếu nuôi rừng của ta!"]]
+    "kill": [["The weak feed my forest!", "Kẻ yếu nuôi rừng của ta!"]],
+    "hurt": [["Argh! My paw!", "Á! Chân của ta!"], ["My shoulder! You will pay!", "Vai ta! Các ngươi phải trả giá!"], ["Aargh! Not my neck!", "Á á! Đừng bắn vào gáy ta!"]],
+    "mad": [["No more mercy! Only blood!", "Hết khoan dung rồi! Chỉ còn máu!"], ["Keep shooting! I feel nothing!", "Cứ bắn đi! Ta không thấy gì cả!"]],
+    "call": [["Forest, send me your hunters!", "Rừng ơi, gọi thợ săn ra đây!"], ["Hunt with me, my pack!", "Đi săn cùng ta nào, cả bầy!"]]
   },
   "mao": {
     "A": [["My claws shine like the moon!", "Vuốt ta sáng như trăng!"], ["Too slow to catch me!", "Chậm quá, sao bắt được ta!"]],
@@ -36,8 +51,13 @@
     "D": [["Listen to my bell!", "Nghe chuông của ta đây!"], ["One ring, and you sleep!", "Chuông ngân một tiếng, ngươi ngủ luôn!"]],
     "E": [["Moonlight bends for me!", "Ánh trăng bẻ cong theo ý ta!"]],
     "F": [["Run from the dark moon!", "Chạy khỏi trăng đen đi!"]],
+    "X": [["No petting! Back off!", "Cấm vuốt ve! Lùi ra!"]],
+    "Y": [["Here, play with this stone!", "Này, chơi với hòn đá này đi!"]],
     "shut": [["You only broke a mirror!", "Các ngươi chỉ làm vỡ tấm gương thôi!"]],
-    "kill": [["Sweet dreams, little mouse!", "Ngủ ngon nhé, chuột nhỏ!"]]
+    "kill": [["Sweet dreams, little mouse!", "Ngủ ngon nhé, chuột nhỏ!"]],
+    "hurt": [["Argh! Not my bell!", "Á! Đừng đụng vào chuông của ta!"], ["My head! My poor head!", "Đầu ta! Ôi cái đầu của ta!"], ["Aargh! My tails!", "Á á! Hai cái đuôi của ta!"]],
+    "mad": [["The moon has gone mad!", "Trăng đã hoá điên rồi!"], ["You are only shooting moonlight!", "Các ngươi chỉ bắn trúng ánh trăng thôi!"]],
+    "call": [["Puppets, come out and play!", "Rối của ta, ra chơi nào!"], ["Kittens, dinner is here!", "Mèo con ơi, bữa tối tới rồi!"]]
   },
   "hac_long_dia_tam": {
     "A": [["My claw falls like a mountain!", "Vuốt ta giáng xuống như núi!"], ["Down you go, under my claw!", "Nằm gọn dưới vuốt ta đi!"]],
@@ -46,8 +66,13 @@
     "D": [["My scales fall like swords!", "Vảy ta rơi như gươm!"], ["Bronze rain, come down!", "Mưa đồng, trút xuống!"]],
     "E": [["My whiskers cut like whips!", "Râu ta quất như roi!"]],
     "F": [["Three rays will find you!", "Ba tia sáng sẽ tìm ra ngươi!"]],
+    "X": [["Who let you stand so near me?", "Ai cho ngươi đứng gần ta thế?"]],
+    "Y": [["Ore from the deep, for your head!", "Quặng dưới vực sâu, tặng đầu ngươi!"]],
     "shut": [["Bronze melts, then hardens!", "Đồng chảy ra rồi lại cứng!"]],
-    "kill": [["Ashes. Only ashes!", "Tro tàn. Chỉ còn tro tàn!"]]
+    "kill": [["Ashes. Only ashes!", "Tro tàn. Chỉ còn tro tàn!"]],
+    "hurt": [["Argh! My claw is cracking!", "Á! Vuốt ta nứt rồi!"], ["My pearl! Get away from it!", "Viên châu của ta! Tránh ra!"], ["Aargh! My sun is breaking!", "Á á! Mặt trời của ta đang vỡ!"]],
+    "mad": [["I will burn until the very end!", "Ta sẽ cháy tới tận cùng!"], ["No bullet can pierce a dragon!", "Không viên đạn nào xuyên nổi rồng!"]],
+    "call": [["Rise from the deep, my guards!", "Vệ binh của ta, trồi lên từ vực sâu!"], ["Your dragon commands you. Attack!", "Rồng ra lệnh đây. Xông lên!"]]
   },
   "ti_snake": {
     "A": [["Drink my venom!", "Uống nọc của ta đi!"], ["One drop is enough!", "Một giọt là đủ rồi!"]],
@@ -56,8 +81,13 @@
     "D": [["My fangs are dripping!", "Nanh ta đang nhỏ nọc!"], ["Every pool is my mouth!", "Vũng nào cũng là miệng ta!"]],
     "E": [["My old skin still hunts!", "Lớp da cũ của ta vẫn biết săn!"]],
     "F": [["Left, middle, right. All poison!", "Trái, giữa, phải. Đều là độc!"]],
+    "X": [["Come closer. I bite!", "Lại gần nữa đi. Ta cắn đấy!"]],
+    "Y": [["Hiding? A stone will find you!", "Trốn à? Hòn đá sẽ tìm ra ngươi!"]],
     "shut": [["I shed my skin and rise!", "Ta lột da rồi lại vươn lên!"]],
-    "kill": [["Sleep now. My poison is kind!", "Ngủ đi. Nọc của ta êm lắm!"]]
+    "kill": [["Sleep now. My poison is kind!", "Ngủ đi. Nọc của ta êm lắm!"]],
+    "hurt": [["Argh! My venom is spilling!", "Á! Nọc ta đổ hết rồi!"], ["My belly! It hurts so much!", "Bụng ta! Đau quá đi mất!"], ["Aargh! My eye!", "Á á! Mắt ta!"]],
+    "mad": [["Now I drink my own venom!", "Giờ ta uống luôn nọc của mình!"], ["Bullets slide off my scales!", "Đạn trượt hết khỏi vảy ta!"]],
+    "call": [["Wake up, my crawling children!", "Dậy đi, lũ con bò sát của ta!"], ["Swamp, send me your hungry ones!", "Đầm lầy, thả lũ đói ra đây!"]]
   },
   "ngo": {
     "A": [["Hear my hooves? Too late!", "Nghe tiếng vó chưa? Muộn rồi!"], ["I ride the iron road!", "Ta phi trên đường sắt!"]],
@@ -66,8 +96,13 @@
     "D": [["My hooves fall like stars!", "Vó ta giáng như sao rơi!"], ["I will trample you all!", "Ta sẽ giẫm nát hết các ngươi!"]],
     "E": [["Roll, my burning wheel!", "Lăn đi, bánh xe lửa!"]],
     "F": [["Both wheels, burn the road!", "Hai bánh cùng lăn, đốt sạch đường!"]],
+    "X": [["Never stand near a horse!", "Đừng bao giờ đứng gần ngựa!"]],
+    "Y": [["I kick rocks over the wall!", "Ta đá tảng đá bay qua cả tường!"]],
     "shut": [["A fire can be lit again!", "Lửa tắt rồi lại nhóm được!"]],
-    "kill": [["Left behind in my smoke!", "Bị bỏ lại trong khói của ta!"]]
+    "kill": [["Left behind in my smoke!", "Bị bỏ lại trong khói của ta!"]],
+    "hurt": [["Argh! My hoof!", "Á! Móng của ta!"], ["My hip! I cannot run!", "Hông ta! Ta chạy không nổi!"], ["Aargh! My fire is bleeding!", "Á á! Lửa của ta đang chảy máu!"]],
+    "mad": [["No reins can hold me now!", "Giờ không dây cương nào giữ nổi ta!"], ["You cannot shoot a wildfire!", "Ai mà bắn được lửa rừng!"]],
+    "call": [["Riders, follow my smoke!", "Kỵ binh, bám theo khói của ta!"], ["Open the stables! Ride!", "Mở chuồng ra! Phi tới!"]]
   },
   "mui": {
     "A": [["The ice cracks under you!", "Băng nứt dưới chân ngươi!"], ["My horns break the ice!", "Sừng ta phá tan mặt băng!"]],
@@ -76,8 +111,13 @@
     "D": [["Rise, spikes of ice!", "Mọc lên, gai băng!"], ["The cold bites from below!", "Cái lạnh cắn từ dưới lên!"]],
     "E": [["My axe splits the waterfall!", "Rìu ta chẻ đôi thác nước!"]],
     "F": [["Towers of ice, come down!", "Tháp băng, đổ xuống!"]],
+    "X": [["Get away from my horns!", "Tránh xa cặp sừng của ta ra!"]],
+    "Y": [["A frozen rock, just for you!", "Một tảng đá băng, dành riêng cho ngươi!"]],
     "shut": [["Water always freezes again!", "Nước rồi lại đóng băng!"]],
-    "kill": [["Frozen forever!", "Đóng băng mãi mãi!"]]
+    "kill": [["Frozen forever!", "Đóng băng mãi mãi!"]],
+    "hurt": [["Argh! My horn is cracking!", "Á! Sừng ta rạn rồi!"], ["My shoulder! It cuts like ice!", "Vai ta! Buốt như dao băng!"], ["Aargh! My throat!", "Á á! Cổ họng ta!"]],
+    "mad": [["Winter will never end now!", "Mùa đông sẽ không bao giờ dứt nữa!"], ["Your bullets freeze in the air!", "Đạn của các ngươi đóng băng giữa trời!"]],
+    "call": [["Snow beasts, come down to me!", "Thú tuyết, xuống đây với ta!"], ["Blow the horn! Wake the cold!", "Thổi kèn lên! Đánh thức cái rét!"]]
   },
   "than": {
     "A": [["I swing, you scatter!", "Ta đu tới, các ngươi chạy tán loạn!"], ["My chains carry me to you!", "Xích đưa ta tới chỗ ngươi!"]],
@@ -86,8 +126,13 @@
     "D": [["Come here, little one!", "Lại đây nào, nhóc con!"], ["My hook never misses!", "Móc của ta không trượt bao giờ!"]],
     "E": [["Hold up the sky, if you can!", "Có giỏi thì chống trời đi!"]],
     "F": [["Six fists! Three hits!", "Sáu nắm đấm! Ba cú nện!"]],
+    "X": [["Slap! Slap! Too slow!", "Tát này! Tát này! Chậm quá!"]],
+    "Y": [["I found a rock! Catch!", "Ta nhặt được cục đá! Bắt lấy!"]],
     "shut": [["Ha! You only tickled me!", "Ha! Các ngươi chỉ cù lét ta thôi!"]],
-    "kill": [["The monkey king wins again!", "Vua khỉ lại thắng rồi!"]]
+    "kill": [["The monkey king wins again!", "Vua khỉ lại thắng rồi!"]],
+    "hurt": [["Argh! My arm!", "Á! Cánh tay của ta!"], ["My hand! My beautiful hand!", "Bàn tay ta! Bàn tay đẹp của ta!"], ["Aargh! My chest is breaking!", "Á á! Ngực ta vỡ mất!"]],
+    "mad": [["No more games! I smash you all!", "Hết giỡn rồi! Ta đập nát hết!"], ["I catch bullets with six hands!", "Sáu tay ta bắt hết đạn!"]],
+    "call": [["Monkeys! Swing down and bite!", "Lũ khỉ! Đu xuống cắn chúng!"], ["Beat the drum! Troops, to me!", "Đánh trống lên! Quân đâu, tới đây!"]]
   },
   "dau": {
     "A": [["My feathers are blades!", "Lông ta là lưỡi đao!"], ["Fly, feathers! Cut them down!", "Bay đi, lông thép! Chém gục chúng!"]],
@@ -96,8 +141,13 @@
     "D": [["Steel rain from my wings!", "Mưa thép từ cánh ta!"], ["You cannot dodge them all!", "Ngươi không né hết được đâu!"]],
     "E": [["One swing cuts you all!", "Một nhát chém gục cả lũ!"]],
     "F": [["My wings will burn this field!", "Cánh ta sẽ đốt cháy cả sân này!"]],
+    "X": [["One peck and you are gone!", "Ta mổ một phát là ngươi đi đời!"]],
+    "Y": [["Rocks fall before the sun rises!", "Đá rơi trước khi mặt trời mọc!"]],
     "shut": [["My gold shines again!", "Áo vàng của ta lại sáng!"]],
-    "kill": [["Your night begins now!", "Đêm của ngươi bắt đầu rồi!"]]
+    "kill": [["Your night begins now!", "Đêm của ngươi bắt đầu rồi!"]],
+    "hurt": [["Argh! My golden chest!", "Á! Ngực vàng của ta!"], ["You scratched my sun!", "Các ngươi làm xước mặt trời của ta!"], ["Aargh! My ribs!", "Á á! Xương sườn ta!"]],
+    "mad": [["The last sun explodes!", "Mặt trời cuối cùng nổ tung đây!"], ["You cannot shoot the sun!", "Không ai bắn rơi được mặt trời!"]],
+    "call": [["Wake up, my burning flock!", "Dậy đi, bầy chim lửa của ta!"], ["Dancers of the sun, attack!", "Vũ công mặt trời, tấn công!"]]
   },
   "tuat": {
     "A": [["My jaws are lightning!", "Hàm ta là tia sét!"], ["Run, and I bite faster!", "Càng chạy ta càng táp nhanh!"]],
@@ -106,8 +156,13 @@
     "D": [["My tail cracks like thunder!", "Đuôi ta quất như sấm!"], ["Beware of my tail!", "Coi chừng cái đuôi của ta!"]],
     "E": [["Two heads, one lightning!", "Hai cái đầu, một tia sét!"]],
     "F": [["Only one gate is open!", "Chỉ còn một cánh cổng mở thôi!"]],
+    "X": [["Down! Bad little human!", "Nằm xuống! Con người hư!"]],
+    "Y": [["Try to bury this rock!", "Thử chôn hòn đá này xem!"]],
     "shut": [["Three heads never sleep!", "Ba cái đầu không bao giờ ngủ!"]],
-    "kill": [["Fetch me another one!", "Đem cho ta đứa nữa!"]]
+    "kill": [["Fetch me another one!", "Đem cho ta đứa nữa!"]],
+    "hurt": [["Argh! My teeth!", "Á! Răng của ta!"], ["My back! Get it off my back!", "Lưng ta! Gỡ nó khỏi lưng ta!"], ["Aargh! My neck is on fire!", "Á á! Cổ ta cháy rồi!"]],
+    "mad": [["All three of us are mad now!", "Giờ cả ba bọn ta đều phát điên!"], ["Lightning does not fear bullets!", "Sét đâu có sợ đạn!"]],
+    "call": [["Puppies, come out and eat!", "Cún con ơi, ra ăn nào!"], ["Jailer, open every cage!", "Cai ngục, mở hết lồng ra!"]]
   },
   "thiet_giac": {
     "A": [["Nothing can stop iron!", "Không gì cản nổi sắt!"], ["Full steam ahead!", "Mở hết hơi, lao tới!"]],
@@ -116,7 +171,12 @@
     "D": [["My tusks plow the stone!", "Nanh ta cày nát đá!"], ["Come closer to my tusks!", "Lại gần nanh ta chút nữa đi!"]],
     "E": [["Hot steam on both sides!", "Hơi nóng phun cả hai bên!"]],
     "F": [["Burning blades, stand up!", "Kiếm nung, dựng lên!"]],
+    "X": [["Touch iron and break!", "Chạm vào sắt là gãy xương!"]],
+    "Y": [["Raw ore! Straight from my mine!", "Quặng thô! Vừa đào từ mỏ của ta!"]],
     "shut": [["Weld it shut! Fight on!", "Hàn kín lại! Đánh tiếp!"]],
-    "kill": [["More coal for my fire!", "Thêm than cho lò của ta!"]]
+    "kill": [["More coal for my fire!", "Thêm than cho lò của ta!"]],
+    "hurt": [["Argh! My tusk!", "Á! Nanh của ta!"], ["My valve! I am leaking!", "Van của ta! Xì hơi hết rồi!"], ["Aargh! My back is burning!", "Á á! Lưng ta cháy rồi!"]],
+    "mad": [["Too hot! I will explode!", "Nóng quá! Ta sắp nổ tung!"], ["Iron laughs at your bullets!", "Sắt thép cười vào đạn của các ngươi!"]],
+    "call": [["Miners, wake up! Dig them out!", "Thợ mỏ, dậy đi! Đào chúng lên!"], ["Last train! Everybody out!", "Chuyến tàu cuối! Xuống hết đi!"]]
   }
 }

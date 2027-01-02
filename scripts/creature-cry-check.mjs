@@ -29,7 +29,7 @@ const listen = () => page.evaluate(() => {
 const enter = async (mode) => {
   await page.goto(server.resolvedUrls.local[0] + 'play/', { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => !!window.__game);
   await page.click('#tab-fun'); await page.click(`#${mode}`); await page.click('#dm-start');
-  await page.waitForFunction((m) => window.__game.running && (m === 'vucda' ? window.__game.vuc : window.__game.inf), mode); await listen();
+  await page.waitForFunction((m) => window.__game.running && (m === 'vucda' ? window.__game.vuc?.openT > 0.3 : window.__game.inf), mode); if (mode === 'vucda') await page.evaluate(() => { window.__game.vuc.openEnd = 0; }); await listen();   // Vượt ải: bỏ qua phim thả quân mở màn
 };
 try {
   if (only === 'quai') {
@@ -94,9 +94,9 @@ try {
       ok(r.c.length === 1 && r.c[0] === `noi/${kind}_${i}` && r.q.length === 1 && r.q[0] === lib.lines[kind][i][1], `${kind} ${['ra mắt', 'pha 2', 'pha 3', 'gục'][i]}: ${r.c.join(', ') || 'im'} · "${r.q.join('" "')}"`);
     };
     for (const kind of kinds.filter((k) => !some || some.includes(k))) {
-      // Tua phim ra mắt tới giây thứ 4 rồi xem tiếng gầm
-      await page.evaluate((k) => {
-        const g = window.__game, m = g.vuc; window.__cries.length = 0; window.__radio.length = 0; window.__last = null; m.jump(1, k, 'boss'); m.boss.until = m.time + 3.5;
+      // Tua phim ra mắt tới lúc boss vừa đứng lại, sắp cất lời
+      await page.evaluate(async (k) => {
+        const E = await import('/src/game/vucDa/entrance.ts'), g = window.__game, m = g.vuc; window.__cries.length = 0; window.__radio.length = 0; window.__last = null; m.jump(1, k, 'boss'); m.boss.until = m.time + E.introSecs(k) - E.realAt(k, E.standAt(k));
         const rows = window.__rows = [], ctx = g.audio.ctx, wave = {};
         const loud = (b, t) => { const d = wave.b === b ? wave.d : (wave.b = b, wave.d = b.getChannelData(0)), i = Math.floor((t - 0.015) * b.sampleRate), n = Math.floor(0.03 * b.sampleRate); let s = 0; for (let j = Math.max(0, i); j < Math.min(d.length, i + n); j++) s += d[j] * d[j]; return Math.sqrt(s / n); };
         const jaw = () => {

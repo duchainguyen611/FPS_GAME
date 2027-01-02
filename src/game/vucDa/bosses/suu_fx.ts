@@ -109,8 +109,8 @@ export class SuuFx {
     this.clock.value=t;
     flame.count=0;
     const intro=b.state==='intro'?b.introT:-1, dead=b.state==='dead'?t-b.at:-1;
-    const snort=Math.max(bump(intro,.753,.984,1.321,1.789),bump(intro,3.326,3.611,3.914,4.522),
-      bump(intro,5.48,5.852,6.327,6.998),b.state==='warn'&&(b.action==='A'||b.action==='D')?1:0);
+    const snort=Math.max(bump(intro,.66,.74,.86,1),bump(intro,2.8,2.9,3.1,3.3),
+      bump(intro,6.2,6.3,6.52,6.8),intro>0&&b.boast!==undefined?bump(b.boast,.9,.92,.965,.985):0,b.state==='warn'&&(b.action==='A'||b.action==='D')?1:0);
     const heat=dim*(1-.68*open), fire=gold*heat;
     for(const side of [-1,1]){
       this.at('head',.688*side,.224,-1.21);
@@ -169,11 +169,6 @@ export class SuuFx {
           this.glow(.069+.156*rnd(i,3),forge*(1-u),.618,-.084*Math.sin(a),.088*Math.cos(a),0);
         }
       }
-    }
-    if(intro>=0){
-      this.impact(intro-.713,bone.haR.position.x,bone.haR.position.z,1.26);
-      this.impact(intro-2.666,0,-2.942,2.1);
-      this.impact(intro-5.783,bone.haR.position.x,bone.haR.position.z,2.27);
     }
     if(dead>=0){
       this.impact(dead-1.278,3.23,-3.81,2.071);

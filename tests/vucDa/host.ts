@@ -15,11 +15,11 @@ export class Bench implements VucHost {
   events: Record<string, any>[] = [];
   private rnd: () => number;
   readonly dt: number;
-  constructor(tier: Tier = 'thuong', seed = 1, opts: { humans?: number; dt?: number; /** Bot đầu tiên đóng vai người thật: phải tự ra tay phá giáp như người chơi. */ standIn?: boolean } = {}) {
+  constructor(tier: Tier = 'thuong', seed = 1, opts: { /** Số người trong đội, mặc định 5. */ team?: number; humans?: number; dt?: number; /** Bot đầu tiên đóng vai người thật: phải tự ra tay phá giáp như người chơi. */ standIn?: boolean } = {}) {
     const { map, nav } = prepareMap('khe_vong');
     this.boxes = map.boxes; this.nav = nav; this.dt = opts.dt ?? 1 / 60;
     this.rnd = seeded(seed ^ 0x5bd1e995);
-    for (let i = 0; i < 5; i++) { const c = new Character(BOTS[i].name, 'blue', false); c.human = i < (opts.humans ?? 0); this.chars.push(c); }
+    for (let i = 0; i < (opts.team ?? 5); i++) { const c = new Character(BOTS[i].name, 'blue', false); c.human = i < (opts.humans ?? 0); this.chars.push(c); }
     this.mode = new VucDaMode(this, tier, seed);
     if (opts.standIn) this.mode.standIn = this.chars[0].id;
     this.mode.begin();

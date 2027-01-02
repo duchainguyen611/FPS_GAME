@@ -27,6 +27,8 @@ export const INFECTION = {
   roundSeconds: 180,
   resultSeconds: 5,
   initialZombies: 3,                 // 1 Boss + 2 zombie thường
+  /** Người tự biến thành quái lúc hết giờ chuẩn bị (cả Quái Trùm) vào thẳng cấp này của {@link EVOLUTION}; bị cào lây hay hồi sinh thì cấp 1 (người dùng 2027-01-02). */
+  pickedLevel: 2,
   respawnSeconds: 5,
   /** Vừa bị cào nhiễm: đứng yên, không bị thương, chừng này giây để chọn chủng rồi mới hoá zombie; chọn xong hoá ngay (người dùng 2026-12-25). */
   turnSeconds: 3,
@@ -381,7 +383,7 @@ type Patch<T> = { [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K]
 const heroV4 = (dmg: number, hits: number[], interval: number, range: number, arc: number): HeroHit => ({ dmg, hits, interval, range, arc, max: 99 });
 /** Các số của V4 khác V4.1.1. Đủ để chạy lại đúng luật cũ: điểm, Hero, kỹ năng, hòm đạn. */
 export const V4 = {
-  INFECTION: { heroDeath: 'infect', heroShareLock: false, bossSight: false, gunVsZombie: 1.7 },
+  INFECTION: { heroDeath: 'infect', heroShareLock: false, bossSight: false, gunVsZombie: 1.7, pickedLevel: 1 },
   KNOCKBACK: { perDamage: 0.03, maxPerHit: 2, heroMul: 2.2, slow: 0.4, windowCap: 1e9, resistAll: true },
   CHASE: { tiers: [{ min: 0, gun: 1, push: 1, floor: 0 }], floor: 0, cap: 99 },
   REGEN: { hp: 0 },
@@ -412,7 +414,7 @@ export const V4 = {
   SCORE: { damagePer: 0, gunKill: 1, knifeKill: 3, heroKill: 3, heroBossKill: 3, infect: 3, heroDown: 3, surviveWin: 0, zombieWin: 3, survive: 5, humanWin: 3, assist: 1 },
   SUPPLY: { at: [30, 60, 90, 120, 150], perWave: 3, clustered: false, warn: 0, nearest: 99 },
 } satisfies {
-  INFECTION: Patch<{ heroDeath: string; heroShareLock: boolean; bossSight: boolean; gunVsZombie: number }>; KNOCKBACK: Patch<typeof KNOCKBACK>; CHASE: Patch<typeof CHASE>; REGEN: Patch<typeof REGEN>; ZOMBIES: Patch<typeof ZOMBIES>; SKILL: Patch<typeof SKILL>;
+  INFECTION: Patch<{ heroDeath: string; heroShareLock: boolean; bossSight: boolean; gunVsZombie: number; pickedLevel: number }>; KNOCKBACK: Patch<typeof KNOCKBACK>; CHASE: Patch<typeof CHASE>; REGEN: Patch<typeof REGEN>; ZOMBIES: Patch<typeof ZOMBIES>; SKILL: Patch<typeof SKILL>;
   CLAW: Patch<typeof CLAW>; HEROES: Patch<typeof HEROES>; HERO_LIST: HeroId[]; HERO_HEAL: Patch<typeof HERO_HEAL>; HERO_WINDOW: Patch<typeof HERO_WINDOW>; SCORE: Patch<typeof SCORE>; SUPPLY: Patch<typeof SUPPLY>;
 };
 

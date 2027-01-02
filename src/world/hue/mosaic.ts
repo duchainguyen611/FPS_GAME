@@ -27,6 +27,8 @@ export function lotusMosaic(s: number, t: number): THREE.BufferGeometry[] {
   return M.out;
 }
 
+/** Các cánh cùng một lớp đè lên nhau ở gốc: cánh sau nhô hơn cánh trước chừng này (m), nằm cùng mặt phẳng thì nhấp nháy. */
+const APART = 0.0015;
 /** Bộ vẽ mảnh sành trên mặt `s` (±1), mặt tường ở v = ±t. */
 function mosaicKit(s: number, t: number) {
   const out: THREE.BufferGeometry[] = [];
@@ -69,25 +71,25 @@ function mosaicKit(s: number, t: number) {
   /** Lá sen: các mảnh hình quạt quanh tâm, mép lượn. */
   const leaf = (x: number, y: number, rx: number, ry: number) => {
     const K = 14, q = (i: number, r: number): P => { const a = (i / K) * Math.PI * 2, m = r * (1 + (r > 0.9 ? 0.05 * Math.cos(a * 5) : 0)); return [x + Math.cos(a) * rx * m, y + Math.sin(a) * ry * m]; };
-    flat(Array.from({ length: K }, (_, i) => q(i, 1.05)), 0.07, 0x1f4a35);
+    flat(Array.from({ length: K }, (_, i) => q(i, 1.05)), 0.073, 0x1f4a35);
     for (let i = 0; i < K; i++) { shard([q(i, 0.5), q(i, 1), q(i + 1, 1), q(i + 1, 0.5)], 0.082, GREEN); shard([q(i, 0.08), q(i, 0.5), q(i + 1, 0.5), q(i + 1, 0.08)], 0.082, GREEN); }
   };
-  const stem = (pts: P[], w: number, e = 0.07) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; flat([[a[0] - w, a[1]], [a[0] + w, a[1]], [b[0] + w, b[1]], [b[0] - w, b[1]]], e, 0x3f7d56); } };
+  const stem = (pts: P[], w: number, e = 0.068) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; flat([[a[0] - w, a[1]], [a[0] + w, a[1]], [b[0] + w, b[1]], [b[0] - w, b[1]]], e, 0x3f7d56); } };
   /** Bông sen nở: ba lớp cánh, đài vàng. */
   const bloom = (x: number, y: number, k: number) => {
-    const wine = 0x8c3049;
-    for (const d of [-78, 78, -52, 52]) petal(x, y, d, 0.98 * k, 0.2 * k, 0.085, wine, PINK);
-    for (const d of [-27, 27, 0]) petal(x, y, d, 1.14 * k, 0.23 * k, 0.1, wine, PINK);
-    for (const d of [-64, 64, -38, 38]) petal(x, y - 0.04 * k, d, 0.74 * k, 0.19 * k, 0.115, wine, PINK);
-    for (const d of [-14, 14]) petal(x, y - 0.04 * k, d, 0.78 * k, 0.2 * k, 0.13, wine, PINK);
+    const wine = 0x8c3049, ring = (ds: number[], dy: number, len: number, w: number, e: number) => ds.forEach((d, i) => petal(x, y - dy * k, d, len * k, w * k, e + i * APART, wine, PINK));
+    ring([-78, 78, -52, 52], 0, 0.98, 0.2, 0.085);
+    ring([-27, 27, 0], 0, 1.14, 0.23, 0.1);
+    ring([-64, 64, -38, 38], 0.04, 0.74, 0.19, 0.115);
+    ring([-14, 14], 0.04, 0.78, 0.2, 0.13);
   };
   /** Nụ sen. */
-  const bud = (x: number, y: number, deg: number, k: number) => { for (const d of [-16, 16]) petal(x, y, deg + d, 0.5 * k, 0.12 * k, 0.085, 0x8c3049, PINK); petal(x, y, deg, 0.56 * k, 0.13 * k, 0.1, 0x8c3049, PINK); };
+  const bud = (x: number, y: number, deg: number, k: number) => { [-16, 16].forEach((d, i) => petal(x, y, deg + d, 0.5 * k, 0.12 * k, 0.085 + i * APART, 0x8c3049, PINK)); petal(x, y, deg, 0.56 * k, 0.13 * k, 0.1, 0x8c3049, PINK); };
   /** Các hàng sóng nước ở độ cao `ys`, rộng 2·hx, mỗi hàng n mảnh. */
   const waves = (ys: number[], hx: number, n: number) => ys.forEach((y, k) => {
     for (let i = 0; i < n; i++) {
       const wave = (j: number): P => [-hx + (j * 2 * hx) / n, y + 0.045 * Math.sin(((j * 2 * hx) / n) * 7.14 + k * 1.57)], a = wave(i), b = wave(i + 1);
-      shard([a, b, [b[0], b[1] + 0.07], [a[0], a[1] + 0.07]], 0.07, [0x2d4f8e, 0x3d6fae]);
+      shard([a, b, [b[0], b[1] + 0.07], [a[0], a[1] + 0.07]], 0.063, [0x2d4f8e, 0x3d6fae]);
     }
   });
   return { out, flat, shard, ground, petal, leaf, stem, bloom, bud, waves };

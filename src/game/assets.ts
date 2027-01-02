@@ -361,6 +361,8 @@ function matchDualLeft(root: THREE.Object3D) {
   if (!body) return;
   L.userData.dualMatched = true;
   if ((L as THREE.Mesh).isMesh) L.geometry = new THREE.BufferGeometry();   // bỏ khối gộp cũ, giữ node (vị trí, hoạt ảnh)
+  // Khẩu nhiều vật liệu: khối gộp cũ là các lưới con → bỏ hẳn, không thì vẽ chồng lên bản sao và băng đạn cũ dính luôn vào súng
+  for (const o of [...L.children]) if ((o as THREE.Mesh).isMesh) L.remove(o);
   for (const part of [body, mag]) {
     if (!part) continue;
     const c = part.clone(true);

@@ -19,17 +19,17 @@ export const MARKET_LIGHTS: Record<string, { roofY: number; lampY: number; spots
     spots: [[40, 13], [56, 13], [40, 31], [56, 31], [48, 22]],
     color: 0xfff0d6,
     /** Hộp bù sáng: dưới mái (mép mờ dần 2,5 m ra ngoài). */
-    fill: { min: [32, 0, 4], max: [64, 5.8, 40], color: 0xfff0d6, strength: 1.1, soft: 2.5 },
+    fill: { min: [32, 0, 4], max: [64, 5.8, 40], color: 0xfff0d6, strength: 0.75, soft: 2.5, ceil: 0.7 },
   },
   // Huế v4: Chợ Mái khu B — mái x −62…−34, z 8…39, mặt dưới cao ~7 m. Gỗ cột / trần sẫm nên cần sáng hơn Sài Gòn.
   hue: {
     roofY: 7, lampY: 7, spots: [], color: 0xffe2b8,
-    fill: { min: [-62, 0, 8], max: [-34, 7.5, 39], color: 0xfff0dc, strength: 2.3, soft: 2.5, ceil: 0.7 },
+    fill: { min: [-62, 0, 8], max: [-34, 7.5, 39], color: 0xfff0dc, strength: 1.5, soft: 2.5, ceil: 0.7 },
   },
   // Đà Nẵng: nhà lồng chợ khu B — sàn y 4, trần y ~11, lòng nhà x −68…−34, z −45…−13
   da_nang: {
     roofY: 11, lampY: 11, spots: [], color: 0xffecd2,
-    fill: { min: [-68, 4, -45], max: [-34, 11, -13], color: 0xf4efe6, strength: 0.85, soft: 2.5 },
+    fill: { min: [-68, 4, -45], max: [-34, 11, -13], color: 0xf4efe6, strength: 0.6, soft: 2.5 },
   },
   // Di Tích Cổ (Đại Dịch): cả sân, dưới mái, trong hầm được đèn lồng hắt ấm lên — trời tối mà vẫn đọc được dáng người
   co_lang: {

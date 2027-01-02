@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { setGlow } from '../sculpt';
-import type { BossPose, BossView } from '../zodiac';
+import { craft, type BossPose, type BossView } from '../zodiac';
 import { Beat, bump, chase, clamp, damp, ease, Gait, gaze, mix, Morph, pulse, span, TAU } from './ngo_khung';
 import { curl, hold, planted, trailing } from './ngo_nguoi';
 import { singing, type Voice } from '../mouth';
 import { MuiFx } from './mui_fx';
 import { HOOF, muiModel } from './mui_hinh';
+import { MuiPhim, type Limb } from './mui_phim';
 
 /**
  * Dáng. `up`: 0 chống bốn chi, 1 đứng thẳng. Rìu trong hệ thân: tâm cán (ax, ay, az), `tilt` ngả quanh trục ngang (0 dựng lưỡi lên, âm: chúi ra trước),
@@ -21,13 +22,15 @@ const _g = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3
 /** Mùi · Băng Sơn Hộ Pháp. Pha 1 chống bốn chi húc sừng, pha 2 đứng dậy nhổ rìu, pha 3 cắm rìu, thành băng mọc sau lưng. */
 export const view = (): BossView => {
   const { rig, arms, legs, mats, m } = muiModel(), B = rig.b, q = { ...REST }, to = { ...REST }, beat = new Beat(), morph = new Morph();
-  const fx = new MuiFx(rig);
+  const fx = new MuiFx(rig), film = new MuiPhim(), tipped = new THREE.Quaternion();
   const gait = new Gait([{ x: -1.5, z: -2.0, walk: 0.25, run: 0.5 }, { x: 1.5, z: -2.0, walk: 0.75, run: 0.62 }, { x: -0.85, z: 0.18, walk: 0, run: 0 }, { x: 0.85, z: 0.18, walk: 0.5, run: 0.14 }], { walk: 1.45, dash: 2.6, lift: 0.36, leap: 0.6, duty: 0.64, fly: 0.36, v0: 5, v1: 10, arm: 1.6 });
   let dark = 0, melt = 0, broke = 9, had = false;
   const reset = () => { Object.assign(q, REST); q.up = -1; gait.reset(); fx.reset(); morph.reset(); dark = melt = 0; broke = 9; had = false; };
+  /** Chỗ cổ tay hay cổ chân của một chi trong phim: `o` lệch khỏi chỗ chạm đất, xoay theo thân khi cả thân đang chúi. */
+  const carried = (l: Limb, o: THREE.Vector3) => { o.add(l.p); if (l.rel > 0) o.sub(B.body.position).applyQuaternion(_r.identity().slerp(tipped, l.rel)).add(B.body.position); };
   function update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     morph.read(b.phase, dt); beat.read(b, t); Object.assign(to, REST);
-    const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead, stand = b.phase > 0 ? 1 : 0; let x = b.x, z = b.z, rate = 6;
+    const st = b.state, a = beat.act, w = beat.wind, h = beat.hit, el = beat.el, p2 = morph.k[1], p3 = morph.k[2], dead = st === 'dead', weak = b.weak !== null && !dead, stand = b.phase > 0 ? 1 : 0; const play = st === 'intro'; let x = b.x, y = b.y, z = b.z, face = b.yaw, rate = 6;
     to.up = stand; to.stow = 1 - stand; to.hR = to.hL = stand; to.look = gaze(b, x, z, b.yaw, 0.85); const s1 = Math.sin(t * 0.8);
     if (b.phase > 1) { to.ax = 2.35; to.ay = 2.5; to.az = -1.0; to.tilt = -0.04; to.lean = -0.05; to.gR = 0.55; to.hL = 0; to.lx = -0.15; to.ly = 0.75; to.lz = -0.7; to.fist = 0.4; to.pitch = 0.04; }
     // Thế thủ cầm chéo, hạ lưỡi xuống dưới đầu gối để lộ mặt và vai. Dùng cho mọi lúc không ra chiêu rìu (nghỉ, chọn, ngắm, đòn X Y), không riêng
@@ -41,24 +44,7 @@ export const view = (): BossView => {
       to.ax=2.564; to.ay=2.596; to.az=-1.214; to.lean=-.214; to.tilt=-.135;
       to.az-=clamp((2.5-q.ax)/1.5); to.head=-.191; to.ly=1.09; to.lz=-1.11; to.fist=.229;
     }
-    if (st === 'intro') {
-      // Lao ra từ sườn sân, không chạy xuyên cổng phía sau.
-      const i=b.introT, s=Math.sin(b.yaw), c=Math.cos(b.yaw);
-      const dash=1-span(i,.78,2.23), dx=-6.34*dash, dz=1.84*dash;
-      x+=c*dx+s*dz; z+=c*dz-s*dx;
-      rate=12;
-      const load=bump(i,.08,.67,.92,1.21), jump=bump(i,1.02,1.46,1.58,2.043);
-      const hit=bump(i,1.87,2.07,2.17,2.64), stare=bump(i,2.39,2.997,3.46,3.94);
-      const rise=bump(i,3.62,4.39,4.82,5.286), slam=bump(i,5.117,5.342,5.544,6.136);
-      to.dy=-.45*load+.631*jump-.521*hit-.532*slam;
-      to.up=.726*rise; to.head=-.228*load-.213*hit+.257*rise-.24*slam;
-      to.look=-.415*dash+.265*stare-.203*rise; to.neck=.18*jump+.168*rise;
-      to.pitch=-.062*load+.13*jump-.149*slam;
-      to.roll=-.119*jump+.062*Math.sin(i*19)*(hit+slam);
-      to.jaw=.21+.481*jump+.584*rise+.235*slam;
-      to.lx=-.715*rise; to.rx=.816*rise; to.ly=1.15*rise; to.ry=1.78*rise;
-      to.lz=-.965*rise; to.rz=-.699*rise; to.fist=.051;
-      to.ear=-.377*(jump+rise); to.rage=rise+slam+hit; to.splay=hit+slam;
+    if (play) { film.pose(b, to); x = film.x; y = film.y; z = film.z; face = film.yaw; rate = film.rate;   // phim ra mắt: xem mui_phim.ts
     } else if (beat.on || a) {
       const pre = h < 0, act = beat.on;
       if (a === 'A' || a === 'D') {   // Húc: cúi rạp chĩa sừng; A cắm sừng xuống sàn, D hất ngược lên
@@ -94,6 +80,11 @@ export const view = (): BossView => {
       const back = bump(el, 0, 0.35, 0.6, 1.0), knee = span(el, 0.7, 1.35), fall = span(el, 1.45, 2.25); rate = 9; to.look = 0; to.ax = 1.9; to.ay = 2.6 - 0.5 * fall; to.az = -1.5; to.tilt = -0.02 - 1.35 * fall; to.lean = -0.05 - 0.4 * fall; to.gR = 0.1; to.hR = 1 - span(el, 0.95, 1.2); to.hL = 0; to.pitch = 0.2 * back - 0.12 * fall; to.up = 1 - fall; to.dy = -1.15 * knee - 0.55 * fall; to.dz = -0.25 * fall; to.jaw = 0.65 * back + 0.2; to.neck = 0.25 * back - 0.2 * fall; to.head = 0.3 * back + 0.5 * fall; to.ear = -0.7; to.dL = to.dR = fall; to.down = fall; to.splay = 0.5 + 0.7 * fall; to.lx = -0.6 * back; to.ly = 1.2 * back; to.fist = 0.1; to.fort = 1 - span(el, 1.24, 2.427); to.beard = 0.4 * fall; to.rage = back;
     } else { const c = (t * 0.16) % 1; to.jaw += 0.22 * bump(c, 0.3, 0.33, 0.38, 0.44); to.head += 0.05 * s1 + 0.12 * bump(c, 0.3, 0.33, 0.36, 0.42); to.ear = 0.5 * bump(c, 0.6, 0.62, 0.63, 0.66) + 0.5 * bump(c, 0.68, 0.7, 0.71, 0.74); if (!stand) to.neck = -0.06 * s1; }
     if (st==='ready' && !stand) { to.head-=.079; to.neck-=.095; to.jaw+=.047; }
+    const mk = craft(b);
+    if (mk) {   // Gọi băng: ngửa đầu lấy đà rồi dậm mạnh xuống sàn (pha sau thì nện rìu), sương chạy ngầm tới chỗ băng mọc
+      const u = mk.t, k = span(u, -0.45, -0.05) * (1 - span(u, 0, 0.1)), hit = span(u, 0, 0.1) * (1 - span(u, 0.5, 0.95)); rate = u > 0 && u < 0.3 ? 28 : 9; to.rage = Math.max(k, hit); to.ear = -0.6 * to.rage; to.frost = to.rage; to.jaw = 0.12 + 0.3 * k + 0.45 * hit; to.head += 0.4 * k - 0.5 * hit; to.neck += 0.3 * k - 0.45 * hit; to.dy += 0.1 * k - 0.35 * hit; to.pitch += 0.13 * k - 0.12 * hit; to.dz -= 0.35 * hit;
+      if (stand && k + hit > 0.02) { to.ax = 2.5; to.ay = mix(mix(3.1, 5.9, k), 2.7, hit); to.az = -0.9; to.tilt = 0.1 * k - 0.35 * hit; to.lean = -0.12; to.gR = -0.75; to.hL = 0; to.lx = -0.4 * k; to.ly = 1.6 * k + 0.6; to.lz = -0.6; to.fist = 0.1; }
+    }
     // Thế thủ pha 2 chúc lưỡi sang trái. Từ đó giơ rìu bên phải (chiêu B, hóa pha 3) hay ngược lại thì lưỡi vòng xuống dưới rồi ra ngoài, không quét ngang mặt.
     if (b.phase > 0) {
       const spin = (a === 'B' || st === 'shift') && to.lean < 1.5;
@@ -105,9 +96,10 @@ export const view = (): BossView => {
     chase(q, to, rate, dt); if (dead) { dark = damp(dark, span(el, 1.6, 3.4), 6, dt); melt = damp(melt, span(el, 1.9, 3.6), 6, dt); } const live = 1 - dark, quad = 1 - clamp(q.up);
 
     for (const i of [0, 1]) { const k = i ? 1 : -1, f = gait.feet[i], g = gait.feet[i + 2]; f.x = k * (1.5 + 0.4 * q.splay + 0.35 * q.down); f.z = -2.1 + 0.15 * q.splay - 0.35 * q.down; g.x = k * (0.85 + 0.28 * q.splay); g.z = 0.18 + 1.0 * quad - 0.35 * q.down; }
-    gait.update(x, b.y, z, b.yaw, dt); const run = gait.run, move = gait.move, ph = gait.clock * TAU, br = Math.sin(t * 1.7), sway = move * Math.sin(ph);
-    rig.root.position.set(x, b.y, z); rig.root.rotation.y = b.yaw;
+    if (play && film.held) gait.reset(); gait.update(x, y, z, face, dt); const run = gait.run, move = gait.move, ph = gait.clock * TAU, br = Math.sin(t * 1.7), sway = move * Math.sin(ph);
+    rig.root.position.set(x, y, z); rig.root.rotation.y = face;
     rig.set('body', q.pitch - 0.98 * quad + 0.1 * run * Math.sin(ph + 0.9), q.yaw * 0.6 + 0.06 * sway, q.roll + 0.05 * sway * (0.5 + 0.5 * clamp(q.up)) - gait.spin * 0.05, 0.05 * sway, q.dy - 0.32 * quad + move * 0.07 * Math.cos(ph * 2) + 0.02 * br, q.dz + 0.92 * quad);
+    if (play) { tipped.setFromEuler(_e.set(film.tip, 0, 0, 'YXZ')); B.body.quaternion.premultiply(tipped); }
     rig.set('chest', -0.14 * quad + 0.02 * br, q.yaw * 0.5 - 0.1 * sway * clamp(q.up) + q.look * 0.12, 0); B.chest.scale.setScalar(1 + 0.012 * br);
     rig.set('neck', q.neck * 0.6 + 0.5 * quad - 0.35 * q.pitch, q.look * 0.45, 0); rig.set('head', q.head + q.neck * 0.4 + 0.42 * quad - 0.35 * q.pitch + 0.03 * br, q.look * 0.5, q.open * (b.phase === 0 ? -0.12 : 0)); q.jaw = singing(b.kind, q.jaw, voice); rig.set('jaw', -q.jaw);
     const steel=span(p2,.109,.766), crown=span(p3,.179,.831);
@@ -165,16 +157,19 @@ export const view = (): BossView => {
     _u.set(0, 1, 0).applyQuaternion(ax.quaternion);
     for (let i = 0; i < 2; i++) {
       const l = arms[i], k = i ? 1 : -1, f = gait.feet[i], g = clamp(Math.max(quad * (1 - clamp(i ? q.ry : q.ly)), i ? q.dR : q.dL)), foot = l.foot; _w.set(k * 2.2 + (i ? q.rx : q.lx), 2.85 + (i ? q.ry : q.ly), -0.6 + (i ? q.rz : q.lz) - 0.35 * sway * k * clamp(q.up)); rig.carry('chest', _w, _g);
-      const tip = 0.5 + 0.7 * clamp(f.lift * 1.5); _a.set(f.out.x, f.out.y + 0.52, f.out.z + 0.42); if (q.down > 0.01) _a.y -= 0.22 * q.down; _g.lerp(_a, ease(g)); _pole.set(k * 0.75, -0.15, 0.7);
-      l.reach(_g, 0, _pole); trailing(l, _f.set(-k * 0.35, 0, -1), _q); _q.slerp(planted(k, tip - 0.35 * q.down, 0.18, _s), ease(g)); const ho = clamp(i ? q.hR : q.hL) * (1 - ease(g));
+      const tip = 0.5 + 0.7 * clamp(f.lift * 1.5); _a.set(f.out.x, f.out.y + 0.52 + (play ? film.footing(f.pos.x, f.pos.z) : 0), f.out.z + 0.42); if (q.down > 0.01) _a.y -= 0.22 * q.down; _g.lerp(_a, ease(g)); _pole.set(k * 0.75, -0.15, 0.7);
+      const own = play && film.feet[i].k > 0 ? film.feet[i] : null, flat = own ? mix(ease(g), own.flat, own.k) : ease(g); if (own) { carried(own, _a.set(0, 0.52, 0.42)); _g.lerp(_a, own.k); if (own.rel > 0) _pole.applyQuaternion(_r.identity().slerp(tipped, own.rel * own.k)); }
+      l.reach(_g, 0, _pole); trailing(l, _f.set(-k * 0.35, 0, -1), _q); _q.slerp(planted(k, tip - 0.35 * q.down, 0.18, _s), flat); const ho = clamp(i ? q.hR : q.hL) * (1 - ease(g));
       if (ho > 0.01) { const y = i ? q.gR : q.gL; _a.copy(ax.position).addScaledVector(_u, y); _f.copy(_u); _s.copy(_q); hold(l, k, 1.12, _a, _f, _pole, ease(ho), _g, _s); } else foot.quaternion.copy(_q);
-      curl(rig, l, k, mix(mix(q.fist, -0.18, ease(g)), 0.92, ho));
+      curl(rig, l, k, mix(mix(q.fist, -0.18, flat), 0.92, ho));
     }
-    for (let i = 0; i < 2; i++) { const l = legs[i], f = gait.feet[i + 2], k = i ? 1 : -1; _g.set(f.out.x, f.out.y + HOOF, f.out.z); l.reach(_g, clamp(f.lift) * 0.5, _pole.set(k * (0.25 + 0.3 * q.splay), 0, -1)); l.foot.quaternion.setFromEuler(_e.set(-0.9 * clamp(f.lift / 0.7) - 0.3 * clamp(f.lift * 3), -k * 0.2 * q.splay, 0, 'YXZ')); }
+    for (let i = 0; i < 2; i++) { const l = legs[i], f = gait.feet[i + 2], k = i ? 1 : -1; _g.set(f.out.x, f.out.y + HOOF + (play ? film.footing(f.pos.x, f.pos.z) : 0), f.out.z); _pole.set(k * (0.25 + 0.3 * q.splay), 0, -1); l.foot.quaternion.setFromEuler(_e.set(-0.9 * clamp(f.lift / 0.7) - 0.3 * clamp(f.lift * 3), -k * 0.2 * q.splay, 0, 'YXZ'));
+      const own = play && film.feet[i + 2].k > 0 ? film.feet[i + 2] : null; if (own) { carried(own, _a.set(0, HOOF, 0)); _g.lerp(_a, own.k); _r.identity().slerp(tipped, own.rel * own.k); _pole.applyQuaternion(_r); l.foot.quaternion.slerp(_q.setFromEuler(_e.set(own.toe, 0, 0, 'YXZ')).premultiply(_r), own.k); }
+      l.reach(_g, clamp(f.lift) * 0.5, _pole); }
     B.pool.scale.set(Math.max(0.001, melt), 1, Math.max(0.001, melt)); m.fort.visible = m.wall.visible = p3 > 0.01 || dead;
 
     rig.solve();
-    fx.update(t,st==='intro'?b.introT:-1,dead?el:-1,ax.scale.x,crown,live,clamp(q.rage),q.open);
+    fx.update(t,play?film.blow:0,dead?el:-1,ax.scale.x,crown,live,clamp(q.rage),q.open);
     pulse(mats.weak, weak ? clamp(q.open * 1.2) : 0, t, 0.3 * live + 0.15 * q.rage * live); mats.vein.color.setHex(0x56caff).multiplyScalar((0.55 + 0.35 * p2 + 0.35 * p3 + 0.9 * clamp(q.rage) + 0.12 * br) * mix(1, 0.05, dark)); setGlow(mats.eyes, (1.7 + 0.8 * clamp(q.rage)) * mix(1, 0.05, dark)); mats.ice.emissiveIntensity = (0.4 + 0.12 * p3 + 0.55 * clamp(q.rage)) * mix(1, 0.1, dark);
   }
   reset();

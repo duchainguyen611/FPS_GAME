@@ -1,27 +1,28 @@
 /**
- * Huy hiệu hạ gục của chế độ Đại Dịch: sọ nanh + hai viên đạn (Bắn hạ), sọ vàng + tâm ngắm (Headshot),
+ * Huy hiệu Đại Dịch: lọ vỡ khi vuốt phá huyết thanh, sọ nanh + hai viên đạn (Bắn hạ), sọ vàng + tâm ngắm (Headshot),
  * sọ bị chém + song kiếm (Chém hạ), mũ lính bị cào (Vết cào). Chiến Giáp dùng PNG gốc từ DaiDich/UI/HuyHieu;
  * quái vật hạ Chiến Giáp dùng mũ giáp vàng bị vuốt đỏ cào (ảnh người dùng gửi 2026-12-28).
  * Chỉ hiện cho sự kiện luật đã xác nhận của người chơi trên máy này; không đụng tới luật hay sát thương.
  */
 import './infectionBadges.css';
 
-export type BadgeId = 'kill' | 'headshot' | 'blade' | 'claw';
-const ART = { kill: 'kill.webp', headshot: 'headshot.webp', blade: 'blade.webp', claw: 'claw.webp', hero: 'chien_giap_chem_ha.png', heroDown: 'ha_chien_giap.webp' } as const;
+export type BadgeId = 'kill' | 'headshot' | 'blade' | 'claw' | 'serum';
+const ART = { kill: 'kill.webp', headshot: 'headshot.webp', blade: 'blade.webp', claw: 'claw.webp', serum: 'pha_huyet_thanh.webp', hero: 'chien_giap_chem_ha.png', heroDown: 'ha_chien_giap.webp' } as const;
 type Side = 'human' | 'zombie' | 'hero';
 /** Một đòn đã xác nhận. `absorbed`: huyết thanh đỡ, không ai bị hạ. */
 export interface Strike { by: Side; target: Side; means: 'gun' | 'grenade' | 'knife' | 'claw' | 'parasite'; lethal: boolean; head?: boolean; absorbed?: boolean }
 
 /** Chọn huy hiệu cho một đòn; null = không hiện gì. */
 export function classify(e: Strike): BadgeId | null {
-  if (!e.lethal || e.absorbed) return null;
+  if (e.absorbed) return !e.lethal && e.by === 'zombie' && e.target === 'human' && e.means === 'claw' ? 'serum' : null;
+  if (!e.lethal) return null;
   if (e.by === 'zombie') return e.target === 'zombie' ? null : 'claw';
   if (e.target !== 'zombie') return null;
   if (e.by === 'hero' || e.means === 'knife') return 'blade';
   return e.head && e.means === 'gun' ? 'headshot' : 'kill';
 }
 
-const CAPTION: Record<BadgeId, string> = { kill: 'Bắn hạ', headshot: 'Headshot', blade: 'Chém hạ', claw: 'Vết cào' };
+const CAPTION: Record<BadgeId, string> = { kill: 'Bắn hạ', headshot: 'Headshot', blade: 'Chém hạ', claw: 'Vết cào', serum: 'Phá huyết thanh' };
 export const badgeArt = (id: BadgeId, e: Strike) => id === 'blade' && e.by === 'hero' ? ART.hero : id === 'claw' && e.target === 'hero' ? ART.heroDown : ART[id];
 export const captionOf = (id: BadgeId, e: Strike) => id !== 'claw' ? CAPTION[id] : e.target === 'hero' ? 'Hạ Chiến Giáp' : e.means === 'parasite' ? 'Lây nhiễm' : CAPTION.claw;
 
@@ -100,7 +101,8 @@ export class InfectionBadges {
   strike(e: Strike, victim: number, now: number, reduced: boolean) {
     const id = classify(e), img = id && this.art.get(badgeArt(id, e));
     if (!img) return;
-    const n = this.chain.add(victim, now);
+    // Phá huyết thanh không tăng chuỗi và không chặn lần lây kế tiếp trên cùng mục tiêu.
+    const n = id === 'serum' ? 1 : this.chain.add(victim, now);
     if (!n) return;
     const again = !this.el.hidden;
     this.stop();

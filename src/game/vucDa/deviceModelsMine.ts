@@ -10,7 +10,12 @@ import { machineView, wagon } from './mineProps';
 const H = Math.PI / 2;
 
 /** Tư thế một khung hình; các số 0…1 đã làm mượt. */
-export interface Pose { t: number; dt: number; done: number; broke: number; held: number; ready: number; hurt: number; flash: number; tell: number; use: boolean; act: DeviceAct; state: DeviceState }
+export interface Pose { t: number; dt: number; done: number; broke: number; held: number; ready: number; hurt: number; flash: number; tell: number; use: boolean; act: DeviceAct; state: DeviceState;
+  /** Giây kể từ lúc boss bắt đầu làm ra món này; vô cùng: đồ cứng của sân. */ made: number; /** Boss đứng đâu (hệ của món). */ src: THREE.Vector3 }
+/** Bật lên rồi nảy nhẹ về đúng cỡ, từ giây a tới giây b. */
+export const pop = (s: number, a: number, b: number) => { const u = Math.min(1, Math.max(0, (s - a) / (b - a))) - 1; return 1 + 2.4 * u * u * u + 1.4 * u * u; };
+/** Cao độ đà ngang dưới gầm cầu băng tải của sân Khỉ, ngay trên chỗ treo móc và chỗ thùng rơi (đo thật, xem `overpass` trong world/kheVong/props.ts). */
+export const BRIDGE = 12.05;
 /** Phần hình một đạo cụ mà hàm tư thế được phép chỉnh. */
 export interface Rig { body: THREE.Group; parts: THREE.Object3D[]; /** Góc quay tay, chỉ tăng lúc có người giữ F. */ spin: number; heat(hex: number, k: number, fill?: number, run?: number): void; veil(hex: number, k: number): void; /** Ngã quanh mép chân `px`, góc `a` (rad) sang phải. */ topple(k: number, px: number, a?: number): void }
 export type Motion = (v: Rig, p: Pose) => void;
@@ -195,15 +200,22 @@ const heater: Draw = (m) => {
   return (v, p) => { lean(v, p, 0.2); const on = p.done * (1 - p.broke); v.parts[0].rotation.z = on > 0.02 ? -p.t * 17 : v.spin * -1.5; v.heat(0xff5a1c, 0.12 + on * 2.6 + (p.use ? 0.7 : 0)); };
 };
 const hook: Draw = (m) => {
-  // Xích thả từ trên cao xuống; khối móc nặng đung đưa ở cuối xích
-  m.aim = [0, 4.75, 0]; m.aimR = 0.62; m.push = 0.6; m.chain('iron', [0, 5.55, 0], [0, 9.6, 0], 0.36, 0, { tint: 0xc4a694 });
+  // Boss khỉ quăng xích vắt qua đà ngang gầm cầu băng tải: vòng xích ôm đà, dây thả xuống, khối móc nặng đung đưa ở cuối
+  const TOP = BRIDGE - 0.16, HANG = 5.55, LONG = TOP - HANG;
+  m.aim = [0, 4.75, 0]; m.aimR = 0.62; m.push = 0.6;
   m.part([0, 5.55, 0], (b) => {
     b.box('hazard', 0.46, 0.42, 0.3, [0, -0.18, 0], undefined, { bevel: 0.04, size: 0.7 }); for (const z of [-0.19, 0.19]) b.f.cyl('iron', 0.17, 0.17, 0.05, [0, -0.16, z], [H, 0, 0], 12); b.f.cyl('iron', 0.09, 0.06, 0.22, [0, -0.48, 0], undefined, 8); b.f.ring('iron', 0.1, 0.035, [0, 0.06, 0], undefined, 8, 4);
     b.f.ring('iron', 0.28, 0.085, [0, -0.84, 0], undefined, 12, 6, { arc: Math.PI * 1.42, from: Math.PI * 0.98, tint: 0xd8c8bc }); b.f.cyl('iron', 0.085, 0.01, 0.2, [0.2, -0.56, 0], [0, 0, 0.72], 6, { tint: 0xd8c8bc }); b.f.rod('iron', [0, -0.52, 0], [-0.27, -0.84, 0], 0.075, 6, { tint: 0xd8c8bc });
     b.hull.add(new THREE.TorusGeometry(0.28, 0.09, 5, 12, Math.PI * 1.42), [0, -0.84, 0], [0, 0, Math.PI * 0.98]); b.sig.box(K.lamp, 0.48, 0.05, 0.32, [0, -0.01, 0]); b.sig.box(K.lamp, 0.48, 0.05, 0.32, [0, -0.36, 0]);
     b.sig.line(K.crack, [[-0.2, -0.02, 0.155], [-0.05, -0.14, 0.155], [-0.12, -0.26, 0.155], [0.06, -0.36, 0.155]], 0.045, [0, 0, 1], 0.1, 0.8);
   });
-  return (v, p) => { const h = v.parts[0], k = Math.max(p.done, p.broke), sw = (1 - k) * (0.07 + p.flash * 0.1); h.rotation.set(-1.45 * k, 0.6 * k, Math.sin(p.t * 1.3) * sw); h.position.y = 5.55 - 5.25 * k * k; v.body.rotation.y = Math.sin(p.t * 0.5) * 0.15; };
+  m.part([0, TOP, 0], (b) => { b.chain('iron', [0, -LONG, 0], [0, 0, 0], 0.36, 0, { tint: 0xc4a694 }); for (const [z, q] of [[-0.1, 0.3], [0.1, -0.25]]) b.f.ring('iron', 0.2, 0.05, [0, 0.14, z], [0, q, 0], 10, 4, { tint: 0xc4a694 }); b.f.cyl('iron', 0.09, 0.09, 0.3, [0, -0.06, 0], [H, 0, 0], 8); }, [0, 0, 0], false);
+  return (v, p) => {
+    const h = v.parts[0], c = v.parts[1], k = Math.max(p.done, p.broke), s = Math.min(999, p.made) - 0.8, drop = Math.min(1, Math.max(0, s / 0.42)), L = Math.max(0.05, drop * drop + (s > 0.42 ? 0.05 * Math.sin((s - 0.42) * 15) * Math.exp(-(s - 0.42) * 5) : 0)) * LONG;
+    // Vừa quăng xong thì văng mạnh, tắt dần; yên rồi chỉ còn đu đưa nhẹ
+    const a = (1 - k) * (0.012 * Math.sin(p.t * 0.9) + (s < 9 ? 0.24 * Math.sin(Math.max(0, s) * 2.9) * Math.exp(-Math.max(0, s) * 0.55) : 0)), sw = (1 - k) * (0.05 + p.flash * 0.1);
+    v.body.visible = s > 0; c.scale.y = L / LONG; c.rotation.z = a; h.position.set(Math.sin(a) * L * (1 - k), TOP - Math.cos(a) * L - 5.25 * k * k, 0); h.rotation.set(-1.45 * k, 0.6 * k, a + Math.sin(p.t * 1.3) * sw);
+  };
 };
 const belt: Draw = (m) => {
   m.rimBox = [3.3, 1.7]; const L = 1.5, W = 0.56;
@@ -223,6 +235,8 @@ const crackbox: Draw = (m) => {
     const cr = [[-0.66, 1.3], [-0.44, 1.12], [-0.5, 0.9], [-0.26, 0.74], [-0.34, 0.46], [-0.1, 0.2]].map(([u, y]) => at(u * sw, y, 0.012)), cr2 = [[0.66, 0.24], [0.42, 0.42], [0.5, 0.66], [0.3, 0.86], [0.38, 1.2]].map(([u, y]) => at(u * sw, y, 0.012)); for (const [q, t] of [[cr, 0], [cr2, 0.35]] as const) { m.scar(q.map(([x, y, z]): P3 => [x - S * 0.009, y, z - C * 0.009]), 0.11, [S, 0, C]); m.sig.line(K.crack, q, 0.05, [S, 0, C], t, t + 0.5); } }
   m.f.box('iron', 0.5, 0.05, 0.5, [0, h + 0.015, 0]); m.lamp([0, h + 0.1, 0], 0.085);
   m.smashed((b) => { b.f.box('wood', s - 0.1, 0.1, s - 0.1, [0, 0.05, 0]); for (let i = 0; i < 13; i++) { const a = hash(i, 1) * 6.28, r = 0.25 + hash(i, 2) * 0.75; b.f.box(i % 4 === 3 ? 'rust' : 'wood', 0.2, 0.05, 0.8 + hash(i, 3) * 0.6, [Math.sin(a) * r, 0.12 + hash(i, 4) * 0.3, Math.cos(a) * r], [(hash(i, 5) - 0.5) * 0.9, hash(i, 6) * 6.28, (hash(i, 7) - 0.5) * 0.6], { size: 0.7 }); } for (const x of [-1, 1]) b.f.box('rust', 0.13, 0.5 + x * 0.15, 0.13, [x * 0.72, 0.28, -0.72], [0.1, 0, x * -0.12]); for (let i = 0; i < 9; i++) b.f.lump('coal', [(hash(i, 8) - 0.5) * 1.3, 0.14, (hash(i, 9) - 0.5) * 1.3], [0.14, 0.12, 0.14], [i, 0, 0], { tint: 0xd8dce4 }); b.sig.ball(K.lamp, 0.085, [0.4, 0.3, 0.55]); }, 'both');
+  // Boss khỉ giật thùng khỏi cầu băng tải: rơi thẳng xuống, nảy một cái rồi nằm im
+  return (v, p) => { const u = Math.min(1, Math.max(0, (p.made - 0.35) / 0.6)), q = p.made - 0.95, hop = q > 0 && q < 0.26 ? 0.16 * Math.sin((q / 0.26) * Math.PI) : 0; v.body.visible = p.made > 0.35; v.body.position.y = (BRIDGE - 1.7) * (1 - u * u) + hop; v.body.rotation.x = 0.42 * (1 - u) + hop * 0.3; v.body.rotation.z = -0.3 * (1 - u); };
 };
 const scale: Draw = (m) => {
   m.box('rust', 1.26, 0.07, 1.16, [0, 0.035, 0], undefined, { bevel: 0.015 }); m.box('iron', 1.1, 0.07, 0.86, [0, 0.13, 0.1], undefined, { bevel: 0.02, tint: 0xd0d4d8 }); for (const s of [-1, 1]) m.f.plate('hazard', 1.08, 0.09, [0, 0.168, 0.1 + s * 0.37], [-H, 0, 0], [0, 0.1, 1, 0.19]);

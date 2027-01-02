@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import './singlePass';   // trước mọi vật liệu
 import { FrameLoad, gpuNameOf, isWeakGpu, probeGpu } from './frameLoad';
+import { isSteady, STEADY } from './steady';
 import { keybinds } from '../core/keybinds';
 import { newStreak, streakCall, STREAK_VOICE } from './killstreak';
 import { DM_BOT_GUNS } from './match';
 import { pickBotGun } from './botGuns';
 import { GunShop } from '../ui/gunShop';
-import { CLOUDS, LIGHTING, moodOf, VUC_DAWN, PostFX, SunShadows, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
+import { LIGHTING, moodOf, VUC_DAWN, PostFX, SunShadows, setDarkFloor, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
 import { warmHeadingRead } from '../ai/headingRead';
 import { TeamBrain, type BrainKind } from '../ai/teamBrain';
@@ -20,6 +21,8 @@ import { solveThrow, THROW } from '../ai/utility';
 import type { BombView, BotWorld, Difficulty, SiteId, SoundEvent } from '../ai/types';
 import { Audio3D } from '../audio/audio';
 import { hordeLine } from '../audio/monster';
+import { MELEE_MIX, type MeleeSound } from '../audio/meleeSounds';
+import { REFEREE } from '../audio/spokenLines';
 import { TeamVoice } from '../audio/voice';
 import { reloadOptsFor } from '../audio/gunSynth';
 import { Input } from '../core/input';
@@ -28,6 +31,8 @@ import { clamp, DEG, dirFromAngles, shuffle, wrapAngle, yawTo } from '../core/ma
 import { BuyMenu } from '../ui/buyMenu';
 import { PanelCursor } from '../ui/panelCursor';
 import { nameClass, Hud } from '../ui/hud';
+import { MapCursor } from '../ui/mapView';
+import { SpectatePick } from './spectate';
 import { Chat } from '../ui/chat';
 import { enemyReply, parseCommand, roundEndChat, tdmChat, tdmTeamReply, teamReply, type ChatScope, type TdmChatEvent } from '../ai/chatBot';
 import { Pings, type PingKind } from '../ui/pings';
@@ -42,7 +47,9 @@ import { prepareMap, prepareMapAsync } from '../world/mapAuto';
 import { nextFrame, nextTask, whenHidden } from '../core/nextFrame';
 import { skinSteps } from '../world/warmSkins';
 import { Stopped, type Rest } from './prepareAhead';
-import { BodyShade, DEPTH_LAYER, posesBegin, posesEnd, StillShade } from './shadeMerge';
+import { CAMERA_VIEW, fitView } from './cameraView';
+import { lookPrepare, lookSamples } from './lookMerge';
+import { BodyShade, DEPTH_LAYER, posesBegin, posesEnd, StillShade, sweep } from './shadeMerge';
 import { applyMetalEnv, buildMapMeshes, mapPrepSteps } from '../world/mapBuilder';
 import { setFlagWaveTime } from '../world/meshFlags';
 import { LAKE, WaterReflection, type Wader } from '../world/lakeWater';
@@ -73,6 +80,7 @@ import { VucDaMode, type VucImpact, type Snapshot } from './vucDa/mode';
 import { flashOf, LIGHT_GUNS, lightOf } from './vucDa/lightGuns';
 import { recordRun } from './vucDa/save';
 import { kheVongView, kheVongAir, setPhotoSize } from '../world/kheVong/build';
+import { yardAir } from '../world/kheVong/airMix';
 import { holdPhotos } from '../world/kheVong/skins';
 import { balanceGauze } from './fpBandage';
 import { muffleBeats } from './muffleSwap';
@@ -87,6 +95,7 @@ import { beastKick, creatureMaterial, creatureMesh, FORMS, heroKick, isHeroForm 
 import { RAKE_WEIGHT } from './infection/rake';
 import { wallMarks } from './infection/wallMarks';
 import { handBomb } from './infection/handBomb';
+import { hitSound, MeleeCues, wallSound } from './infection/meleeCues';
 import { slashHex } from './infection/slashFx';
 import { clawOf, HEROES, INFECTION, HERO_LOOK, PARASITE, preferredBalance, preferredInfectionVersion, setBalance, setInfectionVersion, ZOMBIES, type HeroId, type ZombieId } from './infection/config';
 import { InfectionVisuals } from './infection/visuals';
@@ -230,11 +239,14 @@ export interface RosterEntry { id: number; name: string; team: Team; human: bool
 /** Sự kiện hiển thị máy chủ phòng gửi cho các máy khách (tiếng súng, nổ, hạ gục, bom…). */
 export type NetEvent = { t: string; [k: string]: any };
 /** Lệnh giao diện riêng cho một người (thông báo, tiếng mua đồ, dấu trúng đạn…). */
-export type UiMethod = 'msg' | 'money' | 'hit' | 'damage' | 'hurt' | 'hurtSnd' | 'cash' | 'denied' | 'buySound' | 'ringing' | 'beep' | 'whoosh' | 'pin' | 'scopeClick' | 'vm' | 'buyNote';
+export type UiMethod = 'msg' | 'money' | 'hit' | 'damage' | 'infMelee' | 'infScore' | 'hurt' | 'hurtSnd' | 'cash' | 'denied' | 'buySound' | 'ringing' | 'beep' | 'whoosh' | 'pin' | 'scopeClick' | 'vm' | 'buyNote';
 
 /** Không bấm gì (người chơi online đang mở menu tạm dừng). */
 /** Phím số trong menu (mua đồ, chọn súng Vua súng) là phím vật lý, không theo bảng phím đổi được. */
 const rawPressed = (inp: InputSource, code: string) => (inp.rawPressed ? inp.rawPressed(code) : inp.wasPressed(code));
+/** Chết rồi: chờ chừng này giây xem xác mình rồi chuyển sang đồng đội. */
+const SPECTATE_AFTER = 1.5;
+const SPECTATE_HINT = 'Chuột trái: người tiếp · Chuột phải: người trước';
 const IDLE_INPUT: InputSource = { isDown: () => false, wasPressed: () => false, wasClicked: () => false, wasRightClicked: () => false, mouseLeft: false, mouseRight: false, locked: true };
 
 export const v3 = (v: THREE.Vector3, k = 100) => [Math.round(v.x * k) / k, Math.round(v.y * k) / k, Math.round(v.z * k) / k];
@@ -254,6 +266,7 @@ const _dir = new THREE.Vector3();
 const _renderSize = new THREE.Vector2();
 const _eye = new THREE.Vector3();
 const _v = new THREE.Vector3();
+const _moodSky = new THREE.Color();
 const _n = new THREE.Vector3();
 const _occ = new THREE.Vector3();
 /** Hình đã dựng của một bản đồ (nhóm gốc, bầu trời, hoạt ảnh), giữ lại để đổi bản đồ ở menu khỏi dựng lại. */
@@ -319,7 +332,7 @@ export class Game implements BotWorld {
   audio = new Audio3D();
   /** Trình duyệt chỉ cho phát tiếng sau cú bấm chuột / phím đầu tiên. */
   /** Giọng bộ đàm tiếng Anh của đội mình. */
-  voice = new TeamVoice();
+  voice = new TeamVoice(this.audio);
   pings = new Pings();
   hud: Hud;
   chat!: Chat;
@@ -360,7 +373,7 @@ export class Game implements BotWorld {
   practiceInfiniteMagazine = false;
   private practiceTargetNumber = 0;
   get practicing() { return this.running && this.match.practice; }
-  /** Luyện aim (aim/session.ts); null ở mọi chế độ khác. */
+  /** Khởi động (aim/session.ts); null ở mọi chế độ khác. */
   aim: AimSession | null = null;
   private aimHud: AimHud | null = null;
   private aimDot: THREE.Mesh | null = null;
@@ -462,9 +475,10 @@ export class Game implements BotWorld {
   settings: Settings;
   private acc = 0;
   private lastFrame = 0;
-  private specIdx = 0;
-  /** id người đang xem lúc vòng kết thúc: giữ nguyên tới hết vòng, kể cả khi người đó chết vì bom (-1: chưa khoá). */
-  private specLock = -1;
+  /** Đã chết: đang xem ai (chuột trái sang người tiếp, chuột phải về người trước). */
+  private spec = new SpectatePick<Character>();
+  /** Lúc bấm chuột đổi người gần nhất. */
+  private specPickAt = -Infinity;
   /** Ai hạ ai (id nạn nhân → id kẻ hạ): camera xác quay về phía kẻ hạ. */
   private killerOf = new Map<number, number>();
   /** Lúc và chỗ bom nổ gần nhất: camera đồng đội quay về quả bom. */
@@ -502,7 +516,8 @@ export class Game implements BotWorld {
   private portraitSide: Side | null = null;
   private fpsEl = document.getElementById('fps')!;
   private fpsFrames = 0;
-  private fpsWorst = 0;
+  /** Trễ mạng tới chủ phòng, đi và về (ms), do phiên online đo. Chơi một mình hoặc là chủ phòng: 0, vì trận chạy ngay trên máy này. */
+  ping = 0;
   private fpsLast = 0;
   /** Mốc thời gian được vẽ khung kế tiếp khi có giới hạn FPS. */
   private nextFrameAt = 0;
@@ -537,6 +552,8 @@ export class Game implements BotWorld {
   /** Người thật điều khiển nhân vật c (null: bot). */
   humanOf(c: Character) { return this.humans.find((h) => h.c === c) ?? null; }
   onMatchEnd: () => void = () => {};
+  /** Vượt ải: vừa lưu game ở thang dây sau ải `floor`; giao diện đưa thẳng về sảnh, không qua bảng kết quả. */
+  onRunSaved: (floor: number) => void = () => {};
   onPauseChange: (p: boolean) => void = () => {};
 
   /** `startMap`: bản đồ dựng ngay lúc mở game. Người chơi vào sảnh với {@link LOBBY_MAP} cho nhẹ; công cụ kiểm thử đưa bản đồ thật. */
@@ -554,7 +571,7 @@ export class Game implements BotWorld {
     this.renderer.shadowMap.autoUpdate = false;
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 400);
+    this.camera = new THREE.PerspectiveCamera(settings.fov, 1, CAMERA_VIEW.minNear, CAMERA_VIEW.far);
     this.camera.layers.enable(DEPTH_LAYER);
     this.camera.rotation.order = 'YXZ';
     this.vmCamera = new THREE.PerspectiveCamera(VM_FOV, 1, 0.01, 10);
@@ -593,7 +610,7 @@ export class Game implements BotWorld {
     this.vmScene.environment = viewModelEnvironment(this.renderer);
     // Ánh sáng môi trường (phản chiếu trời trên kính, sơn xe, kim loại) cho toàn cảnh
     this.scene.environment = this.vmScene.environment;
-    this.scene.environmentIntensity = LIGHTING.environmentIntensity;
+    this.scene.environmentIntensity = moodOf(this.map.id).env;   // theo bản đồ vừa dựng ở trên; trước đây dòng này ghi đè về số chung nên map mở đầu tiên tối hơn
     this.postfx = new PostFX(this.renderer, this.scene, this.camera, this.vmScene, this.vmCamera);
     // Card này từng vẽ hỏng (màn hình đen) ở bậc nào thì lần sau bắt đầu luôn từ bậc an toàn đó
     this.postfx.setSafe(safeLevels()[this.gpuName()] ?? 0);
@@ -609,7 +626,7 @@ export class Game implements BotWorld {
       if (!locked && !this.paused && this.match.phase !== 'over') this.setPaused(true);
       else if (locked && this.paused) this.setPaused(false);
     };
-    this.hud = new Hud(this.map);
+    this.hud = new Hud(this.map, this.nav);
     this.chat = new Chat(document.getElementById('hud') ?? document.body);
     this.chat.canOpen = () => this.running && !this.paused && !this.shopOpen && !this.input.isDown('KeyM');
     this.chat.onOpenChange = (open) => this.input.setTyping(open);
@@ -641,6 +658,7 @@ export class Game implements BotWorld {
     this.buyMenu.onRebuy = () => { if (this.netCmd) this.netCmd({ k: 'rebuy' }); else this.rebuy(this.player); };
     this.buyMenu.onQuick = (k) => { if (this.netCmd) this.netCmd({ k: 'quick', q: k }); else this.quickBuy(this.player, k); };
     this.effects = new Effects(this.scene);
+    this.lightGas();   // bản đồ đầu tiên gắn vào cảnh trước khi có bộ hiệu ứng
     this.effects.setSurfaces(this.mapRoot);
     this.viewmodel = new ViewModel(this.vmCamera, 0x2a3752); // tay áo theo đồng phục Đội Xanh
     this.viewmodel.worldCamera = this.camera;
@@ -657,7 +675,9 @@ export class Game implements BotWorld {
       smokePop: (pos) => this.audio.smoke(pos),
       fireSound: (pos) => { if (pos.distanceTo(this.camera.position) < 35) this.audio.fire(pos); },
       decoyShot: (pos, owner, gun) => this.onDecoyShot(pos, owner, gun),
-    });
+    }, this.effects.gas, this.effects.blasts);
+    this.effects.gas.sunAt = (x, y, z) => this.renderer.shadowMap.enabled && raycastWorld(this.boxes, { x, y, z }, this.effects.gas.sunDir, 60) ? 0 : 1;
+    this.effects.blasts.reach = (x, y, z, dx, dy, dz, max) => raycastWorld(this.boxes, { x, y, z }, { x: dx, y: dy, z: dz }, max)?.t ?? max;
     this.brains = this.makeBrains();
 
     this.bombMesh = bombObject(true);   // bom đã đặt: cùng hình tay góc nhìn thứ nhất, đèn mã sáng, màn hình xanh
@@ -743,11 +763,18 @@ export class Game implements BotWorld {
     this.hemi.groundColor.setHex(m.ground);
     this.hemi.intensity = m.skyK;
     this.scene.environmentIntensity = m.env;
+    setDarkFloor(m.floor ?? 0);
     fog.color.setHex(m.fog);
     (this.scene.background as THREE.Color).setHex(m.mid);
     if (fog.near < 0) fog.far = m.visibility;
     this.shadows.retint();
+    this.lightGas(m);
     balanceGauze(m.sun, m.sunK, m.sky, m.skyK);   // băng của đồng đội đang băng bó vẫn trắng ở sân nắng vàng lẫn sân trời lạnh
+  }
+
+  /** Khói, bụi của lựu đạn, bom ăn theo nắng và trời của bản đồ. */
+  private lightGas(m = moodOf(this.map.id)) {
+    this.effects?.gas.setLight(this.sun.color, m.sunK, _v.copy(this.sun.position).sub(this.sun.target.position), this.hemi.color, this.hemi.groundColor, m.skyK, m.env, _moodSky.setHex(m.mid));
   }
 
   /** Gắn hình bản đồ vào cảnh và áp mức đồ họa hiện tại (có thể đã đổi từ lúc dựng). */
@@ -760,9 +787,7 @@ export class Game implements BotWorld {
     this.mapNow = s;
     // Card không biên dịch được shader chi tiết sau lúc hình này được dựng → gỡ luôn ở hình này
     if (this.detailRemoved && !s.noDetail) { removeSurfaceDetail(s.root); s.noDetail = true; }
-    // Vết dán, mặt nước phản chiếu…: chỉ mức Cao / Cực cao (userData.lq: bản thay thế cho Thấp / Trung bình)
-    const hq = this.surfaceOn();
-    s.root.traverse((o) => { if (o.userData.hq) o.visible = hq; else if (o.userData.lq) o.visible = !hq; });
+    this.showByQuality(s.root);
     this.water.attach(s.root);
     // Bù sáng chỗ có mái che rộng (chợ khu B Sài Gòn), chỉ có hiệu lực ở Cao / Cực cao
     setLocalFill(marketFill(this.map.id));
@@ -775,8 +800,12 @@ export class Game implements BotWorld {
     return this.attachMapScene(this.mapSceneOf(this.map));
   }
 
-  /** Trận đã dựng nhưng màn hình tải còn che: vẽ mà chưa cho chạy, người chơi không mất giây nào. */
+  /** Trận đã dựng nhưng màn hình tải còn che: vẽ mà chưa cho chạy, người chơi không mất giây nào. Máy khách thì theo giờ chủ phòng. */
   hold = false;
+  /** Màn hình tải còn che trận thật: chưa hiện, chưa đọc số đếm lùi nào. */
+  private curtain = false;
+  /** Số đếm lùi có được hiện và đọc lúc này không. Chạy nháp hay còn bị che mà đếm thì số đầu bị nghe hai lần (người dùng 2027-01-02). */
+  private get mayCount() { return !this.rehearsing && !this.curtain; }
   /** Đang chạy nháp dưới màn hình tải trận: không tiếng, không lưu lượt chơi. */
   private rehearsing = false;
   /** Lượt chạy nháp đang chờ card dịch shader: chưa vẽ khung nào. */
@@ -875,15 +904,34 @@ export class Game implements BotWorld {
     await this.postfx.settle();
   }
 
-  /** Vừa gọi hàm vào trận xong, màn hình tải còn che: vẽ vài khung và chờ card biên dịch hết rồi mới mở màn. */
+  /**
+   * Vừa gọi hàm vào trận xong, màn hình tải còn che: vẽ vài khung, chờ card biên dịch hết và khung hình chạy đều lại. Trận đứng
+   * yên thì tiếng cũng đứng, mở màn mới chạy cùng nhau. Xong thì gọi `openMatch` lúc màn hình tải đã mờ hết.
+   */
   async settleMatch() {
+    this.curtain = true;
+    if (this.hold) this.audio.pause();
     this.renderWhole();
     for (let i = 0; i < 4; i++) await nextFrame();   // Vượt ải, Đại Dịch vẽ nháp boss, quái, bóng trong vài khung đầu
     await this.postfx.settle();
     await nextFrame();
+    const gaps: number[] = [], until = performance.now() + STEADY.max;
+    // Máy khách chờ thêm gói trạng thái đầu của chủ phòng, không thì mở ra chưa thấy ai
+    const empty = () => this.mode === 'client' && !this.chars.some((c) => c.alive);
+    for (let at = performance.now(); this.running && !document.hidden && at < until && (!isSteady(gaps) || empty());) {
+      await nextFrame();
+      const now = performance.now();
+      gaps.push(now - at); at = now;
+    }
+  }
+
+  /** Màn hình tải đã mở hết: trận, tiếng và số đếm lùi bắt đầu cùng một lúc. */
+  openMatch() {
     this.input.consumeMouse();   // chuột rê lúc chờ không làm quay góc nhìn
     this.load.reset();
-    this.hold = false;
+    const held = this.hold;
+    this.hold = this.curtain = false;
+    if (held && this.running) void this.audio.resume();
   }
 
   /**
@@ -1011,7 +1059,7 @@ export class Game implements BotWorld {
     this.boxes = this.map.boxes;
     this.mapRoot = this.buildMapScene();
     this.effects?.setSurfaces(this.mapRoot);
-    this.hud.setMap(this.map);
+    this.hud.setMap(this.map, this.nav);
     this.brains = this.makeBrains();
     this.prewarmAI();
     if (!this.running) this.menuCamera();
@@ -1035,8 +1083,6 @@ export class Game implements BotWorld {
   private prewarm() {
     this.warmed = true;
     this.prewarmAI();
-    const dummy = new Character('', 'blue', false);
-    this.grenades.prewarm(dummy);
     const it = this.ground.drop(newWeapon('ak47'), new THREE.Vector3(0, -200, 0), new THREE.Vector3(), 0, 0);
     this.bombMesh.visible = true;
     this.viewmodel.prebuild(Object.keys(WEAPONS) as (keyof typeof WEAPONS)[]);
@@ -1091,7 +1137,7 @@ export class Game implements BotWorld {
       this.camera.lookAt(cx, g + f.lookH, cz);
       this.camera.fov = LOBBY_FRAMING.fov;
     }
-    this.camera.updateProjectionMatrix();
+    fitView(this.camera);
     this.camera.updateMatrixWorld();
     this.placeLobbyCrew();
   }
@@ -1278,7 +1324,7 @@ export class Game implements BotWorld {
     this.clearLobbyCrew();
     const spec = this.lobbySpec, v = this.lobbyView ?? LOBBY_VIEWS[this.map.id];
     // Sảnh sáng hơn trong trận một chút (chỉ đổi cường độ đèn trời, không thêm đèn → không biên dịch lại shader)
-    this.hemi.intensity = moodOf(this.map.id).skyK * (this.running || this.lobbyHold ? 1 : LOBBY_FRAMING.skyBoost);
+    this.hemi.intensity = moodOf(this.map.id).skyK * (this.running || this.lobbyHold ? 1 : moodOf(this.map.id).lobby ?? LOBBY_FRAMING.skyBoost);
     if (!spec || !v || this.running || this.lobbyHold || !hasCharacterModels()) return;
     const f = LOBBY_FRAMING[this.lobbyLayout];
     const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
@@ -1351,7 +1397,7 @@ export class Game implements BotWorld {
     // (trước: đặt fov theo cài đặt → bấm độ khó là nhân vật sảnh bị thu nhỏ / zoom ra)
     if (!this.running) {
       const fov = (this.lobbyView ?? LOBBY_VIEWS[this.map.id]) ? LOBBY_FRAMING.fov : st.fov;
-      if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.shadows.updateFrustums(); }
+      if (this.camera.fov !== fov) { this.camera.fov = fov; fitView(this.camera); this.shadows.updateFrustums(); }
     }
     this.syncFpsBox();
     this.audio.voiceOn = st.voice === 'on';
@@ -1422,6 +1468,7 @@ export class Game implements BotWorld {
     this.postfx?.setQuality(q, this.weakGpu());
     // Bước 4: hiệu ứng chiến đấu kiểu mới (lỗ đạn theo vật liệu, bụi, tia lửa, khói nòng) chỉ ở Cao / Cực cao
     this.effects.setFancy(q === 'high' || q === 'ultra');
+    this.effects.gas.lite = q === 'low' || this.weakGpu();
     this.viewmodel.fancy = q === 'high' || q === 'ultra';
     // Mặt nước phản chiếu thật (thấy cả bóng mình) chỉ ở Cao / Cực cao
     this.water.enabled = q === 'high' || q === 'ultra';
@@ -1458,7 +1505,16 @@ export class Game implements BotWorld {
     if (on && this.warmed) void this.loadSurfaces();   // ở sảnh chưa chơi trận nào thì chưa tải (readyMatch tải)
     setSurfaceTextures(on);
     setAtmosphere(this.scene.fog as THREE.Fog, on, FOG_NEAR, FOG_FAR, moodOf(this.map.id).visibility);
-    this.mapRoot?.traverse((o) => { if (o.userData.hq) o.visible = on; else if (o.userData.lq) o.visible = !on; });
+    if (this.mapRoot) this.showByQuality(this.mapRoot);
+  }
+  /**
+   * Bật / tắt phần của bản đồ chỉ dành cho vài mức đồ họa. `userData.hq`: vết dán, mặt nước phản chiếu (Cao, Cực cao);
+   * `lq`: bản thay thế của chúng (Thấp, Trung bình); `far`: cảnh ngoài khu chơi, mức Thấp không vẽ (người dùng 2027-01-02);
+   * `bare`: nền thay cảnh ngoài ở mức Thấp.
+   */
+  private showByQuality(root: THREE.Object3D) {
+    const hq = this.surfaceOn(), far = this.settings.quality !== 'low';
+    root.traverse((o) => { const u = o.userData; if (u.hq) o.visible = hq; else if (u.lq) o.visible = !hq; else if (u.far) o.visible = far; else if (u.bare) o.visible = !far; });
   }
 
   /** Bóng đổ theo mức đồ họa và bậc giảm tải (máy yếu: 2048 → 1024 → tắt). */
@@ -1513,7 +1569,7 @@ export class Game implements BotWorld {
     if (size.x !== w || size.y !== h) this.renderer.setSize(w, h);
     this.postfx?.setSize(w, h);
     this.camera.aspect = this.vmCamera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    fitView(this.camera);
     this.vmCamera.updateProjectionMatrix();
     this.shadows.updateFrustums();
     this.restartBlackWatch();
@@ -1536,6 +1592,7 @@ export class Game implements BotWorld {
   }
 
   private resetMatch() {
+    void this.voice.prepare();   // tải tiếng bộ đàm thu sẵn; Đại Dịch và Vượt ải gọi lại với gói riêng
     this.restartBlackWatch();
     this.roundLog = [];
     if (this.settings.ambient === 'on') this.audio.startAmbient();
@@ -1577,6 +1634,7 @@ export class Game implements BotWorld {
     this.soloTalk = this.match.ffa && !this.match.practice && this.mode !== 'client' ? new SoloTalk(talkRandom(performance.now() * 1000)) : null;
     for (const c of this.chars) this.addCharacterModel(c);
     this.portraitSide = null;
+    this.hud.setRadarMode(this.ffa, this.inf?.rules.slots);
     this.hud.clearFeed();
     this.pings.clear();
     this.bombKnownByDefense = false;
@@ -1595,7 +1653,7 @@ export class Game implements BotWorld {
     document.body.classList.toggle('playing', this.running);   // trong trận ẩn con trỏ chuột
   }
 
-  /** Trận trống không bot, tiền vô hạn, mua mọi nơi: script kiểm hình dùng (scripts/gun-*.mjs). Người chơi vào Luyện aim ({@link startAim}). */
+  /** Trận trống không bot, tiền vô hạn, mua mọi nơi: script kiểm hình dùng (scripts/gun-*.mjs). Người chơi vào Khởi động ({@link startAim}). */
   startPractice(map = this.settings.map, targets = 0, side = this.settings.side) {
     this.practiceAutoRespawn = true;
     this.practiceInfiniteMagazine = false;
@@ -1603,7 +1661,7 @@ export class Game implements BotWorld {
     this.startMatch(undefined, undefined, { blue: 0, orange: targets }, { map, side });
   }
 
-  /** Luyện aim: thao trường riêng, không có bot; bài tập theo `cfg` (đổi lại được trong bảng tạm dừng). */
+  /** Khởi động: thao trường riêng, không có bot; bài tập theo `cfg` (đổi lại được trong bảng tạm dừng). */
   startAim(cfg: AimConfig) {
     this.practiceAutoRespawn = this.practiceInfiniteMagazine = false;
     this.practiceTargetNumber = 0;
@@ -1684,12 +1742,13 @@ export class Game implements BotWorld {
     const seed = client ? 1 : this.vucResume?.run.seed ?? Math.floor(Math.random() * 0x100000000);
     this.vuc = new VucDaMode(this, tier, seed, client);
     if (!client && !this.rehearsing) this.vuc.onSave = recordRun;
-    this.vucStage = new VucDaStage(this.vuc, this.vucHud, { scene: this.scene, camera: this.camera, boxes: this.boxes, audio: this.audio, effects: this.effects, shake: (k) => { this.shake = Math.max(this.shake, k); }, announce: (x) => this.announce(x), monsterRadio: (x) => this.hud.radio(this.vuc ? BOSSES[this.vuc.kind].name : '', x, false, true), voiceOn: () => this.settings.voice === 'on', dawn: (k) => this.vucDawn(k), reduced: () => this.settings.reducedFx === 'on' }, () => this.player);
+    this.vucStage = new VucDaStage(this.vuc, this.vucHud, { scene: this.scene, camera: this.camera, boxes: this.boxes, audio: this.audio, effects: this.effects, shake: (k) => { this.shake = Math.max(this.shake, k); }, announce: (x) => this.announce(x), monsterRadio: (x, secs) => this.hud.radio(this.vuc ? BOSSES[this.vuc.kind].name : '', x, false, 'orange', 'quai', secs), filmRadio: (name, x, mine) => this.hud.radio(name, x, mine, 'blue', 'phim'), voiceOn: () => this.settings.voice === 'on', dawn: (k) => this.vucDawn(k), reduced: () => this.settings.reducedFx === 'on' }, () => this.player);
     if (!client && !this.rehearsing) {
       const talk = this.vucTalk = new MateTalk(talkRandom(performance.now() * 1000)), boss = this.vucBossTalk = new BossTalk(talk), vuc = this.vuc, show = vuc.onFx;
       vuc.onFx = (e) => { show(e); talk.on(e, vuc); boss.on(e, vuc); };
     }
     this.vucSaid = { at: '', n: Infinity };
+    void this.voice.prepare('boss');
     if (this.settings.voice === 'on') this.audio.preloadAnnouncer([...Array.from({ length: Math.max(...Object.values(VUC_RULES.spoken).map(Number)) }, (_, i) => `num_${i + 1}`), 'go']);
     this.vucHud.show(true);
     this.vucHud.onAct = (a, v) => { if (this.netCmd) this.netCmd({ k: 'vuc', a, v }); else this.vuc?.request(this.player, a, v); };
@@ -1703,20 +1762,25 @@ export class Game implements BotWorld {
       gorge.userData.yardReady = true;
     }
     this.shownYard = stage;
-    const { mood, fill } = kheVongAir(stage);
-    this.applyMood(mood);
-    setLocalFill(fill);
-    const sky = this.skyMat?.uniforms;
-    if (sky) {
-      sky.top.value.setHex(mood.top); sky.mid.value.setHex(mood.mid); sky.low.value.setHex(mood.low);
-      sky.sunCol.value.setHex(mood.glow); sky.cloudCol.value.setHex(mood.cloud);
-      sky.clouds.value = [...(mood.clouds ?? CLOUDS)]; sky.moon.value.set(...(mood.moon ?? [0, 1, 0, 0]));
-    }
+    yardAir.settle(stage);
+    this.paintAir();
     this.effects.setSurfaces(this.mapRoot);
     this.shadows.track(this.scene, true);
   }
+  /** Áp nắng, trời, sương, mây đang có của Vượt ải; lúc đi bộ sang sân kế là số trộn giữa hai sân. */
+  private paintAir() {
+    const a = yardAir, m = a.mood; a.paint(this.shownYard);
+    this.applyMood(m);
+    setLocalFill(a.fill);
+    const sky = this.skyMat?.uniforms;
+    if (!sky) return;
+    sky.top.value.setHex(m.top); sky.mid.value.setHex(m.mid); sky.low.value.setHex(m.low);
+    sky.sunCol.value.setHex(m.glow); sky.cloudCol.value.setHex(m.cloud);
+    sky.clouds.value = a.clouds; sky.cloudsNext.value = a.next; sky.cloudK.value = a.cloudK; sky.moon.value.set(...a.moon); sky.moonK.value = a.moonK;
+  }
   private updateYard(m: VucDaMode) {
-    if (m.stage !== this.shownYard) this.showYard(m.stage);
+    const eye = this.spectateTarget().pos, moved = yardAir.step(m.stage, m.march, eye.x, eye.z, m.time);
+    if (m.stage !== this.shownYard) this.showYard(m.stage); else if (moved) this.paintAir();
     const next = m.nextStage;
     if (next !== this.preparingYard) {
       this.preparingYard = next;
@@ -1724,7 +1788,8 @@ export class Game implements BotWorld {
     }
     if (this.buildingYard?.next().done) this.buildingYard = null;
     // Khe sắp tới dựng xong: đưa ảnh đất, đá của nó lên card, mỗi khung hình một ảnh, để lúc sang không khựng
-    if (next && !this.buildingYard) { const t = kheVongView().upload(next); if (t) this.renderer.initTexture(t); }
+    // Khe đang đứng cũng vậy: chơi tiếp bản lưu thì vào thẳng giữa khe, phim của boss bay cao nhìn thấy cả mấy sân chưa đi qua
+    const photo = (next && !this.buildingYard ? kheVongView().upload(next) : null) ?? kheVongView().upload(m.stage); if (photo) this.renderer.initTexture(photo);
   }
   /** Bình minh sau khi hạ boss thứ mười hai. */
   private vucDawn(k: number) {
@@ -1754,9 +1819,10 @@ export class Game implements BotWorld {
     const m = this.vuc, hud = this.vucHud, p = this.player;
     if (!m || !hud) return false;
     if (m.frozen) return true;
-    if (inp.wasPressed('F2')) hud.onAct('pause');
+    if (inp.wasPressed('F2')) hud.onAct('save');
     if (inp.wasPressed('KeyB')) hud.toggle(m, p);
-    if (inp.wasPressed('KeyH')) hud.togglePowers();
+    if (inp.wasPressed('Backquote')) hud.toggleSeals(m, p);
+    if (inp.wasPressed('KeyH')) hud.toggleSeals(m, p, 'mine');
     hud.sync(m, p);
     if (!hud.panel && (m.phase === 'prep' || m.phase === 'station') && inp.wasPressed('KeyR')) { hud.onAct('ready'); return true; }
     const skill = SKILL_KEYS.findIndex((k) => rawPressed(inp, k));
@@ -1796,19 +1862,23 @@ export class Game implements BotWorld {
     this.infVisuals = new InfectionVisuals(this.scene, this.boxes);
     this.infVisuals.skinOf = (c) => { const M = this.models.get(c.id); return M instanceof GlbCharacterModel ? M.creatureSkin : null; };
     this.infVisuals.beasts.onSlam = (c, zap) => {
-      const self = c === this.player || this.isSpectating(c), at = self ? null : c.pos.clone().setY(c.pos.y + 0.3);
-      if (zap) this.audio.zap(at, true); else this.audio.knifeWall(at, false);
+      const self = c === this.player || this.isSpectating(c);
+      this.meleeSound('slam', c, 0.3); if (zap) this.meleeSound('spark_big', c, 0.3);
       if (self && !this.infHud?.reduced) this.shake = Math.max(this.shake, SLAM_SHAKE[1]);
     };
     this.infVisuals.heroes.onSlam = (c, sky) => {
       const self = c === this.player || this.isSpectating(c);
-      this.audio.zap(self ? null : c.pos.clone().setY(c.pos.y + 0.3), sky);
+      this.meleeSound(sky ? 'slam_sky' : 'slam', c, 0.3);
       if (self && !this.infHud?.reduced) this.shake = Math.max(this.shake, SLAM_SHAKE[sky ? 1 : 0]);
     };
     this.vmCreature ??= new VmCreature(this.vmCamera);
     this.infHud!.onAct = (a, v) => this.inf?.act(a, v);
+    this.infHud!.onPoints = () => this.audio.infectionScore();
     this.infCount = 0;
     void this.audio.preloadCries(HORDE_LINES.map(hordeLine));   // giọng bộ đàm của quái vật
+    void this.audio.preloadMelee();
+    this.meleeCues.clear();
+    void this.voice.prepare('dich');
     if (this.settings.voice === 'on') this.audio.preloadAnnouncer([...Array.from({ length: INFECTION.prepSeconds }, (_, i) => `num_${i + 1}`), OPENING.file, 'infection_start', 'warriors_win', 'monsters_win', 'round_draw']);
   }
 
@@ -1867,8 +1937,9 @@ export class Game implements BotWorld {
   /** 20 giây đầu vòng: mỗi giây hiện số và giọng đếm lùi (mọi máy, theo giờ của trận). */
   private infectionCountdown(m: InfectionMode) {
     const n = m.rules.phase === 'prep' ? Math.ceil(m.rules.timeLeft) : 0;
+    if (this.curtain) return;
     this.infHud!.count(n);
-    if (n === this.infCount) return;
+    if (n === this.infCount || !this.mayCount) return;
     this.infCount = n;
     if (n > 0 && n <= INFECTION.prepSeconds && this.settings.voice === 'on' && !this.paused) this.countVoice(`num_${n}`);
   }
@@ -1876,6 +1947,7 @@ export class Game implements BotWorld {
   private vucSaid = { at: '', n: Infinity };
   /** Vượt ải: giọng Anh đếm lùi trước mỗi hiệp quái, trước boss và lúc sắp hết giờ chọn ấn; vào hiệp thì "Go!" (mọi máy, theo giờ của trận). */
   private vucCountdown(m: VucDaMode) {
+    if (!this.mayCount) return;
     const at = `${m.floor}:${m.phase}:${m.wave}`, voice = this.settings.voice === 'on' && !this.paused;
     if (at !== this.vucSaid.at) {
       if (voice && m.phase === 'wave' && this.vucSaid.n < Infinity) this.countVoice('go');
@@ -1905,8 +1977,8 @@ export class Game implements BotWorld {
     this.fireAcc.clear();
     this.painAt.clear();
     this.killerOf.clear();
-    this.deathCam.id = this.specLock = -1;
-    this.specIdx = 0;
+    this.deathCam.id = -1;
+    this.resetSpectate();
     for (const h of this.humans) { h.stabAt = h.pinAt = h.bombThrowAt = 0; }
   }
 
@@ -1923,6 +1995,15 @@ export class Game implements BotWorld {
     if (head) att.headshots++;
     this.presentKill(att, vic, def, head, null, wallbang);
     this.emit({ t: 'kill', a: att.id, v: vic.id, w: def.id, h: head ? 1 : 0, as: 0, p: wallbang ? 1 : 0 });
+  }
+
+  /** Tiếng vung xếp hàng chờ lưỡi, vuốt quét tới. */
+  private meleeCues = new MeleeCues<Character>((c, name, lead) => this.meleeSound(name, c, 1.2, lead, MELEE_MIX.near.swing));
+  /** Một tiếng cận chiến ở chỗ `c` (cao `up` mét); của mình hay của người đang xem thì nghe ngay bên tai. */
+  private meleeSound(name: MeleeSound, c: Character, up: number, lead: number | null = null, ref: number = name.startsWith('slam') ? MELEE_MIX.near.slam : MELEE_MIX.near.hit) {
+    if (c === this.player || this.isSpectating(c)) { this.audio.melee(name, null, lead, ref); return; }
+    const at = c.pos.clone().setY(c.pos.y + up);
+    this.audio.melee(name, at, lead, ref, at.distanceTo(this.camera.position));
   }
 
   /** Đòn vung và kỹ năng của zombie / Hero: tiếng, tia, vệt chém (mọi máy). */
@@ -1944,14 +2025,16 @@ export class Game implements BotWorld {
           vis.impact(_v.copy(at).addScaledVector(_n, 0.025), fx.hero, fx.heavy, this.time);
         }
       } else this.effects.claw(at, _n, kind, fx.heavy, marks, right);
-      if (at.distanceTo(this.camera.position) < 25) this.audio.knifeWall(c.isPlayer ? null : at, kind === 'car' || kind === 'truck' || kind === 'moto');
+      const own = c === this.player || this.isSpectating(c), sound = wallSound(fx.hero ? { hero: fx.hero } : { beast: m.slot(c).cls }, kind);
+      if (sound && this.meleeCues.fresh(c.id, this.time)) this.audio.melee(sound, own ? null : at, fx.hero ? 0.03 : null, MELEE_MIX.near.hit, own ? 0 : at.distanceTo(this.camera.position));
       return;
     }
+    if (fx.k === 'hit') this.meleeHit(c, fx.by);   // nhát kết liễu cũng phải nghe thấy
     if (!c.alive) return;
     if (fx.k === 'parry') {
       vis.heroes.parry(c, this.time);
       const mine = c === this.player || this.isSpectating(c);
-      this.audio.clash(mine ? null : c.pos.clone().setY(c.pos.y + 1.2));
+      this.meleeSound('parry', c, 1.2);
       if (mine) { if (!this.infHud?.reduced) this.shake = Math.max(this.shake, HIT_SHAKE.thunder[0]); return; }   // trước mắt mình thì tấm chắn sét đã loé, không toé thêm mảnh che màn hình
       dirFromAngles(c.yaw, 0, _dir);
       this.effects.burst(_v.set(c.pos.x + _dir.x * 0.6, c.pos.y + 1.3, c.pos.z + _dir.z * 0.6), _n.set(0, 1, 0), HERO_LOOK.thunder.glow, 16, 4, 0.04);
@@ -1969,11 +2052,11 @@ export class Game implements BotWorld {
       this.effects.meleeSparks(_v, _n, slashHex(form), fx.heavy);
       return;
     }
-    const s = m.slot(c), self = c === this.player || this.isSpectating(c), pos = self ? null : c.pos.clone().setY(c.pos.y + 1.2), calm = this.infHud!.reduced, k = m.look(c);
+    const s = m.slot(c), self = c === this.player || this.isSpectating(c), calm = this.infHud!.reduced, k = m.look(c);
     if (!k) return;
     if (fx.k === 'swing') {
-      this.audio.shot('knife', pos);
-      if (s.boss) { this.audio.zap(pos, fx.heavy); vis.shock(c, this.time, fx.heavy, m.look(c)?.swing?.arm === 'L'); }
+      this.meleeCues.swing(c, s.role === 'hero' ? { hero: s.hero! } : { beast: s.boss ? 'boss' : s.cls }, fx.heavy ? 'heavy' : 'light', this.time);
+      if (s.boss) { vis.shock(c, this.time, fx.heavy, m.look(c)?.swing?.arm === 'L'); }
       // Vệt nhìn từ ngoài; người đang vung thấy vệt riêng của góc nhìn thứ nhất (vmCreature)
       if (fx.heavy && s.role === 'hero') vis.heroSkill(c, s.hero!, 'heavy', this.time);
       if (s.role === 'zombie') vis.beastSwing(c, s.cls, fx.heavy, this.time);
@@ -1981,13 +2064,26 @@ export class Game implements BotWorld {
       return;
     }
     const glow = s.role === 'zombie' ? ZOMBIES[s.cls].look.glow : HERO_LOOK[s.hero!].glow;
-    this.audio.shot('knife', pos);   // quái vật dùng kỹ năng chỉ có tiếng gió, không kêu
-    if (s.boss || (s.hero === 'thunder' && fx.key === 'E')) this.audio.zap(pos, true);
+    // Quái vật dùng kỹ năng chỉ có tiếng gió, không kêu
+    if (s.role === 'hero' && fx.key === 'E') this.meleeCues.swing(c, { hero: s.hero! }, 'e', this.time);
+    else {
+      if (s.role === 'hero') this.meleeCues.drop(c);   // lướt giữa chuỗi chém: các nhát chưa ra bị bỏ
+      this.meleeSound('gust', c, 1.2, null, MELEE_MIX.near.swing);
+    }
+    if (s.boss) this.meleeSound('spark_big', c, 1.2);
     if (s.role === 'hero') vis.heroSkill(c, s.hero!, fx.key === 'E' ? 'e' : 'q', this.time);
     if (s.role === 'hero' && fx.key === 'E' && !calm && !self) vis.slash(c, s.hero!, 'e', HEROES[s.hero!].e.hits, this.time, false);
     if (s.role === 'zombie') { if (self) this.infHud!.cast(c.id, ZOMBIES[s.cls].kind, glow); vis.cast(c, s.cls, this.time); }
     // Ẩn Ảnh ẩn mình: không toé tia, khỏi lộ chỗ
     if (!calm && !self && s.cls !== 'shade') this.effects.burst(_v.set(c.pos.x, c.pos.y + 1.1, c.pos.z), _n.set(0, 1, 0), glow, 14, 3, 0.05);
+  }
+
+  /** Tiếng lưỡi, vuốt vào thân. Mình đánh hay mình bị đánh thì nghe ngay bên tai; một nhát trúng nhiều kẻ chỉ một tiếng. */
+  private meleeHit(c: Character, id: number) {
+    const m = this.inf!, by = this.chars.find((o) => o.id === id);
+    if (!by || !this.meleeCues.fresh(id, this.time)) return;
+    const s = m.slot(by), near = by === this.player || this.isSpectating(by) ? by : c;
+    this.meleeSound(hitSound(s.role === 'hero' ? { hero: s.hero! } : { beast: s.cls }, m.slot(c).role === 'hero'), near, 1.2);
   }
 
   /** Bom ký sinh / bom xung lực chạm mặt, nổ, hết tầm: tiếng và tia (mọi máy). */
@@ -2023,7 +2119,7 @@ export class Game implements BotWorld {
       if (c) this.infVisuals?.morph(c, 'form', m.slot(c).cls, this.time);
     } else if (e.t === 'mark') { if (e.id === p.id) this.audio.siren(1); else this.audio.beep(980, 0.1, 0.1); }
     else if (e.t === 'cleansed') this.audio.beep(e.id === p.id || e.by === p.id ? 1180 : 900, 0.16, 0.14);
-    else if (e.t === 'selected') { if (this.mode === 'client') this.grenades.clear(); for (const id of e.zombies) { const c = m.char(id); if (c) this.infVisuals?.morph(c, 'infect', m.slot(c).cls, this.time); } this.hud.radio('Quái vật', OPENING.vi, false, true); if (this.settings.voice === 'on') void this.audio.playAnnouncer(OPENING.file, this.audio.voiceGain).then((ok) => { if (!ok) this.audio.siren(2); }); else this.audio.siren(2); this.infectionVoice('infection_start', 'Infection has started!', 2.3); }
+    else if (e.t === 'selected') { if (this.mode === 'client') this.grenades.clear(); for (const id of e.zombies) { const c = m.char(id); if (c) this.infVisuals?.morph(c, 'infect', m.slot(c).cls, this.time); } this.hud.radio('Quái vật', OPENING.vi, false, 'orange', 'quai'); if (this.settings.voice === 'on') void this.audio.playAnnouncer(OPENING.file, this.audio.voiceGain).then((ok) => { if (!ok) this.audio.siren(2); }); else this.audio.siren(2); this.infectionVoice('infection_start', 'Infection has started!', 2.3); }
     else if (e.t === 'hero') { const h = m.char(e.id); if (h) this.infVisuals?.morph(h, 'hero', e.hero, this.time); this.audio.stinger('mvp'); if (e.id !== p.id) this.announce('A hero has arisen!'); }
     else if (e.t === 'offer') { this.audio.siren(1); if (e.ids.includes(p.id)) this.announce('Hero power available!'); }
     else if (e.t === 'supplies') this.audio.beep(740, 0.14, 0.12);
@@ -2080,7 +2176,7 @@ export class Game implements BotWorld {
    * `me` là tên / đội của chủ phòng; đội nào thiếu người thì bot vào thay đủ 5.
    * Trả về danh sách người trong trận (gửi cho các máy khách).
    */
-  /** `bots`: số bot mỗi đội (chơi online, chủ phòng có thể kích bớt); bỏ trống thì bot lấp đủ 5 người. */
+  /** `bots`: số bot mỗi đội (chơi online, chủ phòng có thể kích bớt hoặc bỏ hết để đi xem map một mình); bỏ trống thì bot lấp đủ. */
   startMatch(online?: { key: string; name: string; team: Team }[], me?: { name: string; team: Team }, bots?: Record<Team, number>, practiceSetup?: { map: MapId; side: Settings['side']; aim?: AimConfig }, deathmatchMap?: MapId): RosterEntry[] {
     const practice = practiceSetup !== undefined;
     const deathmatch = deathmatchMap !== undefined;
@@ -2149,7 +2245,7 @@ export class Game implements BotWorld {
     const add = (c: Character, key?: string) => { this.chars.push(c); roster.push({ id: c.id, name: c.name, team: c.team, human: c.human, key }); };
     this.player = new Character(me?.name ?? 'Bạn', me?.team ?? 'blue', true);
     setLocalPlayerCharacter(this.player.id);
-    this.buyMenu.setSolo(deathmatch || !!practiceSetup?.aim);   // Luyện aim: bảng đủ mọi súng như chế độ giải trí
+    this.buyMenu.setSolo(deathmatch || !!practiceSetup?.aim);   // Khởi động: bảng đủ mọi súng như chế độ giải trí
     add(this.player);
     this.newHuman(this.player, this.input, true);
     for (const o of online ?? []) {
@@ -2163,7 +2259,10 @@ export class Game implements BotWorld {
       const names = (coop ? VUC_BOTS.map((b) => b.name) : infection ? [...NAMES.blue, ...NAMES.orange] : NAMES[team]).filter((n) => !this.chars.some((c) => c.name === n));
       const humans = this.chars.filter((c) => c.team === team).length;
       const teamSide: Side = team === 'blue' ? side : side === 'attack' ? 'defend' : 'attack';
-      const size = coop ? VUC_RULES.slots : infection ? DEATHMATCH.playerCount : deathmatch ? DEATHMATCH.perOutfit[outfitOf(teamSide)] : bots ? Math.min(TEAM_SIZE, humans + Math.max(0, bots[team])) : TEAM_SIZE;
+      const full = deathmatch ? DEATHMATCH.perOutfit[outfitOf(teamSide)] : TEAM_SIZE;
+      // Vượt ải chơi tiếp lượt đã lưu: đội đúng số người lúc lưu, không thêm bot giữa chừng
+      const crew = Math.min(VUC_RULES.slots, this.vucResume?.team.length ?? VUC_RULES.slots);
+      const size = coop ? (bots ? Math.min(crew, humans + bots.blue + bots.orange) : crew) : infection ? DEATHMATCH.playerCount : Math.min(full, bots ? humans + Math.max(0, bots[team]) : full);
       for (let i = humans, k = 0; i < size; i++, k++) {
         const c = new Character(practice ? `Bia ${++this.practiceTargetNumber}` : names[k] ?? `Bot ${k + 1}`, team, false);
         add(c);
@@ -2174,6 +2273,7 @@ export class Game implements BotWorld {
       c.money = practice ? ECON.max : ECON.start;
       c.alive = false; // vòng đầu: ai cũng nhận đồ mặc định
     }
+    this.match.noteEmptyTeam(this.chars);
     if (infection) this.infectionOutfits();
     this.setupInfection();
     this.setupVucDa(coop ?? 'thuong');
@@ -2232,14 +2332,12 @@ export class Game implements BotWorld {
       const m = weaponModel(id);
       if (m) g.add(m);
     }
-    g.add(bombWorkSamples());
+    lookPrepare(g);
+    g.add(bombWorkSamples(), lookSamples());
     g.position.set(0, -200, 0);
     this.scene.add(g);
     const bombShown = this.running && this.bombMesh.visible;
     this.bombMesh.visible = true;
-    // Khói / lửa: bản biên dịch lúc khởi động là của map mặc định (đèn, thế hệ bóng khác) → giữa trận vẫn +1 shader
-    // ở Sài Gòn / Đà Nẵng (khói), Hà Nội (lửa). Dựng tạm lại ở map này.
-    const nadeWarm = this.grenades.warmMeshes(this.player);
     // Gắn bóng nhiều tầng (USE_CSM) như khi súng hiện ra giữa trận — thiếu bước này shader biên dịch sẵn là bản không bóng,
     // còn bản có bóng vẫn biên dịch giữa trận (đo 2026-12-22: mỗi lần khựng 150–330 ms trùng một shader GUN_PATTERN mới)
     this.shadows.track(g);
@@ -2261,11 +2359,9 @@ export class Game implements BotWorld {
     const clear = () => {
       this.bombMesh.visible = done && bombShown;
       this.scene.remove(g);
-      this.postfx.precompileAoOverride(nadeWarm.filter((m) => !(m.material as THREE.Material).transparent));
-      for (const m of nadeWarm) this.scene.remove(m);
     };
     if (done) clear();
-    return { g, nadeWarm, clear };
+    return { g, clear };
   }
 
   /** Đại Dịch: dựng hình và biên dịch shader của mọi dạng zombie / Hero trước vòng 1 (khỏi khựng lúc có người biến đổi). */
@@ -2364,6 +2460,7 @@ export class Game implements BotWorld {
       this.chars.push(c);
       if (r.id === myId) { this.player = c; setLocalPlayerCharacter(c.id); }
     }
+    this.match.noteEmptyTeam(this.chars);
     this.newHuman(this.player, this.input, true);
     if (mode === 'inf') this.infectionOutfits();
     this.setupInfection();
@@ -2386,7 +2483,6 @@ export class Game implements BotWorld {
     this.roundElapsed = 0;
     this.clearRoundVisuals();
     this.deathCam.id = -1;
-    this.specLock = -1;
     this.presentRoundStart();
   }
 
@@ -2441,13 +2537,13 @@ export class Game implements BotWorld {
     if (this.vuc) {
       if (this.vucPanelInput(inp)) return { move: false, press: true, fire: true };
       if (inp.wasPressed('KeyZ') || inp.wasPressed('KeyX') || this.input.wasMiddleClicked()) this.netCmd?.({ k: 'ping' });
-      if (!p.alive && inp.wasClicked()) this.specIdx++;
+      if (!p.alive) this.spectateInput(inp);
       return { move: false, press: false, fire: !p.alive };
     }
     if (this.inf) {
       const busy = this.infectionPanelInput(inp);
       if (busy) { this.inf.lowerBomb(p); return { move: false, press: true, fire: true }; }
-      if (!p.alive) { if (inp.wasClicked()) this.specIdx++; return { move: true, press: true, fire: true }; }
+      if (!p.alive) { this.spectateInput(inp); return { move: true, press: true, fire: true }; }
       this.inf.aimInput(p, inp);   // chỉ để vẽ đường ném; máy chủ phòng mới ném
       if (inp.wasPressed('KeyF') && this.inf.isHuman(p) && !p.isReloading(this.time)) this.viewmodel.inspect();
       if (inp.wasPressed('KeyZ') || inp.wasPressed('KeyX')) this.netCmd?.({ k: 'ping' });
@@ -2462,7 +2558,7 @@ export class Game implements BotWorld {
       if (this.buyMenu.open) this.buyMenu.show(false);
       // Chết rồi vẫn giữ M ping bản đồ để chỉ huy đồng đội
       if (this.mapOpen) this.mapPingInput(inp, (x, z, kind) => this.netCmd?.({ k: 'mping', x, z, en: kind === 'enemy', pk: kind }));
-      else if (inp.wasClicked()) this.specIdx++;
+      else this.spectateInput(inp);
       return { move: true, press: true, fire: true };
     }
     if (inp.wasPressed('KeyB') && !this.groupGuns) {
@@ -2525,7 +2621,7 @@ export class Game implements BotWorld {
     if (this.vuc) {
       this.phase = 'live'; this.portraitSide = null;
       if (this.vucResume) { this.vuc.resume(this.vucResume); this.vucResume = null; }
-      else this.vuc.begin();
+      else this.vuc.begin(!this.rehearsing);
       this.updateYard(this.vuc);
       return;
     }
@@ -2591,11 +2687,12 @@ export class Game implements BotWorld {
   presentRoundStart() {
     const m = this.match;
     if (this.inf || this.vuc) return;
+    if (!m.deathmatch && !m.practice) this.hud.clearRoundStreak();
     if (m.sideOf[this.player.team] !== this.portraitSide) {
       this.portraitSide = m.sideOf[this.player.team];
       this.hud.buildPortraits(this.chars, m.ffa);
     }
-    this.specIdx = 0;
+    this.resetSpectate();
     // Máy khách đã hiện số này trước khi tin đầu vòng tới thì không đếm lại
     if (this.countdownShown !== Math.ceil(m.timeLeft)) this.countdownShown = -1;
     if (this.match.deathmatch && !this.match.infection && this.settings.voice === 'on') this.audio.preloadAnnouncer([...Array.from({ length: Math.ceil(this.match.timeLeft) }, (_, i) => `num_${i + 1}`), 'go']);
@@ -2647,6 +2744,8 @@ export class Game implements BotWorld {
         if (this.inf?.isHero(this.player)) this.infHud?.heroHit(this.inf.slot(this.player).hero!, !!a[1]);
         break;
       case 'damage': this.infHud?.hits.add(a[0], a[1], false, false); break;
+      case 'infMelee': this.infHud?.meleeDamage(a[0], a[1]); break;
+      case 'infScore': this.infHud?.damagePoints(a[0]); break;
       case 'hurt': this.hud.hurt(a[0], a[1], performance.now() / 1000); if (!a[2]) this.audio.hurt(); break;
       case 'hurtSnd': this.audio.hurt(); break;
       case 'cash': this.audio.cash(); break;
@@ -2757,7 +2856,7 @@ export class Game implements BotWorld {
       setTimeout(() => this.announce(lead + winSide), r.reason === 'bomb' ? 900 : 0);
       this.audio.beep(mine ? 660 : 330, 0.3, 0.2);
       const mvp = this.chars.find((c) => c.id === info.mvp);
-      if (mvp) this.hud.mvp(mvp.name, mvp.roundKills, mvp.team);
+      if (mvp) this.hud.mvp(mvp.name, mvp.roundKills, nameClass(mvp));
       this.audio.stinger(mvp?.isPlayer ? 'mvp' : mine ? 'win' : 'lose');
       this.roundLog.push({ winner: r.winner, reason: r.reason, winnerSide: r.winnerSide });
       const myIncome = info.income?.[this.player.team] ?? 0;
@@ -2828,6 +2927,7 @@ export class Game implements BotWorld {
 
   /** Kết quả Vực Đá: thắng / thua, điểm từng người, cách né đòn cuối và mốc đã lưu. */
   private endVucDa() {
+    if (this.vuc!.ended === 'suspended') { this.vucHud!.show(false); this.audio.stopAmbient(); this.audio.stopBuyMusic(); this.onRunSaved(this.vuc!.floor); return; }
     const e = this.vucHud!.end(this.vuc!, this.player);
     document.getElementById('end-title')!.textContent = e.title;
     document.getElementById('end-score')!.textContent = e.score;
@@ -2859,6 +2959,8 @@ export class Game implements BotWorld {
     this.audio.pause();
     this.running = false;
     this.paused = false;
+    this.curtain = false;
+    this.countdownShown = -1;   // thoát giữa lúc đếm: trận sau đếm lại từ đầu
     this.hud.show(false);
     this.panelCursor.update(false);
     if (document.pointerLockElement) document.exitPointerLock();   // ra sảnh là phải có chuột, kể cả khi bị rời phòng giữa trận
@@ -2911,21 +3013,11 @@ export class Game implements BotWorld {
     const rawDt = Math.max(0, (now - this.lastFrame) / 1000 || 0);   // vừa hiện lại: lastFrame do nhịp nền đặt có thể mới hơn vài ms
     const dt = Math.min(0.1, rawDt);
     this.lastFrame = now;
-    // Bộ đếm FPS (F3): khung hình/giây và khung chậm nhất trong 1 giây qua
+    // Bảng F3: chỉ FPS và Ping (người dùng 2026-12-31)
     this.fpsFrames++;
-    this.fpsWorst = Math.max(this.fpsWorst, rawDt * 1000);
     if (now - this.fpsLast >= 1000) {
-      if (!this.fpsEl.classList.contains('hidden')) {
-        const calls = this.renderer.info.render.calls;
-        const cv = this.renderer.domElement;
-        this.fpsEl.textContent = `${Math.round(this.fpsFrames * 1000 / (now - this.fpsLast))} FPS
-chậm nhất ${this.fpsWorst.toFixed(0)} ms
-${calls} lệnh vẽ${this.load.scale < 1 ? `\nđộ phân giải ${Math.round(this.load.scale * 100)}%` : ''}
-vẽ ${cv.width}×${cv.height}
-${this.postfx.describe()}
-${this.gpuName()}`;
-      }
-      this.fpsFrames = 0; this.fpsWorst = 0; this.fpsLast = now;
+      if (!this.fpsEl.classList.contains('hidden')) this.fpsEl.textContent = `${Math.round(this.fpsFrames * 1000 / (now - this.fpsLast))} FPS  Ping ${Math.round(this.ping)} ms`;
+      this.fpsFrames = 0; this.fpsLast = now;
     }
     this.adaptResolution(rawDt, this.frameCpu, now);
     const cpuFrom = performance.now();
@@ -3005,7 +3097,7 @@ ${this.gpuName()}`;
 
   /** Tự giảm tải khi FPS tụt, trả lại khi mượt: luật ở frameLoad.ts. `cpuMs`: phần JavaScript của khung vừa rồi. */
   private adaptResolution(rawDt: number, cpuMs: number, now: number) {
-    if (!this.running || this.paused || this.gfxBusy || rawDt > 0.1 || rawDt <= 0) return;
+    if (!this.running || this.paused || this.gfxBusy || this.curtain || rawDt > 0.1 || rawDt <= 0) return;
     const act = this.load.step(rawDt, cpuMs, now, this.settings.quality === 'low', this.postfx.perf);
     if (!act) return;
     if ('perf' in act) { this.stepPerf(act.perf); return; }
@@ -3047,8 +3139,7 @@ ${this.gpuName()}`;
       if (this.wheel) { wheelDrag(this.wheel, d.x, d.y); this.frameMouse = { x: 0, y: 0 }; return; }
       // Bản đồ lớn xoay theo hướng nhìn: đổi độ dời chuột (màn hình) về độ dời trong thế giới
       const v = this.hud.bigMapView(this.mapYaw), k = 800 / 850, w = v.unmove(d.x * k, d.y * k);
-      this.mapCursor.x = clamp(this.mapCursor.x + w.x, ORIGIN, ORIGIN + MAP_SIZE);
-      this.mapCursor.z = clamp(this.mapCursor.z + w.z, ORIGIN, ORIGIN + MAP_SIZE);
+      this.mapCursor.move(w.x, w.z, v.scale, ORIGIN, ORIGIN + MAP_SIZE);
       this.frameMouse = { x: 0, y: 0 };
       return;
     }
@@ -3287,7 +3378,7 @@ ${this.gpuName()}`;
     }
     if (c.isPlayer) {
       this.deathCam.id = -1;
-      this.specLock = -1;
+      this.resetSpectate();
       this.hud.damageReport(null, this.chars);
     }
   }
@@ -3529,7 +3620,7 @@ ${this.gpuName()}`;
       if (this.ggDuel.has(c.id)) this.respawnDeathmatch(c);
       else if (c.alive) { c.alive = false; c.deathTime = this.time; }
     }
-    this.specIdx = 0;
+    this.resetSpectate();
     this.audio.siren(3);
     this.hud.message(`<span style="color:#ffd34d">HÒA! ĐẤU DAO</span><small>${tied.map((e) => e.c.isPlayer ? 'Bạn' : e.c.name).join(' vs ')}</small>`, 3.5);
     return true;
@@ -3962,7 +4053,7 @@ ${this.gpuName()}`;
     const t = this.time;
     if (this.vuc) {
       const busy = local && !this.paused && this.vucPanelInput(inp);
-      if (!p.alive) { if (local && !busy && inp.wasClicked()) this.specIdx++; return; }
+      if (!p.alive) { if (local && !busy) this.spectateInput(inp); return; }
       this.moveHuman(p, inp, true, dt);
       if (busy) { this.vuc.use(p, false, dt); return; }
       if (local && !this.paused && this.input.wasMiddleClicked()) this.playerPing(p);
@@ -3972,7 +4063,7 @@ ${this.gpuName()}`;
     // Đại Dịch: bảng shop / chọn chủng / chọn Hero của người trên máy này
     const infBusy = !!this.inf && local && !this.paused && this.infectionPanelInput(inp);
     if (!p.alive) {
-      if (this.inf) { if (local && !infBusy && inp.wasClicked()) this.specIdx++; return; }
+      if (this.inf) { if (local && !infBusy) this.spectateInput(inp); return; }
       if (local) {
         if (this.buyMenu.open) this.buyMenu.show(false);
         // Vua súng: đang chờ hồi sinh vẫn bấm B chọn súng cho lần hồi sinh (mục 3)
@@ -3980,7 +4071,7 @@ ${this.gpuName()}`;
         if (this.ggPanelInput(inp)) return;
         // Chết rồi vẫn giữ M ping bản đồ để chỉ huy đồng đội (click không đổi người xem)
         if (this.mapOpen) this.mapPingInput(inp, (x, z, kind) => this.playerMapPing(p, x, z, kind));
-        else if (inp.wasClicked()) this.specIdx++;
+        else this.spectateInput(inp);
       }
       return;
     }
@@ -4009,7 +4100,7 @@ ${this.gpuName()}`;
 
     if (local && this.aim && inp.wasPressed('KeyT')) { this.aim.restart(); return; }
     // Vũ khí
-    if (inp.wasPressed('Digit1')) this.switchWeapon(p, 'primary');
+    if (inp.wasPressed('Digit1') && !this.vuc?.swapGun(p)) this.switchWeapon(p, 'primary');   // Vượt ải: đang cầm súng chính thì đổi với súng tạo tác
     if (inp.wasPressed('Digit2')) this.switchWeapon(p, 'secondary');
     if (inp.wasPressed('Digit3')) this.switchWeapon(p, 'knife');
     if (inp.wasPressed('Digit4')) { if (p.current === 'grenade') p.cycleGrenade(t); else this.switchWeapon(p, 'grenade'); }
@@ -4406,6 +4497,8 @@ ${this.gpuName()}`;
 
   /** Giọng dẫn trận tiếng Anh; máy không có giọng thì kêu chuông. */
   private announce(text: string) {
+    // Đặt lõi: giọng dẫn trận nói gì thì radio hiện chữ tiếng Việt câu đó (người dùng 2027-01-02)
+    if (!this.match.deathmatch && !this.inf && !this.vuc && !this.rehearsing && REFEREE[text]) this.hud.radio('Thông báo', REFEREE[text], false, this.player.team, 'bao');
     if (this.settings.voice !== 'on') return;
     if (!this.voice.announce(text)) this.audio.chime();
   }
@@ -4414,7 +4507,7 @@ ${this.gpuName()}`;
 
   private lastPing = new Map<number, number>();
   /** Con trỏ ảo trên bản đồ lớn (toạ độ thế giới) và bản đồ lớn đang hiện hay không. */
-  private mapCursor = { x: 0, z: 0 };
+  private mapCursor = new MapCursor();
   /** Hướng xoay bản đồ lớn: hướng nhìn lúc mở (chuột điều khiển con trỏ nên hướng nhìn đứng yên khi đang mở). */
   private mapYaw = 0;
   private mapShown = false;
@@ -4474,7 +4567,7 @@ ${this.gpuName()}`;
     if (this.input.rawPressed('Backspace')) this.buyMenu.back();
   }
 
-  private get mapOpen() { return this.input.isDown('KeyM') && !this.buyMenu.open && this.input.locked; }
+  private get mapOpen() { return this.input.isDown('KeyM') && !this.shopOpen && this.input.locked; }
 
   /**
    * Hiện một dòng chat trên máy này (nếu người này được thấy) và gửi cho các máy khách.
@@ -4544,10 +4637,10 @@ ${this.gpuName()}`;
   teamRadio(c: Character, en: string, pingAt?: THREE.Vector3 | null, emit = true, vi?: string, urgent = c.isPlayer) {
     if (this.ffa) return;
     if (c.team === this.player.team) {
-      this.hud.radio(c.name, vi ?? radioVi(en), c.isPlayer);
+      this.hud.radio(c.name, vi ?? radioVi(en), c.isPlayer, nameClass(c));
       // Quái vật Đại Dịch nói cùng một giọng quái (người dùng 2026-12-29); câu gọi tên khu vực chưa thu sẵn thì đọc bằng giọng máy hạ trầm
       const monster = !!this.inf && this.infSide(c) === 'zombie';
-      if (!monster || !this.voice.on || !this.audio.hordeSay(en)) this.voice.say(en, c.id, urgent, monster);
+      if (!monster || !this.voice.on || !this.audio.hordeSay(en)) this.voice.say(en, (this.inf ? this.chars : this.chars.filter((o) => o.team === c.team)).indexOf(c), urgent, monster);   // theo chỗ trong đội: năm người năm giọng khác nhau
       if (pingAt && !c.human) this.pings.add(pingAt.clone().setY(pingAt.y + 1.2), 'enemy', c.id, `${c.name}: địch`);
     }
     if (emit) this.emit({ t: 'radio', c: c.id, tx: en, pg: pingAt && !c.human ? v3(pingAt) : undefined, vi, ur: urgent });
@@ -4945,14 +5038,16 @@ ${this.gpuName()}`;
   }
 
   /** Hiển thị bom nổ (mọi máy). */
+  /** Mặt đất ngay dưới một điểm (−∞: không có trong 6 m). */
+  private floorUnder(p: THREE.Vector3) { return supportBelow(this.boxes, p.x, p.y + 0.15, p.z, 0.05, 6); }
+
   presentExplode(p: THREE.Vector3) {
     this.boom.at = this.time;
     this.boom.pos.copy(p);
     this.bombMesh.visible = false;
     this.bombLed.visible = false;
-    _n.set(0, 1, 0);
-    for (let i = 0; i < 6; i++) this.effects.burst(_v.copy(p).setY(p.y + 0.5 + i * 0.6), _n, i % 2 ? 0xffc040 : 0xff5a1a, 40, 14, 0.12);
-    this.effects.muzzleFlash(_v.copy(p).setY(p.y + 1), this.camera);
+    this.effects.blast('bomb', p, this.floorUnder(p));
+    this.effects.burst(_v.copy(p).setY(p.y + 0.3), _n.set(0, 1, 0), 0x3a332c, 70, 15, 0.09, 1.6);   // đất đá, mảnh vụn
     this.audio.explosion(p.clone(), true);
     const d0 = p.distanceTo(this.camera.position);
     this.shake = Math.max(this.shake, clamp(1.4 - d0 / 60, 0.2, 1.4));
@@ -5242,22 +5337,19 @@ ${this.gpuName()}`;
   private presentDetonate(type: GrenadeId, pos: THREE.Vector3, fizzled: boolean) {
     _n.set(0, 1, 0);
     if (type === 'luuNo') {
-      this.effects.burst(pos, _n, 0xffb040, 30, 9, 0.08);
-      this.effects.burst(pos, _n, 0x555048, 20, 5, 0.1);
-      this.effects.muzzleFlash(pos, this.camera);
+      this.effects.blast('he', pos, this.floorUnder(pos));
+      this.effects.burst(pos, _n, 0x453d34, 24, 7, 0.035, 0.8);   // đất đá vụn
       this.audio.explosion(pos.clone(), false);
       const d0 = pos.distanceTo(this.camera.position);
       if (d0 < 20) this.shake = Math.max(this.shake, 0.6 * (1 - d0 / 20));
     } else if (type === 'luuChop') {
-      this.effects.burst(pos, _n, 0xffffff, 18, 6, 0.06);
-      this.effects.muzzleFlash(pos, this.camera);
+      this.effects.blast('flash', pos, this.floorUnder(pos));
       this.audio.flashbang(pos.clone());
     } else if (type === 'luuChay') {
-      this.effects.burst(pos, _n, 0xff8a1a, fizzled ? 8 : 20, 4, 0.07);
+      this.effects.blast(fizzled ? 'fizzle' : 'ignite', pos, this.floorUnder(pos));
     } else if (type === 'luuMoi') {
       // Hết giờ: nổ lách tách nhỏ
-      this.effects.burst(pos, _n, 0xffc070, 10, 3, 0.05);
-      this.effects.burst(pos, _n, 0x6a645a, 8, 2, 0.06);
+      this.effects.blast('decoy', pos, this.floorUnder(pos));
       if (pos.distanceTo(this.camera.position) < 40) this.audio.shot('pistol', pos.clone());
     }
   }
@@ -5879,32 +5971,46 @@ ${this.gpuName()}`;
 
   // ───────────────────────── Hiển thị ─────────────────────────
 
-  private spectateTarget(): Character {
-    if (this.ggDuel && !this.player.alive) {
+  private resetSpectate() { this.spec.reset(); this.specPickAt = -Infinity; }
+
+  /** Đã chết: những người mình được xem lúc này; null là đang ở chỗ mình (còn sống, sắp hồi sinh, 1,5 giây đầu xem xác mình). */
+  private spectatePool(): Character[] | null {
+    const p = this.player;
+    if (p.alive) return null;
+    if (this.ggDuel) {
       const pool = this.chars.filter((c) => c.alive && this.ggDuel!.has(c.id));
-      if (pool.length) return pool[this.specIdx % pool.length];
+      if (pool.length) return pool;
     }
-    if (this.inf && !this.player.alive && this.inf.role(this.player) === 'eliminated' && this.time - this.player.deathTime > 1.5) {
+    if (this.inf && this.inf.role(p) === 'eliminated' && this.time - p.deathTime > SPECTATE_AFTER) {
       // Chỉ xem phe mình: Hero ngã xem phe người, zombie bị kết liễu xem zombie. Phe mình không còn ai đang sống thì ở lại xác mình
-      const inf = this.inf, me = inf.slot(this.player), pool = this.chars.filter((c) => c.alive && inf.rules.sameSide(me, inf.slot(c)));
-      if (pool.length) return pool[this.specIdx % pool.length];
+      const inf = this.inf, me = inf.slot(p), pool = this.chars.filter((c) => c.alive && inf.rules.sameSide(me, inf.slot(c)));
+      if (pool.length) return pool;
     }
-    if (this.vuc && !this.player.alive) { const up = this.vuc.up(); return up.length ? up[this.specIdx % up.length] : this.player; }
-    if (this.player.alive || this.deathmatch || this.match.phase === 'over') return this.player;
-    // Chờ 1,5 giây xem xác mình rồi chuyển sang đồng đội
-    if (this.time - this.player.deathTime < 1.5) return this.player;
-    const team = this.player.team;
-    // Vòng đã kết thúc: giữ nguyên người đang xem (không nhảy camera khi họ chết vì bom nổ)
-    if (this.match.phase === 'end' && this.specLock >= 0) {
-      const lock = this.chars.find((c) => c.id === this.specLock);
-      if (lock) return lock;
-    }
-    const pool = this.chars.filter((c) => c.alive && c.team === team);
+    if (this.vuc) { const up = this.vuc.up(); return up.length ? up : null; }
+    if (this.deathmatch || this.match.phase === 'over' || this.time - p.deathTime < SPECTATE_AFTER) return null;
+    return this.chars.filter((c) => c.alive && c.team === p.team);
+  }
+
+  private spectateTarget(): Character {
+    const pool = this.spectatePool();
+    if (!pool) return this.player;
+    // Vòng đã kết thúc: người đang xem chết vì bom nổ thì camera ở lại chỗ họ, bấm chuột mới sang người khác
+    const stay = this.match.phase === 'end' && !this.inf && !this.vuc ? this.chars.find((c) => c.id === this.spec.id) : null;
+    const on = stay ?? this.spec.of(this.chars, pool);
+    if (on) return on;
     // Cả đội bị hạ: đứng ở xác người bị hạ cuối cùng
-    const t = pool.length ? pool[this.specIdx % pool.length]
-      : this.chars.filter((c) => c.team === team).reduce((a, c) => (c.deathTime > a.deathTime ? c : a), this.player);
-    if (this.match.phase === 'end') this.specLock = t.id;
-    return t;
+    const last = this.chars.filter((c) => c.team === this.player.team).reduce((a, c) => (c.deathTime > a.deathTime ? c : a), this.player);
+    this.spec.id = last.id;
+    return last;
+  }
+
+  /** Đã chết: chuột trái sang đồng đội tiếp theo, chuột phải về người trước; cả lúc đếm ngược hết vòng. */
+  private spectateInput(inp: InputSource) {
+    const dir = inp.wasClicked() ? 1 : inp.wasRightClicked() ? -1 : 0, pool = dir ? this.spectatePool() : null;
+    if (!dir || !pool?.length) return;
+    this.spectateTarget();   // chốt người đang xem rồi mới bước
+    this.spec.step(this.chars, pool, dir);
+    this.specPickAt = this.time;
   }
 
   /** Đội người chơi không còn ai sống. */
@@ -6064,6 +6170,7 @@ ${this.gpuName()}`;
       if (this.vuc) this.updateYard(this.vuc);
       this.vucStage?.frame(dt, view, alpha);
       const film = !!this.vucStage?.scene;
+      this.postfx.glow = film ? 0.45 : 1;
       // Camera
       const eyeH = view.eyeHeight();
       this.camera.position.lerpVectors(view.prevPos, view.pos, alpha);
@@ -6073,7 +6180,7 @@ ${this.gpuName()}`;
       // Kính điểm đỏ: không che đen màn hình như ống ngắm, chỉ khung kính mỏng + chấm đỏ
       const dot = lens && view.weapon.def.scope!.sight === 'dot';
       const fov = scoped ? view.weapon.def.scope!.fov[view.scope - 1] : this.settings.fov;
-      if (this.camera.fov !== fov && !film) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); this.shadows.updateFrustums(); }
+      if (this.camera.fov !== fov && !film) { this.camera.fov = fov; fitView(this.camera); this.shadows.updateFrustums(); }
       if (!view.alive) {
         this.updateDeathCam(view, dt);
       } else {
@@ -6083,9 +6190,9 @@ ${this.gpuName()}`;
         const [ry, rp] = patternAt(view.weapon.def, view.recoil);
         // Camera theo nửa độ giật (như CS: đạn đi xa hơn tâm khi xả)
         let yaw = view.yaw - ry * DEG * 0.5, pitch = view.pitch + rp * DEG * 0.5;
-        // Bom nổ khi mình đang xem đồng đội: quay êm về quả bom để thấy vụ nổ
+        // Bom nổ khi mình đang xem đồng đội: quay êm về quả bom để thấy vụ nổ; bấm chuột đổi người thì theo mắt người đó
         const sinceBoom = this.time - this.boom.at;
-        if (!p.alive && this.match.phase === 'end' && sinceBoom < 8) {
+        if (!p.alive && this.match.phase === 'end' && sinceBoom < 8 && this.specPickAt < this.boom.at) {
           _v.copy(this.boom.pos).sub(this.camera.position);
           const k = Math.min(1, sinceBoom / 0.8), e = k * k * (3 - 2 * k);
           yaw += wrapAngle(Math.atan2(-_v.x, -_v.z) - yaw) * e;
@@ -6143,15 +6250,16 @@ ${this.gpuName()}`;
           m.update(c, alpha, dt, this.time);
           continue;
         }
-        if ((c.isPlayer && c.alive && !film) || this.aim?.parked(c)) { m.root.visible = false; continue; }
+        if ((c.isPlayer && c.alive && !film) || this.aim?.parked(c) || (film && this.vucStage!.hides(c))) { m.root.visible = false; continue; }
         if ('setOutline' in m) m.setOutline(c === aimed);
-        m.update(c, alpha, dt, this.time);
+        if (film) this.vucStage!.pose(c, () => m.update(c, alpha, dt, this.time)); else m.update(c, alpha, dt, this.time);
       }
       this.updateShieldRings(alpha, view);
       // Tay súng
       const beast = this.inf && view.alive ? this.inf.look(view) : null;
       if (this.vmCreature) this.vmCreature.calm = !!this.infHud?.reduced;
       this.vmCreature?.update(beast, view, dt, this.time, view === p ? this.frameMouse.x : 0, view === p ? this.frameMouse.y : 0);
+      if (this.inf) this.meleeCues.tick(this.time);
       if (this.inf) this.infVisuals?.update(this.inf, this.time, view, view === p, !!this.infHud?.reduced, alpha);
       // Người đang biến đổi: khói xanh bốc lên từng đợt
       if (this.inf && !this.infHud?.reduced) for (const c of this.chars) if (c.alive && this.inf.turning(c) && c !== this.player && Math.random() < dt * 9)
@@ -6171,12 +6279,13 @@ ${this.gpuName()}`;
       // Bom đặt xuống đất: FOV tay súng về FOV camera chính để bom của tay nằm đúng chỗ bom thật trên màn hình
       if (this.viewmodel.plantGround > 0) vmFov += (this.camera.fov - vmFov) * this.viewmodel.plantGround;
       if (this.vmCamera.fov !== vmFov) { this.vmCamera.fov = vmFov; this.vmCamera.updateProjectionMatrix(); }
+      this.effects.gas.begin(this.camera.position, this.time);
       this.grenades.animate(this.time);
       this.updateBombVisual(dt);
 
       // HUD
       const sideLabel = this.vuc ? '' : this.inf ? this.infHud!.roleLabel(this.inf, p) : this.gunGame ? 'Vua súng' : this.teamDm ? `Đấu đội · ${SIDE_NAME[this.match.sideOf[p.team]]}` : this.deathmatch ? 'Tử chiến tự do' : this.match.sideOf[p.team] === 'attack' ? SIDE_NAME.attack : SIDE_NAME.defend;
-      this.hud.updateTop(this.match, this.chars, p.team);
+      this.hud.updateTop(this.match, this.chars, p.team, view);
       const tab = !this.aim && this.input.isDown('Tab');
       this.hud.calm = this.settings.reducedFx === 'on';
       this.hud.tab(tab);
@@ -6187,10 +6296,10 @@ ${this.gpuName()}`;
       this.hud.scope(lens && !film, dot && !film);
       this.hud.setSpectate(this.vuc ? '' : this.inf ? this.infHud!.spectateText(this.inf, p, view)
         : p.alive && p.isSpawnProtected(this.time) ? 'Đang được bảo vệ sau hồi sinh'
-        : !p.alive && this.ggDuel ? `Đang xem đấu dao: ${view.name} · Click để đổi người`
+        : !p.alive && this.ggDuel ? `Đang xem đấu dao: ${view.name} · ${SPECTATE_HINT}`
         : !p.alive && this.deathmatch ? `Hồi sinh sau ${Math.max(0, Math.ceil(this.respawnDelay(p) - (this.time - p.deathTime)))} giây`
         : !p.alive && this.teamLost() ? 'Đội bạn đã bị hạ hết'
-        : !p.alive && view !== p ? `Đang xem ${view.name} · Click để đổi người`
+        : !p.alive && view !== p ? `Đang xem ${view.name} · ${SPECTATE_HINT}`
           : '');
       this.hud.setViewers(this.match.phase === 'over' ? 0 : this.viewerCount(view));
       if (this.gunGame) {
@@ -6236,16 +6345,18 @@ ${this.gpuName()}`;
       const open = this.mapOpen;
       if (open !== this.mapShown) {
         this.mapShown = open;
-        this.hud.showBigMap(open, this.match.sideOf[p.team]);
-        if (open) { this.mapCursor.x = view.pos.x; this.mapCursor.z = view.pos.z; }
+        this.hud.showBigMap(open);
+        if (open) this.mapCursor.open(view.pos);
       }
       if (open) {
         // Xem người khác (đã chết) thì hướng nhìn của họ đổi liên tục → bản đồ xoay theo
         this.mapYaw = view.yaw;
+        this.mapCursor.follow(view.pos);
       }
       if (!open) this.wheel = null;
       const wheel = this.wheel ? { dx: this.wheel.dx, dy: this.wheel.dy, side: this.match.sideOf[p.team] } : null;
-      if (open) this.hud.drawBigMap(p, this.mapYaw, radarChars, spotted, bombRadar, this.pings.list, this.mapCursor, wheel, this.decoyBlips(p.team), crates, foes);
+      // Đã chết thì người đang xem là "mình" trên bản đồ, như minimap
+      if (open) this.hud.drawBigMap(!this.ffa && view.team === p.team ? view : p, this.mapYaw, radarChars, spotted, bombRadar, this.pings.list, this.mapCursor, wheel, this.decoyBlips(p.team), crates, foes);
       // Thanh tiến trình đặt / gỡ bom
       const a = view.action;
       if (a) this.hud.progress(a.kind === 'plant' ? 'Đang đặt lõi…' : `Đang gỡ lõi…${view.kit ? ' (bộ gỡ lõi)' : ''}`, (this.time - a.start) / (a.end - a.start));
@@ -6255,7 +6366,7 @@ ${this.gpuName()}`;
       const kb = keybinds, B = kb.label('buy');
       const buyHint = this.match.practice ? `${B}: đổi súng · ${kb.label('aimRestart')}: làm lại · Esc: đổi bài` : this.deathmatch ? `${B}: mua súng (miễn phí)` : `${B}: mua đồ · còn ${Math.ceil(buyLeft)} giây`;
       // Tử chiến: đếm ngược trước khi bắt đầu
-      if (this.deathmatch && !this.inf && this.match.phase === 'freeze') {
+      if (!this.mayCount) { /* màn hình tải còn che: chưa đếm */ } else if (this.deathmatch && !this.inf && this.match.phase === 'freeze') {
         const n = Math.ceil(this.match.timeLeft);
         if (n !== this.countdownShown && n > 0) { this.countdownShown = n; this.hud.message(`${n}<small>${this.gunGame ? "Vua súng" : this.teamDm ? "Đấu đội" : "Tử chiến"} bắt đầu sau ${n} giây · ${B}: đổi súng</small>`, 1.05); this.countVoice(`num_${n}`); }
       } else if (this.deathmatch && this.countdownShown > 0) {
@@ -6277,8 +6388,7 @@ ${this.gpuName()}`;
       }
       if (this.buyMenu.open) this.refreshBuyMenu(p, this.match.practice || this.deathmatch ? null : buyLeft);
       // Lóa mắt
-      const blindLeft = view.blindUntil - this.time;
-      this.hud.flash(blindLeft > 0 ? Math.min(1, blindLeft / Math.min(1.5, view.blindDur)) * (view.blindDur > 1 ? 1 : 0.7) : 0);
+      this.hud.flash(view.blindness(this.time));
       this.hud.update(dt, view, view.yaw);
 
       // Âm thanh: tai người nghe ở camera
@@ -6286,6 +6396,8 @@ ${this.gpuName()}`;
       this.audio.setListener(this.camera.position, _dir.x, _dir.y, _dir.z);
       this.audio.holdGun(view.alive && !view.isReloading(this.time) ? view.weapon.def.id : null);
       this.effects.setViewport(this.renderer.domElement.height, this.camera.fov);
+      this.effects.gas.calm = this.settings.reducedFx === 'on';
+      this.effects.gas.aoMask = this.postfx.aoOn;
       this.effects.update(dt);
     }
     if (this.running) { if (this.lobby.length) this.clearLobbyCrew(); }
@@ -6314,7 +6426,8 @@ ${this.gpuName()}`;
     // Có nhân vật (không phải mình) đang di chuyển: bóng cũ của khung trước nằm lệch so với người → bóng của chính
     // người đó phủ lên thân ở khung không vẽ lại, nhân vật sáng tối xen kẽ từng khung (nhấp nháy khi đi, người dùng 2026-12-20).
     // Khi đó vẽ lại bóng mọi khung.
-    const moving = this.running && this.chars.some((c) => c.alive && c !== this.selfModel?.c && (c.vel.x * c.vel.x + c.vel.z * c.vel.z) > 0.01);
+    // Phim, boss và quái con Vượt ải không nằm trong `chars` nên hỏi riêng.
+    const moving = this.running && (!!this.vucStage?.lively || this.chars.some((c) => c.alive && c !== this.selfModel?.c && (c.vel.x * c.vel.x + c.vel.z * c.vel.z) > 0.01));
     const shadowDue = moving || (this.shadowFrame % 2 === 0 && renderTime + 0.001 >= this.nextShadowAt);
     // Sảnh: chỉ người đứng nhún nhẹ, cờ bay → vẽ lại bóng ~30 Hz (trước: mọi khung, 240 lần/giây ở màn 240 Hz)
     const hubDue = !this.running && renderTime + 0.001 >= this.nextShadowAt;
@@ -6324,25 +6437,25 @@ ${this.gpuName()}`;
         ?Math.max(renderTime + 1 / 60, this.nextShadowAt + 1 / 30)
         : renderTime + 1 / 30;
       // Bóng nhiều tầng bám theo camera: chỉ dời các tầng ở khung vẽ lại bóng, để ảnh bóng và vị trí tầng khớp nhau
-      this.shadows.update(this.running && this.frameAvg < SHADE_FAST);
+      this.shadows.update(this.running && !this.vucStage?.scene && this.frameAvg < SHADE_FAST);   // trong phim boss bay rất nhanh: tầng nào cũng vẽ đủ mọi khung
     }
-    // Vật mới xuất hiện (nhân vật, súng rơi, lựu…) phải gắn bóng nhiều tầng trước khi vẽ
-    this.shadows.track(this.scene, true);
     // Giữ cùng pha cờ khi dùng lại bản đồ bóng của khung trước.
     if (!shadowMap.enabled || shadowMap.needsUpdate) setFlagWaveTime(renderTime);
     this.sky?.position.copy(this.camera.position);
     if (this.skyMat) this.skyMat.uniforms.time.value = renderTime;
     this.mapMixer?.update(dt);
     // Vị trí mọi vật tính một lần cho cả khung; các lượt vẽ sau (bóng, mặt nước, AO, cảnh chính) dùng lại, không tính lại
-    this.scene.updateMatrixWorld();
+    sweep(this.scene);
     this.shadeNow();
-    if (shadowMap.enabled && shadowMap.needsUpdate) this.mergeShade();
+    const bodies = this.mergeBodies(shadowMap.enabled);
     this.scene.matrixWorldAutoUpdate = false;
     posesBegin();
     try {
+      // Vật mới xuất hiện (nhân vật, súng rơi, lựu, lưới gộp…) phải gắn bóng nhiều tầng trước khi vẽ
+      this.shadows.track(this.scene, true);
       this.renderWater(alpha, dt);
       this.postfx.render(this.running, renderTime);
-    } finally { this.scene.matrixWorldAutoUpdate = true; posesEnd(); }
+    } finally { this.scene.matrixWorldAutoUpdate = true; posesEnd(); for (const b of bodies) b.unflatten(); }
     this.renderSettingsPreview();
     this.blackWatch();
   }
@@ -6363,15 +6476,19 @@ ${this.gpuName()}`;
     if (at && at.shade === undefined && this.running && !this.rehearsing) this.shadeMap();
     at?.shade?.sync();
   }
-  /** Gộp lưới đổ bóng trước khi vẽ bóng: bản đồ một nhóm lưới, mỗi nhân vật vài lưới (shadeMerge.ts). */
-  private mergeShade() {
-    const budget = { left: 2 };
+  /** Gộp lưới từng nhân vật trước khi vẽ (shadeMerge.ts), rồi chỉ đưa cho bộ vẽ những vật cần vẽ của họ. */
+  private mergeBodies(shade: boolean): BodyShade[] {
+    const budget = { left: 1 }, want = { shade, look: this.mergeLooks }, out: BodyShade[] = [];
     for (const m of this.models.values()) {
       let s = this.bodyShades.get(m);
       if (!s) this.bodyShades.set(m, s = new BodyShade(m.root));
-      s.sync(budget);
+      s.sync(budget, want);
+      if (this.mergeLooks) { s.flatten(); out.push(s); }
     }
+    return out;
   }
+  /** Gộp cả lưới nhìn thấy của nhân vật (tắt được để so hình và tốc độ: scripts/body-merge-check.mjs). */
+  private mergeLooks = true;
 
   /**
    * Khung xem trước ở Cài đặt (sảnh): canvas 2D trong khung, sảnh gán vào. Ảnh nhân vật được vẽ MỘT lần mỗi khi
@@ -6432,7 +6549,8 @@ ${this.gpuName()}`;
     cam.lookAt(c.pos.x, c.pos.y + P.lookH, c.pos.z);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    const hemi = this.hemi.intensity;
+    const hemi = this.hemi.intensity, env = this.scene.environmentIntensity;
+    this.scene.environmentIntensity = LIGHTING.environmentIntensity;   // khung xem trước sáng như nhau dù sảnh đang để map nào
     this.hemi.intensity = LIGHTING.skyIntensity * P.skyBoost;   // chỉ đổi cường độ (uniform), không sinh shader mới
     const prev = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(this.previewRT);
@@ -6441,7 +6559,7 @@ ${this.gpuName()}`;
     const buf = this.previewBuf!;
     this.renderer.readRenderTargetPixels(this.previewRT, 0, 0, w, h, buf);
     this.renderer.setRenderTarget(prev);
-    this.hemi.intensity = hemi;
+    this.hemi.intensity = hemi; this.scene.environmentIntensity = env;
     // Tone mapping ACES + sRGB trên CPU (giống đầu ra màn hình), lật dọc (WebGL gốc dưới trái)
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext('2d')!, img = ctx.createImageData(w, h), out = img.data;

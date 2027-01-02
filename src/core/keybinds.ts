@@ -3,7 +3,7 @@
  *
  * Cách làm: code game vẫn hỏi theo "mã phím gốc" của từng hành động (vd nạp đạn = 'KeyR').
  * Input dịch phím người chơi thật sự bấm sang mã gốc qua bảng này, nên code điều khiển,
- * máy chủ phòng online (nhận mã gốc qua NetInput) và Luyện aim không phải đổi gì.
+ * máy chủ phòng online (nhận mã gốc qua NetInput) và Khởi động không phải đổi gì.
  * Mặc định = phím cũ, người chơi chưa đổi thì không khác gì.
  */
 
@@ -24,7 +24,7 @@ export const KEY_GROUPS: { id: KeyGroup; label: string }[] = [
   { id: 'weapon', label: 'Bắn & vũ khí' },
   { id: 'buy', label: 'Mua đồ' },
   { id: 'comm', label: 'Giao tiếp & bản đồ' },
-  { id: 'aim', label: 'Luyện aim' },
+  { id: 'aim', label: 'Khởi động' },
 ];
 
 export const KEY_ACTIONS: KeyAction[] = [
@@ -53,7 +53,8 @@ export const KEY_ACTIONS: KeyAction[] = [
 
   { id: 'ping', label: 'Ping', group: 'comm', canon: 'KeyZ', def: ['KeyZ', 'KeyX'] },
   { id: 'map', label: 'Bản đồ lớn (giữ)', group: 'comm', canon: 'KeyM', def: ['KeyM', null] },
-  { id: 'powers', label: 'Xem sức mạnh đang có (Vượt ải)', group: 'comm', canon: 'KeyH', def: ['KeyH', null] },
+  { id: 'powers', label: 'Xem ấn của đội (Vượt ải)', group: 'comm', canon: 'Backquote', def: ['Backquote', null] },
+  { id: 'ownSeals', label: 'Xem ấn của bạn (Vượt ải)', group: 'comm', canon: 'KeyH', def: ['KeyH', null] },
   { id: 'score', label: 'Bảng điểm (giữ)', group: 'comm', canon: 'Tab', def: ['Tab', null] },
 
   { id: 'aimRestart', label: 'Làm lại lượt tập', group: 'aim', canon: 'KeyT', def: ['KeyT', null] },
@@ -63,6 +64,8 @@ export const KEY_ACTIONS: KeyAction[] = [
 export const RESERVED_KEYS = new Set(['Escape', 'Enter', 'NumpadEnter', 'F3', 'F11', 'MetaLeft', 'MetaRight', 'ContextMenu']);
 
 export const KEYBINDS_STORAGE_KEY = 'diem-nong-keys';
+/** Đời của bản lưu. Đời 1 (chưa ghi số) lưu cả phím chưa đổi, nên lúc phím mặc định của game đổi thì phải tự nâng lên. */
+const SAVE_VERSION = 3;
 
 export type Binding = [string | null, string | null];
 export type Bindings = Record<string, Binding>;
@@ -82,7 +85,7 @@ export function normalizeCode(code: string): string {
 
 const NAMES: Record<string, string> = {
   Space: 'Space', ShiftLeft: 'Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt', Tab: 'Tab', CapsLock: 'Caps Lock',
-  Backspace: 'Backspace', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
+  Backspace: 'Backspace', Backquote: '~', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
   Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Insert: 'Insert', Delete: 'Delete',
   Home: 'Home', End: 'End', PageUp: 'Page Up', PageDown: 'Page Down',
@@ -223,6 +226,11 @@ export class Keybinds {
       if (raw) {
         const saved = JSON.parse(raw) as Record<string, unknown>;
         const used = new Set<string>();
+        // Đời 1 và 2: H cũng mở bảng ấn của đội. Giờ H là bảng ấn của bạn (người dùng 2027-01-01) nên nhả H ra, trừ khi ~ đã dùng cho việc khác và H là phím duy nhất
+        if (saved.v !== SAVE_VERSION && Array.isArray(saved.powers) && saved.powers.includes('KeyH')) {
+          const rest = saved.powers.filter((c) => c && c !== 'KeyH');
+          if (rest.length) saved.powers = [rest[0], null]; else if (!JSON.stringify(saved).includes('"Backquote"')) delete saved.powers;
+        }
         for (const a of KEY_ACTIONS) {
           const v = saved[a.id];
           if (!Array.isArray(v)) continue;
@@ -245,7 +253,7 @@ export class Keybinds {
     this.rebuild();
     try {
       if (this.isDefault()) this.storage?.setItem(KEYBINDS_STORAGE_KEY, '{}');
-      else this.storage?.setItem(KEYBINDS_STORAGE_KEY, JSON.stringify(this.b));
+      else this.storage?.setItem(KEYBINDS_STORAGE_KEY, JSON.stringify({ ...this.b, v: SAVE_VERSION }));
     } catch { /* hết chỗ / chặn lưu */ }
     for (const f of this.listeners) f();
   }

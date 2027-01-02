@@ -101,7 +101,9 @@ function decks(yd: Yard) {
 export const own: Own = {
   wall, gate, lamp,
   dress: function* (yd) {
-    pumpPipes(yd); yield 'ống bơm'; bridge(yd, 31, 8.9); yield 'cầu ống'; decks(yd); yield 'bệ bơm';
+    pumpPipes(yd); yield 'ống bơm';
+    // Bệ bê tông dưới hai van ở mái dốc lòng bể: chân van phẳng mà sàn nghiêng, không có bệ thì một bên hở
+    for (const x of [19, 31]) { const f = yd.base(22); f.at(yd.wx(x), 0, yd.wz(22), 0, () => { f.block(CRETE, -0.66, -0.35, -0.54, 0.66, 0.255, 0.54, 0.03, WET, { ao: 0.4, rough: 0.015, seed: x }); stain(f, 'moss', 0, 0.08, 0.545, 1.2, 0.3, 0.8); }); } yield 'bệ van'; bridge(yd, 31, 8.9); yield 'cầu ống'; decks(yd); yield 'bệ bơm';
     yield* outfit(yd, { lamps: [6.6, 16.8, 30, 36], lamp: (f, s, q) => { lamp(f, s, q); f.shade(() => f.box(CRETE, -0.07, 1.2, -0.07, 0.07, 4.5, 0.07, 0, { skip: 'b' })); }, own: [pump, plate('dien'), manifold, tank, gauges, filters, hoses], low: () => {}, grass: 0 }); banner(yd, 39.5, true, 'bang1', 8);
     return [[8, 12, 1.1, 0.7, 0.4, 0.6], [6.4, 24.5, 0.8, 1.2, 0.2, 0.6], [25.6, 15.4, 1.4, 0.8, 1.1, 0.6], [23.4, 27.5, 1.0, 1.5, 0.5, 0.6], [43.4, 21, 1.2, 0.8, 2.1, 0.6], [40.2, 31.5, 0.9, 1.3, 0.3, 0.6]];
   },

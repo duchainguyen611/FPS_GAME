@@ -167,16 +167,16 @@ export function litter(k: Kit, paved: (x: number, z: number) => boolean) {
   for (let x = -X; x < X; x++) for (let z = -Z; z < Z; z++) {
     const cx = x + 0.5, cz = z + 0.5; if (!paved(cx, cz) || inPond(cx, cz, 0.6)) continue;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!paved(cx + dx, cz + dz) && Math.abs(cx + dx) < X && Math.abs(cz + dz) < Z && !inPond(cx + dx, cz + dz) && !low.some((b) => cx + dx * 0.7 > b.minX && cx + dx * 0.7 < b.maxX && cz + dz * 0.7 > b.minZ && cz + dz * 0.7 < b.maxZ)) {
-      const w = 0.26 + hash(x, z, 5) * 0.22, bx = cx + dx * 0.54, bz = cz + dz * 0.54, tx = -dz * 0.5, tz = dx * 0.5, [u0, v0, u1, v1] = leafUv('spill'), q = ((dx ? z : x) & 1) * 0.5, U0 = u0 + (u1 - u0) * q, U1 = U0 + (u1 - u0) * 0.5, y = 0.007;
+      const w = 0.26 + hash(x, z, 5) * 0.22, bx = cx + dx * 0.54, bz = cz + dz * 0.54, tx = -dz * 0.5, tz = dx * 0.5, [u0, v0, u1, v1] = leafUv('spill'), q = ((dx ? z : x) & 1) * 0.5, U0 = u0 + (u1 - u0) * q, U1 = U0 + (u1 - u0) * 0.5, y = 0.005 + (dx ? (dx + 1) / 2 : 2 + (dz + 1) / 2) * 0.0015;   // mỗi hướng một độ cao: hai mảng đè nhau ở góc mà cùng độ cao thì nhấp nháy
       k.quad(LITTER, [bx - tx, y, bz - tz], [bx + tx, y, bz + tz], [bx + tx - dx * w * 2, y, bz + tz - dz * w * 2], [bx - tx - dx * w * 2, y, bz - tz - dz * w * 2], [[U0, v0], [U1, v0], [U1, v1], [U0, v1]], 0xe6e2cc, [1, 1, 1, 1], [UP, UP, UP, UP]);
     }
   }
   // Dây leo rủ từ mũ tường bao
   const vine = (x: number, z: number, nx: number, nz: number, top: number, w: number, h: number, i: number) => { const tx = nz, tz = -nx, o = 0.05 + hash(i, 51) * 0.03, P = (e: number, y: number, d: number): V3 => [x + tx * e * w / 2 + nx * d, y, z + tz * e * w / 2 + nz * d], g = 190 + hash(i, 52) * 65 | 0; card(k, LITTER, hash(i, 53) < 0.6 ? 'ivy' : 'ivyLow', [P(-1, top - h, o), P(1, top - h, o), P(1, top + 0.04, o + 0.03), P(-1, top + 0.04, o + 0.03)], (g << 16) | (g << 8) | (g * 0.92 | 0), unit([nx, 0.35, nz]), [0.8, 0.8, 1, 1], hash(i, 54) < 0.5); };
   for (let i = 0; i < 104; i++) { const s = i % 4, t = (hash(i, 55) - 0.5) * 2, w = 1.1 + hash(i, 56) * 1.5, h = 1 + hash(i, 57) * 2.1; if (s < 2) vine(t * (X - 1), s ? Z : -Z, 0, s ? -1 : 1, CL.rim.h, w, h, i); else vine(s > 2 ? X : -X, t * (Z - 1), s > 2 ? -1 : 1, 0, CL.rim.h, w, h, i); }
-  for (let i = 0; i < 230; i++) {   // dương xỉ, cỏ khô chân tường: cao dưới 0,22 m
+  for (let i = 0; i < 230; i++) {   // dương xỉ, cỏ khô chân tường: cao dưới 0,22 m; mỗi bụi xoay lệch một chút, hai bụi chồng nhau không nằm cùng mặt phẳng
     const s = i % 4, t = (hash(i, 61) - 0.5) * 2, x = s < 2 ? t * (X - 0.5) : (s > 2 ? 1 : -1) * (X - 0.09), z = s < 2 ? (s ? 1 : -1) * (Z - 0.09) : t * (Z - 0.5); if (inPond(x, z, 0.3) || low.some((b) => x > b.minX - 0.1 && x < b.maxX + 0.1 && z > b.minZ - 0.1 && z < b.maxZ + 0.1)) continue;
-    const w = 0.2 + hash(i, 62) * 0.12, h = 0.13 + hash(i, 63) * 0.08, a = s < 2 ? 0 : 1.5708, c = Math.cos(a) * w, q = Math.sin(a) * w; card(k, LITTER, hash(i, 64) < 0.6 ? 'fern' : 'tuftDry', [[x - c, 0, z - q], [x + c, 0, z + q], [x + c, h, z + q], [x - c, h, z - q]], 0xe0e0d0, UP, [0.6, 0.6, 1, 1]);
+    const w = 0.2 + hash(i, 62) * 0.12, h = 0.13 + hash(i, 63) * 0.08, a = (s < 2 ? 0 : 1.5708) + (hash(i, 65) - 0.5) * 0.5, c = Math.cos(a) * w, q = Math.sin(a) * w; card(k, LITTER, hash(i, 64) < 0.6 ? 'fern' : 'tuftDry', [[x - c, 0, z - q], [x + c, 0, z + q], [x + c, h, z + q], [x - c, h, z - q]], 0xe0e0d0, UP, [0.6, 0.6, 1, 1]);
   }
 }
 /** Bụi cỏ thấp (< 0,2 m) rải trên đất: một lưới nhân bản, chỉ ở mức Cao trở lên. */

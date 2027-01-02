@@ -16,8 +16,11 @@ const P = (id: string) => GIFTS[id].p;
 const TICK = 2 / 30;
 /** Đẩy, lướt, hất đi từng nấc (m), dừng ở nấc gần nhất. */
 const STEP = 0.25;
+// Phép thử này soi tác dụng của ấn, không soi độ khó: ghim hệ số để chỉnh cân bằng không làm lệch các mốc máu bên dưới
+Object.assign(TIERS.thuong, { hp: 1, mob: 2.1, dmg: 2.2, pace: 0.22, cap: 0.15, boss: 0.82, blow: 0 });
 /** Đòn `base` sau độ khó và hệ số `mul`, đúng cách làm tròn của game. */
 const blow = (base: number, mul = 1) => half(base * TIERS.thuong.dmg * mul);
+/** Quái con cắn lúc đang có boss: từng con yếu hơn (`RULES.spawn.weak`). */ const nip = (base: number, mul = 1) => half(base * RULES.spawn.weak.dmg * TIERS.thuong.dmg * mul);
 /** Gục rồi được `by` cứu; trả về số giây phải giữ F. */
 function rescue(a: Arena, v: Arena['me'], by: Arena['me']) {
   a.open(v); a.m.hurt(v, 999, 'fall', v.pos); expect(a.m.slot(v).state).toBe('down');
@@ -57,12 +60,12 @@ function pickIn(id: string, floor: number) {
   expect(m.request(me, 'gift', 0)).toBe(true); m['takeGifts'](); expect(s.took).toEqual([id]);
   return { b, m, me, s, next: (f: number) => m.jump(f) };
 }
-/** Súng lò rèn: nhận đúng khẩu, giữ tới hết lượt, không xin được từ kho. */
+/** Súng lò rèn: khẩu cộng thêm, nhận là cầm ngay, giữ tới hết lượt; kho vẫn đổi được súng chính thường. */
 function forge(id: string) {
   const { b, m, me, s, next } = pickIn(id, 5), mate = b.chars[1]; next(6);
-  expect(s.gun.primary).toBe(id); expect(me.slots.primary!.def.id).toBe(id); expect(m.shopping).toBe(true);
-  expect(m.request(me, 'gun', 'ak47'), 'không đổi được súng chính').toBe(false); expect(me.slots.primary!.def.id).toBe(id);
-  expect(m.request(me, 'gun', 'deagle'), 'súng phụ vẫn đổi được').toBe(true); expect(me.slots.primary!.def.id).toBe(id);
+  const own = s.gun.primary; expect(s.gun.relic).toBe(true); expect(me.slots.primary!.def.id).toBe(id); expect(me.stowed!.def.id).toBe(own); expect(m.shopping).toBe(true);
+  expect(m.request(me, 'gun', 'ak47'), 'vẫn đổi được súng chính thường').toBe(true); expect(me.slots.primary!.def.id).toBe('ak47'); expect(me.stowed!.def.id).toBe(id);
+  expect(m.request(me, 'gun', 'deagle'), 'súng phụ vẫn đổi được').toBe(true); expect(me.slots.primary!.def.id).toBe('ak47'); expect(me.stowed!.def.id).toBe(id);
   for (const other of ['forge_crossbow', 'forge_cannon', 'forge_flame', 'forge_drum', 'forge_ray'] as WeaponId[]) { if (other !== id) expect(m.request(me, 'gun', other)).toBe(false); expect(m.request(mate, 'gun', other), 'kho không phát súng lò rèn').toBe(false); }
   expect(WEAPONS[id as WeaponId].name).toBe(GIFTS[id].name);
 }
@@ -114,11 +117,11 @@ const PROOF: Record<string, () => void> = {
     const a = arena(['hunt_mark']), k = 1 + P('hunt_mark').dmg; expect(a.ratio(a.mob('V1', 0, -5))).toBeCloseTo(k); expect(a.ratio(a.mob('E', 3, -5))).toBeCloseTo(k); expect(a.ratio(a.mob('N1', -3, -5))).toBeCloseTo(1);
   },
   anchor() {
-    const p = P('anchor'), a = arena(['anchor'], { boss: true }); expect(a.bite(a.me, 25, true)).toBe(blow(25, p.damageMul)); expect(a.bite(a.me, 10)).toBe(blow(10));
+    const p = P('anchor'), a = arena(['anchor'], { boss: true }); expect(a.bite(a.me, 25, true)).toBe(blow(25, p.damageMul)); expect(a.bite(a.me, 10)).toBe(nip(10));
     const push = (took: string[]) => { const z = arena(took, { boss: true }), b = z.m.boss!; b.state = 'recover'; b['until'] = 1e9; z.me.pos.set(b.x + 5, 0, b.z); z.open(z.me); z.m.strike('suu:A', { k: 'circle', x: z.me.pos.x, z: z.me.pos.z, r: 1 }, { fire: z.b.time, active: 0.1, dmg: 5, owner: -1 }); const from = z.me.pos.clone(); z.m['tickStrikes'](); return z.me.pos.distanceTo(from); };
     const bare = push([]); expect(bare).toBeCloseTo(2); expect(Math.abs(push(['anchor']) - bare * p.shove)).toBeLessThan(STEP); expect(p.shove).toBeLessThan(0.75);
   },
-  padding() { const a = arena(['padding'], { boss: true }), k = P('padding').damageMul; expect(a.bite(a.me, 13)).toBe(blow(13, k)); expect(a.bite(a.me, 25, true)).toBe(blow(25)); },
+  padding() { const a = arena(['padding'], { boss: true }), k = P('padding').damageMul; expect(a.bite(a.me, 13)).toBe(nip(13, k)); expect(a.bite(a.me, 25, true)).toBe(blow(25)); },
   pearl_shield() {
     const p = P('pearl_shield'), a = arena(['pearl_shield']); expect(a.s.shield.hp).toBe(p.shield);
     expect(a.bite(a.me, 13)).toBe(blow(13) - p.shield); expect(a.bite(a.me, 13)).toBe(blow(13));
@@ -243,7 +246,7 @@ const PROOF: Record<string, () => void> = {
   },
   bull_horn() {
     const p = P('bull_horn'), a = arena(['bull_horn'], { boss: true }); a.m.slowDown(a.me); expect(a.s.slow).toBeGreaterThan(a.b.time); expect(a.press()).toBe(true); expect(a.s.slow).toBe(0); a.m.slowDown(a.me); expect(a.s.slow).toBe(0);
-    expect(a.bite(a.me, 13)).toBe(blow(13, p.damageMul)); expect(a.bite(a.me, 20, true)).toBe(blow(20, p.damageMul)); a.b.time += p.duration + 0.01; a.me.health = 100; expect(a.bite(a.me, 13)).toBe(blow(13));
+    expect(a.bite(a.me, 13)).toBe(nip(13, p.damageMul)); expect(a.bite(a.me, 20, true)).toBe(blow(20, p.damageMul)); a.b.time += p.duration + 0.01; a.me.health = 100; expect(a.bite(a.me, 13)).toBe(nip(13));
     const z = arena(['bull_horn']); z.press(); recharge(z, 'bull_horn');
   },
   thousand_mile() { const a = arena(['thousand_mile']); a.play(0.1); expect(a.me.speedMul).toBeCloseTo(1 + P('thousand_mile').speed); a.m.slowDown(a.me); a.play(0.05); expect(a.me.speedMul).toBeCloseTo(1 + P('thousand_mile').speed); const z = arena([]); z.m.slowDown(z.me); z.play(0.05); expect(z.me.speedMul).toBeCloseTo(RULES.slow.mul); },
@@ -329,8 +332,8 @@ const PROOF: Record<string, () => void> = {
     const z = arena(['chain_thunder'], { boss: true }), with1 = z.hit('boss'), plain = z.hit('boss'); expect(with1 - plain).toBeCloseTo(p.boss); z.b.time += p.cd; expect(z.hit('boss') - plain).toBeCloseTo(p.boss);
   },
   iron_armour() {
-    const p = P('iron_armour'), cut = Math.max(p.damageMul, 1 - CAPS.guard), a = arena(['iron_armour'], { boss: true }), q = a.mob('V1', 0, -5); expect(a.press()).toBe(true); expect(a.ratio(q)).toBeCloseTo(p.gun); expect(a.ratio(q, 'body', 5, a.pistol())).toBeCloseTo(p.gun); expect(a.bite(a.me, 13)).toBe(blow(13, cut)); expect(a.bite(a.me, 25, true)).toBe(blow(25, cut)); expect(a.m.gifts.shoveMul(a.s)).toBe(0);
-    a.b.time += p.duration + 0.01; expect(a.ratio(q)).toBeCloseTo(1); expect(a.bite(a.me, 10)).toBe(blow(10)); expect(a.m.gifts.shoveMul(a.s)).toBe(1); const z = arena(['iron_armour']); z.press(); recharge(z, 'iron_armour');
+    const p = P('iron_armour'), cut = Math.max(p.damageMul, 1 - CAPS.guard), a = arena(['iron_armour'], { boss: true }), q = a.mob('V1', 0, -5); expect(a.press()).toBe(true); expect(a.ratio(q)).toBeCloseTo(p.gun); expect(a.ratio(q, 'body', 5, a.pistol())).toBeCloseTo(p.gun); expect(a.bite(a.me, 13)).toBe(nip(13, cut)); expect(a.bite(a.me, 25, true)).toBe(blow(25, cut)); expect(a.m.gifts.shoveMul(a.s)).toBe(0);
+    a.b.time += p.duration + 0.01; expect(a.ratio(q)).toBeCloseTo(1); expect(a.bite(a.me, 10)).toBe(nip(10)); expect(a.m.gifts.shoveMul(a.s)).toBe(1); const z = arena(['iron_armour']); z.press(); recharge(z, 'iron_armour');
   },
   death_ward() {
     const p = P('death_ward'), a = arena(['death_ward']), max = a.m.hpMax(a.me), die = () => { a.me.health = 5; a.bite(a.me, 13); };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAPS, GIFT_IDS, GIFTS, keyed, might, offers, redraw, SEAL_TIERS, SKILL_MAX, tierAt, type SealTier } from '../../src/game/vucDa/an';
 import { RULES, type Tier } from '../../src/game/vucDa/config';
-import { damageAt, FLOORS, half, newRun, OLD_TIERS, sealMag, type Run } from '../../src/game/vucDa/run';
+import { damageAt, FLOORS, half, fullTiers, newRun, sealMag, type Run } from '../../src/game/vucDa/run';
 import { squadSize, WAVES } from '../../src/game/vucDa/rules';
 import { newWeapon } from '../../src/game/character';
 import { hasSkillIcon, skillIcon } from '../../src/ui/skillIcons';
@@ -9,7 +9,8 @@ import { arena, bench } from './drive';
 
 type Bench = ReturnType<typeof bench>;
 type Mode = Bench['mode'];
-const PICKS = FLOORS - 1, TIER_LIST: SealTier[] = ['bac', 'vang', 'kim'];
+/** Số lần chọn sau ải; cộng thêm một lần lúc mở màn. */
+const AFTER = FLOORS - 1, PICKS = FLOORS, SHARE = [5, 4, 3], TIER_LIST: SealTier[] = ['bac', 'vang', 'kim'];
 /** Tới màn chọn ấn sau ải `floor`. */
 function reach(m: Mode, floor: number) { m.jump(floor); m['reward'](); m['setPhase']('gift', RULES.gift); }
 /** Người đầu tiên (người thật) chọn `v` rồi cả đội chốt. */
@@ -39,24 +40,24 @@ describe('Vượt ải: 74 ấn ba mốc', () => {
     for (const id of GIFT_IDS) { expect(hasSkillIcon(id), id).toBe(true); expect(GIFTS[id].effect, id).not.toMatch(/[{}]|NaN|undefined/); }
     expect(TIER_LIST.map((t) => SEAL_TIERS[t].name)).toEqual(['Ấn Bạc', 'Ấn Vàng', 'Ấn Kim Cương']);
   });
-  it('lần chọn đầu theo mức chơi: Dễ bạc, Thường vàng, Khó kim cương; các lần sau ngẫu nhiên, cả lượt vẫn 6 bạc, 3 vàng, 2 kim cương', () => {
+  it('lần chọn đầu lúc mở màn theo mức chơi: Dễ bạc, Thường vàng, Khó kim cương; các lần sau ngẫu nhiên, cả lượt 5 bạc, 4 vàng, 3 kim cương', () => {
     const FIRST: Record<Tier, SealTier> = { de: 'bac', thuong: 'vang', kho: 'kim' }, SEEDS = 200;
     for (const tier of ['de', 'thuong', 'kho'] as const) {
-      const plans = Array.from({ length: SEEDS }, (_, i) => { const run = newRun(i + 1, tier); return Array.from({ length: PICKS }, (_, k) => tierAt(run, k + 1)); });
-      for (const p of plans) { expect(p[0], tier).toBe(FIRST[tier]); expect(TIER_LIST.map((t) => p.filter((q) => q === t).length), tier).toEqual([6, 3, 2]); }
+      const plans = Array.from({ length: SEEDS }, (_, i) => { const run = newRun(i + 1, tier); return Array.from({ length: PICKS }, (_, k) => tierAt(run, k)); });
+      for (const p of plans) { expect(p[0], tier).toBe(FIRST[tier]); expect(TIER_LIST.map((t) => p.filter((q) => q === t).length), tier).toEqual(SHARE); }
       for (let k = 1; k < PICKS; k++) expect(new Set(plans.map((p) => p[k])).size, `${tier} lần ${k + 1}`).toBe(3);
       expect(new Set(plans.map((p) => p.join())).size, tier).toBeGreaterThan(SEEDS / 2); expect(newRun(9, tier).tiers).toEqual(newRun(9, tier).tiers);
-      expect(tierAt(bench(tier, 7).mode.run, 1), tier).toBe(FIRST[tier]);
+      expect(tierAt(bench(tier, 7).mode.run, 0), tier).toBe(FIRST[tier]);
     }
   });
   it('lưu rồi chơi tiếp thì giữ thứ tự mốc; lượt lưu từ bản trước chạy tiếp lịch cũ; máy khách biết mốc sắp chọn', () => {
     const save = (b: Bench) => structuredClone(b.mode.dump()), a = bench('kho', 11), s = save(a), c = bench('de', 3); c.mode.resume(s); expect(c.mode.run.tiers).toEqual(a.mode.run.tiers);
-    const old = save(a); delete (old.run as Partial<Run>).tiers; c.mode.resume(old); expect(c.mode.run.tiers).toEqual(OLD_TIERS);
-    const far = bench('de', 3).mode; for (let f = 1; f <= PICKS; f++) { a.mode.jump(f); far.applyNet(JSON.parse(JSON.stringify(a.mode.net()))); expect(tierAt(far.run, f), `ải ${f}`).toBe(tierAt(a.mode.run, f)); }
+    const old = save(a); delete (old.run as Partial<Run>).tiers; c.mode.resume(old); expect(c.mode.run.tiers).toEqual(fullTiers());
+    const far = bench('de', 3).mode; for (let f = 1; f <= AFTER; f++) { a.mode.jump(f); far.applyNet(JSON.parse(JSON.stringify(a.mode.net()))); expect(tierAt(far.run, f), `ải ${f}`).toBe(tierAt(a.mode.run, f)); }
   });
   it('bốn ấn mời: cùng mốc, từ ba nhóm trở lên, một hoặc hai ấn bấm phím khi còn ô phím, không có ấn đang có, không trùng bộ súng', () => {
     const OWN = [[], ['hunter'], ['ward', 'drum'], ['hunter', 'med_beacon', 'ward'], ['forge_drum', 'light_sun', 'gong'], ['light_moon'], ['hunter', 'bull_horn', 'gong', 'fog_bomb'], ['cat_bell', 'gong', 'iron_armour', 'lotus_lamp', 'forge_ray', 'light_bolt', 'twin_seal']];
-    for (let seed = 1; seed <= 40; seed++) { const run = newRun(seed); for (let f = 1; f < FLOORS; f++) for (let who = 0; who < 5; who++) for (const own of OWN) { const ids = offers(run, f, who, own); legal(ids, run, f, own, `${seed} ải ${f} người ${who} có ${own}`); expect(offers(run, f, who, own)).toEqual(ids); } expect(offers(run, FLOORS)).toEqual([]); expect(offers(run, 0)).toEqual([]); }
+    for (let seed = 1; seed <= 40; seed++) { const run = newRun(seed); for (let f = 0; f < FLOORS; f++) for (let who = 0; who < 5; who++) for (const own of OWN) { const ids = offers(run, f, who, own); legal(ids, run, f, own, `${seed} ải ${f} người ${who} có ${own}`); expect(offers(run, f, who, own)).toEqual(ids); } expect(offers(run, FLOORS)).toEqual([]); expect(offers(run, -1)).toEqual([]); }
   });
   it('mọi ấn đều có lúc được mời', () => {
     const seen = new Set<string>(); for (let seed = 1; seed <= 60; seed++) { const run = newRun(seed); for (let f = 1; f < FLOORS; f++) for (let who = 0; who < 5; who++) for (const id of offers(run, f, who, ['ginger_tea'])) seen.add(id); }
@@ -92,6 +93,17 @@ describe('Vượt ải: chọn ấn', () => {
     expect(m.request(b.chars[0], 'gift', 3)).toBe(true); b.run(2, () => m.phase !== 'gift'); expect(m.phase).not.toBe('gift');
     expect(me.gift).toBe(best[3]); const all = b.chars.map((c) => m.slot(c).gift); expect(new Set(all).size).toBe(5); expect(all).not.toContain(null);
   });
+  it('mở màn: chọn ấn ngay rồi mới chuẩn bị ải 1; máy khách thấy đúng mốc, chưa biết boss ải 2, chưa có thang dây để lưu', () => {
+    for (const [tier, first] of [['de', 'bac'], ['thuong', 'vang'], ['kho', 'kim']] as const) {
+      const b = bench(tier, 7, 1), m = b.mode, me = m.slot(b.chars[0]); expect(m.phase).toBe('gift'); expect(m.firstPick).toBe(true); expect(m.ladder).toBeNull(); expect(m.nextStage).toBeNull();
+      for (const c of b.chars) { expect(m.slot(c).offer).toHaveLength(4); for (const id of m.slot(c).offer) expect(tierOf(id), tier).toBe(first); }
+      const far = bench('thuong', 3).mode; far.applyNet(JSON.parse(JSON.stringify(m.net()))); expect(far.pickNo).toBe(0); expect(tierAt(far.run, 0)).toBe(first); expect(far.run.order).toHaveLength(1);
+      const id = me.offer[1]; expect(m.request(b.chars[0], 'gift', 1)).toBe(true); b.run(3, () => m.phase !== 'gift');
+      expect(me.took).toEqual([id]); expect(m.picks).toBe(1); expect(m.phase).toBe('prep'); expect(m.floor).toBe(1); expect(m.stage).toBe(1); expect(m.run.seals).toBe(0); expect(m.left).toBeGreaterThan(RULES.ready - 1);
+      m.request(b.chars[0], 'ready', null); b.run(1, () => m.phase === 'wave'); expect(m.phase).toBe('wave'); expect(m.floor).toBe(1);
+      reach(m, 1); expect(m.firstPick).toBe(false); expect(m.pickNo).toBe(1); for (const c of b.chars) expect(tierOf(m.slot(c).offer[0])).toBe(tierAt(m.run, 1));
+    }
+  });
   it('hết giờ: người thật chưa chọn được ô đầu, vẫn trước bot', () => {
     const b = bench('thuong', 7, 1), m = b.mode, me = m.slot(b.chars[0]); reach(m, 2); const first = me.offer[0]; for (const c of b.chars.slice(1)) m.slot(c).offer = me.offer.slice();
     m['takeGifts'](); expect(me.took).toEqual([first]); for (const c of b.chars.slice(1)) expect(m.slot(c).took).not.toContain(first);
@@ -101,11 +113,11 @@ describe('Vượt ải: chọn ấn', () => {
     s.took = full.slice(); reach(m, 6); expect(manual(s.offer)).toBe(0); s.offer[0] = 'firecracker'; expect(m.request(c, 'gift', 0)).toBe(false);
     const id = s.offer[2]; expect(m.request(c, 'gift', 2)).toBe(true); m['takeGifts'](); expect(s.took).toEqual([...full, id]);
   });
-  it('sau 11 lần chọn: 6 bạc, 3 vàng, 2 kim cương, không quá 4 kỹ năng bấm phím, không trùng, một lò rèn và một ánh sáng', () => {
+  it('sau 12 lần chọn: 5 bạc, 4 vàng, 3 kim cương, không quá 4 kỹ năng bấm phím, không trùng, một lò rèn và một ánh sáng', () => {
     for (let k = 0; k < 4; k++) for (const seed of [7, 21]) {
-      const m = bench('thuong', seed, 1).mode; for (let f = 1; f <= PICKS; f++) { reach(m, f); for (const c of m.host.chars) legal(m.slot(c).offer, m.run, f, m.slot(c).took, `ải ${f}: ${m.slot(c).took}`); m.request(m.host.chars[0], 'gift', k); m['takeGifts'](); expect(new Set(m.host.chars.map((c) => m.slot(c).gift)).size).toBe(5); }
+      const m = bench('thuong', seed, 1).mode; for (let f = 0; f <= AFTER; f++) { if (f) reach(m, f); for (const c of m.host.chars) legal(m.slot(c).offer, m.run, f, m.slot(c).took, `ải ${f}: ${m.slot(c).took}`); m.request(m.host.chars[0], 'gift', k); m['takeGifts'](); expect(new Set(m.host.chars.map((c) => m.slot(c).gift)).size).toBe(5); }
       for (const c of m.host.chars) {
-        const s = m.slot(c); expect(TIER_LIST.map((t) => s.took.filter((id) => tierOf(id) === t).length)).toEqual([6, 3, 2]); expect(new Set(s.took).size).toBe(PICKS);
+        const s = m.slot(c); expect(TIER_LIST.map((t) => s.took.filter((id) => tierOf(id) === t).length)).toEqual(SHARE); expect(new Set(s.took).size).toBe(PICKS);
         expect(keyed(s).length).toBeLessThanOrEqual(SKILL_MAX); for (const set of ['forge', 'light']) expect(s.took.filter((id) => GIFTS[id].set === set).length).toBeLessThanOrEqual(1);
       }
     }
@@ -148,7 +160,7 @@ describe('Vượt ải: chơi mạng và lưu lượt', () => {
   const reload = (snap: string, change: (slot: any, i: number, o: any) => void = () => {}) => { const o = JSON.parse(snap); o.team.forEach((t: any, i: number) => change(t.slot, i, o)); const v = bench('thuong', 9, 1).mode; v.resume(o); return { v, s: v.slot(v.host.chars[0]), c: v.host.chars[0] }; };
   it('lưu rồi chơi tiếp vẫn còn đủ ấn, súng lò rèn, bộ đếm, ô đã chốt', () => {
     const b = bench('thuong', 7, 1), m = b.mode, me = m.slot(b.chars[0]); take(m, 1, 0); reach(m, 5); me.offer = ['forge_drum', ...me.offer.filter((x) => x !== 'forge_drum').slice(0, 3)]; m.request(b.chars[0], 'gift', 0); m['takeGifts'](); me.took.push('dragon_grow'); m.gifts.taken(me, 'dragon_grow'); reach(m, 6); m.request(b.chars[0], 'gift', 2);
-    const { v, s, c } = reload(JSON.stringify(m.dump())); expect(s.took).toEqual(me.took); expect(s.offer).toEqual(me.offer); expect(s.pick).toBe(2); expect(s.gun.primary).toBe('forge_drum'); expect(c.slots.primary!.def.id).toBe('forge_drum'); expect(v.hpMax(c)).toBe(m.hpMax(b.chars[0])); expect(v.request(c, 'gift', 0), 'chốt rồi vẫn là chốt').toBe(false);
+    const { v, s, c } = reload(JSON.stringify(m.dump())); expect(s.took).toEqual(me.took); expect(s.offer).toEqual(me.offer); expect(s.pick).toBe(2); expect(s.gun.relic).toBe(true); expect(c.slots.primary!.def.id).toBe('forge_drum'); expect(v.hpMax(c)).toBe(m.hpMax(b.chars[0])); expect(v.request(c, 'gift', 0), 'chốt rồi vẫn là chốt').toBe(false);
   });
   it('lượt lưu từ bản cũ: đổi mã được thì đổi, mã đã bỏ thì thôi, đang ở màn chọn thì mời lại theo luật mới', () => {
     const m = team(); take(m, 1, 0); take(m, 2, 1); const snap = JSON.stringify(m.dump()), now = m.slot(m.host.chars[0]);

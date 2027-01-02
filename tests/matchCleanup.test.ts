@@ -19,10 +19,12 @@ describe('match lifecycle', () => {
       practiceSpawns: new Map(),
       scene: new Scene(),
       chat: { clear() {} },
+      voice: { prepare: vi.fn() },
     };
     const resetMatch = (Game.prototype as unknown as { resetMatch: (this: typeof game) => void }).resetMatch;
     resetMatch.call(game);
     for (const state of Object.values(previousActors)) expect(state.size).toBe(0);
+    expect(game.voice.prepare, 'bỏ câu nói dở của trận trước, tải giọng cho trận mới').toHaveBeenCalledOnce();
   });
 
   it('hides the protection rings and the HUD notices of the match being left, and reuses the rings', () => {

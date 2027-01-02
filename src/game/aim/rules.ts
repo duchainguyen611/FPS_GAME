@@ -1,4 +1,4 @@
-/** Luyện aim: phần tính thuần (chọn chỗ hiện bia, đếm trúng trượt, chấm loạt đạn, chỗ chấm dẫn). Không đụng tới cảnh hay giao diện. */
+/** Khởi động: phần tính thuần (chọn chỗ hiện bia, đếm trúng trượt, chấm loạt đạn, chỗ chấm dẫn). Không đụng tới cảnh hay giao diện. */
 import { AIM, type AimConfig } from './config';
 import { bestOf, recordKey } from './store';
 

@@ -19,7 +19,7 @@ let size = 1024, root = '';
 /** Cạnh ảnh (điểm ảnh): máy yếu dùng 512. Gọi trước khi dựng bản đồ; ảnh đã tải giữ cỡ cũ. */
 export function setPhotoSize(px: number) { size = px; }
 
-/** Ảnh chưa gọi tải: đang ở sảnh (map ẩn sau sảnh là bãi Luyện aim, dùng chung ảnh này), hoặc lần trước tải hỏng. */
+/** Ảnh chưa gọi tải: đang ở sảnh (map ẩn sau sảnh là bãi Khởi động, dùng chung ảnh này), hoặc lần trước tải hỏng. */
 let held = false, later: (() => Promise<void>)[] = [];
 function request(job: () => Promise<void>) {
   if (held) { later.push(job); return; }

@@ -27,7 +27,7 @@ try {
     g.renderer.setSize(800, 800, false);
     g.renderer.domElement.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:800px;z-index:50';
     g.renderer.render(g.scene, cam);
-    const bg = h.bigBg; bg.style.cssText = 'position:fixed;left:800px;top:0;width:800px;height:800px;z-index:50';
+    const { canvas: bg, floor } = h.minimap, px = (m) => m / MAP_SIZE * 800; bg.style.cssText = `position:fixed;left:${800 + px(floor.origin - ORIGIN)}px;top:${px(floor.origin - ORIGIN)}px;width:${px(floor.size)}px;height:${px(floor.size)}px;z-index:50`;
     document.body.appendChild(bg);
   });
   await page.waitForTimeout(300);

@@ -19,6 +19,7 @@ import { ARMOR, BOSS, CELLS, CLAW, heroCut, MORPH_VIEW, RAYS, SCRATCH } from './
 import { InfectionBadges, type Strike } from './infectionBadges';
 import { clock, faceCell, headRow, nameCell, num as cell, rank, row, scoreBar, side, TabBoard, title, twoColumns, type BoardView } from './tabBoard';
 import { VucDaHits } from './vucDaHits';
+import './infectionFeedback.css';
 
 export { CLAW, heroIcon, KNIFE } from './infectionArt';
 
@@ -35,7 +36,15 @@ const TABS: ShopTab[] = [
 export const SHOP_ITEMS = itemsOf(TABS);
 const SHOP = listsOf(TABS);
 const WINNER: Record<RoundWinner, string> = { human: 'CHIẾN BINH THẮNG', zombie: 'QUÁI VẬT THẮNG', draw: 'HÒA' };
-const SERUM = '<svg viewBox="0 0 24 24" aria-label="Huyết thanh"><path d="M9 2h6v2h-1v5l4.6 8.6A3 3 0 0 1 16 22H8a3 3 0 0 1-2.6-4.4L10 9V4H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 15h8l1.6 3.2A1.4 1.4 0 0 1 16.3 20H7.7a1.4 1.4 0 0 1-1.3-1.8z" fill="currentColor"/></svg>';
+/** Hai trạng thái của lọ huyết thanh đi cạnh nhãn, chỉ dùng trên HUD Chiến Binh. */
+const flask = (full: boolean) => `<svg aria-hidden="true" viewBox="0 0 24 24" style="flex:none;width:24px;height:24px;margin-block:-2px">
+  <path d="M9 4h6v5l5.8 9.4A2.4 2.4 0 0 1 18.7 22H5.3a2.4 2.4 0 0 1-2.1-3.6L9 9Z" fill="#112a31" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+  <rect x="7" y="1" width="10" height="3.5" rx="1" fill="#c0d5df" stroke="#0a151b" stroke-width=".8"/><path d="M8 2h8" stroke="white" stroke-width="1.2"/>
+  ${full
+    ? '<path fill="#13c98a" d="M5 19.2 8.7 13l2.9.4 3.6-.9 3.8 6.7q.4.8-.6.8H5.6q-1 0-.6-.8Z"/><path fill="#86ffce" d="M5.1 19.1 7.7 15l3.8 1.7 5.4-1 2.1 3.5q.4.8-.6.8H5.6q-1 0-.5-.9Z"/><circle cx="10.3" cy="16.5" r="1.1" fill="#f1fff7"/><path d="M11 6v3.5L9.5 12" stroke="#efffff" stroke-width="1.45" stroke-linecap="round"/>'
+    : '<path d="m13 9-2 4 3 2-3 5" fill="none" stroke="#ffad90" stroke-width="1.6"/><path d="M4 4 20 21" stroke="#291014" stroke-width="4.8" stroke-linecap="round"/><path d="M4 4 20 21" stroke="#ff674c" stroke-width="2.6" stroke-linecap="round"/>'}
+</svg>`;
+const SERUM = flask(true), SERUM_LOST = flask(false);
 /** Icon nhỏ trên đầu từng người khi nhìn bằng mắt Quái Trùm: đầu và vai người, mũi nhọn chỉ xuống. */
 const PREY = '<svg viewBox="0 0 20 24" aria-label="Chiến Binh"><path class="rim" d="M10 1a4.6 4.6 0 0 1 3 8.1c3 1 5 3.5 5 6.9H12.6L10 22l-2.6-6H2c0-3.4 2-5.9 5-6.9A4.6 4.6 0 0 1 10 1z"/></svg>';
 /** Cỡ icon theo khoảng cách: tới `near` mét giữ nguyên cỡ, xa hơn nhỏ dần, không nhỏ hơn `min` lần để còn thấy. */
@@ -48,6 +57,17 @@ const esc = (t: string) => t.replace(/[&<>"]/g, '');
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const secs = (x: number) => Math.max(0, Math.ceil(x));
 const num = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
+
+/** Chỉ gộp điểm sát thương trong vòng. Các mốc 10.000 lặp lại nằm chung một dòng. */
+export function damagePointGroups(total: number, compact = false) {
+  const groups: number[] = [];
+  if (total >= 10) groups.push(total - total % 10);
+  if (total % 10 >= 5) groups.push(5);
+  const singles = total % 5;
+  if (compact && singles) groups.push(singles);
+  else for (let i = 0; i < singles; i++) groups.push(1);
+  return groups;
+}
 /** Tên phím thật người chơi đang gán. */
 const key = (id: 'use' | 'lastWeapon' | 'buy') => `<kbd>${esc(keybinds.label(id))}</kbd>`;
 /** Cỡ biển tên Quái Trùm / Chiến Giáp trên màn hình (khớp `.inf-boss` ở style.css). */
@@ -78,6 +98,7 @@ export class InfectionHud {
   /** Bớt rung, chớp, sương màn hình (tuỳ chọn trong Cài đặt › Hình ảnh). */
   reduced = false;
   onAct: (a: InfAction, v: unknown) => void = () => {};
+  onPoints: () => void = () => {};
   private root = document.createElement('div');
   private q = <T extends HTMLElement = HTMLElement>(s: string) => this.root.querySelector<T>(s)!;
   /** Nhóm đang mở trong cửa hàng; -1: đang ở bảng 7 nhóm. */
@@ -97,6 +118,9 @@ export class InfectionHud {
   private badges = new InfectionBadges();
   /** Số sát thương bay lên chỗ trúng, chung kiểu với Vượt ải (chỉ dùng phần số, huy hiệu đã có riêng). */
   readonly hits = new VucDaHits();
+  private feedback = document.createElement('div');
+  private pendingPoints = 0;
+  private roundDamagePoints = 0;
   /** Hồi máu của zombie đang xem: mốc nhịp trước, còn hiện chữ ngắt hồi tới lúc nào. */
   private mend = { id: -1, at: 0, brokenUntil: 0 };
   /** Ô kỹ năng đang hiện, để mảng đen hồi chiêu chạy mượt từng khung mà không dựng lại chữ. */
@@ -117,6 +141,12 @@ export class InfectionHud {
     this.board = new TabBoard(this.q('.inf-board'));
     this.q('.inf-panel').addEventListener('click', (e) => this.press((e.target as HTMLElement).closest('button')));
     this.q('.inf-marks').after(this.badges.el);
+    this.feedback.className = 'inf-feedback';
+    this.feedback.addEventListener('animationend', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.parentNode === this.feedback) el.remove();
+    });
+    this.q('.inf-board').before(this.feedback);
     this.root.prepend(this.hits.layer);
     this.veil.className = 'inf-morph';
     this.castEl.className = 'inf-cast';
@@ -128,6 +158,7 @@ export class InfectionHud {
     this.root.classList.toggle('hidden', !on);
     if (on) this.badges.ready(); else this.badges.clear();
     this.hits.clear();
+    this.clearFeedback();
     this.veil.innerHTML = this.q('.inf-scratch').innerHTML = this.q('.inf-cut').innerHTML = '';
     this.endCast();
     this.close();
@@ -258,7 +289,7 @@ export class InfectionHud {
   event(e: InfEvent, m: InfectionMode, p: Character) {
     const s = m.slot(p), name = (id: number | null) => { const c = m.char(id); return c ? (c === p ? 'Bạn' : esc(c.name)) : ''; };
     switch (e.t) {
-      case 'prep': this.note(`VÒNG ${e.round} / ${m.rules.rounds}`, `Chuẩn bị ${INFECTION.prepSeconds} giây. Bấm B để chọn vũ khí`, 5); break;
+      case 'prep': this.clearFeedback(); this.note(`VÒNG ${e.round} / ${m.rules.rounds}`, `Chuẩn bị ${INFECTION.prepSeconds} giây. Bấm B để chọn vũ khí`, 5); break;
       case 'selected':
         if (e.zombies.includes(p.id) && e.boss !== p.id) { this.morph(MORPH.infect, false); this.close(); this.open('class', m, p); }
         else if (e.boss === p.id) { this.morph(ZOMBIES.boss.look.glow, false); this.note('BẠN LÀ QUÁI TRÙM', `Cào hai lần để lây Chiến Binh còn huyết thanh. ${esc(keybinds.label('use'))}: ${ZOMBIES.boss.skill}`, 5, 'bad'); }
@@ -266,11 +297,12 @@ export class InfectionHud {
         break;
       case 'serum':
         if (e.id === p.id) { if (e.how !== 'parasite') this.scratch(); this.note('MẤT HUYẾT THANH', e.how === 'parasite' ? 'Đã chặn bom ký sinh. Trúng thêm một đòn là bị nhiễm' : 'Trúng thêm một đòn là bị nhiễm', 2.5, 'warn'); }
+        else if (e.by === p.id && e.how === 'claw') this.badge({ by: 'zombie', target: 'human', means: 'claw', absorbed: true, lethal: false }, e.id);
         else if (e.by === p.id) this.note('Đã phá huyết thanh', name(e.id), 1.5);
         break;
       case 'infected':
         if (e.id === p.id) { this.scratch(); this.morph(MORPH.infect, false); this.close(); this.q('.inf-note').classList.remove('on'); this.open('class', m, p); }
-        else if (e.by === p.id) this.note(`Đã lây ${name(e.id)}`, `${s.infections} Chiến Binh từ lúc hồi sinh`, 1.8);
+        else if (e.by === p.id) this.note(`Đã lây ${name(e.id)}`, this.nextLevel(s), 1.8);
         break;
       case 'mark':
         if (e.id === p.id) this.note('DÍNH KÝ SINH', 'Không tự gỡ được! Chạy lại gần đồng đội để họ bắn vào bọng sáng trên người', 3, 'bad');
@@ -369,6 +401,62 @@ export class InfectionHud {
   /** Người chơi trên máy này vừa hạ / lây nhiễm `victim` (sự kiện đã xác nhận): hiện huy hiệu. */
   badge(e: Strike, victim: number) { this.badges.strike(e, victim, performance.now() / 1000, this.reduced); }
 
+  private clearFeedback() {
+    this.roundDamagePoints = this.pendingPoints = 0;
+    this.feedback.replaceChildren();
+  }
+
+  /** Tách số nhận và gây ra. Khi quét nhiều mục tiêu, ưu tiên phía có mục tiêu trúng đòn. */
+  meleeDamage(hp: number, side = 0) {
+    if (!Number.isSafeInteger(hp) || !hp) return;
+    const kind = hp < 0 ? 'taken' : 'dealt';
+    const active = Array.from(this.feedback.querySelectorAll<HTMLElement>('.inf-melee-amount.' + kind));
+    const lanes = side < 0 ? [-1, -2, 1, 2] : side > 0 ? [1, 2, -1, -2] : [1, -1, 2, -2];
+    if (active.length >= lanes.length) active.shift()!.remove();
+    const lane = lanes.find((i) => !active.some((n) => Number(n.dataset.lane) === i))!;
+    const el = document.createElement('span');
+    el.className = 'vd-amount inf-melee-amount ' + kind;
+    el.dataset.lane = String(lane);
+    el.style.setProperty('--side', String(Math.sign(lane)));
+    el.style.setProperty('--row', String(Math.abs(lane) - 1));
+    el.textContent = (hp < 0 ? '−' : '') + Math.abs(hp);
+    this.feedback.append(el);
+  }
+
+  /** Gộp các mốc trong cùng khung hình, kể cả khi lựu trúng nhiều mục tiêu. */
+  damagePoints(points: number) { if (Number.isSafeInteger(points) && points > 0) this.pendingPoints += points; }
+
+  private updateFeedback(self: boolean, blocked: boolean) {
+    if (!this.pendingPoints && !this.feedback.childElementCount) return;
+    if (!self) { this.clearFeedback(); return; }
+    this.feedback.classList.toggle('calm', this.reduced);
+    this.feedback.style.visibility = blocked ? 'hidden' : '';
+    if (!this.pendingPoints) return;
+    const previous = this.roundDamagePoints;
+    this.roundDamagePoints += this.pendingPoints;
+    this.pendingPoints = 0;
+    this.feedback.querySelector('.inf-score-gain')?.remove();
+    const el = document.createElement('div');
+    el.className = 'inf-score-gain';
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', 'Sát thương trong vòng');
+    // Làm nổi cả mốc vừa gộp lẫn phần lẻ khi một phát vượt nhiều mốc.
+    let sum = 0;
+    // Màn hình nhỏ hoặc có bộ đếm FPS: chừa chỗ cho bảng hạ gục bằng cách ghi 1.000 ×N.
+    const compact = innerWidth <= 1100 || innerHeight < 680 || (innerHeight < 840 && document.body.classList.contains('fps-on'));
+    for (const points of damagePointGroups(this.roundDamagePoints, compact)) {
+      sum += points;
+      const tier = points >= 10 ? 10 : points >= 5 ? 5 : 1;
+      const row = document.createElement('div');
+      row.className = 'inf-score-row tier-' + tier + (sum > previous ? ' new' : '');
+      const times = points > tier ? ` ×${points / tier}` : '';
+      row.textContent = num(tier * SCORE.damagePer) + times;
+      el.append(row);
+    }
+    this.feedback.append(el);
+    this.onPoints();
+  }
+
   /** Dòng lây nhiễm trong bảng hạ gục: biểu tượng vết cào, `verb` đọc cho trình đọc màn hình và khi rê chuột. */
   feed(by: string, victim: string, verb: string, mine: boolean) {
     const box = document.getElementById('killfeed')!, el = document.createElement('div');
@@ -398,6 +486,7 @@ export class InfectionHud {
     this.html('.inf-alert', view.alive && r.combat ? this.alertHtml(m, view, s) : '');
     this.marks(m, view, s, camera, alpha);
     this.hits.update(camera, dt, this.reduced, !!this.panel || tabDown);
+    this.updateFeedback(view === p, !!this.panel || tabDown);
     this.board.calm = this.reduced;
     this.board.draw(tabDown, () => this.boardView(m, title));
   }
@@ -417,7 +506,7 @@ export class InfectionHud {
   /** Trên thanh có ảnh nhân vật (người dùng 2026-12-25): huyết thanh bên trái ảnh, sát thương dồn điểm bên phải. Chỉ phe Người. */
   private lineHtml(m: InfectionMode, c: Character, s: InfSlot) {
     if (!c.alive || s.role !== 'human') return '';
-    return `<div class="inf-serum${s.serum ? '' : ' lost'}">${SERUM}<span>${s.serum ? 'Có huyết thanh' : 'Mất huyết thanh'}</span></div>`
+    return `<div class="inf-serum${s.serum ? '' : ' lost'}">${s.serum ? SERUM : SERUM_LOST}<span>${s.serum ? 'Có huyết thanh' : 'Mất huyết thanh'}</span></div>`
       + (SCORE.damagePer && m.rules.combat ? `<div class="inf-gauge"><span>Sát thương ${num(s.damageLeft)}/${num(SCORE.damagePer)}</span><i><b style="width:${Math.floor((s.damageLeft / SCORE.damagePer) * 50) * 2}%"></b></i></div>` : '');
   }
 
@@ -431,6 +520,11 @@ export class InfectionHud {
     return this.mendHtml(m, c, s);
   }
 
+  /** Còn lây mấy người nữa thì lên cấp. */
+  private nextLevel(s: InfSlot) {
+    const next = evolution().at[s.level];
+    return next === undefined ? 'Đang ở cấp cao nhất' : `Lây ${next - s.infections} người nữa lên cấp ${s.level + 1}`;
+  }
   /** Dải huy hiệu cấp ở giữa, cùng chỗ với thanh biến Hero của người: cấp đã đạt xanh, cấp đang lên đỏ (đếm người đã lây), cấp sau xám. */
   private levelHtml(m: InfectionMode, c: Character, s: InfSlot) {
     if (!c.alive || s.role !== 'zombie' || m.turning(c)) return '';
@@ -561,7 +655,7 @@ export class InfectionHud {
     const s = m.slot(p);
     if (s.role === 'respawning') return `Hồi sinh sau ${secs(s.respawnAt - m.rules.time)} giây${s.boss ? '' : ` · ${esc(keybinds.label('buy'))}: đổi chủng`}`;
     if (m.turning(p)) return `${ZOMBIES[s.cls].name}, bắt đầu sau ${secs(s.turnUntil - m.rules.time)} giây · ${esc(keybinds.label('buy'))}: đổi chủng`;
-    if (s.role === 'eliminated') return view === p ? `${s.hero ? 'Chiến Giáp của bạn đã ngã' : 'Bạn đã bị kết liễu'}, chờ vòng sau` : `Đang xem ${esc(view.name)} · Click để đổi người`;
+    if (s.role === 'eliminated') return view === p ? `${s.hero ? 'Chiến Giáp của bạn đã ngã' : 'Bạn đã bị kết liễu'}, chờ vòng sau` : `Đang xem ${esc(view.name)} · Chuột trái: người tiếp · Chuột phải: người trước`;
     return p.alive && p.isSpawnProtected(m.g.time) ? 'Đang được bảo vệ, tấn công là mất' : '';
   }
 

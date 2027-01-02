@@ -209,7 +209,8 @@ const isShoe = (b: Block, mat: string) => mat === 'gear' && (isLeg(b) || (/Foot/
 /** Quần: chân và mảnh hông dưới thắt lưng. */
 const isPants = (b: Block) => isLeg(b) || (b.bone === 'Hips' && b.hi.y < 1.1);
 
-const DENIM_BLUE = 0x7890ad, DENIM_DARK = 0x5d7491, TRACK_RED = 0x85373a, TRACK_WHITE = 0xd8d6d0, KHAKI = 0xa3946f, KHAKI_DARK = 0x857859;
+/** Phe tấn công không mặc xanh dương, kẻo lẫn với đồ rằn ri của phe phòng thủ (người dùng 2027-01-02): áo bò nâu vàng, quần bò đen. */
+const DENIM = 0xad7630, DENIM_DARK = 0x885a22, DENIM_TRIM = 0x6b4519, DENIM_BLACK = 0x35312e, TRACK_RED = 0x85373a, TRACK_WHITE = 0xd8d6d0, KHAKI = 0xa3946f, KHAKI_DARK = 0x857859;
 
 const LOOKS: Record<RosterLook, LookDef> = {
   // Bỏ kính, ria mép
@@ -232,7 +233,10 @@ const LOOKS: Record<RosterLook, LookDef> = {
     { lo: [-0.021, 1.66, 0.1], hi: [0.021, 1.692, 0.1275], bone: 'Head', color: 0x465262 },
   ], (b, mat) => (mat === 'gear' && near(b.lo.y, 1.626) ? 'drop' : undefined)),
 
-  // Áo khoác bò dài tay, áo phông trắng ở cổ, quần xám đậm, mũ lưỡi trai đen; tay trần
+  // Áo cộc xăm trổ: giữ nguyên mẫu, chỉ quần bò xanh thành đen
+  t_xam_tro: { edit: (b, mat) => ((mat === 'cloth' || mat === 'pattern') && isPants(b) ? { color: DENIM_BLACK, to: 'denim' } : undefined), add: [] },
+
+  // Áo khoác bò nâu vàng dài tay, áo phông trắng ở cổ, quần xám đậm, mũ lưỡi trai đen; tay trần
   t_denim: {
     edit(b, mat) {
       const c = civilian(b, mat);
@@ -240,16 +244,16 @@ const LOOKS: Record<RosterLook, LookDef> = {
       if (mat === 'cloth' && b.bone === 'Head') return { color: 0x26262a };
       if (mat === 'cloth' && near(b.lo.y, 1.4) && near(b.lo.x, 0.055)) return { color: DENIM_DARK, to: 'denim' };
       if (mat === 'cloth' && near(b.lo.y, 1.5) && b.bone === 'Chest') return { color: DENIM_DARK, to: 'denim' };   // cổ áo
-      if (mat === 'cloth' && isTop(b)) return { color: DENIM_BLUE, to: 'denim' };
-      if (mat === 'skin' && /LowerArm/.test(b.bone)) return { color: DENIM_BLUE, to: 'denim' };
+      if (mat === 'cloth' && isTop(b)) return { color: DENIM, to: 'denim' };
+      if (mat === 'skin' && /LowerArm/.test(b.bone)) return { color: DENIM, to: 'denim' };
       if (mat === 'cloth' && isPants(b)) return { color: 0x4a4a4e };
       if (isShoe(b, mat)) return { color: 0x63503f };
       return undefined;
     },
     add: [
       { lo: [-0.125, 1.4, 0.104], hi: [-0.055, 1.46, 0.108], bone: 'Chest', color: DENIM_DARK },   // túi ngực còn lại
-      { lo: [-0.128, 1.452, 0.105], hi: [-0.052, 1.466, 0.1105], bone: 'Chest', color: 0x4d6382 },
-      { lo: [0.052, 1.452, 0.105], hi: [0.128, 1.466, 0.1105], bone: 'Chest', color: 0x4d6382 },
+      { lo: [-0.128, 1.452, 0.105], hi: [-0.052, 1.466, 0.1105], bone: 'Chest', color: DENIM_TRIM },
+      { lo: [0.052, 1.452, 0.105], hi: [0.128, 1.466, 0.1105], bone: 'Chest', color: DENIM_TRIM },
       { lo: [-0.045, 1.505, 0.05], hi: [0.045, 1.538, 0.079], bone: 'Chest', color: 0xdedbd4 },     // áo phông
       ...both([0.143, 0.905, -0.047], [0.237, 0.935, 0.047], 'LowerArm', DENIM_DARK),               // cổ tay áo
     ],

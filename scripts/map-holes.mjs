@@ -7,6 +7,7 @@
 // Bỏ qua: vật cao hơn 4,5 m (mái, ngọn cây trên đầu), mái vải che sạp, kính, đèn lồng (đạn xuyên qua là đúng), vật rất nhỏ,
 // biển hiệu mỏng treo cao hơn đầu.
 // Chạy: node scripts/map-holes.mjs [--map=hue,ha_noi,sai_gon] [--write]
+//   --near=x0,z0,x1,z1: chỉ soát vật có tâm trong vùng này (sửa một chỗ thì soát một chỗ, vài giây); không dùng chung với --write
 //   → production/qa/map-holes-<map>.json (danh sách lỗi); --write: ghi lại hộp bù cho các bản đồ đã soát.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -14,6 +15,8 @@ import { chromium } from 'playwright';
 
 const maps = (process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'hue,ha_noi,sai_gon').split(',');
 const write = process.argv.includes('--write'), add = process.argv.includes('--add');   // --add: giữ hộp bù cũ, chỉ thêm hộp cho chỗ còn hở (cành cây xiên)
+const zone = process.argv.find((a) => a.startsWith('--near='))?.slice(7).split(',').map(Number) ?? null;
+if (zone && write) throw new Error('--near chỉ để soát: ghi lại hộp bù thì phải soát cả bản đồ');
 const PATCH = 'src/world/maps/holePatch.json';
 const patch = JSON.parse(readFileSync(PATCH, 'utf8'));
 // SHOT_URL: dùng máy chủ đang chạy sẵn (không tự tải lại trang khi có người lưu tệp giữa lúc soát)
@@ -29,10 +32,13 @@ try {
     page.on('pageerror', (e) => console.log('pageerror', e.message));
     await page.addInitScript((m) => localStorage.setItem('diem-nong-settings', JSON.stringify({ map: m, quality: 'medium', volume: 0, voice: 'off', music: 'off', ambient: 'off' })), map);
     await page.goto(url, { waitUntil: 'load', timeout: 180000 });
+    // Sảnh chỉ dựng map lúc vào trận: bấm chơi rồi mới có hình để soát
+    await page.waitForFunction(() => !!window.__game, null, { timeout: 180000 });
+    await page.click('#play', { timeout: 120000 });
     await page.waitForFunction((m) => !!window.__game && window.__game.map.id === m && window.__game.mapRoot?.children.length > 0, map, { timeout: 180000 });
     await page.waitForTimeout(3000);
     const t0 = Date.now();
-    const res = await page.evaluate(async ({ old, rebuild }) => {
+    const res = await page.evaluate(async ({ old, rebuild, zone }) => {
       const col = await import('/src/world/collision.ts');
       const g = window.__game, root = g.mapRoot;
       // Soát lại từ đầu khi ghi: bỏ các hộp bù cũ khỏi danh sách hộp
@@ -66,6 +72,7 @@ try {
         const tri = [];
         for (let t = 0; t + 2 < n; t += 3) {
           const ps = [0, 1, 2].map((k) => W(idx ? idx.getX(t + k) : t + k));
+          if (zone && (ps[0][0] < zone[0] - 8 || ps[0][2] < zone[1] - 8 || ps[0][0] > zone[2] + 8 || ps[0][2] > zone[3] + 8)) continue;
           const vs = ps.map(vid);
           if (vs[0] === vs[1] || vs[1] === vs[2] || vs[0] === vs[2]) continue;
           par[find(vs[1])] = find(vs[0]); par[find(vs[2])] = find(vs[0]);
@@ -120,6 +127,7 @@ try {
         const [x0, y0, z0] = c.min, [x1, y1, z1] = c.max;
         const sx = x1 - x0, sy = y1 - y0, sz = z1 - z0;
         const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        if (zone && (cx < zone[0] || cz < zone[1] || cx > zone[2] || cz > zone[3])) continue;
         if (cx < M0 || cx > M1 || cz < M0 || cz > M1) continue;   // ngoài bản đồ (cảnh nền)
         if (sx > 14 || sz > 14 || y0 > 4.5) continue;               // vỏ nhà lớn / mái, vật trên cao
         if (Math.max(sx, sz) < 0.3 || sy < 0.15 || Math.min(sx, sz) < 0.06) continue;   // vật nhỏ, tấm mỏng, dây
@@ -223,7 +231,7 @@ try {
         fixes.push(...mine);
       }
       return { comps: comps.length, shots, walks, fixes };
-    }, { old: patch[map] ?? [], rebuild: write });
+    }, { old: patch[map] ?? [], rebuild: write, zone });
     writeFileSync(`production/qa/map-holes-${map}.json`, JSON.stringify({ comps: res.comps, shots: res.shots, walks: res.walks }, null, 1));
     console.log(map, '| vật:', res.comps, '| bắn xuyên:', res.shots.length, '| đi xuyên:', res.walks.length, '| hộp bù:', res.fixes.length, `| ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     if (write) patch[map] = res.fixes; else if (add) patch[map] = [...(patch[map] ?? []), ...res.fixes];

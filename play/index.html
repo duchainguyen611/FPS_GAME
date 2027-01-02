@@ -99,7 +99,7 @@
       </nav>
       <nav class="hub-tabs hub-right">
         <button id="open-guns" class="hub-tab" data-screen="guns"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h19v4h-7l-1 3H9l-1 4H4l1.500-7H2z"/></svg>Bộ sưu tập</button>
-        <button id="open-aim" class="hub-tab" data-screen="aim"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Luyện aim</button>
+        <button id="open-aim" class="hub-tab" data-screen="aim"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Khởi động</button>
         <button id="open-settings" class="hub-tab" data-screen="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Cài đặt</button>
         <button id="update-game" class="hub-tab hidden" title="Đã có bản game mới. Bấm để cập nhật">Có bản mới, cập nhật</button>
         <button id="exit-game" class="hub-tab hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Thoát game</button>
@@ -172,7 +172,7 @@
             <b id="on-mapname" class="on-ro"></b>
           </div>
           <label class="hub-label" id="on-difflabel">Độ khó bot</label>
-          <div class="pseg grid2" id="on-diffseg"><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button></div>
+          <div class="pseg grid3" id="on-diffseg"><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button><button data-v="nightmare">Ác mộng</button><button data-v="none" id="on-nobots">Không có bot</button></div>
           <b id="on-diffname" class="on-ro"></b>
           <div class="on-actions">
             <div id="on-vd-saves" class="vd-saves hidden"><select aria-label="Lượt đang tạm nghỉ"></select><button id="on-vd-continue">Tiếp tục</button></div>
@@ -187,8 +187,8 @@
           <ul id="on-ffa-list" class="on-slots"></ul>
         </div>
         <div class="on-teams">
-          <div class="hub-panel on-team blue"><div class="on-team-head"><h3>Đội Xanh</h3><span id="on-blue-c" class="on-count"></span><button data-team="blue">Vào đội này</button></div><ul id="on-blue" class="on-slots"></ul></div>
-          <div class="hub-panel on-team orange"><div class="on-team-head"><h3>Đội Cam</h3><span id="on-orange-c" class="on-count"></span><button data-team="orange">Vào đội này</button></div><ul id="on-orange" class="on-slots"></ul></div>
+          <div class="hub-panel on-team blue"><div class="on-team-head"><h3>Đội 1</h3><span id="on-blue-c" class="on-count"></span><button data-team="blue">Vào đội này</button></div><ul id="on-blue" class="on-slots"></ul></div>
+          <div class="hub-panel on-team orange"><div class="on-team-head"><h3>Đội 2</h3><span id="on-orange-c" class="on-count"></span><button data-team="orange">Vào đội này</button></div><ul id="on-orange" class="on-slots"></ul></div>
         </div>
       </div>
       <p id="on-status" class="on-status" role="status"></p>
@@ -197,7 +197,7 @@
     <!-- Bộ sưu tập súng: dựng ở src/ui/gunGallery.ts -->
     <section id="guns" class="hub-screen"></section>
 
-    <!-- Luyện aim: dựng ở src/ui/aimSetup.ts -->
+    <!-- Khởi động: dựng ở src/ui/aimSetup.ts -->
     <section id="aim" class="hub-screen"></section>
 
     <footer class="hub-foot"><span id="touch-note" class="hidden">Game cần chuột và bàn phím, hãy chơi trên máy tính. · </span><button id="install-app" class="linkish hidden">Cài Điểm Nóng vào máy (có launcher, chơi offline)</button> Phiên bản 1.0 · Made by <b>ndhhhhhh</b></footer>

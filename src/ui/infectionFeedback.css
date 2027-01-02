@@ -1,0 +1,82 @@
+/* Phản hồi cá nhân ở góc nhìn thứ nhất. Chừa trống tâm ngắm và huy hiệu hạ gục bên dưới. */
+.inf-feedback { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.inf-feedback .inf-melee-amount {
+  top: 50%;
+  left: 50%;
+  translate: calc(-50% + var(--side) * (3em + var(--row) * 3.6em)) calc(-50% - .9em - var(--row) * 1.45em);
+  font-size: clamp(22px, 3.2vh, 36px);
+  color: #ffdb85;
+  animation: inf-melee-fly .8s ease-out forwards;
+}
+.inf-feedback .inf-melee-amount.taken {
+  top: calc(50% + 4.5em);
+  color: #ff7158;
+  -webkit-text-stroke-color: #350908;
+}
+@keyframes inf-melee-fly {
+  0% { transform: scale(1.35); }
+  20% { transform: translate(calc(var(--side) * .6em), -.8em); }
+  68% { opacity: 1; }
+  100% { transform: translate(calc(var(--side) * 1.6em), -3.1em); opacity: 0; }
+}
+
+/* Giữ mốc lớn nhất ở đầu cột, thêm các mốc nhỏ dần xuống dưới. */
+.inf-score-gain {
+  /* Dùng khung nhìn làm mốc để đọc được cạnh dưới của #killfeed nằm ngoài #inf-hud. */
+  position: fixed;
+  right: 18px;
+  top: 33%;
+  display: grid;
+  text-align: center;
+  gap: 2px;
+  font: italic 900 clamp(13px, 1.45vh, 17px)/1.35 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  animation: inf-feedback-fade 2.25s ease-out forwards;
+}
+/* Chừa khoảng cách với bảng hạ gục khi nó mở rộng hoặc có bộ đếm FPS. */
+body.inf #killfeed { anchor-name: --inf-killfeed; }
+@supports (top: anchor(--inf-killfeed bottom)) {
+  .inf-score-gain { top: max(33%, anchor(--inf-killfeed bottom, 0px) + 10px); }
+}
+@supports not (top: anchor(--inf-killfeed bottom)) {
+  body.fps-on .inf-score-gain { top: max(33%, var(--fps-h, 80px) + 217px); }
+  @media (max-width: 1100px) {
+    .inf-score-gain { top: max(33%, 336px); }
+  }
+  @media (max-height: 700px) {
+    body.fps-on .inf-score-gain { top: max(33%, var(--fps-h, 80px) + 77px); }
+    .inf-score-gain { top: max(33%, 212px); }
+  }
+}
+.inf-score-row {
+  color: #fff5dc;
+  padding: 0 .45em 0 1.1em;
+  border-right: 2px solid currentColor;
+  background: linear-gradient(100deg, transparent, #101317b8 28%, #1013179c);
+  transform-origin: right;
+}
+.inf-score-row.tier-5 { color: #ffda65; }
+.inf-score-row.tier-10 { color: #ff9e4a; }
+.inf-score-row:not(.new) { opacity: .85; }
+@media (prefers-reduced-motion: no-preference) {
+  .inf-feedback:not(.calm) .inf-score-row.new { animation: inf-score-in .24s ease-out; }
+  .inf-feedback:not(.calm) .inf-score-row.new:not(.tier-1) { animation: inf-score-merge .38s ease-out; }
+}
+@keyframes inf-score-in {
+  from { opacity: 0; transform: translateX(.9em); }
+  50% { transform: translateX(-.2em); }
+}
+@keyframes inf-score-merge {
+  from { transform: scale(.8); }
+  32% { transform: scale(1.1); filter: brightness(1.7); }
+}
+@media (max-height: 700px), (max-width: 1100px) {
+  .inf-score-gain { font-size: 12px; }
+}
+@keyframes inf-feedback-fade { 75% { opacity: 1; } 100% { opacity: 0; } }
+.inf-feedback.calm .inf-melee-amount { animation-name: inf-feedback-fade; }
+@media (prefers-reduced-motion: reduce) {
+  .inf-feedback .inf-melee-amount { animation-name: inf-feedback-fade; }
+}

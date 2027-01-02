@@ -36,7 +36,7 @@ export function savedRuns() {
 }
 export function recordRun(run: Run, snap: Snapshot | null): boolean {
   const key = PREFIX + run.id, prev = read(key);
-  if (prev && (prev.run.status !== 'active' || prev.run.revision >= run.revision)) return false;
+  if (prev && (prev.run.status === 'failed' || prev.run.status === 'cleared' || prev.run.revision >= run.revision)) return false;
   try {
     localStorage.setItem(key, JSON.stringify({ run, snap, at: Date.now() }));
     return true;
@@ -47,9 +47,10 @@ export async function claimRun(id: string, revision: number): Promise<Snapshot |
   const claim = () => {
     const e = read(key);
     if (!e || !valid(e) || e.run.revision !== revision) return null;
-    const run: Run = { ...e.run, status: 'active', revision: revision + 1 };
+    // Nhận bản lưu mà không lấy mất: thoát giữa chừng thì lần sau vẫn vào lại từ đây; cả đội gục mới xoá. Số lần nhận tăng lên nên phiên cũ hết quyền ghi đè
+    const run: Run = { ...e.run, revision: revision + 1 };
     try {
-      localStorage.setItem(key, JSON.stringify({ run, snap: null, at: Date.now() }));
+      localStorage.setItem(key, JSON.stringify({ run, snap: { ...e.snap, run }, at: e.at }));
       return e.snap;
     } catch { return null; }
   };

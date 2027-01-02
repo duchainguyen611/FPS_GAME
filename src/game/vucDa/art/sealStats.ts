@@ -41,7 +41,7 @@ const STRIDE = { own: 3.4, other: 1.9, min: 3.2 };
 const NEAR = 2.3;
 
 /** Điều cần nhớ giữa hai khung của một người. */
-interface Seen { x: number; z: number; went: number; step: number; loading: boolean; stock: Map<string, number>; back: number; inFlag: Set<number> }
+interface Seen { x: number; z: number; went: number; step: number; loading: boolean; /** Khẩu cầm ở khung trước: đổi súng giữa lúc nạp không phải là nạp xong. */ gun: string; stock: Map<string, number>; back: number; inFlag: Set<number> }
 
 export class SealStats {
   private v: SealFrame | null = null; private next = new Map<string, number>(); private seen = new Map<number, Seen>();
@@ -212,12 +212,12 @@ export class SealStats {
     this.v = v;
     for (const c of v.chars) {
       const s = v.m.slots.get(c.id); if (!s) continue;
-      let q = this.seen.get(c.id); if (!q) this.seen.set(c.id, q = { x: c.pos.x, z: c.pos.z, went: 0, step: 0, loading: false, stock: new Map(), back: 0, inFlag: new Set() });
+      let q = this.seen.get(c.id); if (!q) this.seen.set(c.id, q = { x: c.pos.x, z: c.pos.z, went: 0, step: 0, loading: false, gun: c.weapon.def.id, stock: new Map(), back: 0, inFlag: new Set() });
       const moved = Math.hypot(c.pos.x - q.x, c.pos.z - q.z), loading = c.current === 'primary' && c.reloadEnd > v.m.host.time; q.x = c.pos.x; q.z = c.pos.z;
       if (!this.up(c) || !s.took.length) { q.went = 0; q.loading = false; q.stock.clear(); continue; }
       this.run(c, s, q, moved, v.dt);
-      if (q.loading && !loading && c.current === 'primary' && s.took.includes('loader') && c.weapon.mag > 0) this.loaded(c);
-      q.loading = loading;
+      if (q.loading && !loading && q.gun === c.weapon.def.id && c.current === 'primary' && s.took.includes('loader') && c.weapon.mag > 0) this.loaded(c);
+      q.loading = loading; q.gun = c.weapon.def.id;
       if (s.use && s.took.includes('winch_glove') && this.due(c, 'winch_glove')) this.crank(c);
       this.recovered(c, s, q);
       if (s.took.includes('war_flag')) this.rally(c, q);

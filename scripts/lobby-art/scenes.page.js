@@ -224,7 +224,7 @@ SCENES.online = {
   },
 };
 
-/* ── Luyện aim: thao trường, vừa lao vào vừa hạ một tên trước vách thấp, tên khác ló ra bắn lại ── */
+/* ── Khởi động: thao trường, vừa lao vào vừa hạ một tên trước vách thấp, tên khác ló ra bắn lại ── */
 SCENES.aim = {
   map: 'truong_ban', view: { x: 17.2, z: 0.4, yaw: Math.PI / 2 }, seed: 43,
   cam: { at: [2.7, 1.9, 0.75], to: [-0.34, -0.6, 1.2], fov: 49, roll: 5 },

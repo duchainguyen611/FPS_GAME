@@ -34,6 +34,8 @@ export const LIGHTING = {
 /** Không khí riêng của một bản đồ: chỉ đổi số đưa vào shader (màu, cường độ), không biên dịch lại. */
 export interface Mood {
   sun: number; sunK: number; sky: number; ground: number; skyK: number; env: number;
+  /** Độ sáng thấp nhất của màu bề mặt map (tuyến tính), xem setDarkFloor; bỏ trống = 0. */ floor?: number;
+  /** Hệ số tăng ánh trời ở sảnh; bỏ trống: LOBBY_FRAMING.skyBoost. */ lobby?: number;
   fog: number; /** Tầm nhìn của sương không khí (m). */ visibility: number;
   top: number; mid: number; low: number; glow: number; cloud: number;
   /** Mây: ngưỡng dưới, ngưỡng trên (thấp hơn: nhiều mây hơn), độ đục, cỡ (số lớn: mây nhỏ), chỗ lấy mẫu. Bỏ trống: mây chiều chung. */ clouds?: readonly [number, number, number, number, number];
@@ -62,10 +64,16 @@ const WINTER: Mood = {
 };
 /** Đích của cảnh kết Vực Đá: nắng sớm tràn xuống giếng mỏ. */
 export const VUC_DAWN = { sun: 0xffd6a0, sunK: 4.6, sky: 0xffe2c0, skyK: 1.9, fog: 0xe8b48c };
+/**
+ * 4 map đặt lõi (người dùng 2027-01-01: để Cao mà map tối đen như mức Thấp): trước dùng ánh trời 0,48 của DAY nên tường khuất nắng, gầm ban công,
+ * lòng quán gần đen; ba map làm sau đã ở 1,05–1,5. Thành Phố, Ngõ Nhỏ sân sáng màu nên thấp hơn một nấc cho khỏi bạc. Nay tăng ánh trời và ánh nắng hắt từ mặt đường lên, nắng giữ nguyên nên bóng đổ vẫn rõ.
+ * Đo bằng scripts/dark-spots.mjs.
+ */
+const CITY: Mood = { ...DAY, skyK: 1.5, ground: 0xa0937f, env: 0.42, floor: 0.07, lobby: 1 };
 /** Trời của 4 map đặt bom, hợp cảnh thiên nhiên bao quanh (world/outside): chỉ đổi màu dải trời, nắng và sương trong phố giữ nguyên. */
 const SKIES: Record<string, Mood> = {
-  hue: { ...DAY, top: 0x5f95cc, mid: 0xd4dfe5, low: 0xe6e1d6 }, ha_noi: { ...DAY, top: 0x669ad0, mid: 0xdce2e1, low: 0xeee0c8 },
-  sai_gon: { ...DAY, top: 0x5c98d2, mid: 0xd9e3e4, low: 0xeee1ca }, da_nang: { ...DAY, top: 0x4c92d4, mid: 0xc9e0ec, low: 0xe6e6de },
+  hue: { ...CITY, top: 0x5f95cc, mid: 0xd4dfe5, low: 0xe6e1d6 }, ha_noi: { ...CITY, skyK: 1.15, top: 0x669ad0, mid: 0xdce2e1, low: 0xeee0c8 },
+  sai_gon: { ...CITY, skyK: 1.15, top: 0x5c98d2, mid: 0xd9e3e4, low: 0xeee1ca }, da_nang: { ...CITY, top: 0x4c92d4, mid: 0xc9e0ec, low: 0xe6e6de },
 };
 export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : map === 'sa_pa' ? WINTER : SKIES[map] ?? DAY);
 
@@ -329,7 +337,7 @@ const GradeShader = {
     float rnd(vec2 fc) { fc += floor(fract(time * 7.13) * 64.0) * vec2(5.588238, 5.588238); return fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
-      if (bloomOn > 0.5) c.rgb += texture2D(tBloom, vUv).rgb;
+      if (bloomOn > 0.0) c.rgb += texture2D(tBloom, vUv).rgb * bloomOn;
       vec3 col = dnSafe(c.rgb);
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // Bóng tối hơi xanh lạnh, vùng sáng ấm — tạo chiều sâu màu
@@ -341,7 +349,14 @@ const GradeShader = {
       vec2 d = vUv - 0.5;
       col *= 1.0 - vignette * smoothstep(0.25, 0.85, length(d * vec2(1.15, 1.0)));
       if (grain > 0.0) col += (rnd(gl_FragCoord.xy) - 0.5) * grain * (0.3 + l);
+      // Vẽ thẳng ra màn hình (không có bước khử răng cưa nào sau đó) thì nén tông, đổi màu luôn ở đây, khỏi một lượt phủ màn hình và một ảnh
+      // trung gian. Làm tròn về số 16 bit như khi còn đi qua ảnh trung gian để từng điểm ảnh ra y như cũ. Vẽ vào bộ đệm thì hai dòng include không làm gì.
+      #ifdef TONE_MAPPING
+        col = vec3(unpackHalf2x16(packHalf2x16(col.rg)), unpackHalf2x16(packHalf2x16(vec2(col.b, 0.0))).x);
+      #endif
       gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`,
 };
 
@@ -355,10 +370,11 @@ function makeGtao(scene: THREE.Scene, camera: THREE.Camera) {
   // Lá cờ gợn sóng bằng shader: ảnh pháp tuyến / độ sâu của GTAO cũng phải gợn theo (không thì góc tối của tường sau
   // lá cờ phủ lên mặt cờ)
   addFlagWaveToOverride((p as unknown as { normalMaterial: THREE.Material }).normalMaterial);
-  // Bán kính 1,5 m: thấy rõ dưới ban công, mái sạp, chân tường mà không tạo quầng sáng giả ở mép (thử 0,7 / 1,5 / 3 m)
-  p.updateGtaoMaterial({ radius: 1.5, distanceExponent: 1, thickness: 2, scale: 1.5, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+  // Bán kính 1,2 m: thấy dưới ban công, mái sạp, chân tường. `thickness` nhỏ: vật đứng trước (lan can, cột) chỉ làm tối mặt tường ngay sát
+  // nó; để 2 m với scale 1,5 như trước thì tường phía sau có vệt đen như muội khói, mép trần có chấm đen (người dùng 2027-01-01)
+  p.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1, thickness: 0.6, scale: 1, samples: 12, distanceFallOff: 0.6, screenSpaceRadius: false });
   p.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-  p.blendIntensity = 1;
+  p.blendIntensity = 0.7;   // góc tối nhất vẫn còn 30 % sáng
   const hidden: THREE.Object3D[] = [];
   const q = p as unknown as { _overrideVisibility(): void; _restoreVisibility(): void };
   q._overrideVisibility = () => {
@@ -376,6 +392,16 @@ function makeGtao(scene: THREE.Scene, camera: THREE.Camera) {
   // lần nữa chỉ để có hai ảnh này: thêm ~170 lệnh vẽ và ~800 nghìn tam giác mỗi khung (2026-12-31)
   const n = p as unknown as AoFromDepth, redraw = p.render.bind(p);
   n.normalFromDepth = normalFromDepthMaterial();
+  n.calmAo = calmAoMaterial();
+  let past = calmTarget(), next = calmTarget(), last = 0;
+  const seen = new THREE.Matrix4(), cam = camera as THREE.PerspectiveCamera;
+  // Khói, cầu lửa (gasFx.ts) không ghi độ sâu: góc tối của tường SAU khói sẽ in đè lên khói, đứng trong khói vẫn thấy viền nhà và người.
+  // Xa quá 80 m thì bán kính 1,2 m chỉ còn vài điểm ảnh, góc tối chỉ là hạt nháy trên rừng, núi: tan dần tới 160 m là hết.
+  // Bộ khói trừ dần kênh trong suốt của ảnh cảnh; bước khử nhiễu đọc kênh đó để bỏ góc tối ở chỗ có khói, bước nhân trả kênh về 1.
+  n.pdMaterial.uniforms.tGas = { value: null };
+  n.pdMaterial.fragmentShader = n.pdMaterial.fragmentShader.replace('varying vec2 vUv;', 'varying vec2 vUv; uniform sampler2D tGas;').replace(/}\s*$/, '  gl_FragColor = vec4(mix(vec3(1.0), gl_FragColor.rgb, clamp(texture2D(tGas, vUv).a, 0.0, 1.0) * (1.0 - smoothstep(80.0, 160.0, -viewPos.z))), 1.0);\n}');
+  if (!n.pdMaterial.fragmentShader.includes('uniform sampler2D tGas')) throw new Error('Shader khử nhiễu GTAO của three đã đổi: khói sẽ lộ viền tường');
+  n.blendMaterial.blendSrcAlpha = THREE.OneFactor;
   // Nhân thẳng góc tối vào ảnh cảnh, không chép ảnh cảnh sang bộ đệm khác trước (mỗi lần chép là một lượt khử răng cưa 4 mẫu)
   p.needsSwap = false;
   p.output = GTAOPass.OUTPUT.Off;
@@ -389,20 +415,63 @@ function makeGtao(scene: THREE.Scene, camera: THREE.Camera) {
       n.normalFromDepth.uniforms.unproject.value.copy((camera as THREE.PerspectiveCamera).projectionMatrixInverse);
       n._renderPass(renderer, n.normalFromDepth, n.normalRenderTarget, 0x7777ff, 1);
     }
+    n.pdMaterial.uniforms.tGas.value = readBuffer.texture;
     redraw(renderer, writeBuffer, readBuffer, dt, mask);
     n.blendMaterial.uniforms.intensity.value = p.blendIntensity;
-    n.blendMaterial.uniforms.tDiffuse.value = n.pdRenderTarget.texture;
-    n._renderPass(renderer, n.blendMaterial, readBuffer);
+    let ao = n.pdRenderTarget;
+    if (depth) {
+      const { width, height } = ao, u = n.calmAo.uniforms, now = performance.now(), fresh = past.width !== width || past.height !== height;
+      if (fresh) { past.setSize(width, height); next.setSize(width, height); }
+      u.tNow.value = ao.texture; u.tPast.value = past.texture; u.tDepth.value = depth;
+      u.unproject.value.copy(cam.projectionMatrixInverse); u.back.value.multiplyMatrices(seen, cam.matrixWorld);
+      u.k.value = fresh ? 1 : Math.max(0.05, 1 - Math.exp((last - now) / AO_CALM_MS));
+      n._renderPass(renderer, n.calmAo, next); ao = next; next = past; past = ao;
+      seen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); last = now;
+    }
+    n.blendMaterial.uniforms.tDiffuse.value = ao.texture;
+    // Còn vẽ đè tiếp vào cùng bộ đệm khử răng cưa (súng trên tay) thì khỏi gộp mẫu ở đây: lượt đó sẽ gộp
+    const quad = n._fsQuad._mesh, samples = readBuffer.samples;
+    if (n.drawnOver) quad.onAfterRender = () => { readBuffer.samples = 0; };
+    try { n._renderPass(renderer, n.blendMaterial, readBuffer); }
+    finally { readBuffer.samples = samples; quad.onAfterRender = THREE.Object3D.prototype.onAfterRender; }
   };
   p.enabled = false;
   return p;
 }
 interface AoFromDepth {
-  normalFromDepth: THREE.ShaderMaterial; gtaoMaterial: THREE.ShaderMaterial; pdMaterial: THREE.ShaderMaterial;
+  normalFromDepth: THREE.ShaderMaterial; calmAo: THREE.ShaderMaterial; gtaoMaterial: THREE.ShaderMaterial; pdMaterial: THREE.ShaderMaterial;
   blendMaterial: THREE.ShaderMaterial; normalRenderTarget: THREE.WebGLRenderTarget; pdRenderTarget: THREE.WebGLRenderTarget; _renderGBuffer: boolean;
   /** Vẽ lại cả cảnh lấy pháp tuyến như bản cũ (để so ảnh). */
   redrawScene?: boolean;
+  /** Sau bước này còn lượt vẽ đè vào cùng bộ đệm. */
+  drawnOver?: boolean;
+  _fsQuad: { _mesh: THREE.Mesh };
   _renderPass(r: THREE.WebGLRenderer, m: THREE.Material, to: THREE.WebGLRenderTarget, color?: number, alpha?: number): void;
+}
+const calmTarget = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+/** Sau chừng này (ms) góc tối theo kịp khoảng hai phần ba khi cảnh đổi. */
+const AO_CALM_MS = 60;
+/**
+ * Trộn góc tối của khung này với các khung trước, lấy lại đúng chỗ đó trên khung trước theo góc quay và chỗ đứng cũ. Ở cỏ, lá, thanh mảnh chỗ nào
+ * cũng là mép nên góc tối tính lại mỗi khung một khác, cứ nhích chuột là lấm tấm nháy (người dùng 2027-01-02). Kẹp trong khoảng sáng tối của 3×3 ô
+ * quanh nó ở khung này, nên người chạy qua hay quay phắt không để lại vệt.
+ */
+function calmAoMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'goc-toi-em', depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    uniforms: { tNow: { value: null }, tPast: { value: null }, tDepth: { value: null }, unproject: { value: new THREE.Matrix4() }, back: { value: new THREE.Matrix4() }, k: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform sampler2D tNow, tPast; uniform highp sampler2D tDepth; uniform mat4 unproject, back; uniform float k;
+      void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy), top = textureSize(tNow, 0) - 1; float now = texelFetch(tNow, p, 0).r, lo = now, hi = now;
+        for (int i = 0; i < 9; i++) { float a = texelFetch(tNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), top), 0).r; lo = min(lo, a); hi = max(hi, a); }
+        vec4 v = unproject * vec4(vec3(vUv, textureLod(tDepth, vUv, 0.0).r) * 2.0 - 1.0, 1.0), q = back * vec4(v.xyz / v.w, 1.0);
+        vec2 uv = q.xy / q.w * 0.5 + 0.5, in2 = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+        float past = clamp(textureLod(tPast, uv, 0.0).r, lo, hi);
+        gl_FragColor = vec4(vec3(mix(past, now, q.w > 0.0 && in2.x * in2.y > 0.0 ? k : 1.0)), 1.0);
+      }`,
+  });
 }
 /** Pháp tuyến từ ảnh độ sâu: mỗi chiều lấy phía nào nối tiếp mặt phẳng tốt hơn, để mép vật không bị bẻ cong (như GTAOShader). */
 function normalFromDepthMaterial() {
@@ -442,11 +511,16 @@ export class PostFX {
   private composer: EffectComposer;
   private vmPass: RenderPass;
   private bloom: UnrealBloomPass;
+  /** Quầng sáng mạnh bằng mấy phần. Phim Vượt ải quay sát boss dưới nắng nên lông trắng (Hổ, Gà) loá mất nét: trong phim thì bớt đi. */ glow = 1;
   private grade: ShaderPass;
+  /** Nén tông, đổi màu: chỉ cần khi sau đó còn khử răng cưa trên ảnh đã nén tông (FXAA / SMAA); không thì bước chỉnh màu làm luôn. */
+  private output = new OutputPass();
   private fxaa: ShaderPass;
   private smaa: SMAAPass;
   /** Che sáng môi trường (GTAO): góc tường, gầm xe, khe cửa tối lại tự nhiên. Chỉ mức Cao (card rời) và Cực cao. */
   private gtao: GTAOPass;
+  /** GTAO đang chạy: bộ khói phải ghi độ che vào kênh trong suốt (makeGtao). */
+  get aoOn() { return this.enabled && this.gtao.enabled; }
   /** GTAO tính ở bao nhiêu phần độ phân giải (0 = tắt). */
   private aoScale = 0;
   private size = { w: 1, h: 1 };
@@ -495,7 +569,7 @@ void main() {`)
     quad.render = (r) => { if (quad.material !== this.bloom.blendMaterial) drawQuad(r); };
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.output);
     this.fxaa = new ShaderPass(FXAAShader);
     this.composer.addPass(this.fxaa);
     this.smaa = new SMAAPass();
@@ -532,6 +606,7 @@ void main() {`)
     this.resizeAo();
     this.fxaa.enabled = aa === 'fxaa';
     this.smaa.enabled = aa === 'smaa';
+    this.output.enabled = aa !== 'msaa';
     const type = this.floatOk && this.safe < 2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
     // Đổi số mẫu / kiểu phải tạo lại bộ đệm (đổi thuộc tính trên bộ đệm đã cấp phát khiến driver chạy đường chậm)
     // Cảnh, góc tối, súng trên tay vẽ vào bộ đệm 2 (khử răng cưa nhiều mẫu); các bước chỉnh ảnh phủ màn hình chỉ cần bộ đệm 1 thường
@@ -741,8 +816,9 @@ void main() {`)
       return;
     }
     this.vmPass.enabled = withViewModel;
+    (this.gtao as unknown as AoFromDepth).drawnOver = withViewModel;
     this.grade.uniforms.time.value = time % 100;
-    this.grade.uniforms.bloomOn.value = this.bloom.enabled ? 1 : 0;
+    this.grade.uniforms.bloomOn.value = this.bloom.enabled ? this.glow : 0;
     this.grade.uniforms.tBloom.value = this.bloom.enabled ? this.bloom.renderTargetsHorizontal[0].texture : null;
     this.resetBuffers();
     this.composer.render();
@@ -810,7 +886,13 @@ const surfU = {
   dnDetail: { value: flatLayers() as THREE.DataArrayTexture },
   dnNormalTex: { value: flatLayers() as THREE.DataArrayTexture },
   dnTexOn: { value: 0 },
+  dnFloor: { value: 0 },
 };
+/**
+ * Sàn độ sáng của màu bề mặt map: vật thật tối nhất (gỗ cháy, sơn đen) vẫn phản xạ chừng 4 % ánh sáng, còn màu tô trong map nhiều chỗ gần 0 nên
+ * ở chỗ râm thành mảng đen đặc. Màu tối hơn mức này được nâng lên, giữ sắc; màu sáng giữ nguyên.
+ */
+export function setDarkFloor(v: number) { surfU.dnFloor.value = v; }
 
 /** Bật / tắt ảnh bề mặt (đổi giá trị uniform, không biên dịch lại shader). */
 export function setSurfaceTextures(on: boolean) { surfU.dnTexOn.value = on ? 1 : 0; }
@@ -903,7 +985,7 @@ varying vec3 vDnPos;
 varying vec3 vDnNrm;
 uniform float dnStrength, dnBump;
 uniform highp sampler2DArray dnDetail, dnNormalTex;
-uniform float dnTexOn;
+uniform float dnTexOn, dnFloor;
 const float DN_TILE[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.tile)};
 const float DN_CONTRAST[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.contrast)};
 const float DN_NSTR[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.normal)};
@@ -974,7 +1056,11 @@ ${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
   #endif
           diffuseColor.rgb *= mix(1.0, g, dnStrength);
         }
-#endif`)
+#endif
+        if (dnFloor > 0.0) {
+          float dnMx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          diffuseColor.rgb += dnFloor * (1.0 - smoothstep(0.0, dnFloor * 4.0, dnMx)) * mix(vec3(1.0), diffuseColor.rgb / max(dnMx, 1e-4), 0.8);
+        }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #if DN_LAYER != -1 && !defined(DN_LITE)
         {
@@ -1164,6 +1250,8 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
       sunCol: { value: new THREE.Color(mood.glow) },
       cloudCol: { value: new THREE.Color(mood.cloud) },
       clouds: { value: [...(mood.clouds ?? CLOUDS)] },
+      // Đang đổi thời tiết (Vượt ải): lớp mây của trời mới, phần của nó, và độ rõ của trăng
+      cloudsNext: { value: [...CLOUDS] }, cloudK: { value: 0 }, moonK: { value: 1 },
       moon: { value: new THREE.Vector4(...(mood.moon ?? [0, 1, 0, 0])) },
     },
     vertexShader: /* glsl */ `
@@ -1176,7 +1264,7 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
     fragmentShader: /* glsl */ `
       uniform vec3 sunDir, top, mid, low, sunCol, cloudCol;
       uniform vec4 moon;
-      uniform float time, clouds[5];
+      uniform float time, clouds[5], cloudsNext[5], cloudK, moonK;
       varying vec3 vDir;
       ${NOISE_GLSL}
       // Mức Thấp (vẽ thẳng ra màn hình, xem DN_LITE): mây 3 lượt nhiễu thay vì 5, nhân lại cho mây dày như cũ
@@ -1199,17 +1287,18 @@ export function skyMaterial(sunDir: THREE.Vector3, mood: Mood = DAY) {
           // Trăng: đĩa sáng có vệt tối, quầng nhạt quanh
           vec3 md = normalize(moon.xyz); float ma = acos(clamp(dot(d, md), -1.0, 1.0)) / moon.w;
           vec3 mq = (d - md * dot(d, md)) / moon.w;
-          float sea = smoothstep(0.42, 0.68, fbm(mq * 1.7 + 9.0)), disc = smoothstep(1.0, 0.96, ma);
-          col += vec3(0.5, 0.47, 0.62) * 0.35 * exp(-max(ma - 1.0, 0.0) * 1.6);
+          float sea = smoothstep(0.42, 0.68, fbm(mq * 1.7 + 9.0)), disc = smoothstep(1.0, 0.96, ma) * moonK;
+          col += vec3(0.5, 0.47, 0.62) * 0.35 * exp(-max(ma - 1.0, 0.0) * 1.6) * moonK;
           col = mix(col, vec3(0.96, 0.94, 1.0) * (1.02 - 0.3 * sea - 0.12 * ma * ma), disc);
         }
         // Mây: chiếu lên mặt phẳng cao, mỏng dần về chân trời
         if (h > 0.02) {
-          vec2 uv = d.xz / (h + 0.18) * clouds[3] + clouds[4] + vec2(time * 0.004, time * 0.0015);
-          float c = fbm(vec3(uv, time * 0.002));
-          c = smoothstep(clouds[0], clouds[1], c) * smoothstep(0.02, 0.25, h);
+          vec2 flat2 = d.xz / (h + 0.18), wind = vec2(time * 0.004, time * 0.0015);
+          float c = smoothstep(clouds[0], clouds[1], fbm(vec3(flat2 * clouds[3] + clouds[4] + wind, time * 0.002))) * clouds[2];
+          if (cloudK > 0.0) c = mix(c, smoothstep(cloudsNext[0], cloudsNext[1], fbm(vec3(flat2 * cloudsNext[3] + cloudsNext[4] + wind, time * 0.002))) * cloudsNext[2], cloudK);
+          c *= smoothstep(0.02, 0.25, h);
           vec3 cloud = mix(vec3(1.0, 0.92, 0.82), vec3(1.15, 1.0, 0.85), pow(sd, 4.0)) * cloudCol;
-          col = mix(col, cloud * mix(0.85, 1.05, sd), c * clouds[2]);
+          col = mix(col, cloud * mix(0.85, 1.05, sd), c);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>

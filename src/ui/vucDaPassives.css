@@ -1,0 +1,21 @@
+/* Hàng icon của các ấn tự chạy (src/ui/vucDaPassives.ts): nhỏ hơn ô kỹ năng, nằm ngay trên dòng G / ấn / ~, dưới tâm ngắm. */
+.vd-pas { --z: 32px; position: absolute; left: 50%; bottom: 186px; transform: translateX(-50%); display: flex; gap: 7px; height: calc(var(--z) + 6px); }
+.vd-pas > div { position: relative; width: var(--z); }
+.vd-pas .an { width: var(--z); height: var(--z); } .vd-pas .an > svg { width: 62% !important; height: 62% !important; }
+.vd-pas .an > u { position: absolute; inset: 0; z-index: 2; visibility: hidden; }
+.vd-pas b { position: absolute; inset: 0 0 6px; display: grid; place-items: center; font: 700 15px/1 'Saira Semi Condensed', system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.vd-pas s { position: absolute; left: 1px; right: 1px; bottom: 0; height: 3px; visibility: hidden; background: rgba(0, 0, 0, 0.55); } .vd-pas s > u { display: block; height: 100%; width: calc(var(--k, 1) * 100%); background: #ffd34d; }
+/* Đang chờ: tối, không chữ, không vạch; vừa hồi xong thì nháy nhẹ một lần */
+.vd-pas .idle { opacity: 0.62; } .vd-pas .idle .an > svg { opacity: 0.6; } .vd-pas .idle .an > u { visibility: visible; background: rgba(6, 8, 10, 0.58); } .vd-pas .back { animation: pas-back 0.5s ease-out; }
+/* Đang có hiệu lực: sáng trọn, vạch vàng ngắn dần */
+.vd-pas .on, .vd-pas .armed { animation: pas-in 0.22s ease-out; } .vd-pas .on s { visibility: visible; }
+.vd-pas .armed s { visibility: visible; } .vd-pas .armed s > u { width: 100%; background: #4fe0b8; }
+/* Đang hồi: mờ, màn tối quét vòng, số giây ở giữa */
+.vd-pas .cool { opacity: 0.85; } .vd-pas .cool .an > svg { opacity: 0.55; } .vd-pas .cool .an > u { visibility: visible; background: conic-gradient(transparent calc((1 - var(--k, 1)) * 1turn), rgba(6, 8, 10, 0.74) 0); }
+@keyframes pas-in { from { transform: scale(1.25); } } @keyframes pas-back { from { opacity: 1; filter: brightness(2.2); } }
+/* Gợi ý lúc nghỉ nhường chỗ; mở bảng thì cất như các ô khác */
+#vd-hud:has(.vd-pas > div) .vd-tip { bottom: 234px; }
+body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) .vd-pas { visibility: hidden; } body.vuc:has(#vd-hud :is(.vd-panel, .vd-board):not(.hidden)) .vd-pas * { visibility: hidden; }
+@media (max-height: 800px) { .vd-pas { --z: 28px; gap: 6px; bottom: 182px; } .vd-pas b { font-size: 13px; } }
+@media (max-height: 700px) { .vd-pas { --z: 24px; bottom: 180px; } .vd-pas b { font-size: 12px; } .vd-use { top: 55%; } }
+@media (prefers-reduced-motion: reduce) { .vd-pas .on, .vd-pas .armed, .vd-pas .back { animation: none; } }

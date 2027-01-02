@@ -4,16 +4,17 @@ import { BOSS_RULES as BR, BOSSES, dodge } from './config';
 import { room } from '../../world/kheVong/layout';
 import { LOOKS } from './devices';
 import type { VucDaMode } from './mode';
+import { SIDE_TEXT } from './sideTypes';
 import { dist, inside } from './strikes';
 
 export function objective(m: VucDaMode, p: Character, f = 'F'): string {
-  const left = Math.ceil(m.left), b = m.boss, task = m.task, next = BOSSES[m.run.order[m.floor]];
+  const left = Math.ceil(m.left), b = m.boss, task = m.task, no = m.pickNo, next = BOSSES[m.run.order[no]];
   if (m.frozen) return `Tiếp tục sau ${Math.ceil(m.thaw)} giây`;
   switch (m.phase) {
     case 'prep': case 'station': return `${m.phase === 'station' ? 'Trước trận boss' : 'Chuẩn bị'} · ${left}s · B chọn súng · ${m.slot(p).ready ? 'Đã sẵn sàng' : 'R sẵn sàng'}`;
     case 'gap': return `${m.wave + 1 === m.waves ? 'Đến trạm nghỉ' : 'Hiệp kế tiếp'} sau ${left} giây`;
     case 'hint': return `Điềm báo · ${next?.hint ?? ''} · ${left}s`;
-    case 'gift': { const s = m.slot(p), g = GIFTS[s.offer[s.pick]]; return g ? `Đã chọn ${g.name} · chờ đồng đội · ${left}s` : `Ải ${m.floor + 1} · ${next?.name ?? ''} · B chọn ấn · ${left}s`; }
+    case 'gift': { const s = m.slot(p), g = GIFTS[s.offer[s.pick]]; return g ? `Đã chọn ${g.name} · chờ đồng đội · ${left}s` : `Ải ${no + 1} · ${next?.name ?? ''} · B chọn ấn · ${left}s`; }
     case 'march': { const g = m.march; if (!g) return ''; const n = m.walked(); return g.step === 1 ? 'Giữ nguyên vị trí · cổng trước đang mở' : `Đi qua cổng tới ${room(g.to).name} · ${n.in}/${n.all} người${left <= 30 ? ` · ${left}s` : ''}`; }
     case 'defeat': return 'Cả đội đã gục';
     case 'wave':
@@ -25,6 +26,8 @@ export function objective(m: VucDaMode, p: Character, f = 'F'): string {
     case 'boss': {
       if (!b) return '';
       const d = BOSSES[b.kind].phases[b.phase], hit = b.attacking && b.action ? dodge(`${b.kind}:${b.action}`) : null;
+      if (b.fin === 2) return 'Trúng đòn kết liễu';
+      if (b.fin) return hit ? `${hit.name} · ${hit.tip}` : `Đạn không giết được nữa · làm ${m.side ? SIDE_TEXT[m.side.kind].name : 'nhiệm vụ'} để kết liễu`;
       if (b.weak) return `Bắn vào ${d.spot}`;
       if (b.puzzle.active) return stepHint(m, p, f);
       if (b.state === 'shift' || b.state === 'intro') return '';
@@ -67,16 +70,17 @@ export function lureSpot(m: VucDaMode, p: Character): { x: number; y: number; z:
 /** Việc phải làm ngay ở bước đang chờ. */
 function stepHint(m: VucDaMode, p: Character, f: string): string {
   const b = m.boss!, pz = b.puzzle, st = pz.current!, mine = b.target === p.id;
+  const help = m.up().some((c) => !c.human) ? ' · bạn không làm thì bot làm' : '';
   if (pz.s.wait) return `${mine ? 'Nó nhắm bạn, né đòn này' : 'Né đòn này'} rồi ${low(st.text)}`;
   switch (st.t) {
     case 'bait':
       if (b.kind === 'ngo' && b.phase === 0) return 'Ghi đã đổi, tránh khỏi đường ray';
       if (lureSpot(m, p)) return pz.def.pair && !mine ? 'Đứng vào vòng xanh để dụ, thấy vùng đỏ thì né' : 'Nó đang nhắm bạn: đứng vào vòng xanh, thấy vùng đỏ thì né';
       return mine || b.threatens(p) ? 'Vùng đánh đã khoá, né ra' : `Nó đang nhắm ${m.char(b.target)?.name ?? 'đồng đội'}, sẵn sàng làm bước sau`;
-    case 'use': return `Tới chỗ có dấu, giữ ${f} · ${pz.need(st) > 1 ? 'bot lo chỗ còn lại' : 'việc này bạn phải tự làm'}`;
+    case 'use': return `Tới chỗ có dấu, giữ ${f}${help}`;
     case 'shoot': if (lureSpot(m, p)) return 'Đứng vào vòng xanh rồi bắn vào chỗ có dấu ngắm, nó sẽ lao về phía bạn';
-      return 'Bắn vào chỗ có dấu ngắm tới khi vỡ · bạn bắn trước, bot bắn theo';
-    case 'stand': return 'Đứng lên tấm đang sáng gần bạn · bot đứng tấm kia';
+      return `Bắn vào chỗ có dấu ngắm tới khi vỡ${help}`;
+    case 'stand': return `Đứng lên tấm đang sáng gần bạn${help}`;
   }
 }
 const low = (s: string) => s[0].toLowerCase() + s.slice(1);
@@ -84,6 +88,6 @@ const low = (s: string) => s[0].toLowerCase() + s.slice(1);
 /** Ô gợi ý đen giữa màn hình chỉ hiện ở ải đầu và chỉ lúc nghỉ, vào đánh là tắt (người dùng 2026-12-30). */
 export const tipTime = (floor: number, phase: string) => floor === 1 && (phase === 'prep' || phase === 'gap' || phase === 'station');
 export const TIPS: Record<string, string> = {
-  start: 'Giữ F để thao tác và cứu người. E, Q, C, X dùng ấn bấm phím, H xem các ấn đang có, G tự băng bó hồi máu cho mình. Chuột giữa chỉ mục tiêu cho bot. F2 đề nghị lưu và rời.',
-  armour: 'Boss mặc giáp kín, giáp không tự mở. Làm lần lượt các bước hiện dưới thanh máu thì mới lộ điểm yếu. Bot phá cùng bạn, nhưng bạn phải ra tay trước.',
+  start: 'Giữ F để thao tác và cứu người. E, Q, C, X dùng ấn bấm phím, H xem các ấn đang có, G tự băng bó hồi máu cho mình. Chuột giữa chỉ mục tiêu cho bot. Hạ xong boss có trực thăng thả thang dây cạnh cổng, lại gần bấm F2 để lưu game và về sảnh.',
+  armour: 'Boss mặc giáp kín, giáp không tự mở. Cả đội làm lần lượt các bước hiện dưới thanh máu thì mới lộ điểm yếu. Bạn hay bot làm đều được.',
 };

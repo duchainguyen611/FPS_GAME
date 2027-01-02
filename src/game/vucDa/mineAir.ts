@@ -35,7 +35,7 @@ export const AIR = {
 
 const VS = /* glsl */ `
 attribute vec4 aSeed; attribute float aKind;   // 0 bụi, 1 hơi nước, 2 tàn than, 3 thứ rơi riêng của sân
-uniform float uTime, uScale; uniform vec3 uBox, uWind, uFall; uniform vec2 uGrain; varying float vA, vKind, vSeed; varying vec3 vCol;
+uniform float uTime, uScale; uniform vec3 uBox, uWind, uFall; uniform vec2 uGrain; uniform float uFade; varying float vA, vKind, vSeed; varying vec3 vCol;
 void main() {
   vec3 p; float s; vKind = aKind; vSeed = aSeed.w;
   if (aKind < 0.5) {
@@ -54,6 +54,7 @@ void main() {
   }
   vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(s * uScale / max(0.3, -mv.z), 1.0, 300.0);
   vA *= aKind < 0.5 || aKind > 2.5 ? smoothstep(0.6, 1.8, -mv.z) : aKind < 1.5 ? smoothstep(2.0, 7.0, -mv.z) : 1.0;
+  if (aKind > 0.5) vA *= uFade;   // đang sang sân kế: thứ bay của sân cũ mờ dần, bụi quanh người thì giữ
 }`;
 const FS = /* glsl */ `
 uniform float uTime; uniform vec2 uGrain;
@@ -78,7 +79,7 @@ void main() {
   c += side / max(l, 0.05) * (aUv.x - 0.5) * 2.0 * aShaft.x; vec4 mv = viewMatrix * vec4(c, 1.0); gl_Position = projectionMatrix * mv; vA = smoothstep(0.12, 0.5, l) * smoothstep(3.0, 11.0, -mv.z);
 }`;
 const SHAFT_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uCol; varying vec2 vUv; varying float vA, vSeed;
+uniform float uTime, uFade; uniform vec3 uCol; varying vec2 vUv; varying float vA, vSeed;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -87,7 +88,7 @@ void main() {
   gl_FragColor = vec4(uCol, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * a * vA * ${AIR.shaft.toFixed(3)}, 0.0);
+  gl_FragColor = vec4(gl_FragColor.rgb * a * vA * uFade * ${AIR.shaft.toFixed(3)}, 0.0);
 }`;
 
 /** Dựng lớp không khí; `update` mỗi khung chỉ đổi giờ. */
@@ -97,12 +98,14 @@ export class MineAir {
   private t = 0;
   private points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>; private shafts: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private at = '';
   constructor() {
-    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uTime: { value: 0 }, uScale: { value: 700 }, uBox: { value: new THREE.Vector3(...AIR.box) }, uWind: { value: new THREE.Vector3() }, uFall: { value: new THREE.Color() }, uGrain: { value: new THREE.Vector2() } }, ...PREMUL }); m.name = 'vucda-air';
+    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uTime: { value: 0 }, uScale: { value: 700 }, uBox: { value: new THREE.Vector3(...AIR.box) }, uWind: { value: new THREE.Vector3() }, uFall: { value: new THREE.Color() }, uGrain: { value: new THREE.Vector2() }, uFade: { value: 1 } }, ...PREMUL }); m.name = 'vucda-air';
     const points = this.points = new THREE.Points(new THREE.BufferGeometry(), m), scale = pointScale(m); this.keep(points, (r, s, c) => scale(r, s, c)); points.renderOrder = 7;
-    const sm = new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() }, uCol: { value: new THREE.Color(0xffdcae).multiplyScalar(2) } }, ...PREMUL, side: THREE.DoubleSide }); sm.name = 'vucda-shaft';
+    const sm = new THREE.ShaderMaterial({ vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, uniforms: { uTime: { value: 0 }, uFade: { value: 1 }, uSun: { value: new THREE.Vector3(...LIGHTING.sunPosition).normalize() }, uCol: { value: new THREE.Color(0xffdcae).multiplyScalar(2) } }, ...PREMUL, side: THREE.DoubleSide }); sm.name = 'vucda-shaft';
     const shafts = this.shafts = new THREE.Mesh(new THREE.BufferGeometry(), sm); this.keep(shafts); shafts.renderOrder = 8;
     this.enter(1);
   }
+  /** Thứ bay và luồng nắng của sân `stage` với độ rõ `fade` 0…1. */
+  show(stage: number, fade: number) { this.enter(stage); for (const m of this.mats) m.uniforms.uFade.value = fade; }
   /** Chuyển sang không khí của sân `stage`: chỉ thay vài trăm đỉnh, không tạo vật liệu. */
   enter(stage: number) {
     const fall = FALL[stage], key = String(stage); if (key === this.at) return; this.at = key;

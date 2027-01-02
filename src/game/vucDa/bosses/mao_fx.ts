@@ -106,10 +106,10 @@ export class MaoFx {
     this.dust.setColorAt(i, tint.setHex(hex).multiplyScalar(strength));
   }
 
-  update(b: BossPose, t: number, m2: number, m3: number, eyes: number, pose: { th: number; tr: number; tc: number }) {
+  update(b: BossPose, t: number, m2: number, m3: number, eyes: number, pose: { th: number; tr: number; tc: number }, film: { flare: number; claw: number } | null = null) {
     const { th: power, tr: lift, tc: size } = pose;
     const { disk, dust } = this, B = this.k.bone;
-    const dead = b.state === 'dead', intro = b.state === 'intro', age = t - b.at;
+    const dead = b.state === 'dead', age = t - b.at;
     const full = dead ? span(age, 0.39, 1.52) : 0, drain = dead ? span(age, 2.11, 3.52) : 0;
     const fade = dead ? 1 - span(age, 3.2, 3.6) : 1, rise = dead ? 1 : span(m2, 0.19, 0.99);
     const y = mix(8.15, 9.85, m3) + lift + 0.11 * Math.sin(t * 0.9);
@@ -130,24 +130,19 @@ export class MaoFx {
     for (const eye of [B.matL, B.matR]) {
       spot.set(0, 0, -0.11).applyQuaternion(eye.quaternion).add(eye.position);
       this.glow(spot, 0.49, 0.263, eyes * 0.36);
-      if (intro) this.glow(spot, 1.26, 0.081, 0.46 * eyes * (1 - span(b.introT, 0.51, 1.05)), 0xe986ff);
+      if (film && film.flare > 0) { this.glow(spot, 1.9, 0.1, 0.8 * film.flare, 0xe986ff); this.glow(spot, 0.7, 0.42, 0.5 * film.flare); }
     }
-    // Bốn điểm loé bám đầu vuốt phải khi quét ngang ống kính.
-    if (intro && b.introT > 4.74 && b.introT < 5.56) {
-      const amount = span(b.introT, 4.74, 5.07) - span(b.introT, 5.27, 5.56);
-      for (let i = 0; i < 4; i++) {
-        spot.set((i - 1.5) * 0.352, -0.207, -1.052 + Math.abs(i - 1.5) * 0.09)
-          .applyQuaternion(B.fiR.quaternion).add(B.fiR.position);
-        this.glow(spot, 0.37, 0.18, 1.3 * amount, 0xb265ff);
-      }
+    // Phim ra mắt: đầu bốn móng trái ánh lên lúc giơ giữ vầng trăng.
+    if (film && film.claw > 0.02) for (let i = 0; i < 4; i++) {
+      spot.set((i - 1.5) * 0.352, -0.207, -1.052 + Math.abs(i - 1.5) * 0.09).applyQuaternion(B.fiL.quaternion).add(B.fiL.position);
+      this.glow(spot, 0.3, 0.16, 0.8 * film.claw, 0xcfd2f4);
     }
-    const burst = intro ? span(b.introT, 2.43, 2.65) - span(b.introT, 2.7, 3.5) : 0;
-    const field = Math.max(m2, burst, dead ? 1 : 0);
+    const field = Math.max(m2, dead ? 1 : 0);
     if (field && fade) {
       for (let i = 0; i < 48; i++) {
         const u = (i * 0.618 + t * 0.183) % 1, a = 2.23 * i + t * 0.43;
-        const r = 3.54 + 1.09 * Math.sin(i * 7.3 + t) + burst * 1.8;
-        spot.set(Math.cos(a) * r, (0.86 + u * y) * (1 - burst * 0.88), Math.sin(a) * r * 0.63 + 1);
+        const r = 3.54 + 1.09 * Math.sin(i * 7.3 + t);
+        spot.set(Math.cos(a) * r, 0.86 + u * y, Math.sin(a) * r * 0.63 + 1);
         if (dead) spot.lerp(disk.position, drain);
         const w = field * fade * (0.04 + 0.092 * Math.sin(u * Math.PI));
         this.glow(spot, w, w * 1.5, 0.94 * Math.sin(Math.PI * u), i % 3 ? 0xc781ff : 0xffe6ff);

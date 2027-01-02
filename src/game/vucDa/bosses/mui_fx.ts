@@ -51,11 +51,12 @@ export class MuiFx {
     this.snow.setMatrixAt(this.snow.count++,this.matrix);
   }
 
-  update(t:number,intro:number,death:number,p2:number,p3:number,light:number,rage:number,open:number){
+  /** `blow`: cú dội xuống đất trong phim ra mắt, 0…1. */
+  update(t:number,blow:number,death:number,p2:number,p3:number,light:number,rage:number,open:number){
     this.reset();
     if(death>=4.12)return;
     const {rig,p,snow}=this;
-    const impact=Math.max(bump(intro,1.94,2.106,2.241,2.842),bump(intro,5.211,5.416,5.582,6.29),
+    const impact=Math.max(blow,
       bump(death,.693,1.046,1.17,1.534),bump(death,2.089,2.32,2.48,3.247));
     const shine=light*(1+.57*rage)*(1-.69*open);
     for(let k=-1;k<=1;k+=2){

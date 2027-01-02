@@ -2,7 +2,7 @@
  * Đo tay lún vào súng ở góc nhìn thứ nhất: mỗi khung hình (đồng hồ giả, đúng 1/60 giây mỗi bước nên không phụ thuộc máy nhanh chậm)
  * lấy điểm trên mặt bàn tay và ống tay, xét điểm nào nằm TRONG khối súng (thân, nòng, băng đạn, khóa nòng) và sâu bao nhiêu mm.
  * In theo pha: cầm yên, bắn, xem súng, rút, nạp. Tay = bàn tay + ngón, ống = cổ tay + tay áo.
- * Dùng: SHOT_URL=http://localhost:5199/ node scripts/gun-hand-clash.mjs <attack|defend> [--chi-tiet] [--nap: chỉ đo lúc nạp] [--ong: chỉ đo lúc tháo rồi lắp ống giảm thanh; thêm --quet=x,x/y,y/z,z để thử nhiều độ vòng tay MUFFLE_GUN.bow] <mã súng…>   (máy chủ: scripts/shot-server.mjs)
+ * Dùng: SHOT_URL=http://localhost:5199/ node scripts/gun-hand-clash.mjs <attack|defend> [--chi-tiet] [--nap: chỉ đo lúc nạp] [--xem hoặc --xem=k,k/vào/xong,…: chỉ đo lúc xem súng, thử từng mức LOOK_FORE] [--ong: chỉ đo lúc tháo rồi lắp ống giảm thanh; thêm --quet=x,x/y,y/z,z để thử nhiều độ vòng tay MUFFLE_GUN.bow] <mã súng…>   (máy chủ: scripts/shot-server.mjs)
  */
 import { chromium } from 'playwright';
 const args = process.argv.slice(2), detail = args.includes('--chi-tiet'), reloadOnly = args.includes('--nap'), tubeOnly = args.includes('--ong'), sweep = args.find((a) => a.startsWith('--quet='))?.slice(7), [side, ...guns] = args.filter((a) => !a.startsWith('--')), base = process.env.SHOT_URL ?? 'http://localhost:5199/';
@@ -35,6 +35,12 @@ await page.evaluate(async (side) => {
         for (const dir of [1, -1]) { let n = dir > 0 ? wp : wn; for (const [d, s] of hit.filter((h) => h[0] * dir > 0).sort((x, y) => Math.abs(x[0]) - Math.abs(y[0]))) { n -= s * dir; if (n <= 0) { best = Math.min(best, Math.abs(d)); break; } } } }
       return inside >= 2 && best < 1 ? best : 0; }
   }
+  /** Chỉ đo lúc xem súng (từng khung 1/60 giây); k: mức LOOK_FORE thử (null = giữ nguyên). */
+  window.__look = async (id, k) => {
+    const { LOOK_FORE } = await import('/src/game/fpHandRig.ts'); if (k !== null) { const [v, a, b, ...e] = k.split('/').map(Number); LOOK_FORE[id].elbow = e.length ? e : [0, 0, 0]; LOOK_FORE[id].k = v; if (b) LOOK_FORE[id].on = [a, b]; } window.__lookOnly = true; const rows = (await window.__clash(id)).xem, o = {};
+    for (const [p, r] of rows) for (const [n, e] of Object.entries(r)) if (e.d > 0.5) { const x = (o[n] ??= { d: 0, k: 0 }); x.k++; if (e.d > x.d) { x.d = e.d; x.p = p; x.n = e.n; x.at = e.at; } if (/^ống/.test(n)) (o.ds ??= []).push(`${p.toFixed(2)}:${e.d.toFixed(0)}`); }
+    const ds = o.ds; delete o.ds; return Object.entries(o).sort().map(([n, x]) => `${n} sâu ${x.d.toFixed(1)}mm (${x.n} điểm quá 3mm) @${x.p.toFixed(2)}s, ${x.k} khung, ${x.at}`).join(' · ') + (ds ? `\n     ống tay (giây:mm) ${ds.join(' ')}` : '') || 'sạch hẳn';
+  };
   const MOVE = /^(Magazine|Bolt|Pump|Barrels|Shell|Suppressor)/;
   window.__clash = async (id) => {
     const me = g.player, w = window.__newWeapon(id), step = window.__step; me.slots.primary = w; me.current = 'knife'; me.switchTo('primary', g.time);
@@ -46,8 +52,9 @@ await page.evaluate(async (side) => {
     const a = new V3(), b = new V3(), c = new V3(), q = new V3(), im = new M4();
     const measure = (phase, prog) => { const vg = g.viewmodel.guns.get(id).g; vg.updateWorldMatrix(true, true); const inv = solids.map((s) => new M4().copy(s.node.matrixWorld).invert()), r = {}; const sm = new Set(arm.map((x) => x[0])); for (const m of sm) m.skeleton.update();
       for (const [o, t, lab] of arm) { o.getVertexPosition(t[0], a).applyMatrix4(o.matrixWorld); o.getVertexPosition(t[1], b).applyMatrix4(o.matrixWorld); o.getVertexPosition(t[2], c).applyMatrix4(o.matrixWorld);
-        for (const [x, y] of lab[0] === 't' ? N_HAND : N_ARM) { for (let s = 0; s < solids.length; s++) { if (!solids[s].node.visible) continue; q.set(a.x * (1 - x - y) + b.x * x + c.x * y, a.y * (1 - x - y) + b.y * x + c.y * y, a.z * (1 - x - y) + b.z * x + c.z * y).applyMatrix4(inv[s]); const d = solids[s].depth([q.x, q.y, q.z]) * 1000; if (d > 0) { const e = (r[lab] ??= { d: 0, n: 0, at: '' }); if (d > 3) e.n++; if (d > e.d) { e.d = d; e.at = `${solids[s].node.name.replace(/Weapon_.*/, 'thân')}(${q.x.toFixed(3)},${q.y.toFixed(3)},${q.z.toFixed(3)})`; } } } } }
+        for (const [x, y] of lab[0] === 't' ? N_HAND : N_ARM) { for (let s = 0; s < solids.length; s++) { if (!solids[s].node.visible) continue; q.set(a.x * (1 - x - y) + b.x * x + c.x * y, a.y * (1 - x - y) + b.y * x + c.y * y, a.z * (1 - x - y) + b.z * x + c.z * y).applyMatrix4(inv[s]); const d = solids[s].depth([q.x, q.y, q.z]) * 1000; if (d > 0) { const e = (r[lab] ??= { d: 0, n: 0, at: '' }); if (d > 3) e.n++; if (d > e.d) { e.d = d; e.at = `${solids[s].node.name.replace(/Weapon_.*_L$/, 'thân súng trái').replace(/Weapon_.*/, 'thân')}(${q.x.toFixed(3)},${q.y.toFixed(3)},${q.z.toFixed(3)})`; } } } } }
       rows[phase].push([prog, r]); };
+    if (window.__lookOnly) { for (let i = 0; i < w.def.drawTime * 60 + 46; i++) step(); build(); g.viewmodel.inspect(); for (let i = 0; i < 160; i++) { step(); measure("xem", i / 60); } for (let i = 0; i < 30; i++) step(); return rows; }
     if (window.__tubeOnly) {
       for (let i = 0; i < w.def.drawTime * 60 + 46; i++) step();
       const out = { 'tháo': [], 'lắp': [] }; Object.assign(rows, out);
@@ -71,6 +78,11 @@ await page.evaluate(async (side) => {
 }, side);
 if (tubeOnly) await page.evaluate(() => { window.__tubeOnly = true; });
 if (sweep) await page.evaluate((s) => { const [x, y, z] = s.split('/').map((l) => l.split(',').map(Number)); window.__sweep = x.flatMap((a) => y.flatMap((b) => z.map((c) => [a, b, c]))); }, sweep);
+const lookArg = args.find((a) => a.startsWith('--xem'))?.slice(6);
+if (lookArg !== undefined) {
+  for (const id of guns) for (const k of lookArg ? lookArg.split(',') : [null]) console.log(id, 'mức', k ?? 'đang dùng', await page.evaluate(([id, k]) => window.__look(id, k), [id, k]));
+  await browser.close(); process.exit(0);
+}
 if (reloadOnly) await page.evaluate(() => { window.__reloadOnly = true; });
 for (const id of guns) {
   const rows = await page.evaluate((id) => window.__clash(id), id), out = [];

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HUE_MAP } from '../hue/layout';
 import type { MapId } from '../mapData';
-import { buildCoast } from './coast';
+import { buildCoast, flatSea } from './coast';
 import { reliefMap } from './common';
 import { buildDelta } from './delta';
 import { leafSteps, type SheetId } from './leaves';
@@ -24,8 +24,10 @@ const made = new Map<SheetId, THREE.Group>();
 export function buildOutside(id: MapId): THREE.Group | null {
   if (!hasOutside(id)) return null;
   let g = made.get(id);
-  if (!g) { g = new THREE.Group(); g.name = 'canh-ngoai'; g.add(...BUILD[id]()); made.set(id, g); }
+  if (!g) { g = new THREE.Group(); g.name = 'canh-ngoai'; g.userData.far = true; g.add(...BUILD[id]()); made.set(id, g); }
   return g;
 }
+/** Nền thay cảnh ngoài ở mức đồ họa Thấp: chỉ Phố Biển cần (nhìn thẳng ra biển); map khác có tường và mái che hết, chỉ thấy trời. */
+export const bareOutside = (id: MapId): THREE.Mesh | null => (id === 'da_nang' ? flatSea() : null);
 /** Việc làm sẵn dưới màn hình chờ, mỗi bước một ảnh, bước cuối dựng hình. */
 export const outsideSteps = (id: MapId): readonly (() => unknown)[] => (hasOutside(id) ? [reliefMap, ...leafSteps(id), () => buildOutside(id)] : []);

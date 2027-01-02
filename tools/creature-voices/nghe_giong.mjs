@@ -7,7 +7,7 @@ const old = read('thoai.json'), more = read('thoai_chieu.json'), MAIN = ['Ra m�
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }), { RADIO, HORDE_LINES, OPENING } = await vite.ssrLoadModule('/src/game/infection/talk.ts'), { hordeLine } = await vite.ssrLoadModule('/src/audio/monster.ts'); await vite.close();
 const pairs = Object.values(RADIO).flat(), viOf = (en) => (pairs.find(([e]) => e === en) ?? pairs.filter(([e]) => e.includes('{n}')).map(([e, v]) => [e, v, en.match(/\d+/)?.[0]]).find(([e, , n]) => e.replace('{n}', n) === en)?.map((x, i, a) => (i === 1 ? x.replace('{n}', a[2]) : x)))?.[1] ?? '';
 const data = [{ name: 'Đại Dịch', lines: [{ f: 'announcer_v2/' + OPENING.file, when: 'Mở màn', en: OPENING.en, vi: OPENING.vi }, ...HORDE_LINES.map((en) => ({ f: 'creatures/' + hordeLine(en), when: 'Bộ đàm quái vật', en, vi: viOf(en) }))] }, ...read('zodiac.json').bosses.map((z) => {
-  const name = (c) => { const p = z.phases['ABCDEF'.indexOf(c) % 3]; return c === 'shut' ? 'Giáp khép lại' : c === 'kill' ? 'Hạ được một người' : `Chiêu ${c < 'D' ? p.attack : p.secondary.name}`; };
+  const SAY = { X: 'Đòn quật gần', Y: 'Ném quặng', shut: 'Giáp khép lại', kill: 'Hạ được một người', hurt: 'Trúng điểm yếu', mad: 'Hoá điên', call: 'Gọi quái con' }, name = (c) => { if (SAY[c]) return SAY[c]; const p = z.phases['ABCDEF'.indexOf(c) % 3]; return `Chiêu ${c < 'D' ? p.attack : p.secondary.name}`; };
   return { name: z.name, lines: [...old[z.id].map(([en, vi], i) => ({ f: `${NOI}${z.id}_${i}`, when: MAIN[i], en, vi })), ...Object.entries(more[z.id]).flatMap(([c, l]) => l.map(([en, vi], i) => ({ f: `${NOI}${z.id}_${c}${i + 1}`, when: name(c), en, vi })))] };
 })];
 const html = `<!DOCTYPE html>

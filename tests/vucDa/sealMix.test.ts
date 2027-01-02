@@ -9,10 +9,10 @@ import { arena, type Arena } from './drive';
 
 /**
  * Người dùng 2026-12-30: "Xem tương tác giữa các ấn nhé để không bị lỗi". Mỗi cặp dưới đây từng làm mất tác dụng của nhau khi cầm chung;
- * bài cuối chạy những bộ đủ 11 ấn rút ngẫu nhiên và soi từng nhịp xem có số nào vượt trần hay hỏng không.
+ * bài cuối chạy những bộ đủ 12 ấn rút ngẫu nhiên và soi từng nhịp xem có số nào vượt trần hay hỏng không.
  */
 const P = (id: string) => GIFTS[id].p;
-const forge = (id: WeaponId, more: string[] = []) => { const a = arena([id, ...more]); a.s.gun.primary = id; a.m['arm'](a.me); a.me.current = 'primary'; return a; };
+const forge = (id: WeaponId, more: string[] = []) => { const a = arena([id, ...more]); a.s.gun.relic = true; a.m['arm'](a.me); a.me.current = 'primary'; return a; };
 /** Một viên của súng lò rèn: trúng thẳng (nếu có `q`) rồi phần nổ, phun, dội sóng. `end`: chỗ đạn dừng, tính từ người bắn. */
 const fire = (a: Arena, q: ReturnType<Arena['mob']> | null, end = { x: 0, y: 0.6, z: -5 }) => { const def = a.gun(), ref = q ? a.ref(q) : null; if (ref) a.m.shot(a.me, ref, def, 1, { x: 0, z: -1 }); a.m.forge.shot(a.me, def, ref, { x: 0, y: -0.1, z: -1 }, q ? { x: q.x, y: q.y + 0.6, z: q.z } : { x: a.me.pos.x + end.x, y: end.y, z: a.me.pos.z + end.z }); };
 const gifts = (a: Arena, id: string) => a.fx('gift').filter((e) => e.id === id).length;
@@ -88,12 +88,12 @@ describe('Vượt ải: ấn cầm chung không làm hỏng nhau', () => {
     expect(seen(['drum']).has('whirlwind')).toBe(true);
   });
 
-  /** Bộ 11 ấn đúng thứ tự mốc của lượt, đúng luật mời, rút theo hạt giống. */
-  const build = (seed: number) => { const own: string[] = [], rand = seeded(seed), run = newRun(seed); for (let f = 1; f < FLOORS; f++) { const l = offers(run, f, seed % 5, own); expect(l.length).toBe(4); expect(l.every((id) => GIFTS[id].tier === tierAt(run, f))).toBe(true); own.push(l[Math.floor(rand() * 4)]); } return own; };
+  /** Bộ 12 ấn đúng thứ tự mốc của lượt, đúng luật mời, rút theo hạt giống. */
+  const build = (seed: number) => { const own: string[] = [], rand = seeded(seed), run = newRun(seed); for (let f = 0; f < FLOORS; f++) { const l = offers(run, f, seed % 5, own); expect(l.length).toBe(4); expect(l.every((id) => GIFTS[id].tier === tierAt(run, f))).toBe(true); own.push(l[Math.floor(rand() * 4)]); } return own; };
   /** Một trận dồn dập: bắn, nạp, ăn đòn, băng bó, cứu người, lấy đạn, bấm mọi phím; mỗi nhịp soi các số. */
   function brawl(took: string[], boss: boolean) {
     const a = arena([], { boss }), { b, m, me, mates, s } = a, gun = took.find((id) => GIFTS[id].set === 'forge'), bad = new Set<string>(), t0 = b.time; let spawn = 0, bite = 1, big = 0;
-    s.took = took.slice(); for (const id of took) m.gifts.taken(s, id); if (gun) s.gun.primary = gun as WeaponId;
+    s.took = took.slice(); for (const id of took) m.gifts.taken(s, id); if (gun) s.gun.relic = true;
     m.gifts.floorStart(); m['refill'](me); a.put(me, 0, 0); m.gifts.sectionStart(); me.current = 'primary';
     const check = () => {
       const w = me.slots.primary!, nums = { máu: me.health, băng: w.mag, kho: w.reserve, chắn: s.shield.hp, tốc: m.gifts.speed(me, s), nạp: m.gifts.reload(me, s), nhịp: m.gifts.rate(me), hồi: Math.max(0, ...keyed(s).map((id) => m.gifts.wait(s, id))) };
@@ -116,8 +116,8 @@ describe('Vượt ải: ấn cầm chung không làm hỏng nhau', () => {
     });
     return [...bad];
   }
-  it('80 bộ đủ 11 ấn: không số nào vượt trần hay hỏng, ở cả hiệp quái và trận boss', () => {
-    const met = new Set<string>(); for (let i = 0; i < 80; i++) { const l = build(1000 + i); expect(new Set(l).size).toBe(11); expect(keyed({ took: l }).length).toBeLessThanOrEqual(4); l.forEach((id) => met.add(id)); expect([...brawl(l, false), ...brawl(l, true)], l.join(' + ')).toEqual([]); }
+  it('80 bộ đủ 12 ấn: không số nào vượt trần hay hỏng, ở cả hiệp quái và trận boss', () => {
+    const met = new Set<string>(); for (let i = 0; i < 80; i++) { const l = build(1000 + i); expect(new Set(l).size).toBe(FLOORS); expect(keyed({ took: l }).length).toBeLessThanOrEqual(4); l.forEach((id) => met.add(id)); expect([...brawl(l, false), ...brawl(l, true)], l.join(' + ')).toEqual([]); }
     expect(met.size, 'các bộ phải chạm gần hết 74 ấn').toBeGreaterThan(GIFT_IDS.length * 0.95);
   }, 60000);
 });

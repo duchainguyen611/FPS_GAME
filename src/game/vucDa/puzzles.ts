@@ -43,7 +43,7 @@ export const PUZZLES: Record<BossKind, [Puzzle, Puzzle, Puzzle]> = {
     { props: { '3A': p('lamp', 31, 19, 'Đèn ray') }, steps: [{ t: 'use', ids: ['3A'], text: 'Bật đèn ray soi thân thật (thân có bụi dưới chân)' }, { t: 'shoot', ids: ['k1'], text: 'Bắn vòng cổ của thân thật' }] },
   ],
   mao: [
-    { props: { '1A': p('lamp', 22, 14, 'Đèn kho'), '1B': p('bellshadow', 28, 40, 'Bóng chuông') }, steps: [{ t: 'use', ids: ['1A'], text: 'Bật đèn kho khi nó nhảy lùi' }, { t: 'shoot', ids: ['1B'], text: 'Bắn bóng chuông in trên tường' }] },
+    { props: { '1A': p('lamp', 22, 14, 'Đèn kho'), '1B': p('bellshadow', 28, 43.4, 'Bóng chuông') }, steps: [{ t: 'use', ids: ['1A'], text: 'Bật đèn kho khi nó nhảy lùi' }, { t: 'shoot', ids: ['1B'], text: 'Bắn bóng chuông in trên tường' }] },
     { props: { '2A': p('mirror', 21, 25, 'Gương'), '2B': p('mirror', 35, 25, 'Gương'), '2C': p('mirror', 28, 32, 'Gương') }, steps: [{ t: 'shoot', ids: ['2A', '2B', '2C'], real: 2, text: 'Bắn hai gương không có bóng dưới chân' }] },
     { props: { '3A': p('lamppost', 22, 20, 'Cột đèn'), '3B': p('lamppost', 34, 20, 'Cột đèn'), '3C': p('lever', 28, 17, 'Cầu dao trung tâm') }, lure: [[28, 26]], steps: [{ t: 'bait', ids: ['3A', '3B'], text: 'Dụ hai đuôi chữ X móc vào hai cột đèn' }, { t: 'use', ids: ['3C'], text: 'Bật cầu dao trung tâm lúc dây căng' }] },
   ],
@@ -68,7 +68,7 @@ export const PUZZLES: Record<BossKind, [Puzzle, Puzzle, Puzzle]> = {
     { cut: true, props: { '3A': p('heater', 19, 24, 'Quạt nhiệt trái'), '3B': p('heater', 33, 24, 'Quạt nhiệt phải') }, steps: [{ t: 'use', ids: ['3A', '3B'], text: 'Bật hai quạt nhiệt' }, { t: 'shoot', ids: ['k1'], text: 'Bắn lớp sương đông trước mặt nó' }] },
   ],
   than: [
-    { props: { '1A': p('hook', 19, 19, 'Móc mái'), '1B': p('belt', 29, 19, 'Băng tải') }, lure: 'behind', steps: [{ t: 'shoot', ids: ['1A'], text: 'Bắn móc mái khi xích căng' }, { t: 'bait', ids: ['1B'], text: 'Dụ nó lao vào băng tải' }, { t: 'use', ids: ['1B'], text: 'Bật băng tải cuốn nó ngã' }] },
+    { props: { '1A': p('hook', 18, 25, 'Móc mái'), '1B': p('belt', 29, 19, 'Băng tải') }, lure: 'behind', steps: [{ t: 'shoot', ids: ['1A'], text: 'Bắn móc mái khi xích căng' }, { t: 'bait', ids: ['1B'], text: 'Dụ nó lao vào băng tải' }, { t: 'use', ids: ['1B'], text: 'Bật băng tải cuốn nó ngã' }] },
     { props: { '2A': p('crackbox', 24, 25, 'Thùng nứt') }, lure: [[24, 23]], stay: 1, steps: [{ t: 'bait', ids: ['2A', '2A'], text: 'Dụ hai tảng đá trúng cùng một thùng nứt' }, { t: 'shoot', ids: ['2A'], text: 'Bắn vỡ thùng nứt' }] },
     { props: { '3A': p('scale', 24, 18, 'Bàn cân'), '3B': p('weight', 24, 13, 'Đối trọng') }, steps: [{ t: 'use', ids: ['3A'], after: true, text: 'Kích hoạt bàn cân khi hai tay nó chạm đất' }, { t: 'shoot', ids: ['3B'], text: 'Bắn chốt đối trọng' }] },
   ],

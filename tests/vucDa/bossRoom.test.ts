@@ -52,7 +52,7 @@ describe('Vượt ải: boss không xuyên tường, nhà, vật che', () => {
     }
   });
   it.each(WALKERS)('%s: gục ở đâu trong sân thì phim cũng quay trước mặt, không bị nhà, cột, đạo cụ che', (kind) => {
-    const m = bench().mode; m.jump(1, kind, 'boss'); const boss = m.boss!, r = room(m.stage), id = `chet_${kind}` as const; boss.skipIntro(); boss.phase = 2; boss.puzzle.load(2);
+    const m = bench().mode; m.jump(1, kind, 'boss'); const boss = m.boss!, r = room(m.stage), id = `chet_${kind}` as const; boss.skipIntro(); boss.phase = 2; boss.puzzle.load(2); boss.hp = 0;   // gục thật: máu đã hết, món nhiệm vụ được cất
     const all = [...m.host.boxes.filter((q) => !q.noShot), ...deviceBoxes(m.devices)]; let spots = 0, poor = 0, turned = 0;
     for (let x = 3; x < r.width - 2; x += 6) for (let y = 3; y < r.depth - 2; y += 6) {
       const w = toWorld(m.stage, x, y); if (!m.fits(w.x, m.floorAt(w.x, w.z), w.z) || overHole(w.x, w.z)) continue;

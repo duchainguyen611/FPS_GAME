@@ -17,8 +17,29 @@ describe('bậc và tên huy hiệu hạ gục', () => {
   });
 });
 
-describe('số mạng từ lần chết gần nhất', () => {
-  it('đếm tiếp sang vòng sau nếu còn sống', () => {
+describe('chuỗi hạ gục theo chế độ', () => {
+  it('Đặt lõi đặt lại thẻ và huy hiệu mỗi vòng dù sống qua nhiều vòng', () => {
+    const l = new LifeKills(), p = person();
+    for (let round = 0; round < 3; round++) {
+      p.roundKills = 0;
+      expect(l.of(p, true)).toBe(0);
+      for (let n = 1; n <= 5; n++) {
+        p.kills++; p.roundKills++;
+        expect(l.of(p, true)).toBe(n);
+      }
+      expect(isAce(true, p.roundKills)).toBe(true);
+    }
+    expect(p.kills).toBe(15);
+  });
+  it('Đặt lõi lấy đúng số theo vòng khi xem đồng đội hoặc bỏ lỡ khung đầu vòng', () => {
+    const l = new LifeKills(), p = person({ kills: 17, roundKills: 4 });
+    expect(l.of(p, true)).toBe(4);
+    p.kills = 19; p.roundKills = 2;
+    expect(l.of(p, true)).toBe(2);
+    p.alive = false;
+    expect(l.of(p, true)).toBe(0);
+  });
+  it('chế độ hồi sinh vẫn đếm theo mạng sống', () => {
     const l = new LifeKills(), p = person();
     l.of(p);
     p.kills = p.roundKills = 3; expect(l.of(p)).toBe(3);

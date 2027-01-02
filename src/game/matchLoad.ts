@@ -36,7 +36,7 @@ export function partsOf(kind: MatchKind, map: MapId, mapName: string, audio: Pic
     { text: 'Đang tải âm thanh', mb: 1, run: () => audio.preloadGuns() },
   ];
   if (kind === 'infection') parts.push({ text: 'Đang tải quái vật', mb: 27, run: loadCreatures });
-  if (kind === 'vucda') parts.push({ text: 'Đang tải tiếng quái vật', mb: 3, run: () => audio.preloadCries(CREATURE_FILES) });
+  if (kind === 'vucda') parts.push({ text: 'Đang tải tiếng quái vật', mb: 5, run: () => audio.preloadCries(CREATURE_FILES) });
   return parts;
 }
 
@@ -94,7 +94,7 @@ export function prepareMatch(game: Game, kind: MatchKind, map: MapId, mapName: s
     if (!alive()) return;
     show('Đang dựng bản đồ', FILES);
     await navReady(map);
-    if (kind === 'aim') await photos();   // bãi Luyện aim dựng từ lúc ở sảnh, ảnh phải có trước lượt chạy nháp
+    if (kind === 'aim') await photos();   // bãi Khởi động dựng từ lúc ở sảnh, ảnh phải có trước lượt chạy nháp
     if (!alive()) return;
     await game.readyMatch(kind, map, () => startSolo(game, kind, map, aim), (k) => show(k < 0.6 ? 'Đang dựng bản đồ' : 'Đang chuẩn bị trận', FILES + (1 - FILES) * 0.98 * k));
     // Ảnh đất, đá được gọi tới lúc dựng bản đồ: chờ về đủ kẻo vào trận thấy vách trơn rồi mới hiện vân

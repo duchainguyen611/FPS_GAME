@@ -49,7 +49,7 @@ export const RADIO = {
 export const OPENING = { file: 'hunt_begin', en: 'Let the hunt begin!', vi: 'Bắt đầu đi săn!' } as const;
 
 /** Những câu quái vật nói; giọng quái vật thu sẵn cho đủ từng câu (tools/creature-voices), {n} là số người còn lại. */
-const HORDE = ['hunt', 'bitten', 'fewPrey', 'lastPrey', 'heroFoe', 'heroSlain', 'pingZombie'] as const;
+export const HORDE = ['hunt', 'bitten', 'fewPrey', 'lastPrey', 'heroFoe', 'heroSlain', 'pingZombie'] as const;
 export const HORDE_LINES: readonly string[] = HORDE.flatMap((k) => (RADIO[k] as readonly Pair[]).flatMap(([en]) => (en.includes('{n}') ? Array.from({ length: TALK.few - 1 }, (_, i) => en.replace('{n}', String(i + 2))) : [en])));
 
 /** Câu chat gõ. */

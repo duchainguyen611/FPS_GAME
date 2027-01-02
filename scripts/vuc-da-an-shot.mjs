@@ -1,5 +1,5 @@
 /**
- * Chụp và đo bảng ấn Vượt ải trong game thật: ba mốc, thẻ dài nhất, đã chốt, bị đồng đội lấy mất, đủ 4 kỹ năng, bảng H đủ 11 ấn, hàng E Q C X có Song Ấn.
+ * Chụp và đo bảng ấn Vượt ải trong game thật: ba mốc, thẻ dài nhất, đã chốt, bị đồng đội lấy mất, đủ 4 kỹ năng, bảng ấn của đội đủ 11 ấn, hàng E Q C X có Song Ấn.
  * node scripts/vuc-da-an-shot.mjs [1280x720 1366x768 …]   (không ghi cỡ: cả bốn cỡ). CANH=chon,mat,h,hang: chỉ chụp cảnh đó.
  */
 import { mkdirSync } from 'node:fs';
@@ -14,9 +14,11 @@ const ok = (c, m) => { if (!c) bad++; console.log(c ? 'ĐẠT ' : 'HỎNG', m); 
 async function one([W, H]) {
 const p = await b.newPage({ viewport: { width: W, height: H } }); p.setDefaultTimeout(180000);
 p.on('pageerror', (e) => { bad++; console.log('LỖI', e.stack?.slice(0, 400)); });
-await p.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'low', voice: 'off', music: 'off', ambient: 'off', volume: 0, difficulty: 'normal' })));
+await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = async () => {}; localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'low', voice: 'off', music: 'off', ambient: 'off', volume: 0, difficulty: 'normal' })); });
 await p.goto(server.resolvedUrls.local[0] + 'play/'); await p.waitForFunction(() => !!window.__game); await p.click('#tab-fun'); await p.click('#vucda');
-await p.waitForTimeout(2500); await p.click('#dm-start'); await p.waitForFunction(() => window.__game.running && window.__game.vuc); await p.waitForTimeout(1200);
+await p.waitForTimeout(2500); await p.click('#dm-start'); await p.waitForFunction(() => window.__game.running && window.__game.vuc);
+// Sảnh dựng ngầm trận rồi mới vào thật: chờ tới khi vẫn là một trận suốt 2,5 giây
+await p.waitForFunction(() => { const g = window.__game, t = performance.now(); if (window.__m !== g.vuc || !g.running || !g.vuc || g.vuc.frozen) { window.__m = g.vuc; window.__t = t; } return t - window.__t > 2500; }, null, { polling: 100 });
 await p.evaluate(async () => {
   window.__an = await import('/src/game/vucDa/an.ts');
   setInterval(() => { const g = window.__game; g.paused = false; g.input.locked = true; if (g.vuc) for (const c of g.chars) g.vuc.slot(c).guard = g.vuc.time + 9; }, 50);
@@ -67,10 +69,10 @@ const TIER = [['bac', 1, 'Ấn Bạc'], ['vang', 3, 'Ấn Vàng'], ['kim', 5, '�
   // Đủ 4 kỹ năng: cả bốn ấn mời đều tự chạy
   await p.evaluate(() => window.__pick(7, ['med_beacon', 'fog_bomb', 'hunter', 'bull_horn'])); await shown(); await shot('du_4_ky_nang'); const four = await measure(); ok(!four.length && await p.evaluate(() => [...document.querySelectorAll('.an-card .how')].every((e) => e.textContent === 'Tự chạy') && /4\/4/.test(document.querySelector('.vd-panel footer').textContent)), `${at} đủ 4: chỉ mời ấn tự chạy ${four}`);
   }
-  // Bảng H với 11 ấn lời dài
+  // Bảng ấn của đội (phím ~) với 11 ấn lời dài
   if (want('h')) {
   await p.evaluate(() => { const g = window.__game, m = g.vuc, A = window.__an, long = (t, key, n) => Object.values(A.GIFTS).filter((v) => v.tier === t && v.manual === key).sort((a, b) => b.effect.length - a.effect.length).slice(0, n).map((v) => v.id); g.vucHud.close(); m.jump(12); m.startWave(0); m.slot(g.player).took = [...long('bac', true, 2), ...long('vang', true, 1), ...long('kim', true, 1), ...long('bac', false, 4), ...long('vang', false, 2), 'twin_seal']; });
-  await p.waitForTimeout(500); await press('KeyH'); await shot('bang_h_11'); const h = await p.evaluate(() => { const e = document.querySelector('.mine'), r = e.getBoundingClientRect(), out = []; if (e.scrollHeight > e.clientHeight + 1) out.push(`cắt ${e.scrollHeight - e.clientHeight}px`); if (r.top < 0 || r.bottom > innerHeight) out.push('ra ngoài màn hình'); const l = [...e.querySelectorAll('li')]; if (l.length !== 11) out.push(`${l.length} dòng`); for (const v of l) for (const q of v.children) if (q.scrollWidth > q.clientWidth + 1) out.push(v.textContent.slice(0, 20)); return out; }); ok(!h.length, `${at} bảng H đủ 11 ấn ${h}`); await press('KeyH');
+  await p.waitForTimeout(500); await press('Backquote'); await shot('bang_h_11'); const h = await p.evaluate(() => { const e = document.querySelector('.vd-panel'), r = e.getBoundingClientRect(), out = []; if (e.scrollHeight > e.clientHeight + 1) out.push(`cắt ${e.scrollHeight - e.clientHeight}px`); if (r.top < 0 || r.bottom > innerHeight) out.push('ra ngoài màn hình'); const n = e.querySelectorAll('.ts-row.me [data-seal]').length; if (n !== 11) out.push(`${n} ấn`); return out; }); ok(!h.length, `${at} bảng ấn đủ 11 ấn ${h}`); await press('KeyH');
   }
   // Song Ấn: hai lần trữ; dùng một lần còn ×1, dùng hết thì đếm giây
   await p.evaluate(() => { const g = window.__game, m = g.vuc, s = m.slot(g.player); m.jump(6); m.startWave(0); s.took = ['bull_horn', 'med_beacon', 'whirlwind', 'gong', 'twin_seal']; s.g = {}; }); await p.waitForTimeout(500);

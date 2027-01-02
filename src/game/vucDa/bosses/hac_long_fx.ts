@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { DragonModel } from '../models';
 import type { BossPose } from '../zodiac';
-import { LONG_CUE as cue } from './hac_long_phim';
 
 const { sin, cos, PI, max, min } = Math;
 const seed = (n: number) => { const v = sin(n * 91.718 + 3.41) * 4382.73; return v - Math.floor(v); };
@@ -125,10 +124,7 @@ export class DragonFx {
     const m = this.m, p = this.p, dead = b.state === 'dead', intro = b.state === 'intro', el = t - b.at;
     this.lights.count = 0;
     this.cloth.wind.set(t, mane);
-    if (intro) {
-      this.burst(b.introT - cue.rise, 0, 0, -1.6, true);
-      for (const [i, h] of m.hands.entries()) this.burst(b.introT - (i ? cue.right : cue.left), h.position.x, 0.46, h.position.z - 1.2, false);
-    } else if (dead) {
+    if (dead) {
       this.burst(el - 0.07, 0, 7, -4.5, false);
       this.burst(el - 2.89, 0, 0.3, -1.5, true);
     } else if (b.state === 'shift') { this.burst(el - 0.28, 0, 9, -4.5, false); this.burst(el - 0.34, 0, 6, -2.5, true); }
@@ -141,11 +137,6 @@ export class DragonFx {
       p.set(0, 7, -4.19).applyMatrix4(m.body.matrix).applyMatrix4(m.root.matrix);
       this.flare(p.x, p.y, p.z, 4.45, 4.45, spark, open * 0.6);
       this.flare(p.x, p.y, p.z, 4.85, 0.24, sun, open * 0.64);
-      if (intro && mane > 0 && b.introT > 5) {
-        p.set(0, -1, -3.12).applyMatrix4(m.head.matrix).applyMatrix4(m.body.matrix).applyMatrix4(m.root.matrix);
-        this.flare(p.x, p.y, p.z, 1.47, 1.37, spark, 1.27 * mane);
-        this.burst(b.introT - cue.roar, p.x, p.y, p.z, false);
-      }
     }
     // Pha 2: quầng nóng quanh mắt rồng sau gáy. Pha 3: tia sáng bắn qua kẽ ngực và vệt lửa nối tâm vành ra các lưỡi bay.
     if (look.dish > 0.02) this.flare(ring.position.x, ring.position.y, ring.position.z, 11.5, 11.5, 0xff7a1c, 0.34 * look.dish);

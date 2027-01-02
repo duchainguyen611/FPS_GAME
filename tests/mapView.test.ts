@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bigMapView, forwardXZ, rotXZ, showBombCarrier, siteLetterSpot, unrotXZ } from '../src/ui/mapView';
+import { bigMapView, drawBombIcon, forwardXZ, rotXZ, showBombCarrier, siteLetterSpot, unrotXZ } from '../src/ui/mapView';
 import type { Character } from '../src/game/character';
 
 const box = [{ x: -40, z: -30 }, { x: 40, z: 30 }];
@@ -53,6 +53,21 @@ describe('biểu tượng người cầm bom', () => {
 
   it('hiện cho đồng đội còn sống đang cầm bom', () => {
     expect(showBombCarrier(ch('orange', true, true), me)).toBe(true);
+  });
+  it('bom đang mang đổi màu cả thân, bom đã đặt chỉ nháy đèn', () => {
+    const colors = (state: 'carried' | 'lit' | 'dim') => {
+      const fills: string[] = [];
+      const g = {
+        fillStyle: '', fill() { fills.push(this.fillStyle); },
+        save() {}, translate() {}, rotate() {}, beginPath() {}, roundRect() {}, stroke() {}, fillRect() {}, arc() {}, restore() {},
+      };
+      drawBombIcon(g as unknown as CanvasRenderingContext2D, 0, 0, 5, state);
+      return fills;
+    };
+    const [body, led] = colors('lit'), [darkBody, darkLed] = colors('dim');
+    expect(colors('carried')[0]).not.toBe(body);
+    expect(darkBody).toBe(body);
+    expect(darkLed).not.toBe(led);
   });
   it('không hiện cho địch cầm bom, người đã chết hay người không cầm bom', () => {
     expect(showBombCarrier(ch('blue', true, true), me)).toBe(false);

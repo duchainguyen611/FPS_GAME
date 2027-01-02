@@ -29,3 +29,5 @@ const lose = {}; for (const r of rows) if (!r.won) { const k = `${r.floor}/${r.k
 const tm = {}; for (const r of rows) for (const y of r.times) if (/hạ|wave/.test(y.s)) (tm[y.s] ??= []).push(y.t);
 console.log(' ', Object.entries(tm).map(([k, v]) => `${k.replace('wave', '')} ${(v.reduce((a, b) => a + b) / v.length).toFixed(0)}s`).join(' · '));
 if (out) writeFileSync(out, JSON.stringify(rows, null, 1));
+const fins = {}; for (const r of rows) for (const q of r.fins ?? []) { const o = (fins[q.k] ??= { ok: 0, n: 0, t: [] }); o.n++; o.ok += q.ok; o.t.push(q.t); }
+if (Object.keys(fins).length) console.log('  kết liễu:', Object.entries(fins).map(([k, o]) => `${k} ${o.ok}/${o.n}, giữa ${o.t.sort((a, b) => a - b)[o.t.length >> 1]}s, lâu nhất ${o.t.at(-1)}s`).join(' · '));

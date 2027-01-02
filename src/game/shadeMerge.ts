@@ -4,9 +4,10 @@
  * Ảnh bóng chỉ cần hình khối nên các mảnh đứng yên với nhau được gộp thành một lưới chỉ camera đổ bóng thấy; bóng ra y như cũ.
  */
 import * as THREE from 'three';
+import { evenScale, lookGroups, lookKey, lookMaterial, lookReady, lookShape } from './lookMerge';
 
 /** Lớp chỉ camera đổ bóng thấy (SELF_LAYER trong game.ts). */
-const SHADE_LAYER = 1;
+export const SHADE_LAYER = 1;
 /** Lớp chỉ camera chính của trận thấy: lưới gộp vẽ trước độ sâu (xem DEPTH_FIRST). */
 export const DEPTH_LAYER = 2;
 /**
@@ -220,8 +221,10 @@ function mergedShape(l: THREE.Mesh[], keep: boolean): THREE.BufferGeometry {
   for (const [part, m] of l.entries()) {
     const g = m.geometry, p = g.attributes.position, ix = g.index, n = cornersOf(g), turn = turnIn(m);
     const a = (m as THREE.SkinnedMesh).isSkinnedMesh ? g.attributes.skinIndex : null, b = g.attributes.skinWeight;
+    const raw = p instanceof THREE.BufferAttribute && p.array instanceof Float32Array && p.itemSize === 3;
+    if (raw) pos.set(p.array.subarray(0, p.count * 3), at * 3);
     for (let i = 0; i < p.count; i++) {
-      const o = (at + i) * 3, q = (at + i) * 4; pos[o] = p.getX(i); pos[o + 1] = p.getY(i); pos[o + 2] = p.getZ(i);
+      const o = (at + i) * 3, q = (at + i) * 4; if (!raw) { pos[o] = p.getX(i); pos[o + 1] = p.getY(i); pos[o + 2] = p.getZ(i); }
       if (!a) { si[q] = part; sw[q] = 1; continue; }
       si[q] = a.getX(i); si[q + 1] = a.getY(i); si[q + 2] = a.getZ(i); si[q + 3] = a.getW(i);
       sw[q] = b.getX(i); sw[q + 1] = b.getY(i); sw[q + 2] = b.getZ(i); sw[q + 3] = b.getW(i);
@@ -259,35 +262,68 @@ class CarriedShade {
 /** Mỗi khung chỉ gộp mới tối đa chừng này bộ; bộ chưa tới lượt thì tạm đổ bóng từng mảnh như cũ. */
 export interface ShadeBudget { left: number }
 
-/** Bóng của một nhân vật: quần áo cùng khung xương gộp một lưới, súng và đồ đeo gộp một lưới. */
+/** Việc cần gộp ở khung này: lưới đổ bóng, lưới nhìn thấy. */
+export interface MergeWant { shade: boolean; look: boolean }
+
+/**
+ * Lưới gộp của một nhân vật. Bóng: quần áo cùng khung xương một lưới, súng và đồ đeo một lưới. Nhìn thấy (lookMerge.ts): các mảnh
+ * cùng kiểu bề mặt một lưới. Mảnh gốc vẫn ở nguyên chỗ cho hoạt ảnh và luật chơi, chỉ thôi được vẽ.
+ */
 export class BodyShade {
   private parts: { mesh: THREE.Mesh; shape: THREE.BufferGeometry; look: THREE.Material | THREE.Material[] }[] = [];
   private held: THREE.Mesh[] = [];
+  /** Mảnh đã có lưới nhìn thấy vẽ thay: nằm ở lớp chỉ camera đổ bóng thấy. */
+  private muted: THREE.Mesh[] = [];
   private proxies: { mesh: THREE.SkinnedMesh; dispose(): void }[] = [];
+  private looks: THREE.SkinnedMesh[] = [];
   private now: THREE.Mesh[] = [];
+  private flat: THREE.Object3D[] = [];
+  private nested = false;
+  private tree: THREE.Object3D[] | null = null;
   constructor(private root: THREE.Object3D) {}
 
-  private collect(o: THREE.Object3D) {
+  /** Đi một lượt qua cây nhân vật: `now` là các mảnh có thể gộp, `flat` là mọi vật cần vẽ. */
+  private collect(o: THREE.Object3D, drawn: boolean, look: boolean) {
     if (!o.visible) return;
-    const m = o as THREE.Mesh;
-    if (m.isMesh && !m.userData.shadeProxy && (m.castShadow || m.userData.shaded === this)) this.now.push(m);
-    for (const c of o.children) this.collect(c);
+    const m = o as THREE.Mesh, k = o as unknown as { isLOD?: boolean; isLight?: boolean; isSprite?: boolean; isLine?: boolean; isPoints?: boolean; isGroup?: boolean };
+    if (k.isGroup && o.renderOrder) this.nested = true;
+    if (m.isMesh) {
+      if (!m.userData.shadeProxy && (m.castShadow || m.userData.shaded === this || (look && (m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial))) this.now.push(m);
+      if (!drawn && (m.castShadow || m.layers.mask !== 1 << SHADE_LAYER)) { this.flat.push(o); drawn = true; }
+    } else if (!drawn && (k.isLOD || k.isLight || k.isSprite || k.isLine || k.isPoints)) { this.flat.push(o); drawn = true; }
+    for (const c of o.children) this.collect(c, drawn, look);
   }
+  private walk(look: boolean) { this.now.length = this.flat.length = 0; this.nested = false; this.collect(this.root, false, look); }
 
-  /** Gọi mỗi khung sẽ vẽ bóng, sau khi nhân vật đã vào tư thế của khung này. */
-  sync(budget: ShadeBudget) {
+  /** Gọi mỗi khung trước khi vẽ, sau khi nhân vật đã vào tư thế của khung này. */
+  sync(budget: ShadeBudget, want: MergeWant = { shade: true, look: false }) {
     if (!this.root.visible) return;
-    this.now.length = 0;
-    this.collect(this.root);
+    this.walk(want.look);
     const same = this.now.length === this.parts.length && this.now.every((m, i) => { const p = this.parts[i]; return p.mesh === m && p.shape === m.geometry && p.look === m.material; });
-    if (!same) { this.release(); this.build(budget); }
+    // Mô hình của chính mình chỉ camera đổ bóng thấy (setModelLayer trong game.ts): lưới nhìn thấy cũng phải ẩn
+    const seen = this.root.layers.mask === 1;
+    if (!same) { this.release(); this.build(budget, want); }
+    const shown = this.looks.length > 0 && this.looks[0].visible === seen && (!seen || this.muted[0].layers.mask === 1 << SHADE_LAYER);
+    if (this.looks.length && !shown) {
+      for (const l of this.looks) l.visible = seen;
+      if (seen) for (const m of this.muted) m.layers.mask = 1 << SHADE_LAYER;
+    }
+    if (!same || (this.looks.length && !shown)) this.walk(want.look);
   }
 
-  /** Trả bóng về từng mảnh như lúc chưa gộp. */
+  /** Từ đây tới `unflatten`, bộ vẽ chỉ đi qua các vật cần vẽ của nhân vật, không đi lại cả cây ~110 nút ở từng lượt. */
+  flatten() {
+    if (this.tree || this.nested || !this.root.visible || !this.flat.length) return;
+    this.tree = this.root.children; this.root.children = this.flat;
+  }
+  unflatten() { if (this.tree) { this.root.children = this.tree; this.tree = null; } }
+
+  /** Trả hình và bóng về từng mảnh như lúc chưa gộp. */
   release() {
     for (const m of this.held) { m.castShadow = true; delete m.userData.shaded; }
+    for (const m of this.muted) m.layers.mask = this.root.layers.mask;
     for (const p of this.proxies) p.dispose();
-    this.held = []; this.proxies = []; this.parts = [];
+    this.held = []; this.muted = []; this.proxies = []; this.looks = []; this.parts = [];
   }
 
   /** Quả cầu quanh chân nhân vật chứa được mọi tư thế (đứng, ngồi, nằm chết): tầng bóng nào không có người thì bỏ qua. */
@@ -298,34 +334,51 @@ export class BodyShade {
     return new THREE.Sphere(foot.clone(), (far + 1) * 1.35).applyMatrix4(_m.copy(p.matrixWorld).invert());
   }
 
-  private build(budget: ShadeBudget) {
-    const worn: THREE.SkinnedMesh[][] = [], carried: THREE.Mesh[] = [];
+  private build(budget: ShadeBudget, want: MergeWant) {
+    const worn: THREE.SkinnedMesh[][] = [], hard: THREE.Mesh[] = [];
     for (const m of this.now) {
       if ((m as unknown as THREE.InstancedMesh).isInstancedMesh || !mergeable(m)) continue;
       const s = m as THREE.SkinnedMesh;
-      if (!s.isSkinnedMesh) { carried.push(m); continue; }
+      if (!s.isSkinnedMesh) { hard.push(m); continue; }
       if (s.bindMode !== THREE.AttachedBindMode) continue;
       const set = worn.find(([f]) => f.skeleton === s.skeleton && f.bindMatrix.equals(s.bindMatrix));
       if (set) set.push(s); else worn.push([s]);
     }
     let done = true;
-    for (const list of [...worn, carried]) {
-      if (list.length < 2) continue;
-      if (!kept.has(keyOf(list))) { if (budget.left <= 0) { done = false; continue; } budget.left--; }
-      let p: { mesh: THREE.SkinnedMesh; dispose(): void };
-      if (list === carried) { p = new CarriedShade(list, 'bong-do-deo', true); this.root.add(p.mesh); }
-      else {
-        const first = list[0] as THREE.SkinnedMesh, mesh = quiet(new THREE.SkinnedMesh(mergedShape(list, true), SHADE_MAT), 'bong-nguoi') as THREE.SkinnedMesh;
-        mesh.position.copy(first.position); mesh.quaternion.copy(first.quaternion); mesh.scale.copy(first.scale);
-        mesh.bind(first.skeleton, first.bindMatrix);
-        (first.parent ?? this.root).add(mesh);
-        p = { mesh, dispose: () => mesh.removeFromParent() };
+    const may = (ready: boolean) => { if (ready) return true; if (budget.left <= 0) return done = false; budget.left--; return true; };
+    // Mảnh cứng: mỗi mảnh là một "xương" của một khung xương chung; mảnh đổ bóng đứng trước để lưới bóng dùng số thứ tự của nó
+    hard.sort((a, b) => Number(b.castShadow) - Number(a.castShadow));
+    const cast = hard.filter((m) => m.castShadow);
+    let frame: THREE.Skeleton | null = null;
+    const bones = () => frame ??= new THREE.Skeleton([...hard] as unknown as THREE.Bone[], hard.map(() => new THREE.Matrix4()));
+    const add = (mesh: THREE.SkinnedMesh, like: THREE.SkinnedMesh | null) => {
+      if (like) { mesh.position.copy(like.position); mesh.quaternion.copy(like.quaternion); mesh.scale.copy(like.scale); mesh.bind(like.skeleton, like.bindMatrix); }
+      else mesh.bind(bones(), new THREE.Matrix4());
+      (like?.parent ?? this.root).add(mesh);
+      mesh.updateWorldMatrix(false, false);
+      mesh.boundingSphere = this.reach(mesh);
+      this.proxies.push({ mesh, dispose: () => mesh.removeFromParent() });
+    };
+    for (const all of [...worn, hard]) {
+      const like = all === hard ? null : all[0] as THREE.SkinnedMesh, list = like ? all.filter((m) => m.castShadow) : cast;
+      if (want.shade && list.length > 1 && may(kept.has(keyOf(list)))) {
+        add(quiet(new THREE.SkinnedMesh(mergedShape(list, true), SHADE_MAT), like ? 'bong-nguoi' : 'bong-do-deo') as THREE.SkinnedMesh, like);
+        for (const m of list) { m.castShadow = false; m.userData.shaded = this; this.held.push(m); }
       }
-      p.mesh.updateWorldMatrix(false, false);
-      p.mesh.boundingSphere = this.reach(p.mesh);
-      for (const m of list) { m.castShadow = false; m.userData.shaded = this; this.held.push(m); }
-      this.proxies.push(p);
+      if (!want.look) continue;
+      const bone = (m: THREE.Mesh) => hard.indexOf(m);
+      for (const g of lookGroups(like ? all : all.filter((m) => evenScale(m.matrixWorld)))) {
+        if (!may(lookReady(lookKey(g, bone)))) continue;
+        const mesh = quiet(new THREE.SkinnedMesh(lookShape(g, bone), lookMaterial(g)), 'hinh-gop') as THREE.SkinnedMesh;
+        mesh.castShadow = false; mesh.receiveShadow = g[0].receiveShadow; mesh.renderOrder = g[0].renderOrder; mesh.layers.mask = 1; mesh.visible = false;
+        // Bàn tay báo "vừa được nhìn thấy" qua hàm này (tpHands.ts)
+        const told = g.filter((m) => m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender);
+        if (told.length) mesh.onBeforeRender = (...a) => { for (const m of told) m.onBeforeRender(...a); };
+        add(mesh, like);
+        this.looks.push(mesh); this.muted.push(...g);
+      }
     }
+    if (frame) this.proxies.push({ mesh: this.proxies[this.proxies.length - 1].mesh, dispose: () => frame!.dispose() });
     // Còn bộ chưa tới lượt: để trống danh sách nhớ thì khung sau dựng tiếp
     this.parts = done ? this.now.map((mesh) => ({ mesh, shape: mesh.geometry, look: mesh.material })) : [];
   }
@@ -358,3 +411,14 @@ THREE.Skeleton.prototype.update = function (this: THREE.Skeleton) {
 /** Từ đây tới `posesEnd`, mỗi khung xương chỉ tính một lần dù được vẽ ở nhiều lượt (bóng, mặt nước, AO, cảnh chính). */
 export function posesBegin() { poseStamp = ++poseCount; }
 export function posesEnd() { poseStamp = 0; }
+
+// ───────────────────────── Vị trí mọi vật ─────────────────────────
+
+let sweeping = false;
+/** Lượt tính vị trí cả cảnh mỗi khung bỏ qua nhánh này khi `idle()`: ba lô bom, súng đang cất, vỏ viền đều ẩn mà chiếm nửa số nút của mỗi người. */
+export function restWhile(o: THREE.Object3D, idle: () => boolean) {
+  const go = o.updateMatrixWorld;
+  o.updateMatrixWorld = function (force) { if (!sweeping || !idle()) go.call(o, force); };
+}
+/** Tính vị trí mọi vật trong cảnh, một lần cho cả khung. */
+export function sweep(scene: THREE.Object3D) { sweeping = true; try { scene.updateMatrixWorld(); } finally { sweeping = false; } }

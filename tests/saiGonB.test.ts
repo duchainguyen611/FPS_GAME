@@ -8,12 +8,12 @@ import { lineOfSight, PENETRABLE, traceBullet, type AABB } from '../src/world/co
  * quầy tính tiền. Tháp đồng hồ bắn lên được từ 2 hướng và có cửa sổ ném lựu vào.
  */
 const map = buildMapData('sai_gon');
-/** Mái chợ (m): mép tây x 32, bắc z 4, nam z 40, đông x 64. */
-const HALL = { minX: 32, maxX: 64, minZ: 4, maxZ: 40 };
+/** Lòng chợ (m): mép tây x 32, đông x 64; hai dãy quán bắc, nam kéo vào tới z 8 và z 36 (maps/houseRows.ts, 2027-01-02). */
+const HALL = { minX: 32, maxX: 64, minZ: 8, maxZ: 36 };
 /** Hình vuông 4 sạp chữ L: tâm, nửa cạnh. */
 const SQ = { x: 48, z: 22, h: 10 };
 const EYE = 1.6;
-const inHall = (b: AABB, pad = 0.5) => b.minX >= HALL.minX + pad && b.maxX <= HALL.maxX - pad && b.minZ >= HALL.minZ + pad && b.maxZ <= HALL.maxZ - pad;
+const inHall = (b: AABB, pad = 1.2) => b.minX >= HALL.minX + pad && b.maxX <= HALL.maxX - pad && b.minZ >= HALL.minZ + pad && b.maxZ <= HALL.maxZ - pad;
 const solids = map.boxes.filter((b) => !b.noShot);
 /** Kệ hàng che tầm nhìn (gỗ, đạn xuyên được, cao tới ngang đầu). */
 const racks = solids.filter((b) => inHall(b) && PENETRABLE[b.kind] && b.minY < 1.2 && b.maxY >= 2);   // kệ sạp tròn đứng trên quầy (đáy ~1 m)
@@ -77,7 +77,7 @@ describe('Sài Gòn · khu B (Chợ)', () => {
     const FLOOR = 1.8;
     const head = (x: number, z: number) => ({ x, y: FLOOR + EYE, z });
     it('bắn lên được người trong phòng từ 2 hướng: lề đông (bắc) qua cửa sổ, và từ chân bậc (tây) qua cửa', () => {
-      expect(lineOfSight(solids, { x: 77, y: EYE, z: 14 }, head(77.8, 36.6))).toBe(true);
+      expect(lineOfSight(solids, { x: 77, y: EYE, z: 18 }, head(77.8, 36.6))).toBe(true);
       expect(lineOfSight(solids, { x: 66, y: EYE, z: 37.8 }, head(76.6, 37.8))).toBe(true);
     });
     it('có cửa sổ ném lựu vào phòng từ lề đông', () => {

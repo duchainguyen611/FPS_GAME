@@ -1,7 +1,7 @@
 import { drawUnseen } from './killBadge';
 import { killTier } from './killStreak';
 
-/** Thẻ trên ảnh nhân vật: một thẻ, số = số mạng hạ được từ lần chết gần nhất (người dùng 2026-12-30). Hình ở hudSkin.css `.kc`. */
+/** Thẻ trên ảnh nhân vật, đếm theo vòng Đặt lõi hoặc theo mạng sống. Hình ở hudSkin.css `.kc`. */
 const SHAPE = 'M8 1H36L43 8V52L36 59H8L1 52V8Z';
 const SVG = `<svg class="kc" viewBox="0 0 44 60"><defs><linearGradient id="kc-e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb, var(--t) 45%, #fff)"/><stop offset=".45" style="stop-color:var(--t)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--t) 55%, #000)"/></linearGradient>`
   + `<linearGradient id="kc-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--b1)"/><stop offset="1" style="stop-color:var(--b2)"/></linearGradient><clipPath id="kc-c"><path d="${SHAPE}"/></clipPath></defs>`
@@ -18,6 +18,9 @@ export class KillCard {
   private who = -1;
 
   constructor(private box: HTMLElement) {}
+
+  /** Vào vòng mới, bỏ ngay cả thẻ còn đang chạy hoạt ảnh. */
+  clear() { this.shown = this.who = -1; this.box.replaceChildren(); }
 
   /** Vẽ trước lúc vào trận, xem {@link drawUnseen}. */
   prewarm() { drawUnseen(this.box, '', SVG.replace('class="kc"', 'class="kc hit" data-lv="5"').replace('></text>', '>5</text>')); }

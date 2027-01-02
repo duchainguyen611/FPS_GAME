@@ -3,6 +3,7 @@ import { blockedAt } from '../../src/world/collision';
 import { RULES, TIERS, type FloorTune } from '../../src/game/vucDa/config';
 import { SCENES, sceneBoxes, sceneFrame } from '../../src/game/vucDa/cutscene';
 import { BOSS_IDS } from '../../src/game/vucDa/zodiac';
+import { squadSize } from '../../src/game/vucDa/rules';
 import { YARDS } from '../../src/game/vucDa/run';
 import { room, toWorld } from '../../src/world/kheVong/layout';
 import { bench } from './drive';
@@ -40,12 +41,14 @@ describe('độ khó Vượt ải', () => {
       tune.tuat = undefined; const old = read();
       tune.tuat = { dmg: 2, hp: 1.5, bossDmg: 3, bossHp: 1.2 }; const now = read();
       expect(now.mob / old.mob).toBeCloseTo(1.5, 1); expect(now.boss / old.boss).toBeCloseTo(1.2, 2);
-      expect(now.hit).toBe(old.hit * 2); expect(now.big).toBe(old.big * 3);
+      expect(Math.abs(now.hit - old.hit * 2)).toBeLessThanOrEqual(1); expect(Math.abs(now.big - old.big * 3)).toBeLessThanOrEqual(1);   // làm tròn từng đòn
     } finally { tune.tuat = keep; }
   });
-  it('trần một đòn nới dần theo ải và theo bậc: Ải 1 như nhau ở mọi bậc, về cuối Khó đau nhất, Dễ không nới', () => {
+  it('trần một đòn nới dần theo ải và theo bậc: Ải 1 như nhau ở mọi bậc, về cuối Khó đau nhất, Dễ nới ít nhất', () => {
     const { de, thuong, kho } = TIERS;
-    expect(de.cap).toBe(0); expect(thuong.cap).toBeGreaterThan(de.cap); expect(kho.cap).toBeGreaterThan(thuong.cap);
+    expect(de.swarm).toBeGreaterThan(0);   // mức Dễ: quái yếu nhưng đông hơn
+    const size = (t: 'de' | 'thuong') => { const m = bench(t, 1).mode; m.jump(1); return squadSize(m.squadNow); }; expect(size('de')).toBe(size('thuong') + de.swarm);
+    expect(de.cap).toBeGreaterThanOrEqual(0); expect(thuong.cap).toBeGreaterThan(de.cap); expect(kho.cap).toBeGreaterThan(thuong.cap);
     const top = (tier: 'de' | 'thuong' | 'kho', floor: number) => {
       const m = bench(tier, 3).mode, c = m.host.chars[0], k = m.run.order[floor - 1], s = m.slot(c);
       m.jump(floor, k); s.guard = s.big = 0; s.recent = { at: -9, sum: 0 }; c.health = m.maxHp; m.hurt(c, 999, `${k}_v2`, { x: 0, z: 0 });

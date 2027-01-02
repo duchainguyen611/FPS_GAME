@@ -1,11 +1,11 @@
 import type { AABB, BoxKind } from '../collision';
 
 /**
- * Số đo bản đồ "Di Tích Cổ" (chế độ Đại Dịch, đặc tả mục 7 và 12): lăng tẩm hư cấu theo kiểu cung đình Huế.
+ * Số đo bản đồ "Di Tích Cổ" (chế độ Đại Dịch, đặc tả mục 7 và 12): thành cổ hư cấu với mái ngói và tường gạch kiểu Huế.
  * Một nguồn duy nhất cho hộp va chạm (data.ts) và hình (build.ts): không có tường vô hình.
  *
- * Bắc = −Z (cổng tam quan), Nam = +Z (lối phụ). Ba tầng cao độ: đất 0 m; thềm đài 1,2 m; sàn trên 2,7–3,5 m
- * (tường thành, đài tế lễ, gác chuông, lầu điện, gò mộ). Hầm Huyền Thạch là đường hầm trong lòng gò, có hai cửa.
+ * Bắc = −Z (cổng ba vòm), Nam = +Z (lối phụ). Ba tầng cao độ: đất 0 m; thềm đài 1,2 m; sàn trên 2,7–3,5 m
+ * (tường thành, đài quan sát, gác canh, lầu chính, gò đá). Hầm Đá là đường hầm trong lòng gò, có hai cửa.
  */
 export const CL = { cell: 1.5, grid: 60, origin: -45, halfX: 40, halfZ: 33, rim: { t: 1, h: 5 } } as const;
 /** Bậc nhảy thường: cao tối đa của một bục parkour (nhảy cao 1,22 m, lấy 80%). */
@@ -24,7 +24,7 @@ export interface Solid {
   /** Cột tròn: hình vẽ là trụ nội tiếp trong hộp. */
   round?: boolean;
   /** Hình vẽ riêng (build.ts), hộp vẫn chặn. */
-  shape?: 'tree' | 'statue' | 'urn' | 'bell' | 'rail' | 'parapet' | 'lantern' | 'tomb' | 'screen' | 'crate' | 'plinth' | 'leap';
+  shape?: 'tree' | 'beacon' | 'hoist' | 'rail' | 'parapet' | 'lantern' | 'screen' | 'crate' | 'plinth' | 'leap';
 }
 const S = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, skin: Skin, o: Partial<Solid> = {}): Solid => ({ x0, z0, x1, z1, y0, y1, skin, ...o });
 const stair = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, axis: 'x' | 'z', up: 1 | -1, n: number): Solid =>
@@ -45,7 +45,7 @@ function flight(x0: number, z0: number, x1: number, z1: number, y0: number, y1: 
   return [stair(a0, b0, a1, b1, y0, y1, axis, up, n), ...out];
 }
 
-/** Sàn trên của điện, cầu nối, gác chuông. */
+/** Sàn trên của điện, cầu nối, gác canh. */
 export const DECK = 3.5;
 const SLAB = 0.3, UNDER = DECK - SLAB;
 /** Lan can gỗ: cao, dày. */
@@ -71,29 +71,29 @@ function wallX(x0: number, x1: number, z0: number, z1: number, h: number, skin: 
 const wallZ = (z0: number, z1: number, x0: number, x1: number, h: number, skin: Skin, doors: [number, number, number][] = [], hex?: number): Solid[] =>
   wallX(z0, z1, x0, x1, h, skin, doors, hex).map((s) => ({ ...s, x0: s.z0, x1: s.z1, z0: s.x0, z1: s.x1 }));
 
-/** Điện thờ: khối chính giữa bản đồ. */
+/** Sảnh chính: khối chính giữa bản đồ. */
 export const HALL = { x0: -11, z0: -1, x1: 11, z1: 11 };
-/** Gác Vọng Nguyệt (sàn trên). */
+/** Gác Canh (sàn trên). */
 export const TOWER = { x0: 26, z0: -14, x1: 36, z1: -5 };
-/** Gò mộ có hầm bên trong. */
+/** Gò đá có hầm bên trong. */
 export const MOUND = { x0: 19, z0: 10, x1: 35, z1: 25, top: 3.4, ceil: 2.9, wall: 1.4 };
 /** Tường thành phía tây. */
 export const RAMPART = { x0: -40, z0: -17, x1: -35, z1: 7, h: 2.7 };
-/** Đài Tinh Tú hai tầng. */
+/** Đài Quan Sát hai tầng. */
 export const ALTAR = { x0: -8, z0: 16, x1: 8, z1: 27, h1: 1.2, ix0: -4, iz0: 19.7, ix1: 4.2, iz1: 25, h2: 2.8 };
 /** Hồ sen (lội được) và cầu đá qua hồ. */
 export const POND = { x0: -33, z0: 14, x1: -17, z1: 27, floor: -0.38, water: -0.12 };
 export const POND_BRIDGE = { x0: -26.6, x1: -23.4 };
 
 /**
- * Cũi sắt cạnh đài tế lễ (chỗ thủ, người dùng 2026-12-25): song sắt chặn người và móng vuốt, đạn bay lọt qua; hai cửa đối nhau, phía đài và phía gò mộ (V4.2 M14: có lối thoát).
+ * Cũi sắt cạnh đài quan sát (chỗ thủ, người dùng 2026-12-25): song sắt chặn người và móng vuốt, đạn bay lọt qua; hai cửa đối nhau, phía đài và phía gò đá (V4.2 M14: có lối thoát).
  * `doorH`: đáy thanh sắt chắn trên cửa, nằm giữa chiều cao ngồi 1,3 m và đứng 1,8 m nên phải ngồi mới chui vào được.
  */
 export const CAGE = { x0: 12, z0: 18.4, x1: 17.4, z1: 23.6, h: 2.7, door: [20.7, 22.3] as [number, number], doorH: 1.45, bar: 0.1 } as const;
-/** Hai nhà nhỏ một cửa, có ô bắn: miếu Thổ Địa (góc tây bắc), nhà bia (góc đông nam). `face`: hướng ra sân (dấu của z), `door`: phía có cửa. */
+/** Hai nhà nhỏ một cửa, có ô bắn: trạm gác (góc tây bắc), kho (góc đông nam). `face`: hướng ra sân (dấu của z), `door`: phía có cửa. */
 export const HUTS = [
-  { id: 'shrine', sign: 'MIẾU SƠN LINH', x0: -39.7, x1: -32.2, z0: -33, z1: -28.2, face: 1, side: 1 },
-  { id: 'stele_house', sign: 'NHÀ BIA CÂM', x0: 32.2, x1: 39.7, z0: 28.2, z1: 33, face: -1, side: -1 },
+  { id: 'shrine', sign: 'TRẠM TÂY BẮC', x0: -39.7, x1: -32.2, z0: -33, z1: -28.2, face: 1, side: 1 },
+  { id: 'stele_house', sign: 'KHO ĐÔNG NAM', x0: 32.2, x1: 39.7, z0: 28.2, z1: 33, face: -1, side: -1 },
 ] as const;
 const HUT = { wall: 0.5, h: 3, sill: 1.15, lintel: 1.95, door: 1.6, doorH: 2.5 } as const;
 /** Khoảng z của cửa nhà (sát tường ngoài bản đồ cho xa ô bắn). */
@@ -108,9 +108,9 @@ function hut(h: (typeof HUTS)[number]): Solid[] {
   for (const [a, b] of hutWindows(h)) { put(x, fz0, a, fz1); put(a, fz0, b, fz1, 0, HUT.sill); put(a, fz0, b, fz1, HUT.lintel); x = b; }
   put(x, fz0, h.x1, fz1);
   put(bx0, i0, bx1, i1); put(sx0, i0, sx1, d0); put(sx0, d1, sx1, i1); put(sx0, d0, sx1, d1, HUT.doorH);
-  // Bệ thờ / bia trong nhà: vật nấp cuối cùng, chừa lối hai bên
+  // Hòm hàng trong nhà: vật nấp cuối cùng, chừa lối hai bên
   const cx = (h.x0 + h.x1) / 2 - h.side * 0.7, cz = (i0 + i1) / 2;
-  out.push(S(cx - 0.7, cz - 0.45, cx + 0.7, cz + 0.45, 0, 1.1, h.id === 'shrine' ? 'lacquer' : 'stone', { shape: 'tomb' }));
+  out.push(S(cx - 0.7, cz - 0.45, cx + 0.7, cz + 0.45, 0, 1.1, 'planks', { shape: 'crate' }));
   return out;
 }
 /** Song sắt: chỉ chặn đi lại và đòn cận chiến (data.ts đặt thành hộp `boundary`, mode.ts chặn móng vuốt). */
@@ -167,7 +167,7 @@ export const landing = (p: Perch, v: At): At => {
 /** Bậc hòm / bệ đá quanh từng điểm `via` không nằm trên bệ khác. */
 const STEP_HALF = 0.65;
 const onPerch = (v: At) => PERCHES.some((p) => Math.abs(p.y - v.y) < 0.01 && v.x > p.x0 && v.x < p.x1 && v.z > p.z0 && v.z < p.z1);
-/** Lỗ sàn: lầu điện (leo hòm từ trong điện chui lên) và giếng trời trên gò mộ (chỉ thả mình xuống hầm). */
+/** Lỗ sàn: lầu chính (leo hòm từ trong điện chui lên) và giếng trời trên gò đá (chỉ thả mình xuống hầm). */
 export const HATCHES = { hall: { x0: 8.7, z0: 4.6, x1: 10.4, z1: 9.4 }, crypt: { x0: 31.2, z0: 16.8, x1: 33, z1: 18.6 } } as const;
 /** Khối ngang có một lỗ chữ nhật → bốn khối quanh lỗ. */
 const pierced = (s: Solid, h: { x0: number; z0: number; x1: number; z1: number }): Solid[] => [{ ...s, x1: h.x0 }, { ...s, x0: h.x1 }, { ...s, x0: h.x0, x1: h.x1, z1: h.z0 }, { ...s, x0: h.x0, x1: h.x1, z0: h.z1 }];
@@ -182,7 +182,7 @@ export const JUMP_LINKS: JumpLink[] = [
 ];
 /**
  * Bục của chín tuyến nhảy (người dùng 2026-12-26, bộ nâng cấp Đại Dịch): tâm x, z, độ cao mặt, bề rộng x và z.
- * Tuyến ghép từ các bục này và nóc vật có sẵn (vạc đồng, tượng, bình phong, bệ đảo sen). Mặt sàn đích luôn có thêm cầu thang.
+ * Tuyến ghép từ các bục này và nóc vật có sẵn (trụ đèn thấp và cao, bình phong, bệ đảo sen). Mặt sàn đích luôn có thêm cầu thang.
  */
 const LEAP_PADS: Record<string, [x: number, z: number, y: number, w: number, d: number]> = {
   W1: [-8.46, -9.5, 0.72, 1.75, 1.75], W3: [-6.46, -4.54, 2.09, 1.57, 1.55], W4: [-6.07, -2.18, 2.81, 1.46, 1.54], W6: [-9.49, -11.43, 1.45, 1.34, 1.34], W8: [-7.02, -14.84, 2.27, 1.38, 1.38], W9: [-4.73, -13.63, 2.41, 1.3, 1.3],
@@ -200,15 +200,15 @@ export const LEAP_ROUTES: LeapRoute[] = [
   ...([['W', 'Hiên Tây', -1], ['E', 'Hiên Đông', 1]] as const).map(([k, name, s]) => ({ id: k, name, nodes: [v3(s * 10.5, 0, -9.7), pad(`${k}1`), v3(s * 6, 1.35, -7.4), pad(`${k}3`), pad(`${k}4`), v3(s * 6.3, DECK, 0.3)] })),
   { id: 'N', name: 'Bình Phong', nodes: [pad('W1'), pad('W6'), v3(-9.5, 2.1, -13.6), pad('W8'), pad('W9'), v3(-2.94, 2.5, -12.7), v3(0, 2.5, -12.7), v3(2.94, 2.5, -12.7), pad('E9'), pad('E8'), v3(9.5, 2.1, -13.6), pad('E6'), pad('E1')] },
   { id: 'B', name: 'Cầu Gió', nodes: [v3(26.4, 0, -3), pad('B1'), pad('B2'), pad('B3'), pad('B4'), v3(18.94, DECK, 1.88)] },
-  { id: 'T', name: 'Lầu Chuông', nodes: [v3(26.4, 0, -3), pad('B1'), pad('B2'), pad('T1'), pad('T2'), v3(26.95, DECK, -9.71)] },
+  { id: 'T', name: 'Gác Canh', nodes: [v3(26.4, 0, -3), pad('B1'), pad('B2'), pad('T1'), pad('T2'), v3(26.95, DECK, -9.71)] },
   { id: 'S', name: 'Cửa Nam', nodes: [v3(12.14, 0, 11.65), pad('S1'), pad('S2'), pad('S3'), pad('S4'), v3(0.86, DECK, 10.02)] },
-  { id: 'L', name: 'Liên Đài', nodes: [v3(-34, 0, 14.33), v3(-31.4, 0.85, 15.4), v3(-31.4, 1.7, 17.3), v3(-31.5, 2.5, 20.5), pad('L3'), pad('L4'), pad('L5')] },
+  { id: 'L', name: 'Đảo Sen', nodes: [v3(-34, 0, 14.33), v3(-31.4, 0.85, 15.4), v3(-31.4, 1.7, 17.3), v3(-31.5, 2.5, 20.5), pad('L3'), pad('L4'), pad('L5')] },
   { id: 'H', name: 'Hồ Sen', nodes: [v3(-15.43, 0, 23.57), pad('H1'), pad('H2'), pad('H3'), pad('H4'), pad('H5'), v3(-15.04, 0, 15.42)] },
   { id: 'P', name: 'Tường Tây', nodes: [v3(-25.02, 0, 3.34), pad('P1'), pad('P2'), pad('P3'), v3(-35.98, RAMPART.h, -0.84)] },
 ];
 /** Các tuyến dẫn từ mặt đất lên sàn trên: bot đi như lối nhảy tắt ({@link JUMP_LINKS}). */
 export const LEAP_LINKS: JumpLink[] = LEAP_ROUTES.filter((r) => ['W', 'E', 'B', 'T', 'S', 'P'].includes(r.id)).map(({ nodes }) => ({ from: nodes[0], via: nodes.slice(1, -1), to: nodes.at(-1)! }));
-/** Tường thấp gấp khúc quanh đài tế lễ. Đoạn tây nam bắt đầu ở z 26,3 để chừa 1,5 m cạnh chồng thùng (trước hở 0,65 m, vào góc là kẹt). */
+/** Tường thấp gấp khúc quanh đài quan sát. Đoạn tây nam bắt đầu ở z 26,3 để chừa 1,5 m cạnh chồng thùng (trước hở 0,65 m, vào góc là kẹt). */
 const FOLDS: [number, number, number, number][] = [[-10.6, 13.8, -10.2, 17.4], [-10.2, 13.8, -5.4, 14.2], [-10.6, 26.3, -10.2, 28.4], [-10.2, 28, -5.4, 28.4]];
 
 /** Mái: hai mặt dốc (hộp dốc) — xem {@link roofBoxes}. */
@@ -240,11 +240,11 @@ function build(): Solid[] {
   // Bình phong nhỏ ngay sau hai lối hông: cắt đường ngắm dọc
   out.push(S(-24.2, -22.6, -21.2, -21.9, 0, 1.9, 'moss'), S(21.2, -23.2, 24.2, -22.5, 0, 1.9, 'moss'));
 
-  // ── Sân chầu: tường thấp hai bên (cửa giữa), bình phong, tượng quan, vạc đồng
+  // ── Sân chầu: tường thấp hai bên (cửa giữa), bình phong, hai hàng trụ đèn
   out.push(...wallZ(-21, -9, -15.8, -15.1, 2.5, 'brick', [[-16.8, -13.4, 2.5]]), ...wallZ(-21, -9, 15.1, 15.8, 2.5, 'brick', [[-13.4, -10.2, 2.5]]));
   out.push(S(-3.6, -13.2, 3.6, -12.2, 0, 2.5, 'stone', { shape: 'screen' }));
-  for (const [x, z] of [[-9.5, -18.6], [-9.5, -13.6], [9.5, -18.6], [9.5, -13.6]]) out.push(S(x - 0.42, z - 0.42, x + 0.42, z + 0.42, 0, 2.1, 'stone', { shape: 'statue' }));
-  for (const [x, z] of [[-6, -7.4], [6, -7.4]]) out.push(S(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 0, 1.35, 'bronze', { shape: 'urn' }));
+  for (const [x, z] of [[-9.5, -18.6], [-9.5, -13.6], [9.5, -18.6], [9.5, -13.6]]) out.push(S(x - 0.42, z - 0.42, x + 0.42, z + 0.42, 0, 2.1, 'stone', { shape: 'beacon' }));
+  for (const [x, z] of [[-6, -7.4], [6, -7.4]]) out.push(S(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 0, 1.35, 'bronze', { shape: 'beacon' }));
   out.push(S(-13, -19.4, -11, -18.4, 0, 1.1, 'moss'), S(0.6, -8.6, 3.2, -7.6, 0, 1.1, 'moss'));
 
   // ── Điện: tường gạch sơn, cửa bốn phía, sàn gỗ, lầu trên thoáng
@@ -253,14 +253,14 @@ function build(): Solid[] {
   out.push(...wallX(H.x0, H.x1, H.z1 - W, H.z1, wh, 'plaster', [[-6.6, -3.6, 2.6], [3.6, 6.6, 2.6]], 0xc98f4e));
   out.push(...wallZ(H.z0 + W, H.z1 - W, H.x0, H.x0 + W, wh, 'plaster', [[7.4, 10, 2.6]], 0xc98f4e));
   out.push(...wallZ(H.z0 + W, H.z1 - W, H.x1 - W, H.x1, wh, 'plaster', [[1.3, 3.9, 2.6]], 0xc98f4e));
-  out.push(S(-2.4, 4.6, 2.4, 6.2, 0, 1.3, 'lacquer', { shape: 'tomb' }), S(-2.4, 6.6, 2.4, 7, 0, wh, 'lacquer'));   // bệ thờ + vách sau
+  out.push(S(-2.4, 4.6, 2.4, 6.2, 0, 1.3, 'planks', { shape: 'crate' }), S(-2.4, 6.6, 2.4, 7, 0, wh, 'lacquer'));   // hòm hàng + vách sau
   for (const x of [-6, 6]) for (const z of [2.6, 7.4]) out.push(pillar(x, z, 0, wh));
   out.push(...pierced(S(H.x0, H.z0, H.x1, H.z1, UNDER, DECK, 'planks'), HATCHES.hall));
   for (const v of JUMP_LINKS[1].via) out.push(S(v.x - STEP_HALF, v.z - STEP_HALF, v.x + STEP_HALF, v.z + STEP_HALF, 0, v.y, 'wood', { shape: 'crate' }));
   // Lầu trên: cột đỡ mái, lan can chừa lối cầu thang (tây) và cầu nối (đông), hai khoảng trống nhìn xuống sân
   for (const x of [-10.7, -5.4, 0, 5.4, 10.7]) for (const z of [H.z0 + 0.3, H.z1 - 0.3]) out.push(pillar(x, z, DECK, 6.4));
   for (const x of [-10.7, 10.7]) out.push(pillar(x, 5.6, DECK, 6.4));
-  out.push(S(-2, 3.9, 2, 5.7, DECK, DECK + 2.1, 'lacquer'));   // khám thờ giữa lầu
+  out.push(S(-2, 3.9, 2, 5.7, DECK, DECK + 2.1, 'lacquer'));   // tủ hồ sơ giữa lầu
   const y = DECK;
   out.push(railX(-10.4, -7.3, H.z0 + 0.12, y), railX(-4, 4, H.z0 + 0.12, y), railX(7.3, 10.4, H.z0 + 0.12, y));   // hở 1,7 m cạnh cột: chỗ đáp của tuyến Hiên Tây, Hiên Đông
   out.push(railX(-10.4, -1.4, H.z1 - 0.12, y), railX(1.4, 10.4, H.z1 - 0.12, y));
@@ -269,17 +269,17 @@ function build(): Solid[] {
   out.push(...flight(-13.8, -7.8, -11, -1, 0, DECK, 'z', 1, 10, ['lo', 'hi']), S(-13.8, -1, -11, 1.7, 0, DECK, 'stone'));
   out.push(railZ(-1, 1.7, -13.7, y), railX(-13.6, -11, 1.6, y));
 
-  // ── Cầu nối: từ lầu điện sang gác chuông (mái che lối đi bên dưới)
+  // ── Cầu nối: từ lầu chính sang gác canh (mái che lối đi bên dưới)
   out.push(S(H.x1, 1, 30.2, 4.2, UNDER, DECK, 'planks'), S(27, T.z1, 30.2, 1, UNDER, DECK, 'planks'));
   for (const x of [14.6, 18.6, 22.6]) for (const z of [1.25, 3.95]) out.push(pillar(x, z, 0, UNDER));
   for (const [x, z] of [[27.25, 3.95], [29.95, 3.95], [27.25, -1.6], [29.95, -1.6]]) out.push(pillar(x, z, 0, UNDER));
   out.push(railX(H.x1, 17.6, 1.1, y), railX(20.2, 27, 1.1, y), railX(H.x1, 30.2, 4.1, y), railZ(1.2, 4.0, 30.1, y), railZ(T.z1, 1.2, 30.1, y), railZ(T.z1, 1, 27.1, y));
 
-  // ── Gác Vọng Nguyệt
+  // ── Gác Canh
   out.push(S(T.x0, T.z0, T.x1, T.z1, UNDER, DECK, 'planks'));
   for (const x of [T.x0 + 0.3, 31, T.x1 - 0.3]) for (const z of [T.z0 + 0.3, T.z1 - 0.3]) out.push(pillar(x, z, 0, UNDER), pillar(x, z, DECK, 6.7));
   out.push(S(29.4, -10.6, 32.6, -8.6, 0, UNDER, 'brick'));   // trụ gạch giữa tầng trệt
-  out.push(S(30.3, -10.2, 31.7, -8.8, DECK + 0.75, DECK + 2.5, 'bronze', { shape: 'bell' }));
+  out.push(S(30.3, -10.2, 31.7, -8.8, DECK + 0.75, DECK + 2.5, 'planks', { shape: 'hoist' }));
   out.push(railX(T.x0 + 0.1, 33.8, T.z0 + 0.12, y), railZ(T.z0, T.z1, T.x1 - 0.12, y), railZ(T.z0, -10.6, T.x0 + 0.12, y), railZ(-8.4, T.z1, T.x0 + 0.12, y), railX(30.3, T.x1, T.z1 - 0.12, y));
   out.push(...flight(27, -16.4, 33.8, -14, 0, DECK, 'x', 1, 10, ['lo', 'hi']), S(33.8, -16.4, 36.2, -14, 0, DECK, 'stone'));
   out.push(railX(33.8, 36.2, -16.3, y), railZ(-16.2, -14, 36.1, y));
@@ -298,27 +298,27 @@ function build(): Solid[] {
   // ── Sân đông: bi đình, chậu cảnh
   for (const x of [18, 23]) for (const z of [-21, -16]) out.push(pillar(x, z, 0, 3.4));
 
-  // ── Đài Tinh Tú
+  // ── Đài Quan Sát
   out.push(S(A.x0, A.z0, A.x1, A.z1, 0, A.h1, 'stone', { top: 'paving' }), S(A.ix0, A.iz0, A.ix1, A.iz1, A.h1, A.h2, 'stone', { top: 'paving' }));
   out.push(...flight(-2, 14.6, 2, A.z0, 0, A.h1, 'z', 1, 4, ['lo', 'hi']), ...flight(A.x1, 20.2, 9.6, 23, 0, A.h1, 'x', -1, 4, ['lo', 'hi']));
   out.push(...flight(-1.7, 17.6, 1.7, A.iz0, A.h1, A.h2, 'z', 1, 5, ['lo', 'hi']));
   out.push(...flight(A.ix1, 22, 6.6, 24.8, A.h1, A.h2, 'x', -1, 5, ['lo', 'hi']));   // đường vòng qua bục đá
-  out.push(S(-1.3, 21.4, 1.3, 22.6, A.h2, A.h2 + 1.05, 'bronze', { shape: 'tomb' }));
+  out.push(S(-1.3, 21.4, 1.3, 22.6, A.h2, A.h2 + 1.05, 'planks', { shape: 'crate' }));
   out.push(parapet(A.x0, A.z0, -3, A.z0 + 0.4, A.h1, 0.9), parapet(3, A.z0, A.x1, A.z0 + 0.4, A.h1, 0.9));
   out.push(parapet(A.ix0, A.iz0, -2.2, A.iz0 + 0.35, A.h2, 0.8), parapet(2.2, A.iz0, A.ix1, A.iz0 + 0.35, A.h2, 0.8));
 
-  // ── Gò mộ + hầm: tường đất ốp đá, hai cửa (tây, đông), vách chắn tạo lối gấp khúc
+  // ── Gò đá + hầm: tường đất ốp đá, hai cửa (tây, đông), vách chắn tạo lối gấp khúc
   const w = M.wall;
   out.push(S(M.x0, M.z0, M.x1, M.z0 + w, 0, M.ceil, 'moss'), S(M.x0, M.z1 - w, M.x1, M.z1, 0, M.ceil, 'moss'));
   out.push(...wallZ(M.z0 + w, M.z1 - w, M.x0, M.x0 + w, M.ceil, 'moss', [[12.6, 15.4, 2.5]]), ...wallZ(M.z0 + w, M.z1 - w, M.x1 - w, M.x1, M.ceil, 'moss', [[19.4, 22.2, 2.5]]));
   out.push(...pierced(S(M.x0, M.z0, M.x1, M.z1, M.ceil, M.top, 'moss', { top: 'brick' }), HATCHES.crypt));
   out.push(S(24, M.z0 + w, 24.8, 19, 0, M.ceil, 'brick'), S(29.4, 16, 30.2, M.z1 - w, 0, M.ceil, 'brick'));
-  out.push(S(26, 16.4, 28.2, 18.6, 0, 1.1, 'stone', { shape: 'tomb' }));
+  out.push(S(26, 16.4, 28.2, 18.6, 0, 1.1, 'planks', { shape: 'crate' }));
   // Hai cầu thang lên gò
   out.push(...flight(20.6, 7.6, 27.4, M.z0, 0, M.top, 'x', 1, 9, ['lo']), S(27.4, 7.6, 30, M.z0, 0, M.top, 'stone'));
   out.push(...flight(24.4, M.z1, 31.2, 27.4, 0, M.top, 'x', -1, 9, ['hi']), S(21.8, M.z1, 24.4, 27.4, 0, M.top, 'stone'));
-  // Bửu thành nhỏ trên nóc + lan can đá có lỗ
-  out.push(S(25.4, 15.6, 28.6, 18.8, M.top, M.top + 1.9, 'brick', { shape: 'tomb' }));
+  // Bục quan sát trên nóc + lan can đá có lỗ
+  out.push(S(25.4, 15.6, 28.6, 18.8, M.top, M.top + 1.9, 'brick', { shape: 'plinth' }));
   for (const [a, b] of [[19, 23], [24.6, 27]]) out.push(parapet(a, M.z0, b, M.z0 + 0.4, M.top));
   out.push(parapet(30.4, M.z0, 35, M.z0 + 0.4, M.top), parapet(19, M.z1 - 0.4, 21.4, M.z1, M.top), parapet(25, M.z1 - 0.4, 30, M.z1, M.top));
   out.push(parapet(M.x0, 12, M.x0 + 0.4, 15.6, M.top), parapet(M.x0, 18, M.x0 + 0.4, 22.4, M.top), parapet(M.x1 - 0.4, 11.6, M.x1, 16, M.top), parapet(M.x1 - 0.4, 19, M.x1, 23, M.top));
@@ -337,8 +337,8 @@ function build(): Solid[] {
   out.push(S(CAGE.x1 - 0.2, CAGE.door[0] - 0.2, CAGE.x1, CAGE.door[0], 0, CAGE.h, 'stone'), S(CAGE.x1 - 0.2, CAGE.door[1], CAGE.x1, CAGE.door[1] + 0.2, 0, CAGE.h, 'stone'));
   const bar = (x0: number, z0: number, x1: number, z1: number, y0: number) => out.push(S(x0, z0, x1, z1, y0, y0 + 1.15, 'moss'));
   bar(13.2, 1.2, 13.7, 2.0, DECK); bar(24.4, 3.1, 24.9, 4.0, DECK);          // cầu nối: hai vách so le
-  bar(-10.9, 1.1, -9.4, 1.6, DECK);                                          // đầu thang lầu điện
-  bar(27.2, -5.6, 28.0, -5.1, DECK); bar(33.0, -11.6, 33.5, -10.2, DECK);    // hai lối vào gác chuông
+  bar(-10.9, 1.1, -9.4, 1.6, DECK);                                          // đầu thang lầu chính
+  bar(27.2, -5.6, 28.0, -5.1, DECK); bar(33.0, -11.6, 33.5, -10.2, DECK);    // hai lối vào gác canh
   bar(-38, -14.6, -35.5, -14.1, R.h); bar(-38, 1.0, -35.5, 1.5, R.h);        // hai đầu đoạn giữa tường thành
   // ── Bệ cao phải nhảy, bậc hòm, tường thấp gấp khúc (người dùng 2026-12-25)
   for (const p of PERCHES) {
@@ -365,7 +365,7 @@ export const SOLIDS: readonly Solid[] = build();
 const KIND: Partial<Record<Skin, BoxKind>> = { lacquer: 'wood', wood: 'wood', planks: 'wood' };
 /** Hộp va chạm của một khối (cầu thang → từng bậc). */
 export function solidBoxes(s: Solid): AABB[] {
-  // Sàn gỗ dày, bệ thờ: đặc như tường; chỉ lan can, cột mảnh là gỗ xuyên được
+  // Sàn gỗ dày, hòm hàng: đặc như tường; chỉ lan can, cột mảnh là gỗ xuyên được
   const kind: BoxKind = s.shape === 'rail' ? 'wood' : s.skin === 'planks' || s.shape ? 'wall' : KIND[s.skin] ?? 'wall';
   const base = { minX: s.x0, maxX: s.x1, minZ: s.z0, maxZ: s.z1, minY: s.y0, maxY: s.y1, kind };
   if (!s.stairs) return [base];
@@ -423,13 +423,13 @@ export const AREAS: Area[] = [
     posts: [at(-19, -8), at(-28, -16.6)], escape: [at(-17.4, -15), at(-33, 5)], supply: [at(-28.4, -6.4), at(-19, -19)] },
   { id: 'corridor_w', name: 'Hành lang tây', x0: -31, z0: 6, x1: -11, z1: 12, y: 0, capacity: 1, links: ['west_yard', 'pond', 'hall', 'back_yard'],
     posts: [at(-20, 9)], escape: [at(-15, 4), at(-14, 13)], supply: [] },
-  { id: 'hall', name: 'Điện U Minh', x0: -11, z0: -1, x1: 11, z1: 11, y: 0, capacity: 2, links: ['court', 'corridor_w', 'corridor_e', 'back_yard'],
+  { id: 'hall', name: 'Sảnh Trung Tâm', x0: -11, z0: -1, x1: 11, z1: 11, y: 0, capacity: 2, links: ['court', 'corridor_w', 'corridor_e', 'back_yard'],
     posts: [at(-8, 3), at(7.2, 9)], escape: [at(-5, 12.6), at(5.7, 12.4), at(0, -2.4), at(13, 2.6)], supply: [at(8, 5)] },
-  { id: 'gallery', name: 'Lầu điện', x0: -11, z0: -1, x1: 11, z1: 11, y: DECK, capacity: 4, links: ['court', 'bridge'],
+  { id: 'gallery', name: 'Lầu chính', x0: -11, z0: -1, x1: 11, z1: 11, y: DECK, capacity: 4, links: ['court', 'bridge'],
     posts: [at(-7, 1.6, DECK), at(7.4, 1.4, DECK), at(-6.6, 8.6, DECK), at(6.2, 8.8, DECK), at(0, 8.8, DECK)], escape: [at(14, 2.6, DECK), at(-12.4, -0.4, DECK), at(3.4, -2.2)], supply: [] },
   { id: 'bridge', name: 'Cầu nối', x0: 11, z0: -5, x1: 30.2, z1: 4.2, y: DECK, capacity: 1, links: ['gallery', 'belfry'],
     posts: [at(24, 2.6, DECK)], escape: [at(16.8, -1), at(28.6, -6, DECK)], supply: [] },
-  { id: 'belfry', name: 'Gác Vọng Nguyệt', x0: 26, z0: -14, x1: 36, z1: -5, y: DECK, capacity: 4, links: ['bridge', 'east_yard'],
+  { id: 'belfry', name: 'Gác Canh', x0: 26, z0: -14, x1: 36, z1: -5, y: DECK, capacity: 4, links: ['bridge', 'east_yard'],
     posts: [at(27.4, -12.4, DECK), at(27.4, -6.8, DECK), at(34.2, -7, DECK), at(33.4, -12.4, DECK)], escape: [at(35, -15.2, DECK), at(28.6, -3, DECK), at(25, -7.9)], supply: [] },
   { id: 'east_yard', name: 'Sân đông', x0: 16, z0: -25, x1: 40, z1: 1, y: 0, capacity: 2, links: ['court', 'belfry', 'corridor_e', 'north_e', 'tomb_top'],
     posts: [at(17.6, -9.4), at(24.6, -18)], escape: [at(17.4, -12), at(38, -2)], supply: [at(23.6, -12), at(38, -10)] },
@@ -439,17 +439,17 @@ export const AREAS: Area[] = [
     posts: [at(-15.4, 16)], escape: [at(-25, 12.8), at(-25, 28.4)], supply: [at(-35, 24)] },
   { id: 'back_yard', name: 'Sân sau', x0: -15, z0: 12, x1: 18, z1: 28, y: 0, capacity: 2, links: ['hall', 'altar', 'pond', 'crypt', 'south'],
     posts: [at(-11, 19.6), at(11, 15.6)], escape: [at(-15.6, 23), at(16.4, 18)], supply: [at(11, 27.4)] },
-  { id: 'altar', name: 'Đài Tinh Tú', x0: -8, z0: 16, x1: 8, z1: 27, y: ALTAR.h2, capacity: 4, links: ['back_yard'],
+  { id: 'altar', name: 'Đài Quan Sát', x0: -8, z0: 16, x1: 8, z1: 27, y: ALTAR.h2, capacity: 4, links: ['back_yard'],
     posts: [at(-3.2, 20.7, 2.8), at(3.2, 20.7, 2.8), at(2.6, 24, 2.8), at(6.6, 17.6, 1.2)], escape: [at(6.4, 25.6, 1.2), at(-6.6, 18, 1.2), at(0, 28.2)], supply: [] },
-  { id: 'crypt', name: 'Hầm Huyền Thạch', x0: 19, z0: 10, x1: 35, z1: 25, y: 0, capacity: 3, links: ['back_yard', 'corridor_e', 'south'],
+  { id: 'crypt', name: 'Hầm Đá', x0: 19, z0: 10, x1: 35, z1: 25, y: 0, capacity: 3, links: ['back_yard', 'corridor_e', 'south'],
     posts: [at(22.4, 21.6), at(27, 13), at(32, 13)], escape: [at(17.6, 14), at(36.6, 20.8)], supply: [at(27, 21.4)] },
-  { id: 'tomb_top', name: 'Gò mộ', x0: 19, z0: 10, x1: 35, z1: 25, y: MOUND.top, capacity: 4, links: ['corridor_e', 'south'],
+  { id: 'tomb_top', name: 'Gò đá', x0: 19, z0: 10, x1: 35, z1: 25, y: MOUND.top, capacity: 4, links: ['corridor_e', 'south'],
     posts: [at(21, 13, 3.4), at(33, 13.4, 3.4), at(32.6, 21, 3.4), at(21.4, 20.4, 3.4)], escape: [at(28.8, 8.8, 3.4), at(23, 26.2, 3.4), at(17.6, 17)], supply: [] },
   { id: 'cage', name: 'Cũi sắt', x0: CAGE.x0, z0: CAGE.z0, x1: CAGE.x1, z1: CAGE.z1, y: 0, capacity: 5, links: ['back_yard'], door: at(11.4, 21.5),
     posts: [at(16.4, 19.5), at(16.4, 22.5), at(14.6, 19.4), at(14.6, 22.6), at(16.5, 21)], escape: [at(10.8, 21.5), at(18.2, 21.5)], supply: [] },
-  { id: 'shrine', name: 'Miếu Sơn Linh', x0: -39.7, z0: -33, x1: -32.2, z1: -28.2, y: 0, capacity: 4, links: ['north_w'], door: at(-31.6, -31.5),
+  { id: 'shrine', name: 'Trạm Tây Bắc', x0: -39.7, z0: -33, x1: -32.2, z1: -28.2, y: 0, capacity: 4, links: ['north_w'], door: at(-31.6, -31.5),
     posts: [at(-38.4, -29.6), at(-38.5, -32.2), at(-34.4, -29.5), at(-36.4, -29.5)], escape: [at(-30.8, -31)], supply: [] },
-  { id: 'stele_house', name: 'Nhà Bia Câm', x0: 32.2, z0: 28.2, x1: 39.7, z1: 33, y: 0, capacity: 4, links: ['south'], door: at(31.6, 31.5),
+  { id: 'stele_house', name: 'Kho Đông Nam', x0: 32.2, z0: 28.2, x1: 39.7, z1: 33, y: 0, capacity: 4, links: ['south'], door: at(31.6, 31.5),
     posts: [at(38.4, 29.6), at(38.5, 32.2), at(34.4, 29.5), at(36.4, 29.5)], escape: [at(30.8, 31)], supply: [] },
   ...PERCHES.map((p): Area => ({ id: p.id, name: p.name, x0: p.x0, z0: p.z0, x1: p.x1, z1: p.z1, y: p.y, capacity: p.cap, links: [p.near], perch: p.id, door: p.climbs[0].via.at(-1)!, posts: p.posts.map(([x, z]) => at(x, z, p.y)), escape: [], supply: [] })),
   { id: 'south', name: 'Lối phụ', x0: -40, z0: 28, x1: 40, z1: 33, y: 0, capacity: 1, links: ['pond', 'back_yard', 'crypt', 'tomb_top'],
@@ -467,11 +467,11 @@ export const SUPPLY_CLUSTERS = [
     ['court', -4, -16.15], ['court', 7.6, -19.84], ['court', -1.4, -6.2]]),
   ...cluster('Tường Thành', [['rampart', -33, 10.4], ['west_yard', -28.4, -6.4], ['west_yard', -19, -19], ['court', -10.4, -5], ['corridor_w', -22, 9],
     ['west_yard', -17.4, -7], ['west_yard', -28, -2.1], ['cao', -37.13, -9.2, RAMPART.h]]),
-  ...cluster('Gác Vọng Nguyệt', [['east_yard', 23.6, -12], ['east_yard', 38, -10], ['north_e', 33, -29.6], ['corridor_e', 33, 3], ['north_e', 20, -24.6],
+  ...cluster('Gác Canh', [['east_yard', 23.6, -12], ['east_yard', 38, -10], ['north_e', 33, -29.6], ['corridor_e', 33, 3], ['north_e', 20, -24.6],
     ['east_yard', 24.17, -1.12], ['corridor_e', 30.27, 6.08], ['cao', 21.66, 2.53, DECK], ['cao', 32.64, -8.64, DECK]]),
   ...cluster('Hồ Bích Liên', [['pond', -35, 24], ['south', -28, 30.6], ['pond', -25, 12.8], ['back_yard', -13, 23], ['south', -14, 28.4],
     ['pond', -24.98, 22.76, 0.06], ['back_yard', -7.18, 12.77], ['pond', -20.44, 12.67]]),
-  ...cluster('Sân Sau – Hầm Huyền Thạch', [['back_yard', 11, 27.4], ['crypt', 27, 21.4], ['hall', 8, 5], ['corridor_e', 16.6, 9.4], ['crypt', 36.6, 20.8],
+  ...cluster('Sân Sau – Hầm Đá', [['back_yard', 11, 27.4], ['crypt', 27, 21.4], ['hall', 8, 5], ['corridor_e', 16.6, 9.4], ['crypt', 36.6, 20.8],
     ['corridor_e', 14.06, 8.08], ['back_yard', 4.66, 28], ['cao', -3.54, 6.67, DECK], ['cao', 28.83, 21.23, MOUND.top], ['cao', 0.8, 24.2, ALTAR.h2]]),
 ];
 
@@ -488,8 +488,8 @@ export const ZOMBIE_SPAWNS: At[] = [
 
 
 export const CALLOUTS = [
-  { name: 'Cổng Ba Vòm', x: 0, z: -25.5 }, { name: 'Sân chầu', x: 0, z: -9.6 }, { name: 'Tường thành', x: -37.5, z: -6 }, { name: 'Gác Vọng Nguyệt', x: 31, z: -9.5 },
-  { name: 'Điện U Minh', x: 0, z: 5 }, { name: 'Hành lang tây', x: -24, z: 8.6 }, { name: 'Cầu nối', x: 19, z: 2.6 }, { name: 'Hồ Bích Liên', x: -25, z: 20 },
-  { name: 'Đài Tinh Tú', x: 0, z: 22 }, { name: 'Hầm Huyền Thạch', x: 27, z: 17.5 }, { name: 'Lối phụ', x: 0, z: 30.6 },
-  { name: 'Cũi sắt', x: 14.7, z: 21 }, { name: 'Miếu Sơn Linh', x: -36, z: -30.6 }, { name: 'Nhà Bia Câm', x: 36, z: 30.6 }, { name: 'Đài cao', x: -6.5, z: 23 }, { name: 'Đảo sen', x: -31.5, z: 20.5 }, { name: 'Gờ tường đông', x: 39, z: 15 },
+  { name: 'Cổng Ba Vòm', x: 0, z: -25.5 }, { name: 'Sân chầu', x: 0, z: -9.6 }, { name: 'Tường thành', x: -37.5, z: -6 }, { name: 'Gác Canh', x: 31, z: -9.5 },
+  { name: 'Sảnh Trung Tâm', x: 0, z: 5 }, { name: 'Hành lang tây', x: -24, z: 8.6 }, { name: 'Cầu nối', x: 19, z: 2.6 }, { name: 'Hồ Bích Liên', x: -25, z: 20 },
+  { name: 'Đài Quan Sát', x: 0, z: 22 }, { name: 'Hầm Đá', x: 27, z: 17.5 }, { name: 'Lối phụ', x: 0, z: 30.6 },
+  { name: 'Cũi sắt', x: 14.7, z: 21 }, { name: 'Trạm Tây Bắc', x: -36, z: -30.6 }, { name: 'Kho Đông Nam', x: 36, z: 30.6 }, { name: 'Đài cao', x: -6.5, z: 23 }, { name: 'Đảo sen', x: -31.5, z: 20.5 }, { name: 'Gờ tường đông', x: 39, z: 15 },
 ];

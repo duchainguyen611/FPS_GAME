@@ -19,7 +19,7 @@ import { WEAPONS, type WeaponId } from './game/weapons';
 import type { Side, Team } from './game/character';
 import { portraitUrl } from './game/portraits';
 import { ROSTER_PER_OUTFIT } from './game/roster';
-import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, LOAD_TIPS, MAP_BLURB, ONLINE_RULE, SLOGAN } from './ui/hubData';
+import { ACCENT, CREW_WEAPONS, DIFF_INFO, FUN_MODES, LOAD_TIPS, MAP_BLURB, NO_FOE_RULE, ONLINE_RULE, SLOGAN } from './ui/hubData';
 import { LobbyArt } from './ui/lobbyArt';
 import { openGrips } from './game/gripStore';
 import { MatchLoading } from './ui/matchLoading';
@@ -28,7 +28,7 @@ import { AimPanel } from './ui/aimPanel';
 import { AIM_DRILLS } from './game/aim/config';
 import { loadAim, saveAim } from './game/aim/store';
 import { LOBBY_QUIET, type LobbyPerson } from './game/lobbyViews';
-import { DIFFICULTIES, hostRoom, joinRoom, maxHumans, teamSize, type BotCounts, type ClientSession, type HostSession } from './net/session';
+import { BOTLESS, DIFFICULTIES, hostRoom, joinRoom, maxHumans, teamSize, type BotCounts, type ClientSession, type HostSession } from './net/session';
 import './ui/hudSkin.css';   // sau cùng: đè lên CSS riêng của từng chế độ
 
 const KEY = 'diem-nong-settings';
@@ -338,13 +338,13 @@ if (!inLauncher && !inApp && location.protocol.startsWith('http')) {
   }).catch(() => {});
 }
 
-// ── Luyện aim: bài tập và lựa chọn, cùng một bảng ở sảnh và lúc tạm dừng ──
+// ── Khởi động: bài tập và lựa chọn, cùng một bảng ở sảnh và lúc tạm dừng ──
 const aimCfg = loadAim();
 const aimPanel = new AimPanel($('aim'), aimCfg, () => saveAim(aimCfg));
 aimPanel.onStart = () => void startLocal('aim');
 const aimTools = new AimPanel($('aim-tools'), aimCfg, () => { saveAim(aimCfg); game.aim?.configure(aimCfg); }, true);
 aimTools.onStart = () => { game.aim?.restart(); game.input.lock(); };
-// ── Bộ sưu tập: Bắn thử thì vào thẳng Luyện aim với khẩu đang xem ──
+// ── Bộ sưu tập: Bắn thử thì vào thẳng Khởi động với khẩu đang xem ──
 const gallery = new GunGallery($('guns'), game, (id) => { aimCfg.gun = id; saveAim(aimCfg); void startLocal('aim'); });
 
 // Tiếng bấm nút ở sảnh, cài đặt, tạm dừng, kết quả
@@ -361,7 +361,7 @@ const loading = new MatchLoading();
 function openLoading(kind: MatchKind, map: MapId) {
   const fun = FUN_MODES.find((m) => m.id === kind), tips = fun ? fun.rules.split(/(?<=\.) /) : LOAD_TIPS[kind as keyof typeof LOAD_TIPS];
   if (fun) loading.open({ art: fun.id, accent: fun.accent, kicker: fun.id === 'vucda' ? 'Đấu giải trí' : `Bản đồ ${mapName(map)}`, title: fun.name, sub: fun.slogan, tips });
-  else if (kind === 'aim') loading.open({ art: 'aim', accent: ACCENT.aim, kicker: mapName(map), title: 'Luyện aim', sub: SLOGAN.aim, tips });
+  else if (kind === 'aim') loading.open({ art: 'aim', accent: ACCENT.aim, kicker: mapName(map), title: 'Khởi động', sub: SLOGAN.aim, tips });
   else loading.open({ art: map, accent: ACCENT.normal, kicker: 'Đặt lõi, 5 đấu 5', title: mapName(map), sub: MAP_BLURB[map], tips });
 }
 /** Tải và chuẩn bị một trận dưới màn hình tải. Trả false nếu người chơi về sảnh hoặc `alive()` báo thôi (phòng đã đóng). */
@@ -389,9 +389,11 @@ async function reveal() {
   for (const el of [end, pause, settingsEl]) el.classList.add('hidden');
   await game.settleMatch();
   loading.step('Đang vào trận', 1);
-  void loading.close();
+  if (game.running) game.input.lock();
+  // Màn hình tải mờ hết rồi trận mới chạy và đếm; trang bị ẩn thì hoạt ảnh không bao giờ xong nên có hạn chờ
+  await Promise.race([loading.close(), new Promise((r) => setTimeout(r, 600))]);
+  game.openMatch();
   if (!game.running) return;   // phòng đóng đúng lúc này
-  game.input.lock();
   if (!game.input.locked) game.hud.message('<small>Bấm phím bất kỳ hoặc click để điều khiển</small>', 3);
 }
 
@@ -413,6 +415,7 @@ async function startLocal(kind: MatchKind, resume = false) {
     else if (kind !== 'aim') { settings.dmSide = funRoll.side; game.playerVariant = funRoll.variant; }
     startSolo(game, kind, map, aimCfg);
     await reveal();
+    if (kind === 'aim') screen = 'aim';   // Bắn thử từ Bộ sưu tập: thoát ra cũng về màn Khởi động, đúng chế độ vừa chơi
     delete nextFunMap[kind];
   } catch (e) {
     console.error('Không vào được trận', e);
@@ -502,7 +505,7 @@ function matchModeLine(): string {
   const online = !!(host || client);
   const accent = fun?.accent ?? (game.practicing ? ACCENT.aim : online ? ACCENT.online : ACCENT.normal);
   document.documentElement.style.setProperty('--accent', accent);
-  const mode = fun?.name ?? (game.practicing ? 'Luyện aim' : 'Đặt lõi');
+  const mode = fun?.name ?? (game.practicing ? 'Khởi động' : 'Đặt lõi');
   if (game.aim) return `${mode} · ${AIM_DRILLS[game.aim.cfg.drill].name}`;
   return `${mode}${online ? ' · Online' : ''} · ${mapName(game.map.id)}`;
 }
@@ -536,6 +539,17 @@ window.addEventListener('keydown', (e) => {
 });
 
 game.onMatchEnd = () => { $('end-mode').textContent = matchModeLine(); end.classList.remove('hidden'); };
+/** Lưu game ở thang dây: về sảnh ngay (người dùng 2027-01-01). Chờ hết nhịp đang chạy, để máy chủ phòng gửi xong gói cuối cho mọi người. */
+game.onRunSaved = (floor) => {
+  setTimeout(() => {
+    const online = !!(host || client);
+    pause.classList.add('hidden');
+    game.quit();
+    backToHub(online ? 'online' : undefined);
+    if (online) { renderLobby(); status(`Đã lưu game sau ải ${floor}. Chủ phòng bấm "Tiếp tục" để cả đội vào lại đúng chỗ này.`); }
+    else showSaved('vd-saves', funSel.mode.id === 'vucda');
+  }, 60);
+};
 $('again').addEventListener('click', () => {
   end.classList.add('hidden');
   // Chơi online: về phòng chờ, chủ phòng bắt đầu trận mới được
@@ -580,7 +594,21 @@ const markOnMode = pseg($('on-modeseg'), 'bomb', (v) => {
   renderLobby();
 });
 // Độ khó bot: chọn một lần cho cả phòng (SANH_GAME.md 3.3)
-const markOnDiff = pseg($('on-diffseg'), 'hard', (v) => { if (host && (DIFFICULTIES as string[]).includes(v)) { host.setDifficulty(v as Difficulty); renderLobby(); } });
+const markOnDiff = pseg($('on-diffseg'), 'hard', (v) => {
+  if (!host) return;
+  // Vượt ải: độ khó là của quái nên chọn riêng, nút không bot bấm lần nữa thì tắt. Chế độ khác: chọn độ khó là muốn có bot
+  if (v === 'none') host.setNoBots(host.mode !== 'vd' || !host.noBots);
+  else if ((DIFFICULTIES as string[]).includes(v)) {
+    if (host.mode !== 'vd' && roomBotless()) host.setNoBots(false);
+    host.setDifficulty(v as Difficulty);
+  }
+  renderLobby();
+});
+/** Phòng còn chỗ trống mà không có bot nào (chọn "Không có bot", hoặc đã bỏ từng con cho tới hết). */
+function roomBotless() {
+  const mode = host ? host.mode : clientMode, bots = host ? host.bots() : clientBots, n = (host ? host.players() : clientPlayers).length;
+  return BOTLESS.includes(mode) && !!bots && bots.blue + bots.orange === 0 && n < maxHumans(mode);
+}
 
 /** Một ô người chơi trong phòng chờ: ảnh nhân vật, tên, dòng phụ, nút (nếu có). */
 function slot(cls: string, outfit: 'police' | 'thief', variant: number, name: string, sub: string, btn = '') {
@@ -606,14 +634,18 @@ function renderLobby() {
   for (const id of ['on-modeseg', 'on-mapseg', 'on-diffseg']) $(id).classList.toggle('hidden', !host);
   for (const id of ['on-modename', 'on-mapname', 'on-diffname']) $(id).classList.toggle('hidden', !!host);
   markOnMode(mode);
-  markOnDiff(diff);
+  const botless = roomBotless();
+  markOnDiff(botless && mode !== 'vd' ? 'none' : diff);
+  $('on-nobots').classList.toggle('on', botless);
+  $('on-difflabel').textContent = mode === 'vd' ? 'Độ khó' : 'Độ khó bot';
   $('on-modename').textContent = MODE_NAME[mode];
-  $('on-diffname').textContent = DIFF_INFO[diff].name;
+  $('on-diffname').textContent = !botless ? DIFF_INFO[diff].name : mode === 'vd' ? `${DIFF_INFO[diff].name}, không có bot` : 'Không có bot';
   // Đại Dịch không chia độ khó
   if (mode === 'inf') for (const id of ['on-diffseg', 'on-diffname']) $(id).classList.add('hidden');
   $('on-difflabel').classList.toggle('hidden', mode === 'inf');
   $('on-mapname').textContent = mapName(mode === 'vd' ? VUC_DA_MAPS[0].id : mode === 'inf' ? INFECTION_MAPS[0].id : mode === 'tdm' ? TDM_MAPS[0].id : host ? settings.map : clientMap);
-  $('on-moderule').textContent = ONLINE_RULE[mode];
+  const alone = botless && (ffa ? players.length === 1 : (['blue', 'orange'] as Team[]).some((t) => !players.some((p) => p.team === t)));
+  $('on-moderule').textContent = alone ? NO_FOE_RULE[mode === 'bomb' || mode === 'vd' ? mode : 'other'] : ONLINE_RULE[mode];
   if (ffa && mode !== 'inf' && mode !== 'vd') $('on-mapname').textContent = 'Ngẫu nhiên khi vào trận';
   if (mode !== 'bomb') { $('on-mapseg').classList.add('hidden'); $('on-mapname').classList.remove('hidden'); }   // Đấu đội chỉ có Sa Pa; Tử chiến / Vua súng ngẫu nhiên
   $('on-ffa').classList.toggle('hidden', !ffa);
@@ -624,9 +656,9 @@ function renderLobby() {
   const kind = (p: { name: string; host?: boolean }) => `human${p.name === me ? ' me' : ''}${p.host ? ' owner' : ''}`;
   const count = (n: number, bots: number) => `${n} người${bots ? `, ${bots} bot` : ''}`;
   if (ffa) {
-    const bots = Math.max(0, seats - players.length);
+    const bots = botless ? 0 : Math.max(0, seats - players.length);
     $('on-ffa-n').textContent = `${players.length}/${seats}`;
-    $('on-ffa-c').textContent = bots ? `${bots} bot lấp chỗ trống` : 'Phòng đã đầy';
+    $('on-ffa-c').textContent = bots ? `${bots} bot lấp chỗ trống` : botless ? 'Không có bot' : 'Phòng đã đầy';
     $('on-ffa-bar').innerHTML = Array.from({ length: seats }, (_, i) => `<i class="${i < players.length ? 'on' : ''}"></i>`).join('');
     // Đủ 16 mẫu, mỗi ô một nhân vật khác nhau (lúc vào trận mới bốc nhân vật thật)
     const face = (i: number) => [i % 2 ? 'thief' : 'police', i >> 1] as const;
@@ -750,9 +782,6 @@ $('on-go').addEventListener('click', () => startRoom(false));
 $('on-vd-continue').addEventListener('click', () => startRoom(true));
 function startRoom(resume: boolean) {
   if (!host) return;
-  const bots = host.bots(), players = host.players();
-  const empty = host.mode === 'dm' || host.mode === 'gg' || host.mode === 'inf' || host.mode === 'vd' ? undefined : (['blue', 'orange'] as Team[]).find((t) => players.filter((p) => p.team === t).length + bots[t] === 0);
-  if (empty) { status(`Đội ${empty === 'blue' ? 'Xanh' : 'Cam'} chưa có ai — thêm bot hoặc người vào đội đó trước.`); return; }
   if (starting) return;
   game.input.enterFullscreen();
   const h = host, kind = KIND_OF[h.mode], here = () => host === h;
@@ -766,6 +795,7 @@ function startRoom(resume: boolean) {
       await h.everyoneReady((n) => loading.step(`Đang chờ ${n} người tải xong`, 0.99));
       if (!here()) { void loading.close(true); return; }
       if (resume && (kind !== 'vucda' || !await takeSaved('on-vd-saves'))) { h.cancelLoad(); void loading.close(true); return; }
+      game.hold = true;
       h.map = map; h.start(); h.map = settings.map;
       await reveal();
       delete nextFunMap[kind];
@@ -773,7 +803,7 @@ function startRoom(resume: boolean) {
       console.error('Không vào được trận', e);
       void loading.close(true);
       leaveOnline('Lỗi khi vào trận, hãy tạo lại phòng.');
-    } finally { starting = false; }
+    } finally { game.hold = false; starting = false; }
   })();
 }
 
@@ -815,6 +845,6 @@ const wishNow = (): Wish | null => {
   if (starting || host || client || game.running) return null;
   const kind: MatchKind = screen === 'aim' ? 'aim' : screen === 'fun' ? funSel.mode.id as MatchKind : 'bomb';
   const map = kind === 'bomb' ? settings.map : kind === 'aim' ? AIM_MAPS[0].id : funMap(kind);
-  return { kind, map, name: mapName(map), label: kind === 'bomb' ? mapName(map) : kind === 'aim' ? 'Luyện aim' : funSel.mode.name };
+  return { kind, map, name: mapName(map), label: kind === 'bomb' ? mapName(map) : kind === 'aim' ? 'Khởi động' : funSel.mode.name };
 };
 if (!quick) watchAhead(game, wishNow, () => idleMs().any, inApp ? null : new URL('../', location.href), isWeakGpu(probeGpu()) || (navigator.hardwareConcurrency || 4) <= 4, inApp ? undefined : restNote($('rest-load')));

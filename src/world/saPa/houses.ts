@@ -73,6 +73,12 @@ export function roof(k: Mold, b: RoofSpec, tint: number, gable: number, o: { tha
         }
       }
     }
+    // Bịt khe dưới đuôi mái: từ mép trần ra tới đầu ngói / chân rạ. Để hở thì đứng dưới hiên thấy vạch trời sáng đứt đoạn, nhấp nháy (người dùng 2027-01-02)
+    if (!hid) {
+      const seal = (a: number, c: number, ta: number, tc: number, up: number) => quad(o.under ?? 'planks', at(c, tc, side, up), at(a, ta, side, up), at(a, 0, side), at(c, 0, side), [[0.06, c], [0.06, a], [0, a], [0, c]], 0xd8c4ae, [0.62, 0.62, 0.62, 0.62]);
+      if (!o.thatch) seal(lo, hi, -0.035 / L, -0.035 / L, 0.004);
+      else { const n = Math.max(4, Math.round((hi - lo) / 0.42)), foot = (x: number) => -0.02 + (hash(Math.round(x * 50), 0, side + S) - 0.5) * 0.035; for (let i = 0; i < n; i++) { const a = lo + ((hi - lo) * i) / n, c = lo + ((hi - lo) * (i + 1)) / n; seal(a, c, foot(a), foot(c), -0.03); } }
+    }
     // Lớp tuyết: mặt cắt mép tròn dày, hai đầu hồi vuốt xuống
     if (amount > 0) {
       const n = Math.max(4, Math.round((hi - lo) / (hid ? 1.3 : 0.6))), base = o.thatch ? 0.09 : 0.03, ss = [lo - 0.03, lo + 0.03, lo + 0.14, ...Array.from({ length: n - 1 }, (_, i) => lo + ((hi - lo) * (i + 1)) / n), hi - 0.14, hi - 0.03, hi + 0.03];
@@ -102,7 +108,7 @@ export function roof(k: Mold, b: RoofSpec, tint: number, gable: number, o: { tha
     }
     // Ván viền chéo theo mép mái
     for (const side of [1, -1]) {
-      const A = at(e, -0.02, side, -0.02), B = at(e, 1, side, -0.02), C = at(e, 1, side, -0.2), D = at(e, -0.02, side, -0.2), out = 0.035, sh = (v: V3, d: number): V3 => [v[0] + w.n[0] * d, v[1], v[2] + w.n[2] * d], uv = [[0.03, 0], [0.03, L], [0.21, L], [0.21, 0]];
+      const A = at(e, -0.02, side, -0.02), B = at(e, 1, side, -0.02), C = at(e, 1, side, -0.2), D = at(e, -0.02, side, -0.2), out = side > 0 ? 0.035 : 0.03, sh = (v: V3, d: number): V3 => [v[0] + w.n[0] * d, v[1], v[2] + w.n[2] * d], uv = [[0.03, 0], [0.03, L], [0.21, L], [0.21, 0]];
       w.pane('planks', [sh(A, out), sh(B, out), sh(C, out), sh(D, out)], w.n, uv, 0x8c6c52); w.pane('planks', [A, sh(A, out), sh(B, out), B], [0, 1, 0], uv, 0x9c7c60); w.pane('planks', [D, sh(D, out), sh(C, out), C], [0, -1, 0], uv, 0x5c4636);
     }
   });
@@ -174,7 +180,7 @@ function doorUnit(k: Mold, w: Wall, r: Rect2, post: number, seed: number) {
 const hidden = (h: House, f: Face) => (f === 'w' && h.x0 <= -SP.halfX) || (f === 'e' && h.x1 >= SP.halfX) || (f === 'n' && h.z0 <= -SP.halfZ) || (f === 's' && h.z1 >= SP.halfZ);
 
 export function house(k: Mold, h: House, signAt: (t: string) => number, H: Hearths) {
-  const S = SKIN[h.skin], seed = h.x0 * 3.1 + h.z0 * 7.7, hex = S.hex[Math.floor(hash(seed, 1) * 3)], small = h.h < 3.2, T = TRIM, foot = small ? 0.3 : 0.5, sh = wallShade(h.h), cuts = [0.35, 0.95, h.h - 0.7, h.h - 0.25];
+  const S = SKIN[h.skin], seed = h.x0 * 3.1 + h.z0 * 7.7, hex = S.hex[Math.floor(hash(seed, 1) * 3)], small = h.h < 3.2, T = TRIM, E = T - 0.006, foot = small ? 0.3 : 0.5, sh = wallShade(h.h), cuts = [0.35, 0.95, h.h - 0.7, h.h - 0.25];
   for (const f of ['n', 's', 'e', 'w'] as Face[]) {
     const ns = f === 'n' || f === 's', a0 = ns ? h.x0 : h.z0, a1 = ns ? h.x1 : h.z1, plane = f === 'n' ? h.z0 : f === 's' ? h.z1 : f === 'e' ? h.x1 : h.x0, w = new Wall(k, f, plane);
     if (hidden(h, f)) { w.flat(S.layer, a0, a1, 0, h.h, 0, hex); continue; }
@@ -202,7 +208,7 @@ export function house(k: Mold, h: House, signAt: (t: string) => number, H: Heart
     }
     for (const g of open) g();
     // Chân đá: hàng đá xây chừa chỗ cửa đi, mặt trên đọng tuyết
-    if (h.skin !== 'stone') for (const q of wallPieces(a0 - T, a1 + T, foot, holes.filter((o) => o.y0 < 0.1).map((o) => ({ ...o, a0: o.a0 - 0.1, a1: o.a1 + 0.1 })))) {
+    if (h.skin !== 'stone') for (const q of wallPieces(a0 - E, a1 + E, foot, holes.filter((o) => o.y0 < 0.1).map((o) => ({ ...o, a0: o.a0 - 0.1, a1: o.a1 + 0.1 })))) {
       if (q.y1 - q.y0 < 0.1) continue;
       w.bar('stone', q.a0, q.a1, 0, foot, 0, T, 0xd8d2ca, { ao: 0.7, vary: 0 }); let a = q.a0 + 0.04;
       while (a < q.a1 - 0.16) { const l = Math.min(q.a1 - a, 0.24 + hash(a, seed, 3) * 0.3), tall = hash(a, seed, 5); if (tall < 0.45) w.brick('granite', a + l / 2, foot * (0.3 + tall * 0.9), l - 0.03, 0.15 + hash(a, seed, 6) * 0.1, T + 0.022, [0xb8b2a8, 0xa8a49e, 0xc2b8a8][Math.floor(hash(a, seed, 4) * 3)]); a += l; }
@@ -210,8 +216,8 @@ export function house(k: Mold, h: House, signAt: (t: string) => number, H: Heart
     }
     // Đá góc nhà đá, so le dài ngắn
     if (h.skin === 'stone') for (const [e, d] of [[a0, 1], [a1, -1]]) for (let y = 0, i = 0; y < h.h - 0.3; i++) { const hh = 0.24 + hash(y, e, seed) * 0.1, l = (i + (ns ? 0 : 1)) % 2 ? 0.5 : 0.28; w.brick('granite', e + d * (l / 2 - 0.012), y + hh / 2, l, hh - 0.02, 0.032, [0xc4beb4, 0xb4b0aa, 0xcabfae][i % 3], seed); y += hh; }
-    // Xà ngang
-    w.bar('planks', a0 - T, a1 + T, h.h - 0.2, h.h, 0, T, S.post, { ao: 0.8 }); if (!small && h.skin === 'timber') w.bar('planks', a0 - T, a1 + T, 2.42, 2.54, 0, T, S.post);
+    // Xà ngang: đầu xà thụt 6 mm sau mặt xà của tường bên, xà giữa nhô hơn cột nẹp 7 mm (bằng nhau thì hai mặt trùng, nhấp nháy)
+    w.bar('planks', a0 - E, a1 + E, h.h - 0.2, h.h, 0, T, S.post, { ao: 0.8 }); if (!small && h.skin === 'timber') w.bar('planks', a0 - E, a1 + E, 2.42, 2.54, 0, T + 0.007, S.post);
     for (const s of signs) sign(w, s.at, s.w, small ? h.h - 0.82 : 2.62, SIGN_H, signAt(s.text));
     // Bắp ngô, ớt, gùi phơi dưới mái (trên 2,9 m)
     if (!small && ns) for (let i = 0; i < 7; i++) {
@@ -254,7 +260,7 @@ function counter(k: Mold, w: Wall, r: Rect2, post: number, seed: number) {
     else if (q < 0.7) k.lathe('plain', p[0], p[1], p[2], [[R * 0.8, 0], [R * 0.8, 0.13 * s], [R * 0.3, 0.17 * s], [R * 0.3, 0.215 * s]], 6, [0x3c5a40, 0x74452a, 0xc2b48c][i % 3]);
     else { k.lathe('straw', p[0], p[1], p[2], [[R, 0], [R * 1.35, 0.075 * s]], 9, 0xc8a270); k.lathe('plain', p[0], p[1] + 0.055 * s, p[2], [[R * 1.25, 0], [R * 0.8, 0.045 * s], [0, 0.06 * s]], 7, [0xb8452c, 0xd8a03c, 0x7c8c4a][i % 3]); }
   }
-  w.bar('planks', a0 - 0.12, a1 + 0.12, y0 - 0.07, y0, -0.05, 0.078, post); const t = 0.1;
+  w.bar('planks', a0 - 0.12, a1 + 0.12, y0 - 0.07, y0 + 0.006, -0.05, 0.078, post); const t = 0.1;
   w.bar('planks', a0 - t, a0, y0, y1 + t, 0, 0.06, post); w.bar('planks', a1, a1 + t, y0, y1 + t, 0, 0.06, post); w.bar('planks', a0, a1, y1, y1 + t, 0, 0.06, post);
   w.image('atlas', c - 2.3, c + 2.3, 0.34, 0.92, 0.062, ATLAS.brocade[Math.floor(hash(seed, 7) * 4)]);
 }
@@ -291,7 +297,7 @@ export function hall(k: Mold, h: Hall, name: 'A' | 'B', H: Hearths) {
   // Khung cửa, bậu cửa: ốp quanh lỗ, dày hơn tường 5 cm mỗi bên, lọt trong mép lỗ 4 cm
   const frame = (ns: boolean, plane: number, o: Rect2) => {
     const p0 = plane - T, p1 = plane + WALL_T + T, w = 0.13, i = 0.04, b = (a0: number, y0: number, a1: number, y1: number, l: Layer = 'planks', c = S.post) => (ns ? k.beam(l, a0, y0, p0, a1, y1, p1, c, { ao: 0.75 }) : k.beam(l, p0, y0, a0, p1, y1, a1, c, { ao: 0.75 }));
-    b(o.a0 - w, o.y0, o.a0 + i, o.y1 + w); b(o.a1 - i, o.y0, o.a1 + w, o.y1 + w); b(o.a0 + i, o.y1 - i, o.a1 - i, o.y1 + w);
+    const foot = o.y0 > 0.1 ? o.y0 + 0.02 : o.y0; b(o.a0 - w, foot, o.a0 + i, o.y1 + w); b(o.a1 - i, foot, o.a1 + w, o.y1 + w); b(o.a0 + i, o.y1 - i, o.a1 - i, o.y1 + w);
     if (o.y0 > 0.1) b(o.a0 - w, o.y0 - w, o.a1 + w, o.y0 + 0.02); else b(o.a0 + i, 0, o.a1 - i, 0.035, 'granite', 0xb8b2a8);
   };
   const street = h.street > 0 ? h.x1 - WALL_T : h.x0, alley = h.street > 0 ? h.x0 : h.x1 - WALL_T;
@@ -313,7 +319,8 @@ export function hall(k: Mold, h: Hall, name: 'A' | 'B', H: Hearths) {
   // Sàn: ván rời dài ngắn so le / đá phiến
   const y = 0.02, X0 = h.x0 + 0.1, X1 = h.x1 - 0.1, Z0 = h.z0 + 0.1, Z1 = h.z1 - 0.1;
   if (timber) for (let i = 0, n = 44; i < n; i++) { const a = X0 + ((X1 - X0) * i) / n, b = X0 + ((X1 - X0) * (i + 1)) / n; let z = Z0; while (z < Z1) { const e = Math.min(Z1, z + 2.2 + hash(i, z) * 2.6), c = Math.floor(hash(i, z, 2) * 8) * 0.25 + 0.012, v = 0.78 + hash(i, z, 3) * 0.3, o = hash(i, z, 4) * 2, yy = y + hash(i, z, 5) * 0.006; k.quad('planksIn', [a + 0.002, yy, e - 0.003], [b - 0.002, yy, e - 0.003], [b - 0.002, yy, z + 0.003], [a + 0.002, yy, z + 0.003], [[c, o], [c + 0.226, o], [c + 0.226, o + e - z], [c, o + e - z]], 0xdcbf9f, [v, v, v, v]); z = e; } }
-  k.quad(timber ? 'planksIn' : 'pavingIn', [X0, y - 0.006, Z1], [X1, y - 0.006, Z1], [X1, y - 0.006, Z0], [X0, y - 0.006, Z0], [[X0, -Z1], [X1, -Z1], [X1, -Z0], [X0, -Z0]], timber ? 0x3a2c22 : 0xf4ecdf);
+  const base = y - (timber ? 0.003 : 0.006);   // nền tối sát dưới ván: sâu hơn thì khe ván dày lên vì góc tối, nhấp nháy từng hàng điểm ảnh
+  k.quad(timber ? 'planksIn' : 'pavingIn', [X0, base, Z1], [X1, base, Z1], [X1, base, Z0], [X0, base, Z0], [[X0, -Z1], [X1, -Z1], [X1, -Z0], [X0, -Z0]], timber ? 0x3a2c22 : 0xf4ecdf);
   // Trần: dầm tròn cong nhẹ gác ngang, thanh dọc
   for (let z = h.z0 + 1.2, i = 0; z < h.z1; z += 1.2, i++) if (Math.abs(z) > 1) k.beam('planksIn', h.x0 + WALL_T + T, h.h - 0.18, z - 0.075 - hash(i, 3) * 0.02, h.x1 - WALL_T - T, h.h - 0.01, z + 0.075 + hash(i, 4) * 0.02, 0xc0a07e, { skip: 't' });
   hearth(k, h, name, H);
@@ -364,7 +371,7 @@ function hearth(k: Mold, h: Hall, name: 'A' | 'B', H: Hearths) {
     // Hốc củi: củi chẻ xếp đầy, đầu củi so le
     w.reveal(stone, wood.a0, wood.a1, wood.y0, wood.y1, 0.4, warm, 0.6, 0.16, 1.4); w.flat('plain', wood.a0, wood.a1, wood.y0, wood.y1, -0.4, 0x0e0a08);
     for (let r = 0, y = wood.y0 + 0.065; y < wood.y1 - 0.05; r++, y += 0.108) for (let a = wood.a0 + 0.07 + (r % 2) * 0.06; a < wood.a1 - 0.05; a += 0.122) firewood(k, w, a + (hash(a, r, id) - 0.5) * 0.02, y, 0.058 + hash(a, r) * 0.012, -0.35, -0.015 - hash(r, a, id) * 0.07, id + r);
-    w.bar('granite', wood.a0 - 0.05, wood.a1 + 0.05, wood.y1, wood.y1 + 0.13, -0.05, 0.05, 0xa89e92); w.bar('granite', wood.a0 - 0.05, wood.a1 + 0.05, 0.02, wood.y0, -0.05, 0.05, 0xb0a698);
+    w.bar('granite', wood.a0 - 0.05, wood.a1 + 0.05, wood.y1 - 0.005, wood.y1 + 0.13, -0.05, 0.05, 0xa89e92); w.bar('granite', wood.a0 - 0.05, wood.a1 + 0.05, 0.02, wood.y0 + 0.005, -0.05, 0.05, 0xb0a698);
     cloth(w, cx - side * 1.72, 1.86, 2.68, 1.3, (side + 1) / 2 + (name === 'A' ? 0 : 2)); cloth(w, cx + side * 1.72, 1.86, 2.68, 1.3, (side + 1) / 2 + (name === 'A' ? 1 : 3));
     // Vỉ sắt: thanh ngang trước, chân chống hai bên, chấn song dọc
     const G = 0.235, iron = (p: V3, q: V3, r: number) => k.log('plain', p, q, r, 5, 0x1c1917, 0x1c1917);

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { singing, type Voice } from '../mouth';
-import type { BossPose, BossView } from '../zodiac';
+import { craft, type BossPose, type BossView } from '../zodiac';
 import { clamp, Duoi, Hinh, hon, mix, nhip, quay, SIDES, So, span, thong, Thu, vai, type Khung, type The } from './ty_rat_khung';
 import { MaoFx } from './mao_fx';
 import { FOOT, HAND, maoBong, maoHinh, TAIL } from './mao_hinh';
+import { MaoPhim, type Tail } from './mao_phim';
 
 /** Tư thế chuẩn: mèo rình bốn chân (pha 1, 2), đứng thẳng mặc giáp váy (pha 3). */
 const QUAD: Partial<The> = { y: 2.6, z: 2.25, pit: 0.02, ben: 0, nec: 0.02, hp: -0.21, lg: 1, rg: 1, la: 0, ra: 0, lgx: 1.12, rgx: 1.12, lgz: 1.2, rgz: 1.2, lfx: 1.02, rfx: 1.02, lfz: -1.8, rfz: -1.8, lo: 0.3, ro: 0.3, lf: 0, rf: 0, lx: 1.3, rx: 1.3, ly: -1.3, ry: -1.3, lz: 1.2, rz: 1.2 };
@@ -32,6 +33,8 @@ class MaoView extends Hinh implements BossView {
   readonly d = [new Duoi(this.k, 'a', TAIL, 'hips', () => 0.36), new Duoi(this.k, 'b', TAIL, 'hips', () => 0.36)];
   /** bon: hạ xuống bốn chân (pha 3); tai: tai cụp; ch: chuông lắc; go: gương cỡ, gn: hai gương lớn dồn ra trước; tr: đĩa trăng cao thêm, tc: cỡ đĩa; nut: nút thắt nâng lên vai; den: thân chìm trong bóng tối. */
   readonly e = new So({ bon: 0, tai: 0, ch: 0.12, go: 0, gn: 0, tr: 0, tc: 1, nut: 0, mat: 1.4, kinh: 1, th: 1.1, den: 1 });
+  /** Thân trong phim ra mắt (mao_phim.ts) và hai đuôi lúc đứng thường đưa cho nó. */
+  private readonly phim = new MaoPhim(); private readonly rest = this.d.map((d) => d.e.goal as Tail);
   private readonly bong: Bong[]; private readonly lui = { x: 0, z: 0, px: 0, pz: 0, k: 0, on: false };
   constructor() { super(); this.root = this.k.root; const mat = hon(0x7a3cf0, 0.3); this.bong = [0, 1, 2].map(() => new Bong(mat)); for (const g of this.bong) this.root.add(g.k.root); this.reset(); }
   reset() { super.reset(); this.m.snap(); this.e.home(); this.e.snap(); this.m.move = this.m.run = this.m.phase = 0; this.lui.on = false; this.lui.k = 0; for (const g of this.bong) g.hide(); }
@@ -39,7 +42,7 @@ class MaoView extends Hinh implements BossView {
   private tails(o: Partial<Bai>, r: Partial<Bai> = o) { this.d[0].put(o); const q = this.d[1]; q.put(r); q.e.goal.y = -(r.y ?? 0); q.e.goal.s1 = -(r.s1 ?? 0); q.e.goal.s2 = -(r.s2 ?? 0); }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
-    const act = st === 'warn' || st === 'active' || st === 'recover', three = ph === 2; let rate = 8, shake = 0, air = 0, back = 0, tr = 5, eyes = 1;
+    const act = st === 'warn' || st === 'active' || st === 'recover', three = ph === 2; const film = st === 'intro' ? this.phim : null; let rate = 8, shake = 0, air = 0, tr = 5, eyes = 1;
     e.home(); x.bon = act && (a === 'A' || a === 'B') ? 1 : 0; x.go = ph === 1 ? this.m2 : 0;
     const stand = this.m3 * (1 - clamp(e.q.bon)), two = stand > 0.5;
     m.put(QUAD); if (stand > 0) for (const n of NAMES) g[n] = mix(g[n], UP3[n]!, stand);
@@ -59,28 +62,8 @@ class MaoView extends Hinh implements BossView {
     const see = m.aim(b, b.yaw, 1.05); if (st !== 'dead' && st !== 'exposed' && st !== 'intro') { g.nyw = see * 0.42; g.hy = see * 0.5; if (two) g.twi = see * 0.15; }
     if (st === 'ready' || st === 'track') { const tilt = Math.max(0, Math.sin(t * 0.7) - 0.6) * 0.5; g.hr = tilt * 0.54; g.twi += 0.17 * stand; g.hy -= 0.17 * stand; }
 
-    if (st === 'intro') {
-      // Mở mắt, nhún lấy đà, phóng từ cổng xuống sân. Vung chân trước đúng nhịp cắt cảnh.
-      const i = b.introT, coil = span(i, 1.18, 1.68), leap = span(i, 1.68, 2.61);
-      const land = span(i, 2.37, 2.66) - span(i, 2.73, 3.43);
-      const stalk = 1 - span(i, 1.76, 2.08), watch = span(i, 3.08, 3.8) - span(i, 4.17, 4.74);
-      const lift = span(i, 4.35, 4.95), strike = span(i, 4.96, 5.33);
-      const paw = lift - span(i, 5.36, 5.8), roar = span(i, 4.68, 5.06) - span(i, 5.5, 6.1);
-      const settle = span(i, 5.38, 5.79) - span(i, 5.91, 6.97);
-      rate = 17; back = 4.6 * (1 - leap);
-      air = Math.sin(Math.PI * leap) * 1.26;
-      eyes = span(i, 0.16, 0.55);
-      x.den = 0.046 + 0.954 * span(i, 0.51, 2.51);
-      x.mat = 1.12 + 0.72 * (1 - span(i, 0.98, 1.72)) + 0.76 * roar;
-      g.y -= (0.19 + 0.4 * coil) * stalk + 0.46 * land + 0.28 * settle;
-      g.pit += -0.067 * stalk - 0.07 * land + 0.143 * roar - 0.047 * settle;
-      g.hp += 0.113 * stalk + 0.16 * land + 0.086 * roar + 0.08 * settle;
-      g.nec += 0.084 * watch - 0.09 * settle; g.hy = 0.38 * watch - 0.13 * paw;
-      g.hr = 0.106 * watch - 0.09 * paw; g.twi = (-0.28 + strike * 0.56) * paw;
-      g.rg = 1 - paw; g.rx = 2.53 - 3.66 * strike; g.ry = 0.51 - 1.89 * strike; g.rz = 1.44 + 1.21 * strike;
-      g.ra = -1.33 * paw; g.rf = 0.12 * paw; g.jaw += 0.77 * roar; x.tai = 0.76 * roar + land * 0.48;
-      x.ch = 0.1 + 0.74 * land + 0.28 * watch + 0.64 * roar;
-      shake = 0.32 * roar;
+    if (film) {
+      film.pose(b, t, m, x, this.rest); rate = film.rate; shake = film.shake; eyes = film.eyes; tr = film.whip; for (const n of [0, 1]) this.d[n].put(film.tails[n]);
     } else if (st === 'warn' || st === 'track' || st === 'select') {
       const w = st === 'warn' ? up : 0.15 * span(el, 0, 0.5); x.mat = 1.4 + 1.2 * w;
       if (a === 'A') { x.tai = w; g.y -= 0.35 * w; g.z += 0.35 * w; g.pit = 0.12 * w; g.rg = 1 - w; g.rx = 2.1; g.ry = 0.55 * w; g.rz = 0.7; g.twi = -0.3 * w; g.rf = 0.15; g.jaw = 0.35 * w; g.hp += 0.05 * w; g.rol = 0.06 * w; }
@@ -123,12 +106,17 @@ class MaoView extends Hinh implements BossView {
       g.lg = g.rg = fall; g.lgx = 1.35; g.rgx = 1.3; g.lgz = mix(2.0, 2.3, lie); g.rgz = mix(1.8, 1.9, lie); g.lx = g.rx = 1.7; g.ly = g.ry = -0.6; g.lfz = g.rfz = -1.2; g.lfx = g.rfx = 1.4; x.tai = 0.9; x.mat = 1.8 * (1 - span(el, 1.2, 2.3)); shake = 0.6 * (1 - span(el, 0.4, 0.9)); x.nut = 0; x.tr = 0; x.tc = 1; x.ch = 0.5 * (1 - lie); tr = el < 0.8 ? 1.2 : 4;
       this.tails({ p: -0.7, c1: 0.03, c2: 0, y: -0.25, s1: -0.22, s2: -0.24, w: 0.02 }, { p: -0.7, c1: 0.03, c2: 0, y: -0.35, s1: -0.16, s2: -0.2, w: 0.02 });
     }
-    if (this.first) { Object.assign(m.q, g); e.snap(); for (const d of this.d) d.e.snap(); this.first = false; } else { m.blend(rate, dt); e.blend(st === 'active' ? 12 : 6, dt); for (const d of this.d) d.e.blend(tr, dt); }
+    const mk = craft(b);
+    if (mk) {   // Gọi bóng: thu mình, giơ chân trước vẫy một nhát, chuông rung, bóng hiện ra chỗ nó vẫy tới
+      const u = mk.t, k = span(u, -0.45, -0.05) * (1 - span(u, 0.02, 0.16)), hit = span(u, 0.02, 0.16) * (1 - span(u, 0.5, 1)), on = Math.max(k, hit); rate = u > 0 && u < 0.3 ? 26 : 10; x.tai = on; x.kinh = 1 + 2 * on; x.mat = 1.4 + 2 * on; x.ch = 0.5 * hit; g.y -= 0.3 * k; g.jaw = 0.12 + 0.5 * hit; g.hp += 0.12 * k; g.nec += 0.1 * k;
+      if (!two) { g.rg = 1 - on; g.rx = mix(1.5, -0.4, hit); g.ry = 0.7 * k - 0.9 * hit; g.rz = mix(0.9, 2.5, hit); g.twi = -0.3 * k + 0.35 * hit; } else { g.rx = mix(1.7, -0.3, hit); g.ry = 0.9 * k - 0.7 * hit; g.rz = mix(1.1, 2.4, hit); g.twi = -0.35 * k + 0.5 * hit; }
+    }
+    if (this.first) { Object.assign(m.q, g); e.snap(); for (const d of this.d) d.e.snap(); this.first = false; } else { m.blend(rate, dt); e.blend(st === 'active' ? 12 : film ? 14 : 6, dt); for (const d of this.d) d.e.blend(tr, dt); }
     // Cú nhảy lùi: bộ luật dời gốc ngay một nhịp, hình trượt theo cung trong 0,42 giây.
     const L = this.lui; if (L.on && st !== 'intro') { const dx = b.x - L.px, dz = b.z - L.pz, n = Math.hypot(dx, dz); if (n > 1.4 && n < 9) { L.x = -dx + L.x * L.k; L.z = -dz + L.z * L.k; L.k = 1; } } L.px = b.x; L.pz = b.z; L.on = true; L.k = Math.max(0, L.k - dt / 0.42); const lk = L.k * L.k * (3 - 2 * L.k); if (L.k > 0) air = 5.2 * L.k * (1 - L.k);
-    const wx = b.x + L.x * lk + Math.sin(b.yaw) * back, wz = b.z + L.z * lk + Math.cos(b.yaw) * back, q = e.q;
-    this.root.position.set(wx, b.y, wz); this.root.rotation.y = b.yaw; m.steps(wx, wz, b.yaw, dt, 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1.4, 2.4) : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
-    m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve(air); for (const d of this.d) d.update(0, t, 0, m.spin * 0.6);
+    const wx = film ? film.x : b.x + L.x * lk, wz = film ? film.z : b.z + L.z * lk, yaw = film ? film.yaw : b.yaw, q = e.q;
+    if (film) { this.root.position.copy(film.pos); this.root.rotation.copy(film.rot); } else { this.root.position.set(wx, b.y, wz); this.root.rotation.set(0, b.yaw, 0); } m.steps(wx, wz, yaw, dt * (film?.quick ?? 1), 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1.4, 2.4) : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
+    m.q.jaw = singing(b.kind, m.q.jaw, voice); film?.pin(m); m.solve(air); for (const d of this.d) d.update(0, t, film?.air ? -40 : 0, film ? film.lag : m.spin * 0.6);
 
     // Đóng mắt tới một đường mảnh lúc mở màn và khi gục.
     B.matL.scale.y = B.matR.scale.y = 0.015 + 0.985 * eyes;
@@ -160,7 +148,7 @@ class MaoView extends Hinh implements BossView {
       G.scale.setScalar(main);
     }
     // Trăng tròn (pha 2, lúc chết), nhật thực (pha 3), nút thắt, lưỡi trăng.
-    this.fx.update(b, t, this.m2, this.m3, eyes, q);
+    this.fx.update(b, t, this.m2, this.m3, eyes, q, film);
     const N = B.nut, hi = clamp(q.nut); _w.copy(B.a1.position).add(B.b1.position).multiplyScalar(0.5); N.position.copy(_w); _w.set(0, 3.35, -1.62); N.position.lerp(_w, hi); N.position.x += 2.2 * Math.sin(Math.PI * hi); quay(N.quaternion, 0.1 * Math.sin(t * 2) * hi, 0, 0.06 * Math.sin(t * 1.7)); N.scale.setScalar(Math.max(0.01, mix(0.55, 1.12, hi) * span(this.m3, 0.4, 1)));
     for (const i of [0, 1]) { const W = B[i ? 'luoiB' : 'luoiA'], T = B[(i ? 'b' : 'a') + (TAIL - 1)]; _w.set(0, 0, 0.34).applyQuaternion(T.quaternion); W.position.copy(T.position).add(_w); W.quaternion.copy(T.quaternion); W.scale.setScalar(Math.max(0.01, 1.38 * span(this.m3, 0.3, 1))); }
     this.copies(b, t, dt);

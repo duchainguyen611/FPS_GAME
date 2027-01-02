@@ -7,6 +7,7 @@ import { setGlow } from '../sculpt';
 import type { BossPose, BossView } from '../zodiac';
 import { thietTruFX } from './thiet_giac_fx';
 import { boarGear, FIN_H, FIN_Z, PUFFS, spineY, type BoarGear } from './thiet_giac_giap';
+import { cartAt, COME, footing, gaitAt, galloping, HALT, key, OFF, RAM, SAY, STAMP, stretch, WAY } from './thiet_giac_vao';
 
 /**
  * Hợi · Thiết Trư Hỏa Giác: nanh, hàm, van vai và hàng kiếm theo cùng nhịp lấy đà.
@@ -20,7 +21,8 @@ const wrap = (a: number) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ?
 const { sin, cos, max, min, abs, PI } = Math;
 
 const FLARE = [0.55, 0.28, 0.139, 0.48, 0.81, 0.82, 1.04, 1.12];
-const REST = { jaw: 0.215, crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, tip: 0, lift: 0, vent: 0.4, brace: 0, surge: 0, kneel: 0, split: 0, crest: 0, clamp: 0, van0: 0, van1: 0, aim0: 0.62, aim1: 0.62, hot0: 0, hot1: 0, jet0: 0, jet1: 0 };
+const _foot = new THREE.Vector3();
+const REST = { jaw: 0.215, crouch: 0, pitch: 0, roll: 0, head: 0, turn: 0, tip: 0, lift: 0, vent: 0.4, brace: 0, surge: 0, kneel: 0, split: 0, crest: 0, clamp: 0, van0: 0, van1: 0, aim0: 0.62, aim1: 0.62, hot0: 0, hot1: 0, jet0: 0, jet1: 0, fore: 0, hind: 0 };
 type Joints = typeof REST;
 const KEYS = Object.keys(REST) as (keyof Joints)[];
 /** Vây dựng sẵn ở pha 2 (hai chiếc trên bướu vai); mỗi nhịp dậm ray bật thêm một chiếc theo thứ tự này. */
@@ -48,7 +50,7 @@ export class ThietGiacView implements BossView {
   private snap = 0;
   private was: { x: number; z: number; yaw: number } | null = null;
   private pillars = marks(2, 'R');
-  constructor() { this.m = boarModel(); this.root = this.m.root; this.g = boarGear(this.m); this.effects = thietTruFX(this.m); this.reset(); }
+  constructor() { this.m = boarModel(); this.root = this.m.root; this.g = boarGear(this.m); this.effects = thietTruFX(this.m); /* tiếng bước chân tìm chân theo tên, xem steps.ts */ this.m.legs.forEach((l, i) => { l.name = `chan${i}`; }); this.reset(); }
   reset() {
     Object.assign(this.p, REST); this.fin.fill(0); this.heat.fill(0);
     this.gait = this.speed = this.snap = this.gust = this.aim = 0;
@@ -65,7 +67,7 @@ export class ThietGiacView implements BossView {
     /** w: tiến độ lấy đà 0…1; hit: giây kể từ lúc ra đòn, âm khi chưa đánh; odd: nhịp lẻ. */
     const w = doing ? clamp((t - b.beatAt) / len) : 0, hit = doing && st === 'active' ? t - b.beatFire : -1, wt = t - b.beatAt, odd = b.beat % 2 === 1;
     const weak = !!b.weak, open = st === 'exposed' ? span(el, 0, 0.35) * (b.until > b.at ? span(left, 0, 0.35) : 1) : 0;
-    let x = b.x, z = b.z, yaw = b.yaw, rate = 8, paw = 0, rear = 0, stomp = -1;
+    let x = b.x, y = b.y, z = b.z, yaw = b.yaw, rate = 8, paw = 0, rear = 0, stomp = -1, /* chỉ trong phim: bay, cả con chúi, nghiêng, nhấc móng trước trái */ fly = 0, tip = 0, bank = 0, hoof = 0, onRock = false;
     const J: Joints = this.want; Object.assign(J, REST); J.vent = 0.3;
     const look = b.look && !dead ? clamp(wrap(Math.atan2(-(b.look.x - x), -(b.look.z - z)) - yaw), -0.6, 0.6) : 0;
     J.turn = -look * 0.8;
@@ -73,27 +75,24 @@ export class ThietGiacView implements BossView {
 
     if (this.wagon) this.wagon.visible = false;
     if (st === 'intro') {
-      // Hạ đầu lấy đà, hất toa lên bằng nanh rồi ghì vai và gầm.
-      const i = b.introT, scoop = span(i, 1.76, 2.06) - span(i, 2.15, 2.76);
-      const roar = span(i, 5.04, 5.48) - span(i, 5.93, 7.25), bow = span(i, 4.2, 4.97) - span(i, 5, 5.38);
-      const off = -17 * (1 - span(i, 0, 3));   // chạy vào từ bên trái của chỗ đứng cuối
-      x += cos(b.yaw) * off; z -= sin(b.yaw) * off;
-      yaw = b.yaw - PI / 2 * (1 - span(i, 2.63, 3.53));
-      J.jaw = 0.29 + 0.34 * scoop + 0.1 * bow + (0.566 + 0.045 * sin(i * 23)) * roar;
-      J.head = 0.29 * (1 - span(i, 2.3, 3.6)) - 0.63 * scoop + 0.17 * bow - 0.196 * roar;
-      J.turn = -0.34 * (span(i, 2.4, 2.96) - span(i, 3, 3.59)) + 0.09 * bow;
-      J.crouch = 0.15 * (1 - span(i, 1.8, 2.1)) + 0.23 * bow - 0.08 * roar;
-      J.pitch = 0.07 * scoop + 0.093 * roar - 0.03 * bow;
-      J.lift = span(i, 3.21, 3.84) - span(i, 6.13, 7.37);
-      J.vent += 1.84 * (span(i, 3.46, 3.79) - span(i, 4.15, 5.55));
-      J.van0 = J.van1 = span(i, 3.46, 3.82) - span(i, 4.34, 4.69);
-      J.hot0 = J.hot1 = 0.17 + J.vent; rate = 16;
-      const o = this.wagon;
-      if (o && i < 3.34) {
-        const f = max(0, i - 1.82), c = cos(b.yaw), s = sin(b.yaw), lx = -0.48 + f * 11.8, lz = f * 3;
-        o.visible = true; o.position.set(b.x + c * lx + s * lz, b.y + f * (9.8 - 6.2 * f), b.z - s * lx + c * lz);
-        o.rotation.set(-f * 0.97, b.yaw + PI - f * 0.64, -f * 3.5);
+      // Chạy như đầu tàu đứt phanh dọc đỉnh vách, lao khỏi mép, nện xuống ray, hất bay toa quặng rồi trượt quay mặt về đội. Giờ giấc ở thiet_giac_vao.ts.
+      const i = b.introT, p = WAY.at(b, i), T = COME, g = gaitAt(i), rock = galloping(i) * cos(2 * PI * (g - 0.08)), now = i < HALT ? 1 : 0;
+      x = p.x; y = p.y; z = p.z; yaw = b.yaw + (now ? wrap(p.yaw - b.yaw) * (1 - span(i, RAM + 0.04, 3.28)) : 0);
+      fly = key(i, T.fly); tip = key(i, T.tip); bank = key(i, T.bank);
+      // Trên vách: thân nằm theo mặt đá dưới bốn chân, rời mép rồi mới theo đường bay
+      if (i < OFF + 0.3) { const g = footing(b, i), k = 1 - span(i, OFF, OFF + 0.3); y += (g.y - WAY.at(b, min(i, OFF)).y) * k; tip += g.tip * k; bank += g.bank * k; onRock = i < OFF + 0.06; }
+      if (i > 1 && tip < 0) y += 1.36 * sin(-tip) * (1 - fly);   // hai móng trước chạm đất trước, mông còn trên không
+      J.head = key(i, T.head) + 0.08 * rock; J.pitch = key(i, T.pitch) - 0.1 * rock; J.crouch = key(i, T.crouch) + 0.1 * abs(rock); J.surge = key(i, T.surge); J.fore = key(i, T.fore); J.hind = key(i, T.hind);
+      J.lift = key(i, T.glow); J.vent = 0.3 + key(i, T.vent); J.hot0 = J.hot1 = 0.5 * J.vent; J.jaw = 0.26 + 0.3 * fly + 0.2 * (span(i, 2.5, 2.7) - span(i, 2.9, 3.3)); J.brace = 0.7 * (span(i, 2.6, 2.9) - span(i, 3.5, 4.2));
+      J.turn = -0.3 * (span(i, 2.6, 2.85) - span(i, 3.0, 3.5)); rate = 24;
+      // "This mine will be your grave!": cào đất hai nhát, chồm lên cắm nanh xẻ một huyệt dài, hất tung phiến đá rồi dậm hai móng. Nói xong còn gườm, tới hết phim mới đứng lại thế thường.
+      const s = b.boast ?? (i > 5.72 ? 1 : 0), k = b.boast === undefined ? (i > 5.72 ? 1 - span(i, 6.95, 7.5) : 0) : span(s, 0, 0.05);
+      if (k > 0) {
+        for (const n of ['head', 'pitch', 'crouch', 'kneel', 'surge', 'turn', 'roll'] as const) J[n] = k * key(s, SAY[n]);
+        J.lift = k; J.vent = 0.3 + k * key(s, SAY.vent); J.hot0 = J.hot1 = 0.6 * J.vent; J.van0 = J.van1 = k * (span(s, 0.72, 0.8) - span(s, 0.95, 1)); J.brace = k * 0.9 * (1 - span(s, 0.36, 0.42) + span(s, STAMP, 0.9));
+        paw = k * key(s, SAY.paw); hoof = k * key(s, SAY.hoof) - 0.29 * max(0, paw); rear = k * key(s, SAY.rear); stomp = 2; J.jaw = 0.3 + 0.25 * (span(s, 0.72, 0.78) - span(s, 0.84, 0.9));
       }
+      if (this.wagon && i > -3.52 && i < 5.74) /* lúc màn còn đen thì chưa bày */ { this.wagon.visible = true; cartAt(this.wagon, b, i); }
     } else if (doing && hit < 0) {
       rate = 9;
       if (a === 'A') {
@@ -171,20 +170,20 @@ export class ThietGiacView implements BossView {
     // Chân bước theo quãng đường, có cả bước xoay tại chỗ. Lọc tốc độ để không bật tư thế khi dừng.
     const prev = this.was, step = max(dt, 0.001), spin = prev ? wrap(yaw - prev.yaw) / step : 0, speed = prev ? Math.hypot(x - prev.x, z - prev.z) / step : 0;
     if (prev) { prev.x = x; prev.z = z; prev.yaw = yaw; } else this.was = { x, z, yaw };
-    this.speed = dead ? damp(this.speed, 0, 9, dt) : damp(this.speed, speed > 40 ? 0 : min(16, max(speed, abs(spin) * 1.65)), 15, dt);
+    this.speed = st === 'intro' ? damp(this.speed, 16 * galloping(b.introT), 20, dt) /* trượt, bay hay quay tại chỗ thì chân không bước */ : dead ? damp(this.speed, 0, 9, dt) : damp(this.speed, speed > 40 ? 0 : min(16, max(speed, abs(spin) * 1.65)), 15, dt);
     const move = span(this.speed, 0, 1.9), run = span(this.speed, 3, 9);
-    this.gait = (this.gait + dt * (0.53 * move + 0.116 * this.speed)) % 1;
+    this.gait = st === 'intro' ? gaitAt(b.introT) : (this.gait + dt * (0.53 * move + 0.116 * this.speed)) % 1;
     const phase = 2 * PI * this.gait;
     if (!dead) J.roll += clamp(-spin * 0.038, -0.07, 0.07);
     for (const k of KEYS) q[k] = damp(q[k], J[k], k === 'vent' ? 9 : k === 'jet0' || k === 'jet1' ? 22 : rate, dt);
 
-    this.root.position.set(x, b.y, z); this.root.rotation.set(0, yaw, 0);
+    this.root.position.set(x, y, z); this.root.rotation.set(tip, yaw, bank, 'YXZ'); if (onRock) this.root.updateMatrix();
     const alive = dead ? 1 - span(el, 1, 2.6) : 1, breath = sin(t * 1.94) * 0.026 * alive, bob = -sin(phase * 2) * (0.055 + 0.06 * run) * move;
     const tilt = q.pitch - 0.2 * q.kneel - sin(phase) * 0.055 * run, sway = q.roll + 0.032 * (move - run) * cos(phase);
     // Nghiêng quanh ngực để vai không văng khỏi tâm khi dậm ray.
     m.body.position.set(2.75 * sin(sway), -q.crouch - 0.22 * q.kneel + breath + bob, -2.75 * sin(tilt) + q.surge);
     m.body.rotation.set(tilt, 0, sway);
-    if (voice) q.jaw = singing(b.kind, q.jaw, voice) * (1 - 0.9 * nearFloor * voice.on);   // mõm sát nền thì vẫn không há xuyên đất
+    if (voice) q.jaw = singing(b.kind, q.jaw, voice) * (1 - (b.boast === undefined ? 0.9 : 0.35) * nearFloor * voice.on);   // mõm sát nền thì vẫn không há xuyên đất; lúc húc đất trong phim thì há vừa đủ để thấy nó đang nói
     m.gape(q.jaw);
     m.head.rotation.set(-q.head + breath * 0.66 + run * sin(phase - 0.68) * 0.042, -q.turn, -sway * 0.55 + q.tip);
     // Thu cổ khi chạm trụ hoặc tường (sân Bãi lật toa). Mũi húc dừng cách tâm 3 m.
@@ -211,15 +210,16 @@ export class ThietGiacView implements BossView {
       const walkPhase = i === 0 || i === 3 ? 0 : 0.5, gallop = (front ? 0 : 0.51) + 0.136 * (i % 2) - (i === 3 ? 1 : 0);
       const stride = (1 + this.gait + walkPhase * (1 - run) + gallop * run) % 1, stance = 0.58 - 0.27 * run, swing = max(0, (stride - stance) / (1 - stance));
       const reach = stride < stance ? cos(PI * stride / stance) : -cos(PI * swing), rake = i === 0 ? paw : 0;
-      const raise = front && rear > 0 ? rear * (i === stomp ? 1 : 0.45) * (1 - span(w, 0.93, 1)) : 0;
+      const raise = front && rear > 0 ? rear * (i === stomp || stomp === 2 ? 1 : 0.45) * (1 - span(w, 0.93, 1)) : 0;
       const fold = dead ? (front ? 1.02 * span(el, 0.55, 1.2) : -0.98 * span(el, 1.05, 1.75)) : front ? 0.62 * q.kneel : 0;
-      const angle = reach * (0.34 + run * 0.29) * move + rake * 0.42 + (front ? 0.14 : -0.16) * q.brace + fold + 0.42 * raise;
-      const liftHoof = sin(swing * PI) ** 2 * (0.22 + 0.32 * run) * move + 0.29 * rake + 1.05 * raise;
+      const angle = reach * (0.34 + run * 0.29) * move + rake * 0.42 + (front ? 0.14 : -0.16) * q.brace + fold + 0.42 * raise + (front ? q.fore : q.hind) + (i % 2 ? 0.1 : -0.1) * fly;
+      const liftHoof = sin(swing * PI) ** 2 * (0.22 + 0.32 * run) * move + 0.29 * rake + 1.05 * raise + (i === 0 ? hoof : 0);
       // Bù độ dài từ khớp xuống cạnh móng chạm đất khi chân nghiêng.
       const edge = sin(angle) * (angle < 0 ? -0.77 : 0.28);
       leg.position.y = 2.45 - (q.crouch + 0.22 * q.kneel) * 0.8 + bob * 0.43 + (front ? 1.36 : -2.28) * tilt;
       leg.position.z = (front ? -1.36 : 2.28) + q.surge * 0.35;
-      leg.scale.y = (leg.position.y - edge - liftHoof) / (2.45 * cos(angle)); leg.rotation.x = angle;
+      leg.scale.y = (leg.position.y - edge - liftHoof) / (2.45 * cos(angle)) * (1 - fly) + (front ? 0.9 : 1) * fly; leg.rotation.x = angle;
+      if (onRock) { _foot.set(leg.position.x, 0, leg.position.z - sin(angle) * 2.45).applyMatrix4(this.root.matrix); leg.scale.y += (stretch(b, _foot.x, _foot.y, _foot.z) / (2.45 * cos(angle))) * (1 - fly); }
     }
     this.plates(b, el, run, phase);
     this.fans(b, dt, setback, run, dead ? 1 - span(el, 0.5, 3.1) : 1);

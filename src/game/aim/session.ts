@@ -1,5 +1,5 @@
 /**
- * Luyện aim, phần chạy trong trận: dựng bia, cho bia đi, ló ra rút vào, đếm phát bắn, chấm loạt đạn, hết lượt thì ra kết quả.
+ * Khởi động, phần chạy trong trận: dựng bia, cho bia đi, ló ra rút vào, đếm phát bắn, chấm loạt đạn, hết lượt thì ra kết quả.
  * Chỉ nói chuyện với game qua {@link AimHost}, nên chạy thử được ngoài trình duyệt (tests/unit/aim).
  */
 import type { Character } from '../character';

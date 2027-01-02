@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { lineOfSight, moveCharacter, type Vec3 } from '../src/world/collision';
 import { buildMapData } from '../src/world/mapData';
 import { hueHouses } from '../src/world/hue/build';
-import { monumentBoxes } from '../src/world/hue/monuments';
+import { BRIDGE_DECK, monumentBoxes } from '../src/world/hue/monuments';
 import { NavGrid } from '../src/world/nav';
+import * as THREE from 'three';
 import { glbTris } from '../scripts/lib/glbTris.mjs';
+import { BRIDGE_FIX, plantBridge } from '../src/world/hue/fictional';
 
 // Huế bản thi đấu v4 (world/hue/layout.ts): nhà phố dựng bằng code, di tích lấy nguyên từ bản trước rồi đặt lại.
 const { boxes } = buildMapData('hue');
@@ -51,6 +53,22 @@ describe('Huế v4', () => {
     const r = run({ x: 24, y: 2, z: 35.25 }, -5, 0, 3);
     expect(r.pos.x).toBeLessThan(13);
     expect(r.pos.y).toBeLessThan(0.1);
+  });
+
+  it('cầu đá Hồ sen: đi bộ qua cả hai chiều êm, không nhấc lên từng nấc (người dùng 2027-01-02)', () => {
+    const D = BRIDGE_DECK, v = 5, slope = 0.55;   // dốc nhất ở chân cầu: 0,2 m trên 0,4 m
+    for (const dir of [1, -1]) for (const x of [-11, -9, -7]) {
+      const pos: Vec3 = { x, y: 0, z: dir > 0 ? D.minZ - 2.5 : D.maxZ + 2.5 }, vel: Vec3 = { x: 0, y: 0, z: 0 };
+      let grounded = true, vy = 0, top = 0, jump = 0;
+      for (let t = 0; t < 6 && (dir > 0 ? pos.z < D.maxZ + 2 : pos.z > D.minZ - 2); t += DT) {
+        const y = pos.y; vy -= 20 * DT; Object.assign(vel, { x: 0, y: vy, z: dir * v });
+        grounded = moveCharacter(boxes, pos, vel, DT, R, H, grounded); if (grounded) vy = 0;
+        jump = Math.max(jump, Math.abs(pos.y - y)); top = Math.max(top, pos.y);
+      }
+      expect(dir > 0 ? pos.z : -pos.z, `x ${x} chiều ${dir} sang được bờ bên kia`).toBeGreaterThan(dir > 0 ? D.maxZ + 1.9 : -D.minZ + 1.9);
+      expect(top).toBeCloseTo(1.8, 1);
+      expect(jump, `x ${x} chiều ${dir}`).toBeLessThan(v * DT * slope + 0.02);
+    }
   });
 
   it('Góc hào: đứng trên nền góc đông bắc Sân Điện, không nhảy qua lan can xuống hào được', () => {
@@ -122,6 +140,24 @@ describe('Huế v4', () => {
     // Assert: cây vẫn còn, cọc thì không
     expect(solid.length).toBeGreaterThan(1000);
     expect(onStairs).toEqual([]);
+  });
+
+  it('Cầu đá hồ sen: cột lan can ngoài thành hồ cắm xuống đất, không còn khúc vành vòm thò ra', () => {
+    // Arrange: hình đá của nhóm hồ sen trong map_hue.glb
+    const tris = glbTris('public/assets/map/map_hue.glb').filter((t) => t.path.includes('ho-senhue2_static_1'));
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(tris.flatMap((t) => [...t.p]), 3));
+    const lowest = (x: number, z: number) => { let y = Infinity; const p = geo.getAttribute('position'); for (let i = 0; i < p.count; i++) if (Math.abs(Math.abs(p.getX(i) - x) - BRIDGE_FIX.half) < 0.012 && Math.abs(Math.abs(p.getZ(i) - z) - BRIDGE_FIX.half) < 0.012) y = Math.min(y, p.getY(i)); return y; };
+    const posts = BRIDGE_FIX.postX.flatMap((x) => BRIDGE_FIX.postZ.map((z) => [x, z] as const)), before = posts.map(([x, z]) => lowest(x, z));
+    const flank = () => { const p = geo.getAttribute('position'), idx = geo.index, n = (idx ? idx.count : p.count) / 3; let k = 0; for (let t = 0; t < n; t++) if ([-12, -6].some((x) => [0, 1, 2].every((j) => Math.abs(p.getX(idx ? idx.getX(t * 3 + j) : t * 3 + j) - x) < 0.005))) k++; return k; }, sides = flank();
+    // Act
+    const [moved, cut] = plantBridge(geo);
+    // Assert: trước thì cột nào cũng hở đất, sau thì cột nào cũng dưới mặt đất
+    expect(before.every((y) => y > 0.1 && y < 1)).toBe(true);
+    expect(posts.map(([x, z]) => lowest(x, z)).every((y) => y < 0)).toBe(true);
+    expect(moved).toBeGreaterThan(0);
+    expect(cut).toBe(4 * 3 * 8);   // bốn góc cầu, mỗi góc ba khúc vành 8 tam giác
+    expect(sides).toBeGreaterThan(20);
+    expect(flank()).toBe(sides);   // hông cầu còn nguyên, không thủng nhìn xuyên ra cỏ
   });
 
   it('Hào thành: không còn hai khối nhỏ của di tích hào lơ lửng giữa không trung trên mặt nước (x ≈ 58, z ≈ −37,5)', () => {

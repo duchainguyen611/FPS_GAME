@@ -22,7 +22,7 @@ await p.addInitScript(() => {
 const TAB = (s) => `.hub-tab[data-screen="${s}"]`, MAP = (id) => `#scr-normal .seg[data-key="map"] button[data-v="${id}"]`;
 const STEPS = [
   ['tab Đấu giải trí', TAB('fun')], ['Vua súng', '#gungame'], ['Đấu đội', '#teamdeathmatch'], ['Đại Dịch', '#infection'], ['Vượt ải', '#vucda'], ['Tử chiến', '#deathmatch'],
-  ['tab Chơi online', TAB('online')], ['tab Bộ sưu tập', TAB('guns')], ['tab Luyện aim', TAB('aim')], ['bài Ghìm súng', '#aim [data-drill="spray"]'], ['bài Hạ bia', '#aim [data-drill="clear"]'], ['tab Đặt bom', TAB('normal')],
+  ['tab Chơi online', TAB('online')], ['tab Bộ sưu tập', TAB('guns')], ['tab Khởi động', TAB('aim')], ['bài Ghìm súng', '#aim [data-drill="spray"]'], ['bài Hạ bia', '#aim [data-drill="clear"]'], ['tab Đặt bom', TAB('normal')],
   ['bản đồ Ngõ Nhỏ', MAP('ha_noi')], ['bản đồ Thành Phố', MAP('sai_gon')], ['bản đồ Phố Biển', MAP('da_nang')], ['bản đồ Cung Đình', MAP('hue')],
   ['mở Cài đặt', TAB('settings')], ['đóng Cài đặt', '#close-settings'],
 ];

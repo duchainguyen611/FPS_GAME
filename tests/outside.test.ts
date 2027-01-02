@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { MapId } from '../src/world/mapData';
 import { HUE_MAP } from '../src/world/hue/layout';
-import { buildOutside, hasOutside, outsideSteps } from '../src/world/outside';
+import { bareOutside, buildOutside, hasOutside, outsideSteps } from '../src/world/outside';
 import { COAST } from '../src/world/outside/coast';
 import { rimDist, type Rim } from '../src/world/outside/common';
 import { DELTA } from '../src/world/outside/delta';
@@ -45,6 +45,14 @@ describe('cảnh ngoài 4 map đặt bom', () => {
   it('is built once and reused, step by step under the loading screen', () => {
     expect(buildOutside('hue')).toBe(buildOutside('hue'));
     for (const [id] of MAPS) expect(outsideSteps(id).length).toBeGreaterThan(5);
+  });
+
+  it('is tagged so the Low graphics level can skip it, with a cheap flat sea only on the seaside map', () => {
+    for (const [id] of MAPS) expect(buildOutside(id)!.userData.far, id).toBe(true);
+    for (const id of ['hue', 'ha_noi', 'sai_gon', 'sa_pa', 'co_lang'] as MapId[]) expect(bareOutside(id), id).toBeNull();
+    const sea = bareOutside('da_nang')!, p = sea.geometry.getAttribute('position');
+    expect(sea.userData.bare).toBe(true); expect(sea.visible).toBe(false); expect(sea.geometry.index!.count / 3).toBeLessThan(1000);
+    for (let i = 0; i < p.count; i++) { const inside = rimDist(COAST.rim, p.getX(i), p.getZ(i)) < 0; expect(p.getY(i)).toBeLessThan(inside ? 1.8 : COAST.sea); }   // trong phố phải chìm dưới mặt kênh 1,8 m
   });
 
   it('leaves the other maps alone', () => {

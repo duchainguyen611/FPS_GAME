@@ -17,8 +17,8 @@ export const isAce = (bombMode: boolean, roundKills: number) => bombMode && roun
 export interface LifeStats { id: number; kills: number; deaths: number; alive: boolean; roundKills: number }
 
 /**
- * Số mạng mỗi người hạ được kể từ lần chết gần nhất. `roundKills` về 0 mỗi vòng, còn thẻ thì đếm tiếp sang vòng sau nếu
- * còn sống, nên suy ra từ tổng mạng và số lần chết (cả hai đã đồng bộ qua mạng). Gọi {@link of} mỗi khung cho mọi người.
+ * Đặt lõi dùng số mạng trong vòng đã đồng bộ từ máy chủ. Các chế độ hồi sinh
+ * đếm từ lần chết gần nhất, kể cả khi đổi người đang xem.
  */
 export class LifeKills {
   private seen = new Map<number, { deaths: number; base: number }>();
@@ -26,8 +26,8 @@ export class LifeKills {
   /** Trận mới. */
   reset() { this.seen.clear(); }
 
-  /** Cập nhật rồi trả số mạng của người này trong mạng sống hiện tại (đang chết: 0). */
-  of(c: LifeStats): number {
+  of(c: LifeStats, bombMode = false): number {
+    if (bombMode) return c.alive ? c.roundKills : 0;
     let r = this.seen.get(c.id);
     if (!r || !c.alive || c.deaths !== r.deaths || c.kills < r.base) this.seen.set(c.id, r = { deaths: c.deaths, base: c.kills });
     return c.alive ? Math.max(c.roundKills, c.kills - r.base) : 0;

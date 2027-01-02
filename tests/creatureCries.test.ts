@@ -41,7 +41,7 @@ describe('giọng quái vật chung và tiếng quái con', () => {
   afterEach(() => vi.unstubAllGlobals());
   const ready = async () => { const a = new Audio3D(); await a.preloadCries([...CREATURE_FILES, ...lineFiles('dan'), ...HORDE_LINES.map(hordeLine)]); a.ensure(); return a; };
 
-  it('đủ file: 12 loài quái con, mọi câu của boss và mọi câu bộ đàm của quái vật; không file nào trùng nhau', () => {
+  it('đủ file: 12 loài quái con, mọi câu đã thu của boss và mọi câu bộ đàm của quái vật; không file nào trùng nhau', () => {
     const names = [...CREATURE_FILES, ...BOSS_IDS.flatMap(lineFiles), ...HORDE_LINES.map(hordeLine)], lost = names.filter((n) => !existsSync(`${DIR}/${n}.wav`));
     expect(lost).toEqual([]);
     expect(new Set(names.map((n) => readFileSync(`${DIR}/${n}.wav`).toString('base64'))).size).toBe(names.length);

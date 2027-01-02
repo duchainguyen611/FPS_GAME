@@ -64,33 +64,22 @@ export class DanFx {
     return v.set(x,y,z).multiply(bone.scale).applyQuaternion(bone.quaternion).add(bone.position);
   }
 
+  /** `intro`: tàn lửa quanh thân trong phim ra mắt đậm mấy phần. */
   update(t: number, intro: number, death: number, fire: number, eyes: number, visible: boolean) {
     const { a, b, embers, rig } = this;
     embers.count = 0;
     embers.visible = visible;
     if (!visible) return;
-    const roar = bump(intro, 4.9, 5.29, 6.08, 6.73);
     for (const e of SIDES) {
       this.at(a,'head',e*.457,.283,-1.269);
       this.at(b,'head',e*.848,.42,-.79);
       this.draw(a,b,.072,.59*eyes,1);
-      this.draw(a,a,.36+.14*roar,.67*eyes,1);
+      this.draw(a,a,.36,.67*eyes,1);
     }
 
-    // Ba vệt cào bám mặt sân, cháy dần theo đường quật của chân phải.
-    const cut = bump(intro,2.44,2.63,3.16,4.5);
-    if (cut > 0) for (let j=-1; j<=1; j++) {
-      for(let i=0; i<=10; i++) {
-        const u = i/10 * span(intro,2.43,2.75);
-        b.set(2.29-2.54*u+j*.175,.071,-1.83-u*1.65+j*.234+.36*u*u);
-        if (i) this.draw(a,b,.073+.119*Math.sin(u*Math.PI),cut,1);
-        a.copy(b);
-      }
-    }
-    const land = bump(intro,1.8,1.9,2.04,2.63), fall = bump(death,2.68,2.91,3,3.69);
-    const impact = Math.max(land, fall, roar);
+    const impact = bump(death,2.68,2.91,3,3.69);
     if (impact > 0) {
-      const age = fall ? death-2.68 : roar ? intro-4.9 : intro-1.8;
+      const age = death-2.68;
       for (let i=0; i<54; i++) {
         const u = i*2.4, v = .9+rnd(i,3)*1.45, r = (1.2+age*2.92)*v;
         const y = Math.max(.065,.1+age*(1+rnd(i,4)*3.72-2.5*age));
@@ -124,7 +113,7 @@ export class DanFx {
         }
       }
     }
-    const fade = death >= 0 ? 1-span(death,2.9,4.86) : fire > 0 ? .85 : intro >= 0 ? .66 : 0;
+    const fade = death >= 0 ? 1-span(death,2.9,4.86) : fire > 0 ? .85 : intro;
     if (fade>0) for (let i=0;i<44;i++) {
       const u = (rnd(i,11)+t*(.23+.14*rnd(i,8)))%1, r=1.31+3.1*rnd(i,7), angle=i*2.4+.69*u;
       a.set(r*Math.sin(angle),u*(fire>0?10.6:4.74),r*Math.cos(angle)-1.06);

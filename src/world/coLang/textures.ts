@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash } from '../saPa/kit';
 import { fbm, make, rgb, S, specks, type G } from '../saPa/textures';
+import { ALTAR, CL, HALL, HUTS, MOUND, POND, SOLIDS, TOWER } from './layout';
 
 /** Ảnh bề mặt của Di Tích Cổ, vẽ bằng canvas lúc dựng map (không dùng ảnh ngoài). Mọi ảnh lặp liền mép. */
 export const TILE = { granite: 2.4, moss: 2.6, brick: 1.6, plaster: 3.4, lacquer: 1.8, royal: 1.7, slate: 1.7, grass: 5, court: 2.4, deck: 2 } as const;
@@ -106,13 +107,18 @@ export function surface(id: Skin): THREE.CanvasTexture {
 
 const AW = 2048, AH = 2048;
 const uvOf = (x: number, y: number, w: number, h: number) => [(x + 2) / AW, 1 - (y + h - 2) / AH, (x + w - 2) / AW, 1 - (y + 2) / AH];
-/** Biển chữ (thứ tự ô trong ảnh). */
-export const SIGNS = ['DI TÍCH CỔ', 'ĐIỆN U MINH', 'GÁC VỌNG NGUYỆT', 'HẦM HUYỀN THẠCH', 'ĐÀI TINH TÚ', 'HỒ BÍCH LIÊN', 'MIẾU SƠN LINH', 'NHÀ BIA CÂM', 'CŨI SẮT'] as const;
+/** Dùng cùng tên cho biển, sơ đồ chỉ đường và hai nhà ở góc thành. */
+const PLACES = [
+  { ...HALL, sign: 'SẢNH TRUNG TÂM' }, { ...TOWER, sign: 'GÁC CANH' },
+  { ...MOUND, sign: 'HẦM ĐÁ' }, { ...ALTAR, sign: 'ĐÀI QUAN SÁT' }, ...HUTS,
+] as const;
+export const SIGNS = ['DI TÍCH CỔ', ...PLACES.map(p => p.sign), 'HỒ BÍCH LIÊN', 'CŨI SẮT'] as const;
 export const ATLAS = {
   sign: (t: (typeof SIGNS)[number]) => { const i = SIGNS.indexOf(t); return uvOf((i % 3) * 682, Math.floor(i / 3) * 200, 682, 200); },
   lotus: uvOf(0, 640, 768, 768),
   screen: uvOf(0, 1416, 1536, 512),
-  /** Gỗ chạm mây, sơn son thếp vàng (cửa, khám thờ). */
+  plan: uvOf(784, 640, 480, 178),
+  /** Gỗ chạm mây, sơn son thếp vàng (cửa, tủ gỗ). */
   carved: uvOf(1280, 640, 512, 768),
   /** Dải mây cuốn quanh cột sơn son (lặp liền mép ngang). */
   band: uvOf(1536, 1416, 512, 256),
@@ -134,21 +140,49 @@ function clouds(g: G, x: number, y: number, w: number, r: number, ink: string) {
   g.strokeStyle = ink; g.lineWidth = r * 0.22; g.lineCap = 'round';
   for (let cx = x + r; cx < x + w - r * 0.5; cx += r * 2.3) { g.beginPath(); for (let t = 0; t < 9.6; t += 0.25) { const k = r * (1 - t / 11); g.lineTo(cx + Math.cos(t) * k, y - Math.sin(t) * k); } g.stroke(); g.beginPath(); g.moveTo(cx + r, y); g.quadraticCurveTo(cx + r * 1.2, y + r * 1.1, cx + r * 1.9, y + r * 0.7); g.stroke(); }
 }
+/** Bảng chỉ đường trong sảnh, vẽ từ mặt bằng thật của thành. */
+function drawPlan(g: G) {
+  g.save();
+  g.translate(784, 640);
+  g.fillStyle = '#163b3d'; g.fillRect(0, 0, 480, 178);
+  g.strokeStyle = '#d9b676'; g.lineWidth = 2; g.strokeRect(5, 5, 470, 168);
+  const scale = 72 / CL.halfZ, X = (x: number) => 109 + x * scale, Z = (z: number) => 89 + z * scale;
+  g.strokeRect(X(-CL.halfX), Z(-CL.halfZ), CL.halfX * 2 * scale, CL.halfZ * 2 * scale);
+  g.fillStyle = '#40878d';
+  g.fillRect(X(POND.x0), Z(POND.z0), (POND.x1 - POND.x0) * scale, (POND.z1 - POND.z0) * scale);
+  g.fillStyle = '#c4c7a6';
+  for (const s of SOLIDS) if (s.y0 <= 0 && s.y1 > 0.5)
+    g.fillRect(X(s.x0), Z(s.z0), Math.max(1, (s.x1 - s.x0) * scale), Math.max(1, (s.z1 - s.z0) * scale));
+  g.fillStyle = '#ffe7ac'; g.font = 'bold 20px serif'; g.fillText('SƠ ĐỒ THÀNH CỔ', 337, 37);
+  g.fillRect(220, 54, 234, 1);
+  PLACES.forEach((p, i) => {
+    const x = 227 + (i % 2) * 125, y = 78 + Math.floor(i / 2) * 32;
+    g.fillStyle = '#fff1ca'; g.font = 'bold 11px sans-serif';
+    g.fillText(p.sign, x + 60, y, 92);
+    for (const [u, v] of [[x, y], [X((p.x0 + p.x1) / 2), Z((p.z0 + p.z1) / 2)]]) {
+      g.fillStyle = '#a13d28'; g.beginPath(); g.arc(u, v, 9, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = '#fff1ca'; g.fillText(String(i + 1), u, v + 1);
+    }
+  });
+  g.restore();
+}
+
 function drawAtlas(g: G) {
   g.fillStyle = '#6a5a44'; g.fillRect(0, 0, AW, AH);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   SIGNS.forEach((text, i) => {
     // Ba biển một hàng: vẽ ở khổ 1024 rồi ép ngang, dán lên bảng 1024 : 200 thì chữ về đúng dáng
-    const x = 0, y = Math.floor(i / 3) * 200, stone = i >= 3 && i !== 6;
+    const x = 0, y = Math.floor(i / 3) * 200, stone = i >= 3 && text !== HUTS[0].sign;
     g.save(); g.translate((i % 3) * 682, 0); g.scale(682 / 1024, 1);
     g.fillStyle = stone ? '#55564f' : '#5c1712'; g.fillRect(x, y, 1024, 200);
     for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(0,0,0,${0.03 + hash(i, k, 7) * 0.09})`; g.fillRect(x, y + hash(i, k, 8) * 200, 1024, 3); }
     const gold = stone ? '#d8cba0' : '#f2c65a';
     g.strokeStyle = gold; g.lineWidth = 7; g.strokeRect(x + 12, y + 12, 1000, 176); g.lineWidth = 2.5; g.strokeRect(x + 25, y + 25, 974, 150);
     clouds(g, x + 30, y + 100, 110, 28, gold); clouds(g, x + 890, y + 100, 110, 28, gold);
-    g.fillStyle = gold; g.font = `700 ${text.length > 12 ? 84 : 106}px "Times New Roman", serif`; g.fillText(text, x + 512, y + 106, 720);
+    g.fillStyle = gold; g.font = `700 ${text.length > 12 ? 84 : 106}px "Times New Roman", serif`; g.fillText(text, x + 512, y + 106, 688);
     g.restore();
   });
+  drawPlan(g);
   // Bông sen trên đá, mây cuộn bốn góc
   g.fillStyle = '#5a5b52'; g.fillRect(0, 640, 768, 768); lotus(g, 384, 1024, 366, ['#8f8059', '#ad9a68', '#c9b27a'], '#3c3b31');
   for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(384, 1024); g.scale(sx, sy); clouds(g, 236, -302, 130, 46, '#a4925f'); g.restore(); }

@@ -27,8 +27,8 @@ describe('đọc hướng người chơi phe Công', () => {
       const a = r[i - 1], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.z - a.z)));
       return Array.from({ length: n }, (_, k) => ({ x: a.x + (q.x - a.x) * (k + 1) / n, z: a.z + (q.z - a.z) * (k + 1) / n, y: q.y }));
     });
-    /** Chỗ đầu tiên trên các tuyến đánh khu s mà luật đọc ra s khi còn cách khu ≥ FAR. */
-    const earlyPoint = (s: SiteId) => map.routes[s]!.flatMap(along).find((p) => distTo(s, p) >= FAR && headingSite(nav, map, p.x, p.z) === s);
+    /** Chỗ đầu tiên trên các tuyến đánh khu s mà luật đọc ra s khi còn cách khu ≥ FAR (đưa cả độ cao như trong trận: có chỗ cầu đi trên lối thấp). */
+    const earlyPoint = (s: SiteId) => map.routes[s]!.flatMap(along).find((p) => distTo(s, p) >= FAR && headingSite(nav, map, p.x, p.z, p.y) === s);
 
     it(`${id}: ở bãi xuất phát chưa đọc ra khu nào`, () => {
       const sp = centroid(map.spawns.attack);
@@ -37,7 +37,7 @@ describe('đọc hướng người chơi phe Công', () => {
 
     it(`${id}: đi tuyến ngắn nhất tới một khu không bị đọc nhầm sang khu khác`, () => {
       for (const s of sites) for (const p of map.routes[s]![0]) {
-        const r = headingSite(nav, map, p.x, p.z);
+        const r = headingSite(nav, map, p.x, p.z, p.y);
         expect(r === null || r === s, `${s} tại (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) đọc ra ${r}`).toBe(true);
       }
     });

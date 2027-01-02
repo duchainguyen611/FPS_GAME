@@ -30,6 +30,8 @@ export type BotCounts = Record<Team, number>;
 export const teamSize = (mode: OnlineMode) => MAX_PLAYERS[mode] / 2;
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
 const isMode = (m: unknown): m is OnlineMode => m === 'bomb' || m === 'dm' || m === 'gg' || m === 'tdm' || m === 'inf' || m === 'vd';
+/** Chế độ vào trận được mà không cần bot (Vượt ải: không có đồng đội, quái và boss vẫn đủ). Đại Dịch cần đủ hai phe. */
+export const BOTLESS: readonly OnlineMode[] = ['bomb', 'dm', 'gg', 'tdm', 'vd'];
 /** Số người thật tối đa của phòng theo chế độ. */
 export const maxHumans = (mode: OnlineMode) => MAX_PLAYERS[mode];
 
@@ -148,6 +150,8 @@ export class HostSession {
   difficulty: Difficulty = 'hard';
   /** Số chỗ bot chủ phòng đã kích khỏi mỗi đội (chỗ trống còn lại vẫn để bot vào thay). */
   private kicked: BotCounts = { blue: 0, orange: 0 };
+  /** Chủ phòng chọn "Không có bot" (vào một mình xem map cũng được); chế độ cần bot thì không áp dụng, xem {@link BOTLESS}. */
+  private botless = false;
   onLobby: () => void = () => {};
   private keyOf = new Map<number, string>();
   private charOf = new Map<string, Character>();
@@ -186,7 +190,8 @@ export class HostSession {
   setMode(mode: OnlineMode): boolean {
     if (this.inMatch || !isMode(mode)) return false;
     if (this.players().length > maxHumans(mode)) return false;
-    if ((['blue', 'orange'] as Team[]).some((t) => this.players().filter((p) => p.team === t).length > teamSize(mode))) return false;
+    // Vượt ải, Đại Dịch: vào trận ai cũng cùng một phe nên không xét số người từng đội ở phòng chờ
+    if (mode !== 'vd' && mode !== 'inf' && (['blue', 'orange'] as Team[]).some((t) => this.players().filter((p) => p.team === t).length > teamSize(mode))) return false;
     if (this.mode !== mode) { this.mode = mode; this.kicked = { blue: 0, orange: 0 }; this.sendLobby(); }
     return true;
   }
@@ -198,8 +203,20 @@ export class HostSession {
     this.sendLobby();
   }
 
+  /** Phòng đang để không có bot. */
+  get noBots() { return this.botless && BOTLESS.includes(this.mode); }
+
+  /** Bỏ hết bot, hoặc cho bot lấp đầy chỗ trống trở lại. */
+  setNoBots(on: boolean) {
+    if (this.inMatch || on && !BOTLESS.includes(this.mode)) return;
+    this.botless = on;
+    this.kicked = { blue: 0, orange: 0 };
+    this.sendLobby();
+  }
+
   /** Số bot sẽ vào mỗi đội khi bắt đầu trận. */
   bots(): BotCounts {
+    if (this.noBots) return { blue: 0, orange: 0 };
     const all = this.players();
     const free = (t: Team) => Math.max(0, teamSize(this.mode) - all.filter((p) => p.team === t).length);
     return { blue: Math.max(0, free('blue') - this.kicked.blue), orange: Math.max(0, free('orange') - this.kicked.orange) };
@@ -215,9 +232,9 @@ export class HostSession {
   /** Thêm lại một bot vào chỗ trống của đội. */
   addBot(team: Team) {
     if (this.inMatch) return;
-    const all = this.players();
-    const free = Math.max(0, teamSize(this.mode) - all.filter((p) => p.team === team).length);
-    this.kicked[team] = Math.min(this.kicked[team], free);
+    const free = (t: Team) => Math.max(0, teamSize(this.mode) - this.players().filter((p) => p.team === t).length);
+    if (this.noBots) { this.botless = false; this.kicked = { blue: free('blue'), orange: free('orange') }; }   // từ không bot: chỉ thêm đúng một con
+    this.kicked[team] = Math.min(this.kicked[team], free(team));
     if (this.kicked[team] <= 0) return;
     this.kicked[team]--;
     this.sendLobby();
@@ -231,6 +248,7 @@ export class HostSession {
   private onMessage(key: string, msg: any) {
     if (!msg || typeof msg !== 'object') return;
     switch (msg.k) {
+      case 'ka': if (typeof msg.t === 'number') this.room.send(key, { k: 'ka', t: msg.t }); break;
       case 'hello': {
         if (msg.v !== NET_VERSION) { this.room.send(key, { k: 'err', msg: 'Phiên bản game khác chủ phòng — hãy tải lại trang (Ctrl+F5) rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
         if (this.inMatch || this.loading) { this.room.send(key, { k: 'err', msg: 'Phòng đang trong trận — chờ hết trận rồi vào lại.' }); setTimeout(() => this.room.kick(key), 500); return; }
@@ -402,14 +420,14 @@ export class ClientSession {
     room.send({ k: 'hello', v: NET_VERSION, name });
     // Báo "còn đây" cả khi cửa sổ game bị thu nhỏ (khung hình dừng, không gửi phím); chủ phòng im lặng lâu = mất kết nối
     this.timer = setInterval(() => {
-      this.room.send({ k: 'ka' });
+      this.room.send({ k: 'ka', t: performance.now() });   // chủ phòng gửi trả nguyên `t` để đo ping
       if (Date.now() - this.lastHeard > 30000) this.lost();
     }, 1000);
   }
 
   private lost() {
     if (this.closed) return;
-    this.closed = true;
+    this.closed = true; this.game.ping = 0;
     clearInterval(this.timer);
     this.onClosed();
   }
@@ -417,7 +435,7 @@ export class ClientSession {
   setTeam(team: Team) { this.room.send({ k: 'team', team }); }
 
   close() {
-    this.closed = true;
+    this.closed = true; this.game.ping = 0;
     clearInterval(this.timer);
     this.room.send({ k: 'bye' });
     setTimeout(() => this.room.close(), 100);
@@ -425,6 +443,7 @@ export class ClientSession {
 
   private onMessage(msg: any) {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.k === 'ka') { if (typeof msg.t === 'number') { const rtt = Math.max(0, performance.now() - msg.t); this.game.ping = this.game.ping ? this.game.ping * 0.6 + rtt * 0.4 : rtt; } return; }
     if (this.held) { this.held.push(msg); return; }
     const g = this.game;
     switch (msg.k) {

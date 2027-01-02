@@ -1,5 +1,5 @@
 {
- "comps": 29543,
+ "comps": 29276,
  "shots": [
   {
    "mesh": "merged_sandstone [sandstone]",
@@ -18,60 +18,6 @@
    "through": 57,
    "frac": 1,
    "straight": 18
-  },
-  {
-   "mesh": "merged_concrete_wall [concrete_wall]",
-   "min": [
-    -14.25,
-    4,
-    -62.25
-   ],
-   "max": [
-    -13.75,
-    4.3,
-    -61.75
-   ],
-   "tris": 28,
-   "valid": 99,
-   "through": 99,
-   "frac": 1,
-   "straight": 27
-  },
-  {
-   "mesh": "merged_concrete_wall [concrete_wall]",
-   "min": [
-    13.75,
-    4,
-    -62.25
-   ],
-   "max": [
-    14.25,
-    4.3,
-    -61.75
-   ],
-   "tris": 28,
-   "valid": 99,
-   "through": 99,
-   "frac": 1,
-   "straight": 27
-  },
-  {
-   "mesh": "merged_concrete_wall [concrete_wall]",
-   "min": [
-    -58.25,
-    4,
-    -12.25
-   ],
-   "max": [
-    -57.75,
-    4.3,
-    -11.75
-   ],
-   "tris": 28,
-   "valid": 108,
-   "through": 108,
-   "frac": 1,
-   "straight": 27
   },
   {
    "mesh": "dn_stairs []",

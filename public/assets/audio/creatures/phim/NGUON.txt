@@ -1,0 +1,30 @@
+TIẾNG ĐỘNG PHIM XUẤT HIỆN VÀ PHIM CHẾT CỦA 12 BOSS VƯỢT ẢI: NGUỒN VÀ GIẤY PHÉP
+Mỗi phim một dải <mã boss>.ogg, chet_<mã boss>.ogg, dựng bằng tools/creature-voices/lam_tieng_phim.mjs. Chỉ cắt, đổi cao độ, xếp lớp và thêm vang từ bản thu thật;
+không có tiếng tính bằng công thức, không có tiếng gầm hay giọng người. Phát ở src/game/vucDa/filmSound.ts, stage.ts.
+
+Toàn bộ bản thu: bộ "Red Library" trong "Sound Effect Libraries (Red, Gold, Sunset Editorial)", băng tiếng động phim của trường điện ảnh USC và hãng Sunset Editorial,
+do Craig Smith (USC) số hoá, Internet Archive, giấy phép CC0 1.0 (phạm vi công cộng, không buộc ghi công). Tải ngày 2027-01-01 từ https://archive.org/details/Red_Library_<tên bộ>
+
+- Air_Industry: R17-34 Close Steam · R19-39 Steam Hiss · R28-07 Big Blasts of Air
+- Animals_Horses_1: R13-06 Horse Pawing · R13-17 Horse on Stone
+- Animals_Misc: R01-42 Night Time Crickets
+- Bells_Horns_Whistles: R04-36 Small Bell
+- Crashes: R27-17 Drop Object on Hard Surface · R28-10 Many Bottles Break · R29-04 Crashing Collapse of Wood Building · R29-28 Large Metal Vehicle Crashes
+- Creaks: R26-05 Very Large Door Creaks · R28-03 Large Wood Ship Creaking
+- Fire: R09-60 Furnace Flame · R09-65 Kindling Fire · R27-33 Torch Pulled Back and Forth · R28-02 Large Fire Burning · R28-08 Torch or Molotov Cocktail
+- Foley_Props_1: R10-52 Large Object Dragged on Ground
+- Foley_Props_2: R18-06 Straw or Brush Rattles and Crackles · R18-14 Heavy Clothing Movement in Room · R18-34 Drag Body Across Floor · R22-32 Chop and Smash Wood Objects
+- Foley_Props_3: R22-38 Crush Leaves and Twigs · R26-10 Shaking Heavy Cloth
+- Foley_Props_4: R04-38 Crackling and Crunching · R26-22 Hitting Objects on Stone Wall with Breakage
+- Foley_Props_5: R27-14 Break Sticks and Twigs · R27-32 Heavy Cloth Fluttering or Torch · R29-30 Breaking Wooden Poles
+- Footsteps_1: R10-10 Sliding Steps on Gravel
+- Footsteps_4: R17-11 Walking on Gravel · R19-19 Slow Footsteps Deep Dirt
+- Impacts: R28-55 Thumps on Large Hollow Wooden Surface · R28-56 Sand Bags Dropped onto Wood Floor
+- Metal: R04-50 Metal Scraping · R15-07 Metal Clangs and Hollow Hits · R16-33 Chains Dragging · R16-42 Metal Scraping and Screeching · R26-14 Hitting Metal with Wood. · R27-37 Metal Clanks and Hits
+- Nature_Rain: R22-13 Classic Thunder Strike · R27-29 Good Heavy Rumble · R30-28 Classic Thunder Clap · R30-30 Classic Thunder Clap
+- Nature_Wind: R22-11 Blustery Wind Loop · R22-15 Noisy Dull Wind · R27-28 Big Cold Winter Wind
+- Tools: R15-11 Axe Thuds · R26-21 Metal Hand Tools on Stone · R28-57 Dig Tunnel with Pick and Shovel
+- Trains: R20-33 Train Cars Coupling · R20-41 Locomotive Stops Hard with Steam · R20-44 Steam Train Start and Away
+- Water_1: R13-57 Heavy Water Gurgles · R18-25 Heavy Running Stream · R23-05 Water Running Underwater · R23-10 Water Splashes
+- Water_2: R23-45 Jumping Into Water · R27-11 Water Splash Into and Out of Tub. · R27-12 Heavy Splashing in Water
+- Weapons_Swords: R26-28 Sword Whooshes · R26-30 Sword Stabs or Scrapes · R26-31 Large Sword Whooshes · R26-33 Single Large Sword Hits

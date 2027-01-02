@@ -31,6 +31,36 @@ describe('fixZFighting', () => {
     expect(maxZ(wall)).toBeCloseTo(0, 5);
   });
 
+  it('keeps a sign in front of a board that gets lifted to the same depth (biển quán ở Thủ Đô, Thành Phố)', () => {
+    // Arrange: bảng gỗ trùng mặt tường nên bị đẩy ra một nấc; tấm biển có polygonOffset vốn đứng trước bảng đúng một nấc
+    const root = new THREE.Group();
+    const wall = box(4, 3, 0.2, 0, 1.5, -0.1, 0xaa2222), board = box(1, 1, 0.05, 0, 1.5, -0.025, 0x775533);
+    const sign = box(0.9, 0.9, 0.02, 0, 1.5, ZFIGHT.lift - 0.01, 0xffffff, new THREE.MeshStandardMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1 }));
+    root.add(wall, board, sign);
+
+    // Act
+    fixZFighting(root);
+
+    // Assert
+    expect(maxZ(board)).toBeCloseTo(ZFIGHT.lift, 5);
+    expect(maxZ(sign)).toBeGreaterThan(maxZ(board) + ZFIGHT.planeTol);
+  });
+
+  it('puts a face nudged only by polygonOffsetUnits in front, even when it is the larger one (đồ gắn tường Cung Đình)', () => {
+    // Arrange: tấm to dán lên mặt hộp nhỏ hơn; vật liệu chỉ đẩy một khoảng cố định (Factor = 0)
+    const root = new THREE.Group();
+    const small = box(1, 1, 0.2, 0, 1.5, -0.1, 0xaa2222);
+    const sheet = box(2, 2, 0.05, 0, 1.5, -0.025, 0xcccccc, new THREE.MeshStandardMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 }));
+    root.add(small, sheet);
+
+    // Act
+    fixZFighting(root);
+
+    // Assert
+    expect(maxZ(sheet)).toBeCloseTo(ZFIGHT.lift, 5);
+    expect(maxZ(small)).toBeCloseTo(0, 5);
+  });
+
   it('separates three stacked faces from each other, not only from the largest', () => {
     // Arrange: tường, bảng, nhãn cùng mặt trước z = 0 (hai mái bạt gối nhau ở chợ: cùng bị đẩy một nấc nên vẫn trùng)
     const root = new THREE.Group();

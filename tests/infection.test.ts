@@ -19,7 +19,7 @@ function run(r: InfectionRules, seconds: number): InfEvent[] {
   for (let i = 0; i < Math.round(seconds * 60); i++) { r.tick(DT); out.push(...r.drain()); }
   return out;
 }
-const active = (seed = 1) => { const r = make(seed); run(r, INFECTION.prepSeconds); for (const s of r.all()) s.turnUntil = 0; return r; };   // bỏ 3 giây biến đổi đầu vòng, có test riêng
+const active = (seed = 1) => { const r = make(seed); run(r, INFECTION.prepSeconds); for (const s of r.all()) { s.turnUntil = 0; s.level = 1; s.infections = 0; } return r; };   // bỏ 3 giây biến đổi và cấp 2 sẵn có đầu vòng, có test riêng
 const of = (r: InfectionRules, role: string) => r.all().filter((s) => s.role === role);
 /** Lây tới khi còn `left` người. */
 function thin(r: InfectionRules, left: number) {
@@ -52,6 +52,19 @@ describe('Đại Dịch — bắt đầu vòng', () => {
     expect(r.all().filter((s) => s.boss)).toHaveLength(1);
     expect(of(r, 'zombie').every((s) => !s.serum)).toBe(true);
     expect(r.gunBuff).toBe(1);
+  });
+  it('tự biến hình đầu vòng vào thẳng cấp 2; bị lây hay hồi sinh thì cấp 1 (người dùng 2027-01-02)', () => {
+    const r = make(); run(r, INFECTION.prepSeconds);
+    const first = of(r, 'zombie');
+    expect(first.map((z) => z.level)).toEqual([2, 2, 2]);
+    for (const z of first) expect(r.maxHp(z.id)).toBe(zombieMaxHp(z.cls, 2));
+    run(r, INFECTION.turnSeconds + 0.1);
+    const [z] = first.filter((x) => !x.boss), h = of(r, 'human')[0];
+    r.claw(z.id, h.id); r.claw(z.id, h.id);
+    expect([h.role, h.level]).toEqual(['zombie', 1]);
+    r.zombieDown(z.id, of(r, 'human')[0].id, 'gun');
+    run(r, INFECTION.respawnSeconds + 0.1);
+    expect([z.role, z.level, z.infections]).toEqual(['zombie', 1, 0]);
   });
   it('luân phiên: 5 vòng đầu không ai làm zombie ban đầu hai lần', () => {
     const r = make(7);
@@ -342,10 +355,23 @@ describe('Đại Dịch V4.1.1 — hỗ trợ đầu vòng, hồi tĩnh, điểm
   });
   it('11: 900 máu dư, viên 800 vào con còn 120 máu: +1 sát thương, +1 kết liễu, dư 20', () => {
     const r = active(), h = of(r, 'human')[0], z = of(r, 'zombie')[0];
-    r.dealt(h.id, 900);
+    expect(r.dealt(h.id, 900)).toBe(0);
     expect([h.score, h.damageLeft]).toEqual([0, 900]);
-    r.dealt(h.id, 120); r.zombieDown(z.id, h.id, 'gun'); r.zombieDown(z.id, h.id, 'gun');
+    expect(r.dealt(h.id, 120)).toBe(1);
+    r.zombieDown(z.id, h.id, 'gun'); r.zombieDown(z.id, h.id, 'gun');
     expect([h.score, h.damageLeft, h.stats.zombieKills]).toEqual([2, 20, 1]);
+  });
+  it('chỉ báo điểm khi Chiến Binh vượt mốc, gồm cả nhiều mốc trong một đòn', () => {
+    const r = active(), [h, other] = of(r, 'human'), z = of(r, 'zombie')[0];
+    expect(r.dealt(h.id, 999)).toBe(0);
+    expect(r.dealt(other.id, 1)).toBe(0);
+    expect(r.dealt(h.id, 1)).toBe(1);
+    expect(r.dealt(h.id, 2375)).toBe(2);
+    expect([h.score, h.roundScore, h.damageLeft]).toEqual([3, 3, 375]);
+    expect(r.dealt(z.id, 1200)).toBe(0);
+    other.role = 'hero';
+    expect(r.dealt(other.id, 2800)).toBe(0);
+    expect(make().dealt(h.id, 1000)).toBe(0);
   });
   it('12: súng / đầu / lựu chờ 5 giây; dao và Hero loại hẳn', () => {
     const r = active(), h = of(r, 'human')[0], [a, b] = of(r, 'zombie');

@@ -4,7 +4,7 @@ import { AR, DECKS, PANELS, panelBlock, PROPS, rangeBoxes, TIERS, type Block } f
 const rec = <T>(f: () => T): SiteRec<T> => ({ A: f(), B: f() } as SiteRec<T>);
 const rect = (b: Block): Rect => ({ minX: b.x0, minZ: b.z0, maxX: b.x1, maxZ: b.z1 });
 
-/** Dữ liệu thao trường của Luyện aim: không khu bom, không bot; `sites` chỉ là mốc kỹ thuật cho kiểu dữ liệu chung. */
+/** Dữ liệu thao trường của Khởi động: không khu bom, không bot; `sites` chỉ là mốc kỹ thuật cho kiểu dữ liệu chung. */
 export function buildAimRangeData(): MapData {
   const { cell, grid: n, origin, half: H, wall } = AR;
   setMapBounds(cell, n, origin);

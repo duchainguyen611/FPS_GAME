@@ -1,17 +1,25 @@
 // Giọng boss Vượt ải và quái Đại Dịch đọc sẵn từng đoạn dài ở một trang đọc chữ (người dùng 2026-12-30: "thuần voice mới, không rè").
 // node tools/creature-voices/cat_giong.mjs soan <thư mục>              ghi doan-1.txt … và trang dan-loi.html có nút chép từng đoạn
 // node tools/creature-voices/cat_giong.mjs cat <thư mục mp3> <thư mục ra> <thư mục lời>
+//   Trang tạo giọng giới hạn số chữ nên một boss có thể nằm ở nhiều tệp: "khi 1.mp3", "khi 2.mp3" được ghép lại theo số rồi mới nghe.
 //   Whisper (chạy trong Chrome trên máy, không gửi tiếng đi đâu) ghi ra từng chữ kèm giờ, cất ở <thư mục lời>/<tệp>.json; khớp với lời đã soạn để biết tệp nào là
 //   đoạn nào và câu nào bắt đầu ở đâu, cắt ở chỗ lặng nhất giữa hai câu. Chỉ cắt và cân độ to, không thêm hiệu ứng nào.
+// Mỗi boss một đoạn, đủ mọi câu của boss đó (người dùng 2027-01-01). Đặt CHI=daidich thì cả ba việc chỉ làm lời quái Đại Dịch.
 // node tools/creature-voices/cat_giong.mjs vao <thư mục đã cắt>        chép vào public/assets/audio và ghi độ dài từng câu boss ở src/game/vucDa/data/giong_dai.json
 import fs from 'node:fs'; import path from 'node:path'; import { rolldown } from 'rolldown';
-const root = path.resolve(import.meta.dirname, '../..'), [mode, dir, out, heard] = process.argv.slice(2), RATE = 24000, PER = 3, LOUD = 0.24, TOP = 0.93, PAUSE = 0.45, KEEP = 0.3;
-const id = path.join(root, 'cau.ts'), code = "export { BOSS_IDS } from '/src/game/vucDa/zodiac.ts'; export { LINES, TAUNTS, bossLine, tauntLine } from '/src/game/vucDa/lines.ts'; export { HORDE_LINES, OPENING } from '/src/game/infection/talk.ts'; export { hordeLine } from '/src/audio/monster.ts';";
+const root = path.resolve(import.meta.dirname, '../..'), [mode, dir, out, heard] = process.argv.slice(2), RATE = 24000, ONLY = process.env.CHI ?? '', LOUD = 0.24, TOP = 0.93, PAUSE = 0.45, KEEP = 0.3;
+const id = path.join(root, 'cau.ts'), code = "export { BOSS_IDS } from '/src/game/vucDa/zodiac.ts'; export { LINES, TAUNTS, bossLine, tauntLine } from '/src/game/vucDa/lines.ts'; export { BOSSES } from '/src/game/vucDa/config.ts'; export { newRun } from '/src/game/vucDa/run.ts'; export { HORDE_LINES, OPENING } from '/src/game/infection/talk.ts'; export { hordeLine } from '/src/audio/monster.ts';";
 const pack = await rolldown({ input: id, cwd: root, plugins: [{ name: 'cau', resolveId: (i) => (i === id ? id : i.startsWith('/src/') ? path.join(root, i) : null), load: (i) => (i === id ? code : null) }] });
 const G = await import('data:text/javascript;base64,' + Buffer.from((await pack.generate({ format: 'esm' })).output[0].code).toString('base64')); await pack.close();
-/** Mỗi đoạn ba boss, đoạn cuối là Đại Dịch. */
+/** Mọi câu của từng boss, theo thứ tự BOSS_IDS. */
 const bosses = G.BOSS_IDS.map((k) => [...G.LINES[k].map(([en], i) => ({ f: G.bossLine(k, i), en })), ...Object.entries(G.TAUNTS[k]).flatMap(([c, l]) => l.map(([en], i) => ({ f: G.tauntLine(k, c, i), en })))]);
-export const PARTS = [...Array.from({ length: Math.ceil(bosses.length / PER) }, (_, i) => bosses.slice(i * PER, i * PER + PER).flat()), [{ f: G.OPENING.file, en: G.OPENING.en }, ...G.HORDE_LINES.map((en) => ({ f: G.hordeLine(en), en }))]];
+const horde = [{ f: G.OPENING.file, en: G.OPENING.en }, ...G.HORDE_LINES.map((en) => ({ f: G.hordeLine(en), en }))];
+/** Các đoạn để đọc, boss xếp theo thứ tự ải; NAMES: tên từng đoạn trên trang chép lời. */
+const order = G.newRun(1).order;
+export const PARTS = ONLY === 'daidich' ? [horde] : order.map((k) => bosses[G.BOSS_IDS.indexOf(k)]);
+/** Trên trang chép lời gọi boss bằng tên con vật cho dễ nhận (người dùng 2027-01-01). */
+const PET = { ty_rat: 'Chuột', suu: 'Trâu', dan: 'Hổ', mao: 'Mèo', hac_long_dia_tam: 'Rồng', ti_snake: 'Rắn', ngo: 'Ngựa', mui: 'Dê', than: 'Khỉ', dau: 'Gà', tuat: 'Chó', thiet_giac: 'Lợn' };
+const NAMES = ONLY === 'daidich' ? ['Quái Đại Dịch'] : order.map((k) => PET[k]), NOTES = ONLY ? [''] : order.map((k, i) => `Ải ${i + 1} · ${G.BOSSES[k].name} · `);
 
 const words = (t) => t.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean), NUM = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 10000: 'ten' };
 /** Hai chữ nghe giống nhau tới đâu, 0…1. */
@@ -47,8 +55,8 @@ export function follow(lines, said) {
 }
 if (mode === 'soan') {
   fs.mkdirSync(dir, { recursive: true }); const texts = PARTS.map((p) => p.map((l) => l.en).join('\n\n')); texts.forEach((t, i) => fs.writeFileSync(path.join(dir, `doan-${i + 1}.txt`), t));
-  fs.writeFileSync(path.join(dir, 'dan-loi.html'), fs.readFileSync(path.join(import.meta.dirname, 'dan_loi.html'), 'utf8').replace('/*ĐOẠN*/', () => JSON.stringify(texts)));
-  console.log(texts.map((t, i) => `đoạn ${i + 1}: ${PARTS[i].length} câu, ${t.length} ký tự`).join('\n'));
+  fs.writeFileSync(path.join(dir, 'dan-loi.html'), fs.readFileSync(path.join(import.meta.dirname, 'dan_loi.html'), 'utf8').replace('/*ĐOẠN*/', () => JSON.stringify(texts.map((t, i) => ({ t, n: PARTS[i].length, ten: NAMES[i], phu: NOTES[i] })))));
+  console.log(texts.map((t, i) => `${NAMES[i]}: ${PARTS[i].length} câu, ${t.length} ký tự`).join('\n'));
 } else if (mode === 'cat') {
   const { chromium } = await import('playwright'), http = await import('node:http'), own = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless', 'content-type': 'text/html' };
   const sv = http.createServer((q, r) => { r.writeHead(200, own); r.end('<title>cắt giọng</title>'); }).listen(0); await new Promise((d) => sv.on('listening', d));
@@ -60,10 +68,14 @@ if (mode === 'soan') {
   }, [b64, times]);
   const read = async (page, b64) => { const b = Buffer.from(await page.evaluate(async ([s, rate]) => { const d = await new OfflineAudioContext(1, 1, rate).decodeAudioData(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer), u = new Uint8Array(d.getChannelData(0).slice().buffer); let r = ''; for (let k = 0; k < u.length; k += 8192) r += String.fromCharCode(...u.subarray(k, k + 8192)); return btoa(r); }, [b64, RATE]), 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
   const left = new Set(PARTS.keys()), sheet = [];
-  const wait = fs.readdirSync(dir).filter((f) => /\.(mp3|wav|m4a|ogg)$/i.test(f)).sort(), cut = async (file) => {
+  const sets = new Map(); for (const f of fs.readdirSync(dir).filter((f) => /\.(mp3|wav|m4a|ogg)$/i.test(f)).sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))) { const n = f.replace(/\.\w+$/, '').replace(/\s+\d+$/, ''); sets.set(n, [...(sets.get(n) ?? []), f]); }
+  const wait = [...sets.keys()], cut = async (file) => {
     const page = await br.newPage(); page.setDefaultTimeout(0); await page.goto(`http://localhost:${sv.address().port}/`);
-    const b64 = fs.readFileSync(path.join(dir, file)).toString('base64'), note = path.join(heard, file + '.json'); if (!fs.existsSync(note)) fs.writeFileSync(note, JSON.stringify(await listen(page, b64)));
-    const said = JSON.parse(fs.readFileSync(note, 'utf8')), tries = PARTS.map((p, i) => ({ i, ...follow(p.map((l) => l.en), said) })).sort((a, b) => b.score - a.score), best = tries[0], part = PARTS[best.i], x = await read(page, b64), L = best.lines; left.delete(best.i);
+    const halves = []; for (const f of sets.get(file)) halves.push(await read(page, fs.readFileSync(path.join(dir, f)).toString('base64')));
+    const x = new Float32Array(halves.reduce((n, h) => n + h.length, 0) + RATE * (halves.length - 1)); { let at = 0; for (const h of halves) { x.set(h, at); at += h.length + RATE; } }   // giữa hai nửa chừa 1 giây lặng
+    const note = path.join(heard, file + '.json'); if (!fs.existsSync(note)) fs.writeFileSync(note, JSON.stringify(await listen(page, Buffer.from(pack16(x)).toString('base64'))));
+    const said = JSON.parse(fs.readFileSync(note, 'utf8')), tries = PARTS.map((p, i) => ({ i, ...follow(p.map((l) => l.en), said) })).sort((a, b) => b.score - a.score), best = tries[0]; if (best.score < 0.3) { console.log(`${file}: không phải lời đang cần, bỏ qua (${best.score.toFixed(2)})`); await page.close(); return; }
+    const part = PARTS[best.i], L = best.lines; left.delete(best.i);
     const H = 120, env = Float32Array.from({ length: Math.floor(x.length / H) }, (_, i) => { let q = 0; for (let k = Math.max(0, i * H - 120); k < Math.min(x.length, i * H + 240); k++) q += x[k] * x[k]; return Math.sqrt(q / 360); });
     /** Chỗ cắt giữa câu `p` và câu `q`: máy ghi giờ hết chữ thường sớm hơn thật, nên tìm quãng lặng dài nhất từ giữa chữ cuối tới giữa chữ đầu câu sau; cắt sát trước chỗ câu sau cất tiếng để giữ đuôi vang của câu trước. */
     const quiet = (p, q, wide = 0) => {
@@ -93,14 +105,14 @@ if (mode === 'soan') {
       const z = raise(y, Math.min(LOUD / Math.sqrt(top), (2.2 * TOP) / peak)), o = path.join(out, f + '.wav'); for (let k = 0; k < z.length; k++) z[k] *= Math.min(1, k / 240, (z.length - k) / 1440);
       fs.mkdirSync(path.dirname(o), { recursive: true }); fs.writeFileSync(o, pack16(z)); sheet.push({ f, en: part[i].en, ok, heard: r.heard.join(' '), to, secs: y.length / RATE, loud: Math.max(...Array.from({ length: Math.ceil(z.length / 1200) }, (_, i) => { let q = 0, e = Math.min(z.length, i * 1200 + w); for (let k = i * 1200; k < e; k++) q += z[k] * z[k]; return Math.sqrt(q / w); })), file, at: from });
     });
-    console.log(`${file}: đoạn ${best.i + 1}, khớp ${best.score.toFixed(2)} (đoạn khác ${tries[1].score.toFixed(2)}), ${L.length} câu`); await page.close();
+    console.log(`${file}: ${NAMES[best.i]}, khớp ${best.score.toFixed(2)} (đoạn khác ${tries[1]?.score.toFixed(2) ?? '-'}), ${L.length} câu`); await page.close();
   };
   await Promise.all([0, 1].map(async () => { while (wait.length) await cut(wait.shift()); }));   // mở nhiều trang hơn thì hết bộ nhớ
   fs.writeFileSync(path.join(out, 'bang.json'), JSON.stringify(sheet, null, 1)); const odd = sheet.filter((r) => r.ok < 0.8);
-  console.log(`${sheet.length} câu; thiếu đoạn: ${[...left].map((i) => i + 1).join(', ') || 'không'}; cần soát ${odd.length}`); for (const r of odd) console.log(`  ${r.f}: "${r.en}" nghe ra "${r.heard}"`);
+  console.log(`${sheet.length} câu; còn thiếu: ${[...left].map((i) => NAMES[i]).join(', ') || 'không'}; cần soát ${odd.length}`); for (const r of odd) console.log(`  ${r.f}: "${r.en}" nghe ra "${r.heard}"`);
   await br.close(); sv.close();
 } else if (mode === 'vao') {
-  const audio = path.join(root, 'public/assets/audio'), all = PARTS.flat(), lost = all.filter((l) => !fs.existsSync(path.join(dir, l.f + '.wav'))); if (lost.length) throw new Error('thiếu ' + lost.map((l) => l.f).join(', '));
-  const secs = {}; for (const { f } of all) { const b = fs.readFileSync(path.join(dir, f + '.wav')); fs.writeFileSync(path.join(audio, f === G.OPENING.file ? 'announcer_v2' : 'creatures', f + '.wav'), b); if (/^noi\/(?!quai_)/.test(f)) secs[f.slice(4)] = Math.round((b.length - 44) / 2 / RATE * 100) / 100; }
-  fs.writeFileSync(path.join(root, 'src/game/vucDa/data/giong_dai.json'), '{\n' + bosses.map((p) => '  ' + p.map((l) => `"${l.f.slice(4)}": ${secs[l.f.slice(4)]}`).join(', ')).join(',\n') + '\n}\n'); console.log(`đã chép ${all.length} câu`);
+  const audio = path.join(root, 'public/assets/audio'), all = PARTS.flat().filter((l) => fs.existsSync(path.join(dir, l.f + '.wav'))), lost = PARTS.flat().length - all.length; if (lost) console.log(`còn ${lost} câu chưa có tệp, giữ như cũ`);   // ren được boss nào đưa vào boss đó
+  const file = path.join(root, 'src/game/vucDa/data/giong_dai.json'), secs = JSON.parse(fs.readFileSync(file, 'utf8')); for (const { f } of all) { const b = fs.readFileSync(path.join(dir, f + '.wav')); fs.writeFileSync(path.join(audio, f === G.OPENING.file ? 'announcer_v2' : 'creatures', f + '.wav'), b); if (/^noi\/(?!quai_)/.test(f)) secs[f.slice(4)] = Math.round((b.length - 44) / 2 / RATE * 100) / 100; }
+  fs.writeFileSync(file, '{\n' + bosses.map((p) => '  ' + p.filter((l) => secs[l.f.slice(4)]).map((l) => `"${l.f.slice(4)}": ${secs[l.f.slice(4)]}`).join(', ')).join(',\n') + '\n}\n'); console.log(`đã chép ${all.length} câu`);
 }

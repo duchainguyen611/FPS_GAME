@@ -43,9 +43,16 @@ export interface BossPose {
   ghosts: { x: number; z: number; yaw: number; real: boolean }[];
   /** Chiều dài thật của các làn bắn thẳng ở chiêu này (vật che chặn sớm thì ngắn lại); phần hình điền trước mỗi khung. */
   lanes?: readonly number[];
-  /** Giây trong phim ra mắt, 0…{@link INTRO}. */ readonly introT: number;
+  /** Giờ phim ra mắt, tới {@link INTRO}; âm là đoạn mở màn, boss chưa vào sân. */ readonly introT: number;
+  /** Đang đứng nói trong phim ra mắt, đã qua mấy phần câu (0…1); bỏ trống: không nói. Xem boast.ts. */ boast?: number;
   /** Phần máu còn lại 0…1. */ readonly frac: number;
+  /** Đang ra tay làm đạo cụ của mình (quăng móc, phóng lông ghim, đùn đất…), xem {@link MADE}. */ readonly making?: Making | null;
 }
+/** Boss đang làm ra món ở (x, y, z): `t` giây kể từ lúc ra tay, âm là đang lấy đà. */
+export interface Making { t: number; x: number; y: number; z: number }
+const IDLE: BossState[] = ['ready', 'select', 'recover', 'track'];
+/** Việc đang làm nếu boss rảnh tay để diễn nó; đang ra chiêu, mắc kẹt hay đổi hình thái thì thế người theo việc đó. */
+export const craft = (b: BossPose): Making | null => { const k = IDLE.includes(b.state) ? b.making : null; return k ?? null; };
 /** Độ dài phim ra mắt chung (giây): 0–3 xuất hiện, 3–5 nhìn quanh và cận mặt, 5–6,6 gầm, 7,5 vào thế sẵn sàng. */
 export const INTRO = 7.5;
 /** Hình một boss. `update` chỉ đọc tư thế; `reset` khi dựng lại trận. `mouth`: chỗ phun lửa / nọc trong thế giới (nếu có). */

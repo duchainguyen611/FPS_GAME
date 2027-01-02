@@ -1,17 +1,22 @@
 import * as THREE from 'three';
+import { posed } from './boast';
 import { mapDoors } from '../../world/kheVong/data';
 import { crosses, GORGES, gorgeOf, LINK, room, ROOMS, toWorld, type Door } from '../../world/kheVong/layout';
 import type { AABB } from '../../world/collision';
 import type { Character } from '../character';
 import { freshen, giveBoss, takeBoss } from './bosses';
-import { DanView } from './bosses/dan';
-import { HacLongView } from './bosses/hac_long_dia_tam';
+import type { DanView } from './bosses/dan';
+import type { HacLongView } from './bosses/hac_long_dia_tam';
+import { FILMS } from './films';
+import { Reel, type BossFilm } from './films/film';
+import { facing, talkSecs } from './entrance';
 import { CaveFx } from './caveFx';
 import { MOB_KINDS, MOBS, RULES, type MobKind } from './config';
 import { deviceView } from './deviceModels';
 import type { Device, DeviceLook, DeviceView } from './devices';
 import type { Mob } from './mobs';
 import { MineAir } from './mineAir';
+import { yardAir } from '../../world/kheVong/airMix';
 import { ammoCrates, gateTowers, gateView, jointView, poseGate, wagon, type GateView } from './mineProps';
 import { mineWater, setWater, stillWater } from './mineWater';
 import type { VucDaMode, VucFx } from './mode';
@@ -21,6 +26,7 @@ import { PUZZLES } from './puzzles';
 import { glow, matte, Sculpt, setGlow } from './sculpt';
 import { wallMesh } from './art/walls';
 import { SideFx } from './sideFx';
+import { RescueHeli } from './rescue';
 import { SideScene, type SideEnv } from './sideModels';
 import { SPECIES } from './species';
 import type { Strike } from './strikes';
@@ -29,6 +35,7 @@ import { attackPose } from './mobPose';
 import type { Voice } from './mouth';
 import { WEIGHT } from './art/crowd';
 import { SkillArt } from './art/show';
+import { MakeArt, type MakeBeat } from './art/making';
 import { GIFTS } from './an';
 import type { WeaponDef } from '../weapons';
 import { SealArt, type Hit, type SealFrame } from './art/seals';
@@ -46,6 +53,7 @@ export interface VucFxHost {
   burst(p: THREE.Vector3, n: THREE.Vector3, color: number, count: number, speed: number, size: number, life?: number, gravity?: number): void;
   shake(at: { x: number; z: number }, k: number): void;
   /** Đang bật Giảm hiệu ứng. */ reduced?(): boolean;
+  /** Boss đang tự tay làm ra đạo cụ của nó: tiếng ra tay, tiếng món tới nơi. */ made?(look: DeviceLook, beat: MakeBeat, at: { x: number; y: number; z: number }): void;
 }
 /** m/s của bóng hổ; khớp vệt cào trong art/boss/dan.ts. */ const SHADE_RUN = 22;
 const UP = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _q = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -93,8 +101,9 @@ export class VucDaVisuals {
   private stash: THREE.Object3D[] = [];
   private tele: Tele[] = []; private veils = new Veils(); /** Khói lửa mềm của boss. */ private breath = new Breath(); /** Hiệu ứng riêng của từng chiêu. */ private art = new SkillArt(this.breath); /** Hiệu ứng của các ấn. */ private seals = new SealArt(this.art.brush); /** Hình của các ấn cộng chỉ số. */ private stats = new SealStats(this.art.brush); /** Hình của các ấn tự chạy. */ private touches = new SealTouches(this.art.brush); /** Hình của các ấn đặt vùng, ấn nối đòn. */ private areas = new SealFields(this.art.brush); private alpha = 1;
   private mobs = new Map<number, MobView>(); private dying: MobView[] = []; private pool = new Map<MobKind, MobView[]>();
+  private making = new MakeArt();
   private devices = new Map<number, { look: DeviceLook; v: DeviceView }>(); private shelf = new Map<DeviceLook, DeviceView[]>();
-  private bosses = {} as Record<BossKind, BossView>; private boss: BossView | null = null; private bossKey = '';
+  private bosses = {} as Record<BossKind, BossView>; /** Hình boss đang vẽ. */ boss: BossView | null = null; private bossKey = '';
   private cart = wagon();
   /** Số mét toa đã lăn ở khung trước, để quay bánh. */ private rolled = 0;
   private stick = glow(0x7dff9a, 1.5); private dropLamp = glow(0x7dff9a, 2); private drop = dropCrate(this.dropLamp);
@@ -115,7 +124,7 @@ export class VucDaVisuals {
   /** Mồi của lượt bóng: chỉ vào cảnh lúc vẽ nháp, sau bước dịch sẵn, vì lượt hình không cần tới chúng. */ private readonly shades = shadeSeeds(1); private seeds: THREE.Mesh | null = null;
   /** Vật đang bị ép vẽ: trả lại cắt theo tầm nhìn và ẩn hiện khi xong khung. */ private culled: THREE.Object3D[] = []; private hiddenAt: THREE.Object3D[] = [];
   /** Lưới nhân bản đang có 0 mảnh: phải vẽ thật một mảnh thì card mới dịch shader, không thì khựng ở lần hiện đầu. */ private empty: THREE.InstancedMesh[] = [];
-  /** Món đồ và hiệu ứng việc riêng của từng ải. */ private sides = new SideScene(); private sideFx: SideFx; private sideEnv: SideEnv | null = null;
+  /** Món đồ và hiệu ứng việc riêng của từng ải. */ private sides = new SideScene(); private sideFx: SideFx; private sideEnv: SideEnv | null = null; /** Trực thăng cứu hộ: phim mở màn và thang dây sau mỗi boss. */ private heli = new RescueHeli();
   /** Bình minh cảnh kết (0..1): các luồng nắng rọi xuống sân. */
   dawn = 0;
   private rays = quiet(new THREE.Mesh(rayGeometry(), new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
@@ -130,12 +139,13 @@ export class VucDaVisuals {
     g.add(this.rays, this.cart.root, this.drop, this.decoy, ...this.gorges, ...this.crates, this.water, this.pall, this.zone, this.zoneFill, this.pads, this.aura, this.caves.root, this.air.root, this.veils.root, this.breath.mesh, this.art.brush.root); for (const p of this.pools) if (p.m) g.add(p.m);
     // Dựng sẵn cả 12 boss, 60 loài quái và đạo cụ lúc màn chờ còn che: trong trận không dựng, không biên dịch gì nữa
     const keep = (o: THREE.Object3D) => { o.position.y = -300; this.stash.push(o); g.add(o); };
-    for (const k of BOSS_IDS) { const v = this.bosses[k] = takeBoss(k); keep(v.root); }
+    for (const k of BOSS_IDS) { const v = this.bosses[k] = takeBoss(k); keep(v.root); this.cast(k, FILMS[k]); }
     const boar = this.bosses.thiet_giac;
     if ('wagon' in boar) boar.wagon = this.cart.root;
     for (const k of MOB_KINDS) { const v = this.newMob(k); this.pool.set(k, [v]); keep(v.root); }
     for (const [k, n] of deviceStock()) { const l: DeviceView[] = []; for (let i = 0; i < n; i++) { const v = deviceView(k); l.push(v); keep(v.root); } this.shelf.set(k, l); }
     for (const o of this.sides.roots) keep(o);
+    keep(this.heli.root);
     this.sideFx = new SideFx(fx, () => fx.reduced?.() ?? false); g.add(this.sides.root, this.sideFx.root);
     for (let i = 0; i < 6; i++) this.newTele();
     // Cất ngoài tầm nhìn thì chưa được vẽ lần nào: lưới và shader chỉ lên card ở lần vẽ đầu, làm khựng 50–70 ms ngay lúc cắt vào phim boss.
@@ -187,6 +197,7 @@ export class VucDaVisuals {
       case 'stun': this.art.brush.sparks(e.x, (e.y ?? 0) + 0.3, e.z, { n: 14, speed: 5, spread: 1, hex: 0xffe08a, life: 0.6 }); break;
       case 'baited': this.art.brush.sparks(e.x, (e.y ?? 0) + 0.9, e.z, { n: 60, speed: 12, spread: 0.9, hex: 0xffb040, life: 0.9, floor: e.y ?? 0 }); this.breath.puff('dust', e.x, (e.y ?? 0) + 0.6, e.z, t, 9, 4, 1.5, 1.1); this.fx.shake(e as any, 1.1); break;
       case 'lockOut': this.art.brush.sparks(e.x, (e.y ?? 0) + 1.2, e.z, { n: 40, speed: 9, spread: 1, hex: 0xffd890, life: 0.8, floor: e.y ?? 0 }); this.fx.shake(e as any, 0.4); break;
+      case 'final': this.art.moment((e.b as BossKind) ?? this.lastBoss, 'expose', { x: e.x, y: e.y ?? 0, z: e.z }); this.fx.shake(e as any, 1.6); break;
       case 'expose': this.art.moment(this.lastBoss, 'expose', { x: e.x, y: e.y ?? 0, z: e.z }); this.fx.shake(e as any, 0.8); break;
       case 'phase': case 'bossDie': this.art.moment((e.b as BossKind) ?? this.lastBoss, e.k, { x: e.x, y: e.y ?? 0, z: e.z }, { yaw: e.yaw ?? 0, p: e.p ?? 1 }); this.fx.shake(e as any, e.k === 'phase' ? (e.p === 2 ? 1.6 : 1) : 1.4); break;
       case 'machine': B(0xffd36a, 16, 3, 0.05); B(0x4ade6a, 8, 2.5, 0.05); break;
@@ -235,9 +246,8 @@ export class VucDaVisuals {
     const shown = m.strikes.filter((s) => s.shape.k !== 'all' && (!s.melee || (Math.hypot((s.shape as { x: number }).x - view.pos.x, (s.shape as { z: number }).z - view.pos.z) < 5)));
     while (this.tele.length < shown.length) this.newTele();
     this.tele.forEach((o, i) => { const s = shown[i]; if (!s) { o.root.visible = false; o.id = -1; return; } if (o.id !== s.id) o.bind(s); const k = s.shape as { x: number; z: number }; o.update(s, t, (wet ? 0.63 : Math.max(0, m.floorAt(k.x, k.z)) + 0.045) + (i % 12) * 0.002, T.hue); });
-    this.updateDark(m, t); this.veils.update(t); this.breath.update(t, m.boss?.y ?? 0, this.warm > 0); this.updateMobs(m, t, dt); this.updateDevices(m, t, dt); this.updateBoss(m, t, dt); this.art.update(m, t, Math.min(dt, 0.1), { calm: this.fx.reduced?.() ?? false, warm: this.warm > 0, view: this.boss, ground: (x, z) => (m.stage === 3 ? 0.6 : Math.max(0, m.floorAt(x, z)) + 0.03), more: () => this.drawSeals({ m, t, dt: Math.min(dt, 0.1), chars, view, ground: (x, z) => Math.max(0, m.floorAt(x, z)) + 0.03, mobAt: (id) => this.mobs.get(id) ?? null, jet: (from, to, thin) => this.breath.jet('ngo', from, to, t, Math.min(dt, 0.1), thin) }) }); this.updateSmall(m, t, dt, chars, view);
-    // Nước, cổng, toa, hòm đạn
-    this.water.visible = wet && m.water > 0.02; if (this.water.visible) setWater(this.water, 0.46 * m.water, performance.now() / 1000);
+    this.updateDark(m, t); this.veils.update(t); this.breath.update(t, m.boss?.y ?? 0, this.warm > 0); this.updateMobs(m, t, dt); this.updateDevices(m, t, dt); this.updateBoss(m, t, dt); this.art.update(m, t, Math.min(dt, 0.1), { calm: this.fx.reduced?.() ?? false, warm: this.warm > 0, view: this.boss, ground: (x, z) => (m.stage === 3 ? 0.6 : Math.max(0, m.floorAt(x, z)) + 0.03), more: () => { this.drawFilm(m, t, Math.min(dt, 0.1)); this.making.update(this.art.brush, m.devices, t, { maker: m.boss, kind: m.boss?.kind ?? null, ground: (x, z) => this.floorAt(x, z), shake: (at, k) => this.fx.shake(at, k), sound: (look, beat, at) => this.fx.made?.(look, beat, at) }); this.drawSeals({ m, t, dt: Math.min(dt, 0.1), chars, view, ground: (x, z) => Math.max(0, m.floorAt(x, z)) + 0.03, mobAt: (id) => this.mobs.get(id) ?? null, jet: (from, to, thin) => this.breath.jet('ngo', from, to, t, Math.min(dt, 0.1), thin) }); } }); this.updateSmall(m, t, dt, chars, view);
+    // Cổng, toa, hòm đạn (nước: xem `weather`)
     for (const g of this.gates) if (g.v.y > 0.03 || g.d.box.maxY < 0) poseGate(g.v, g.v.y + ((g.d.box.maxY < 0 ? 3.9 : 0) - g.v.y) * Math.min(1, dt * 2.2));
     // Trong phim Lật toa, chỉ ThietGiacView điều khiển vị trí và góc lật của toa.
     if (m.boss?.kind !== 'thiet_giac' || m.boss.state !== 'intro') {
@@ -252,15 +262,24 @@ export class VucDaVisuals {
     }
     { const id = m.ammoSpots().findIndex((_, i) => m.ammoLeft(view, i) > 0), wait = id >= 0; setGlow(this.stick, wait ? 0.05 : 1.6 + Math.sin(t * 2.4) * 0.45, wait ? 0x5a6a5c : 0x7dff9a); }   // đang chờ nạp lại: đèn thùng tắt
     const env = this.sideEnv ??= { floorAt: (x, z) => m.floorAt(x, z), char: (id) => m.char(id) ?? undefined, using: (id) => { for (const s of m.slots.values()) if (s.use?.kind === 'side' && s.use.id === id) return true; return false; }, viewer: view.id };
-    env.viewer = view.id; this.sides.update(m.side, t, dt, env); { const o = this.sideFx.eye; o.x = view.pos.x; o.y = view.pos.y + 1.5; o.z = view.pos.z; o.yaw = view.yaw; } this.sideFx.update(m.side, t, dt);
-    this.caves.update(dt); this.air.update(dt);
+    env.viewer = view.id; this.sides.update(m.side, t, dt, env); { const o = this.sideFx.eye; o.x = view.pos.x; o.y = view.pos.y + 1.5; o.z = view.pos.z; o.yaw = view.yaw; } this.sideFx.update(m.side, t, dt); this.heli.update(m, t, dt, m.byLadder(view), view.pos, this.fx.reduced?.() ?? false, (x, y, z) => this.breath.puff('dust', x, y, z, t, 1, 2.2, 1.5, 1.1));
+    this.caves.update(dt); this.weather(m, dt);
     if (this.warm > 0) { this.group.add(...this.shades); this.force(); }
   }
-  private used(o: THREE.Object3D) { for (const v of this.mobs.values()) if (v.root === o) return true; for (const d of this.devices.values()) if (d.v.root === o) return true; return this.boss?.root === o || this.sides.uses(o); }
-  /** Sang sân mới: chỉ để lại khe, hòm đạn, bể nước và không khí của sân đó. */
+  private used(o: THREE.Object3D) { for (const v of this.mobs.values()) if (v.root === o) return true; for (const d of this.devices.values()) if (d.v.root === o) return true; return this.boss?.root === o || this.sides.uses(o) || o === this.heli.root; }
+  private lake = 1;
+  /** Thứ bay, thùng đạn và nước theo thời tiết đang hiện: lúc đi giữa hai sân thì vật của cả hai sân đều hiện sẵn, không bật ra trước mắt. */
+  private weather(m: VucDaMode, dt: number) {
+    const a = yardAir.to === m.stage || yardAir.mixing ? yardAir : null, on = (s: number) => s === m.stage || !!a?.near(s) && gorgeOf(s) === gorgeOf(m.stage), g = a?.grain; this.air.show(g?.stage ?? m.stage, g?.fade ?? 1); this.air.update(dt);
+    this.crates.forEach((o, i) => { o.visible = on(ROOMS[i].id); }); for (const p of this.pools) if (p.m) p.m.visible = on(p.s);
+    // Nhà bơm: đang đi tới thì vẽ sẵn mức đầy (vào hẳn sân là đầy); mọi thay đổi khác dâng, rút dần chứ không nhảy
+    const wet = on(3), want = m.march?.to === 3 ? 1 : m.water; this.lake = wet && this.water.visible ? this.lake + Math.max(-dt * 0.25, Math.min(dt * 0.25, want - this.lake)) : want;
+    this.water.visible = wet && this.lake > 0.02; if (this.water.visible) setWater(this.water, 0.46 * this.lake, performance.now() / 1000);
+  }
+  /** Sang sân mới: chỉ để lại khe của sân đó. */
   private enter(m: VucDaMode) {
-    const s = this.stage = m.stage, k = GORGES.indexOf(gorgeOf(s)); this.gorges.forEach((g, i) => { g.visible = i === k; }); this.crates.forEach((o, i) => { o.visible = ROOMS[i].id === s; }); for (const p of this.pools) if (p.m) p.m.visible = p.s === s;
-    this.air.enter(s); const q = room(s), o = toWorld(s, q.width / 2, q.depth / 2); this.pall.scale.set(q.width - 0.7, 1, q.depth - 0.5); this.pall.position.set(o.x, 0.03, o.z); this.rays.position.set(o.x, 0, o.z); this.marks.clear();
+    const s = this.stage = m.stage, k = GORGES.indexOf(gorgeOf(s)); this.gorges.forEach((g, i) => { g.visible = i === k; });
+    const q = room(s), o = toWorld(s, q.width / 2, q.depth / 2); this.pall.scale.set(q.width - 0.7, 1, q.depth - 0.5); this.pall.position.set(o.x, 0.03, o.z); this.rays.position.set(o.x, 0, o.z); this.marks.clear();
   }
   /** Đòn cả sân: màn tối đỏ dồn dập và các ô nấp sáng xanh sau vật chắn. */
   private updateDark(m: VucDaMode, t: number) {
@@ -269,22 +288,43 @@ export class VucDaVisuals {
     const key = `${m.stage}`; if (this.padAt !== key) { this.padAt = key; const M = new THREE.Matrix4(), out: { x: number; z: number }[] = []; for (const p of m.shelters()) if (out.length < 24 && out.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 1.75)) { this.pads.setMatrixAt(out.length, M.makeTranslation(p.x, m.floorAt(p.x, p.z) + 0.05, p.z)); out.push(p); } this.pads.count = out.length; this.pads.instanceMatrix.needsUpdate = true; }
     (this.pads.material as THREE.MeshBasicMaterial).opacity = 0.42 + Math.sin(t * 7) * 0.16;
   }
+  /** Vật riêng của phim ra mắt: dựng sẵn cùng boss, chỉ hiện trong phim. */
+  private extras: Partial<Record<BossKind, THREE.Object3D>> = {}; private reel = new Reel(); private filming = false;
+  /** Dựng những thứ phim của một boss cần (films/<boss>.ts). Gọi lại thì thay đồ cũ. */
+  private cast(k: BossKind, f: BossFilm) {
+    this.extras[k]?.removeFromParent(); delete this.extras[k];
+    if (f.extra) { const o = this.extras[k] = f.extra(); o.visible = false; this.group.add(quiet(o)); }
+  }
+  /** Hiệu ứng riêng của phim ra mắt đang chiếu, vẽ cùng khung với dáng boss. */
+  private drawFilm(m: VucDaMode, t: number, dt: number) {
+    const b = m.boss, on = !!b && b.state === 'intro' && !!this.boss;
+    if (this.filming && !on) for (const k of BOSS_IDS) { const o = this.extras[k]; if (o) o.visible = false; }
+    this.filming = on;
+    if (on) {
+      const r = this.reel, k = b.kind, i = b.filmT, s = facing(k, i); r.kind = k; r.view = this.boss!; r.x = b.x; r.y = b.y; r.z = b.z; r.yaw = b.yaw; r.stage = m.stage; r.secs = talkSecs(k); r.calm = this.fx.reduced?.() ?? false; r.extra = this.extras[k] ?? null; r.names = m.host.chars.map((c) => c.name);
+      r.floor = this.floorAt; r.shake = (v, at) => this.fx.shake(at ?? b, v); r.turn(i, s >= 0 && s < 1 ? s : -1, t, dt);
+      FILMS[k].draw?.(this.art.brush, r);
+    }
+  }
   /** Miệng boss theo tiếng đang phát; null khi không kêu. Stage gán mỗi khung. */
   voice: Voice | null = null;
+  private away = false;
   private updateBoss(m: VucDaMode, t: number, dt: number) {
     const b = m.boss, key = b ? `${b.kind}${b.born.toFixed(1)}${m.floor}` : '';
     if (!!b !== !!this.boss || (b && !this.bossKey.startsWith(b.kind)) || (b && key.slice(-2) !== this.bossKey.slice(-2))) { this.boss?.root.removeFromParent(); this.boss = b ? this.bosses[b.kind] : null; if (this.boss) { this.group.add(this.boss.root); freshen(this.boss); this.boss.root.visible = true; } this.bossKey = key; }
     if (!b || !this.boss) return;
+    { const away = b.state === 'intro' && b.filmT < (FILMS[b.kind].from ?? -99); if (away !== this.away) { this.away = away; this.boss.root.visible = !away; } }   // phim chưa tới lúc boss hiện ra
     { const l = m.strikes.filter((s) => s.owner === -1 && s.shape.k === 'strip' && s.src === `${b.kind}:${b.action}`).map((s) => (s.shape as { len: number }).len); if (l.length) b.lanes = l; else if (b.state === 'warn' || b.state === 'track') b.lanes = []; }
-    if (this.boss instanceof HacLongView) {
+    if (b.kind === 'hac_long_dia_tam') {
+      const long = this.boss as HacLongView;
       // Đọc làn đã khoá của nhịp hiện tại. Luồng lửa vẽ liền từ hàm đến làn, không rải thêm hạt hộp.
-      this.boss.setLane(b, m.strikes, this.fx.reduced?.() ?? false);
-      this.boss.update(b, t, Math.min(dt, 0.1), undefined, this.voice);
+      long.setLane(b, m.strikes, this.fx.reduced?.() ?? false);
+      long.update(posed(b, b.filmT, t), t, Math.min(dt, 0.1), undefined, this.voice);
       return;
     }
     // Hổ ảnh: mỗi bóng chạy dọc dải của nó đúng lúc dải đó nổ
-    if (this.boss instanceof DanView) this.boss.setRuns(b.ghosts.length ? this.runs(m, t) : []);
-    const x = this.boss.root.position.x, z = this.boss.root.position.z; this.boss.update(b, t, Math.min(dt, 0.1), this.floorAt, this.voice);
+    if (b.kind === 'dan') (this.boss as DanView).setRuns(b.ghosts.length ? this.runs(m, t) : []);
+    const x = this.boss.root.position.x, z = this.boss.root.position.z; this.boss.update(posed(b, b.filmT, t), t, Math.min(dt, 0.1), this.floorAt, this.voice);
     const v = Math.hypot(b.x - x, b.z - z) / Math.max(dt, 1e-3);
     // Cú phóng trong phim ra mắt chỉ dời hình, boss không chạy: khỏi rải hạt dưới bụng.
     if (b.state !== 'intro' && v > 6 && v < 60 && Math.random() < dt * 40) { this.breath.puff('dust', b.x, b.y + 0.3, b.z, t, 2, 1.8, 1.1, 0.8); }
@@ -359,7 +399,7 @@ export class VucDaVisuals {
       if (o && o.look !== d.look) { this.shelve(d.id, o); o = undefined; }
       if (!o) { const v = this.shelf.get(d.look)?.pop() ?? deviceView(d.look); this.group.add(v.root); v.root.visible = true; v.root.rotation.y = this.facing(m, d); this.devices.set(d.id, o = { look: d.look, v }); }
       let user = d.state === 'held' ? d.user : -1; for (const [id, s] of m.slots) if (s.use?.kind === 'machine' && s.use.id === d.id) user = id;
-      o.v.update(user === d.user ? d : { ...d, user }, t, dt);
+      o.v.update(user === d.user ? d : { ...d, user }, t, dt, m.boss);
     }
     for (const [id, o] of this.devices) if (!live.has(id)) this.shelve(id, o);
   }

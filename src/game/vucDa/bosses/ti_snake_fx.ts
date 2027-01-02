@@ -52,7 +52,7 @@ export interface ThanRan { p: readonly THREE.Vector3[]; r: ArrayLike<number> }
 /** Khoảng hở ngoài mặt vảy: phần theo bán kính và phần cố định (m), đủ vượt vảy vểnh và đai vàng. */
 const HO = 1.13, SAT = 0.05;
 const cu = new THREE.Vector3(), moi = new THREE.Vector3(), buoc = new THREE.Vector3(), phap = new THREE.Vector3(), truc = new THREE.Vector3();
-const gan: number[] = [], _w = new THREE.Vector3();
+const gan: number[] = [], _w = new THREE.Vector3(), q = new THREE.Vector3(), AXES = ['x', 'y', 'z'] as const;
 
 /** Đẩy `q` ra khỏi thân theo hướng xa trục đốt. `list`: các đốt cần xét; `day`: 0…1 phần khoảng hở đang áp. Trả về có chạm không, hướng ra ở `phap`. */
 function neThan(q: THREE.Vector3, T: ThanRan, list: readonly number[] | null, day: number): boolean {
@@ -73,6 +73,10 @@ export class XaFx {
   private readonly ripples = new THREE.InstancedMesh(new THREE.RingGeometry(0.974, 1, 80).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x89ffc2, transparent: true, depthWrite: false, opacity: 0.39 }), 5);
 
+  /** Vải có đà: chỗ từng khúc lụa so với khuyên buộc ở khung trước và vận tốc của nó. Hình muốn có đổi phắt thì lụa vẫn bay sang từ từ. */
+  private readonly vai = [new Float32Array((N + 1) * 12), new Float32Array((N + 1) * 12)];
+  private luc = NaN;
+
   constructor(private k: Khung) {
     for (const mesh of [this.drops, this.ripples]) {
       mesh.userData.noBulletHoles = true;
@@ -82,19 +86,22 @@ export class XaFx {
     k.root.add(this.silk, this.shed, this.drops, this.ripples);
   }
 
-  update(t: number, m2: number, m3: number, open: number, intro: number, dead: number, low: number, power: number, than: ThanRan) {
+  /** `bo`: hướng khúc cổ lúc đang bò trong phim; `vuot`: lụa vuốt theo thân mấy phần (1 đang bò, 0 đứng), gốc hình đang cao hơn sàn `cao` mét. */
+  update(t: number, m2: number, m3: number, open: number, intro: number, dead: number, power: number, than: ThanRan, bo: THREE.Quaternion, vuot: number, cao: number) {
+    let san = 0.1; const dt = t - this.luc, lien = dt >= 0 && dt < 0.25; this.luc = t;
     const B = this.k.bone, fold = span(dead, 1.28, 2.33);
     const skin = span(m2, 0, 0.54) * (1 - span(m3, 0, 0.63)), silk = 1 - span(m2, 0, 0.65) + span(m3, 0.32, 0.98);
     for (const mesh of [this.silk, this.shed]) {
       const white = mesh === this.shed, strength = white ? skin : silk;
       mesh.visible = strength > 0.01;
-      if (!mesh.visible) continue;
+      const vai = this.vai[+white]; if (!mesh.visible) { vai[0] = NaN; continue; }
+      const moc = !lien || Number.isNaN(vai[0]); let o = 0;
       mesh.material.opacity = strength * (1 - open * 0.74);
       const pos = mesh.geometry.getAttribute('position');
       let index = 0;
       for (const d of [-1, 1]) {
         anchor.copy(B[d < 0 ? 'kL2' : 'kR2'].position);   // khuyên dưới cùng trên viền mang
-        moi.copy(anchor); cu.copy(anchor);
+        moi.copy(anchor); cu.copy(anchor); san = mix(0.1, Math.min(0.1, anchor.y + cao + 0.5), vuot) - cao;   // lặn xuống thì lụa chìm theo
         for (let i = 0; i <= N; i++) {
           const u = i / N, a = u * 6.62 - 0.32 * Math.sin(t * 2) + 0.84 * m3;
           const wave = Math.sin(u * 8.7 - t * 2.86 + d) * 0.21 * u;
@@ -110,6 +117,7 @@ export class XaFx {
             x += d * (1 - strength) * 1.61 * u;
             y += m3 * 3.6 * u;
           }
+          if (vuot > 0) { _w.set(mix(anchor.x, x, 0.3), mix(anchor.y, y, 1.9), z).sub(anchor).applyQuaternion(bo).add(anchor); x = mix(x, _w.x, vuot); y = mix(y, _w.y, vuot); z = mix(z, _w.z, vuot); }
           const width = (white ? 0.262 : 0.166) * (0.21 + Math.sin(u * 2.93)) * strength;
           // Đi từng bước theo hình muốn có; chạm thân thì trượt dọc mặt da, giữ nguyên độ dài dải
           const day = span(u, 0, 0.14); y = mix(y, 0.14, fold); z += fold * u;
@@ -118,13 +126,20 @@ export class XaFx {
             _w.copy(moi).add(buoc);
             if (neThan(_w, than, null, day)) { buoc.addScaledVector(phap, -buoc.dot(phap)); buoc.x += d * 0.012; buoc.y += 0.006; if (buoc.lengthSq() > 1e-8) buoc.setLength(dai); moi.add(buoc); for (let k = 0; k < 3 && neThan(moi, than, null, day); k++); } else moi.copy(_w);
           } else moi.copy(cu);
-          moi.y = Math.max(0.1, moi.y);
-          gan.length = 0; for (let k = 0; k < than.p.length - 1; k++) if (moi.distanceTo(than.p[k]) < than.r[k] * HO + 1.1) gan.push(k);
+          moi.y = Math.max(san, moi.y);
+          // Lò xo tắt dần quanh hình muốn có: gốc bám sát khuyên, đuôi trễ hơn
+          const w2 = 2 / (0.05 + 0.2 * u), e = w2 * dt, giam = 1 / (1 + e + 0.48 * e * e + 0.235 * e * e * e); q.copy(moi).sub(anchor);
+          for (const a of AXES) { const muon = q[a]; if (moc) { vai[o] = muon; vai[o + 3] = 0; } else { const lech = vai[o] - muon, g = (vai[o + 3] + w2 * lech) * dt; vai[o + 3] = (vai[o + 3] - w2 * g) * giam; vai[o] = muon + (lech + g) * giam; } q[a] = vai[o++]; }
+          q.add(anchor);
+          // Chạm thân thì trượt quanh mặt da từ phía đang ở, không chui qua sang bên kia: khung sau nối tiếp từ chỗ đã đẩy ra
+          for (let k = 0; k < 2 && neThan(q, than, null, day); k++) { const v = vai[o] * phap.x + vai[o + 1] * phap.y + vai[o + 2] * phap.z; if (v < 0) { vai[o] -= v * phap.x; vai[o + 1] -= v * phap.y; vai[o + 2] -= v * phap.z; } }
+          q.y = Math.max(san, q.y); vai[o - 3] = q.x - anchor.x; vai[o - 2] = q.y - anchor.y; vai[o - 1] = q.z - anchor.z; o += 3;
+          gan.length = 0; for (let k = 0; k < than.p.length - 1; k++) if (q.distanceTo(than.p[k]) < than.r[k] * HO + 1.1) gan.push(k);
           for (let j = 0; j <= ACROSS; j++) {
             const f = j * 2 / ACROSS - 1, w = width * f;
             const curl = Math.sin(f * 5 + 2.6 * Math.sin(8 * u - t)) * width * 0.33;
-            _w.set(moi.x + d * w * 0.62, moi.y + w * (1 - fold) + curl * fold, moi.z + curl + fold * w); neThan(_w, than, gan, day); neThan(_w, than, gan, day);
-            pos.setXYZ(index++, _w.x, Math.max(0.08, _w.y), _w.z);
+            _w.set(q.x + d * w * 0.62, q.y + w * (1 - fold) + curl * fold, q.z + curl + fold * w); neThan(_w, than, gan, day); neThan(_w, than, gan, day);
+            pos.setXYZ(index++, _w.x, Math.max(san - 0.02, _w.y), _w.z);
           }
         }
       }
@@ -133,7 +148,7 @@ export class XaFx {
 
     // Gốc giọt bám hàm, trục rơi luôn thẳng đứng dù đầu nghiêng.
     let count = 0;
-    const flow = (1 - span(dead, 0.38, 1.25)) * (1 - open) * (intro < 0 ? 1 : span(intro, 1.6, 2.67));
+    const flow = (1 - span(dead, 0.38, 1.25)) * (1 - open) * (intro < 0 ? 1 : span(intro, 4.4, 4.9));
     if (flow > 0.02) {
       for (let i = -1; i <= 1; i++) {
         const bone = i ? B.head : B.jaw;
@@ -157,14 +172,14 @@ export class XaFx {
     }
     this.drops.material.color.setRGB(0.19, 1.77 * power, 0.034);
     this.drops.count = count; this.drops.instanceMatrix.needsUpdate = true;
-    const time = intro >= 0 ? intro : dead;
+    const time = intro >= 0 ? 0 : dead;
     count = 0;
-    if (time > 0 && this.k.root.position.y + low < 0.2) {
+    if (time > 0) {
       for (let i = 0; i < 5; i++) {
-        const age = time - (intro >= 0 ? 0.16 : 1.55) - 0.31 * i;
+        const age = time - 1.55 - 0.31 * i;
         if (age <= 0 || age > 1.96) continue;
         const r = 0.48 + age * 1.95;
-        m.makeScale(r, 1, r * 0.83).setPosition(intro >= 0 ? 0 : i < 2 ? -1.73 : 1.3, low + 0.186, intro >= 0 ? -1.7 : -3.15);
+        m.makeScale(r, 1, r * 0.83).setPosition(i < 2 ? -1.73 : 1.3, 0.186, -3.15);
         this.ripples.setMatrixAt(count++, m);
       }
     }

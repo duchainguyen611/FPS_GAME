@@ -17,6 +17,7 @@ import { BIG } from '../trees/spots';
 type RGB = readonly [number, number, number];
 interface Recolor { mesh: RegExp; /** Màu đỉnh gốc (tuyến tính) cần đổi; bỏ trống là đổi hết. */ from?: RGB; to: number }
 const RECOLOR: Recolor[] = [
+  { mesh: /^binh-phonghue2_static_[13]$/, from: [0.071, 0.047, 0.039], to: 0xa39b88 },   // mặt lưng bức bình phong: nâu đen còn sót, đứng gần là kín màn hình đen
   { mesh: /^binh-phonghue2_static_[13]$/, from: [0.1, 0.07, 0.05], to: 0xb9b4a6 },
   { mesh: /^binh-phonghue2_static_[13]$/, from: [0.14, 0.09, 0.07], to: 0xa7a294 },
   { mesh: /^binh-phonghue2_static_[13]$/, from: [0.16, 0.11, 0.08], to: 0xafaa9c },
@@ -102,10 +103,10 @@ type Zone = { x0: number; z0: number; x1: number; z1: number; y: number };
 /** Quả cầu vàng giữa nóc Cổng Rồng, thay bằng bông sen khảm. */
 const OLD_BALL: Zone = { x0: -9.62, z0: 32.4, x1: -8.38, z1: 33.6, y: 12.45 };
 
-/** Bỏ các tam giác nằm trọn trong khung `T` từ độ cao T.y trở lên. Trả về số tam giác đã bỏ. */
-function dropInside(geo: THREE.BufferGeometry, T: Zone): number {
+/** Bỏ các tam giác nằm trọn trong khung `T` từ độ cao T.y tới `top`, mọi đỉnh đều thỏa `also`. Trả về số tam giác đã bỏ. */
+function dropInside(geo: THREE.BufferGeometry, T: Zone, top = Infinity, also: (i: number) => boolean = () => true): number {
   const p = geo.getAttribute('position'), idx = geo.index, n = idx ? idx.count : p.count, keep: number[] = [];
-  const inside = (i: number) => p.getY(i) >= T.y && p.getX(i) > T.x0 && p.getX(i) < T.x1 && p.getZ(i) > T.z0 && p.getZ(i) < T.z1;
+  const inside = (i: number) => p.getY(i) >= T.y && p.getY(i) <= top && p.getX(i) > T.x0 && p.getX(i) < T.x1 && p.getZ(i) > T.z0 && p.getZ(i) < T.z1 && also(i);
   for (let t = 0; t < n; t += 3) {
     const v = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
     if (!v.every(inside)) keep.push(...v);
@@ -114,7 +115,30 @@ function dropInside(geo: THREE.BufferGeometry, T: Zone): number {
   return (n - keep.length) / 3;
 }
 
-/** Đổi hình di tích trong .glb của Cung Đình thành hư cấu. Hình .glb được giữ lại giữa các trận nên chỉ làm một lần. */
+/**
+ * Cầu đá hồ sen: trong .glb chân cột lan can dừng cách đất 15–75 cm nên cột ở hai đầu cầu lơ lửng, vành vòm thì thò ra ngoài thành hồ
+ * thành một thanh đen xiên (người dùng 2027-01-02). Cột ngoài thành hồ cắm xuống dưới mặt đất, khúc vành thò ra thì bỏ.
+ */
+export const BRIDGE_FIX = {
+  /** Tim cột theo x ở mỗi bên cầu, theo z ở hai đầu cầu; nửa cạnh cột; chân cột mới (dưới mặt đất một chút). */
+  postX: [-12.05, -5.95], postZ: [-24.5, -23.3, -9.7, -8.5], half: 0.13, foot: -0.04,
+  /** Vành vòm: hai mặt bên theo x ở mỗi bên cầu (hông cầu nằm giữa hai mặt này, phải giữ), khoảng z nằm ngoài thành hồ ở hai đầu cầu, cao nhất. */
+  trimX: [[-12.1, -11.94], [-6.06, -5.9]], trimZ: [[-23.36, -22.47], [-10.53, -9.64]], trimTop: 0.92,
+} as const;
+/** Cắm cột và bỏ khúc vành thừa của cầu đá hồ sen. Trả về [số đỉnh chân cột đã hạ, số tam giác vành đã bỏ]. */
+export function plantBridge(geo: THREE.BufferGeometry): [number, number] {
+  const F = BRIDGE_FIX, p = geo.getAttribute('position'), near = (a: number, b: number) => Math.abs(a - b) < 0.012;
+  const post = (i: number) => F.postX.findIndex((x) => near(Math.abs(p.getX(i) - x), F.half)) * 4 + F.postZ.findIndex((z) => near(Math.abs(p.getZ(i) - z), F.half));
+  const isPost = (i: number) => F.postX.some((x) => near(Math.abs(p.getX(i) - x), F.half)) && F.postZ.some((z) => near(Math.abs(p.getZ(i) - z), F.half));
+  const low = new Map<number, number>();
+  for (let i = 0; i < p.count; i++) if (isPost(i)) low.set(post(i), Math.min(low.get(post(i)) ?? Infinity, p.getY(i)));
+  let moved = 0, cut = 0;
+  for (let i = 0; i < p.count; i++) if (isPost(i) && p.getY(i) < low.get(post(i))! + 0.01) { p.setY(i, F.foot); moved++; }
+  p.needsUpdate = true;
+  for (const [x0, x1] of F.trimX) for (const [z0, z1] of F.trimZ) cut += dropInside(geo, { x0: x0 - 0.01, x1: x1 + 0.01, z0, z1, y: 0 }, F.trimTop, (i) => near(p.getX(i), x0) || near(p.getX(i), x1));
+  return [moved, cut];
+}
+
 /**
  * Bỏ thân, cành, tán khối đa giác của bốn cây phượng và bốn cây bonsai cũ; cây mới, cánh hoa rụng mới ở trees/. Giữ chậu và những
  * vật khác nằm chung nhóm (cột đèn cách gốc hơn 3 m).
@@ -134,6 +158,7 @@ function dropOldTree(m: THREE.Mesh) {
   if (idx) idx.needsUpdate = true; else pos.needsUpdate = true;
 }
 
+/** Đổi hình di tích trong .glb của Cung Đình thành hư cấu. Hình .glb được giữ lại giữa các trận nên chỉ làm một lần. */
 export function fictionalizeHue(model: THREE.Object3D): void {
   if (model.userData.fictional) return;
   model.userData.fictional = true;
@@ -144,6 +169,7 @@ export function fictionalizeHue(model: THREE.Object3D): void {
     if (!m.isMesh) return;
     if (/^(cay|bonsai)-\d/.test(m.name)) dropOldTree(m);
     if (/^binh-phonghue2_static_\d$/.test(m.name)) dropInside(m.geometry, OLD_TOWER);
+    if (m.name === 'ho-senhue2_static_1') plantBridge(m.geometry);
     if (m.name === 'cong-ngongo_2') dropInside(m.geometry, OLD_BALL);
     const rules = RECOLOR.filter((r) => r.mesh.test(m.name)), c = m.geometry.getAttribute('color');
     if (!rules.length || !c) return;

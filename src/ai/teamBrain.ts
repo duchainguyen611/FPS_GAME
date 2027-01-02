@@ -9,12 +9,12 @@ import { WEAPONS, type GrenadeId } from '../game/weapons';
 import type { MapData, P } from '../world/mapData';
 import { lineOfSight } from '../world/collision';
 import { Bot, ROLE_NAME, type Role } from './bot';
-import { BOMB_GUARD, COURAGE, HELP_ROTATE, LANE_SPLIT, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, PLAYER_RETREAT, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
+import { BOMB_GUARD, CORE_LEAD, COURAGE, HELP_ROTATE, LANE_SPLIT, LINEUPS, MEMORY, OPPONENTS, PLAYER_CALL, PLAYER_RETREAT, RETAKE, RETREAT, ROTATE, SNIPER_THREAT, SPLIT, STAR } from './config';
 import { assignStars, normalStar, updateForm } from './star';
 import { DecisionLearner } from './decisions';
 import { OpponentBook } from './opponents';
 import { DeathMap } from './tactics/deathMap';
-import { headingSite } from './headingRead';
+import { headingSite, walkToSite } from './headingRead';
 import { lineupDB, type Lineup, type LineupQuery, type PendingLineup } from './lineups';
 import { attackPlays, defendPlays, Learner, PLAY_NAME, roundReward, type AttackPlay, type AttackStyle, type DefendPlay } from './learning';
 import { canHear } from './perception/hearing';
@@ -385,6 +385,10 @@ export class TeamBrain {
   /** Khu hay chết đã có người trong đội cảnh báo / ném chớp vòng này (theo tên khu): cả đội chỉ nhắc một lần. */
   deathWarned = new Set<string>();
 
+  /** Câu đầu vòng: lần lượt mỗi người nói một câu, để không nghe mãi một giọng (người dùng 2027-01-02). */
+  private talkTurn = 0;
+  private nextTalker<T>(list: readonly T[]): T { return list[this.talkTurn++ % list.length]; }
+
   say(c: Character, text: string) {
     const k = c.id + text;
     const now = performance.now();
@@ -527,6 +531,9 @@ export class TeamBrain {
     this.retakeGoAt = null;
     this.clearRush = false;
     this.calls = [];
+    this.coreHeading = null;
+    this.coreSwitchAt = -1e9;
+    this.coreCalled = false;
     this.routeSite = null;
     this.generatedPlan = null;
     this.routeDied = false;
@@ -556,7 +563,7 @@ export class TeamBrain {
       this.fake = style === 'fake';
       this.fakeSwitchAt = rand(18, 28);
       this.assignRoles(bots, side, style === 'slow' ? true : style === 'fast' ? false : null);
-      if (lost && bots[0]) this.say(bots[0].c, lostSite ? `Lost twice at ${lostSite}, switching to ${site}!` : 'Lost twice, switching it up!');
+      if (lost && bots[0]) this.say(this.nextTalker(bots).c, lostSite ? `Lost twice at ${lostSite}, switching to ${site}!` : 'Lost twice, switching it up!');
       this.announcePlay(bots, 'attack', play, `${site} — ${PLAY_NAME[style]}`);
       this.assignAttack(bots, player);
     } else {
@@ -581,7 +588,7 @@ export class TeamBrain {
       this.cautious = play === 'passive';
       this.aggro = play === 'aggro';
       const stack: SiteId | null = play.startsWith('stack') && this.isSite(play.slice(5)) ? play.slice(5) as SiteId : null;
-      if (lost && bots[0]) this.say(bots[0].c, 'Lost twice, switching it up!');
+      if (lost && bots[0]) this.say(this.nextTalker(bots).c, 'Lost twice, switching it up!');
       this.announcePlay(bots, 'defend', play, PLAY_NAME[play]);
       // 2 khu: 2-1-2 (stack: 3 người một khu). 3 khu: mỗi khu 1 người + giữa + thêm một người khu A
       // (stack: 2 người khu đó, mỗi khu kia 1, 1 giữa).
@@ -590,8 +597,8 @@ export class TeamBrain {
         ? (stack ? [stack, others[0], others[1], stack, 'mid'] : ['A', 'B', 'C', 'mid', 'A'])
         : stack ? [stack, others[0], stack, 'mid', stack] : ['A', 'B', 'A', 'B', 'mid'];
       const slots = order.slice(0, bots.length);
-      if (stack && stack === habit && bots[0]) this.say(bots[0].c, `They keep hitting ${stack}, stacking ${stack}!`);
-      else if (stack && lean && stack === lean.site && bots[0]) this.say(bots[0].c, `${lean.name} usually hits ${stack}, stacking ${stack}!`);
+      if (stack && stack === habit && bots[0]) this.say(this.nextTalker(bots).c, `They keep hitting ${stack}, stacking ${stack}!`);
+      else if (stack && lean && stack === lean.site && bots[0]) this.say(this.nextTalker(bots).c, `${lean.name} usually hits ${stack}, stacking ${stack}!`);
       // Bắn tỉa giữ B (khu đánh xa), các vai còn lại chia đều
       const ordered = [...bots].sort((a, b) => (b.role === 'sniper' ? 1 : 0) - (a.role === 'sniper' ? 1 : 0));
       if (ordered[0]?.role === 'sniper' && slots.includes('B')) { slots.splice(slots.indexOf('B'), 1); slots.unshift('B'); }
@@ -681,9 +688,8 @@ export class TeamBrain {
 
   /** Bot nói lối chơi đội chọn vòng này (kèm tỉ lệ thắng đã học nếu có). */
   private announcePlay(bots: Bot[], kind: 'attack' | 'defend', play: string, name: string) {
-    const c = bots[0]?.c;
-    if (!c) return;
-    const r = this.learner.rate(kind, play);
+    if (!bots.length) return;
+    const c = this.nextTalker(bots).c, r = this.learner.rate(kind, play);
     this.say(c, r === null ? `Trying ${name} this round.` : `Going ${name} (won ${Math.round(r * 100)}% before).`);
   }
 
@@ -695,6 +701,14 @@ export class TeamBrain {
         && this.nav.walkable(base.x, base.z, x, z, base.y, base.y))) return { x, z, y: base.y };
     }
     return { ...base };
+  }
+
+  /** Điểm đó nếu đứng được, không thì ô trống gần nhất. */
+  private standable(p: P): P {
+    const nav = this.nav;
+    if (!nav || nav.isFree(p.x, p.z, p.y)) return p;
+    const i = nav.nearestFree(p.x, p.z, p.y);
+    return i < 0 ? p : { ...nav.centerOf(i), y: p.y };
   }
 
   /** Các điểm giữ của một khu, xếp theo điểm đã học (cao trước). */
@@ -887,7 +901,7 @@ export class TeamBrain {
       if (Math.random() < 0.6) choose(c, pistols, keep);
     };
     const botOf = (c: Character) => bots.find((b) => b.c === c)!;
-    const say = (text: string) => { const c = members.find((m) => m.alive) ?? members[0]; this.say(c, text); };
+    const say = (text: string) => { const up = members.filter((m) => m.alive); this.say(this.nextTalker(up.length ? up : members), text); };
 
     if (match.pistolRound) {
       this.buyMode = 'pistol';
@@ -1033,7 +1047,7 @@ export class TeamBrain {
       const rt = routes[main];
       if (rt?.length && bots[0] && routes.length > 1) {
         const m = rt[Math.floor((rt.length - 1) / 2)];
-        this.say(bots[0].c, `Route: via ${this.placeName(m.x, m.z)}.`);
+        this.say(this.nextTalker(bots).c, `Route: via ${this.placeName(m.x, m.z)}.`);
       }
     }
     const primary = routes[main] ?? [];
@@ -1082,7 +1096,7 @@ export class TeamBrain {
       if (carrier) this.carrierId = b.c.id;
       const follow = !carrier && followIds.includes(b.c.id);
       // Điểm tập kết giữ nguyên (không lệch) để ai cũng đứng sau góc
-      const pts = route.map((q, k) => this.varyPoint(q, k === route.length - 1 ? 0.6 : 1));
+      const pts = this.joinRoute(b, site, route.map((q, k) => this.varyPoint(q, k === route.length - 1 ? 0.6 : 1)));
       this.assignments.set(b.c.id, {
         kind: 'attack', site, route: pts,
         goal,
@@ -1102,6 +1116,74 @@ export class TeamBrain {
   private plantGoal(site: SiteId): P {
     const h = pickHiddenPlant(this.map, site);
     return h ? { x: h.x, z: h.z, y: h.y } : pick(this.map.plantSpots[site]);
+  }
+
+  /**
+   * Nhận tuyến mới khi đang ở giữa bản đồ (đổi khu, vừa nhặt lõi): bỏ các chặng ở sau lưng, tức là xa khu hơn chỗ đang đứng,
+   * không thì bot chạy ngược về gần bãi rồi mới đi lại từ đầu. Điểm tập kết luôn giữ.
+   */
+  private joinRoute(b: Bot, site: SiteId, pts: P[]): P[] {
+    const nav = this.nav, { x, y, z } = b.c.pos;
+    if (!nav || pts.length < 2 || this.map.spawns.attack.some((s) => Math.hypot(s.x - x, s.z - z) < CORE_LEAD.home)) return pts;
+    const mine = walkToSite(nav, this.map, site, x, z, y);
+    return pts.filter((q, k) => k === pts.length - 1 || walkToSite(nav, this.map, site, q.x, q.z, q.y) < mine);
+  }
+
+  private coreHeading: { site: SiteId; since: number } | null = null;
+  private coreSwitchAt = -1e9;
+  private coreCalled = false;
+
+  /**
+   * Người chơi cầm lõi: nhìn bản đồ thấy lõi đang đi khu nào thì cả đội đổi sang đánh khu đó, cả khi đã ập vào khu khác
+   * (trước 2027-01-02 chỉ đọc hướng ở giây 4–15, sau đó người chơi đổi ý là vào khu một mình).
+   */
+  private followCore(w: BotWorld, alive: Bot[], core: Character, player: Character | null) {
+    const time = w.time, { x, y, z } = core.pos;
+    const walk = (s: SiteId) => walkToSite(w.nav, this.map, s, x, z, y);
+    const close = [...this.sites].sort((a, b) => walk(a) - walk(b))[0];
+    const site = walk(close) < CORE_LEAD.near ? close : headingSite(w.nav, this.map, x, z, y, CORE_LEAD.lead);
+    if (!site || site === this.plan) { this.coreHeading = null; return; }
+    if (this.coreHeading?.site !== site) { this.coreHeading = { site, since: time }; return; }
+    if (time - this.coreHeading.since < CORE_LEAD.hold || time - this.coreSwitchAt < CORE_LEAD.again) return;
+    this.coreHeading = null;
+    this.coreSwitchAt = time;
+    this.coreCalled = false;
+    this.followDecided = true;
+    this.plan = site;
+    this.fake = false;
+    this.attackStyle = this.attackStyle === 'fake' ? 'default' : this.attackStyle;
+    this.play = `${site}-${this.attackStyle}`;
+    // Lõi đã sát khu: chạy thẳng vào cùng; còn xa: tập kết lại ngoài khu rồi vào một lượt
+    const rush = this.rushed || walk(site) < CORE_LEAD.near;
+    this.executeAt = this.goAt = rush ? time : null;
+    const crew = alive.filter((b) => this.assignments.get(b.c.id)?.kind !== 'fetchBomb');
+    this.assignAttack(crew, player, [], rush);
+    if (!crew[0]) return;
+    this.say(crew[0].c, `Core's heading ${site}, everyone with it!`);
+    const at = this.map.siteCenters[site];
+    this.mapPing(crew[0].c, at.x, at.z, 'spot');
+  }
+
+  /** Lõi đã tới gần khu ngang với điểm tập kết của đội chưa. */
+  private coreWithTeam(w: BotWorld, core: Character): boolean {
+    const routes = this.map.routes[this.plan], st = routes[this.mainRoute % routes.length]?.at(-1);
+    const stage = st ? walkToSite(w.nav, this.map, this.plan, st.x, st.z, st.y) : 0;
+    return walkToSite(w.nav, this.map, this.plan, core.pos.x, core.pos.z, core.pos.y) <= Math.max(stage, CORE_LEAD.near) + CORE_LEAD.slack;
+  }
+
+  /**
+   * Lõi đã có người cầm: bot đang được giao đi nhặt mà người khác (người chơi, bot khác) nhặt trước thì về đánh cùng đội;
+   * không giao lại thì nó đứng im ở chỗ lõi rơi tới hết vòng (người dùng 2027-01-02).
+   */
+  private releaseFetchers(alive: Bot[], carrier: Character) {
+    for (const b of alive) {
+      if (this.assignments.get(b.c.id)?.kind !== 'fetchBomb') continue;
+      if (b.c === carrier) { this.carrierId = null; continue; }   // chính nó nhặt được: đoạn "đi đặt" lo, kể cả khi nhặt lại lõi của mình
+      const together = this.executeAt === null && !this.rushed;
+      const route = together ? this.joinRoute(b, this.plan, this.teamRoute()) : [], holds = this.map.holds[this.plan];
+      this.assignments.set(b.c.id, { kind: 'attack', site: this.plan, route, goal: this.varyPoint(holds[b.c.id % holds.length], 1.2), wait: together && route.length > 0 });
+      b.onNewAssignment();
+    }
   }
 
   /** Đường đi chung của đội tấn công vòng này (các điểm, lệch nhẹ). */
@@ -1289,6 +1371,7 @@ export class TeamBrain {
         this.plan = site;
         this.fake = false;
         this.followDecided = true;
+        this.coreSwitchAt = time + CORE_LEAD.pinged;   // người chơi chỉ khu: theo lời, chưa đoán theo chân người cầm lõi
         this.attackStyle = this.attackStyle === 'fake' ? 'default' : this.attackStyle;
         this.play = `${site}-${this.attackStyle}`;
         if (this.executeAt === null) { this.executeAt = time; this.goAt = time; }
@@ -1554,13 +1637,15 @@ export class TeamBrain {
           this.assignAttack(alive, player, []);
         }
       }
+      const core = w.bomb.state === 'carried' && w.bomb.carrier?.human && w.bomb.carrier.alive && w.bomb.carrier.team === this.team ? w.bomb.carrier : null;
+      if (core && !this.saving) this.followCore(w, alive, core, player);
       // Bom rơi → người gần nhất đi nhặt
       if (w.bomb.state === 'dropped') {
         const cur = alive.find((b) => this.assignments.get(b.c.id)?.kind === 'fetchBomb');
         const fetcher = cur ?? [...alive].sort((a, b) => a.c.pos.distanceTo(w.bomb.pos) - b.c.pos.distanceTo(w.bomb.pos))[0];
         if (fetcher) {
           const a = this.assignments.get(fetcher.c.id);
-          const goal = { x: w.bomb.pos.x, z: w.bomb.pos.z };
+          const goal = { x: w.bomb.pos.x, z: w.bomb.pos.z, y: w.bomb.pos.y };   // có độ cao: lõi rơi trên cầu thì không chạy xuống gầm cầu
           if (a?.kind !== 'fetchBomb' || Math.hypot(a.goal.x - goal.x, a.goal.z - goal.z) > 1) {
             this.assignments.set(fetcher.c.id, { kind: 'fetchBomb', site: this.plan, route: [], goal });
             fetcher.onNewAssignment();
@@ -1569,6 +1654,7 @@ export class TeamBrain {
       }
       // Bot vừa nhặt được bom → đi đặt
       const carrier = w.bomb.state === 'carried' ? w.bomb.carrier : null;
+      if (carrier) this.releaseFetchers(alive, carrier);
       if (carrier && !carrier.human && carrier.team === this.team && carrier.id !== this.carrierId) {
         const b = alive.find((x) => x.c === carrier);
         if (b) {
@@ -1576,7 +1662,7 @@ export class TeamBrain {
           const prev = this.assignments.get(carrier.id);
           // Chưa ập khu: đi theo đường chung của đội, chờ ở điểm tập kết như mọi người
           const keepRoute = this.executeAt === null && !this.rushed;
-          const route = keepRoute ? (prev?.kind === 'attack' && prev.route.length ? prev.route : this.teamRoute()) : [];
+          const route = keepRoute ? this.joinRoute(b, this.plan, prev?.kind === 'attack' && prev.route.length ? prev.route : this.teamRoute()) : [];
           this.assignments.set(carrier.id, { kind: 'attack', site: this.plan, route, goal: this.plantGoal(this.plan), plant: true, wait: keepRoute && route.length > 0 });
           b.onNewAssignment();
           if (keepRoute) this.say(carrier, 'I have the core!');
@@ -1601,7 +1687,13 @@ export class TeamBrain {
         // Đang hơn người (≥ 2) → đẩy nhanh vào khu, không chờ đủ quân (§5.4)
         const ahead = this.advantage >= 2 && elapsed > 12;
         if (ahead && group.length && !groupsReady) this.say(group[0].c, `We're up ${this.advantage}, hit ${this.plan} now!`);
-        if (group.length && (groupsReady || ahead || elapsed > maxWait || w.timeLeft < 48)) this.startExecute(w, alive);
+        // Người chơi cầm lõi còn ở xa: giữ ngoài khu chờ lõi tới, không ập vào rồi ngồi không (đang hơn 2 người thì vào dọn khu trước)
+        const waitCore = !!core && !!group.length && !ahead && w.timeLeft >= CORE_LEAD.late && !this.coreWithTeam(w, core);
+        if (waitCore && groupsReady && !this.coreCalled) {
+          this.coreCalled = true;
+          this.say(group[0].c, `Holding outside ${this.plan}, bring the core!`);
+        }
+        if (group.length && !waitCore && (groupsReady || ahead || elapsed > maxWait || w.timeLeft < 48)) this.startExecute(w, alive);
       }
       // Sắp hết giờ mà chưa đặt bom, hoặc chỉ còn 1 người (clutch) → dồn vào khu đặt bom ngay
       const clutch = COURAGE.clutchRush && myAlive === 1 && alive.length === 1;
@@ -2186,7 +2278,8 @@ export class TeamBrain {
       alive.forEach((b, i) => {
         const h = holds[i % holds.length];
         // Đứng ở các điểm giữ của khu, hơi kéo về phía bom
-        const goal = { x: h.x * 0.7 + bomb.x * 0.3 + rand(-1, 1), z: h.z * 0.7 + bomb.z * 0.3 + rand(-1, 1) };
+        // Điểm trộn có thể rơi vào tường, chậu cây: lấy ô đứng được gần nhất, cùng tầng với điểm giữ
+        const goal = this.standable({ x: h.x * 0.7 + bomb.x * 0.3 + rand(-1, 1), z: h.z * 0.7 + bomb.z * 0.3 + rand(-1, 1), y: h.y });
         this.assignments.set(b.c.id, { kind: 'postPlant', site, route: [], goal });
         b.onNewAssignment();
       });

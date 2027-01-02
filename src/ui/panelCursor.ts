@@ -1,5 +1,5 @@
 /** Mọi thứ bấm được trong các bảng của trận: mua đồ, Đại Dịch, Vực Đá. */
-const HIT = '.bm-item, #bm-rebuy, .bm-quick, .bm-gift, .bm-card:not(.me), .inf-panel button, .vd-panel button, .gshop button, .gs-find';
+const HIT = '.bm-item, #bm-rebuy, .bm-quick, .bm-gift, .bm-card:not(.me), .inf-panel button, .vd-panel button, .vd-panel [data-seal], .gshop button, .gs-find';
 
 /**
  * Con trỏ trong trận: chỉ hiện khi một bảng đang mở (người dùng 2026-12-27). Chuột vẫn bị khóa nên vẽ con trỏ riêng và chuyển

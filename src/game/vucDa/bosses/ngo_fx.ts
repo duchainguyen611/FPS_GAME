@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bump, rnd, TAU, type Rig } from './ngo_khung';
+import { T } from './ngo_phim';
 
 const HOOVES = ['aF', 'bF', 'cF', 'dF'];
 
@@ -62,7 +63,7 @@ export class NgoFx {
     this.reset();
     if(burn<.01 && death>4) return;
     const {p, d, rig, sparks}=this;
-    const impact=Math.max(bump(intro,1.94,2.09,2.22,2.81),bump(intro,5.33,5.52,5.67,6.34),bump(death,1.19,1.46,1.62,2.4));
+    const impact=Math.max(bump(intro,T.land,T.land+.09,T.land+.15,T.land+.6),bump(intro,T.touch,T.touch+.12,T.stop-.1,T.stop+.45),bump(death,1.19,1.46,1.62,2.4));
     for(const k of [-1,1]){
       p.set(k*.499,-.248,-.598).applyMatrix4(rig.mat('head'));
       this.glow(.402,.92*burn);

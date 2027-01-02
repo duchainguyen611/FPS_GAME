@@ -79,7 +79,10 @@ export class HudPlates {
   }
 }
 
-/** Cột vũ khí: mỗi ô một hàng, món đang cầm to hơn và có tên; hàng 4 bày từng loại lựu kèm số quả. */
+/**
+ * Cột vũ khí: mỗi ô một hàng, món đang cầm to hơn và có tên; hàng 4 bày từng loại lựu kèm số quả.
+ * Súng chính thứ hai đang cất (Vượt ải) là một hàng nhỏ ngay dưới hàng 1, cùng phím 1.
+ */
 export function columnHtml(c: Character): string {
   let h = '';
   for (const [s, key] of SLOTS) {
@@ -96,6 +99,7 @@ export function columnHtml(c: Character): string {
       pic = u ? `<img src="${u}" alt="">` : on ? '' : `<b>${st.def.name}</b>`;
     }
     h += `<div class="wr${on ? ' on' : ''}${s === 'bomb' ? ' c4' : ''}" data-id="${s}">${name}${pic}<kbd>${key}</kbd></div>`;
+    if (s === 'primary' && c.stowed) { const d = c.stowed.def, u = colorIconUrl(d.id); h += `<div class="wr alt" data-id="stowed">${u ? `<img src="${u}" alt="${d.name}">` : `<b>${d.name}</b>`}<kbd>${key}</kbd></div>`; }
   }
   return h;
 }

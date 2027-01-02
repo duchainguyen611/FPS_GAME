@@ -194,6 +194,12 @@ function floorAt(boxes: AABB[], x: number, z: number, below = 2.1): number | nul
 
 // ───────────────────────── Dựng ─────────────────────────
 
+/**
+ * Đồ gắn sát tường thắng mặt tường ngay sau nó. Chỉ đẩy một khoảng cố định (`Units`), không đẩy theo độ nghiêng (`Factor`): đẩy theo độ nghiêng thì mặt khuất
+ * của khung cửa, gầm mái hiên lòi ra trước mép tới 3 điểm ảnh và nháy khi nhích chuột (2027-01-02).
+ */
+const NUDGE = { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 };
+
 /** Trang trí Huế: trả về nhóm hình (không va chạm). */
 export function buildHueDecor(map: MapData): THREE.Group {
   const group = new THREE.Group();
@@ -252,14 +258,23 @@ export function buildHueDecor(map: MapData): THREE.Group {
           }
         };
         // Chân tường tối và gờ dưới mái (cả gian)
-        if (clear(f + 0.2)) wall(f, DECOR.plinth, bw, cellUV(CELL.white), 0x6a5a48);
+        // Gian có cửa: chân tường chừa chỗ cho cửa. Để chồng lên nhau trên cùng một mặt phẳng thì chân cửa nhấp nháy (người dùng 2027-01-02)
+        const door = bw >= DECOR.minBay && !isShop && seed < DECOR.doorChance && clear(f + 1) && clear(f + DECOR.door.h - 0.1);
+        if (clear(f + 0.2)) {
+          const side = (bw - DECOR.door.w) / 2;
+          if (!door) wall(f, DECOR.plinth, bw, cellUV(CELL.white), 0x6a5a48);
+          else if (side > 0.02) for (const k of [-1, 1]) {
+            const [x, z] = pt(sc + k * (bw - side) / 2, DECOR.offset);
+            face.wall(x, z, f, DECOR.plinth, side, sd.nx, sd.nz, cellUV(CELL.white), 0x6a5a48);
+          }
+        }
         if (h.maxY - 0.2 > f + 3 && clear(h.maxY - 0.2)) wall(h.maxY - DECOR.cornice, DECOR.cornice, bw, cellUV(CELL.white), 0xf0e4c4);
         if (bw < DECOR.minBay) continue;
         // Gian cửa hàng: tầng trệt do buildShops vẽ (tủ hàng, biển quán, mái hiên); ở đây chỉ còn tầng trên
         const D = DECOR.door, W = DECOR.window;
         if (isShop) { upper(); continue; }
         // Tầng trệt: cửa ra vào (có thể kèm biển quán, số nhà) hoặc cửa sổ (có thể kèm giấy dán)
-        if (seed < DECOR.doorChance && clear(f + 1) && clear(f + D.h - 0.1)) {
+        if (door) {
           wall(f, D.h, D.w, cellUV(CELL.door[Math.floor(hash(seed, 2) * CELL.door.length)]));
           if (clear(f + 2)) small.push({ ...at(D.w / 2 + 0.3, 2.0), w: 0.34, h: 0.16, uv: numberUV(Math.floor(hash(seed, 23) * 16)) });
           const S = DECOR.sign, sy = f + D.h + S.gap;
@@ -307,7 +322,7 @@ export function buildHueDecor(map: MapData): THREE.Group {
     const tex = new THREE.CanvasTexture(paintFacadeAtlas());
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, ...NUDGE });
     mat.name = 'hue-facade';
     const m = new THREE.Mesh(face.geometry(), mat);
     m.receiveShadow = true;
@@ -364,7 +379,7 @@ export function buildRowHouses(houses: AABB[], shops: ShopFront[]): [THREE.Group
     const tex = new THREE.CanvasTexture(paintFacadeAtlas());
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const fm = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const fm = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, ...NUDGE });
     fm.name = 'hue-facade';
     const f = new THREE.Mesh(face.geometry(), fm);
     f.receiveShadow = true;
@@ -541,9 +556,9 @@ const streetUV = (i: number) => atlasUV(6 + i * 256, 1670, 244, 52);
 /** Ô trắng tự vẽ thêm vào chỗ trống của ảnh (để tô màu đặc). */
 const WHITE = { x: 1900, y: 1996, w: 120, h: 40 };
 const whiteUV = atlasUV(WHITE.x, WHITE.y, WHITE.w, WHITE.h, SIGN_PX, 8);
-/** Màu cửa hàng: khung gỗ, lòng quán, quầy; mái hiên sọc (2 màu) theo kiểu. */
+/** Màu cửa hàng: khung gỗ, lòng quán (quét vôi vàng, trước là nâu đen nên nhìn thành mảng đen bên đường), quầy; mái hiên sọc (2 màu) theo kiểu. */
 const SHOP_COLORS = {
-  frame: 0x3a2a1e, inside: 0x6a5238, counter: 0x7a5634,
+  frame: 0x5c4430, inside: 0xb39a6e, counter: 0x7a5634,
   awning: [[0xb8322a, 0xeee4cc], [0x2f6a4a, 0xeee4cc], [0x2f5a8e, 0xf2eadc], [0xc89a2a, 0x8a3a24]] as [number, number][],
   stripe: 0.3,
 };
@@ -574,7 +589,8 @@ const FOOD_COUNTERS = new Set(['pho', 'snail', 'banhmi', 'coffee', 'cakes', 'bee
 
 async function addShopDisplays(group: THREE.Group, shops: ShopFront[]) {
   displayModels ??= new GLTFLoader().loadAsync(new URL('../assets/map/hue_shop_displays_v1.glb', location.href).href)
-    .then((g) => { fixZFighting(g.scene); return g; })   // mặt chè trùng miệng tô: tách ra cho khỏi nháy
+    // Mặt chè trùng miệng tô: tách ra cho khỏi nháy. Từng món một: trong tệp mọi món nằm chồng nhau ở gốc tọa độ, tách cả tệp thì nắp nồi lẩu bị đẩy vì vướng món khác
+    .then((g) => { for (const model of g.scene.children) fixZFighting(model); return g; })
     .catch((error) => { displayModels = undefined; throw error; });
   const { scene } = await displayModels;
   const transform = new THREE.Object3D();
@@ -678,7 +694,7 @@ export function buildShops(shops: ShopFront[], small: SmallSign[] = [], _boxes: 
   }
   for (const t of small) sq.wall(t.x, t.z, t.y, t.h, t.w, t.nx, t.nz, t.uv);
   const mk = (q: Quads, name: string) => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: name === 'hue-shop' ? THREE.DoubleSide : THREE.FrontSide });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...NUDGE, side: name === 'hue-shop' ? THREE.DoubleSide : THREE.FrontSide });
     mat.name = name;
     const m = new THREE.Mesh(q.geometry(), mat);
     m.receiveShadow = true; m.castShadow = name === 'hue-shop';

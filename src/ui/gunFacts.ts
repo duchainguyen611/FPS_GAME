@@ -31,7 +31,7 @@ export const GALLERY_LISTS: readonly ShopList[] = [
 ];
 /** Tên loại của một món, đúng tên nhóm đang chứa nó. */
 export const groupOf = (id: WeaponId) => GALLERY_LISTS.find((l) => l.items.includes(id))?.name ?? '';
-/** Vào Luyện aim bắn thử được không. */
+/** Vào Khởi động bắn thử được không. */
 export const canTry = (id: WeaponId) => isGun(WEAPONS[id]) && !WEAPONS[id].forge;
 
 /** Số kiểu Việt Nam: 1.234,5. */
@@ -220,7 +220,7 @@ export function facts(def: WeaponDef): Fact[] {
 /** Nét riêng của món, mỗi dòng một ý ngắn. */
 export function traits(def: WeaponDef): string[] {
   const out: string[] = [], R = GRENADE_RULES;
-  if (def.forge) {   // lời của chính ấn, bỏ phần mở đầu "Súng chính riêng của Vượt ải:"
+  if (def.forge) {   // lời của chính ấn, bỏ phần mở đầu "Thêm một súng chính, bấm 1 để đổi qua lại:"
     const say = GIFTS[def.id].effect.split(': ').slice(1).join(': ');
     return [say.charAt(0).toUpperCase() + say.slice(1).replace(/\.$/, '')];
   }

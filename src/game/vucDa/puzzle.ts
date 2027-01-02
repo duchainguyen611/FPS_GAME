@@ -1,5 +1,5 @@
 import { BOSS_RULES as BR } from './config';
-import { LOOKS, type Device } from './devices';
+import { KEPT, LOOKS, MADE, RISE, SHATTER, type Device } from './devices';
 import type { Character } from '../character';
 import type { VucDaMode } from './mode';
 import { isLock, PUZZLES, type Puzzle, type Step } from './puzzles';
@@ -26,37 +26,40 @@ export class PuzzleBox {
   get active() { return this.s.step >= 0; }
   /** Đang làm bước cần tới tay đội (không tính bước dụ). */
   need(st = this.current) { return !st ? 0 : 'real' in st && st.real ? st.real : st.t === 'shoot' && st.last ? 1 : st.t === 'use' && st.pick ? 1 : ('need' in st && st.need) || st.ids.length; }
-  /** Bước cuối cùng phải có người ra tay (dụ thì không tính). */
-  get closer() { let i = this.def.steps.length - 1; while (i > 0 && this.def.steps[i].t === 'bait') i--; return i; }
   /** Bước dụ đang chờ, hoặc ngay sau bước này (vừa bắn móc mái vừa đứng sẵn chỗ dụ). Ngọ pha 1 tự lao vào bãi cát, không cần ai dụ. */
   get bait() { const s = this.s, i = s.step, l = this.def.steps, st = i < 0 ? undefined : l[i].t === 'bait' ? l[i] : l[i + 1]; return st?.t === 'bait' && !(this.kind === 'ngo' && this.phase === 0) ? st : null; }
   /**
-   * Nhân vật `c` được góp tay vào bước đang chờ không. Người dùng 2026-12-29: "bot phá cùng cũng được nhưng phải là người làm". Còn người thật đứng thì
-   * bot chỉ phá CÙNG: người đã ra tay ở bước này (bắn trúng, làm một món) hoặc chỉ chuột giữa thì bot làm theo; bước nhiều món thì bot lo món xa người.
-   * Hụt vài lượt thì bot đỡ các bước đầu, riêng bước cuối luôn chờ người. Không còn người thật nào đứng thì bot tự làm hết.
+   * Nhân vật `c` được làm bước đang chờ không. Người dùng 2027-01-02: "các điểm yếu hay nhiệm vụ bot làm cũng được nhé không bắt buộc tôi làm, cái tôi cần
+   * biết là rõ ràng": còn người thật đứng thì bot chờ `BR.read` giây cho họ kịp đọc bước mới, rồi tự làm; người ra tay sớm hơn hoặc chỉ chuột giữa thì bot vào làm cùng ngay.
    */
   mayWork(c: Character, tag = '') {
-    const st = this.current, m = this.m, s = this.s, men = m.people();
-    if (!st || st.t === 'bait' || !men.length || m.isPerson(c) || s.hand) return true;
-    if (tag && m.order?.kind === 'use' && this.dev(tag)?.id === m.order.id) return true;
-    if (s.step < this.closer && s.misses >= BR.misses) return true;
-    if (!tag || st.t === 'shoot' || this.need(st) - s.got.length < 2) return false;
-    const gap = (d: Device) => Math.min(...men.map((p) => dist(p.pos, d))), left = st.ids.filter((id) => !s.got.includes(id)).map((id) => this.dev(id)).filter((d): d is Device => d?.state === 'ready');
-    return left.sort((p, q) => gap(p) - gap(q))[0]?.tag !== tag;
+    const st = this.current, m = this.m, s = this.s;
+    if (!st || st.t === 'bait' || s.hand || m.isPerson(c) || m.time >= s.from + BR.read || !m.people().length) return true;
+    return !!tag && m.order?.kind === 'use' && this.dev(tag)?.id === m.order.id;
   }
   /** Ghi công người góp bước; người thật đã góp thì bot phụ không giành công. */
   private credit(by: number) { const c = this.m.char(by), was = this.m.char(this.s.by), man = !!c && this.m.isPerson(c); if (man) this.s.hand = true; if (man || !was || !this.m.isPerson(was)) this.s.by = by; }
-  /** Sang pha: bày bộ đạo cụ mới, tất cả đang nghỉ. */
-  load(phase: number) {
-    this.phase = phase; this.s = fresh();
-    this.m.devices = this.m.devices.filter((d) => d.tag[0] === 'W');
-    for (const [tag, p] of Object.entries(this.def.props)) this.m.addDevice(tag, p.look, p.x, p.y, p.label);
+  /**
+   * Sang pha, `from` là lúc sân bắt đầu đổi. Máy móc của pha này lần lượt trồi từ nền lên rồi đứng yên tới hết trận; đồ boss làm thì đợi boss ra tay,
+   * riêng món gắn lên máy (lông ghim, băng trên van) đợi máy trồi xong.
+   * Đồ boss làm ở pha trước vỡ vụn tại chỗ theo cú đổi hình thái, không biến mất.
+   */
+  load(phase: number, from = this.m.time) {
+    this.phase = phase; this.s = fresh(); const now = this.def.props;
+    for (const d of this.m.devices) if (d.tag[0] !== 'W') { const gone = !(d.tag in now) && ((MADE[d.look] && !KEPT[d.look]) || (SHATTER[d.look] && d.state === 'done')); d.act = 'none'; d.tell = 0; d.born = undefined; if (gone) d.state = 'broken'; else if (d.state !== 'broken' && (d.tag in now || d.state !== 'done')) d.state = 'off'; }
+    let n = 0, at = from + BR.make.wait; for (const [tag, p] of Object.entries(now)) {
+      const had = this.dev(tag); if (!had) this.m.addDevice(tag, p.look, p.x, p.y, p.label); const d = this.dev(tag)!;
+      if (!had && (!MADE[p.look] || KEPT[p.look])) { d.up = from + n++ * BR.make.gap; if (KEPT[p.look]) at = Math.max(at, d.up + RISE + 0.1); }
+    }
+    for (const tag of Object.keys(now)) this.make(tag, at);   // ra tay một lần cho cả bộ
   }
+  /** Boss làm ra (hoặc làm lại) món `tag` từ lúc `at`; đồ cứng thì thôi. */
+  private make(tag: string, at: number) { const d = this.dev(tag); if (d && MADE[d.look]) d.born = at; }
   private dev(tag: string): Device | undefined { return this.m.devices.find((d) => d.tag === tag); }
   /** Đạo cụ sáng lên trước lượt chiêu chính. */
   arm() {
     this.s = { ...fresh(this.s.misses), armedAt: this.m.time };
-    for (const tag of Object.keys(this.def.props)) { const d = this.dev(tag)!; d.state = 'off'; d.hp = 1; d.tell = 0; d.act = 'none'; }
+    for (const tag of Object.keys(this.def.props)) { const d = this.dev(tag)!; if (d.state !== 'off') this.make(tag, this.m.time + BR.make.wind); d.state = 'off'; d.hp = 1; d.tell = 0; d.act = 'none'; }
     this.enter(0, true);
   }
   private enter(i: number, busy: boolean) {
@@ -122,7 +125,7 @@ export class PuzzleBox {
     const st = this.current, s = this.s;
     if (!st || (st.t !== 'use' && st.t !== 'stand') || d.state !== 'ready') return;
     const c = this.m.char(by);
-    if (c && this.need(st) - s.got.length < 2 && !this.mayWork(c, d.tag)) return;   // món cuối của bước: chờ người
+    if (c && !this.mayWork(c, d.tag)) return;
     this.credit(by);
     if (st.t === 'use' && st.pick && !s.right.includes(d.tag)) { d.state = 'broken'; this.miss('Chọn sai, thử lại ở lượt sau'); return; }
     if ((st.t === 'use' && st.winch) || st.t === 'stand') { d.state = 'held'; d.until = this.m.time + (st.t === 'stand' ? (this.m.up().length < 2 ? BR.winch.solo : st.keep) : this.latch()); d.user = by; }
@@ -134,7 +137,7 @@ export class PuzzleBox {
     const st = this.current, s = this.s, lock = isLock(id), d = lock ? null : this.dev(id);
     if (st?.t !== 'shoot' || !st.ids.includes(id) || s.got.includes(id) || (lock ? s.locks[id] !== 'lit' : d?.state !== 'ready')) return 0;
     const c = this.m.char(by);
-    if (c && !this.mayWork(c)) return 0;   // đạn lạc của bot không phá hộ người
+    if (c && !this.mayWork(c)) return 0;   // đạn lạc của bot lúc người còn đang đọc bước
     const was = s.hp[id] ?? BR.lockHp, now = Math.max(0, was - dmg);
     s.hp[id] = now; this.credit(by); if (d) d.hp = now / BR.lockHp;
     if (now > 0) return was - now;
@@ -174,6 +177,8 @@ export class PuzzleBox {
   }
   /** Tắt mọi đạo cụ (cái vừa vỡ thì để nguyên tới lượt sau). */
   rest() { for (const d of this.m.devices) if (d.tag[0] !== 'W' && d.state !== 'broken') { d.state = d.state === 'done' ? 'done' : 'off'; d.tell = 0; } }
+  /** Boss chỉ còn chờ kết liễu: bỏ hẳn các bước phá giáp. */
+  quit() { this.s = fresh(); this.rest(); }
   tick() {
     const s = this.s, st = this.current, t = this.m.time;
     if (!st) return;

@@ -31,7 +31,7 @@ function rig(over: Partial<AimConfig> = {}) {
   };
 }
 
-describe('Luyện aim: Hạ bia', () => {
+describe('Khởi động: Hạ bia', () => {
   it('đếm ngược 3 tiếng rồi mới hiện bia; bắn lúc đếm không tính', () => {
     const r = rig();
     r.run(AIM.countdown - 0.1);
@@ -105,7 +105,7 @@ describe('Luyện aim: Hạ bia', () => {
   });
 });
 
-describe('Luyện aim: Phản xạ', () => {
+describe('Khởi động: Phản xạ', () => {
   it.each(['near', 'mid', 'far'] as const)('cự ly %s: không bắn thì 30 lượt đều ló ra thấy được rồi để lọt hết', (lane) => {
     const r = rig({ drill: 'reflex', lane }); let shown = 0, was = false;
     for (let i = 0; i < 160 && r.s.phase !== 'done'; i++) r.run(1, () => {
@@ -128,7 +128,7 @@ describe('Luyện aim: Phản xạ', () => {
   });
 });
 
-describe('Luyện aim: Ghìm súng', () => {
+describe('Khởi động: Ghìm súng', () => {
   it('chấm một loạt sau khi ngừng bắn, loạt ngắn thì bỏ, loạt mới xoá vết cũ', () => {
     const r = rig({ drill: 'spray', wall: '20' }), P = r.player;
     const burst = (n: number, off: number) => { for (let i = 0; i < n; i++) { P.lastShotTime = r.host.time; r.s.shot(); r.s.bullet({ x: BOARD.cx + off, y: BOARD.cy, z: BOARD.z }); r.run(0.1); } r.run(AIM.spray.endAfter + 0.1); };

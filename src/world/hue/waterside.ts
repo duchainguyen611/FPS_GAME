@@ -140,7 +140,7 @@ function galleryRoof(): THREE.BufferGeometry[] {
   }
   // Bờ nóc vôi, băng sậm dưới chân, mảnh sành sứ khảm hai mặt
   out.push(box(rx - 0.22, G.ridgeY - 0.12, z0 - 0.1, rx + 0.22, G.ridgeY + 0.32, z1 + 0.1, G.lime));
-  out.push(box(rx - 0.24, G.ridgeY - 0.14, z0 - 0.1, rx + 0.24, G.ridgeY - 0.02, z1 + 0.1, G.tileDark));
+  out.push(box(rx - 0.24, G.ridgeY - 0.14, z0 - 0.106, rx + 0.24, G.ridgeY - 0.02, z1 + 0.106, G.tileDark));
   for (let z = z0 + 0.5, i = 0; z < z1 - 0.4; z += 0.55, i++) {
     const col = G.mosaic[i % G.mosaic.length];
     out.push(box(rx - 0.235, G.ridgeY + 0.06, z - 0.12, rx + 0.235, G.ridgeY + 0.22, z + 0.12, col));
@@ -206,7 +206,7 @@ function gallery(xb: number, z0: number, z1: number): THREE.BufferGeometry[] {
   const last = z1 === Math.max(...G.segments.map((sg) => sg[2]));
   for (let k = 0; k <= (last ? n : n - 1); k++) g.push(cyl(G.front - 0.4, G.plinth, G.eaveY, z0 + k * bw + (k === 0 ? 0.25 : k === n ? -0.25 : 0), G.colR, C.lacquer));
   g.push(box(G.recess, G.eaveY - 0.35, z0, G.front - 0.2, G.eaveY - 0.15, z1, C.lacquer, C.lacquerDark));
-  g.push(box(G.front - 0.6, G.eaveY - 0.32, z0, G.front - 0.2, G.eaveY - 0.26, z1, C.gold));
+  g.push(box(G.front - 0.6, G.eaveY - 0.32, z0 - 0.006, G.front - 0.194, G.eaveY - 0.26, z1 + 0.006, C.gold));   // nhô 6 mm: bằng mặt xà thì nhấp nháy
   return g;
 }
 

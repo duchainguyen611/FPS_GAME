@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildFlames, type Fire, type Halo, type Plume } from '../flame';
+import { buildFlames, type Fire, type Halo } from '../flame';
 import { LAKE } from '../lakeWater';
 import { hash, Kit, noise, NORMAL, type Face, type Layer, type V3 } from '../saPa/kit';
 import { aged, hazed, type Age } from './aging';
 import { buildGlims, type Pool, type Swarm } from './glim';
-import { ALTAR, CAGE, CL, DECK, GRILLES, HALL, HUTS, hutDoor, hutWindows, MOUND, POND, POND_BRIDGE, rimBoxes, ROOFS, solidBoxes, SOLIDS, TOWER, type Skin, type Solid } from './layout';
+import { HATCHES, ALTAR, CAGE, CL, DECK, GRILLES, HALL, HUTS, hutDoor, hutWindows, MOUND, POND, POND_BRIDGE, rimBoxes, ROOFS, solidBoxes, SOLIDS, TOWER, type Skin, type Solid } from './layout';
 import { leafTexture, pineTexture } from './leaves';
 import { grassField, HAZE, inPond, litter, lotusPond, mistGeometry, mountains, plumeria, scenery, wallGap } from './nature';
 import { rimCap, roof } from './roofs';
@@ -14,30 +14,21 @@ import { ATLAS, atlas, SIGNS } from './textures';
 import { pondWater } from './water';
 
 /**
- * Hình map Di Tích Cổ (đặc tả Đại Dịch mục 7, 12): khu lăng tẩm hoàn toàn hư cấu lúc chạng vạng, không chép công trình có thật (người dùng 2026-12-25).
+ * Hình map Di Tích Cổ (đặc tả Đại Dịch mục 7, 12): khu thành cổ hoàn toàn hư cấu lúc chạng vạng, không chép công trình có thật (người dùng 2026-12-25).
  * Mọi khối lấy thẳng số đo ở layout.ts (cùng nguồn với hộp va chạm); chi tiết thêm chỉ nhô vài cm hoặc nằm trên 3 m.
  * Ảnh bề mặt: skins.ts; lá: leaves.ts; mái: roofs.ts; cây, hồ, núi: nature.ts; phong hoá, sương rừng: aging.ts; nước: water.ts; vũng sáng, đom đóm: glim.ts; lửa: ../flame.ts.
  */
 const LAYER: Record<Skin, Layer> = { stone: 'stone', moss: 'moss', brick: 'brick', plaster: 'plaster', wood: 'deck', lacquer: 'lacquer', bronze: 'bronze', paving: 'court', planks: 'deck' };
 /** Màu nhân lên ảnh: ảnh đã mang màu thật của vật liệu nên để gần trắng. */
 const W = 0xffffff, STONE = 0xe6e2d6, PALE = 0xd8d4c6, RED = 0xf2e6e0, POST = 0xc8b4aa, DARK = 0x86726a, GOLD = 0xc89a48;
-/** Pha lê xanh, đèn lồng, nến (hư cấu); nhân màu để bloom bắt được. */
-const CRYSTAL = 0x7fe6e0, LAMP = 0xffb45a, WARM = 0xffa24c;
+/** Đèn lồng và trụ đèn; nhân màu để bloom bắt được. */
+const LAMP = 0xffb45a, WARM = 0xffa24c;
 /** Sáng bù (phần của màu ảnh) cho mặt khuất: chạng vạng vẫn đọc được dáng người. */
 export const FILL = 0.07;
 
-const fires: Fire[] = [], halos: Halo[] = [], plumes: Plume[] = [], pools: Pool[] = [], swarms: Swarm[] = [];
+const fires: Fire[] = [], halos: Halo[] = [], pools: Pool[] = [], swarms: Swarm[] = [];
 const bar = (k: Kit, l: Layer, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, hex: number, o: Parameters<Kit['box']>[8] = {}) => k.box(l, x0, y0, z0, x1, y1, z1, hex, o);
 const FACES = ['n', 's', 'e', 'w'] as Face[];
-
-/** Cụm nến cháy dở: thân sáp cao thấp, một quầng ấm chung và vũng sáng dưới chân. */
-function candles(k: Kit, x: number, y: number, z: number, n: number, sp = 0.16) {
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + x, d = sp * Math.sqrt(i / n) * 1.2, h = 0.05 + hash(i, x, 3) * 0.1, r = 0.018 + hash(i, z, 4) * 0.01, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
-    turn(k, 'plain', cx, y, cz, [[r * 1.4, 0], [r, 0.025], [r * 0.94, h], [0, h]], 6, 0xd8ccb0); fires.push({ kind: 'candle', x: cx, y: y + h + 0.002, z: cz, w: 0.036, h: 0.075, seed: i * 0.37 + x });
-  }
-  halos.push({ x, y: y + 0.14, z, r: 0.55, hex: WARM, k: 0.3, flick: 1 }); pools.push({ x, y: y + 0.008, z, r: 0.75, hex: WARM, k: 0.22, flick: 1 });
-}
 
 // ───────────── Khối va chạm → hình ─────────────
 
@@ -108,43 +99,44 @@ function parapet(k: Kit, s: Solid) {
   }
 }
 
-/** Tượng lính gác hư cấu: áo choàng trùm đầu xếp nếp, mắt pha lê, hai tay chống trường đao đá. Vừa trong hộp 0,84 × 0,84 × 2,1 m. */
-function statue(k: Kit, s: Solid) {
-  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, f = x < 0 ? 1 : -1, H = 0xe4e2d8, yaw = f > 0 ? Math.PI / 2 : -Math.PI / 2;
-  block(k, 'granite', s.x0, 0, s.z0, s.x1, 0.16, s.z1, STONE, { skip: 'b', c: 0.02 }); turn(k, 'granite', x, 0.16, z, [[0.4, 0], [0.4, 0.03], [0.35, 0.05], [0.35, 0.08], [0.38, 0.1]], 20, STONE);
-  const folds = (a: number, t: number) => 1 + (0.045 * Math.cos(a * 11) + 0.03 * Math.cos(a * 5 + 1.3)) * (1 - smooth(t, 0.5, 0.86)) - 0.1 * Math.exp(-((Math.abs(((a + 3.1416) % 6.2832) - 3.1416)) ** 2) * 9) * (1 - t);
-  turn(k, 'granite', x, 0.26, z, [[0.36, 0], [0.365, 0.04], [0.33, 0.16], [0.29, 0.36], [0.255, 0.6], [0.245, 0.8], [0.262, 0.98], [0.3, 1.1], [0.3, 1.18], [0.24, 1.29], [0.13, 1.37], [0.1, 1.4]], 21, H, { wrap: 1, sz: 0.94, fold: folds, yaw, v: 1 });
-  for (const e of [-1, 1]) {   // khăn choàng vai hai lớp, tay áo rộng khoanh trước ngực
-    tube(k, 'granite', [[x - f * 0.02, 1.44, z + e * 0.2], [x + f * 0.05, 1.32, z + e * 0.31], [x + f * 0.17, 1.17, z + e * 0.25], [x + f * 0.29, 1.12, z + e * 0.07]], [0.1, 0.105, 0.095, 0.085], 9, H, 1, true);
-    tube(k, 'granite', [[x + f * 0.2, 1.14, z + e * 0.2], [x + f * 0.22, 0.94, z + e * 0.2], [x + f * 0.2, 0.74, z + e * 0.17]], [0.085, 0.07, 0.02], 8, H, 1);
-    k.box('glow', x + (f > 0 ? 0.135 : -0.15), 1.735, z + e * 0.042 - 0.017, x + (f > 0 ? 0.15 : -0.135), 1.757, z + e * 0.042 + 0.017, CRYSTAL);
+/** Trụ đèn dọc sân, có mặt đá phẳng đúng độ cao hai tuyến nhảy. */
+function beacon(k: Kit, s: Solid) {
+  const { x0, z0, x1, z1, y0, y1 } = s, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+  const wide = x1 - x0 > 1, lo = y1 - (wide ? 0.5 : 0.82), hi = y1 - 0.17;
+  const band = (l: Layer, a: number, b: number, inset: number, hex: number) =>
+    block(k, l, x0 + inset, a, z0 + inset, x1 - inset, b, z1 - inset, hex, { c: 0.018 });
+  band('granite', y0, y0 + 0.21, 0, STONE);
+  band(wide ? 'moss' : 'stone', y0 + 0.21, lo - 0.1, 0.055, W);
+  band('bronze', lo - 0.1, lo, 0.015, W);
+  band('glow', lo, hi, 0.1, wide ? 0xff9238 : LAMP);
+  // Nan kim loại ở bốn mặt và đai đồng sát nắp.
+  for (const f of FACES) {
+    const ns = f === 'n' || f === 's', w = x1 - x0 - 0.1, n = wide ? 8 : 4;
+    for (let i = 0; i <= n; i++) {
+      const p = (i / n - 0.5) * w, t = i === 0 || i === n ? 0.046 : 0.014;
+      const sx = ns ? x + p : f === 'e' ? x1 - 0.06 : x0 + 0.06;
+      const sz = ns ? (f === 's' ? z1 - 0.06 : z0 + 0.06) : z + p;
+      if (!ns && (i === 0 || i === n)) continue;
+      bar(k, 'iron', sx - t, lo, sz - t, sx + t, hi, sz + t, 0x493628, { skip: 'tb' });
+    }
   }
-  turn(k, 'granite', x, 1.5, z, [[0.24, 0], [0.25, 0.05], [0.19, 0.1]], 18, H, { sz: 1.06 });
-  turn(k, 'granite', x - f * 0.03, 1.56, z, [[0.17, 0], [0.185, 0.08], [0.185, 0.2], [0.165, 0.32], [0.11, 0.42], [0.045, 0.5], [0, 0.53]], 20, H, { yaw, fold: (a, t) => 1 + 0.12 * Math.cos(a) * (1 - t) * (t > 0.1 ? 1 : 0.4) });
-  turn(k, 'plain', x + f * 0.055, 1.62, z, [[0, 0], [0.09, 0.03], [0.115, 0.1], [0.1, 0.2], [0, 0.26]], 12, 0x14181a, { sx: 0.8, sz: 0.94 });
-  // Trường đao: lưỡi, chắn tay, chuôi
-  block(k, 'granite', x + (f > 0 ? 0.3 : -0.345), 0.26, z - 0.05, x + (f > 0 ? 0.345 : -0.3), 1.0, z + 0.05, PALE, { c: 0.018 }); tube(k, 'granite', [[x + f * 0.322, 1.02, z - 0.15], [x + f * 0.322, 1.0, z], [x + f * 0.322, 1.02, z + 0.15]], [0.026, 0.036, 0.026], 7, H, 1, true); tube(k, 'granite', [[x + f * 0.322, 1.02, z], [x + f * 0.322, 1.34, z]], [0.026, 0.024], 7, H, 1, true); turn(k, 'granite', x + f * 0.322, 1.33, z, [[0.02, 0], [0.042, 0.03], [0.03, 0.065], [0, 0.075]], 9, H);
+  band('bronze', hi, hi + 0.05, 0.02, GOLD);
+  band('granite', hi + 0.05, y1, 0, PALE);
+  halos.push({ x, y: (lo + hi) / 2, z, r: wide ? 1.85 : 1.25, hex: WARM, k: 0.26, flick: 0.25 });
+  pools.push({ x, y: y0 + 0.018, z, r: wide ? 3.4 : 2.3, hex: WARM, k: 0.26, flick: 0.25 });
 }
 
-function urn(k: Kit, s: Solid) {   // vạc đồng bốn chân đựng than, khói hương mảnh
-  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
-  for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.7854, c = Math.cos(a), w = Math.sin(a), P = (r: number, y: number): V3 => [x + c * r, y, z + w * r]; tube(k, 'bronze', [P(0.56, 0), P(0.6, 0.06), P(0.5, 0.22), P(0.5, 0.42), P(0.56, 0.56)], [0.1, 0.075, 0.055, 0.075, 0.11], 9, W, 1, true); const h = [P(0.68, 0.76), P(0.8, 0.86), P(0.8, 1.02), P(0.68, 1.1), P(0.62, 1.0)]; if (i % 2) tube(k, 'bronze', h, h.map(() => 0.028), 7, W, 1, true); }
-  turn(k, 'bronze', x, 0.32, z, [[0.1, 0], [0.3, 0.03], [0.5, 0.13], [0.64, 0.3], [0.69, 0.46], [0.66, 0.58], [0.68, 0.61], [0.74, 0.63], [0.745, 0.67], [0.7, 0.7], [0.64, 0.69], [0.61, 0.6], [0.52, 0.5], [0, 0.46]], 24, W, { wrap: 3 });
-  for (const [r, y] of [[0.672, 0.34], [0.69, 0.4]]) turn(k, 'gilt', x, 0.32 + y, z, [[r - 0.01, 0], [r + 0.016, 0.012], [r - 0.01, 0.024]], 24, 0x8a7440);
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; turn(k, 'bronze', x + Math.cos(a) * 0.672, 0.79, z + Math.sin(a) * 0.672, [[0.012, 0], [0.034, 0.014], [0.034, 0.034], [0.012, 0.048]], 6, 0xd8c890); }
-  for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.13 + (i % 3) * 0.13; tube(k, 'plain', [[x + Math.cos(a) * r, 0.8, z + Math.sin(a) * r], [x + Math.cos(a + 0.5) * r * 0.6, 0.96, z + Math.sin(a + 0.5) * r * 0.6]], [0.035, 0.025], 5, 0x1c1512, 1, true); }
-  fires.push({ kind: 'bowl', x, y: 0.88, z, w: 0.84, h: 0.46, k: 0.85, seed: x }); plumes.push({ x, y: 1.3, z, size: 0.8, rise: 4.6, n: 9, alpha: 0.17, hex: 0x9aa0ac, wind: [0.24, 0.1] });
-  halos.push({ x, y: 1.1, z, r: 1.7, hex: WARM, k: 0.3, flick: 1 }); pools.push({ x, y: 0.02, z, r: 3.6, hex: 0xff8f3c, k: 0.3, flick: 1 });
-}
-
-function bell(k: Kit, s: Solid) {
-  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, y = s.y0;
-  turn(k, 'bronze', x, y, z, [[0.6, 0], [0.69, 0], [0.69, 0.05], [0.65, 0.12], [0.6, 0.26], [0.575, 0.5], [0.56, 0.85], [0.53, 1.1], [0.45, 1.28], [0.3, 1.42], [0.12, 1.49], [0, 1.5]], 26, W, { wrap: 3 });
-  turn(k, 'bronze', x, y + 0.02, z, [[0.6, 0], [0.55, 0.3], [0.5, 0.9], [0, 1.2]].reverse(), 20, 0x5a5444, { wrap: 2 });
-  for (const [h, r] of [[0.28, 0.598], [0.33, 0.592], [0.88, 0.556], [0.93, 0.553], [1.12, 0.522]]) turn(k, 'bronze', x, y + h, z, [[r - 0.008, 0], [r + 0.016, 0.012], [r - 0.008, 0.026]], 26, 0xd8cc9a);
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.2832 + 0.785, c = Math.cos(a), w = Math.sin(a); turn(k, 'bronze', x + c * 0.57, y + 0.56, z + w * 0.57, [[0.05, 0], [0.09, 0.03], [0.09, 0.1], [0.05, 0.13]], 12, 0xe0d4a4); tube(k, 'bronze', [[x + Math.cos(a + 0.785) * 0.585, y + 0.36, z + Math.sin(a + 0.785) * 0.585], [x + Math.cos(a + 0.785) * 0.558, y + 0.86, z + Math.sin(a + 0.785) * 0.558]], [0.014, 0.014], 5, 0xd8cc9a); }
-  tube(k, 'bronze', Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [x + Math.cos(a) * 0.17, y + 1.42 + Math.sin(a) * 0.3, z] as V3; }), Array(9).fill(0.05), 8, W);
-  bar(k, 'lacquer', TOWER.x0 + 0.3, 5.92, z - 0.12, TOWER.x1 - 0.3, 6.2, z + 0.12, POST, { rot: true }); tube(k, 'iron', [[x, y + 1.7, z], [x, 5.95, z]], [0.028, 0.028], 6, 0x4a4236);
+/** Kiện hàng treo ở gác canh. Chừa nguyên khoảng hở dưới đáy. */
+function hoist(k: Kit, s: Solid) {
+  const z = (s.z0 + s.z1) / 2, beam = s.y1 + 0.34;
+  crate(k, s);
+  bar(k, 'lacquer', TOWER.x0 + 0.3, beam, z - 0.12, TOWER.x1 - 0.3, beam + 0.25, z + 0.12, POST, { rot: true });
+  for (const x of [s.x0 + 0.18, s.x1 - 0.18]) {
+    bar(k, 'iron', x - 0.05, s.y0 - 0.025, s.z0 - 0.03, x + 0.05, s.y0, s.z1 + 0.03, DARK);
+    for (const p of [s.z0 - 0.026, s.z1 + 0.026]) {
+      tube(k, 'iron', [[x, s.y0, p], [x, s.y1, p], [x, beam + 0.1, z]], [0.035, 0.035, 0.035], 6, DARK);
+    }
+  }
 }
 
 function lantern(k: Kit, s: Solid) {   // đèn đá: bệ sen, thân thắt, lồng đèn giấy, mái nón
@@ -174,30 +166,12 @@ function screen(k: Kit, s: Solid) {   // bình phong đá: đế tạc, lòng ch
   for (const d of [-1, 1]) { const o: V3 = [0, 0.94, d * 0.34]; quadN(k, 'royal', [[s.x0 + 0.05, 2.27, z + d * 0.44], [s.x1 - 0.05, 2.27, z + d * 0.44], [s.x1 - 0.05, 2.46, z], [s.x0 + 0.05, 2.46, z]], [[0.05, 0], [0.05, 0], [0.45, 0.24], [0.45, 0.24]], [o, o, o, o], W); for (let i = 0; i < 34; i++) { const c = s.x0 + 0.12 + (i * (s.x1 - s.x0 - 0.24)) / 33; tube(k, 'royal', [[c, 2.29, z + d * 0.46], [c, 2.47, z + d * 0.02]], [0.04, 0.04], 5, W, 0.5); } }
   tube(k, 'granite', [[s.x0 - 0.02, 2.53, z], [s.x0 + 0.2, 2.47, z], [x, 2.46, z], [s.x1 - 0.2, 2.47, z], [s.x1 + 0.02, 2.53, z]], [0.03, 0.055, 0.055, 0.055, 0.03], 7, PALE, 1, true);
   for (const f of ['n', 's'] as Face[]) { const p = f === 'n' ? s.z0 + 0.16 : s.z1 - 0.16, d = f === 'n' ? -1 : 1; k.panel('atlas', f, x, p, 0.5, 2.06, 5.7, 0.008, ATLAS.screen); for (const [y0, y1] of [[0.4, 0.47], [2.08, 2.14]]) k.box('granite', s.x0 + 0.36, y0, Math.min(p, p + d * 0.035), s.x1 - 0.36, y1, Math.max(p, p + d * 0.035), STONE); }
-  for (const e of [-2.9, -0.9, 1.3, 2.7]) candles(k, x + e, 0.2, s.z0 + 0.04 + 0.05, 3 + ((e * 7) & 1), 0.05);
-}
-
-function tomb(k: Kit, s: Solid) {   // bệ thờ, quách đá, bửu thành: đế – cổ thắt – mặt bệ
-  const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, X = s.x1 - s.x0, D = s.z1 - s.z0, h = s.y1 - s.y0, l = LAYER[s.skin], hex = s.skin === 'lacquer' ? RED : W, cap = h * 0.12, big = s.skin === 'stone' ? 'granite' : l;
-  block(k, big, s.x0, s.y0, s.z0, s.x1, s.y0 + cap, s.z1, hex, { skip: 'b' }); block(k, big, s.x0 + 0.05, s.y0 + cap, s.z0 + 0.05, s.x1 - 0.05, s.y0 + cap * 1.6, s.z1 - 0.05, hex, { skip: 'b' });
-  block(k, l, s.x0 + 0.1, s.y0 + cap, s.z0 + 0.1, s.x1 - 0.1, s.y1 - cap, s.z1 - 0.1, hex, { skip: 'tb' }); block(k, big, s.x0 + 0.05, s.y1 - cap * 1.5, s.z0 + 0.05, s.x1 - 0.05, s.y1 - cap, s.z1 - 0.05, hex, { skip: 't' }); block(k, big, s.x0, s.y1 - cap, s.z0, s.x1, s.y1, s.z1, hex, { c: 0.03 });
-  const y0 = s.y0 + cap * 1.6 + 0.03, ph = h - cap * 3.1 - 0.06;
-  for (const f of FACES) { const ns = f === 'n' || f === 's', w = Math.min(ph, (ns ? X : D) - 0.3); k.panel('atlas', f, f === 'e' ? s.x1 - 0.1 : f === 'w' ? s.x0 + 0.1 : x, f === 'n' ? s.z0 + 0.1 : f === 's' ? s.z1 - 0.1 : z, y0, y0 + ph, w, 0.008, ATLAS.lotus); }
-  if (s.skin === 'lacquer') {   // hương án: chỉ vàng, lư hương, chân nến, nến
-    for (const y of [s.y0 + cap + 0.01, s.y1 - cap - 0.03]) for (const f of FACES) { const ns = f === 'n' || f === 's'; k.panel('gilt', f, f === 'e' ? s.x1 - 0.05 : f === 'w' ? s.x0 + 0.05 : x, f === 'n' ? s.z0 + 0.05 : f === 's' ? s.z1 - 0.05 : z, y, y + 0.022, (ns ? X : D) - 0.1, 0.004, [0, 0, 1, 1], GOLD); }
-    turn(k, 'bronze', x, s.y1, z, [[0.12, 0], [0.09, 0.03], [0.17, 0.08], [0.2, 0.16], [0.15, 0.24], [0.17, 0.29], [0.13, 0.29], [0, 0.25]], 20, W, { wrap: 2 });
-    for (let i = 0; i < 7; i++) tube(k, 'plain', [[x + (i - 3) * 0.02, s.y1 + 0.24, z + ((i * 5) % 3 - 1) * 0.02], [x + (i - 3) * 0.032, s.y1 + 0.5, z + ((i * 5) % 3 - 1) * 0.03]], [0.004, 0.003], 3, 0x8a3a28);
-    plumes.push({ x, y: s.y1 + 0.5, z, size: 0.22, rise: 1.3, n: 6, alpha: 0.2, hex: 0xb4bac4, wind: [0.06, 0.04] });
-    for (const e of [-1, 1]) if (X > 1.8) { const cx = x + e * 0.75; turn(k, 'bronze', cx, s.y1, z, [[0.1, 0], [0.09, 0.02], [0.03, 0.05], [0.024, 0.16], [0.04, 0.2], [0.024, 0.25], [0.08, 0.33], [0.075, 0.34], [0, 0.33]], 12, 0xe8dca0); turn(k, 'plain', cx, s.y1 + 0.33, z, [[0.026, 0], [0.024, 0.13], [0, 0.128]], 8, 0xc2402c); fires.push({ kind: 'candle', x: cx, y: s.y1 + 0.46, z, w: 0.05, h: 0.12 }); halos.push({ x: cx, y: s.y1 + 0.52, z, r: 0.7, hex: WARM, k: 0.34, flick: 1 }); candles(k, x + e * 1.45, s.y1, z + 0.2, 5, 0.16); }
-    if (X <= 1.8) candles(k, x + 0.45, s.y1, z, 5, 0.14);
-    pools.push({ x, y: s.y1 + 0.006, z, r: Math.min(1.1, D * 0.8), hex: WARM, k: 0.22, flick: 1 });
-  } else { candles(k, x - X * 0.3, s.y1, z + D * 0.24, 5, 0.16); if (X > 2) candles(k, x + X * 0.32, s.y1, z - D * 0.2, 4, 0.14); }
 }
 
 /** Hòm gỗ bậc nhảy: nẹp sẫm, mặt trên sơn đỏ viền vàng để nhìn xa biết là nhảy lên được. */
 function crate(k: Kit, s: Solid) {
   const e = 0.09, d = 0.02, n = Math.max(1, Math.round((s.y1 - s.y0) / 0.9)), h = (s.y1 - s.y0) / n;
-  k.box('planks', s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, W, { skip: 'b' });
+  k.box('planks', s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, W, { skip: s.shape === 'hoist' ? '' : 'b' });
   for (const x of [s.x0, s.x1]) for (const z of [s.z0, s.z1]) { const a = x < s.x1 ? x - d : x - e, c = z < s.z1 ? z - d : z - e; bar(k, 'lacquer', a, s.y0, c, a + e + d, s.y1 + 0.004, c + e + d, DARK, { skip: 'b' }); }
   for (let i = 0; i < n; i++) for (const y of [s.y0 + h * i + 0.012, s.y0 + h * (i + 1) - e]) {   // mỗi hòm một cặp nẹp ngang, hở khe giữa hai hòm chồng
     for (const z of [s.z0 - d, s.z1]) bar(k, 'lacquer', s.x0 + e, y, z, s.x1 - e, y + e - 0.012, z + d, DARK, { rot: true, skip: z < s.z0 ? 'sew' : 'new' });
@@ -212,9 +186,9 @@ function crate(k: Kit, s: Solid) {
 }
 /** Bệ đá cao: chân và gờ mũ đá sáng, mặt lát. */
 function plinth(k: Kit, s: Solid) {
-  const d = 0.05;
+  const d = 0.05, foot = s.y0 < 0 ? 0.2 : 0.26;   // bệ đứng dưới hồ: chân cao 0,26 m thì bằng đúng mặt nước, đá với nước tranh nhau; cho chìm 6 cm
   block(k, 'moss', s.x0, s.y0, s.z0, s.x1, s.y1 - 0.2, s.z1, W, { skip: 'tb', step: 0.9, shift: s.x0 * 0.37 });
-  for (const [a, c, b, e] of [[s.x0 - d, s.z0 - d, s.x1 + d, s.z0 + 0.2], [s.x0 - d, s.z1 - 0.2, s.x1 + d, s.z1 + d], [s.x0 - d, s.z0 + 0.2, s.x0 + 0.2, s.z1 - 0.2], [s.x1 - 0.2, s.z0 + 0.2, s.x1 + d, s.z1 - 0.2]]) { coping(k, 'granite', a, c, b, e, s.y0, s.y0 + 0.26, STONE, 0.9, { skip: 'b' }); coping(k, 'granite', a, c, b, e, s.y1 - 0.2, s.y1, STONE, 0.85); }
+  for (const [a, c, b, e] of [[s.x0 - d, s.z0 - d, s.x1 + d, s.z0 + 0.2], [s.x0 - d, s.z1 - 0.2, s.x1 + d, s.z1 + d], [s.x0 - d, s.z0 + 0.2, s.x0 + 0.2, s.z1 - 0.2], [s.x1 - 0.2, s.z0 + 0.2, s.x1 + d, s.z1 - 0.2]]) { coping(k, 'granite', a, c, b, e, s.y0, s.y0 + foot, STONE, 0.9, { skip: 'b' }); coping(k, 'granite', a, c, b, e, s.y1 - 0.2, s.y1, STONE, 0.85); }
   sheet(k, 'court', [s.x0 + 0.2, s.y1 - 0.004, s.z1 - 0.2], [s.x1 - 0.2, s.y1 - 0.004, s.z1 - 0.2], [s.x0 + 0.2, s.y1 - 0.004, s.z0 + 0.2], [0, 1, 0], (p) => [p[0], p[2]], W, 0.8);
 }
 
@@ -271,14 +245,21 @@ function solid(k: Kit, s: Solid) {
   switch (s.shape) {
     case 'rail': rail(k, s); return;
     case 'parapet': parapet(k, s); return;
-    case 'statue': statue(k, s); return;
-    case 'urn': urn(k, s); return;
-    case 'bell': bell(k, s); return;
+    case 'beacon': beacon(k, s); return;
+    case 'hoist': hoist(k, s); return;
     case 'lantern': lantern(k, s); return;
     case 'tree': planter(k, s); plumeria(k, s); return;
     case 'screen': screen(k, s); return;
-    case 'tomb': tomb(k, s); return;
-    case 'crate': crate(k, s); return;
+    case 'crate': {
+      // Tách lô hàng rộng thành các hòm vừa để giữ đúng tỉ lệ khoá, nẹp và mặt gỗ.
+      const count = Math.max(1, Math.round((s.x1 - s.x0) / 1.5)), width = (s.x1 - s.x0) / count;
+      if (count === 1) crate(k, s);
+      else for (let i = 0; i < count; i++) {
+        const x = s.x0 + i * width;
+        crate(k, { ...s, x0: x + 0.025, x1: x + width - 0.025 });
+      }
+      return;
+    }
     case 'plinth': plinth(k, s); return;
     case 'leap': leapPad(k, s); return;
   }
@@ -292,7 +273,7 @@ function solid(k: Kit, s: Solid) {
     if (s.y1 > 4) for (const [y, e, t] of [[s.y1 - 0.22, 0.06, 0.1], [s.y1 - 0.42, 0.035, 0.05]]) block(k, 'granite', s.x0 - e, y, s.z0 - e, s.x1 + e, y + t, s.z1 + e, PALE, { c: 0.02 });   // gờ chỉ dưới mái cổng
     return;
   }
-  if (s.skin === 'lacquer') {   // vách, khám thờ, sập: ván sơn đóng khung, chỉ vàng
+  if (s.skin === 'lacquer') {   // vách, tủ gỗ: ván sơn đóng khung, chỉ vàng
     block(k, l, s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, 0xd8c8c0, { skip: sk, c: 0.02, step: 1 }); const e = 0.022;
     for (const y of [s.y0 + 0.02, s.y1 - 0.12]) block(k, l, s.x0 - e, y, s.z0 - e, s.x1 + e, y + 0.1, s.z1 + e, POST, { c: 0.01 });
     for (const y of [s.y0 + 0.13, s.y1 - 0.15]) for (const f of FACES) k.panel('gilt', f, f === 'e' ? s.x1 : f === 'w' ? s.x0 : (s.x0 + s.x1) / 2, f === 'n' ? s.z0 : f === 's' ? s.z1 : (s.z0 + s.z1) / 2, y, y + 0.022, f === 'n' || f === 's' ? w : d, 0.006, [0, 0, 1, 1], GOLD);
@@ -334,11 +315,11 @@ function paper(k: Kit, x: number, y: number, z: number, hex = 0xff6a30, floor = 
 function details(k: Kit) {
   const H = HALL, T = TOWER, M = MOUND, flatUv = (p: V3) => [p[0], p[2]], UP: V3 = [0, 1, 0], floorOf = (l: Layer, x0: number, z0: number, x1: number, z1: number, hex: number) => sheet(k, l, [x0, 0.012, z1], [x1, 0.012, z1], [x0, 0.012, z0], UP, flatUv, hex, 1.2);
   sign(k, 'DI TÍCH CỔ', 'n', 0, -27, 4.0, 3.6); sign(k, 'DI TÍCH CỔ', 's', 0, -24, 4.0, 3.6);
-  sign(k, 'ĐIỆN U MINH', 'n', 0, H.z0 + 0.3 - 0.21, 5.55, 3.2); sign(k, 'GÁC VỌNG NGUYỆT', 'w', T.x0 + 0.2, -9.5, 5.75, 2.8);
-  sign(k, 'HẦM HUYỀN THẠCH', 'w', M.x0, 14, 2.56, 1.6); sign(k, 'HẦM HUYỀN THẠCH', 'e', M.x1, 20.8, 2.56, 1.6); sign(k, 'ĐÀI TINH TÚ', 's', 0, ALTAR.z1, 0.5, 2.4);
-  // Khám thờ giữa lầu + vách sau bệ thờ: cửa chạm
+  sign(k, 'SẢNH TRUNG TÂM', 'n', 0, H.z0 + 0.3 - 0.21, 5.55, 3.2); sign(k, 'GÁC CANH', 'w', T.x0 + 0.2, -9.5, 5.75, 2.8);
+  sign(k, 'HẦM ĐÁ', 'w', M.x0, 14, 2.56, 1.6); sign(k, 'HẦM ĐÁ', 'e', M.x1, 20.8, 2.56, 1.6); sign(k, 'ĐÀI QUAN SÁT', 's', 0, ALTAR.z1, 0.5, 2.4);
+  // Tủ trên lầu và vách sau dãy hòm ở sảnh
   for (const f of ['n', 's'] as Face[]) k.panel('atlas', f, 0, f === 'n' ? 3.9 : 5.7, DECK + 0.18, DECK + 1.93, 3.7, 0.01, ATLAS.carved);
-  k.panel('atlas', 'n', 0, 6.6, 1.36, 3.02, 4.5, 0.01, ATLAS.carved); k.panel('atlas', 's', 0, 7, 0.17, 3.02, 4.5, 0.01, ATLAS.carved);
+  k.panel('atlas', 'n', 0, 6.6, 1.36, 3.02, 4.5, 0.01, ATLAS.plan); k.panel('atlas', 's', 0, 7, 0.17, 3.02, 4.5, 0.01, ATLAS.carved);
   // Cổng: khung vòm đá
   for (const [a, b, h, z0, z1] of [[-2, 2, 3.7, -27, -24], [-7.4, -5, 2.9, -27, -24], [5, 7.4, 2.9, -27, -24]]) for (const [z, n] of [[z0, -1], [z1, 1]]) { const e = z + n * 0.05, lo = Math.min(z, e), hi = Math.max(z, e), t = 0.24; for (const x of [a - t, b]) for (let y = 0.42, i = 0; y < h - 0.01; i++) { const q = Math.min(h, y + 0.5 + hash(i, x) * 0.25); block(k, FINE, x, y + 0.004, lo, x + t, q - 0.004, hi, STONE, { c: 0.015, shift: i }); y = q; } const n2 = Math.round((b - a + t * 2) / 0.55) | 1, w = (b - a + t * 2) / n2; for (let i = 0; i < n2; i++) { const key = i === (n2 - 1) / 2; block(k, FINE, a - t + i * w + 0.004, h, lo, a - t + (i + 1) * w - 0.004, h + t + (key ? 0.08 : 0), hi, key ? W : STONE, { c: 0.015, shift: i }); } }
   // Khung cửa điện
@@ -348,7 +329,10 @@ function details(k: Kit) {
   for (const [x0, z0, x1, z1] of [[H.x0, H.z0, H.x1, H.z1], [T.x0, T.z0, T.x1, T.z1]]) for (const [a, c, b, d] of [[x0 - 0.05, z0 - 0.05, x1 + 0.05, z0], [x0 - 0.05, z1, x1 + 0.05, z1 + 0.05], [x0 - 0.05, z0, x0, z1], [x1, z0, x1 + 0.05, z1]]) { bar(k, 'lacquer', a, DECK - 0.28, c, b, DECK - 0.03, d, POST, { rot: true }); }
   for (let x = T.x0 + 1; x < T.x1; x += 1.5) bar(k, 'lacquer', x - 0.08, DECK - 0.45, T.z0 + 0.1, x + 0.08, DECK - 0.3, T.z1 - 0.1, DARK);
   for (let x = 12.4; x < 30; x += 1.6) bar(k, 'lacquer', x - 0.07, DECK - 0.44, 1.05, x + 0.07, DECK - 0.3, 4.15, DARK);
-  for (const z of [2.6, 7.4]) block(k, 'lacquer', H.x0 + 0.6, DECK - 0.52, z - 0.11, H.x1 - 0.6, DECK - 0.3, z + 0.11, POST, { c: 0.02, skip: 't' });
+  // Dầm gặp lỗ sàn thì dừng ở dầm viền dọc mép lỗ, không vắt ngang đường nhảy lên lầu (người dùng 2027-01-02)
+  const hole = HATCHES.hall, trim = hole.x0 - 0.2;
+  for (const z of [2.6, 7.4]) block(k, 'lacquer', H.x0 + 0.6, DECK - 0.52, z - 0.11, z > hole.z0 && z < hole.z1 ? trim : H.x1 - 0.6, DECK - 0.3, z + 0.11, POST, { c: 0.02, skip: 't' });
+  block(k, 'lacquer', trim, DECK - 0.52, 2.71, hole.x0 - 0.02, DECK - 0.3, H.z1 - 0.6, POST, { c: 0.02, skip: 't' });
   for (let x = H.x0 + 1.4; x < H.x1 - 0.8; x += 1.05) if (x < 8.5) bar(k, 'lacquer', x - 0.05, DECK - 0.4, H.z0 + 0.6, x + 0.05, DECK - 0.301, H.z1 - 0.6, DARK, { skip: 't' });
   floorOf('court', H.x0 + 0.1, H.z0 + 0.1, H.x1 - 0.1, H.z1 - 0.1, 0xf0ece4);
   // Đèn lồng
@@ -376,7 +360,7 @@ function details(k: Kit) {
   for (const x of [C.x0, C.x1 - C.bar]) bar(k, 'iron', x - 0.02, C.doorH, C.door[0], x + C.bar + 0.02, C.doorH + 0.12, C.door[1], 0x7a6a5c);   // đà sắt ngang cửa: phải ngồi mới chui qua
   sign(k, 'CŨI SẮT', 'w', C.x0 - 0.03, (C.door[0] + C.door[1]) / 2, 2.34, 1.5); paper(k, (C.x0 + C.x1) / 2, C.h, (C.z0 + C.z1) / 2, 0xff9a48);
   floorOf('stone', C.x0, C.z0, C.x1, C.z1, 0xf0ece0);
-  // Miếu Sơn Linh, nhà bia: biển trên cửa, khung cửa, bậu ô bắn, đèn
+  // Trạm Tây Bắc, Kho Đông Nam: biển trên cửa, khung cửa, bậu ô bắn, đèn
   for (const h of HUTS) {
     const [d0, d1] = hutDoor(h), dx = h.side > 0 ? h.x1 : h.x0, fz = h.face > 0 ? h.z1 : h.z0, x0 = h.side > 0 ? dx - 0.54 : dx - 0.04, x1 = x0 + 0.58;
     sign(k, h.sign, h.side > 0 ? 'e' : 'w', dx, (d0 + d1) / 2, 2.6, 1.7);
@@ -433,10 +417,10 @@ function material(l: Layer): THREE.Material {
   if (l === 'far') { const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x9a8f94 }); m.name = 'colang-far'; return m; }
   if (l === PINE) { const m = new THREE.MeshBasicMaterial({ map: pineTexture(), vertexColors: true, color: 0xa39ba6, alphaTest: 0.4, side: THREE.DoubleSide }); m.name = 'colang-thong'; return hazed(m, HAZE); }
   if (l === LEAF || l === LITTER) return leafMat(`colang-${l}`);
-  if (l === 'atlas') { const map = atlas(), m = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }); m.name = 'sign'; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -8; m.userData.roughness = 0.62;   // chữ luôn thắng tấm gỗ sơn phía sau (-1): nhìn xa, xiên không mất chữ
+  if (l === 'atlas') { const map = atlas(), m = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }); m.name = 'sign'; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -12; m.userData.roughness = 0.62;   // chữ luôn thắng tấm gỗ sơn phía sau (-1): nhìn xa, xiên không mất chữ
   return m; }
   const o: Look = l === BARK ? { skin: 'bark', cast: true } : LOOK[l] ?? {}, s = o.skin ? skin3(o.skin) : null, m = new THREE.MeshLambertMaterial({ map: s?.map ?? null, vertexColors: true });
-  if (l === 'lacquer') { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1; }   // gờ gỗ ốp sát mặt tường: luôn thắng tường, khỏi nháy
+  if (l === 'lacquer') { m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -6; }   // gờ gỗ ốp sát mặt tường: luôn thắng tường, khỏi nháy
   m.name = `colang-${l}`; m.userData.roughness = o.rough ?? 1; if (o.metal) m.userData.metalness = o.metal;
   if (s) { m.emissive.setHex(0xffffff); m.emissiveMap = s.map; m.emissiveIntensity = o.fill ?? FILL; m.userData.normalMap = s.normalMap; m.userData.normalScale = o.normal ?? 1; m.userData.roughnessMap = s.roughnessMap; } else m.userData.surface = -1;
   return o.age ? aged(m, o.age) : m;
@@ -461,7 +445,7 @@ export const coLangReady = () => !!ready;
 export function* coLangSteps(): Generator<void, void, void> {
   const k = new Kit(), group = new THREE.Group();
   group.name = 'co-lang';
-  for (const a of [fires, halos, plumes, pools, swarms]) a.length = 0;
+  for (const a of [fires, halos, pools, swarms]) a.length = 0;
   ground(k);
   yield;
   for (const s of SOLIDS) solid(k, s);
@@ -473,17 +457,19 @@ export function* coLangSteps(): Generator<void, void, void> {
   litter(k, paved); scenery(k);
   yield;
   const put = (g: THREE.BufferGeometry, m: THREE.Material, name: string, o: { cast?: boolean; receive?: boolean; hit?: boolean; order?: number } = {}) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = !!o.cast; q.receiveShadow = !!o.receive; if (!o.hit) q.userData.noBulletHoles = true; q.renderOrder = o.order ?? 0; group.add(q); return q; };
+  const outer = (q: THREE.Mesh) => { q.userData.far = true; };   // cảnh ngoài tường: mức đồ họa Thấp không vẽ
   for (const l of k.layers) {
     const g = k.geometry(l)!, o = LOOK[l], w = o?.weather, lit = l !== 'glow' && l !== 'far' && l !== PINE;
     if (w) weather(g, w);
-    put(g, material(l), `colang-${l}`, { cast: o?.cast ?? l === BARK, receive: lit, hit: !!o || l === 'atlas' || l === BARK });
+    const q = put(g, material(l), `colang-${l}`, { cast: o?.cast ?? l === BARK, receive: lit, hit: !!o || l === 'atlas' || l === BARK });
+    if (l === PINE || l === 'far') outer(q);
     yield;
   }
   dropNoise(); near.clear();
   yield;
-  { const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); m.name = 'colang-nui'; put(mountains(), m, 'colang-nui'); }
-  { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }); m.name = 'colang-suong'; put(mistGeometry(), m, 'colang-suong', { order: -1 }); }
-  group.add(grassField(leafMat('colang-co'), paved), buildFlames({ fires, plumes, halos }), buildGlims(pools, swarms));
+  { const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); m.name = 'colang-nui'; outer(put(mountains(), m, 'colang-nui')); }
+  { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }); m.name = 'colang-suong'; outer(put(mistGeometry(), m, 'colang-suong', { order: -1 })); }
+  group.add(grassField(leafMat('colang-co'), paved), buildFlames({ fires, halos }), buildGlims(pools, swarms));
   const water = pondWater(), u = water.uniforms;
   for (const [a, b] of [[POND.x0, POND_BRIDGE.x0], [POND_BRIDGE.x1, POND.x1]]) {
     const g = new THREE.PlaneGeometry(b - a, POND.z1 - POND.z0); g.rotateX(-Math.PI / 2);

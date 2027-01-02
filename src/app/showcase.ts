@@ -32,9 +32,7 @@ export class Speed {
 /** "còn 40 giây", "còn 3 phút". */
 export const timeLeft = (s: number) => (s < 60 ? `còn ${Math.max(1, Math.ceil(s))} giây` : `còn ${Math.ceil(s / 60)} phút`);
 
-/** Thẻ hiện lúc mở launcher: thẻ xem lần trước; nếu là bản đồ thì theo bản đồ đang chọn trong sảnh. Chưa có gì thì thẻ đầu. */
-export function firstShow(last: string | null, map?: string): number {
-  const seen = SHOWS.find((s) => s.id === last);
-  const id = seen?.group === 'fun' ? seen.id : SHOWS.some((s) => s.group === 'map' && s.id === map) ? map : seen?.id;
-  return Math.max(0, SHOWS.findIndex((s) => s.id === id));
+/** Thẻ hiện lúc mở launcher: luôn là Đặt lõi, ở bản đồ đang chọn trong sảnh (người dùng 2027-01-01). Không nhớ chế độ giải trí xem lần trước. */
+export function firstShow(map?: string): number {
+  return Math.max(0, SHOWS.findIndex((s) => s.group === 'map' && s.id === map));
 }

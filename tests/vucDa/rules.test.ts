@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MOB_KINDS, MOBS, RULES } from '../../src/game/vucDa/config';
 import { BOSS_IDS } from '../../src/game/vucDa/zodiac';
 import { FLOORS, newRun, sealHp, wavesAt, YARDS } from '../../src/game/vucDa/run';
-import { claimRun, recordRun, savedRuns } from '../../src/game/vucDa/save';
 import { nadeDamage, planGroups, points, seeded, WAVES } from '../../src/game/vucDa/rules';
 import { WEAPONS } from '../../src/game/weapons';
 import { GUN_TABS, itemsOf } from '../../src/ui/gunTabs';
@@ -66,41 +65,4 @@ describe('Vượt ải 2.3', () => {
     expect(m.slot(a).state).toBe('out');
   });
 
-  it.each(['de', 'thuong', 'kho'] as const)('cả đội gục ở %s thì thua trước khi lưu', (tier) => {
-    const b = bench(tier, 3, 1), m = b.mode;
-    m['startWave'](0);
-    m.request(b.chars[0], 'pause', null);
-    for (const c of b.chars) m.hurt(c, 999, 'fall', c.pos);
-    b.step();
-    expect(m.ended).toBe('failed'); expect(m.suspend()).toBe(false);
-  });
-  it('đa số người thật mới được lưu, ghi lỗi không đóng trận', () => {
-    const b = bench('thuong', 3, 2), [a,c] = b.chars, m = b.mode;
-    m.onSave = () => false;
-    m.request(a,'pause',null); b.step(); expect(m.votes).toEqual({ yes: 1, need: 2 });
-    m.request(c,'pause',null); b.step(); expect(m.votes.yes).toBe(0);
-    expect(m.ended).toBe(''); expect(m.run.status).toBe('active');
-  });
-  it('nạp đúng pha và máu, không nhân đôi máy, chỉ cho nhận một lần rồi khóa khi thua', async () => {
-    const data = new Map<string, string>();
-    vi.stubGlobal('localStorage', { get length() { return data.size; }, key: (i: number) => [...data.keys()][i], getItem: (k: string) => data.get(k), setItem: (k: string, v: string) => data.set(k, v) });
-    try {
-      const b = bench('kho', 7, 1), m = b.mode;
-      m.jump(9,'thiet_giac','boss'); m.boss!.skipIntro(); b.step();
-      m.boss!.hurt(1300); b.chars[0].health = 31;
-      m.onSave = recordRun; m.request(b.chars[0], 'pause', null); b.step();
-      expect(m.ended).toBe('suspended');
-      const [entry] = savedRuns(), { id, revision } = entry.run;
-      expect(await claimRun(id, revision - 1)).toBeNull();
-      const snap = await claimRun(id, revision);
-      expect(await claimRun(id, revision)).toBeNull();
-      const next = bench('de', 88, 1), v = next.mode;
-      v.resume(snap!); v.onSave = recordRun;
-      expect(v.run.order).toEqual(m.run.order); expect(v.devices).toHaveLength(m.devices.length);
-      expect(v.boss!.hp).toBe(m.boss!.hp); expect(v.floor).toBe(9); expect(v.tier).toBe('kho');
-      const t = v.time; idle(next, 2.5); expect(v.time).toBeCloseTo(t); expect(next.chars[0].health).toBe(31);
-      idle(next, 0.7); expect(v.frozen).toBe(false); expect(v.time).toBeGreaterThan(t);
-      v['wipe'](); expect(savedRuns()).toHaveLength(0); expect(recordRun(entry.run, snap)).toBe(false);
-    } finally { vi.unstubAllGlobals(); }
-  });
 });

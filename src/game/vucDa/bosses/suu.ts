@@ -5,6 +5,7 @@ import { FOOT, HAND, suuHinh } from './suu_hinh';
 import { singing, type Voice } from '../mouth';
 import { SuuFx } from './suu_fx';
 import { fitArmor } from './suu_giap';
+import { heading, hooves, pose, WAY } from './suu_vao';
 
 /** Tư thế chuẩn: bốn chân cúi cày (pha 1), đứng chống búa (pha 2), đứng ưỡn ngực giương búa (pha 3). */
 const QUAD: Partial<The> = { y: 2.95, z: 1.8, pit: 0, ben: 0, nec: 0, hp: -0.34, lg: 1, rg: 1, la: 0, ra: 0, lgx: 1.45, rgx: 1.45, lgz: 1.36, rgz: 1.36, lfx: 1.18, rfx: 1.18, lfz: -1.74, rfz: -1.74, lo: 0.25, ro: 0.25, lf: 0, rf: 0 };
@@ -17,13 +18,13 @@ class SuuView extends Hinh implements BossView {
   readonly fx = new SuuFx(this.k);
   readonly m = new Thu(this.k, HAND, FOOT, QUAD);
   /** Búa: chỗ nắm tay phải (ngang, cao, ra trước) so với ngực, cán ngả trước / sau, sang bên; gl, gr: hai tay có nắm; gd: búa nằm dưới đất. Đền: nghiêng, mái tách, tường nhấc, mặt trời. */
-  readonly e = new So({ bx: 0.6, by: -1.25, bz: 1.55, bp: -0.2, br: -0.75, gl: 1, gr: 1, gd: 0, dr: 0, dp: 0, mai: 0, tu: 0, nhat: 0, lo: 0.6, mat: 1.8 });
+  readonly e = new So({ bx: 0.6, by: -1.25, bz: 1.55, bp: -0.2, br: -0.75, gl: 1, gr: 1, gd: 0, dr: 0, dp: 0, mai: 0, tu: 0, nhat: 0, lo: 0.6, mat: 1.8, /** Lúc nói: hất cả núi lên vai. */ nang: 0 });
   constructor() { super(); this.root = this.k.root; this.root.scale.setScalar(this.m.size = 0.92); this.reset(); }
   reset() { super.reset(); this.fx.reset(); this.m.fresh(); this.lit.k1=0; }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
     const stand = ph < 1 ? 0 : ph === 1 ? this.m2 : 1, two = stand > 0.5;
-    let rate = 7, air = 0, shake = 0, fly = -1, back = 0, side = 0;
+    let rate = 7, air = 0, shake = 0, fly = -1;
     e.home(); m.put(QUAD); if (stand > 0) for (const n of Object.keys(UP2) as (keyof The)[]) g[n] = mix(g[n], mix(UP2[n]!, UP3[n]!, this.m3), stand);
     g.lx = mix(1.5, g.lx, stand); g.jaw = .217; g.hy = g.hr = g.nyw = g.twi = g.crl = g.rol = g.yaw = g.x = g.lfy = g.rfy = g.lfp = g.rfp = g.lu = g.ru = 0; g.lb = g.rb = g.lc = g.rc = 0;
     // Giữ thế búa riêng của từng pha cả khi ngắm và lấy đà.
@@ -46,23 +47,8 @@ class SuuView extends Hinh implements BossView {
     const see = m.aim(b, b.yaw, 0.95);
     if (st !== 'dead' && st !== 'exposed' && st !== 'intro') { g.nyw = see * 0.35; g.hy = see * 0.5; if (two) g.twi = see * 0.15; }
 
-    if (st === 'intro') {
-      // Cào đường ray, lao chéo vào giữa sân rồi hất sừng tung đất.
-      const i=b.introT,run=1-span(i,1.106,2.733);
-      back=2.326*run; side=-6.546*run; rate=13;
-      const paw=span(i,.13,.432)-span(i,.518,.717), dive=span(i,.581,1.131)-span(i,2.518,2.861);
-      const toss=span(i,2.472,2.94)-span(i,3.123,3.59), glare=span(i,3.262,3.81)-span(i,4.28,4.707);
-      const coil=span(i,4.295,4.599)-span(i,4.671,4.971), roar=span(i,4.654,5.012)-span(i,5.442,5.936);
-      const land=span(i,5.482,5.754)-span(i,5.78,6.165);
-      g.ru=.503*paw+.628*roar; g.rgz+=.821*paw+.494*roar; g.lu=.246*roar;
-      g.pit+=-.093*dive+.178*toss+.162*roar-.126*land;
-      g.y+=-.186*dive-.23*coil+.104*roar-.196*land;
-      g.nec+=-.088*dive+.213*toss+.248*roar-.231*coil;
-      g.hp=-.196-.11*dive+.289*toss+.398*roar-.22*coil;
-      g.nyw=-.296*run; g.hy=-.276*run+.215*glare; g.hr=.098*glare-.113*toss;
-      g.jaw=.21+.481*toss+.492*roar; g.rol=-.069*paw+.105*toss;
-      x.lo=.64+2*roar; x.mat=1.658+1.918*roar; shake=roar*.38+land*.73;
-    } else if (st === 'warn' || st === 'track' || st === 'select') {
+    if (st === 'intro') { rate = 45; shake = pose(b, g, x, t); }   // phim ra mắt: cả dáng lẫn đường đi ở suu_vao.ts
+    else if (st === 'warn' || st === 'track' || st === 'select') {
       const w = st === 'warn' ? up : 0.15 * span(el, 0, 0.5); x.mat = 1.8 + 1.8 * w;
       if (a === 'A') {
         // Ghì sừng xuống ray, cào móng hai nhịp.
@@ -122,10 +108,9 @@ class SuuView extends Hinh implements BossView {
       x.mai=1-span(el,1.332,2.487); x.nhat=1-span(el,.747,2.286);
     }
     if (this.first) { Object.assign(m.q, g); e.snap(); this.first = false; } else { m.blend(rate, dt); e.blend(Math.max(rate, 6), dt); }
-    const sYaw=Math.sin(b.yaw), cYaw=Math.cos(b.yaw);
-    const wx=b.x+sYaw*back+cYaw*side, wz=b.z+cYaw*back-sYaw*side;
-    this.root.position.set(wx,b.y,wz); this.root.rotation.y=b.yaw;
-    m.steps(wx, wz, b.yaw, dt, 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 0 : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
+    const film=st==='intro', at=film?WAY.at(b,b.introT):b, yaw=film?b.yaw-heading(b.introT):b.yaw;
+    this.root.position.set(at.x,at.y,at.z); this.root.rotation.y=yaw;
+    m.steps(at.x, at.z, yaw, dt, 1 - stand); if (film) hooves(b, m, at.x, at.z, yaw); m.sway(t, 1 - stand, st === 'dead' ? 0 : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
     m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve(air); m.chain('du', 4, 'hips', two ? -0.54 * stand : 0, two ? .94 : 0, two ? 0.12 : 0.02, 0, 0.12 + 0.1 * m.run, t);
     // Lúc quỳ, nằm thì đuôi trải trên mặt đất chứ không cắm xuống.
     for (let i = 1; i < 4; i++) {
@@ -164,7 +149,7 @@ class SuuView extends Hinh implements BossView {
       H.position.set(0,0,0); H.quaternion.identity(); H.scale.setScalar(.001);
     }
     // Núi giữ gần thẳng đứng khi thân dựng lên; mái tách, tường rơi, mặt trời mọc.
-    k.nudge('nui', 0, 0, 0, -0.84 * tilt + q.dp * 0.3, 0, -m.q.rol * 0.5); B.nui.position.y += 0.62 * clamp(tilt); k.tow('nui'); k.nudge('den', 0, 0, 0, q.dp * 0.5, 0, q.dr); k.tow('den');
+    k.nudge('nui', 0, 0, 0, -0.84 * tilt + q.dp * 0.3, 0, -m.q.rol * 0.5); B.nui.position.y += 0.62 * clamp(tilt) + 0.85 * q.nang; B.nui.position.z -= 0.35 * q.nang; k.tow('nui'); k.nudge('den', 0, 0, 0, q.dp * 0.5, 0, q.dr); k.tow('den');
     const quake = Math.max(0, q.mai); for (const s of [-1, 1]) { k.nudge(s < 0 ? 'maiL' : 'maiR', s * 0.62 * quake, 0.12 * quake, 0, 0, 0, -s * 0.62 * quake); }
     B.nhat.scale.setScalar(Math.max(.001,q.nhat*1.348));
     k.nudge('nhat',0,3.091*q.nhat+.086*Math.sin(t*1.671),.282,0,0,-t*.127);

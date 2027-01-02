@@ -27,13 +27,12 @@ describe('launcher', () => {
     for (let t = 3; t <= 20; t++) v.add(t, 400 + (t - 2) * 1000);
     expect(v.add(21, 19400)).toBeCloseTo(1000, 5);   // đoạn chậm lúc đầu không còn kéo số xuống
   });
-  it('mở launcher: hiện lại thứ chơi lần trước', () => {
-    const id = (last: string | null, map?: string) => SHOWS[firstShow(last, map)].id;
-    expect(id(null)).toBe('hue');
-    expect(id('infection', 'da_nang')).toBe('infection');
-    expect(id('hue', 'da_nang')).toBe('da_nang');   // vào sảnh đổi bản đồ rồi thì theo sảnh
-    expect(id(null, 'sai_gon')).toBe('sai_gon');
-    expect(id('khong-co', 'khong-co')).toBe('hue');
+  it('mở launcher: luôn ở Đặt lõi, theo bản đồ đang chọn', () => {
+    const id = (map?: string) => SHOWS[firstShow(map)].id;
+    expect(id()).toBe('hue');
+    expect(id('sai_gon')).toBe('sai_gon');   // theo bản đồ đang chọn trong sảnh
+    expect(id('vucda')).toBe('hue');         // luôn mở ở Đặt lõi, không mở ở chế độ giải trí
+    expect(id('khong-co')).toBe('hue');
   });
   it('thời gian còn lại', () => { expect([timeLeft(0.2), timeLeft(39.1), timeLeft(61)]).toEqual(['còn 1 giây', 'còn 40 giây', 'còn 2 phút']); });
 });

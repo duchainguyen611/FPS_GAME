@@ -42,6 +42,13 @@ export interface Side {
   /** Số lần đã làm xong ở ải này. */ done: number;
   /** Súng cả đội còn mạnh lên tới lúc này (thưởng lần xong gần nhất); 0: chưa có. */ boost: number;
 }
+/** Cách kết liễu boss bằng việc riêng của ải, thay cho `how` khi boss đã hoá điên. Boss đứng đâu cũng trúng nên không phải dụ. */
+export const SIDE_BOSS: Record<SideKind, string> = {
+  can: 'Hạ quái nhặt sọt than, đặt đủ sọt lên cân, cân nổ hạ boss', lat: 'Giữ F ở cả hai cần lật, than đổ ập lên boss', voi: 'Bắn vỡ cả hai van, vòi nước quật ngã boss',
+  ray: 'Bắn vỡ hết đá chặn ray, toa than lao vào boss', hon: 'Hạ đủ quái quanh bia đang sáng, bia nổ hạ boss', lo: 'Giữ F kéo bễ tới khi đủ nóng, xỉ nóng chảy vào boss',
+  bay: 'Bắn đứt cả bốn dây bẫy, chông trúc đâm lên boss', guong: 'Đứng vào bệ gương, nhìn thẳng vào boss để rọi', dua: 'Chạy đủ các mốc kịp giờ, lửa bùng lên đốt boss',
+  bang: 'Bắn rơi cả bốn nhũ băng, băng đâm xuyên boss', set: 'Bắn đủ ba cuộn dây trong vài giây, sét đánh boss', trong: 'Nhìn trống nháy, bắn lại đúng thứ tự để hạ boss',
+};
 /** Tên, cách làm và đòn đánh quái khi xong (`hit`, chỉ ghi khi `how` chưa nói), hiện trên HUD. */
 export const SIDE_TEXT: Record<SideKind, { name: string; how: string; hit?: string }> = {
   can: { name: 'Cân than', how: 'Nhặt sọt than quái rơi, đem đặt lên bàn cân', hit: 'nổ sóng quanh cân' }, lat: { name: 'Lật toa', how: 'Giữ F ở cần lật, đổ than đè quái' }, voi: { name: 'Xả van', how: 'Bắn van áp lực, vòi nước đẩy lùi quái' },
@@ -52,6 +59,6 @@ export const SIDE_TEXT: Record<SideKind, { name: string; how: string; hit?: stri
 /**
  * Sự kiện trình diễn, gửi qua `VucDaMode.fx`: { k: 'side', e, s: SideKind, x, y, z, ... }.
  * step: xong một bước (hon: thêm tx, ty, tz là chỗ bia hồn bay về); fail: hỏng lượt; done: xong cả việc; dump (lat) / jet (voi) / pour (lo): thêm yaw, len, w, dur (jet còn có arc: góc quét);
- * nova (can, hon, trong): thêm r; trap (bay) / ice (bang): thêm r; chain (set): thêm pts [x, y, z, …]; dash (ray): thêm yaw, len.
+ * nova (can, hon, trong; lúc kết liễu boss còn có dua, guong, nổ ngay chỗ boss): thêm r; trap (bay) / ice (bang): thêm r; chain (set): thêm pts [x, y, z, …]; dash (ray): thêm yaw, len.
  */
 export type SideFxKind = 'step' | 'fail' | 'done' | 'dump' | 'jet' | 'pour' | 'nova' | 'trap' | 'ice' | 'chain' | 'dash';

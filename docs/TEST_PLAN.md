@@ -22,6 +22,8 @@ Ghi chú: thư mục làm việc có thay đổi chưa commit (src/ai, src/game�
 | T4 Playtest bot ngắn | `npm run playtest -- --trials=10 --ticks=900` | Thay đổi gameplay, AI, map, va chạm, mạng | Chặn nếu có phát hiện mới đã xác nhận |
 | T5 Vòng đầy đủ | `npm run playtest -- --trials=4 --full-round --ticks=10000` | Thay đổi luật trận, bom, kinh tế | Chặn |
 | T6 Cân bằng | `npm run sim:balance` | Thay đổi map, kinh tế, vũ khí | Cảnh báo |
+| T6b Đồng đội bot | `node scripts/bot-choi-thu.mjs`, thêm `--cu` để so | Thay đổi não bot | Cảnh báo |
+| T6c 10 bot đấu nhau | `node scripts/bot-10.mjs`, thêm `--cu` để xem bản đã commit, `--dau` để não mới đấu não đã commit | Thay đổi não bot, lưới đi lại | Cảnh báo |
 | T7 Quét map | `map-holes`, `trap-scan`, `float-hole-scan` | Thay đổi hình học | Chặn nếu có lỗ mới |
 | T8 Ảnh bằng chứng | script `*-shots.mjs` | Thay đổi người chơi nhìn thấy | Chặn (ảnh phải tồn tại) |
 | T9 Hiệu năng | `gfx-cost.mjs`, `sim --profile` | Đồ họa, AI, hoạt ảnh | Chặn nếu vượt ngân sách |

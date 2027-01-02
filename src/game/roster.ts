@@ -9,7 +9,7 @@ import type { Team } from './character';
 export type RosterOutfit = 'police' | 'thief';
 export type RosterId = `CT0${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}` | `T0${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 /** Mẫu dựng lúc nạp từ file có sẵn (assets.ts): khuôn mặt đặc nhiệm mới, hoặc trang phục khủng bố mới. */
-export type RosterLook = 'ct_face_a' | 'ct_face_b' | 'ct_face_c' | 't_denim' | 't_the_thao' | 't_kaki';
+export type RosterLook = 'ct_face_a' | 'ct_face_b' | 'ct_face_c' | 't_xam_tro' | 't_denim' | 't_the_thao' | 't_kaki';
 
 export interface RosterEntry {
   id: RosterId;
@@ -33,7 +33,7 @@ export const ROSTER: readonly RosterEntry[] = [
   { id: 'T01', outfit: 'thief', name: 'Áo chống nắng', file: 'thief_ao_chong_nang' },
   { id: 'T02', outfit: 'thief', name: 'Hoodie', file: 'thief_hoodie' },
   { id: 'T03', outfit: 'thief', name: 'Sơ mi hoa', file: 'thief_so_mi_hoa' },
-  { id: 'T04', outfit: 'thief', name: 'Áo cộc xăm trổ', file: 'thief_xam_tro' },
+  { id: 'T04', outfit: 'thief', name: 'Áo cộc xăm trổ', file: 'thief_xam_tro', look: 't_xam_tro' },
   { id: 'T05', outfit: 'thief', name: 'Khăn rằn', file: 'thief_khan_ran' },
   { id: 'T06', outfit: 'thief', name: 'Áo khoác denim', file: 'police_canh_sat_khu_vuc', look: 't_denim' },
   { id: 'T07', outfit: 'thief', name: 'Áo khoác thể thao', file: 'police_hinh_su', look: 't_the_thao' },

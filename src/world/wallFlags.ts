@@ -87,10 +87,8 @@ export const WALL_FLAGS: Record<string, WallFlag[]> = {
  * giữ nguyên, đổi thành true là cờ hiện lại. Cờ trên công trình ngoài map (landmarks.ts) không theo công tắc này.
  */
 export const FLAGS_IN_PLAY: boolean = false;
-/** Cờ của mô hình Đà Nẵng nằm ngoài khu đi lại được (đỉnh cột x, z): vẫn để. */
-const OUTSIDE_FLAGS: Record<string, [number, number][]> = {
-  da_nang: [[-12.8, 71.9], [-1.2, 72.9], [15.2, 71.9], [50, 51.6]],
-};
+/** Cờ của mô hình map vẫn để dù FLAGS_IN_PLAY tắt (đỉnh cột x, z). Trống: người dùng 2027-01-01 bảo xóa tất cả lá cờ, kể cả cờ trên ghe Phố Biển. */
+const OUTSIDE_FLAGS: Record<string, [number, number][]> = {};
 const isOutside = (mapId: string, f: { top: readonly number[] }) =>
   (OUTSIDE_FLAGS[mapId] ?? []).some(([x, z]) => Math.hypot(f.top[0] - x, f.top[2] - z) < 0.5);
 /** Các lá cờ của mô hình map được vẽ. */

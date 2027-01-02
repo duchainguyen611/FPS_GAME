@@ -112,6 +112,6 @@ export function lightUp(gun: THREE.Object3D, kind: LightKind | null, time: numbe
   for (const { host, mesh } of s.list) {
     if (swap) { mesh.material = materials()[kind]; mesh.visible = true; }
     if (mesh.geometry !== host.geometry) mesh.geometry = host.geometry;   // tháo hoặc gắn giảm thanh thì lưới gốc đổi
-    if (mesh.layers.mask !== host.layers.mask) mesh.layers.mask = host.layers.mask;
+    if (mesh.layers.mask !== gun.layers.mask) mesh.layers.mask = gun.layers.mask;   // theo cả khẩu: mảnh gốc có thể đang ẩn vì đã gộp (shadeMerge.ts)
   }
 }

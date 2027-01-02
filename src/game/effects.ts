@@ -3,6 +3,8 @@ import { bulletHoleTexture, muzzleFlashTexture } from './graphics';
 import type { WallMark } from './infection/wallMarks';
 import { SurfaceGrid } from './surfaceGrid';
 import { ArcFx } from './arcFx';
+import { Blasts, type BlastKind } from './blastFx';
+import { GasFx } from './gasFx';
 
 /** Màu vệt đạn thường. */
 const TRACER_COLOR = 0xffe6a0;
@@ -381,7 +383,11 @@ function clawTexture() {
 
 const _zAxis = new THREE.Vector3(0, 0, 1), _mark = new THREE.Vector3(), _markX = new THREE.Vector3(), _markY = new THREE.Vector3(), _markQ = new THREE.Quaternion();
 /** Vết đạn, tia lửa/mảnh vụn, đường đạn, lửa đầu nòng (gom pool để không tạo rác). */
+/** Đèn điểm dùng chung: màu theo nguồn; ánh lửa bom xăng: cường độ, tầm (m), chỉ khi mắt ở trong khoảng `near` (m). */
+const LAMP = { muzzle: 0xffb050, blast: 0xffa058, fire: 0xff7a2a, fireK: 16, fireRange: 9, near: 26 } as const;
+
 export class Effects {
+  private muzzleAt = new THREE.Vector3();
   /** Vết đạn: 1 InstancedMesh = 1 lệnh vẽ cho cả 150 vết. */
   private decals: THREE.InstancedMesh;
   private readonly D = 150;
@@ -457,7 +463,15 @@ export class Effects {
   /** Cỡ hạt bụi / khói theo khung hình (gọi khi đổi cỡ cửa sổ / FOV). */
   setViewport(heightPx: number, fovDeg: number) { this.puffs.setViewport(heightPx, fovDeg); }
 
+  /** Khói, lửa, cầu lửa, bụi của lựu đạn và bom: một lưới, một lệnh vẽ. */
+  readonly gas: GasFx;
+  readonly blasts: Blasts;
+  /** Vụ nổ (chỉ hình): `floor` = mặt đất ngay dưới chỗ nổ. */
+  blast(kind: BlastKind, p: THREE.Vector3, floor: number) { this.blasts.spawn(kind, p.x, p.y, p.z, floor); }
+
   constructor(scene: THREE.Scene) {
+    this.gas = new GasFx(scene);
+    this.blasts = new Blasts(this.gas);
     const dGeo = new THREE.PlaneGeometry(0.14, 0.14);
     const dMat = new THREE.MeshBasicMaterial({ map: bulletHoleTexture(), transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
     this.decals = new THREE.InstancedMesh(dGeo, dMat, this.D);
@@ -499,7 +513,7 @@ export class Effects {
       scene.add(mesh);
       this.flashes.push({ mesh, life: 0 });
     }
-    this.light = new THREE.PointLight(0xffb050, 0, 8, 2);
+    this.light = new THREE.PointLight(LAMP.muzzle, 0, 8, 2);
     scene.add(this.light);
 
     // ── Bước 4 ──
@@ -745,15 +759,13 @@ export class Effects {
       pr.life = 0.05;
       this.muzzleSmoke(p, dir);
     } else f.mesh.scale.setScalar(1);
-    this.light.position.copy(p);
-    this.light.intensity = 6;
+    this.muzzleAt.copy(p);
     this.lightLife = 0.05;
   }
 
   /** Chỉ ánh sáng đầu nòng (súng trên tay mình đã có chớp lửa riêng). */
   muzzleLight(p: THREE.Vector3) {
-    this.light.position.copy(p);
-    this.light.intensity = 6;
+    this.muzzleAt.copy(p);
     this.lightLife = 0.05;
   }
 
@@ -761,7 +773,7 @@ export class Effects {
     this.decals.count = 0; this.decalIdx = 0;
     this.clearSlashes();
     for (const h of this.holes.values()) { h.mesh.count = 0; h.idx = 0; }
-    this.puffs?.clear(); this.sparks?.clear();
+    this.puffs?.clear(); this.sparks?.clear(); this.blasts.clear(); this.gas.clear();
   }
 
   private clearSlashes() {
@@ -814,9 +826,14 @@ export class Effects {
       this.grid ??= new SurfaceGrid(this.surfRoot);
       if (!this.grid.ready) this.grid.build(20000);
     }
-    if (this.lightLife > 0) {
-      this.lightLife -= dt;
-      if (this.lightLife <= 0) this.light.intensity = 0;
-    }
+    this.blasts.update(dt);
+    this.gas.flush();
+    this.lightLife -= dt;
+    // Một đèn điểm dùng chung (thêm đèn là phải biên dịch lại cả cảnh): vụ nổ > đám lửa gần mắt > chớp đầu nòng
+    const b = this.blasts.light, f = this.gas.fire, L = this.light;
+    if (b) { L.position.set(b.x, b.y, b.z); L.intensity = b.k; L.distance = b.range; L.color.setHex(LAMP.blast); }
+    else if (f.k > 0 && f.d2 < LAMP.near ** 2) { L.position.set(f.x, f.y, f.z); L.intensity = LAMP.fireK * f.k; L.distance = LAMP.fireRange; L.color.setHex(LAMP.fire); }
+    else if (this.lightLife > 0) { L.intensity = 6; L.distance = 8; L.color.setHex(LAMP.muzzle); L.position.copy(this.muzzleAt); }
+    else L.intensity = 0;
   }
 }

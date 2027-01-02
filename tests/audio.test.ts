@@ -35,6 +35,19 @@ describe('âm thanh trong trận bắn dày', () => {
   beforeEach(() => { made = []; vi.stubGlobal('AudioContext', FakeContext); });
   afterEach(() => vi.unstubAllGlobals());
 
+  it('Đại Dịch: tiếng nhận điểm tắt sau khi phát và tuân theo chế độ tắt âm', () => {
+    const { a, ctx, joined } = start(), pos = new Vector3(3, 1, 2);
+    a.muted = true;
+    a.infectionScore();
+    expect(joined()).toBe(0);
+    a.muted = false;
+    a.infectionScore();
+    expect(joined()).toBe(1);
+    ctx.currentTime = 3;
+    a.setListener(pos, 0, 0, -1);
+    expect([a.voices, joined()]).toEqual([0, 0]);
+  });
+
   it('mọi tiếng đã phát xong đều rời khỏi đồ thị, kể cả tiếng bị tường che', () => {
     const { a, ctx, joined } = start(), pos = new Vector3(3, 1, 2);
     for (let i = 0; i < 1200; i++) {   // 20 giây, 60 phát mỗi giây
@@ -86,6 +99,15 @@ describe('âm thanh trong trận bắn dày', () => {
     expect(volley(null)).toBe(all);
     a.setCalm(false);
     expect(volley(pos)).toBe(all);
+  });
+  it('Vượt ải ở hang núi: không có tiếng xe, còi của phố; rời ra trận khác thì có lại, về sảnh thì im', () => {
+    const { a } = start(), street = () => !!(a as unknown as { amb: unknown }).amb;
+    vi.stubGlobal('window', { setTimeout: () => 0 });
+    a.startAmbient(); expect(street()).toBe(true);
+    a.setCalm(true); expect(street()).toBe(false);
+    a.startAmbient(); expect(street()).toBe(false);   // mở lại cài đặt giữa trận
+    a.setCalm(false); expect(street()).toBe(true);
+    a.setCalm(true); a.stopAmbient(); a.setCalm(false); expect(street()).toBe(false);
   });
   it('quái con ra chiêu: nhiều nhất hai tiếng, con gần giành chỗ con xa, con xa hơn thì im', () => {
     const { a, ctx } = start(), pos = new Vector3(4, 1, -8), cast = (far: number) => { const n = a.voices; a.mobSkill('slash', pos, far); return a.voices - n; };

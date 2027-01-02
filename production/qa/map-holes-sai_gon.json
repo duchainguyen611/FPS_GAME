@@ -1,5 +1,8712 @@
 {
- "comps": 42266,
- "shots": [],
- "walks": []
+ "comps": 48338,
+ "shots": [
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -49.32,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    -48.97,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -50.56,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    -50.21,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -11.3,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    -10.95,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -9.98,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    -9.63,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    2.23,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    2.58,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    1.55,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    1.89,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    3.17,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    3.52,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    17.51,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    17.86,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 60,
+   "through": 60,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    18.95,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    19.3,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    18.85,
+    3.52,
+    -63.48
+   ],
+   "max": [
+    19.2,
+    3.88,
+    -63.12
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -15.48,
+    3.52,
+    -61.54
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    -61.19
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -15.48,
+    3.52,
+    -61.41
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    -61.06
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual [env]",
+   "min": [
+    -15.48,
+    3.52,
+    -62.96
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    -62.61
+   ],
+   "tris": 12,
+   "valid": 51,
+   "through": 51,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -24.55,
+    0.99,
+    -58.51
+   ],
+   "max": [
+    -24.47,
+    1.41,
+    -58.13
+   ],
+   "tris": 36,
+   "valid": 69,
+   "through": 51,
+   "frac": 0.74,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    24.53,
+    3.52,
+    -59.22
+   ],
+   "max": [
+    24.87,
+    3.88,
+    -58.86
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    24.53,
+    3.52,
+    -57.72
+   ],
+   "max": [
+    24.87,
+    3.88,
+    -57.37
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    24.53,
+    3.52,
+    -58.62
+   ],
+   "max": [
+    24.87,
+    3.88,
+    -58.27
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    63.12,
+    3.52,
+    -58.7
+   ],
+   "max": [
+    63.48,
+    3.88,
+    -58.35
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    63.12,
+    3.52,
+    -58.6
+   ],
+   "max": [
+    63.48,
+    3.88,
+    -58.25
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    63.12,
+    3.52,
+    -57.37
+   ],
+   "max": [
+    63.48,
+    3.88,
+    -57.02
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -53.89
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -53.54
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -54.97
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -54.62
+   ],
+   "tris": 12,
+   "valid": 78,
+   "through": 78,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -33.04,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    -32.69,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 79,
+   "through": 79,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -34.2,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    -33.85,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    34.03,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    34.38,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    33.24,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    33.59,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    45.8,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    46.15,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 79,
+   "through": 79,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    45.09,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    45.43,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    44.58,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    44.93,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 79,
+   "through": 79,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    54.64,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    54.99,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    53.97,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    54.31,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 84,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    52.84,
+    3.52,
+    -56.88
+   ],
+   "max": [
+    53.19,
+    3.88,
+    -56.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -25.64,
+    3.52,
+    -52.88
+   ],
+   "max": [
+    -25.29,
+    3.88,
+    -52.52
+   ],
+   "tris": 12,
+   "valid": 69,
+   "through": 69,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -25.08,
+    3.52,
+    -52.88
+   ],
+   "max": [
+    -24.73,
+    3.88,
+    -52.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -23.47,
+    3.52,
+    -51.1
+   ],
+   "max": [
+    -23.13,
+    3.88,
+    -50.75
+   ],
+   "tris": 12,
+   "valid": 75,
+   "through": 75,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -52.88,
+    3.52,
+    -47.14
+   ],
+   "max": [
+    -52.52,
+    3.88,
+    -46.79
+   ],
+   "tris": 12,
+   "valid": 78,
+   "through": 78,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -52.88,
+    3.52,
+    -46
+   ],
+   "max": [
+    -52.52,
+    3.88,
+    -45.65
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -52.88,
+    3.52,
+    -45.3
+   ],
+   "max": [
+    -52.52,
+    3.88,
+    -44.94
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -19.12,
+    3.52,
+    -48.87
+   ],
+   "max": [
+    -18.77,
+    3.88,
+    -48.53
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -17.62,
+    3.52,
+    -48.87
+   ],
+   "max": [
+    -17.27,
+    3.88,
+    -48.53
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -18.6,
+    3.52,
+    -48.87
+   ],
+   "max": [
+    -18.25,
+    3.88,
+    -48.53
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    13.37,
+    3.52,
+    -43.48
+   ],
+   "max": [
+    13.72,
+    3.88,
+    -43.12
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    13.49,
+    3.52,
+    -43.48
+   ],
+   "max": [
+    13.84,
+    3.88,
+    -43.12
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    16.5,
+    3.52,
+    -48.87
+   ],
+   "max": [
+    16.85,
+    3.88,
+    -48.53
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    56.52,
+    3.52,
+    -45.32
+   ],
+   "max": [
+    56.88,
+    3.88,
+    -44.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -40.83
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -40.49
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_1 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -43.28
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -42.93
+   ],
+   "tris": 12,
+   "valid": 78,
+   "through": 78,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -52.88,
+    3.52,
+    -35.34
+   ],
+   "max": [
+    -52.52,
+    3.88,
+    -34.98
+   ],
+   "tris": 12,
+   "valid": 66,
+   "through": 66,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    63.12,
+    3.52,
+    -35.41
+   ],
+   "max": [
+    63.48,
+    3.88,
+    -35.06
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    63.12,
+    3.52,
+    -33.17
+   ],
+   "max": [
+    63.48,
+    3.88,
+    -32.82
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    63.12,
+    3.52,
+    -33.1
+   ],
+   "max": [
+    63.48,
+    3.88,
+    -32.74
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -30.96
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -30.61
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -29.06
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -28.7
+   ],
+   "tris": 12,
+   "valid": 80,
+   "through": 80,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    56.47,
+    0.99,
+    -29.87
+   ],
+   "max": [
+    56.55,
+    1.41,
+    -29.49
+   ],
+   "tris": 36,
+   "valid": 69,
+   "through": 51,
+   "frac": 0.74,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -24.92
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -24.57
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -25.9
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -25.55
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -52.88,
+    3.52,
+    -25.37
+   ],
+   "max": [
+    -52.52,
+    3.88,
+    -25.02
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -52.88,
+    3.52,
+    -24.95
+   ],
+   "max": [
+    -52.52,
+    3.88,
+    -24.6
+   ],
+   "tris": 12,
+   "valid": 93,
+   "through": 93,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    5.46,
+    3.52,
+    -28.88
+   ],
+   "max": [
+    5.81,
+    3.88,
+    -28.52
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -23.39
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -23.04
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -22.02
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -21.67
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -63.48,
+    3.52,
+    -22.69
+   ],
+   "max": [
+    -63.12,
+    3.88,
+    -22.34
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -61.16,
+    3.52,
+    -20.88
+   ],
+   "max": [
+    -60.81,
+    3.88,
+    -20.52
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -40.88,
+    3.52,
+    -18.34
+   ],
+   "max": [
+    -40.52,
+    3.88,
+    -17.99
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -40.88,
+    3.52,
+    -18.94
+   ],
+   "max": [
+    -40.52,
+    3.88,
+    -18.59
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    23.13,
+    3.52,
+    -19.1
+   ],
+   "max": [
+    23.47,
+    3.88,
+    -18.75
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    23.13,
+    3.52,
+    -19.19
+   ],
+   "max": [
+    23.47,
+    3.88,
+    -18.84
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    71.13,
+    3.52,
+    -18.67
+   ],
+   "max": [
+    71.47,
+    3.88,
+    -18.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    71.13,
+    3.52,
+    -17.03
+   ],
+   "max": [
+    71.47,
+    3.88,
+    -16.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -49.69,
+    3.52,
+    -16.88
+   ],
+   "max": [
+    -49.34,
+    3.88,
+    -16.52
+   ],
+   "tris": 12,
+   "valid": 67,
+   "through": 67,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -26.15,
+    3.52,
+    -11.47
+   ],
+   "max": [
+    -25.8,
+    3.88,
+    -11.13
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -25.64,
+    3.52,
+    -11.47
+   ],
+   "max": [
+    -25.29,
+    3.88,
+    -11.13
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    18.27,
+    3.52,
+    -11.47
+   ],
+   "max": [
+    18.62,
+    3.88,
+    -11.13
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    17.01,
+    3.52,
+    -11.47
+   ],
+   "max": [
+    17.36,
+    3.88,
+    -11.13
+   ],
+   "tris": 24,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    23.13,
+    3.52,
+    -14.73
+   ],
+   "max": [
+    23.47,
+    3.88,
+    -14.38
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    23.13,
+    3.52,
+    -13.93
+   ],
+   "max": [
+    23.47,
+    3.88,
+    -13.58
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -47.47,
+    3.52,
+    -8.81
+   ],
+   "max": [
+    -47.13,
+    3.88,
+    -8.45
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -47.47,
+    3.52,
+    -9.12
+   ],
+   "max": [
+    -47.13,
+    3.88,
+    -8.77
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -40.88,
+    3.52,
+    -8.83
+   ],
+   "max": [
+    -40.52,
+    3.88,
+    -8.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -40.88,
+    3.52,
+    -9.54
+   ],
+   "max": [
+    -40.52,
+    3.88,
+    -9.19
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -40.88,
+    3.52,
+    -10.1
+   ],
+   "max": [
+    -40.52,
+    3.88,
+    -9.75
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    -35.47,
+    3.52,
+    -11.48
+   ],
+   "max": [
+    -35.13,
+    3.88,
+    -11.13
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -47.53,
+    0.99,
+    -5.62
+   ],
+   "max": [
+    -47.45,
+    1.41,
+    -5.18
+   ],
+   "tris": 34,
+   "valid": 48,
+   "through": 37,
+   "frac": 0.77,
+   "straight": 6
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -47.53,
+    0.99,
+    -6.02
+   ],
+   "max": [
+    -47.45,
+    1.41,
+    -5.58
+   ],
+   "tris": 29,
+   "valid": 36,
+   "through": 36,
+   "frac": 1,
+   "straight": 12
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -47.47,
+    3.52,
+    -6.72
+   ],
+   "max": [
+    -47.13,
+    3.88,
+    -6.37
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    35.13,
+    3.52,
+    -5.01
+   ],
+   "max": [
+    35.47,
+    3.88,
+    -4.66
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    -5.55
+   ],
+   "max": [
+    71.47,
+    3.88,
+    -5.2
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    -6.11
+   ],
+   "max": [
+    71.47,
+    3.88,
+    -5.76
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -31.48,
+    3.52,
+    -1.63
+   ],
+   "max": [
+    -31.12,
+    3.88,
+    -1.28
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -31.48,
+    3.52,
+    -2.86
+   ],
+   "max": [
+    -31.12,
+    3.88,
+    -2.51
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -31.48,
+    3.52,
+    -3.32
+   ],
+   "max": [
+    -31.12,
+    3.88,
+    -2.97
+   ],
+   "tris": 12,
+   "valid": 93,
+   "through": 93,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -15.48,
+    3.52,
+    -1.15
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    -0.8
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -15.48,
+    3.52,
+    -1.13
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    -0.78
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    35.13,
+    3.52,
+    -3.5
+   ],
+   "max": [
+    35.47,
+    3.88,
+    -3.16
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    -0.94
+   ],
+   "max": [
+    71.47,
+    3.88,
+    -0.58
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -74.15,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -73.8,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -75.23,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -74.88,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -47.47,
+    3.52,
+    1.41
+   ],
+   "max": [
+    -47.13,
+    3.88,
+    1.76
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -37.13,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -36.78,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -39.12,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -38.78,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 78,
+   "through": 78,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -25.57,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -25.22,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -26.94,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -26.58,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -15.48,
+    3.52,
+    1.56
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    1.91
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    3.19
+   ],
+   "max": [
+    71.47,
+    3.88,
+    3.54
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -36.87,
+    3.52,
+    5.39
+   ],
+   "max": [
+    -36.53,
+    3.88,
+    5.74
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -36.87,
+    3.52,
+    7.14
+   ],
+   "max": [
+    -36.53,
+    3.88,
+    7.49
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -36.87,
+    3.52,
+    6.36
+   ],
+   "max": [
+    -36.53,
+    3.88,
+    6.71
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -33.81,
+    3.52,
+    12.53
+   ],
+   "max": [
+    -33.46,
+    3.88,
+    12.87
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -27.31,
+    3.52,
+    11.13
+   ],
+   "max": [
+    -26.96,
+    3.88,
+    11.47
+   ],
+   "tris": 12,
+   "valid": 93,
+   "through": 93,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -25.69,
+    3.52,
+    11.13
+   ],
+   "max": [
+    -25.35,
+    3.88,
+    11.47
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.13,
+    3.52,
+    13.25
+   ],
+   "max": [
+    11.47,
+    3.88,
+    13.6
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.13,
+    3.52,
+    14.13
+   ],
+   "max": [
+    11.47,
+    3.88,
+    14.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.13,
+    3.52,
+    13.57
+   ],
+   "max": [
+    11.47,
+    3.88,
+    13.93
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 84,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    18.68,
+    3.52,
+    11.13
+   ],
+   "max": [
+    19.03,
+    3.88,
+    11.47
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    17.57,
+    3.52,
+    11.13
+   ],
+   "max": [
+    17.92,
+    3.88,
+    11.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    15.05
+   ],
+   "max": [
+    23.47,
+    3.88,
+    15.4
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    14.63
+   ],
+   "max": [
+    23.47,
+    3.88,
+    14.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    13.38
+   ],
+   "max": [
+    23.47,
+    3.88,
+    13.73
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    32.52,
+    3.52,
+    13.76
+   ],
+   "max": [
+    32.88,
+    3.88,
+    14.11
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    32.52,
+    3.52,
+    13.7
+   ],
+   "max": [
+    32.88,
+    3.88,
+    14.05
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    13.42,
+    3.52,
+    20.52
+   ],
+   "max": [
+    13.77,
+    3.88,
+    20.88
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    12.56,
+    3.52,
+    20.52
+   ],
+   "max": [
+    12.91,
+    3.88,
+    20.88
+   ],
+   "tris": 12,
+   "valid": 93,
+   "through": 93,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    12.89,
+    3.52,
+    20.52
+   ],
+   "max": [
+    13.24,
+    3.88,
+    20.88
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.45,
+    0.99,
+    17.18
+   ],
+   "max": [
+    11.53,
+    1.41,
+    17.62
+   ],
+   "tris": 36,
+   "valid": 69,
+   "through": 57,
+   "frac": 0.83,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.45,
+    0.99,
+    17.58
+   ],
+   "max": [
+    11.53,
+    1.41,
+    18.02
+   ],
+   "tris": 36,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    20.52,
+    3.52,
+    16.8
+   ],
+   "max": [
+    20.88,
+    3.88,
+    17.15
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    20.52,
+    3.52,
+    17.72
+   ],
+   "max": [
+    20.88,
+    3.88,
+    18.08
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    20.52,
+    3.52,
+    17.84
+   ],
+   "max": [
+    20.88,
+    3.88,
+    18.19
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 84,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    18.46
+   ],
+   "max": [
+    23.47,
+    3.88,
+    18.81
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    17.76
+   ],
+   "max": [
+    23.47,
+    3.88,
+    18.11
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    32.52,
+    3.52,
+    17.43
+   ],
+   "max": [
+    32.88,
+    3.88,
+    17.78
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    32.52,
+    3.52,
+    17.98
+   ],
+   "max": [
+    32.88,
+    3.88,
+    18.33
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    32.52,
+    3.52,
+    17
+   ],
+   "max": [
+    32.88,
+    3.88,
+    17.35
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    79.12,
+    3.52,
+    17.45
+   ],
+   "max": [
+    79.48,
+    3.88,
+    17.8
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    79.12,
+    3.52,
+    19.04
+   ],
+   "max": [
+    79.48,
+    3.88,
+    19.39
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -35.15,
+    3.52,
+    19.12
+   ],
+   "max": [
+    -34.8,
+    3.88,
+    19.48
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -33.46,
+    3.52,
+    19.12
+   ],
+   "max": [
+    -33.11,
+    3.88,
+    19.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -34.54,
+    3.52,
+    19.12
+   ],
+   "max": [
+    -34.19,
+    3.88,
+    19.48
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -35.28,
+    3.52,
+    24.53
+   ],
+   "max": [
+    -34.93,
+    3.88,
+    24.87
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -35.25,
+    3.52,
+    24.53
+   ],
+   "max": [
+    -34.9,
+    3.88,
+    24.87
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -35.56,
+    3.52,
+    24.53
+   ],
+   "max": [
+    -35.21,
+    3.88,
+    24.87
+   ],
+   "tris": 12,
+   "valid": 96,
+   "through": 96,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -36.87,
+    3.52,
+    20.75
+   ],
+   "max": [
+    -36.53,
+    3.88,
+    21.1
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    79.12,
+    3.52,
+    22.38
+   ],
+   "max": [
+    79.48,
+    3.88,
+    22.73
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -28.88,
+    3.52,
+    26.2
+   ],
+   "max": [
+    -28.52,
+    3.88,
+    26.55
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -28.88,
+    3.52,
+    24.85
+   ],
+   "max": [
+    -28.52,
+    3.88,
+    25.2
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -28.88,
+    3.52,
+    24.81
+   ],
+   "max": [
+    -28.52,
+    3.88,
+    25.16
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -28.88,
+    3.52,
+    30.12
+   ],
+   "max": [
+    -28.52,
+    3.88,
+    30.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -28.88,
+    3.52,
+    28.92
+   ],
+   "max": [
+    -28.52,
+    3.88,
+    29.27
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -23.47,
+    3.52,
+    29.61
+   ],
+   "max": [
+    -23.13,
+    3.88,
+    29.97
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -23.47,
+    3.52,
+    30.87
+   ],
+   "max": [
+    -23.13,
+    3.88,
+    31.22
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    20.52,
+    3.52,
+    28.71
+   ],
+   "max": [
+    20.88,
+    3.88,
+    29.07
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    12.88,
+    3.52,
+    36.53
+   ],
+   "max": [
+    13.23,
+    3.88,
+    36.87
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -25.15,
+    3.52,
+    40.52
+   ],
+   "max": [
+    -24.8,
+    3.88,
+    40.88
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -25.33,
+    3.52,
+    40.52
+   ],
+   "max": [
+    -24.98,
+    3.88,
+    40.88
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -23.47,
+    3.52,
+    36.64
+   ],
+   "max": [
+    -23.13,
+    3.88,
+    36.99
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    -23.47,
+    3.52,
+    36.63
+   ],
+   "max": [
+    -23.13,
+    3.88,
+    36.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    37.35
+   ],
+   "max": [
+    23.47,
+    3.88,
+    37.7
+   ],
+   "tris": 12,
+   "valid": 69,
+   "through": 69,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    37.07
+   ],
+   "max": [
+    23.47,
+    3.88,
+    37.42
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    23.13,
+    3.52,
+    37.74
+   ],
+   "max": [
+    23.47,
+    3.88,
+    38.09
+   ],
+   "tris": 12,
+   "valid": 57,
+   "through": 57,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    1.94,
+    3.52,
+    39.12
+   ],
+   "max": [
+    2.28,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    2.74,
+    3.52,
+    39.12
+   ],
+   "max": [
+    3.09,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -0.87,
+    3.52,
+    41.01
+   ],
+   "max": [
+    -0.53,
+    3.88,
+    41.36
+   ],
+   "tris": 12,
+   "valid": 90,
+   "through": 90,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    6.16,
+    3.52,
+    39.12
+   ],
+   "max": [
+    6.51,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    8.58,
+    3.52,
+    39.12
+   ],
+   "max": [
+    8.93,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    10.58,
+    3.52,
+    39.12
+   ],
+   "max": [
+    10.93,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    22.26,
+    3.52,
+    39.12
+   ],
+   "max": [
+    22.61,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    22.04,
+    3.52,
+    39.12
+   ],
+   "max": [
+    22.4,
+    3.88,
+    39.48
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    28.95,
+    3.52,
+    48.53
+   ],
+   "max": [
+    29.3,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    29.98,
+    3.52,
+    48.53
+   ],
+   "max": [
+    30.33,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    30.98,
+    3.52,
+    48.53
+   ],
+   "max": [
+    31.33,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    34.3,
+    3.52,
+    48.53
+   ],
+   "max": [
+    34.65,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    33.43,
+    3.52,
+    48.53
+   ],
+   "max": [
+    33.78,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    33.13,
+    3.52,
+    48.53
+   ],
+   "max": [
+    33.48,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    51.22,
+    3.52,
+    48.53
+   ],
+   "max": [
+    51.57,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    49.84,
+    3.52,
+    48.53
+   ],
+   "max": [
+    50.19,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    51.04,
+    3.52,
+    48.53
+   ],
+   "max": [
+    51.39,
+    3.88,
+    48.87
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    67.12,
+    3.52,
+    46.48
+   ],
+   "max": [
+    67.48,
+    3.88,
+    46.84
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    67.12,
+    3.52,
+    44.51
+   ],
+   "max": [
+    67.48,
+    3.88,
+    44.86
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -47.56,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -47.21,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -46.95,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -46.61,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -45.38,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -45.03,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -33.44,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -33.09,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -33.58,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -33.23,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -34.93,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -34.58,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -22.16,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -21.81,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -22.54,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -22.19,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -21.35,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -21,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -10.82,
+    3.52,
+    47.13
+   ],
+   "max": [
+    -10.47,
+    3.88,
+    47.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -8.79,
+    3.52,
+    52.52
+   ],
+   "max": [
+    -8.44,
+    3.88,
+    52.88
+   ],
+   "tris": 12,
+   "valid": 96,
+   "through": 96,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    -15.48,
+    3.52,
+    53.33
+   ],
+   "max": [
+    -15.12,
+    3.88,
+    53.68
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    23.22,
+    3.52,
+    51.12
+   ],
+   "max": [
+    23.57,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    29.87,
+    3.52,
+    51.12
+   ],
+   "max": [
+    30.21,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    29.99,
+    3.52,
+    51.12
+   ],
+   "max": [
+    30.34,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    34.38,
+    3.52,
+    51.12
+   ],
+   "max": [
+    34.73,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 79,
+   "through": 79,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_5 [env]",
+   "min": [
+    37.39,
+    3.52,
+    51.12
+   ],
+   "max": [
+    37.74,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    65.51,
+    3.52,
+    51.12
+   ],
+   "max": [
+    65.86,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 58,
+   "through": 58,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    65.53,
+    3.52,
+    51.12
+   ],
+   "max": [
+    65.88,
+    3.88,
+    51.48
+   ],
+   "tris": 12,
+   "valid": 60,
+   "through": 60,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    15.12,
+    3.52,
+    60.47
+   ],
+   "max": [
+    15.48,
+    3.88,
+    60.82
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    15.12,
+    3.52,
+    61.38
+   ],
+   "max": [
+    15.48,
+    3.88,
+    61.73
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -4.93,
+    3.52,
+    63.12
+   ],
+   "max": [
+    -4.58,
+    3.88,
+    63.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -6.36,
+    3.52,
+    63.12
+   ],
+   "max": [
+    -6.01,
+    3.88,
+    63.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    9.82,
+    3.52,
+    63.12
+   ],
+   "max": [
+    10.17,
+    3.88,
+    63.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    10.35,
+    3.52,
+    63.12
+   ],
+   "max": [
+    10.71,
+    3.88,
+    63.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    13.33,
+    3.52,
+    63.12
+   ],
+   "max": [
+    13.68,
+    3.88,
+    63.48
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    14.93,
+    3.52,
+    63.12
+   ],
+   "max": [
+    15.28,
+    3.88,
+    63.48
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -58.1,
+    -0.5,
+    34
+   ],
+   "max": [
+    -55.9,
+    0.4,
+    42
+   ],
+   "tris": 16,
+   "valid": 26,
+   "through": 26,
+   "frac": 1,
+   "straight": 8
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -57.9,
+    0.45,
+    34.67
+   ],
+   "max": [
+    -56.1,
+    1.65,
+    37.33
+   ],
+   "tris": 12,
+   "valid": 105,
+   "through": 105,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -39.1,
+    -0.5,
+    35.75
+   ],
+   "max": [
+    -36.9,
+    0.4,
+    42.25
+   ],
+   "tris": 16,
+   "valid": 41,
+   "through": 41,
+   "frac": 1,
+   "straight": 10
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -38.9,
+    0.45,
+    36.29
+   ],
+   "max": [
+    -37.1,
+    1.65,
+    38.46
+   ],
+   "tris": 12,
+   "valid": 144,
+   "through": 144,
+   "frac": 1,
+   "straight": 36
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -21,
+    -0.5,
+    6.9
+   ],
+   "max": [
+    -15,
+    0.4,
+    9.1
+   ],
+   "tris": 16,
+   "valid": 25,
+   "through": 25,
+   "frac": 1,
+   "straight": 7
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -20.5,
+    0.45,
+    7.1
+   ],
+   "max": [
+    -18.5,
+    1.65,
+    8.9
+   ],
+   "tris": 12,
+   "valid": 135,
+   "through": 135,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.76,
+    0.95,
+    12.57
+   ],
+   "max": [
+    39.16,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 66,
+   "through": 51,
+   "frac": 0.77,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    39.39,
+    0.95,
+    12.57
+   ],
+   "max": [
+    39.79,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 60,
+   "through": 42,
+   "frac": 0.7,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    40.03,
+    0.95,
+    12.57
+   ],
+   "max": [
+    40.43,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 42,
+   "frac": 0.67,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    42.57,
+    0.95,
+    12.57
+   ],
+   "max": [
+    42.97,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    43.84,
+    0.95,
+    12.57
+   ],
+   "max": [
+    44.24,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 66,
+   "frac": 0.76,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    13.97
+   ],
+   "max": [
+    38.97,
+    1.13,
+    14.37
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 33,
+   "frac": 0.61,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    15.26
+   ],
+   "max": [
+    38.97,
+    1.13,
+    15.66
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 51,
+   "frac": 0.71,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    16.55
+   ],
+   "max": [
+    38.97,
+    1.13,
+    16.95
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    17.19
+   ],
+   "max": [
+    38.97,
+    1.13,
+    17.59
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    18.48
+   ],
+   "max": [
+    38.97,
+    1.13,
+    18.88
+   ],
+   "tris": 12,
+   "valid": 99,
+   "through": 78,
+   "frac": 0.79,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    51.76,
+    0.95,
+    12.57
+   ],
+   "max": [
+    52.16,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 66,
+   "frac": 0.76,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    53.66,
+    0.95,
+    12.57
+   ],
+   "max": [
+    54.06,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    54.3,
+    0.95,
+    12.57
+   ],
+   "max": [
+    54.7,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    55.57,
+    0.95,
+    12.57
+   ],
+   "max": [
+    55.97,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 42,
+   "frac": 0.67,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    56.21,
+    0.95,
+    12.57
+   ],
+   "max": [
+    56.61,
+    1.13,
+    12.97
+   ],
+   "tris": 12,
+   "valid": 60,
+   "through": 42,
+   "frac": 0.7,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    57.03,
+    0.95,
+    13.32
+   ],
+   "max": [
+    57.43,
+    1.13,
+    13.72
+   ],
+   "tris": 12,
+   "valid": 57,
+   "through": 42,
+   "frac": 0.74,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    57.03,
+    0.95,
+    14.61
+   ],
+   "max": [
+    57.43,
+    1.13,
+    15.01
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 42,
+   "frac": 0.67,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    57.03,
+    0.95,
+    15.9
+   ],
+   "max": [
+    57.43,
+    1.13,
+    16.3
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    57.03,
+    0.95,
+    17.19
+   ],
+   "max": [
+    57.43,
+    1.13,
+    17.59
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.12,
+    0.95,
+    31.02
+   ],
+   "max": [
+    38.52,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 66,
+   "frac": 0.81,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.76,
+    0.95,
+    31.02
+   ],
+   "max": [
+    39.16,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 66,
+   "through": 51,
+   "frac": 0.77,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    39.39,
+    0.95,
+    31.02
+   ],
+   "max": [
+    39.79,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 60,
+   "through": 42,
+   "frac": 0.7,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    40.03,
+    0.95,
+    31.02
+   ],
+   "max": [
+    40.43,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 42,
+   "frac": 0.67,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    41.3,
+    0.95,
+    31.02
+   ],
+   "max": [
+    41.7,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    41.94,
+    0.95,
+    31.02
+   ],
+   "max": [
+    42.34,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    43.21,
+    0.95,
+    31.02
+   ],
+   "max": [
+    43.61,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    44.48,
+    0.95,
+    31.02
+   ],
+   "max": [
+    44.88,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 99,
+   "through": 78,
+   "frac": 0.79,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    25.77
+   ],
+   "max": [
+    38.97,
+    1.13,
+    26.17
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 66,
+   "frac": 0.76,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    26.41
+   ],
+   "max": [
+    38.97,
+    1.13,
+    26.81
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    27.7
+   ],
+   "max": [
+    38.97,
+    1.13,
+    28.1
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    38.57,
+    0.95,
+    28.99
+   ],
+   "max": [
+    38.97,
+    1.13,
+    29.39
+   ],
+   "tris": 12,
+   "valid": 63,
+   "through": 42,
+   "frac": 0.67,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    53.03,
+    0.95,
+    31.02
+   ],
+   "max": [
+    53.43,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    54.3,
+    0.95,
+    31.02
+   ],
+   "max": [
+    54.7,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    54.94,
+    0.95,
+    31.02
+   ],
+   "max": [
+    55.34,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 51,
+   "frac": 0.71,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    56.21,
+    0.95,
+    31.02
+   ],
+   "max": [
+    56.61,
+    1.13,
+    31.42
+   ],
+   "tris": 12,
+   "valid": 60,
+   "through": 42,
+   "frac": 0.7,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    57.03,
+    0.95,
+    25.77
+   ],
+   "max": [
+    57.43,
+    1.13,
+    26.17
+   ],
+   "tris": 12,
+   "valid": 87,
+   "through": 66,
+   "frac": 0.76,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    57.03,
+    0.95,
+    27.06
+   ],
+   "max": [
+    57.43,
+    1.13,
+    27.46
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 60,
+   "frac": 0.74,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    46.2,
+    0,
+    20.2
+   ],
+   "max": [
+    49.8,
+    0.9,
+    23.8
+   ],
+   "tris": 60,
+   "valid": 117,
+   "through": 36,
+   "frac": 0.31,
+   "straight": 12
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -30.51,
+    1.8,
+    45.78
+   ],
+   "max": [
+    -30.09,
+    2.05,
+    46.22
+   ],
+   "tris": 36,
+   "valid": 50,
+   "through": 50,
+   "frac": 1,
+   "straight": 12
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -37.1,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    -36.3,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -31.7,
+    2.4,
+    -64
+   ],
+   "max": [
+    -28.3,
+    2.6,
+    -63.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -13.1,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    -12.3,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -5.1,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    -4.3,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    0.3,
+    2.4,
+    -64
+   ],
+   "max": [
+    3.7,
+    2.6,
+    -63.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    10.9,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    11.7,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    12.3,
+    2.4,
+    -64
+   ],
+   "max": [
+    15.7,
+    2.6,
+    -63.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    26.9,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    27.7,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    28.3,
+    2.4,
+    -64
+   ],
+   "max": [
+    31.7,
+    2.6,
+    -63.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    42.9,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    43.7,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    48.3,
+    2.4,
+    -64
+   ],
+   "max": [
+    51.7,
+    2.6,
+    -63.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    58.9,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    59.7,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    62.9,
+    3.62,
+    -63.98
+   ],
+   "max": [
+    63.7,
+    4.18,
+    -63.68
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 12,
+   "frac": 0.27,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -63.98,
+    3.62,
+    -63.7
+   ],
+   "max": [
+    -63.68,
+    4.18,
+    -62.9
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 12,
+   "frac": 0.27,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -24.32,
+    3.62,
+    -61.1
+   ],
+   "max": [
+    -24.02,
+    4.18,
+    -60.3
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    19.94,
+    0,
+    -63.65
+   ],
+   "max": [
+    20,
+    2.4,
+    -60.35
+   ],
+   "tris": 10,
+   "valid": 8,
+   "through": 7,
+   "frac": 0.88,
+   "straight": 7
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    19.76,
+    2.4,
+    -63.7
+   ],
+   "max": [
+    20,
+    2.6,
+    -60.3
+   ],
+   "tris": 10,
+   "valid": 10,
+   "through": 9,
+   "frac": 0.9,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -24.32,
+    3.62,
+    -57.1
+   ],
+   "max": [
+    -24.02,
+    4.18,
+    -56.3
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -19.65,
+    0,
+    -56
+   ],
+   "max": [
+    -16.35,
+    2.4,
+    -55.94
+   ],
+   "tris": 10,
+   "valid": 9,
+   "through": 9,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -19.7,
+    2.4,
+    -56
+   ],
+   "max": [
+    -16.3,
+    2.6,
+    -55.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    19.68,
+    3.62,
+    -57.1
+   ],
+   "max": [
+    19.98,
+    4.18,
+    -56.3
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -43.7,
+    2.4,
+    -56.24
+   ],
+   "max": [
+    -40.3,
+    2.6,
+    -56
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -35.7,
+    2.4,
+    -56.24
+   ],
+   "max": [
+    -32.3,
+    2.6,
+    -56
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    56.02,
+    3.62,
+    -55.7
+   ],
+   "max": [
+    56.32,
+    4.18,
+    -54.9
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -52.32,
+    3.62,
+    -49.1
+   ],
+   "max": [
+    -52.02,
+    4.18,
+    -48.3
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 24,
+   "frac": 0.33,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    56.02,
+    3.62,
+    -51.7
+   ],
+   "max": [
+    56.32,
+    4.18,
+    -50.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -19.7,
+    2.4,
+    -48.24
+   ],
+   "max": [
+    -16.3,
+    2.6,
+    -48
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    8.3,
+    3.62,
+    -48.32
+   ],
+   "max": [
+    9.1,
+    4.18,
+    -48.02
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    10.9,
+    3.62,
+    -43.98
+   ],
+   "max": [
+    11.7,
+    4.18,
+    -43.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    12.3,
+    2.4,
+    -48.24
+   ],
+   "max": [
+    15.7,
+    2.6,
+    -48
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    56,
+    2.4,
+    -47.7
+   ],
+   "max": [
+    56.24,
+    2.6,
+    -44.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -64,
+    2.4,
+    -43.7
+   ],
+   "max": [
+    -63.76,
+    2.6,
+    -40.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    15.68,
+    3.62,
+    -41.1
+   ],
+   "max": [
+    15.98,
+    4.18,
+    -40.3
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    56,
+    2.4,
+    -43.7
+   ],
+   "max": [
+    56.24,
+    2.6,
+    -40.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    56.02,
+    3.62,
+    -39.7
+   ],
+   "max": [
+    56.32,
+    4.18,
+    -38.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -52.06,
+    0,
+    -35.65
+   ],
+   "max": [
+    -52,
+    2.4,
+    -32.35
+   ],
+   "tris": 10,
+   "valid": 12,
+   "through": 12,
+   "frac": 1,
+   "straight": 12
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -52.24,
+    2.4,
+    -35.7
+   ],
+   "max": [
+    -52,
+    2.6,
+    -32.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 6,
+   "frac": 0.33,
+   "straight": 6
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    -15.98,
+    3.62,
+    -35.7
+   ],
+   "max": [
+    -15.68,
+    4.18,
+    -34.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_10 [metal]",
+   "min": [
+    66.9,
+    3.62,
+    -31.98
+   ],
+   "max": [
+    67.7,
+    4.18,
+    -31.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -15.98,
+    3.62,
+    -31.7
+   ],
+   "max": [
+    -15.68,
+    4.18,
+    -30.9
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -49.1,
+    3.62,
+    -23.98
+   ],
+   "max": [
+    -48.3,
+    4.18,
+    -23.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -12,
+    2.4,
+    -27.7
+   ],
+   "max": [
+    -11.76,
+    2.6,
+    -24.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -0.32,
+    3.62,
+    -25.1
+   ],
+   "max": [
+    -0.02,
+    4.18,
+    -24.3
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    71.68,
+    3.62,
+    -25.1
+   ],
+   "max": [
+    71.98,
+    4.18,
+    -24.3
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -64,
+    2.4,
+    -23.7
+   ],
+   "max": [
+    -63.76,
+    2.6,
+    -20.3
+   ],
+   "tris": 10,
+   "valid": 9,
+   "through": 9,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    60.3,
+    2.4,
+    -24.24
+   ],
+   "max": [
+    63.7,
+    2.6,
+    -24
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -59.7,
+    2.4,
+    -20.24
+   ],
+   "max": [
+    -56.3,
+    2.6,
+    -20
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -55.7,
+    3.62,
+    -20.32
+   ],
+   "max": [
+    -54.9,
+    4.18,
+    -20.02
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -51.98,
+    3.62,
+    -19.7
+   ],
+   "max": [
+    -51.68,
+    4.18,
+    -18.9
+   ],
+   "tris": 12,
+   "valid": 75,
+   "through": 18,
+   "frac": 0.24,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    64.02,
+    3.62,
+    -19.7
+   ],
+   "max": [
+    64.32,
+    4.18,
+    -18.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    71.76,
+    2.4,
+    -19.7
+   ],
+   "max": [
+    72,
+    2.6,
+    -16.3
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -47.98,
+    3.62,
+    -15.7
+   ],
+   "max": [
+    -47.68,
+    4.18,
+    -14.9
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -40.32,
+    3.62,
+    -13.1
+   ],
+   "max": [
+    -40.02,
+    4.18,
+    -12.3
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -19.7,
+    2.4,
+    -12
+   ],
+   "max": [
+    -16.3,
+    2.6,
+    -11.76
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -0.24,
+    2.4,
+    -15.7
+   ],
+   "max": [
+    0,
+    2.6,
+    -12.3
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    14.9,
+    3.62,
+    -11.98
+   ],
+   "max": [
+    15.7,
+    4.18,
+    -11.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    20,
+    2.4,
+    -15.7
+   ],
+   "max": [
+    20.24,
+    2.6,
+    -12.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    28.02,
+    3.62,
+    -15.7
+   ],
+   "max": [
+    28.32,
+    4.18,
+    -14.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    35.76,
+    2.4,
+    -15.7
+   ],
+   "max": [
+    36,
+    2.6,
+    -12.3
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    71.68,
+    3.62,
+    -13.1
+   ],
+   "max": [
+    71.98,
+    4.18,
+    -12.3
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    35.68,
+    3.62,
+    -9.1
+   ],
+   "max": [
+    35.98,
+    4.18,
+    -8.3
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    64.02,
+    3.62,
+    -11.7
+   ],
+   "max": [
+    64.32,
+    4.18,
+    -10.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    23.76,
+    2.4,
+    -7.7
+   ],
+   "max": [
+    24,
+    2.6,
+    -4.3
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    28,
+    0,
+    -7.65
+   ],
+   "max": [
+    28.06,
+    2.4,
+    -4.35
+   ],
+   "tris": 10,
+   "valid": 16,
+   "through": 16,
+   "frac": 1,
+   "straight": 16
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    28,
+    2.4,
+    -7.7
+   ],
+   "max": [
+    28.24,
+    2.6,
+    -4.3
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -47.98,
+    3.62,
+    -3.7
+   ],
+   "max": [
+    -47.68,
+    4.18,
+    -2.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -40.06,
+    0,
+    -3.65
+   ],
+   "max": [
+    -40,
+    2.4,
+    -0.35
+   ],
+   "tris": 10,
+   "valid": 10,
+   "through": 9,
+   "frac": 0.9,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -40.24,
+    2.4,
+    -3.7
+   ],
+   "max": [
+    -40,
+    2.6,
+    -0.3
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -23.65,
+    0,
+    -4.06
+   ],
+   "max": [
+    -20.35,
+    2.4,
+    -4
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -23.7,
+    2.4,
+    -4.24
+   ],
+   "max": [
+    -20.3,
+    2.6,
+    -4
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    28.02,
+    3.62,
+    -3.7
+   ],
+   "max": [
+    28.32,
+    4.18,
+    -2.9
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -61.1,
+    3.62,
+    4.02
+   ],
+   "max": [
+    -60.3,
+    4.18,
+    4.32
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 21,
+   "frac": 0.29,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -40.32,
+    3.62,
+    2.9
+   ],
+   "max": [
+    -40.02,
+    4.18,
+    3.7
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -32,
+    0,
+    0.35
+   ],
+   "max": [
+    -31.94,
+    2.4,
+    3.65
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -32,
+    2.4,
+    0.3
+   ],
+   "max": [
+    -31.76,
+    2.6,
+    3.7
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -21.1,
+    3.62,
+    4.02
+   ],
+   "max": [
+    -20.3,
+    4.18,
+    4.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    71.76,
+    2.4,
+    0.3
+   ],
+   "max": [
+    72,
+    2.6,
+    3.7
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -32,
+    0,
+    4.35
+   ],
+   "max": [
+    -31.94,
+    2.4,
+    7.65
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -32,
+    2.4,
+    4.3
+   ],
+   "max": [
+    -31.76,
+    2.6,
+    7.7
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -31.98,
+    3.62,
+    4.3
+   ],
+   "max": [
+    -31.68,
+    4.18,
+    5.1
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -35.7,
+    2.4,
+    12
+   ],
+   "max": [
+    -32.3,
+    2.6,
+    12.24
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -36.32,
+    3.62,
+    10.9
+   ],
+   "max": [
+    -36.02,
+    4.18,
+    11.7
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    23.76,
+    2.4,
+    8.3
+   ],
+   "max": [
+    24,
+    2.6,
+    11.7
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -28.32,
+    3.62,
+    14.9
+   ],
+   "max": [
+    -28.02,
+    4.18,
+    15.7
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    11.68,
+    3.62,
+    18.9
+   ],
+   "max": [
+    11.98,
+    4.18,
+    19.7
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -31.7,
+    3.62,
+    19.68
+   ],
+   "max": [
+    -30.9,
+    4.18,
+    19.98
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -21.1,
+    3.62,
+    28.02
+   ],
+   "max": [
+    -20.3,
+    4.18,
+    28.32
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    16.3,
+    3.62,
+    23.68
+   ],
+   "max": [
+    17.1,
+    4.18,
+    23.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    24.35,
+    0,
+    28
+   ],
+   "max": [
+    27.65,
+    2.4,
+    28.06
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    24.3,
+    2.4,
+    28
+   ],
+   "max": [
+    27.7,
+    2.6,
+    28.24
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    32.02,
+    3.62,
+    24.3
+   ],
+   "max": [
+    32.32,
+    4.18,
+    25.1
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    79.68,
+    3.62,
+    26.9
+   ],
+   "max": [
+    79.98,
+    4.18,
+    27.7
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -28.06,
+    0,
+    28.35
+   ],
+   "max": [
+    -28,
+    2.4,
+    31.65
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    -28.24,
+    2.4,
+    28.3
+   ],
+   "max": [
+    -28,
+    2.6,
+    31.7
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    11.68,
+    3.62,
+    30.9
+   ],
+   "max": [
+    11.98,
+    4.18,
+    31.7
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    18.9,
+    3.62,
+    36.02
+   ],
+   "max": [
+    19.7,
+    4.18,
+    36.32
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    24.3,
+    3.62,
+    35.68
+   ],
+   "max": [
+    25.1,
+    4.18,
+    35.98
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    12.3,
+    2.4,
+    39.76
+   ],
+   "max": [
+    15.7,
+    2.6,
+    40
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    4.3,
+    2.4,
+    48
+   ],
+   "max": [
+    7.7,
+    2.6,
+    48.24
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    16.3,
+    2.4,
+    48
+   ],
+   "max": [
+    19.7,
+    2.6,
+    48.24
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    26.9,
+    3.62,
+    48.02
+   ],
+   "max": [
+    27.7,
+    4.18,
+    48.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    38.9,
+    3.62,
+    48.02
+   ],
+   "max": [
+    39.7,
+    4.18,
+    48.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    46.9,
+    3.62,
+    48.02
+   ],
+   "max": [
+    47.7,
+    4.18,
+    48.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_12 [metal]",
+   "min": [
+    60.02,
+    3.62,
+    44.3
+   ],
+   "max": [
+    60.32,
+    4.18,
+    45.1
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    67.94,
+    0,
+    44.35
+   ],
+   "max": [
+    68,
+    2.4,
+    47.65
+   ],
+   "tris": 10,
+   "valid": 10,
+   "through": 9,
+   "frac": 0.9,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    67.76,
+    2.4,
+    44.3
+   ],
+   "max": [
+    68,
+    2.6,
+    47.7
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -43.7,
+    3.62,
+    47.68
+   ],
+   "max": [
+    -42.9,
+    4.18,
+    47.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -31.7,
+    3.62,
+    47.68
+   ],
+   "max": [
+    -30.9,
+    4.18,
+    47.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -27.7,
+    3.62,
+    47.68
+   ],
+   "max": [
+    -26.9,
+    4.18,
+    47.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -19.7,
+    3.62,
+    47.68
+   ],
+   "max": [
+    -18.9,
+    4.18,
+    47.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -15.65,
+    0,
+    52
+   ],
+   "max": [
+    -12.35,
+    2.4,
+    52.06
+   ],
+   "tris": 10,
+   "valid": 9,
+   "through": 9,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -15.7,
+    2.4,
+    52
+   ],
+   "max": [
+    -12.3,
+    2.6,
+    52.24
+   ],
+   "tris": 10,
+   "valid": 9,
+   "through": 9,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -13.1,
+    3.62,
+    52.02
+   ],
+   "max": [
+    -12.3,
+    4.18,
+    52.32
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 15,
+   "frac": 0.21,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    67.94,
+    0,
+    48.35
+   ],
+   "max": [
+    68,
+    2.4,
+    51.65
+   ],
+   "tris": 10,
+   "valid": 10,
+   "through": 9,
+   "frac": 0.9,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    67.76,
+    2.4,
+    48.3
+   ],
+   "max": [
+    68,
+    2.6,
+    51.7
+   ],
+   "tris": 10,
+   "valid": 10,
+   "through": 9,
+   "frac": 0.9,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    16.3,
+    3.62,
+    51.68
+   ],
+   "max": [
+    17.1,
+    4.18,
+    51.98
+   ],
+   "tris": 12,
+   "valid": 84,
+   "through": 27,
+   "frac": 0.32,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    15.68,
+    3.62,
+    54.9
+   ],
+   "max": [
+    15.98,
+    4.18,
+    55.7
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    28.3,
+    2.4,
+    51.76
+   ],
+   "max": [
+    31.7,
+    2.6,
+    52
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    32.3,
+    2.4,
+    51.76
+   ],
+   "max": [
+    35.7,
+    2.6,
+    52
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    44.3,
+    3.62,
+    51.68
+   ],
+   "max": [
+    45.1,
+    4.18,
+    51.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    48.3,
+    2.4,
+    51.76
+   ],
+   "max": [
+    51.7,
+    2.6,
+    52
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    60.3,
+    3.62,
+    51.68
+   ],
+   "max": [
+    61.1,
+    4.18,
+    51.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -15.98,
+    3.62,
+    56.3
+   ],
+   "max": [
+    -15.68,
+    4.18,
+    57.1
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -16,
+    2.4,
+    60.3
+   ],
+   "max": [
+    -15.76,
+    2.6,
+    63.7
+   ],
+   "tris": 10,
+   "valid": 9,
+   "through": 9,
+   "frac": 1,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -15.7,
+    3.62,
+    63.68
+   ],
+   "max": [
+    -14.9,
+    4.18,
+    63.98
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 12,
+   "frac": 0.27,
+   "straight": 9
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    4.3,
+    2.4,
+    63.76
+   ],
+   "max": [
+    7.7,
+    2.6,
+    64
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    4.3,
+    3.62,
+    63.68
+   ],
+   "max": [
+    5.1,
+    4.18,
+    63.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    -15.85,
+    4.42,
+    -2.25
+   ],
+   "max": [
+    -15.35,
+    4.68,
+    -1.75
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 38,
+   "frac": 0.47,
+   "straight": 16
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_13 [metal]",
+   "min": [
+    19.35,
+    4.42,
+    -2.25
+   ],
+   "max": [
+    19.85,
+    4.68,
+    -1.75
+   ],
+   "tris": 12,
+   "valid": 144,
+   "through": 128,
+   "frac": 0.89,
+   "straight": 32
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -75.01,
+    3.52,
+    4.52
+   ],
+   "max": [
+    -74.66,
+    3.88,
+    4.88
+   ],
+   "tris": 12,
+   "valid": 48,
+   "through": 48,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -68.81,
+    3.52,
+    31.13
+   ],
+   "max": [
+    -68.46,
+    3.88,
+    31.47
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -60.86,
+    3.52,
+    31.12
+   ],
+   "max": [
+    -60.51,
+    3.88,
+    31.48
+   ],
+   "tris": 12,
+   "valid": 96,
+   "through": 96,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -59.48,
+    3.52,
+    38.39
+   ],
+   "max": [
+    -59.12,
+    3.88,
+    38.75
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -59.48,
+    3.52,
+    38.07
+   ],
+   "max": [
+    -59.12,
+    3.88,
+    38.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    -59.48,
+    3.52,
+    38.33
+   ],
+   "max": [
+    -59.12,
+    3.88,
+    38.68
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -75.98,
+    3.62,
+    12.3
+   ],
+   "max": [
+    -75.68,
+    4.18,
+    13.1
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    -75.7,
+    3.62,
+    31.68
+   ],
+   "max": [
+    -74.9,
+    4.18,
+    31.98
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 12,
+   "frac": 0.27,
+   "straight": 9
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    35.13,
+    3.52,
+    7.19
+   ],
+   "max": [
+    35.47,
+    3.88,
+    7.54
+   ],
+   "tris": 12,
+   "valid": 96,
+   "through": 96,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    35.07,
+    3.52,
+    35.12
+   ],
+   "max": [
+    35.42,
+    3.88,
+    35.48
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    34.6,
+    3.52,
+    35.12
+   ],
+   "max": [
+    34.95,
+    3.88,
+    35.48
+   ],
+   "tris": 12,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    36.51,
+    3.52,
+    35.12
+   ],
+   "max": [
+    36.86,
+    3.88,
+    35.48
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    59.14,
+    3.52,
+    35.12
+   ],
+   "max": [
+    59.49,
+    3.88,
+    35.48
+   ],
+   "tris": 12,
+   "valid": 96,
+   "through": 96,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    44.9,
+    4.1,
+    35.45
+   ],
+   "max": [
+    51.1,
+    5.7,
+    35.75
+   ],
+   "tris": 12,
+   "valid": 69,
+   "through": 42,
+   "frac": 0.61,
+   "straight": 6
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    6.45
+   ],
+   "max": [
+    71.47,
+    3.88,
+    6.8
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    5.89
+   ],
+   "max": [
+    71.47,
+    3.88,
+    6.24
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    11.06
+   ],
+   "max": [
+    71.47,
+    3.88,
+    11.42
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    71.13,
+    3.52,
+    15.19
+   ],
+   "max": [
+    71.47,
+    3.88,
+    15.54
+   ],
+   "tris": 12,
+   "valid": 96,
+   "through": 96,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    78.77,
+    3.52,
+    16.52
+   ],
+   "max": [
+    79.12,
+    3.88,
+    16.88
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    79.1,
+    3.52,
+    16.52
+   ],
+   "max": [
+    79.45,
+    3.88,
+    16.88
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    77.82,
+    3.52,
+    16.52
+   ],
+   "max": [
+    78.18,
+    3.88,
+    16.88
+   ],
+   "tris": 12,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_3 [env]",
+   "min": [
+    79.12,
+    3.52,
+    16.63
+   ],
+   "max": [
+    79.48,
+    3.88,
+    16.98
+   ],
+   "tris": 12,
+   "valid": 45,
+   "through": 45,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    42.9,
+    3.62,
+    8.02
+   ],
+   "max": [
+    43.7,
+    4.18,
+    8.32
+   ],
+   "tris": 12,
+   "valid": 57,
+   "through": 21,
+   "frac": 0.37,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    38.9,
+    3.62,
+    8.02
+   ],
+   "max": [
+    39.7,
+    4.18,
+    8.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    35.76,
+    2.4,
+    4.3
+   ],
+   "max": [
+    36,
+    2.6,
+    7.7
+   ],
+   "tris": 10,
+   "valid": 18,
+   "through": 18,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    40.3,
+    3.62,
+    35.68
+   ],
+   "max": [
+    41.1,
+    4.18,
+    35.98
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    52.3,
+    3.62,
+    35.68
+   ],
+   "max": [
+    53.1,
+    4.18,
+    35.98
+   ],
+   "tris": 12,
+   "valid": 57,
+   "through": 21,
+   "frac": 0.37,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    74.9,
+    3.62,
+    16.02
+   ],
+   "max": [
+    75.7,
+    4.18,
+    16.32
+   ],
+   "tris": 12,
+   "valid": 81,
+   "through": 24,
+   "frac": 0.3,
+   "straight": 18
+  },
+  {
+   "mesh": "nha_keo_chep_map_sai_gon_bien_ben_cang_visual_11 [metal]",
+   "min": [
+    71.76,
+    2.4,
+    12.3
+   ],
+   "max": [
+    72,
+    2.6,
+    15.7
+   ],
+   "tris": 10,
+   "valid": 19,
+   "through": 18,
+   "frac": 0.95,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -34.38,
+    3.43,
+    -63.56
+   ],
+   "max": [
+    -34.06,
+    3.65,
+    -63.24
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    49.31,
+    3.43,
+    -63.67
+   ],
+   "max": [
+    49.63,
+    3.65,
+    -63.35
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    24.32,
+    3.43,
+    -62.92
+   ],
+   "max": [
+    24.65,
+    3.65,
+    -62.6
+   ],
+   "tris": 36,
+   "valid": 51,
+   "through": 51,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    22.23,
+    3.43,
+    -55.56
+   ],
+   "max": [
+    22.56,
+    3.65,
+    -55.24
+   ],
+   "tris": 36,
+   "valid": 74,
+   "through": 74,
+   "frac": 1,
+   "straight": 23
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    63.24,
+    3.43,
+    -59.14
+   ],
+   "max": [
+    63.56,
+    3.65,
+    -58.82
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -46.02,
+    3.43,
+    -56.68
+   ],
+   "max": [
+    -45.69,
+    3.65,
+    -56.36
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    46.57,
+    3.43,
+    -56.65
+   ],
+   "max": [
+    46.9,
+    3.65,
+    -56.33
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    49.54,
+    3.43,
+    -56.76
+   ],
+   "max": [
+    49.87,
+    3.65,
+    -56.44
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -52.46,
+    3.43,
+    -45.85
+   ],
+   "max": [
+    -52.13,
+    3.65,
+    -45.53
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 44,
+   "frac": 0.54,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    18.09,
+    3.43,
+    -48.65
+   ],
+   "max": [
+    18.42,
+    3.65,
+    -48.33
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    63.36,
+    3.43,
+    -45.84
+   ],
+   "max": [
+    63.69,
+    3.65,
+    -45.52
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -15.56,
+    3.43,
+    -34.53
+   ],
+   "max": [
+    -15.23,
+    3.65,
+    -34.21
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    65.97,
+    3.43,
+    -31.52
+   ],
+   "max": [
+    66.29,
+    3.65,
+    -31.2
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -63.69,
+    3.43,
+    -30.39
+   ],
+   "max": [
+    -63.37,
+    3.65,
+    -30.07
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -11.67,
+    3.43,
+    -26.44
+   ],
+   "max": [
+    -11.35,
+    3.65,
+    -26.12
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -0.76,
+    3.43,
+    -26.39
+   ],
+   "max": [
+    -0.44,
+    3.65,
+    -26.07
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    71.36,
+    3.43,
+    -22.44
+   ],
+   "max": [
+    71.68,
+    3.65,
+    -22.12
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -61.77,
+    3.43,
+    -20.65
+   ],
+   "max": [
+    -61.44,
+    3.65,
+    -20.33
+   ],
+   "tris": 36,
+   "valid": 63,
+   "through": 63,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -58.67,
+    3.43,
+    -20.64
+   ],
+   "max": [
+    -58.35,
+    3.65,
+    -20.32
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -11.56,
+    3.43,
+    -18.4
+   ],
+   "max": [
+    -11.23,
+    3.65,
+    -18.08
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -0.64,
+    3.43,
+    -17.64
+   ],
+   "max": [
+    -0.31,
+    3.65,
+    -17.32
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    23.36,
+    3.43,
+    -18.47
+   ],
+   "max": [
+    23.68,
+    3.65,
+    -18.15
+   ],
+   "tris": 36,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    64.44,
+    3.43,
+    -18.94
+   ],
+   "max": [
+    64.76,
+    3.65,
+    -18.62
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -49.11,
+    3.43,
+    -16.65
+   ],
+   "max": [
+    -48.78,
+    3.65,
+    -16.33
+   ],
+   "tris": 36,
+   "valid": 78,
+   "through": 78,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    23.54,
+    3.43,
+    -13.87
+   ],
+   "max": [
+    23.86,
+    3.65,
+    -13.55
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 44,
+   "frac": 0.54,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    35.36,
+    3.43,
+    -5.72
+   ],
+   "max": [
+    35.69,
+    3.65,
+    -5.4
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -47.56,
+    3.43,
+    -1.64
+   ],
+   "max": [
+    -47.24,
+    3.65,
+    -1.32
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -34.74,
+    3.43,
+    -4.76
+   ],
+   "max": [
+    -34.42,
+    3.65,
+    -4.44
+   ],
+   "tris": 36,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -58.44,
+    3.43,
+    4.32
+   ],
+   "max": [
+    -58.12,
+    3.65,
+    4.64
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    35.24,
+    3.43,
+    2.62
+   ],
+   "max": [
+    35.56,
+    3.65,
+    2.94
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    29.86,
+    3.43,
+    3.24
+   ],
+   "max": [
+    30.18,
+    3.65,
+    3.56
+   ],
+   "tris": 36,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -28.8,
+    3.43,
+    14.23
+   ],
+   "max": [
+    -28.48,
+    3.65,
+    14.55
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    23.24,
+    3.43,
+    13.83
+   ],
+   "max": [
+    23.57,
+    3.65,
+    14.15
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    17.43,
+    3.43,
+    20.33
+   ],
+   "max": [
+    17.75,
+    3.65,
+    20.65
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    23.35,
+    3.43,
+    17.29
+   ],
+   "max": [
+    23.67,
+    3.65,
+    17.61
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -15.64,
+    3.43,
+    22.49
+   ],
+   "max": [
+    -15.31,
+    3.65,
+    22.81
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -17.51,
+    3.43,
+    28.48
+   ],
+   "max": [
+    -17.18,
+    3.65,
+    28.8
+   ],
+   "tris": 36,
+   "valid": 87,
+   "through": 87,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    22.31,
+    3.43,
+    23.35
+   ],
+   "max": [
+    22.64,
+    3.65,
+    23.67
+   ],
+   "tris": 36,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    17.66,
+    3.43,
+    36.44
+   ],
+   "max": [
+    17.99,
+    3.65,
+    36.76
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -28.64,
+    3.43,
+    38.59
+   ],
+   "max": [
+    -28.32,
+    3.65,
+    38.91
+   ],
+   "tris": 36,
+   "valid": 84,
+   "through": 84,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -23.67,
+    3.43,
+    37.33
+   ],
+   "max": [
+    -23.34,
+    3.65,
+    37.65
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    25.67,
+    3.43,
+    35.24
+   ],
+   "max": [
+    26,
+    3.65,
+    35.56
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    29.95,
+    3.43,
+    35.32
+   ],
+   "max": [
+    30.27,
+    3.65,
+    35.64
+   ],
+   "tris": 36,
+   "valid": 72,
+   "through": 72,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    1.54,
+    3.43,
+    39.35
+   ],
+   "max": [
+    1.87,
+    3.65,
+    39.67
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -0.46,
+    3.43,
+    41.07
+   ],
+   "max": [
+    -0.14,
+    3.65,
+    41.39
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 44,
+   "frac": 0.54,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    60.32,
+    3.43,
+    41.08
+   ],
+   "max": [
+    60.65,
+    3.65,
+    41.4
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    22.09,
+    3.43,
+    48.44
+   ],
+   "max": [
+    22.42,
+    3.65,
+    48.76
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -53.72,
+    3.43,
+    47.35
+   ],
+   "max": [
+    -53.4,
+    3.65,
+    47.67
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -45.38,
+    3.43,
+    47.54
+   ],
+   "max": [
+    -45.06,
+    3.65,
+    47.86
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 46,
+   "frac": 0.57,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -33.44,
+    3.43,
+    47.54
+   ],
+   "max": [
+    -33.12,
+    3.65,
+    47.86
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 46,
+   "frac": 0.57,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -7.67,
+    3.43,
+    49.79
+   ],
+   "max": [
+    -7.34,
+    3.65,
+    50.11
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    26.05,
+    3.43,
+    51.37
+   ],
+   "max": [
+    26.38,
+    3.65,
+    51.69
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    29.37,
+    3.43,
+    51.35
+   ],
+   "max": [
+    29.69,
+    3.65,
+    51.67
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    61.34,
+    3.43,
+    51.24
+   ],
+   "max": [
+    61.67,
+    3.65,
+    51.56
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    1.46,
+    3.43,
+    63.35
+   ],
+   "max": [
+    1.78,
+    3.65,
+    63.67
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    10.05,
+    3.43,
+    63.54
+   ],
+   "max": [
+    10.38,
+    3.65,
+    63.86
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 46,
+   "frac": 0.57,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -59.68,
+    3.43,
+    33.08
+   ],
+   "max": [
+    -59.35,
+    3.65,
+    33.4
+   ],
+   "tris": 36,
+   "valid": 84,
+   "through": 84,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    -59.67,
+    3.43,
+    46.08
+   ],
+   "max": [
+    -59.35,
+    3.65,
+    46.4
+   ],
+   "tris": 36,
+   "valid": 54,
+   "through": 54,
+   "frac": 1,
+   "straight": 18
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    58.15,
+    3.43,
+    8.44
+   ],
+   "max": [
+    58.47,
+    3.65,
+    8.76
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    37.22,
+    3.43,
+    35.37
+   ],
+   "max": [
+    37.54,
+    3.65,
+    35.69
+   ],
+   "tris": 36,
+   "valid": 81,
+   "through": 81,
+   "frac": 1,
+   "straight": 27
+  },
+  {
+   "mesh": "cay-chau-than [tree-bark]",
+   "min": [
+    60.32,
+    3.43,
+    37.08
+   ],
+   "max": [
+    60.65,
+    3.65,
+    37.4
+   ],
+   "tris": 36,
+   "valid": 84,
+   "through": 84,
+   "frac": 1,
+   "straight": 27
+  }
+ ],
+ "walks": [
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_2 [env]",
+   "min": [
+    56.47,
+    0.99,
+    -29.87
+   ],
+   "max": [
+    56.55,
+    1.41,
+    -29.49
+   ],
+   "tris": 36,
+   "stand": 1,
+   "pts": [
+    [
+     56.54,
+     0,
+     -29.8
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.45,
+    0.99,
+    17.18
+   ],
+   "max": [
+    11.53,
+    1.41,
+    17.62
+   ],
+   "tris": 36,
+   "stand": 2,
+   "pts": [
+    [
+     11.52,
+     0,
+     17.41
+    ],
+    [
+     11.52,
+     0,
+     17.56
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_4 [env]",
+   "min": [
+    11.45,
+    0.99,
+    17.58
+   ],
+   "max": [
+    11.53,
+    1.41,
+    18.02
+   ],
+   "tris": 36,
+   "stand": 1,
+   "pts": [
+    [
+     11.52,
+     0,
+     17.66
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -58.1,
+    -0.5,
+    34
+   ],
+   "max": [
+    -55.9,
+    0.4,
+    42
+   ],
+   "tris": 16,
+   "stand": 36,
+   "pts": [
+    [
+     -57.77,
+     -0.65,
+     34.33
+    ],
+    [
+     -57.77,
+     -0.65,
+     35
+    ],
+    [
+     -57.77,
+     -0.65,
+     35.67
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -57.9,
+    0.45,
+    34.67
+   ],
+   "max": [
+    -56.1,
+    1.65,
+    37.33
+   ],
+   "tris": 12,
+   "stand": 96,
+   "pts": [
+    [
+     -57.79,
+     -0.65,
+     34.78
+    ],
+    [
+     -57.79,
+     -0.65,
+     35
+    ],
+    [
+     -57.79,
+     -0.65,
+     35.22
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -39.1,
+    -0.5,
+    35.75
+   ],
+   "max": [
+    -36.9,
+    0.4,
+    42.25
+   ],
+   "tris": 16,
+   "stand": 44,
+   "pts": [
+    [
+     -38.83,
+     -0.65,
+     36.02
+    ],
+    [
+     -38.83,
+     -0.65,
+     36.56
+    ],
+    [
+     -38.83,
+     -0.65,
+     37.1
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -38.9,
+    0.45,
+    36.29
+   ],
+   "max": [
+    -37.1,
+    1.65,
+    38.46
+   ],
+   "tris": 12,
+   "stand": 120,
+   "pts": [
+    [
+     -38.81,
+     -0.65,
+     36.38
+    ],
+    [
+     -38.81,
+     -0.65,
+     36.56
+    ],
+    [
+     -38.81,
+     -0.65,
+     36.74
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -21,
+    -0.5,
+    6.9
+   ],
+   "max": [
+    -15,
+    0.4,
+    9.1
+   ],
+   "tris": 16,
+   "stand": 44,
+   "pts": [
+    [
+     -20.75,
+     -0.65,
+     7.15
+    ],
+    [
+     -20.75,
+     -0.65,
+     7.65
+    ],
+    [
+     -20.75,
+     -0.65,
+     8.15
+    ]
+   ]
+  },
+  {
+   "mesh": "map_sai_gon_bien_ben_cang_visual_6 [env]",
+   "min": [
+    -20.5,
+    0.45,
+    7.1
+   ],
+   "max": [
+    -18.5,
+    1.65,
+    8.9
+   ],
+   "tris": 12,
+   "stand": 132,
+   "pts": [
+    [
+     -20.42,
+     -0.65,
+     7.18
+    ],
+    [
+     -20.42,
+     -0.65,
+     7.35
+    ],
+    [
+     -20.42,
+     -0.65,
+     7.52
+    ]
+   ]
+  }
+ ]
 }

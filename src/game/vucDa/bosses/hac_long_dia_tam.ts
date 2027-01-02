@@ -6,7 +6,7 @@ import { setGlow } from '../sculpt';
 import type { BossPose, BossView } from '../zodiac';
 import type { Strike, Shape } from '../strikes';
 import { dragonGear, LINKS, WHIP, type DragonGear } from './hac_long_phu';
-import { LONG_CUE as cue } from './hac_long_phim';
+import { aim, C, HOME, LAVA as LAKE, LongBay, M } from './hac_long_dia_tam_bay';
 import { DragonFx } from './hac_long_fx';
 
 /**
@@ -41,6 +41,8 @@ const STANCE: Partial<Joints>[] = [
   { up: 1.5, tilt: -0.1, dish: 1, gild: 1, sun: 0.9, lava: 1.75, eye: 1.5, hot: 1.05, tips: 1.15, coal: 1, drape: 1, jaw: 0.22, nod: -0.12 },
   { up: 2.3, tilt: -0.07, orbit: 1, inner: 1, gild: 1.2, sun: 2.1, lava: 2.3, eye: 2.1, hot: 1.7, tips: 0.55, molten: 1, heat: 1, open: 0.24, haul: 1, jaw: 0.4, nod: -0.3 },
 ];
+/** Dáng đứng trong phim lúc nghe và lúc nói: đã trồi hẳn lên, hai tay chống bệ, cúi nhìn đội. */
+const STAND: Partial<Joints> = { up: -1, fwd: 0.9, tilt: 0.12, nod: 0.3, jaw: 0.1, eye: 1.1, sun: 0.34, lava: 0.95, stone: 1, gild: 0.5, hot: 0.3 };
 /** Hai tay khi không chống bệ, từng pha: x (ra ngoài), y, z, ngửa cổ tay, khuỷu hạ 0…1, độ nắm. Tay 0 bên phải. */
 const GUARD = [null,
   [[9.9, 5.3, -10.1, 0.3, 0.3, 0.12], [9.3, 13.2, -6.2, 1.42, 1, 0.34]],
@@ -56,9 +58,11 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 
 export class HacLongView implements BossView {
   root = new THREE.Group();
-  private m: DragonModel;
+  readonly m: DragonModel;
   private g: DragonGear;
   private fx: DragonFx;
+  /** Thân dài bay trên trời lúc ra mắt. */ private bay: LongBay;
+  /** Phần thân đứng đang giấu trong lúc bay, và trước đó nó có hiện không. */ private hid: [THREE.Object3D, boolean][] = [];
   private lane?: Extract<Shape, { k: 'strip' }>;
   private p: Joints = { ...REST };
   private want: Joints = { ...REST };
@@ -74,15 +78,29 @@ export class HacLongView implements BossView {
   private spot = { pad: -9.5, edge: -11.5, ring: -6.5, here: false };
   constructor() {
     this.m = dragonModel(); this.g = dragonGear(this.m);
-    this.fx = new DragonFx(this.m);
+    this.fx = new DragonFx(this.m); this.bay = new LongBay(this.m, this.g.skin);
     this.root.add(this.m.root, ...this.m.hands, ...this.m.arms.flatMap((a) => [a.up, a.low, a.elbow]), this.g.ring, this.g.chain, this.g.whip, this.g.beams, this.fx.lights);
     this.reset();
   }
   reset() {
-    this.lane = undefined;
+    this.lane = undefined; this.landed();
     Object.assign(this.p, REST); this.snap = [0, 0]; this.spin = 0; this.act = ''; this.mark.a = '';
     this.hands.forEach((h, i) => Object.assign(h, { x: i ? -HOME_X : HOME_X, y: 0, z: this.spot.pad, pitch: 0, inward: 0, held: false, tx: 0, tz: 0, bend: 0, grip: 0 }));
   }
+  /** Hết bay: trả lại thân đứng. */
+  private landed() { for (const [o, on] of this.hid) o.visible = on; this.hid.length = 0; this.bay.root.visible = false; }
+  /** Đang bay: gốc hình nằm ở đầu rồng, thân đứng giấu hết chỉ chừa cái đầu, chuỗi khúc vảy nối liền sau gáy. */
+  private fly(b: BossPose, base: number) {
+    const m = this.m, g = this.g, f = this.bay, i = b.introT, q = this.p, dip = span(i, M.face + 0.35, M.dive) * (1 - span(i, M.dive, 0.8)), c = cos(base), s = sin(base);
+    if (!this.hid.length) for (const o of [...m.body.children, m.coil, g.ring, g.chain]) if (o !== m.head) this.hid.push([o, o.visible]);
+    f.pose(i); this.root.position.set(b.x + f.head.x * c + f.head.z * s, b.y + f.head.y, b.z - f.head.x * s + f.head.z * c);
+    // Đầu liếc xuống sân lúc lượn qua trước mặt đội, ngửa hàm lúc lao xuống
+    m.head.rotation.set(0.05 * sin(i * 2.3) - 0.3 * dip, -0.16 * dip + 0.07 * sin(i * 1.7), 0.06 * sin(i * 2.9), 'YXZ'); m.head.position.y = 15.28;
+    m.body.quaternion.copy(f.turn); m.body.position.copy(m.head.position).applyQuaternion(f.turn).negate(); m.root.position.set(0, 0, 0); m.root.visible = f.head.y > LAKE - 7;
+    m.mane.rotation.set(sin(i * 9) * 0.045 - 0.12 * q.mane, sin(i * 6.5) * 0.06, sin(i * 15) * 0.035); m.mane.scale.set(1 - 0.06 * q.mane, 1 - 0.06 * q.mane, 1 + 0.34 * q.mane);
+  }
+  /** Giấu phần không bay. Gọi cuối khung vì các lớp xác và tay tự bật lại mỗi khung. */
+  private bare() { for (const [o] of this.hid) o.visible = false; for (const [i, a] of this.m.arms.entries()) a.up.visible = a.low.visible = a.elbow.visible = this.m.hands[i].visible = false; }
   setLane(b: BossPose, strikes: readonly Strike[], reduced: boolean) {
     this.fx.reduced = reduced;
     const s = b.action === 'B' && (b.state === 'warn' || b.state === 'active')
@@ -91,7 +109,9 @@ export class HacLongView implements BossView {
   }
 
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
-    const m = this.m, g = this.g, q = this.p, J = this.want, st = b.state, a = b.action || (st === 'recover' ? this.act : ''), ph = b.phase, el = t - b.at, left = b.until > b.at ? b.until - t : 9, dead = st === 'dead', intro = st === 'intro';
+    const m = this.m, g = this.g, q = this.p, J = this.want, st = b.state, a = b.action || (st === 'recover' ? this.act : ''), ph = b.phase, el = t - b.at, left = b.until > b.at ? b.until - t : 9, dead = st === 'dead', intro = st === 'intro', fly = intro && b.boast === undefined && b.introT < M.gone + 0.12;
+    if (!this.bay.root.parent) this.root.add(this.bay.root);   // gắn sau khi bo mịn: thân bay không được tính vào độ mịn của thân đứng
+    if (!fly && this.hid.length) this.landed();
     this.act = a;
     const doing = a !== '' && (st === 'warn' || st === 'active'), len = max(0.3, b.beatFire - b.beatAt), w = doing ? clamp((t - b.beatAt) / len) : 0, hit = doing && st === 'active' ? t - b.beatFire : -1, odd = b.beat % 2 === 1;
     const weak = !!b.weak, open = st === 'exposed' ? span(el, 0, 0.35) * span(left, 0, 0.35) : 0, base = Math.round(b.yaw / PI) * PI;
@@ -119,27 +139,29 @@ export class HacLongView implements BossView {
     Object.assign(J, REST, intro || dead ? null : STANCE[ph]); J.tone = ph; J.turn = dead ? 0 : clamp(wrap(b.yaw - base), -0.9, 0.9);
     J.look = dead ? 0 : clamp(aimAt - J.turn, -0.6, 0.6) * 0.55;    let rate = 4;
 
-    if (intro) {
-      const i = b.introT, wake = span(i, cue.eye, cue.eye + 0.12);
-      const roar = span(i, cue.roar - 0.16, cue.roar + 0.15) - span(i, 6.89, 7.48);
-      const recoil = (at: number) => span(i, at - 0.1, at + 0.05) - span(i, at + 0.05, at + 0.38);
-      const left = recoil(cue.left), right = recoil(cue.right);
-      J.rise = 17.8 * (1 - span(i, 0.18, 2.04)) + 0.43 * (left + right);
-      J.eye = wake * (1.15 + 0.78 * (1 - span(i, 2.61, 3)) + 0.42 * roar);
-      J.open = 0.86 * (span(i, cue.chain, 5.46) - span(i, 6.93, 7.42));
-      J.sun = 0.04 + 0.41 * wake + J.open * (1.36 + 0.68 * roar);
-      J.hot = 0.08 + 0.19 * wake + 0.94 * roar;
-      J.lava = 0.04 + 0.96 * span(i, cue.eye, 3.76) + 0.65 * roar;
-      J.turn = 0;
-      J.jaw = 0.08 + 0.26 * (span(i, 2.55, 3.28) - span(i, 4.46, 5.26)) + 0.92 * roar;
-      J.nod = 0.21 - 0.52 * span(i, 1.32, 2.37) + 0.35 * span(i, 2.69, 3.62)
-        + 0.23 * (left + right) + 0.32 * (span(i, 4.74, 5.39) - span(i, 5.41, 5.81)) - 0.15 * roar;
-      J.side = 0.055 * (left - right);
-      J.look = 0.25 - 0.49 * span(i, 2.22, 3.27) + 0.24 * span(i, 3.45, 4.52) - 0.62 * roar;
-      J.roll = 0.095 * roar + 0.07 * (left - right);
-      J.mane = 0.55 * sin(PI * span(i, 0.26, 2.1)) + roar;
-      // Hết tiếng gầm: hạ mình xuống thế rình của pha 1, đồng tắt ánh
-      J.stone = 1; const calm = span(i, 6.88, 7.5); for (const k of ['up', 'fwd', 'tilt', 'gild', 'lava', 'sun', 'hot', 'jaw', 'eye'] as const) J[k] += (STANCE[0][k]! - J[k]) * calm;
+    let swell = 1;
+    if (fly) {
+      const i = b.introT; Object.assign(q, J, { eye: 2.3, lava: 2.3, gild: 1, hot: 0, sun: 0, mane: 0.5 + 0.5 * span(i, M.dive - 0.2, M.dive + 0.3), jaw: 0.3 + 0.12 * sin(i * 2.1) + 0.6 * span(i, 0.28, 0.6) });
+    } else if (intro) {
+      const i = b.introT, s = b.boast ?? 0, k = b.boast === undefined ? 0 : 1;
+      Object.assign(J, STAND); J.turn = 0;
+      // Trồi lên: gập đầu rẽ dung nham, hai tay đã ghì bệ nên thân bị kéo vọt lên, quá đà một chút rồi ngồi xuống thế đứng
+      const climb = span(i, M.rise, M.top), over = span(i, M.top - 0.42, M.top - 0.12) * (1 - span(i, M.top - 0.12, M.stood)), wet = 1 - span(i, M.top - 0.5, M.stood);
+      J.rise = 34.6 * (1 - climb); J.up += 1.5 * over; J.nod += 0.5 * (1 - span(i, M.top - 0.75, M.top - 0.3)) - 0.3 * over; J.lava += 1.5 * wet; J.eye = 1.1 * span(i, M.top - 0.5, M.top - 0.3) + 1.5 * over; J.mane = 0.9 * wet; J.roll = 0.09 * sin(i * 7) * wet; J.hot += 0.6 * wet;
+      if (k) {
+        // "You woke the dragon": mắt rực, vươn hết cỡ khỏi giếng, ngực phồng, từng tay nhấc lên bổ vuốt vào bệ
+        const wake = span(s, C.blaze - 0.02, C.blaze + 0.03), tall = span(s, C.up, C.top) * (1 - span(s, C.full + 0.01, C.whip)), jolt = (c: number) => span(s, c - 0.012, c + 0.004) * (1 - span(s, c + 0.004, c + 0.06)), left = jolt(C.dig[0]), right = jolt(C.dig[1]);
+        // "Now you": ngửa cổ hút hơi, lửa dâng từ ngực lên họng; "burn": quật tới, phun
+        const draw = span(s, C.draw, C.full) * (1 - span(s, C.full + 0.015, C.whip)), blow = span(s, C.whip - 0.02, C.whip) * (1 - span(s, C.blow[1], C.shut)), fire = span(s, C.draw, C.full) * (1 - span(s, C.blow[1], 0.99)), glare = wake * (1 - span(s, 0.93, 1));
+        const lunge = span(s, C.full + 0.015, C.whip) * (1 - span(s, C.blow[1] + 0.01, 0.99)), [ax, ay] = aimLocal(s);
+        J.eye += glare * (1.3 + 0.25 * sin(t * 17) * draw); J.nod += -0.1 * wake * (1 - span(s, 0.2, 0.3)) + 0.16 * tall - 1.25 * draw - 0.02 * lunge;
+        J.rise = -2.8 * tall - 0.5 * draw + 0.9 * lunge; J.up += 2 * tall + 0.5 * draw - 0.6 * lunge; J.fwd += -1.1 * tall - 1.1 * draw + 1.7 * lunge; J.tilt += -0.17 * tall - 0.13 * draw + 0.24 * lunge;
+        J.sun += 0.5 * tall + 2.6 * fire; J.lava += 0.7 * wake * (1 - fire) + 1.9 * fire; J.heat = 1.3 * fire; J.hot += 0.3 * wake + 1.3 * fire; J.gild += 0.5 * tall + 0.3 * fire; J.open = 0.16 * tall + 0.3 * draw + 0.12 * lunge; J.mane = 0.35 * tall + 0.9 * draw - 0.7 * lunge; J.coal = 0.55 * fire;
+        J.side = 0.05 * (left - right) ; J.roll = 0.05 * (left - right) + 0.02 * sin(t * 31) * blow + 0.012 * sin(t * 23) * draw; J.look = lunge * clamp(Math.atan2(-ax, -ay), -0.75, 0.75) * 0.72; J.turn = lunge * clamp(Math.atan2(-ax, -ay), -0.75, 0.75) * 0.3; J.throat = 0;
+        swell = 1 + 0.045 * tall * (0.6 + 0.4 * draw) + 0.03 * draw; J.jaw = max(0.1, 1.05 * blow, 0.55 * draw);
+      }
+      // Hạ mình xuống thế rình của pha 1
+      const calm = span(i, 6.75, 7.45); for (const e of ['up', 'fwd', 'tilt', 'gild', 'lava', 'sun', 'hot', 'jaw', 'eye', 'nod'] as const) J[e] += (STANCE[0][e]! - J[e]) * calm;
       Object.assign(q, J);
     } else if (doing && hit < 0) {
       if (a === 'A' || a === 'X') { const s = k9.side; J.nod = 0.12 - 0.3 * span(w, 0, 0.5) + 0.3 * span(w, 0.8, 1); J.side = -s * 0.05 * span(w, 0, 0.6); J.jaw = 0.3; J.lava += 0.4 * w; }
@@ -187,15 +209,17 @@ export class HacLongView implements BossView {
     if (!intro && !dead) { q.rise = 0; if (!(st === 'exposed' && ph === 2) && !doing && st !== 'solve') q.open = min(q.open, max(J.open, q.open - dt * 6)); }
     for (const k of KEYS) q[k] = damp(q[k], J[k], k === 'rise' ? (dead ? 14 : 5) : k === 'open' ? (intro ? 9 : 16) : k === 'sun' ? 6 : k === 'lava' || k === 'hot' ? 5 : k === 'eye' ? 9 : k === 'turn' ? 8 : k === 'look' ? max(4.5, rate) : k === 'wrist' || k === 'throat' ? 11 : k === 'lay' ? 9 : k === 'form' || k === 'disc' || k === 'inner' || k === 'spread' ? 6 : k === 'burst' ? 14 : k === 'up' || k === 'tilt' || k === 'fwd' ? (st === 'exposed' ? 7 : 3.6) : k === 'dish' || k === 'orbit' || k === 'gain' || k === 'gild' || k === 'tips' || k === 'heat' || k === 'stone' || k === 'coal' || k === 'molten' ? 7 : k === 'drape' || k === 'haul' ? 5 : rate, dt);
 
-    m.root.position.set(0, -q.rise, 0); m.root.visible = q.rise < 22;
+    m.root.position.set(0, -q.rise, 0); m.root.visible = q.rise < (intro ? 33.9 : 22);
+    m.body.scale.setScalar(swell);
     m.body.rotation.set(sin(t * 0.7) * 0.012 - q.lean - q.tilt, q.turn, sin(t * 0.55) * 0.02 + q.side, 'YXZ');
     // Lấy tâm lõi ngực làm trục cho chuyển động thở, không để lõi trôi khỏi vùng trúng đạn.
     m.body.position.set(-sin(q.turn) * (3.2 + q.fwd), 7 + q.up, -cos(q.turn) * (3.2 + q.fwd)).sub(_a.copy(m.core.position).applyQuaternion(m.body.quaternion));
     m.coil.rotation.y = sin(t * 0.25) * 0.08;
-    m.head.position.y = 15.28 + (intro ? 0.38 * sin(PI * span(b.introT, 1.46, 2.66)) : 0);
+    m.head.position.y = 15.28;
     m.head.rotation.set(-0.34 - q.nod * 0.7 + q.tilt * 0.8 + sin(t * 0.9) * 0.034, q.look + sin(t * 0.5) * 0.086, sin(t * 0.63) * 0.044 + q.roll, 'YXZ');
-    q.jaw = singing(b.kind, q.jaw, voice); m.jaw.rotation.x = -0.15 - q.jaw * 0.54;
+    const gape = q.jaw; q.jaw = singing(b.kind, q.jaw, voice); if (intro) q.jaw = max(q.jaw, gape); m.jaw.rotation.x = -0.15 - q.jaw * 0.54;
     m.mane.rotation.set(sin(t * 1.6) * 0.055 - q.jaw * 0.13 - q.mane * 0.1, sin(t * 0.8) * 0.074, sin(t * 11) * 0.03 * abs(q.mane)); m.mane.scale.set(1 + 0.1 * q.mane, 1 + 0.1 * q.mane, 1 + 0.16 * max(0, q.mane));
+    if (fly) this.fly(b, base);
     for (const k of [-1, 1]) {
       const s = k > 0 ? 1 : 0, broke = b.locks[s ? 'k2' : 'k1'] === 'broken' && ph === 2 && !dead, v = max(q.open, broke ? 0.34 * span(this.snap[s], 0, 0.3) : 0), h = m.halves[s];
       this.snap[s] = broke ? this.snap[s] + dt : 0;
@@ -213,7 +237,9 @@ export class HacLongView implements BossView {
     this.halo(b, t, dt, doing, w, hit, el);
     this.chains(b, t, el);
     this.whips(b, t, doing, w, hit, odd);
-    this.fx.update(b, t, g.ring, q.eye, q.open * min(q.sun, 1), q.gain > 0.02 || intro ? q.hot : 0.06, q.mane, q);
+    this.fx.update(b, t, g.ring, q.eye, q.open * min(q.sun, 1), fly ? 0 : q.gain > 0.02 || intro ? q.hot : 0.06, q.mane, q);
+    if (fly) this.bare();
+    if (intro && (b.boast ?? 0) > C.blow[0] && b.boast! < C.blow[1] + 0.01) { const [x, z] = aimLocal(b.boast!); this.fx.breath(this.breathOrigin(_a), x, z, t, 1, b.boast! > C.blow[0] + 0.01); }
     if (doing && a === 'B') {
       this.fx.breath(this.breathOrigin(_a), lx, lz, t, w, hit >= 0);
     }
@@ -255,12 +281,10 @@ export class HacLongView implements BossView {
       if (dead) { const hug = span(o.el, 0.3, 1.05); x = sx * (HOME_X + (1.9 - HOME_X) * hug); z = HOME_Z + (-6.6 - HOME_Z) * hug; y = 4.4 * hug + 2.2 * sin(PI * hug); pitch = 0.75 * hug; inward = sx * 1.0 * hug; go = 30; lift = 30; }
       let retreat = 0;
       if (intro) {
-        const rel = b.introT - (i ? cue.right : cue.left);
-        // Co khuỷu và giở ngón trước khi quật. Giữ móng phía trong gờ đến khi đã nhấc khỏi nước.
-        const emerge = span(rel, -1.97, -0.52), swing = span(rel, -0.39, 0);
-        y = -11 + 19.4 * emerge - 8.4 * swing;
-        pitch = 0.31 * (emerge - swing);
-        retreat = 3.4 * (1 - span(rel, -0.97, -0.09));
+        // Vọt khỏi dung nham ở phía trong gờ, giở ngón qua mép rồi quật xuống bệ; lúc nói từng tay nhấc lên bổ vuốt thêm một lần
+        const hitAt = i ? M.left : M.right, rel = b.introT - hitAt, out = span(rel, -0.56, -0.17), fall = clamp((rel + 0.17) / 0.17) ** 2, say = b.boast ?? -1, c = C.dig[i ? 0 : 1], lift = span(say, c - 0.1, c - 0.03) * (1 - clamp((say - c + 0.03) / 0.03) ** 2), squash = span(rel, -0.01, 0.03) * (1 - span(rel, 0.05, 0.3));
+        y = -13 + 21 * out - 8 * fall + 3.1 * lift; pitch = 0.4 * (out - fall) + 0.34 * lift - 0.05 * squash; retreat = 3.4 * (1 - span(rel, -0.34, -0.06)) + 0.5 * lift;
+        h.grip = grip = 0.3 * lift + 0.14 * (1 - lift) * span(say, C.dig[0], C.dig[0] + 0.02) * (1 - span(say, 0.94, 1));
         Object.assign(h, { x, y, z, pitch, inward });
       }
       h.x = damp(h.x, x, go, dt); h.z = damp(h.z, z, go, dt); h.y = damp(h.y, y, lift, dt); h.pitch = damp(h.pitch, pitch, dead ? 30 : 9, dt); h.inward = damp(h.inward, inward, 30, dt); h.bend = damp(h.bend, bend, dead ? 30 : 6, dt); h.grip = damp(h.grip, grip, 7, dt); this.g.fists[i].pose(h.grip);
@@ -271,10 +295,11 @@ export class HacLongView implements BossView {
       hand.position.set(h.x, (playing ? max(rim, h.y) : h.y) - (dead ? q.rise : 0), h.z + retreat); hand.rotation.set(h.pitch, h.inward, 0, 'YXZ');
       // Cánh tay nối vai với cổ tay, khuỷu gồ lên và ra ngoài; ôm lõi thì khuỷu hạ xuống
       this.fromBody(_a.set(sx * SHOULDER[0], SHOULDER[1], SHOULDER[2])); _b.set(0, 1.75, 0.55).applyEuler(hand.rotation).add(hand.position);
+      if (intro) { const l = _a.distanceTo(_b); if (l > 13.6) _a.sub(_b).multiplyScalar(13.6 / l).add(_b); }   // tay thò lên trước, vai còn chìm: phần nối nằm dưới mặt dung nham
       const hug = dead ? span(o.el, 0.3, 1.05) : 0; _c.addVectors(_a, _b).multiplyScalar(0.5); _c.y += 3.32 - 3.1 * hug; _c.x += sx * (2.58 + 1.6 * hug); _c.z -= 1.6 * hug;
       if (h.bend > 0.01) this.elbow(_a, _b, sx, h.bend, _c);
       const arm = m.arms[i]; this.limb(arm.up, _a, _c); this.limb(arm.low, _c, _b); arm.elbow.position.copy(_c);
-      hand.visible = arm.up.visible = arm.low.visible = arm.elbow.visible = m.root.visible;
+      hand.visible = arm.up.visible = arm.low.visible = arm.elbow.visible = intro ? h.y > -12.4 : m.root.visible;
     }
   }
   /** Khuỷu khi tay giơ: giữ đúng chiều dài hai đoạn, gập xuống dưới và ra ngoài; `k` trộn từ khuỷu chống bệ. */
@@ -293,7 +318,6 @@ export class HacLongView implements BossView {
     this.spin += dt * (0.082 + 0.05 * min(1, q.gain) + 0.5 * q.disc + 1.1 * q.burst + (dead ? 0.22 : 0)) * (1 - 0.7 * q.form);
     // Gắn theo thân; lúc chết hạ dần xuống nằm ngang trên miệng giếng, hơi nghiêng về phía sân
     this.fromBody(_a.copy(HALO));
-    if (st === 'intro') _a.y -= 7 * (1 - span(b.introT, cue.rise, 1.68));
     if (dead) {
       // Chờ gạc qua khỏi vành trong mới úp vành xuống giếng.
       _a.y = HALO.y - 3.2 * span(el, 1.4, 2.7);
@@ -313,6 +337,7 @@ export class HacLongView implements BossView {
       // Pha 3: bay rộng, gần xa xen nhau; nửa dưới thu vào để không cắm xuống sân
       const out = q.orbit * (3.1 + (i % 3) * 1.7 + 0.45 * sin(t * 0.9 + i * 1.7)) * (1 - 0.8 * low), dr = out + float + q.burst * (1.6 + (i % 3) * 0.7) * (1 - q.dish) - 0.25 * q.disc;
       const twist = q.spread * 0.2 * odd * sin(t * 0.8 + i) + q.burst * 0.9 * odd * (1 - q.dish) + q.orbit * odd * (0.35 + 0.22 * sin(t * 0.6 + i * 2.3)) + 5 * far * odd, z = ((i % 3) * 0.39 * (1 - q.dish) + q.orbit * 1.5 * sin(i * 2.1)) * (1 - 0.6 * q.disc) * (1 - 0.85 * q.lay);
+      if (st === 'intro' && !m.root.visible) { put(i, 0, 0, 0, 0, 0, 0, 0, 0); continue; }   // vành còn chìm dưới dung nham
       const gx = ((i % 3) - 1) * 7, f = ease(q.form * 1.35 - (i % 4) * 0.1), gy = i % 3 === 1 ? 8.4 : 0.6, slot = Math.floor(i / 3) * (PI / 2) + t * 1.6;
       // Vòng cung ngắn nhất từ chỗ trên vành sang chỗ trên vòng ngắm
       const turn = wrap(slot - angle);
@@ -361,7 +386,7 @@ export class HacLongView implements BossView {
       if (q.drape > 0.001) _a.lerp(this.fromBody(_p.set(side * 3.1, 9.4, 2.7)), q.drape);
       half.updateMatrix(); this.fromBody(_b.set(side * 1.56, -0.07, -0.62).applyMatrix4(half.matrix));
       const f = this.snap[i], drop = f > 0 ? min(1, f * 1.9) : 0; if (drop) _b.lerp(_p.set(side * 5.4, 0.9, -12.6), drop * drop);
-      const pull = b.state === 'intro' ? span(b.introT, cue.chain - 0.34, cue.chain + 0.05) : 1;
+      const pull = b.state === 'intro' ? span(b.introT, M.top - 0.3, M.top) : 1;
       const slack = ((drop ? 1.25 * (1 - drop) + 0.06 : lit || b.state === 'solve' || (q.open > 0.3 && b.state !== 'exposed') ? 0.12 : 1.25) + 1.1 * (1 - pull)) * (1 - 0.72 * q.haul) * (1 - 0.6 * q.drape);
       // Điểm giữa: võng tự nhiên, trên đỉnh vai, hoặc trong nắm vuốt
       _s.lerpVectors(_a, _b, 0.5); _s.y -= slack;
@@ -386,7 +411,7 @@ export class HacLongView implements BossView {
       if (burst > 0) { const e = _m.elements, a = j * 2.4; e[12] += cos(a) * burst * (3 + (j % 5)); e[13] += burst * (3.5 + (j % 7)) - 13 * burst * burst; e[14] -= burst * (2 + (j % 4) * 1.6); _m.multiply(M2.makeRotationX(burst * (6 + (j % 5) * 2))); }
       g.chain.setMatrixAt(n++, _m);
     }
-    g.chain.count = b.state === 'dead' && el > 0.45 ? 0 : n;
+    g.chain.count = (b.state === 'dead' && el > 0.45) || (b.state === 'intro' && !m.root.visible) ? 0 : n;
     g.chain.instanceMatrix.needsUpdate = true;
     g.hooks.visible = ph === 2 && (b.locks.k1 === 'lit' || b.locks.k2 === 'lit'); g.hooks.instanceMatrix.needsUpdate = true; setGlow(g.hookGlow, 2.4 + sin(t * 9) * 1.1);
   }
@@ -411,5 +436,7 @@ export class HacLongView implements BossView {
     g.whip.instanceMatrix.needsUpdate = true;
   }
 }
+/** Chỗ lửa chạm sân trong hệ của rồng. */
+const aimLocal = (s: number): [number, number] => { const [x, y] = aim(s); return [HOME[0] - x, y - HOME[1]]; };
 const M2 = new THREE.Matrix4(), MID = 7.6;
 export const view = (): BossView => new HacLongView();

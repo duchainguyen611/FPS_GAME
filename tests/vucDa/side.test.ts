@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { MOBS, RULES, SIDE, SPOTS, squad } from '../../src/game/vucDa/config';
 import { VucDaMode } from '../../src/game/vucDa/mode';
 import type { Mob } from '../../src/game/vucDa/mobs';
+import { PUZZLES } from '../../src/game/vucDa/puzzles';
 import { inTriangle, sideOf } from '../../src/game/vucDa/side';
-import { SIDE_KINDS, SIDE_STATES, type SideKind, type SideNode } from '../../src/game/vucDa/sideTypes';
+import { SIDE_BOSS, SIDE_KINDS, SIDE_STATES, SIDE_TEXT, type SideKind, type SideNode } from '../../src/game/vucDa/sideTypes';
 import { fwd } from '../../src/game/vucDa/strikes';
 import { BOSS_IDS } from '../../src/game/vucDa/zodiac';
 import { YARDS } from '../../src/game/vucDa/run';
 import { cavesOf, marks, RAIL_LEN, room, toRoom, toWorld } from '../../src/world/kheVong/layout';
-import { sideHtml, sideOffer, sidePrize } from '../../src/ui/vucDaSide';
+import { sideHtml, sideMarks, sideOffer, sidePrize } from '../../src/ui/vucDaSide';
 import type { Bench } from './host';
 import { bench, idle } from './drive';
+import { LOOKS } from '../../src/game/vucDa/devices';
 
 const bossAt = (stage: number) => BOSS_IDS.find((k) => YARDS[k].waves === stage)!;
 /** Vào thẳng hiệp đầu của sân có việc `kind`, dọn hết quái chờ để bài kiểm tra tự xếp cảnh. */
@@ -305,14 +307,14 @@ describe('Việc riêng · nối với trận', () => {
     m.quest.done(m.side!.nodes[0]); expect(says(0)).toBe(false); idle(h, SIDE[kind].rest + 0.2); expect(says(99)).toBe(true);
     m['setPhase']('gap', RULES.waveGap); expect(says(0)).toBe(false);
   });
-  it('giữ tiến độ qua hiệp, bỏ lượt đang bấm giờ lúc nghỉ, cất hết khi hết hiệp cuối', () => {
+  it('giữ tiến độ qua hiệp, bỏ lượt đang bấm giờ lúc nghỉ, cất hết khi về trạm; vào trận boss thì bày lại', () => {
     const { h, m, s, a } = open('lo'), n = s.nodes[0];
     hold(h, n); m['setPhase']('gap', RULES.waveGap); idle(h, 1); expect(m.side!.got).toBe(1); expect(m.usable(a)).toBeNull();
     idle(h, RULES.waveGap); expect(m.phase).toBe('wave'); expect(m.wave).toBe(1); expect(m.side!.got).toBe(1);
     m['startStation'](); idle(h, 0.1); expect(m.side).toBeNull();
     const d = open('dua'); stand(d.a, d.s.nodes[0]); idle(d.h, 0.1); expect(d.m.side!.until).toBeGreaterThan(0);
     d.m['setPhase']('gap', RULES.waveGap); stand(d.a, marks(d.m.stage, 'P')[0]); idle(d.h, 0.1); expect(d.m.side).toMatchObject({ got: 0, until: 0 });
-    d.m['startBoss'](); expect(d.m.side).toBeNull();
+    d.m['startStation'](); idle(d.h, 0.1); expect(d.m.side).toBeNull(); d.m['startBoss'](); expect(d.m.side).toMatchObject({ kind: 'dua', got: 0, done: 0 });
   });
   it.each(SIDE_KINDS)('%s · không ai làm việc riêng thì hiệp vẫn qua được', (kind) => {
     const { h, m } = open(kind);
@@ -357,14 +359,14 @@ describe('Việc riêng · nối với trận', () => {
 });
 
 describe('Việc riêng · bot', () => {
-  it('đạn lạc của bot không tính; bot kỹ thuật chỉ bắn khi đáng, nhường người thật ở gần', () => {
+  it('đạn lạc của bot không tính; bot chỉ bắn khi đáng, người thật đứng gần vẫn làm', () => {
     const { h, m, s } = open('bay'), bot = h.chars[4], n = s.nodes[0]; bot.human = false;
     for (const c of h.chars) stand(c, marks(m.stage, 'P')[0]);
     expect(m.quest.shot(n.id, 1e3, bot)).toBeNull(); expect(n.state).toBe('ready');
     mob(m, n.x + 1, n.z); mob(m, n.x - 1, n.z);
     expect(m.quest.tempt()).toBeNull();   // mới vào hiệp: để phần cho người thật
     m.quest.work.botAt = 0; expect(m.quest.tempt()?.id).toBe(n.id);
-    stand(h.chars[0], n); expect(m.quest.tempt()).toBeNull(); stand(h.chars[0], marks(m.stage, 'P')[0]);
+    stand(h.chars[0], n); expect(m.quest.tempt()?.id).toBe(n.id); stand(h.chars[0], marks(m.stage, 'P')[0]);
     expect(m.quest.shot(n.id, 1e3, bot)).toBe(true); expect(m.side!.got).toBe(2);
     expect(m.quest.work.botAt).toBeGreaterThan(m.time);
   });
@@ -374,5 +376,129 @@ describe('Việc riêng · bot', () => {
     const car = m.side!.nodes[2], f = fwd(car.yaw);
     for (const d of [9, 12, 14]) { const o = mob(m, car.x + f.x * d, car.z + f.z * d); o.max = o.hp = 1e6; o.state = 'stun'; o.until = 1e9; }
     h.run(25, () => m.side!.done > 0); expect(m.side!.done).toBe(1);
+  });
+});
+
+/** Người dùng 2026-12-31: "các nhiệm vụ vẫn giữ đến lúc gặp boss và nó giúp mình bắn với boss". */
+describe('Việc riêng · kết liễu boss', () => {
+  /** Vào thẳng trận boss của ải có việc `kind`; quái không tự ra. `men`: số người thật. */
+  function duel(kind: SideKind, men = 5, seed = 7) {
+    const h = bench('thuong', seed, men), m = h.mode;
+    m.jump(3, bossAt(SIDE[kind].yard), 'boss');
+    const boss = m.boss!; boss.skipIntro(); idle(h, 0.1);
+    const quiet = () => { m['groups'] = [[squad(m.kind, 'N1')]]; m['nextGroup'] = 1e9; m['addsAt'] = 1e9; m['pendingMobs'] = []; m.mobs.clear(); };
+    quiet(); for (const c of h.chars) m.slot(c).guard = 1e9;
+    const home = { x: boss.x, z: boss.z };
+    expect(m.side!.kind).toBe(kind);
+    /** Chạy trận mà boss bị giữ ở `at`. */
+    const held = (at: { x: number; z: number }, secs: number, until: () => boolean = () => false) => { for (const end = h.time + secs; h.time < end;) { boss.x = at.x; boss.z = at.z; idle(h, h.dt / 2); if (until()) return true; } return false; };
+    return { h, m, boss, home, held, quiet, a: h.chars.find((v) => v.human)! };
+  }
+  /** Bào boss tới lúc hoá điên. */
+  function rage(kind: SideKind, men = 5) {
+    const d = duel(kind, men), { h, m, boss, a } = d;
+    boss.phase = 2; boss.puzzle.load(2); boss.hp = boss.max * 0.2; m.directBoss(a, 1e9); idle(h, h.dt * 1.5); d.quiet();
+    expect(boss.fin).toBe(1); expect(m.quest.open).toBe(true);
+    return d;
+  }
+  /** Làm trọn một lượt; boss bị giữ ở `at`, muốn đứng đâu thì đứng. */
+  function turn(kind: SideKind, d: ReturnType<typeof duel>, at = d.home) {
+    const { h, m, boss, held, a } = d, s = m.side!, won = () => m.quest.work.kill !== null || boss.state === 'dead';
+    const shoot = (n: SideNode) => { for (let i = 0; i < 80 && m.quest.aim(n.id); i++) m.quest.shot(n.id, 90, a); };
+    const gather = (n: SideNode, i: number) => { const o = mob(m, n.x + 2 + i * 0.1, n.z + 2); o.max = o.hp = 10; m.mobs['die'](o); };
+    switch (kind) {
+      case 'can': for (let i = 0; i < SIDE.can.need; i++) { const n = m.side!.nodes[0]; gather({ ...n, x: n.x + 3 }, 0); stand(a, m.side!.nodes.find((v) => v.look === 'sot')!); held(at, 0.1); stand(a, n); held(at, 0.1); } break;
+      case 'lat': for (const n of s.nodes.filter((v) => v.act === 'use')) { expect(won(), 'một cần chưa đủ').toBe(false); hold(h, n); } break;
+      case 'lo': for (let i = 0; i < SIDE.lo.need; i++) hold(h, m.side!.nodes[0]); break;
+      case 'hon': { const n = s.nodes.find((v) => v.state === 'ready')!; stand(a, n); for (let i = 0; i < SIDE.hon.need; i++) gather(n, i); break; }
+      case 'voi': case 'bay': case 'bang': case 'ray': for (const n of [...s.nodes]) { expect(won(), 'chưa đủ món').toBe(false); shoot(n); held(at, 0.7); } break;
+      case 'set': for (const n of s.nodes) shoot(n); break;
+      case 'guong': stand(a, s.nodes[0]); held(at, 12, () => { a.yaw = Math.atan2(-(boss.x - a.pos.x), -(boss.z - a.pos.z)); a.pitch = 0; return won(); }); break;
+      case 'dua': for (const n of [...s.nodes]) { stand(a, n); held(at, 0.15); } break;
+      case 'trong': held(at, 20, () => { const n = m.side!.nodes.find((v) => m.quest.aim(v.id) && v.id === m.quest.work.seq[m.side!.got]); if (n) m.quest.shot(n.id, 30, a); return won(); }); break;
+    }
+  }
+  it.each(SIDE_KINDS)('%s · boss còn nhiều máu thì việc riêng tắt, thẻ chỉ một dòng, không dấu chỉ chỗ', (kind) => {
+    const { m, a } = duel(kind), s = m.side!;
+    expect(m.quest.open).toBe(false); expect(m.quest.targets()).toEqual([]); expect(s.nodes.every((n) => n.state === 'off')).toBe(true); expect(sideMarks(m, a, 0)).toEqual([]);
+    const html = sideHtml(m, a, 0); expect(html).toContain(SIDE_TEXT[kind].name); expect(html).toContain('9% máu'); expect(html).not.toContain('<small');
+    const n = s.nodes[0], o = mob(m, n.x + 2, n.z + 2); o.hp = 1; m.mobs['die'](o); expect(m.side!.got).toBe(0); expect(m.side!.nodes.some((v) => v.look === 'sot')).toBe(false);
+  });
+  it('súng chỉ bào được tới 9% máu, ở hình thái nào cũng vậy; tới đó thì giáp kín, đạn vô hiệu, boss ra đòn dồn hơn và bỏ chiêu phá giáp', () => {
+    const { h, m, boss, a } = duel('voi'), low = boss.max * SIDE.fin.at;
+    m.directBoss(a, 1e9); expect(boss.hp).toBeCloseTo(low); expect(boss.fin).toBe(0);
+    expect(idle(h, 20, () => boss.fin === 1)).toBe(true); expect(boss.phase).toBe(2);   // sang hình thái cuối đã rồi mới hoá điên
+    expect(h.events.some((v) => v.ev?.k === 'final')).toBe(true); expect(boss.hurt(1e9)).toBe(0); expect(boss.weak).toBeNull();
+    const used = new Set<string>(); idle(h, 60, () => { for (const c of h.chars) { m.slot(c).guard = 1e9; c.health = 100; } if (boss.action) used.add(boss.action); expect(boss.puzzle.active).toBe(false); return false; });
+    expect(used.has('C')).toBe(false); expect(used.size).toBeGreaterThan(1); expect(boss.hp).toBeCloseTo(low); expect(boss.state).not.toBe('dead');
+  });
+  it.each(SIDE_KINDS)('%s · làm xong một lượt thì boss gục, đứng tít góc sân cũng trúng, điểm ghi cho người làm', (kind) => {
+    const d = rage(kind), { h, m, boss, a } = d, R = room(m.stage), far = marks(m.stage, 'P')[0], left = boss.hp, was = m.slot(a).score.damage;
+    const at = Math.hypot(far.x - d.home.x, far.z - d.home.z) > 5 ? { x: far.x, z: far.z } : d.home; expect(R).toBeTruthy();
+    turn(kind, d, at);
+    expect(boss.fin).toBe(2); expect(boss.attacking).toBe(false); if (kind !== 'ray') expect(boss.hp).toBe(left);   // toa có thể đã lao tới nơi rồi
+    d.held(at, 3, () => boss.state === 'dead'); idle(h, 0.1);
+    expect(boss.state).toBe('dead'); expect(m.phase).toBe('slain'); expect(m.slot(a).score.damage).toBeGreaterThanOrEqual(was + left - 1); expect(m.side).toBeNull();
+  });
+  it('hỏng lượt thì boss không hồi máu và làm lại được gần như ngay', () => {
+    const { h, m, boss } = rage('dua'), hp = boss.hp; m.quest.miss(m.side!.nodes[0]); expect(m.quest.open).toBe(false);
+    idle(h, SIDE.fin.miss + 0.2); expect(m.quest.open).toBe(true); expect(boss.hp).toBe(hp); expect(m.side!.got).toBe(0);
+  });
+  it('hoá điên thì đồng đội đã bị loại được trở lại; chỉ còn một người đứng quái vẫn ra để có sọt than', () => {
+    const d = duel('can', 1), { h, m, boss, a } = d; for (const c of h.chars) if (c !== a) m.slot(c).state = 'out';
+    boss.phase = 2; boss.puzzle.load(2); boss.hp = boss.max * 0.2; m['groups'] = []; m['nextGroup'] = 0; m.directBoss(a, 1e9); idle(h, h.dt * 1.5);
+    expect(h.chars.every((c) => m.slot(c).state === 'up')).toBe(true);
+    for (const c of h.chars) if (c !== a) m.slot(c).state = 'out';
+    expect(idle(h, 12, () => { m.slot(a).guard = 1e9; a.health = 100; return m.mobs.list.length > 0; })).toBe(true);
+  });
+  it('boss vừa hoá điên thì bot chờ người đọc việc rồi mới nhận; bot chưa nhận việc thì đạn không tính', () => {
+    const { m, h, a } = rage('voi', 1), bot = h.chars.find((c) => !c.human)!, n = m.side!.nodes[0];
+    expect(m.quest.tempt()).toBeNull(); expect(m.quest.chore(bot)).toBeNull(); expect(m.quest.shot(n.id, 30, bot)).toBeNull(); expect(m.quest.shot(n.id, 30, a)).toBe(false);
+    m.quest.work.botAt = 0; expect(m.quest.chore(bot)).not.toBeNull(); expect(m.quest.shot(n.id, 30, bot)).toBeNull(); m.quest.send(bot); expect(m.quest.shot(n.id, 30, bot)).toBe(false);
+  });
+  it.each(SIDE_KINDS)('%s · người chơi đứng yên thì bot vẫn kết liễu được', (kind) => {
+    const { h, m, boss } = rage(kind, 1); m['groups'] = []; m['nextGroup'] = m['addsAt'] = 0;
+    h.run(150, () => { for (const c of h.chars) if (c.alive) { m.slot(c).guard = 1e9; c.health = 100; } return boss.state === 'dead'; });
+    expect(boss.state, `${kind} ${m.side?.got}/${m.side?.need}`).toBe('dead');
+  }, 60_000);
+  it.each(SIDE_KINDS)('%s · không còn người chơi nào đứng thì bot tự kết liễu, trận không kẹt', (kind) => {
+    const { h, m, boss, a } = rage(kind, 1); m.slot(a).state = 'out'; m['groups'] = []; m['nextGroup'] = m['addsAt'] = 0;
+    h.run(150, () => { for (const c of h.chars) if (c !== a && c.alive) { m.slot(c).guard = 1e9; c.health = 100; } return boss.state === 'dead'; });
+    expect(boss.state, `${kind} ${m.side?.got}/${m.side?.need}`).toBe('dead');
+  }, 60_000);
+  it('đòn kết liễu đã tung ra mà cả đội gục thì vẫn thắng ải', () => {
+    const d = rage('set'), { h, m } = d; turn('set', d); for (const c of h.chars) { m.slot(c).guard = 0; m.hurt(c, 999, 'fall', c.pos); }
+    idle(h, 0.1); expect(m.phase).toBe('slain');
+  });
+  it('sân không có việc riêng thì bắn là gục', () => { const { m, a, boss } = duel('voi'); m.side = null; m.directBoss(a, 1e9); expect(boss.state).toBe('dead'); });
+  it('lưu lúc boss hoá điên rồi chơi tiếp, và máy khách, đều thấy đúng tình trạng', () => {
+    const d = rage('bay'), { h, m, boss, a } = d; m.quest.shot(0, 1e3, a); expect(m.side!.got).toBe(1);
+    const g = bench('thuong', 7, 5), guest = new VucDaMode(g, 'de', 42, true); g.time = h.time + 90; guest.applyNet(JSON.parse(JSON.stringify({ ...m.net(), u: [] })));
+    expect(guest.boss!.fin).toBe(1); expect(guest.quest.open).toBe(true); expect(guest.side!.need).toBe(SIDE.fin.need.bay); expect(sideHtml(guest, a, 0)).toContain(SIDE_BOSS.bay);
+    const snap = JSON.parse(JSON.stringify(boss.dump())); boss.fin = 0; boss.load(snap, (v) => v); expect(boss.fin).toBe(1);
+    const side = JSON.parse(JSON.stringify(m.quest.dump())); m.quest.load(side, (v) => v); expect(m.side!.got).toBe(1); expect(m.quest.open).toBe(true);
+  });
+  it('ray · toa nằm trên ray lúc vào trận, đá né mọi đạo cụ phá giáp', () => {
+    const { m } = rage('ray'), S = SIDE.ray, s = m.side!, props = PUZZLES[m.kind].flatMap((p) => Object.values(p.props).map((o) => m.spot(o.x, o.y)));
+    expect(m.cart!.went).toBe(S.start); expect(s.nodes).toHaveLength(S.need);
+    for (const n of s.nodes) for (const p of props) expect(Math.hypot(n.x - p.x, n.z - p.z)).toBeGreaterThan(S.off - 0.01);
+  });
+  it('món nhiệm vụ không đứng chồng lên đạo cụ phá giáp', () => {
+    for (const kind of SIDE_KINDS) if (kind !== 'ray') {
+      const { m } = duel(kind), props = PUZZLES[m.kind].flatMap((p) => Object.values(p.props).map((o) => ({ ...m.spot(o.x, o.y), up: LOOKS[o.look].y0 > 2.5 ? LOOKS[o.look].y0 : 0 })));
+      for (const n of m.side!.nodes) for (const p of props) if (SIDE.solid[n.look]) expect(Math.hypot(n.x - p.x, n.z - p.z, p.up), `${kind} ${n.look} ${n.id}`).toBeGreaterThan(3);   // móc treo dưới cầu cao hơn 4 m thì bàn cân đứng dưới không vướng
+    }
+  });
+  it.each(SIDE_KINDS)('%s · hoá điên thì thẻ mở đủ cách làm, có dấu chỉ chỗ kể cả khi đứng xa', (kind) => {
+    const { m, a } = rage(kind); if (kind === 'trong') for (const n of m.side!.nodes) n.state = 'ready';
+    const html = sideHtml(m, a, 99); expect(html).toContain(kind === 'trong' ? 'Tới lượt bạn' : SIDE_BOSS[kind]); expect(html).toContain('kết liễu boss'); expect(sideOffer(kind, true)).toBe('Hoàn thành: kết liễu boss');
+    if (kind === 'can') return;   // chưa quái nào rơi sọt
+    const l = sideMarks(m, a, 99); expect(l.length).toBeGreaterThan(0); expect(l.every((o) => o.edge)).toBe(true);
+  });
+  it('quái con ra liên tục tới khi boss đổi hình thái', () => {
+    const h = bench('thuong', 7, 5), m = h.mode; m.jump(3, 'suu', 'boss'); m.boss!.skipIntro(); idle(h, 0.1);
+    let born = 0, seen = new Set<number>(), top = 0;
+    idle(h, 90, () => { for (const c of h.chars) { m.slot(c).guard = 1e9; c.health = 100; } for (const o of m.mobs.list) if (!seen.has(o.id)) { seen.add(o.id); born++; } top = Math.max(top, m.mobs.list.length); if (m.mobs.list.length > 4) for (const o of [...m.mobs.list]) if (o.lair < 0) m.mobs['die'](o); return false; });
+    expect(m.boss!.phase).toBe(0); expect(born).toBeGreaterThan(20); expect(top).toBeLessThanOrEqual(RULES.spawn.bossCap + 1);
   });
 });

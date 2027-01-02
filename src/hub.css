@@ -70,6 +70,7 @@ body:has(#settings:not(.hidden)) .hub > :not(#hub-art) { visibility: hidden; }
 .hub .seg, .hub .pseg, #settings .seg { display: grid; gap: 5px; flex: none; }
 .hub .grid2 { grid-template-columns: 1fr 1fr; }
 .hub .grid3 { grid-template-columns: 1fr 1fr 1fr; }
+#on-nobots { grid-column: span 2; }
 .hub .seg button, .hub .pseg button, #settings .seg button, .hub-panel > button:not(.go), .on-joinrow button, .on-code button, .on-team-head button, .keys-head button {
   min-height: 44px; padding: 0 14px; background: var(--hub-btn); color: #e8ebf0; border: 0; border-radius: 0; text-align: left; font-size: 18px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); transition: background-color 0.12s, box-shadow 0.12s, color 0.12s;

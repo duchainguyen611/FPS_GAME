@@ -1,9 +1,11 @@
 import { InstancedMesh, PerspectiveCamera, SkinnedMesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { view } from '../../src/game/vucDa/bosses/suu';
+import { HERE, HOOF, LAND, OFF, OUT, SMASH, WAY } from '../../src/game/vucDa/bosses/suu_vao';
 import { BODY } from '../../src/game/vucDa/bosses/suu.body';
 import { RULES } from '../../src/game/vucDa/config';
 import { sceneCam, SCENES } from '../../src/game/vucDa/cutscene';
+import { film } from '../../src/game/vucDa/films/suu';
 import { INTRO, type BossPose } from '../../src/game/vucDa/zodiac';
 
 function buffalo() {
@@ -105,10 +107,76 @@ describe('Sửu · Ngưu Thần Cõng Núi', () => {
     const { model,boss,draw }=buffalo();
     boss.x=8; boss.z=-1; boss.yaw=Math.PI/2;
     draw('intro',0,.72);
-    expect(model.root.position.z).toBeGreaterThan(3);
+    expect(model.root.position.y).toBeGreaterThan(14);   // còn đứng trên mép vách
+    expect(Math.hypot(model.root.position.x-8,model.root.position.z+1)).toBeGreaterThan(12);
     draw('ready',0,.033);
     expect(model.root.position.toArray()).toEqual([8,0,-1]);
     expect(model.root.rotation.y).toBeCloseTo(boss.yaw);
+  });
+
+  /** Chiếu phim từ lúc mở màn, 60 khung một giây phim; `boast`: đang nói tới phần nào của câu. */
+  function play(each:(i:number,bone:(n:string)=>Vector3,view:ReturnType<typeof buffalo>)=>void, from=-4, to=INTRO, boast?:(i:number)=>number) {
+    const b=buffalo(), spots=new Map<string,Vector3>();
+    const at=(n:string)=>{ if(!spots.has(n)) spots.set(n,new Vector3()); return b.bone(n).getWorldPosition(spots.get(n)!); };
+    for(let n=0;n<=Math.round((to-from)*60);n++){
+      const i=from+n/60;
+      b.model.update({...b.boss,state:'intro',introT:boast?film.calm[0]+.5:i,boast:boast?.(i)},n/60,1/60);
+      b.model.root.updateMatrixWorld(true); each(i,at,b);
+    }
+  }
+
+  it('phim ra mắt: từ sau vách đi vào, không giật, tới đúng chỗ rồi đứng yên', () => {
+    const start=WAY.spot(-4), end=WAY.spot(INTRO);
+    expect(start.y).toBeGreaterThan(48); expect(start.h).toBeGreaterThan(14);   // ngoài sân, trên vách
+    expect([end.x,end.y,end.h]).toEqual([28,40,0]);
+    expect(film.stood).toBeGreaterThanOrEqual(HERE);
+    const was=new Map<string,Vector3>(), still=new Map<string,Vector3>();
+    play((i,at,{model})=>{
+      for(const n of ['hips','head','nui','haL','haR','foL','foR']){
+        const p=at(n), q=was.get(n), fall=i>OFF&&i<LAND+.1;
+        if(q) expect(p.distanceTo(q),n+' giờ '+i.toFixed(2)).toBeLessThan(fall?1.15:.42);
+        if(q) q.copy(p); else was.set(n,p.clone());
+        if(i<film.calm[0]||i>film.calm[1]) continue;
+        const s=still.get(n); if(s) expect(p.distanceTo(s),n+' đứng chờ giờ '+i.toFixed(2)).toBeLessThan(.12); else still.set(n,p.clone());
+      }
+      if(i>=film.stood) expect(model.root.position.length()).toBeLessThan(1e-6);
+      // Núi không rời lưng, đền không đổ.
+      expect(at('nui').distanceTo(at('chest'))).toBeLessThan(2.6);
+      expect(new Vector3(0,1,0).transformDirection(model.root.getObjectByName('den')!.matrixWorld).y).toBeGreaterThan(.86);
+    });
+  });
+
+  it('phim ra mắt: móng đã đặt thì ghim tại chỗ, không trượt', () => {
+    const held=new Map<number,{t:number;p:Vector3}>();
+    play((i,at)=>['haL','haR','foL','foR'].forEach((n,f)=>{
+      const l=HOOF[f], k=l.filter(m=>m.t<=i).length-1, next=l[k+1]?.t??99;
+      if(i>OFF-.02&&i<LAND+.1||i>HERE||i<l[k].t+.06||i>next-.38){ held.delete(f); return; }
+      const h=held.get(f), p=at(n); if(h&&h.t===k) expect(Math.hypot(p.x-h.p.x,p.z-h.p.z),n+' giờ '+i.toFixed(2)).toBeLessThan(.14); else held.set(f,{t:k,p:p.clone()});
+    }));
+    expect(HOOF.every(l=>l.some(m=>m.t>OUT&&m.t<=HERE+.06))).toBe(true);
+  });
+
+  it('lúc nói: gánh, dựng đứng nâng núi, quét sừng, nện hai móng rồi về thế đứng', () => {
+    const secs=7.5, seen:Record<string,{head:number;hips:number;nui:number;hoof:number;x:number}>={};
+    const was=new Vector3(); let n=0;
+    play((i,at,{model})=>{
+      const s=i/secs, h=at('head'), key=(Math.round(s*100)/100).toFixed(2);
+      seen[key]={head:h.y,hips:at('hips').y,nui:at('nui').y,hoof:Math.min(at('haL').y,at('haR').y),x:h.x};
+      if(n++) expect(h.distanceTo(was),'đầu ở '+s.toFixed(3)).toBeLessThan(.75); was.copy(h);
+      expect(new Vector3(0,1,0).transformDirection(model.root.getObjectByName('den')!.matrixWorld).y,'đền ở '+s.toFixed(3)).toBeGreaterThan(.86);
+    },0,secs,(i)=>i/secs);
+    const rest=seen['0.00'];
+    expect(seen['0.21'].hips).toBeLessThan(rest.hips-.6);
+    for(const k of ['0.38','0.46','0.53']){ expect(seen[k].nui).toBeGreaterThan(rest.nui+1.2); expect(seen[k].hoof).toBeGreaterThan(2); }
+    expect(Math.abs(seen['0.62'].x-seen['0.75'].x)).toBeGreaterThan(2);
+    expect(seen['0.82'].hoof).toBeGreaterThan(1.5); expect(seen[(SMASH+.01).toFixed(2)].hoof).toBeLessThan(.7);
+    expect(Math.abs(seen['1.00'].head-rest.head)).toBeLessThan(.2);
+  });
+
+  it('phim ra mắt: mọi máy quay đứng trong sân', () => {
+    for(const s of film.scene.shots.filter(v=>v.yard)) for(const [x,y,h] of [s.from,s.to]){
+      expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(56); expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(48); expect(h).toBeGreaterThan(.15);
+    }
   });
 
   it('buông búa xuống nền, tắt lửa, chơi lại không còn hào quang hay giáp pha 3', () => {
@@ -177,7 +245,7 @@ describe('Sửu · Ngưu Thần Cõng Núi', () => {
       expect(s.title).toBeLessThan(s.secs);
       expect(s.shots.length).toBeGreaterThanOrEqual(5);
       expect(s.beats.map(b => b.at)).toEqual(s.beats.map(b => b.at).sort((a, b) => a-b));
-      for (const { at } of s.shots) {
+      for (const { at } of s.shots.filter(v => !v.yard)) {
         const cam = sceneCam(id, at, { x: 0, z: 0, yaw: 0 });
         const rotated = sceneCam(id, at, { x: 4, z: 6, yaw: Math.PI / 2 });
         expect(rotated.x).toBeCloseTo(4 + cam.z);

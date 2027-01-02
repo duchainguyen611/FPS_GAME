@@ -129,6 +129,14 @@ export const pits = (): Pit[] => holes().map((h) => ({ ...h, y: KV.pitY }));
 export const overHole = (x: number, z: number) => HOLES.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ);
 const HOLES = holes();
 
+/** Gờ chắn ba mặt miệng giếng (mặt thứ tư là vách đá): ngồi vẫn bắn qua được, đứng nhìn thấy lõi. */
+const WELL_RAIL_H = 0.7;
+const WELL_RAIL = HOLES.flatMap((g) => { const t = 0.35; return [
+  { minX: g.minX - t, maxX: g.maxX + t, minZ: g.maxZ, maxZ: g.maxZ + t },
+  { minX: g.minX - t, maxX: g.minX, minZ: g.minZ, maxZ: g.maxZ },
+  { minX: g.maxX, maxX: g.maxX + t, minZ: g.minZ, maxZ: g.maxZ },
+]; });
+
 /** Khối đặc và dốc của các sân (đạn, tầm nhìn, đi lại). */
 export function solidBoxes(): AABB[] {
   const out: AABB[] = [];
@@ -138,11 +146,7 @@ export function solidBoxes(): AABB[] {
     else if (p.kind === 'ramp') out.push({ ...box, minY: 0, kind: 'wall', ramp: { axis: 'x', up: p.slope > 0 ? 1 : -1 } });
     else if (p.kind === 'floor' && p.top > 0) out.push({ ...box, minY: 0, kind: 'wall' });
   }
-  // Gờ chắn miệng giếng: ngồi vẫn bắn qua được, đứng nhìn thấy lõi
-  const g = rect(5, 18, 25, 46, 48), t = 0.35, h = 0.7;
-  out.push({ minX: g.minX - t, maxX: g.maxX + t, minZ: g.maxZ, maxZ: g.maxZ + t, minY: 0, maxY: h, kind: 'wood' });
-  out.push({ minX: g.minX - t, maxX: g.minX, minZ: g.minZ, maxZ: g.maxZ, minY: 0, maxY: h, kind: 'wood' });
-  out.push({ minX: g.maxX, maxX: g.maxX + t, minZ: g.minZ, maxZ: g.maxZ, minY: 0, maxY: h, kind: 'wood' });
+  out.push(...WELL_RAIL.map((b): AABB => ({ ...b, minY: 0, maxY: WELL_RAIL_H, kind: 'wood' })));
   return out;
 }
 
@@ -175,6 +179,8 @@ export function rimBoxes(): AABB[] {
   for (const r of ROOMS) for (const p of r.pieces) if (p.name === 'wall' || p.name === 'rock') out.push({ ...pieceRect(r.id, p), minY: p.top, maxY: KV.wallH, kind: 'boundary' });
   // Bể nước: chặn chân ngang lan can (relics.ts, pool), đạn và tầm nhìn đi qua
   for (const r of ROOMS) for (const p of r.pieces) if (p.name === 'pool') out.push({ ...pieceRect(r.id, p), minY: p.top, maxY: 1.5, kind: 'boundary', noShot: true });
+  // Miệng giếng rồng: nhảy kiểu gì cũng không qua được gờ; đạn, lựu và tầm nhìn đi qua
+  out.push(...WELL_RAIL.map((b): AABB => ({ ...b, minY: WELL_RAIL_H, maxY: KV.wallH, kind: 'boundary', noShot: true })));
   return out;
 }
 

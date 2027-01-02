@@ -294,6 +294,8 @@ export class InfectionRules {
       if (s.boss) s.startedBoss++;
       if (m12) this.award(s, `bù:${s.id}`, V42.M12.bonus);
       this.makeZombie(s);
+      s.level = INFECTION.pickedLevel;
+      s.infections = evolution().at[s.level - 1];   // coi như đã lây đủ để tới cấp này, lây tiếp thì lên cấp sau
       if (!s.boss) s.turnUntil = this.time + INFECTION.turnSeconds;
     }
     this.phase = 'active';
@@ -455,15 +457,16 @@ export class InfectionRules {
     return true;
   }
 
-  /** Người thường vừa lấy đi `hp` máu thật của zombie: đủ mỗi 1.000 được một điểm, phần dư để dành. Gọi trước {@link zombieDown}. */
+  /** Trả về riêng số điểm từ máu thật vừa lấy của zombie. Gọi trước {@link zombieDown} để tách điểm hạ gục. */
   dealt(id: number, hp: number) {
     const s = this.slots.get(id);
-    if (!this.combat || !SCORE.damagePer || s?.role !== 'human' || hp <= 0) return;
+    if (!this.combat || !SCORE.damagePer || s?.role !== 'human' || hp <= 0) return 0;
     s.damageLeft += hp;
     const n = Math.floor(s.damageLeft / SCORE.damagePer + 1e-9);
     s.damageLeft -= n * SCORE.damagePer;
     s.score += n;
     s.roundScore += n;
+    return n;
   }
 
   /** Máu Hero được hồi nhờ các lần kết liễu trong nhịp vừa rồi (gọi sau khi mọi đòn đã tính xong). Hero đã ngã không có. */

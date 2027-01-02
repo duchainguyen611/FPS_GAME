@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hash } from '../../world/saPa/kit';
 import type { DeviceLook } from './devices';
 import { K, lathe, pipe, prism, scarOf, slabOf, type Bench, type P3 } from './deviceModelsKit';
-import type { Draw } from './deviceModelsMine';
+import { pop, type Draw } from './deviceModelsMine';
 
 /** Đạo cụ đá, gốm, băng, đồng cổ của các sân thần thú: mảng cạnh phẳng như giáp boss, tông trầm, một màu nhấn rực. */
 const H = Math.PI / 2;
@@ -20,7 +20,7 @@ const mound: Draw = (m) => {
   m.aim = [0, 0.55, 0]; m.aimR = 0.62; m.crackHex = 0xff8a34;
   m.smashed((b) => { b.flat('skin').add(lathe(soil, [[1.14, 0], [0.98, 0.2], [0.78, 0.25], [0.55, 0.07], [0, 0.03]], 11, { wob: 0.14, seed: 6 }), 0); for (let i = 0; i < 12; i++) { const a = i * 0.55, r = 0.6 + hash(i, 1) * 0.65, s = 0.08 + hash(i, 2) * 0.13; b.flat('skin').lump([0x5a5550, 0x7a5c42, 0x44352a][i % 3], [Math.sin(a) * r, 0.14, Math.cos(a) * r], [s * 1.3, s, s], [i, i, 0], 0.18, 0); } b.sig.ring(K.lamp, 0.12, 0.34, [0, 0.07, 0], [-H, 0, 0], 9, 0.72); }, 'both');
   // Mô thật: cứ 1,7 giây rung hai nhịp liền nhau, sỏi nảy lên
-  return (v, p) => { const c = p.t % 1.7, beat = p.tell * ((c < 0.17 ? Math.sin((c / 0.17) * Math.PI) : 0) + (c > 0.32 && c < 0.49 ? Math.sin(((c - 0.32) / 0.17) * Math.PI) : 0)); v.body.scale.set(1 + beat * 0.02, 1 + beat * 0.13, 1 + beat * 0.02); v.body.position.x = beat * Math.sin(p.t * 90) * 0.03 + p.flash * 0.03 * Math.sin(p.t * 70); v.parts[0].position.y = beat * 0.17; };
+  return (v, p) => { const c = p.t % 1.7, beat = p.tell * ((c < 0.17 ? Math.sin((c / 0.17) * Math.PI) : 0) + (c > 0.32 && c < 0.49 ? Math.sin(((c - 0.32) / 0.17) * Math.PI) : 0)); v.body.scale.set(1 + beat * 0.02, 1 + beat * 0.13, 1 + beat * 0.02); v.body.position.x = beat * Math.sin(p.t * 90) * 0.03 + p.flash * 0.03 * Math.sin(p.t * 70); v.parts[0].position.y = beat * 0.17; if (p.made < 1.2) { const k = Math.max(0.001, pop(p.made, 0.45, 1.05)); v.body.visible = p.made > 0.45; v.body.scale.set(0.5 + 0.5 * Math.min(1, k), k, 0.5 + 0.5 * Math.min(1, k)); } };   // chuột đùn tới nơi thì đất trồi lên
 };
 
 const BELL: [number, number][] = [[0, 0.74], [0.1, 0.73], [0.14, 0.6], [0.34, 0.5], [0.45, 0.26], [0.49, -0.12], [0.56, -0.42], [0.7, -0.62], [0.68, -0.7], [0.16, -0.7], [0.12, -0.8], [0, -0.82]];
@@ -30,7 +30,7 @@ const bellshadow: Draw = (m) => {
   o.forEach((a, i) => { const b = o[(i + 1) % o.length]; m.haze.tri([0, y - 0.1, 0.03], at(b), at(a), [0.96, 0.86, 0.86], 0x140a2c).quad(at(a), at(b), at(b, 1.3), at(a, 1.3), [0.6, 0.6, 0, 0], 0x8a5cff); m.sig.bar(K.heat, at(a), at(b), 0.034); });
   m.sig.bar(K.heat, [-0.47, y - 0.02, 0.04], [0.47, y - 0.02, 0.04], 0.026).bar(K.heat, [-0.4, y + 0.36, 0.04], [0.4, y + 0.36, 0.04], 0.026); m.sig.ring(K.heat, 0.09, 0.125, [0, y + 0.17, 0.045], undefined, 4, 0.8);
   m.sig.line(K.crack, [[-0.4, y + 0.4, 0.05], [-0.12, y + 0.18, 0.05], [-0.26, y - 0.1, 0.05], [0.02, y - 0.36, 0.05], [-0.1, y - 0.66, 0.05]], 0.05, [0, 0, 1], 0.05, 0.6).line(K.crack, [[0.38, y + 0.3, 0.05], [0.14, y + 0.04, 0.05], [0.3, y - 0.24, 0.05], [0.18, y - 0.6, 0.05]], 0.05, [0, 0, 1], 0.4, 0.95);
-  return (v, p) => { const gone = Math.max(p.done, p.broke), k = 1 - gone; v.veil(0xffffff, (p.state === 'off' ? 0.4 : 0.95) * k); v.heat(p.done > 0.5 ? 0x4ade6a : 0xb08aff, p.state === 'off' ? 0.12 : p.state === 'broken' ? 0 : p.done > 0.5 ? 0.9 : 1.5 + Math.sin(p.t * 4) * 0.5 + p.flash * 2); v.body.position.y = 0; v.body.rotation.z = Math.sin(p.t * 2.1) * 0.05 * k; };
+  return (v, p) => { const gone = Math.max(p.done, p.broke), k = 1 - gone; v.veil(0xffffff, (p.state === 'off' ? 0.4 : 0.95) * k); v.heat(p.done > 0.5 ? 0x4ade6a : 0xb08aff, p.state === 'off' ? 0.12 : p.state === 'broken' ? 0 : p.done > 0.5 ? 0.9 : 1.5 + Math.sin(p.t * 4) * 0.5 + p.flash * 2); const g = Math.max(0.02, pop(p.made, 0.3, 0.95)); v.body.visible = p.made > 0.3; v.body.scale.setScalar(g); v.body.position.y = 2 * (1 - g); v.body.rotation.z = Math.sin(p.t * 2.1) * 0.05 * k; };
 };
 
 /** Vành khung gương: hai cạnh đứng và vòm tròn; mặt gương thụt vào trong. */
@@ -57,7 +57,7 @@ const mirror: Draw = (m) => {
   // Vệt bóng dưới chân: gương giả có, gương thật không
   { m.hazeDark = true; const n = 14, P = (i: number, r: number): P3 => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * r * 0.86, 0.02, 0.4 + Math.cos(a) * r * 0.95]; }; for (let i = 0; i < n; i++) m.haze.tri([0, 0.02, 0.4], P(i, 0.55), P(i + 1, 0.55), [0.72, 0.62, 0.62], 0x07050f).quad(P(i, 0.55), P(i, 1), P(i + 1, 1), P(i + 1, 0.55), [0.62, 0, 0, 0.62], 0x07050f); }
   m.smashed((b) => { frame(b); glass(b, true); shards(b, 'mirror', (i) => (i % 2 ? 0x9aa6dc : 0xc4ccf6), 8, 0.72, 0.24, 5); b.sig.box(K.lamp, 0.7, 0.04, 0.03, [0, 0.3, 0.11]); for (const s of [-1, 1]) b.sig.box(K.lamp, 0.03, 0.8, 0.03, [s * (GW - 0.02), 0.85, 0.07]); }, 'both');
-  return (v, p) => { v.body.rotation.z = p.broke * 0.09; v.body.rotation.x = -p.broke * 0.06; v.veil(0xffffff, 1 - p.tell); v.heat(0xaebcff, 0.32 + 0.22 * Math.max(0, Math.sin(p.t * 1.3)) ** 6); };
+  return (v, p) => { v.body.rotation.z = p.broke * 0.09; v.body.rotation.x = -p.broke * 0.06; const up = pop(p.made, 0.4, 1.2); if (p.made < 1.3) { v.body.visible = p.made > 0.4; v.body.position.y = -2.6 * (1 - Math.min(1, up)); v.body.rotation.z += 0.1 * (1 - up); } v.veil(0xffffff, (1 - p.tell) * Math.min(1, Math.max(0, (p.made - 0.9) * 4))); v.heat(0xaebcff, (p.made < 1.3 ? 2 * (1.3 - p.made) : 0) + 0.32 + 0.22 * Math.max(0, Math.sin(p.t * 1.3)) ** 6); };
 };
 
 const slab: Draw = (m) => {
@@ -114,7 +114,9 @@ const shell: Draw = (m) => {
   for (const q of [0.3, 2.4, 4.3]) { const P = (u: number, y: number, r: number): P3 => [Math.sin(q + u) * r, y, Math.cos(q + u) * r]; m.sig.line(K.crack, [P(0, 0.95, 0.66), P(0.12, 0.74, 0.76), P(0.02, 0.5, 0.84), P(0.14, 0.22, 0.9)], 0.05, [Math.sin(q), 0, Math.cos(q)], q * 0.12, 0.45 + q * 0.12); }
   m.smashed((b) => { for (let i = 0; i < 5; i++) { const a = i * 1.26, r = 0.5 + hash(i, 2) * 0.2; b.flat('wet').add(pipe((t) => { const w = a + t * (0.8 + hash(i, 3) * 0.4); return [Math.sin(w) * r, 0.08, Math.cos(w) * r]; }, (t) => 0.17 - Math.abs(t - 0.5) * 0.12, 6, 6, skin, { flat: 0.45, seed: i }), 0); } b.flat('wet').add(slabOf(hood, 0.06, 0x8b8f6c, 4, 0x5c6a52), 0, [0.1, 0.24, 0.5], [-1.3, 0, 0.3]); shards(b, 'wet', (i) => (i % 2 ? 0x7f8a68 : 0xb9b48e), 9, 1.0, 0.24, 2); b.sig.ring(K.lamp, 0.12, 0.3, [0, 0.05, 0], [-H, 0, 0], 8, 0.7); }, 'both');
   // Vỏ thật phập phồng nhịp tim: hai nhịp gần nhau mỗi 1,1 giây
-  return (v, p) => { const c = p.t % 1.1, beat = p.tell * (Math.exp(-((c - 0.12) ** 2) / 0.004) + 0.6 * Math.exp(-((c - 0.36) ** 2) / 0.005)); v.body.scale.set(1 + beat * 0.045, 1 + beat * 0.03, 1 + beat * 0.045); v.body.rotation.y = p.flash * 0.06 * Math.sin(p.t * 50); };
+  return (v, p) => { const c = p.t % 1.1, beat = p.tell * (Math.exp(-((c - 0.12) ** 2) / 0.004) + 0.6 * Math.exp(-((c - 0.36) ** 2) / 0.005)); v.body.scale.set(1 + beat * 0.045, 1 + beat * 0.03, 1 + beat * 0.045); v.body.rotation.y = p.flash * 0.06 * Math.sin(p.t * 50);
+    // Rắn lột vỏ quăng ra: bay vòng tới nơi, bẹp xuống rồi dựng lại
+    if (p.made < 1.2) { const u = Math.min(1, p.made / 0.72), q = Math.min(1, Math.max(0, (p.made - 0.72) / 0.4)), d = 1 - u; v.body.position.set(p.src.x * d, (p.src.y + 1.6) * d + 9 * u * d, p.src.z * d); v.body.rotation.set(d * 5, d * 7, 0); const f = 0.45 + 0.55 * u, w = 0.34 * Math.sin(q * Math.PI) * (1 - q * 0.4); v.body.scale.set(f * (1 + w * 0.5), f * (1 - w), f * (1 + w * 0.5)); } };
 };
 
 const sand: Draw = (m) => {
@@ -151,7 +153,7 @@ const hotvalve: Draw = (m) => {
   m.part([0, 0.6, 0.44], (b) => { b.f.ring('red', 0.33, 0.042, [0, 0, 0], undefined, 14, 4, { size: 0.6, tint: 0xffb0a0 }); b.hull.add(new THREE.TorusGeometry(0.33, 0.045, 3, 10)); for (let i = 0; i < 4; i++) { const a = i * H + 0.4; b.f.rod('red', [0, 0, 0], [Math.cos(a) * 0.33, Math.sin(a) * 0.33, 0], 0.026, 5); } b.f.cyl('brass', 0.07, 0.05, 0.1, [0, 0, 0.03], [H, 0, 0], 8); b.sig.ring(K.heat, 0.08, 0.115, [0, 0, 0.06], undefined, 10); });
   // Lớp băng bọc ngoài: còn đó khi việc cần làm là dụ boss phá băng
   m.part([0, 0, 0], (b) => { for (const [x, y, z, h, r, tx, tz] of [[-0.5, 0, 0.2, 0.95, 0.24, 0.1, 0.12], [0.5, 0, 0.16, 1.05, 0.25, 0.05, -0.1], [0.02, 0, 0.42, 0.82, 0.3, 0.12, 0], [-0.24, 0, -0.32, 1.0, 0.26, -0.15, 0.1], [0.28, 0, -0.3, 0.9, 0.26, -0.12, -0.1], [-0.2, 0.5, 0.2, 0.62, 0.2, 0.3, 0.35], [0.24, 0.5, 0.18, 0.55, 0.2, 0.25, -0.4]]) b.flat('wet').add(prism(r, h, ice, Math.round(x * 10 + z * 7) + 9), 0, [x, y, z], [tx, 0, tz]); }, [0, 0, 0], false);
-  return (v, p) => { v.body.rotation.z = -0.12 * p.broke; v.parts[1].visible = p.act === 'bait' && p.state !== 'done' && p.state !== 'broken'; v.parts[0].rotation.z = v.spin + p.done * 4.4; v.parts[0].rotation.x = p.broke * 0.4; v.heat(0xff4a16, p.state === 'off' ? 0.35 : p.broke > 0.5 ? 0.1 : 1.3 + p.done * 1.2 + Math.sin(p.t * 3.3) * 0.3); };
+  return (v, p) => { v.body.rotation.z = -0.12 * p.broke; const ice = Math.max(0.001, pop(p.made, 0.45, 1.05)); v.parts[1].visible = Number.isFinite(p.made) && p.made > 0.45 && p.act !== 'use' && p.state !== 'done' && p.state !== 'broken'; v.parts[1].scale.set(0.6 + 0.4 * ice, ice, 0.6 + 0.4 * ice); v.parts[0].rotation.z = v.spin + p.done * 4.4; v.parts[0].rotation.x = p.broke * 0.4; v.heat(0xff4a16, p.state === 'off' ? 0.35 : p.broke > 0.5 ? 0.1 : 1.3 + p.done * 1.2 + Math.sin(p.t * 3.3) * 0.3); };
 };
 /** Cụm tinh thể: [x, z, cao, bán kính, nghiêng]. */
 const cluster = (list: number[][], seed: number): Draw => (m) => {
@@ -162,7 +164,7 @@ const cluster = (list: number[][], seed: number): Draw => (m) => {
   for (let i = 0; i < 7; i++) { const a = i * 0.9, r = 0.52 + hash(i, seed) * 0.14; m.flat('skin').lump(i % 2 ? 0x4c5a66 : 0x6b7c88, [Math.sin(a) * r, 0.06, Math.cos(a) * r], [0.17, 0.13, 0.16], [i, i, 0], 0.14, 0); } m.sig.ring(K.lamp, 0.44, 0.5, [0, 0.12, 0], [-H, 0, 0], 12, 0.6);
   for (let q = 0; q < 5; q++) { const a = q * 1.257 + 0.2, r = list[0][3], P = (u: number, y: number, k: number): P3 => [list[0][0] + Math.sin(a + u) * r * k, y * tall, list[0][1] + Math.cos(a + u) * r * k]; m.sig.line(K.crack, [P(0, 0.76, 1.12), P(0.4, 0.58, 1.1), P(0.05, 0.4, 1.06), P(0.45, 0.2, 1.0)], 0.045, [Math.sin(a), 0, Math.cos(a)], 0.05 + q * 0.13, 0.4 + q * 0.13); }
   m.smashed((b) => { list.slice(0, 4).forEach(([x, z, h, r], i) => b.flat('wet').add(lathe((t, j) => ice(0.3 + t * 0.3 + (j % 2) * 0.2), [[r * 0.8, 0], [r, h * 0.2], [r * 0.4, h * 0.2 + 0.06]], 6, { seed: seed + i, jag: 0.14, wob: 0.06 }), 0, [x, 0, z])); shards(b, 'wet', (i) => ice(0.35 + (i % 4) * 0.2), 13, 1.05, 0.34, seed); for (let i = 0; i < 5; i++) b.flat('skin').lump(0x5c6a76, [Math.sin(i * 1.26) * 0.55, 0.06, Math.cos(i * 1.26) * 0.55], [0.17, 0.12, 0.16], [i, i, 0], 0.14, 0); b.sig.ring(K.lamp, 0.44, 0.5, [0, 0.13, 0], [-H, 0, 0], 12, 0.6); }, 'both');
-  return (v, p) => { v.body.position.x = p.flash * 0.025 * Math.sin(p.t * 60); v.heat(0x7fe0ff, p.state === 'off' ? 0.3 : 0.9 + Math.sin(p.t * 2.2) * 0.35 + p.flash * 1.5); };
+  return (v, p) => { if (p.made < 1.3) { const k = Math.max(0.001, pop(p.made, 0.45, 1.1)); v.body.visible = p.made > 0.45; v.body.scale.set(0.5 + 0.5 * Math.min(1, k), k, 0.5 + 0.5 * Math.min(1, k)); } v.body.position.x = p.flash * 0.025 * Math.sin(p.t * 60); v.heat(0x7fe0ff, p.state === 'off' ? 0.3 : 0.9 + Math.sin(p.t * 2.2) * 0.35 + p.flash * 1.5); };
 };
 const crystal = cluster([[0, 0, 1.28, 0.27, 0.04], [0.3, 0.16, 0.95, 0.21, 0.38], [-0.3, 0.18, 1.0, 0.22, 0.36], [0.06, -0.3, 0.9, 0.22, 0.34], [-0.36, -0.2, 0.62, 0.17, 0.6], [0.4, -0.18, 0.6, 0.16, 0.62], [0.04, 0.42, 0.55, 0.16, 0.6]], 3);
 const crystalHigh = cluster([[0, 0, 2.6, 0.3, 0.03], [0.25, 0.14, 1.75, 0.2, 0.2], [-0.26, 0.1, 1.95, 0.2, 0.16], [0.02, -0.28, 1.4, 0.2, 0.24], [-0.36, -0.22, 0.75, 0.17, 0.5], [0.42, -0.14, 0.8, 0.17, 0.5], [0.08, 0.42, 0.7, 0.16, 0.5]], 21);
@@ -172,13 +174,21 @@ function plume(b: Bench, L: number, from = 0) {
   const s = b.flat('metal'), N = 9; s.add(pipe((t) => [Math.sin(t * 1.6) * 0.05 - 0.02, (from + t * (1 - from)) * L, 0], (t) => 0.036 * (1 - t * 0.7), 4, 5, 0xe0b060), 0);
   for (let i = Math.floor(from * N); i < N; i++) for (const k of [-1, 1]) { const f = (i + 0.6) / N, w = 0.3 * Math.sin(Math.PI * (0.16 + f * 0.8)), y = f * L; s.add(slabOf(k > 0 ? [[0, -0.05], [w, 0.12], [w * 0.86, 0.24], [0, 0.15]] : [[0, 0.15], [-w * 0.86, 0.24], [-w, 0.12], [0, -0.05]], 0.022, mix(0x7a3a1c, 0xd89a3c, f * 0.8 + (k > 0 ? 0.2 : 0)), i, 0xf0c878), 0, [0.03 * f, y, 0], [0, k * -0.24, 0]); }
 }
+/** Lông bay từ cánh gà tới bệ mất bao lâu (giây). */
+export const FLY = 0.42;
 const feather: Draw = (m) => {
   const stone = (t: number, j: number) => mix(0x5a4a3c, 0x9a8468, 0.2 + t * 0.5 + (j % 2) * 0.15), plinth = (b: Bench) => { b.flat('skin').add(lathe(stone, [[0.4, 0], [0.4, 0.16], [0.3, 0.24], [0.27, 1.0], [0.36, 1.08], [0.36, 1.2], [0, 1.2]], 8, { wob: 0.02 }), 0); for (const y of [0.34, 0.92]) b.f.ring('brass', 0.29, 0.03, [0, y, 0], [H, 0, 0], 10, 4); };
   plinth(m); m.hull.cyl(0.4, 0.4, 0.2, [0, 0.1, 0], undefined, 8).cyl(0.3, 0.27, 0.8, [0, 0.6, 0], undefined, 8).cyl(0.36, 0.36, 0.14, [0, 1.13, 0], undefined, 8); m.aim = [0.06, 1.6, 0.08]; m.aimR = 0.5; m.foot = 0.7;
   m.part([0, 1.12, 0], (b) => { plume(b, 1.34); b.hull.add(new THREE.SphereGeometry(1, 8, 6), [0, 0.76, 0], undefined, [0.27, 0.64, 0.05]); b.sig.bar(K.lamp, [0, 0.1, 0.035], [0.02, 0.62, 0.04], 0.03).bar(K.lamp, [0.02, 0.62, 0.04], [0.02, 1.18, 0.03], 0.024); b.sig.line(K.crack, [[-0.2, 0.5, 0.05], [-0.04, 0.56, 0.05], [0.05, 0.48, 0.05], [0.22, 0.58, 0.05]], 0.045, [0, 0, 1], 0.05, 0.7); }, [0.12, 0, -0.2]);
   m.flat('skin').lump(0x4a3c30, [0, 1.2, 0], [0.13, 0.06, 0.12], undefined, 0.2, 0); m.sig.band(K.lamp, 0.372, 0.045, [0, 1.14, 0], 8);
   m.smashed((b) => { plinth(b); b.flat('metal').add(pipe((t) => [t * 0.05, 1.16 + t * 0.24, 0], () => 0.034, 2, 5, 0xe0b060), 0); shards(b, 'metal', (i) => mix(0x7a3a1c, 0xd89a3c, (i % 5) / 4), 12, 0.95, 0.34, 6); b.sig.band(K.lamp, 0.372, 0.045, [0, 1.14, 0], 8); }, 'both');
-  return (v, p) => { v.parts[0].rotation.set(0.12 + Math.sin(p.t * 17) * 0.05 * p.flash, 0, -0.2 + Math.sin(p.t * 2.3) * 0.02 * p.ready); };
+  const UP = new THREE.Vector3(0, 1, 0), back = new THREE.Vector3(), rest = new THREE.Quaternion(), fly = new THREE.Quaternion();
+  return (v, p) => {
+    const q = v.parts[0], u = Math.min(1, p.made / FLY), hit = p.made - FLY; q.visible = p.made >= 0; q.position.set(0, 1.12, 0);
+    q.rotation.set(0.12 + Math.sin(p.t * 17) * 0.05 * p.flash, 0, -0.2 + Math.sin(p.t * 2.3) * 0.02 * p.ready + (hit > 0 && hit < 1 ? Math.sin(hit * 62) * 0.2 * Math.exp(-hit * 7) : 0));
+    // Gà vung cánh phóng lông: gốc lông đi trước, ngọn kéo sau, cắm phập xuống bệ rồi rung
+    if (u < 1) { const d = 1 - u; back.set(p.src.x, p.src.y + 2.6, p.src.z); q.position.addScaledVector(back, d); q.position.y += 2.4 * u * d; rest.copy(q.quaternion); fly.setFromUnitVectors(UP, back.normalize()); q.quaternion.copy(fly).slerp(rest, Math.max(0, (u - 0.75) * 4)); }
+  };
 };
 
 const DISC: [number, number][] = [[0.13, 0], [0.34, 0.05], [0.35, 0.09], [0.2, 0.19], [0.13, 0.27]];

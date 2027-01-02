@@ -12,9 +12,11 @@ const ok = (c, m) => { if (!c) bad++; console.log(c ? 'ĐẠT ' : 'HỎNG', m); 
 await p.addInitScript(() => localStorage.setItem('diem-nong-settings', JSON.stringify({ quality: 'medium', voice: 'off', music: 'off', ambient: 'off', volume: 0, difficulty: 'normal' })));
 await p.goto((process.env.URL ?? server.resolvedUrls.local[0]) + 'play/'); await p.waitForFunction(() => !!window.__game); await p.click('#tab-fun'); await p.click('#vucda');
 for (let q = 0; q < 3;) { const t = Date.now(); await p.waitForTimeout(600); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); q = Date.now() - t < 1000 ? q + 1 : 0; }
-await shot('sanh'); await p.click('#dm-start'); await p.waitForFunction(() => window.__game.running && window.__game.vuc);
-await p.evaluate(() => { const g = window.__game; g.paused = false; g.input.locked = true; }); await p.waitForTimeout(700);
-ok(await p.evaluate(() => window.__game.vuc.phase === 'prep'), 'vào trận là giờ chuẩn bị'); await shot('chuan_bi');
+await shot('sanh'); await p.click('#dm-start'); await p.waitForFunction(() => { const g = window.__game; return g.running && g.vuc && !g.rehearsing && !g.hold; });
+await p.evaluate(() => { window.__giu = setInterval(() => { const g = window.__game; g.paused = false; g.input.locked = true; }, 30); }); await p.waitForTimeout(700);
+await p.evaluate(() => { const m = window.__game.vuc; if (m.phase === 'prep') m.until = m.time; });
+ok(await until(() => window.__game.vuc.phase === 'gift' && window.__game.vucHud.panel === 'up'), 'hết phim là mở bảng chọn ấn đầu tiên'); await shot('an_mo_man'); await p.keyboard.press('Digit1', { delay: 90 });
+ok(await until(() => window.__game.vuc.phase === 'prep' && !window.__game.vuc.scene && window.__game.vuc.slot(window.__game.player).took.length === 1), 'chọn ấn xong thì tới giờ chuẩn bị'); await shot('chuan_bi');
 await p.keyboard.press('KeyB', { delay: 90 }); ok(await until(() => !document.querySelector('.vd-panel').classList.contains('hidden'), null, 4000), 'B mở kho súng');
 const gun = await p.evaluate(() => { const g = window.__game, e = [...document.querySelectorAll('.vd-panel [data-gun], [data-gun]')].find((v) => v.offsetParent && v.dataset.gun !== g.player.slots.primary.def.id && v.dataset.gun !== g.player.slots.secondary?.def.id); e?.click(); return e?.dataset.gun; });
 ok(!!gun && await until((id) => ['primary', 'secondary'].some((k) => window.__game.player.slots[k]?.def.id === id), gun, 4000), 'bấm một khẩu trong kho thì đổi sang súng đó: ' + gun);
@@ -34,7 +36,7 @@ await p.evaluate(() => { const g = window.__game, m = g.vuc; setInterval(() => {
 ok(await until(() => document.body.classList.contains('vuc-down'), null, 3000), 'người chơi gục'); await p.waitForTimeout(400); await shot('guc');
 ok(await until(() => window.__game.vuc.slot(window.__game.player).state === 'up', null, 28000), 'bot tới cứu dậy');
 // Hạ boss → tập kết → nghỉ → nâng cấp
-await p.evaluate(() => { const m = window.__game.vuc; m.boss.hurt(1e9); }); ok(await until(() => window.__game.vuc.phase === 'slain', null, 3000), 'hạ boss: có phim boss gục'); await p.waitForTimeout(1800); await shot('boss_guc'); ok(await until(() => window.__game.vuc.phase === 'gift', null, 20000), 'hết phim và gợi ý: tới giờ chọn ấn');
+await p.evaluate(() => { const m = window.__game.vuc; m.fell(null); }); ok(await until(() => window.__game.vuc.phase === 'slain', null, 3000), 'hạ boss: có phim boss gục'); await p.waitForTimeout(1800); await shot('boss_guc'); ok(await until(() => window.__game.vuc.phase === 'gift', null, 20000), 'hết phim và gợi ý: tới giờ chọn ấn');
 ok(await until(() => window.__game.vucHud.panel === 'up' && document.querySelectorAll('.an-card').length === 4, null, 4000), 'bảng chọn ấn tự mở, có bốn thẻ'); await p.waitForTimeout(300); await shot('chon_an');
 const want = await p.evaluate(() => { const g = window.__game; g.input.locked = true; return g.vuc.slot(g.player).offer[1]; }); await p.keyboard.press('Digit2', { delay: 90 });
 ok(await until((id) => { const g = window.__game, q = g.vuc.slot(g.player); return q.took.includes(id) && g.vuc.phase === 'march'; }, want, 8000), 'phím 2 lấy ấn ở ô 2, cả đội sang ải: ' + want);

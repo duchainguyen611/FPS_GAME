@@ -3,7 +3,7 @@ import { FLOORS, Rng, shuffle, type Run } from './run';
 
 /**
  * 74 ấn của Vượt ải (người dùng duyệt 2026-12-29), chia ba mốc như lõi của cờ nhân phẩm: Ấn Bạc yếu, Ấn Vàng vừa, Ấn Kim Cương rất mạnh.
- * Mỗi lượt một người chọn 11 lần: 6 bạc, 3 vàng, 2 kim cương; lần đầu theo mức chơi, thứ tự các lần sau ngẫu nhiên (`tierPlan` ở run.ts). Phần thuần, không phụ thuộc trận đấu.
+ * Mỗi lượt một người chọn 12 lần: 5 bạc, 4 vàng, 3 kim cương; lần đầu lúc mở màn, theo mức chơi, thứ tự các lần sau ngẫu nhiên (`tierPlan` ở run.ts). Phần thuần, không phụ thuộc trận đấu.
  */
 export type SealTier = 'bac' | 'vang' | 'kim';
 export type SealGroup = 'fight' | 'guard' | 'speed' | 'heal' | 'ammo' | 'control' | 'team' | 'skill' | 'quest' | 'grow';
@@ -39,8 +39,8 @@ export const OLD_IDS: Record<string, string> = { counter_ty_rat: 'quake_lens', c
 export const SKILL_MAX = 4;
 /** Kỹ năng bấm phím đang có, theo thứ tự ô E, Q, C, X. */
 export const keyed = (s: { took: readonly string[] }): string[] => s.took.filter((id) => GIFTS[id]?.manual);
-/** Mốc ấn được chọn sau khi qua ải `floor` (1…11) của lượt này. */
-export const tierAt = (run: Pick<Run, 'tiers'>, floor: number): SealTier => run.tiers[Math.max(0, Math.min(run.tiers.length, floor) - 1)];
+/** Mốc ấn được chọn sau khi qua ải `floor` (1…11) của lượt này; 0 là lần chọn lúc mở màn. */
+export const tierAt = (run: Pick<Run, 'tiers'>, floor: number): SealTier => run.tiers[Math.max(0, Math.min(run.tiers.length - 1, floor))];
 
 /** Sức đội: cộng sức của từng ấn công và ấn thủ (bạc 1%, vàng 3%, kim cương 10%), chia đều theo đầu người, để địch mạnh lên tương xứng. */
 export function might(team: readonly { took: readonly string[] }[]): { attack: number; guard: number } {
@@ -62,11 +62,11 @@ const pool = (run: Run, floor: number, own: readonly string[], gone: readonly st
 const dice = (run: Run, floor: number, who: number, turn: number) => new Rng(run.seed ^ Math.imul(floor, 0x9e3779b1) ^ Math.imul(who + 1, 0x85ebca6b) ^ Math.imul(turn, 0xc2b2ae35)).next;
 
 /**
- * Bốn ấn mời người ở chỗ `who` sau khi qua ải `floor` (1…11), cùng mốc cho cả đội. `own`: ấn đang có.
+ * Bốn ấn mời người ở chỗ `who` sau khi qua ải `floor` (1…11; 0: lúc mở màn), cùng mốc cho cả đội. `own`: ấn đang có.
  * Chưa đủ 4 kỹ năng thì có một hoặc hai ấn bấm phím, còn lại tự chạy; đủ rồi thì cả bốn tự chạy. Luôn thuộc ít nhất ba nhóm khác nhau.
  */
 export function offers(run: Run, floor: number, who = 0, own: readonly string[] = []): string[] {
-  if (floor < 1 || floor >= FLOORS) return [];
+  if (floor < 0 || floor >= FLOORS) return [];
   const rand = dice(run, floor, who, 0), all = pool(run, floor, own, []), keys = all.filter((id) => GIFTS[id].manual), autos = all.filter((id) => !GIFTS[id].manual);
   const n = keyed({ took: own }).length >= SKILL_MAX ? 0 : Math.min(keys.length, rand() < 0.5 ? 1 : 2);
   let out: string[] = [];

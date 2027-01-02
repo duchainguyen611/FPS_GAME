@@ -58,7 +58,7 @@ function probe(kind) {
   const tag = () => (boss.state === 'intro' ? 'phim ra mắt' : boss.state === 'dead' ? 'phim gục' : `P${boss.phase + 1} ${boss.action ? boss.action + ' ' : ''}${{ warn: 'báo', active: 'đánh', track: 'ngắm', recover: 'đi lại', ready: 'đi lại', select: 'đi lại', solve: 'chờ', exposed: 'lộ yếu', shift: 'chuyển pha' }[boss.state]}`);
   /** Máy quay phim: trong khối, dưới sàn, ra ngoài sân, và có gì che từ máy tới điểm ngắm. */
   const film = (id, dur) => {
-    const boxes = [...m.host.boxes, ...D.deviceBoxes(m.devices)], at = F.filmFrame(id, boss, m.host.boxes, m.devices);
+    const boxes = [...m.host.boxes, ...D.deviceBoxes(m.filmDevices)], at = F.filmFrame(id, boss, m.host.boxes, m.filmDevices);
     let inside = 0, under = 0, away = 0, veil = 0, n = 0; const when = [];
     for (let t = 0; t < dur; t += 0.05) { const c = F.sceneCam(id, t, at); n++; const a = C.blockedAt(boxes, c.x, c.y - 0.15, c.z, 0.2, 0.3), u = c.y < m.floorAt(c.x, c.z) + 0.12, w = !L.inRoom(stage, c.x, c.z, 0.2) && !L.inJoint(stage, c.x, c.z, 0), dx = c.lx - c.x, dy = c.ly - c.y, dz = c.lz - c.z, l = Math.hypot(dx, dy, dz) || 1, h = C.raycastWorld(boxes.filter((b) => !b.noShot), c, { x: dx / l, y: dy / l, z: dz / l }, Math.max(0.2, l - 1.8)), v = !!h && h.t < l - 1.8; inside += a; under += u; away += w; veil += v; if (a || u || w || v) when.push(`${t.toFixed(2)}${a ? 'K' : ''}${u ? 'S' : ''}${w ? 'N' : ''}${v ? 'C' : ''}`); }
     const p = at && L.toRoom(stage, boss.x, boss.z); cams.push({ id, turn: at ? r2(at.yaw - boss.yaw) : 0, inside, under, away, veil, n, when, boss: p && [r2(p.x), r2(p.y)] });

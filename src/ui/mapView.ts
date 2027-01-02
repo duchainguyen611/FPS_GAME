@@ -8,6 +8,8 @@ import type { Character } from '../game/character';
 export const MAP_VIEW = {
   /** Lề quanh vùng có nội dung khi tính cỡ bản đồ lớn (m). */
   bigMargin: 8,
+  /** Bản đồ lớn chừa quanh hình thêm chừng này lần, để giữ cỡ cũ (người dùng 2027-01-02). */
+  bigRoom: 1.08,
   /** Các chỗ thử dời tên khu (px, theo thứ tự ưu tiên) khi tên đè lên chữ khác. */
   labelNudge: [[0, 0], [0, 16], [0, -16], [0, 30], [0, -30], [-40, 0], [40, 0], [-40, 16], [40, 16], [-40, -16], [40, -16]] as [number, number][],
   /** Khoảng hở tối thiểu giữa hai tên (px). */
@@ -108,15 +110,41 @@ export function bigMapView(pts: { x: number; z: number }[], yaw: number, W: numb
 }
 
 /**
+ * Con trỏ đánh dấu trên bản đồ lớn (tọa độ thế giới). Lúc mở nằm đúng chỗ mình đứng và đi theo mình nhưng không hiện, kẻo đè lên
+ * hình của mình (người dùng 2027-01-02); đẩy chuột ra xa `MAP_CURSOR.show` điểm thì mới hiện và đứng yên tại chỗ.
+ */
+export const MAP_CURSOR = { show: 26 };
+export class MapCursor {
+  x = 0; z = 0; shown = false;
+  private home = { x: 0, z: 0 };
+  /** Mở bản đồ: về chỗ mình đứng. */
+  open(at: { x: number; z: number }) { this.x = this.home.x = at.x; this.z = this.home.z = at.z; this.shown = false; }
+  /** Mình đi tiếp lúc đang mở bản đồ: con trỏ chưa hiện thì đi theo. */
+  follow(at: { x: number; z: number }) {
+    if (!this.shown) { this.x += at.x - this.home.x; this.z += at.z - this.home.z; }
+    this.home = { x: at.x, z: at.z };
+  }
+  /** Chuột dời (dx, dz) mét; `scale`: số điểm trên khung bản đồ cho mỗi mét; kẹt trong [min, max]. */
+  move(dx: number, dz: number, scale: number, min: number, max: number) {
+    this.x = Math.max(min, Math.min(max, this.x + dx)); this.z = Math.max(min, Math.min(max, this.z + dz));
+    if (Math.hypot(this.x - this.home.x, this.z - this.home.z) * scale > MAP_CURSOR.show) this.shown = true;
+  }
+}
+
+/** Con trỏ hình mũi tên chuột, đầu nhọn chỉ đúng (x, y). Không dùng hình dấu ngắm. */
+export function drawMapCursor(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.save(); g.translate(x, y); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 22); g.lineTo(5.4, 17); g.lineTo(9, 25); g.lineTo(12.6, 23.4); g.lineTo(9.2, 15.6); g.lineTo(16, 15.2); g.closePath();
+  g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.fill();
+  g.restore();
+}
+
+/**
  * Hiện biểu tượng cầm bom cho người này không: chỉ đồng đội còn sống (phe Phòng thủ không được biết ai cầm bom,
  * giống quy tắc bom trên radar — Phòng thủ chỉ thấy bom khi đã đặt).
  */
 export const showBombCarrier = (c: Character, me: Character) => c.alive && c.hasBomb && c.team === me.team;
 
-/**
- * Biểu tượng bom C4 (khối thuốc nổ màu đất sét, màn hình xanh, đèn đỏ) tâm tại (x, y); `r` là nửa chiều cao.
- * `led`: màu đèn (bom đã đặt thì nháy đỏ / tối). `angle`: góc xoay của bản đồ, để khối bom xoay cùng bản đồ.
- */
 /** Hòm đạn trên radar / bản đồ lớn (Đại Dịch): ô vàng viền tối có ba viên đạn, luôn đứng thẳng. `far`: ở ngoài khung, vẽ mờ ở mép. */
 export function drawCrateIcon(g: CanvasRenderingContext2D, x: number, y: number, r: number, far = false) {
   g.save();
@@ -128,21 +156,24 @@ export function drawCrateIcon(g: CanvasRenderingContext2D, x: number, y: number,
   for (const i of [-1, 0, 1]) g.fillRect(i * r * 0.55 - r * 0.14, -r * 0.45, r * 0.28, r * 0.9);
   g.restore();
 }
-export function drawBombIcon(g: CanvasRenderingContext2D, x: number, y: number, r: number, led = '#ff3b1f', angle = 0) {
+
+/** Bom đeo trên người có thân xanh ngọc. Bom rơi sáng đèn đỏ, bom đã đặt luân phiên sáng và tối. */
+export function drawBombIcon(g: CanvasRenderingContext2D, x: number, y: number, r: number, state: 'carried' | 'lit' | 'dim', angle = 0) {
+  const carried = state === 'carried';
   g.save();
   g.translate(x, y); g.rotate(angle);
   const w = r * 2.9, h = r * 2, x0 = -w / 2, y0 = -h / 2, lw = Math.max(1, r * 0.28);
   // Thân khối C4
-  g.fillStyle = '#c8c09c'; g.strokeStyle = '#000'; g.lineWidth = lw;
+  g.fillStyle = carried ? '#32ffd0' : '#c8c09c'; g.strokeStyle = '#000'; g.lineWidth = lw;
   g.beginPath(); g.roundRect(x0, y0, w, h, r * 0.3); g.fill(); g.stroke();
   // Băng dính quấn ngang hai đầu
-  g.fillStyle = '#6f6a55';
+  g.fillStyle = carried ? '#087463' : '#6f6a55';
   g.fillRect(x0 + w * 0.08, y0 + lw / 2, w * 0.12, h - lw); g.fillRect(x0 + w * 0.8, y0 + lw / 2, w * 0.12, h - lw);
   // Khung đen + màn hình xanh
   g.fillStyle = '#111'; g.fillRect(x0 + w * 0.28, y0 + h * 0.2, w * 0.44, h * 0.6);
-  g.fillStyle = '#3fd8b4'; g.fillRect(x0 + w * 0.33, y0 + h * 0.3, w * 0.34, h * 0.3);
+  g.fillStyle = carried ? '#ebfffa' : '#3fd8b4'; g.fillRect(x0 + w * 0.33, y0 + h * 0.3, w * 0.34, h * 0.3);
   // Đèn
-  g.fillStyle = led;
+  g.fillStyle = carried ? '#32ffd0' : state === 'lit' ? '#ff2b2b' : '#4a0d0d';
   g.beginPath(); g.arc(x0 + w * 0.62, y0 + h * 0.7, Math.max(0.8, r * 0.14), 0, Math.PI * 2); g.fill();
   g.restore();
 }

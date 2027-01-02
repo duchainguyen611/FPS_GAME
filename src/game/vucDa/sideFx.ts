@@ -97,7 +97,7 @@ const CHUNKS = 64, SPIKES = 34, BOLT = { segs: 17, cut: 7 }, UP = new THREE.Vect
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
 const TEAL = 0x35f0d0, GOLD = 0xffe48c, SOUL = 0x8affd6;
 /** Sóng của từng việc: hai màu, bụi, số vành. */
-const NOVA: Partial<Record<Side['kind'], { a: number; b: number; dust: number; rep: number }>> = { can: { a: 0xc8d4d8, b: 0xffffff, dust: 0x4a4e54, rep: 1 }, hon: { a: 0x3fe8bc, b: 0xe8fff6, dust: SOUL, rep: 2 }, trong: { a: 0xf0c868, b: 0xfff6d8, dust: 0xe8d090, rep: 3 } };
+const NOVA: Partial<Record<Side['kind'], { a: number; b: number; dust: number; rep: number }>> = { can: { a: 0xc8d4d8, b: 0xffffff, dust: 0x4a4e54, rep: 1 }, hon: { a: 0x3fe8bc, b: 0xe8fff6, dust: SOUL, rep: 2 }, trong: { a: 0xf0c868, b: 0xfff6d8, dust: 0xe8d090, rep: 3 }, dua: { a: 0xffd75e, b: 0xfff6d0, dust: 0xffe9a0, rep: 2 }, guong: { a: 0xcfe0ff, b: 0xffffff, dust: 0xe4ecff, rep: 2 } };
 
 export class SideFx {
   readonly root = new THREE.Group();

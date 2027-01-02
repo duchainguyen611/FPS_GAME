@@ -5,7 +5,7 @@ import { fwd, type P2Like } from './strikes';
 /** Một khối của thân boss: [x0, y0, z0, x1, y1, z1] quanh chỗ đứng, mặt boss nhìn về −Z (như BOSS_BODY). */
 export type Hull = readonly [number, number, number, number, number, number];
 /** Vật cản: hình chữ nhật trên mặt sàn, từ `lo` tới `hi` mét. */
-interface Block { x0: number; z0: number; x1: number; z1: number; lo: number; hi: number; /** Mỏm đá mọc ra từ vách: giữ khoảng cách như với vách. */ crag?: boolean; /** Đạo cụ câu đố. */ prop?: boolean }
+interface Block { x0: number; z0: number; x1: number; z1: number; lo: number; hi: number; /** Mỏm đá mọc ra từ vách: giữ khoảng cách như với vách. */ crag?: boolean; /** Đạo cụ câu đố. */ prop?: boolean; /** Món của việc riêng: lối đi chừa cả vật boss kéo theo, quay quanh người. */ job?: boolean }
 /** Hình thật cao hơn hộp va chạm: tre, mái nhà, vách đá trên ụ góc sân; ao sen tính tới tay vịn lan can. */
 const TALL: Record<string, number> = { bamboo: 5.5, shed: 4.8, rock: 9, pool: 1.5 };
 /** Thấp hơn chừng này thì boss bước lên được. */
@@ -26,9 +26,9 @@ const SKIM = 0.8;
  */
 export class BossRoom {
   private fixed: Block[] = []; private live: AABB[] = []; private x0: number; private x1: number; private z0: number; private z1: number;
-  private grids = new Map<number, Uint8Array>(); private sig = ''; private slim = 0; private w: number; private d: number; private org: P2Like;
+  private grids = new Map<number, Uint8Array>(); private sig = ''; private slim = 0; private tail = 0; private w: number; private d: number; private org: P2Like;
   /** `extra`: vật đặc thay đổi theo trận (đạo cụ), dạng tâm và bán kính. */
-  constructor(readonly stage: number, boxes: readonly AABB[], private floor: (x: number, z: number) => number, private extra: () => readonly { x: number; z: number; r: number; top: number }[] = () => []) {
+  constructor(readonly stage: number, boxes: readonly AABB[], private floor: (x: number, z: number) => number, private extra: () => readonly { x: number; z: number; r: number; top: number; job?: boolean }[] = () => []) {
     const r = room(stage), a = toWorld(stage, 0, 0), b = toWorld(stage, r.width, r.depth);
     this.x0 = Math.min(a.x, b.x); this.x1 = Math.max(a.x, b.x); this.z0 = Math.min(a.z, b.z); this.z1 = Math.max(a.z, b.z); this.w = Math.ceil(r.width / CELL); this.d = Math.ceil(r.depth / CELL); this.org = { x: this.x0, z: this.z0 };
     for (const p of r.pieces) if (p.kind === 'solid' || p.name === 'pool') { const c = toWorld(stage, p.x, p.y); this.fixed.push({ x0: c.x - p.w / 2, x1: c.x + p.w / 2, z0: c.z - p.d / 2, z1: c.z + p.d / 2, lo: Math.max(0, p.top - p.thick), hi: Math.max(p.top, TALL[p.name] ?? 0), crag: p.name === 'rock' }); }
@@ -38,7 +38,7 @@ export class BossRoom {
   private blocks(but?: P2Like): Block[] {
     const out = this.fixed.slice();
     for (const q of this.live) if (q.maxY > 0) out.push({ x0: q.minX, x1: q.maxX, z0: q.minZ, z1: q.maxZ, lo: q.minY, hi: q.maxY });
-    for (const e of this.extra()) if (!but || Math.hypot(e.x - but.x, e.z - but.z) > 0.1) out.push({ x0: e.x - e.r, x1: e.x + e.r, z0: e.z - e.r, z1: e.z + e.r, lo: 0, hi: e.top, prop: true });
+    for (const e of this.extra()) if (!but || Math.hypot(e.x - but.x, e.z - but.z) > 0.1) out.push({ x0: e.x - e.r, x1: e.x + e.r, z0: e.z - e.r, z1: e.z + e.r, lo: 0, hi: e.top, prop: true, job: e.job });
     return out;
   }
   /**
@@ -147,15 +147,18 @@ export class BossRoom {
   }
   // ── Đường đi đủ rộng cho thân ──
   /** Đo lại phần thân lách giữa các cột câu đố: khối nào nằm cao hơn đầu cột thì không tính vào bề rộng. */
-  fitProps(hulls: readonly Hull[]) { const top = Math.max(0, ...this.extra().map((e) => e.top)); this.slim = Math.max(1, ...hulls.filter((h) => h[1] <= top - SKIM).map((h) => Math.max(-h[0], h[3]))) + 0.1; }
+  fitProps(hulls: readonly Hull[], /** Vật kéo theo, quay quanh người. */ trail: readonly Hull[] = []) {
+    const list = this.extra(), wide = (a: readonly Hull[], top: number, least: number) => Math.max(least, ...a.filter((h) => h[1] <= top - SKIM).map((h) => Math.max(-h[0], h[3]))) + 0.1;
+    this.slim = wide(hulls, Math.max(0, ...list.map((e) => e.top)), 1); this.tail = trail.length ? wide(trail, Math.max(0, ...list.filter((e) => e.job).map((e) => e.top)), 0) : 0;
+  }
   private cell(n: number): P2Like { return { x: this.org.x + ((n % this.w) + 0.5) * CELL, z: this.org.z + (((n / this.w) | 0) + 0.5) * CELL }; }
   /** `m`: tâm phải cách vách sân chừng này mét; `tall`: chừa thêm chừng này quanh nhà, tường cao. Cả hai là 0: chỉ cần lọt thân. */
   private grid(r: number, m = 0, tall = m ? BERTH : 0): Uint8Array {
     // Đạo cụ, thùng đạn cũng chắn đường; chúng đổi theo trận nên vật nào hiện, mất thì dựng lại lưới
-    const props = r ? this.blocks().slice(this.fixed.length).filter((b) => b.hi >= STEP && b.lo < HIGH) : [], sig = this.slim.toFixed(1) + props.map((b) => `${b.x0.toFixed(1)},${b.z0.toFixed(1)}`).join(' ');
+    const props = r ? this.blocks().slice(this.fixed.length).filter((b) => b.hi >= STEP && b.lo < HIGH) : [], sig = `${this.slim.toFixed(1)} ${this.tail.toFixed(1)} ` + props.map((b) => `${b.x0.toFixed(1)},${b.z0.toFixed(1)}`).join(' ');
     if (r && sig !== this.sig) { this.sig = sig; this.grids.clear(); }
     const key = Math.round(r * 10) + Math.round(m * 10) * 1000 + Math.round(tall * 10) * 1e6; let g = this.grids.get(key); if (g) return g;
-    g = new Uint8Array(this.w * this.d); const list = [...this.fixed.filter((b) => b.hi >= STEP), ...props].map((b) => ({ ...b, r: b.crag ? Math.max(r, m) : b.prop && this.slim ? Math.min(r, this.slim) : r + (b.hi >= HIGH ? tall : 0) })), e = Math.max(r, m);
+    g = new Uint8Array(this.w * this.d); const list = [...this.fixed.filter((b) => b.hi >= STEP), ...props].map((b) => ({ ...b, r: b.crag ? Math.max(r, m) : b.prop && this.slim ? Math.max(Math.min(r, this.slim), b.job ? this.tail : 0) : r + (b.hi >= HIGH ? tall : 0) })), e = Math.max(r, m);
     for (let j = 0; j < this.d; j++) for (let i = 0; i < this.w; i++) { const x = this.org.x + (i + 0.5) * CELL, z = this.org.z + (j + 0.5) * CELL; if (x - e < this.x0 || x + e > this.x1 || z - e < this.z0 || z + e > this.z1) g[j * this.w + i] = 1; }
     // Mỗi vật chỉ tô các ô quanh nó: dựng lưới giữa trận không được làm khựng hình
     for (const b of list) for (let j = Math.max(0, Math.floor((b.z0 - b.r - this.org.z) / CELL)), j1 = Math.min(this.d - 1, Math.floor((b.z1 + b.r - this.org.z) / CELL)); j <= j1; j++) for (let i = Math.max(0, Math.floor((b.x0 - b.r - this.org.x) / CELL)), i1 = Math.min(this.w - 1, Math.floor((b.x1 + b.r - this.org.x) / CELL)); i <= i1; i++) if (this.away({ x: this.org.x + (i + 0.5) * CELL, z: this.org.z + (j + 0.5) * CELL }, b) < b.r) g[j * this.w + i] = 1;

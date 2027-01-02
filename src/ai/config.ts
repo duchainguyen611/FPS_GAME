@@ -133,6 +133,8 @@ export const FLASH_READ = {
   decoySpot: 0.15,
   /** Quay đi bao lâu (giây). */
   turnTime: 1.3,
+  /** Quay tới khi quả chớp lệch khỏi tâm nhìn chừng này (độ): qua 90° là hết lóa nặng, không cần quay hẳn lưng. */
+  awayDeg: 105,
 };
 
 /**
@@ -216,7 +218,14 @@ export const ANGLES = {
   /** Chỉ xét các góc trong bán kính này (m). */
   range: 26,
   /** Góc lệch tối đa so với hướng đi (độ) để chọn kiểm tra (không ngoái hẳn ra sau). */
-  maxOffDeg: 110,
+  maxOffDeg: 55,
+  /** Góc ít khả năng có địch hơn mức này thì không soi, cứ nhìn đường. */
+  minProb: 0.22,
+  /** Góc lệch hướng đang nhìn thêm chừng này (độ) thì phải đáng nghi thêm một lần `minProb` mới đáng quay sang. */
+  turnCost: 45,
+  /** Soi xong một góc thì nghỉ bấy lâu (giây) mới soi góc khác, trừ góc nằm gần hướng đang nhìn (độ). */
+  rest: 1.8,
+  restFreeDeg: 25,
   /** Coi là đã kiểm tra khi tâm nhìn nằm trong góc này (độ) và có đường nhìn. */
   clearDeg: 14,
   clearTime: 0.2,
@@ -225,10 +234,35 @@ export const ANGLES = {
   /** Giữ một góc tối đa (giây) rồi chuyển. */
   dwell: 1.1,
   /** Người đi cuối nhóm ngoái lại sau lưng mỗi bao lâu (giây). */
-  rearCheckEvery: [5, 9] as [number, number],
+  rearCheckEvery: [40, 60] as [number, number],
   /** Đi chậm khi tới gần góc nguy hiểm chưa kiểm tra (m) — cắt bánh. */
   sliceDist: 9,
   sliceMinProb: 0.35,
+};
+
+/**
+ * Nhìn cho đằm lúc không bắn (người dùng 2027-01-02: "không muốn bot lia cam linh tinh nhiều nữa"). Trước đó bot quay
+ * qua quay lại 8–9 lần mỗi phút vì nhìn từng điểm đường sát chân, soi mọi góc trong 110° và quay theo mọi tiếng động.
+ */
+export const CALM_LOOK = {
+  /** Lúc đi: nhìn điểm xa nhất còn thấy được trong các khoảng này (m) dọc đường, không nhìn điểm ngay trước chân. */
+  ahead: [16, 11, 7],
+  /** Quay quá chừng này (độ) là quay lớn: xong thì giữ hướng `settle` giây, trừ khi có việc gấp. */
+  bigTurn: 30,
+  settle: 2,
+  /**
+   * Đầu đang yên (quay dưới `steadyTurn` độ/giây) thì khoé mắt nhận ra chuyển động sớm hơn: góc lệch nhân với số này lúc
+   * tích luỹ awareness. Bù cho việc ít ngoái nhìn. Không đổi nón nhìn (VISION.fovDeg), không cho phản xạ "ngắm sẵn".
+   */
+  steadyTurn: 60,
+  edgeSight: 0.3,
+  /** Tiếng động trong bán kính này (m) là gấp: quay ngay. */
+  urgentR: 14,
+  /** Tiếng mới lệch hướng đang chú ý dưới chừng này (độ): giữ hướng cũ, chỉ chú ý lâu thêm. */
+  sameDir: 30,
+  /** Đang chạy: tiếng, tin báo ở xa hơn `farR` (m) và lệch đường đi quá `farOff` (độ) thì nhớ chứ không ngoái nhìn. */
+  farR: 16,
+  farOff: 60,
 };
 
 /** Lựu đạn an toàn cho đồng đội (§8.4). */
@@ -520,6 +554,18 @@ export const HEADING_READ = {
 
 /** Ping "Rút lui" của người chơi (người dùng 2026-12-20): đồng đội trong `radius` m quanh chỗ ping lùi `back` m về phía nhà. */
 export const PLAYER_RETREAT = { radius: 25, back: 12 };
+
+/**
+ * Người chơi cầm lõi (người dùng 2027-01-02): lõi đi khu nào cả đội đánh khu đó, không ập vào khu khi lõi còn ở xa.
+ * - hold: hướng đi giữ nguyên chừng này giây mới tính là đã chọn khu; again: đổi theo xong bao lâu mới được đổi tiếp (giây).
+ * - lead: đi vòng tới các khu kia dài hơn chừng này mét thì coi là đang đi khu này (nhạy hơn HEADING_READ.lead vì cả đội phải theo kịp lõi).
+ * - near: lõi cách khu dưới chừng này mét đường đi thì cả đội chạy thẳng vào, khỏi tập kết.
+ * - slack: lõi xa khu hơn điểm tập kết không quá chừng này mét đường đi thì coi là đã tới cùng đội.
+ * - late: vòng còn dưới chừng này giây thì thôi chờ lõi.
+ * - pinged: người chơi vừa chỉ khu trên bản đồ thì thêm chừng này giây nghe theo lời chỉ, chưa đoán theo chân người cầm lõi.
+ * - home: bot còn cách bãi xuất phát dưới chừng này mét thì đi trọn tuyến; xa hơn thì vào tuyến từ chỗ đang đứng.
+ */
+export const CORE_LEAD = { hold: 1.5, again: 8, lead: 18, near: 45, slack: 14, late: 48, pinged: 12, home: 15 };
 
 export const PLAYER_CALL = {
   /** Ping cách tâm khu bom dưới khoảng này (m) thì tính là ping vào khu. */

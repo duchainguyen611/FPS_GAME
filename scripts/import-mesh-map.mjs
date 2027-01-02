@@ -45,7 +45,7 @@ const MAPS = {
     floor: [/\/Floor_[^/]*$/, /\/Stairs$/, /\/BacKenh_[^/]*$/, /\/Rooftop_Route$/],
     /** Loại vật theo tên (cái đầu tiên khớp); còn lại là tường / nhà. */
     kinds: [
-      [/Railings_And_Balustrades|Fishing_Nets|Balcony_Support/, 'railing'],
+      [/Railings_And_Balustrades|Fishing_Nets/, 'railing'],   // cột gạch đỡ ban công (Balcony_Support) là tường: chặn đạn
       [/Crate|Barrel|ThungChai|FishBoxes|BaoGao|ThungXop|ChumMam|Sandbags|StoneBox|CauRong_HangHoa|DN_Che/, 'crate'],
       [/Motorbike|Moto_/, 'vehicle'],
       [/Auto_Street/, 'vehicle'],

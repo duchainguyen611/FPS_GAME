@@ -1,9 +1,12 @@
 TIẾNG QUÁI CON, GIỌNG BOSS VƯỢT ẢI VÀ QUÁI VẬT ĐẠI DỊCH: NGUỒN VÀ GIẤY PHÉP
 Tiếng loài vật (<mã>_gam.wav, <mã>_gu.wav): bản ghi loài vật thật, đã cắt, đổi cao độ, trộn và lọc bằng tools/creature-voices/make_voices.py.
-Giọng nói (noi/*.wav, và câu mở màn Đại Dịch ../announcer_v2/hunt_begin.wav): lời thoại viết riêng cho game, từ 2026-12-30 là bản ghi giọng quái
-người dùng tự tạo ở một trang đọc chữ (năm tệp fv_monster_*.mp3), cắt từng câu và cân độ to bằng tools/creature-voices/cat_giong.mjs, không thêm hiệu ứng.
-Trang tạo giọng: AnyToSpeech, giọng Monster (https://anytospeech.com/ai-voice-generator/monster), gói miễn phí. Điều khoản mục 3 (đọc 2026-12-31,
-https://anytospeech.com/terms): gói miễn phí chỉ cho dùng cá nhân, phi thương mại; gói trả phí mới được dùng thương mại. Không thấy yêu cầu ghi công.
+Giọng boss Vượt ải (noi/<mã>_*.wav): lời thoại viết riêng cho game, từ 2027-01-01 là bản ghi người dùng tự tạo ở Fish Audio (https://fish.audio), giọng do máy đọc,
+24 tệp mp3 (mỗi boss hai nửa), cắt từng câu và cân độ to bằng tools/creature-voices/cat_giong.mjs, không thêm hiệu ứng.
+Điều khoản (đọc 2027-01-01, https://fish.audio/plan/ và https://fish.audio/terms/): gói miễn phí chỉ cho dự án cá nhân, phi thương mại; gói trả phí mới có quyền thương mại.
+Giọng của người khác tạo thì phải là giọng ghi "Safe to use" hoặc được chủ giọng cho phép, dù có trả phí. Không thấy yêu cầu ghi công. Chưa biết người dùng chọn giọng nào, gói nào.
+Giọng quái Đại Dịch (noi/quai_*.wav, và câu mở màn ../announcer_v2/hunt_begin.wav): bản ghi người dùng tạo ở AnyToSpeech, giọng Monster
+(https://anytospeech.com/ai-voice-generator/monster), gói miễn phí. Điều khoản mục 3 (đọc 2026-12-31, https://anytospeech.com/terms): gói miễn phí chỉ cho dùng cá nhân,
+phi thương mại; gói trả phí mới được dùng thương mại. Không thấy yêu cầu ghi công.
 
 PHẢI GHI CÔNG (CC BY)
 - Howler monkey.ogg, David O'Hara, Wikimedia Commons, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
@@ -19,3 +22,7 @@ PHẠM VI CÔNG CỘNG HOẶC CC0
   Male pain grunts (stilgar); Guinea Pig Feeding Wheek.ogg: Wikimedia Commons
 - Bò rừng và nai sừng, thư viện tiếng Yellowstone, nps.gov (National Park Service)
 - Tiếng khỉ mũ, Zenodo 5791103 (CC0)
+- Bước chân nặng của boss trong trận (thư mục buoc): dựng bằng tools/creature-voices/tieng_phim.py từ cùng các bản thu USC / Sunset Editorial
+  "Red Library" trên archive.org (CC0) như tiếng động của phim
+- Tiếng chém của Chiến Giáp và tiếng cào của quái vật Đại Dịch (../can_chien.ogg): dựng bằng tools/creature-voices/tieng_can_chien.py
+  từ các bản thu USC / Sunset Editorial "Red Library" trên archive.org (CC0)

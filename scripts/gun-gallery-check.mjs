@@ -132,10 +132,10 @@ if (part === 'anh') {
   await p.click('#tab-fun'); await p.waitForTimeout(300);
   ok(await tex() < open && await p.evaluate(() => document.querySelector('.bst-stage').width) === 1, `rời màn: ảnh trên card ${open} → ${await tex()}`);
   await p.click('#open-guns'); await p.waitForTimeout(700); ok((await gun()).n > 60, 'quay lại thì hiện lại súng');
-  // Bắn thử vào thẳng Luyện aim với khẩu đang xem
+  // Bắn thử vào thẳng Khởi động với khẩu đang xem
   await card('famas').click(); await p.click('.bst-try');
   await p.waitForFunction(() => window.__game.running, null, { timeout: 60000 }); await p.waitForTimeout(800);
-  ok(await p.evaluate(() => window.__game.player.weapon.def.id) === 'famas', 'BẮN THỬ vào Luyện aim, cầm đúng khẩu đang xem');
+  ok(await p.evaluate(() => window.__game.player.weapon.def.id) === 'famas', 'BẮN THỬ vào Khởi động, cầm đúng khẩu đang xem');
   await p.screenshot({ path: `${dir}/ban_thu_${W}.jpg`, quality: 90, type: 'jpeg' });
 } else {
   await p.evaluate(() => { window.__f = []; let t = performance.now(); const go = () => { const n = performance.now(); window.__f.push([n, n - t]); t = n; requestAnimationFrame(go); }; requestAnimationFrame(go); });

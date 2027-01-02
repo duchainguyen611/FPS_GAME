@@ -144,8 +144,8 @@ export const FP_GRIPS: Record<string, GripSpec> = {
     left: { at: [-0.0147, -0.0582, 0.0184], pitch: 0.12, yaw: 0.55, roll: 1.5, thumb: [0.022, 0.0043, 0.0796], mode: 'pistol' },
   },
   dual_berettas: {
-    right: { top: [0, 0.0153, -0.0049], bottom: [0, -0.0751, -0.034], halfW: 0.014, front: 0.0178, trigger: [0, -0.0087, 0.0256], index: 0.0257 },
-    leftGun: { top: [0, 0.0153, -0.0078], bottom: [0, -0.0761, -0.0336], halfW: 0.0149, front: 0.0174, trigger: [0, -0.0087, 0.0256], index: 0.0255, node: 'Weapon_dual_berettas_L' },
+    right: { top: [0, 0.0153, -0.0049], bottom: [0, -0.0751, -0.034], halfW: 0.014, front: 0.0178, trigger: [0, -0.0087, 0.0256], index: 0.0257, thumbOpen: 0.15 },
+    leftGun: { top: [0, 0.0153, -0.0078], bottom: [0, -0.0761, -0.0336], halfW: 0.0149, front: 0.0174, trigger: [0, -0.0087, 0.0256], index: 0.0255, thumbOpen: 0.15, node: 'Weapon_dual_berettas_L' },
   },
   deagle: {
     right: { top: [0, 0.017, -0.0044], bottom: [0, -0.0736, -0.033], halfW: 0.017, front: 0.0208, trigger: [0, -0.007, 0.0256], index: 0.0256 },
@@ -289,8 +289,8 @@ export const FP_GRIPS: Record<string, GripSpec> = {
     left: { at: [-0.018, 0.0031, 0.225], pitch: 0.9, yaw: 1.1, roll: 0.0, thumb: [0.034, 0.0271, 0.285], mode: 'mag', fore: [0.955, 0.284] },
   },
   kriss_dual: {
-    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.034 },
-    leftGun: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.034, node: 'Weapon_kriss_dual_L' },
+    right: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.034, thumbOpen: 0.15 },
+    leftGun: { top: [0, 0.017, -0.0077], bottom: [0, -0.0743, -0.0339], halfW: 0.016, front: 0.0171, trigger: [0, -0.007, 0.0256], index: 0.034, thumbOpen: 0.15, node: 'Weapon_kriss_dual_L' },
   },
   thompson: {
     magTop: 0.004,

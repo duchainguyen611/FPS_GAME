@@ -25,7 +25,19 @@ describe('Huy hiệu hạ gục Đại Dịch', () => {
     expect([claw, hero, orb].map((e) => captionOf('claw', e))).toEqual(['Vết cào', 'Hạ Chiến Giáp', 'Lây nhiễm']);
   });
 
-  it('chưa hạ, huyết thanh đỡ, hoặc cùng phe thì không hiện', () => {
+  it('chỉ cú cào được huyết thanh đỡ mới có huy hiệu Phá huyết thanh', () => {
+    const hit = strike({ by: 'zombie', target: 'human', means: 'claw', lethal: false, absorbed: true });
+    expect(classify(hit)).toBe('serum');
+    expect(badgeArt('serum', hit)).toBe('pha_huyet_thanh.webp');
+    expect(captionOf('serum', hit)).toBe('Phá huyết thanh');
+    expect(classify({ ...hit, means: 'parasite' })).toBeNull();
+    expect(classify({ ...hit, target: 'hero' })).toBeNull();
+    expect(classify({ ...hit, target: 'zombie' })).toBeNull();
+    expect(classify({ ...hit, by: 'human' })).toBeNull();
+    expect(classify({ ...hit, absorbed: false })).toBeNull();
+  });
+
+  it('đòn thường chưa hạ, dữ liệu mâu thuẫn hoặc cùng phe thì không hiện', () => {
     expect(classify(strike({ lethal: false }))).toBeNull();
     expect(classify(strike({ by: 'zombie', target: 'human', means: 'claw', absorbed: true }))).toBeNull();
     expect(classify(strike({ by: 'zombie', target: 'zombie', means: 'claw' }))).toBeNull();

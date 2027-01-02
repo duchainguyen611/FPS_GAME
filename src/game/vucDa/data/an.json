@@ -1,5 +1,6 @@
 {
  "first": { "de": "bac", "thuong": "vang", "kho": "kim" },
+ "count": { "bac": 5, "vang": 4, "kim": 3 },
  "schedule": ["bac", "bac", "vang", "bac", "kim", "bac", "vang", "bac", "kim", "bac", "vang"],
  "tiers": {
   "bac": { "name": "Ấn Bạc", "foe": 0.01 },
@@ -64,11 +65,11 @@
   { "id": "miner_guide", "tier": "vang", "group": "quest", "name": "Cẩm Nang Thợ Mỏ", "effect": "Cả đội gây thêm {%base} sát thương. Đội làm xong việc riêng của ải thì thành {%dmg} tới hết các hiệp của ải đó.", "p": { "base": 0.06, "dmg": 0.2 } },
   { "id": "gamble", "tier": "vang", "group": "grow", "name": "Liều Ăn Nhiều", "effect": "Gây thêm {%dmg} sát thương nhưng máu tối đa giảm {-hp}.", "p": { "dmg": 0.22, "hp": 0.85 } },
 
-  { "id": "forge_crossbow", "tier": "kim", "group": "fight", "set": "forge", "name": "Nỏ Năm Tên", "effect": "Súng chính riêng của Vượt ải: mỗi phát bắn {pellets} mũi tên xòe ra, mỗi mũi xuyên {pierce} quái.", "p": { "pellets": 5, "pierce": 2 } },
-  { "id": "forge_cannon", "tier": "kim", "group": "fight", "set": "forge", "name": "Pháo Rung Núi", "effect": "Súng chính riêng của Vượt ải: đạn nổ {damage} sát thương trong {radius} m, bắn chậm mà rất mạnh vào đám đông.", "p": { "damage": 230, "radius": 3.5 } },
-  { "id": "forge_flame", "tier": "kim", "group": "fight", "set": "forge", "name": "Họng Lửa", "effect": "Súng chính riêng của Vượt ải: phun lửa xa {range} m, trúng mọi quái phía trước và đốt thêm {burn} giây.", "p": { "range": 10, "burn": 3, "burnDps": 80 } },
-  { "id": "forge_drum", "tier": "kim", "group": "fight", "set": "forge", "name": "Rền Vang", "effect": "Súng chính riêng của Vượt ải: cứ {hits} viên trúng thì dội một sóng {radius} m, {damage} sát thương và quái nhỏ choáng {stun} giây.", "p": { "hits": 12, "radius": 5, "damage": 150, "stun": 1 } },
-  { "id": "forge_ray", "tier": "kim", "group": "fight", "set": "forge", "name": "Tia Xuyên Mây", "effect": "Súng chính riêng của Vượt ải: tia sáng bắn xa, xuyên cả hàng quái, vào điểm yếu boss mạnh thêm {+weak}.", "p": { "weak": 1.35, "pierce": 9 } },
+  { "id": "forge_crossbow", "tier": "kim", "group": "fight", "set": "forge", "name": "Nỏ Năm Tên", "effect": "Thêm một súng chính, bấm 1 để đổi qua lại: mỗi phát bắn {pellets} mũi tên xòe ra, mỗi mũi xuyên {pierce} quái.", "p": { "pellets": 5, "pierce": 2 } },
+  { "id": "forge_cannon", "tier": "kim", "group": "fight", "set": "forge", "name": "Pháo Rung Núi", "effect": "Thêm một súng chính, bấm 1 để đổi qua lại: đạn nổ {damage} sát thương trong {radius} m, bắn chậm mà rất mạnh vào đám đông.", "p": { "damage": 230, "radius": 3.5 } },
+  { "id": "forge_flame", "tier": "kim", "group": "fight", "set": "forge", "name": "Họng Lửa", "effect": "Thêm một súng chính, bấm 1 để đổi qua lại: phun lửa xa {range} m, trúng mọi quái phía trước và đốt thêm {burn} giây.", "p": { "range": 10, "burn": 3, "burnDps": 80 } },
+  { "id": "forge_drum", "tier": "kim", "group": "fight", "set": "forge", "name": "Rền Vang", "effect": "Thêm một súng chính, bấm 1 để đổi qua lại: cứ {hits} viên trúng thì dội một sóng {radius} m, {damage} sát thương và quái nhỏ choáng {stun} giây.", "p": { "hits": 12, "radius": 5, "damage": 150, "stun": 1 } },
+  { "id": "forge_ray", "tier": "kim", "group": "fight", "set": "forge", "name": "Tia Xuyên Mây", "effect": "Thêm một súng chính, bấm 1 để đổi qua lại: tia sáng bắn xa, xuyên cả hàng quái, vào điểm yếu boss mạnh thêm {+weak}.", "p": { "weak": 1.35, "pierce": 9 } },
   { "id": "light_sun", "tier": "kim", "group": "fight", "set": "light", "name": "Ánh Nhật", "effect": "Súng chính đang cầm được cường hóa: thêm {+dmg} sát thương, băng to thêm {+mag}, nạp nhanh hơn {-reload}.", "p": { "dmg": 1.3, "mag": 1.3, "reload": 0.8 } },
   { "id": "light_bolt", "tier": "kim", "group": "fight", "set": "light", "name": "Ánh Lôi", "effect": "Súng chính đang cầm được cường hóa: thêm {+dmg} sát thương, cứ {hits} phát trúng thì sét đánh thêm {%mult} một phát và nảy sang {targets} quái.", "p": { "dmg": 1.2, "hits": 5, "mult": 1.5, "targets": 3, "radius": 6 } },
   { "id": "light_moon", "tier": "kim", "group": "fight", "set": "light", "name": "Ánh Nguyệt", "effect": "Súng chính đang cầm được cường hóa: thêm {+dmg} sát thương, đang bắn trúng địch thì hồi {rate} máu mỗi giây.", "p": { "dmg": 1.3, "rate": 5, "linger": 0.6 } },

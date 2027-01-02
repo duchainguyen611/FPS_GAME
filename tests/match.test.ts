@@ -31,6 +31,27 @@ describe('luật trận', () => {
     run(m, RULES.freezeTime + RULES.roundTime + 0.5);
     expect(m.lastRound).toMatchObject({ winner: 'blue', reason: 'time' });
   });
+  it('đội kia không có ai (chủ phòng bỏ hết bot để xem map): vòng không tính giờ, không tự hết', () => {
+    const m = new Match('attack'), me = { blue: 1, orange: 0 };
+    m.noteEmptyTeam([{ team: 'blue' }]);
+    expect(run(m, RULES.freezeTime + 0.2, me)).toContain('live');
+    const left = m.timeLeft;
+    expect(run(m, RULES.roundTime * 3, me)).toEqual([]);
+    expect(m).toMatchObject({ phase: 'live', timeLeft: left, untimed: true, score: { blue: 0, orange: 0 } });
+    // Vẫn thử được lõi: đặt xong thì nổ đúng giờ rồi sang vòng mới có tính giờ mua đồ
+    m.plant();
+    expect(run(m, RULES.bombTime + RULES.endTime + 0.5, me)).toEqual(['roundEnd', 'nextRound']);
+    expect(m.lastRound).toMatchObject({ winner: 'blue', reason: 'bomb' });
+    expect(run(m, RULES.freezeTime + 0.2, me)).toContain('live');
+    // Tự chết thì vòng hết để được sống lại
+    expect(m.tick(0.1, { blue: 0, orange: 0 })).toContain('roundEnd');
+  });
+  it('đủ hai đội, hoặc chế độ khác, thì không có đội trống', () => {
+    const m = new Match('attack'), tdm = new Match('attack', false, true, true);
+    m.noteEmptyTeam([{ team: 'blue' }, { team: 'orange' }]);
+    tdm.noteEmptyTeam([{ team: 'blue' }]);
+    expect([m.emptyTeam, tdm.emptyTeam]).toEqual([null, null]);
+  });
   it('đổi phe sau vòng 12 và thắng ở 13 vòng; chuỗi thua về 0 khi đổi phe', () => {
     const m = new Match('attack');
     let switched = false;

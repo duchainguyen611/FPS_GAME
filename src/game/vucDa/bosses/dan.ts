@@ -5,6 +5,7 @@ import type { BossPose, BossView } from '../zodiac';
 import { clamp, Duoi, Hinh, hon, mix, nhip, quay, SIDES, So, span, Thu, vai, type Khung, type The } from './ty_rat_khung';
 import { DanFx } from './dan_fx';
 import { danBong, danHinh, FOOT, HAND, TAIL } from './dan_hinh';
+import { DanPhim } from './dan_phim';
 
 /** Tư thế chuẩn: rình thấp bốn chân (pha 1), đứng hai chân bốn tay (pha 2, 3). */
 const QUAD: Partial<The> = { y: 2.42, z: 1.9, pit: -0.02, ben: 0, nec: -0.08, hp: 0.06, lg: 1, rg: 1, la: 0, ra: 0, lgx: 1.42, rgx: 1.42, lgz: 1.75, rgz: 1.75, lfx: 1.22, rfx: 1.22, lfz: -1.45, rfz: -1.45, lo: 0.35, ro: 0.35, lf: 0, rf: 0, lx: 1.5, rx: 1.5, ly: -1.3, ry: -1.3, lz: 1.2, rz: 1.2 };
@@ -32,14 +33,15 @@ export class DanView extends Hinh implements BossView {
   readonly d = new Duoi(this.k, 't', TAIL, 'hips', () => 0.24);
   /** bon: bốn chân; tay sau: chỗ bàn tay so với ngực (ngang, cao, trước), kd: lưỡi nghiêng vào trong, kf: lưỡi ngả trước, la, lf: cổ tay, ngón (pha 3); soc: vằn lưng cháy; lua, vo: vòng lửa sáng / cỡ; ho: hai hồn hổ. */
   readonly e = new So({ bon: 0, kx: 0.91, ky: -0.61, kz: 1.84, kd: 0.87, kf: 0.03, as: 0, la: -0.3, lf: -0.4, soc: 0.02, lua: 1.05, vo: 1, ho: 1, mat: 1.5, tai: 0, xoay: 0 });
+  private readonly phim = new DanPhim();
   private readonly bong: Bong[]; private seen = false;
   /** Giây bay của cú vồ đang diễn: vồ xa thì bay lâu và vượt cao hơn (khớp chỗ đứng do beast.ts dời). */
   private fly = 0.45;
-  constructor() { super(); this.root = this.k.root; const mat = hon(0xff4a0c, 0.6); this.bong = [0, 1, 2].map(() => new Bong(mat)); for (const g of this.bong) this.root.add(g.k.root); this.reset(); }
+  constructor() { super(); this.root = this.k.root; this.root.userData.diuTrang = true; const mat = hon(0xff4a0c, 0.6); this.bong = [0, 1, 2].map(() => new Bong(mat)); for (const g of this.bong) this.root.add(g.k.root); this.reset(); }
   reset() { super.reset(); this.fx.embers.visible = false; this.m.fresh(); this.seen = false; this.fly = 0.45; for (const g of this.bong) { g.hide(); g.m.fresh(); } }
   update(b: BossPose, t: number, dt: number, _floorAt?: unknown, voice?: Voice | null) {
     dt = clamp(dt, 0, 0.1); const ph = this.begin(b, t, dt), { m, e, k, d } = this, g = m.goal, x = e.goal, B = k.bone, el = t - b.at, st = b.state, a = b.action, { up, hit } = nhip(b, t);
-    const act = st === 'warn' || st === 'active' || st === 'recover', three = ph === 2; let rate = 7, shake = 0, air = 0, back = 0, er = 7;
+    const act = st === 'warn' || st === 'active' || st === 'recover', three = ph === 2; let rate = 7, shake = 0, air = 0, er = 7;
     e.home(); x.bon = act && (a === 'A' || a === 'D' || a === 'C') ? 1 : 0; if (three) { x.kx = 2.28; x.ky = 2.15; x.kz = .45; x.la = -.04; x.lf = -.21; }
     const stand = this.m2 * (1 - clamp(this.first ? x.bon : e.q.bon)), two = stand > 0.5;
     m.put(QUAD); if (stand > 0) for (const n of NAMES) g[n] = mix(g[n], UP2[n]!, stand); if (three) { g.lx = g.rx = mix(g.lx, 2.29, stand); g.ly = mix(g.ly, -1.07, stand); g.ry = mix(g.ry, -1.02, stand); g.lz = mix(g.lz, 1.55, stand); g.rz = mix(g.rz, 1.5, stand); g.la = g.ra = mix(0, 0.25, stand); }
@@ -48,19 +50,9 @@ export class DanView extends Hinh implements BossView {
     const see = m.aim(b, b.yaw + e.q.xoay, 0.95); if (st !== 'dead' && st !== 'exposed' && st !== 'intro') { g.nyw = see * 0.4; g.hy = see * 0.45; if (two) g.twi = see * 0.15; }
     if (x.bon) { x.kx = 1.5; x.ky = 1.35; x.kz = -0.9; x.kd = -0.35; x.kf = -0.9; }
 
-    if (st === 'intro') {
-      // Phóng từ sau tới, đáp bằng hai vuốt trước, cào ba vệt cháy, đảo mắt, gầm, ép thấp.
-      const i = b.introT, j = clamp((i - .76) / 1.11), land = span(i, 1.78, 1.9) - span(i, 2.1, 2.7), look = span(i, 3, 3.4) - span(i, 4.6, 5), roar = span(i, 5, 5.3) - span(i, 6.3, 6.9), bow = span(i, 4.6, 4.95) - span(i, 5, 5.25), fly = j > 0 && j < 1 ? 1 : 0; rate = 14;
-      // Cổng cách chỗ đáp 6 m. Chừa khoảng cho chân sau duỗi ra khi bật nhảy.
-      back = 3.04 * (1 - span(j, 0, 1)); air = 4 * 3.91 * j * (1 - j);
-      const crouch = 1 - span(i, .63, .86);
-      g.y -= .46 * crouch;
-      g.nec += .105 * crouch;
-      g.hp -= .24 * fly;
-      if (fly) { g.lg = g.rg = 0; g.lx = g.rx = 1.1; g.ly = g.ry = -.16 - .9 * j; g.la = g.ra = -.92; g.lz = g.rz = 2.3; g.pit = 0.35 - 0.55 * j; g.lfz = g.rfz = -2.1; }
-      g.y += -0.55 * land - 0.3 * bow + 0.08 * roar; g.pit += -0.12 * land + 0.2 * roar - 0.08 * bow; g.nec += -0.15 * land + 0.35 * roar - 0.2 * bow; g.hp += 0.2 * land + 0.026 * roar; g.jaw = .32 + .578 * roar + .287 * fly; const c = span(i, 2.25, 2.5) - span(i, 2.7, 3); if (c > 0) { g.rg = 1 - c; g.rx = mix(1.8, 0.2, span(i, 2.45, 2.7)); g.ry = mix(.12, -1.85, span(i, 2.45, 2.69)); g.ra = -.81; g.rz = 2.1; }
-      g.hy = mix(.39, -.18, span(i, 3.87, 4.21)) * look + .18 * span(i, 6.35, 6.85); g.nyw = .32 * g.hy; x.tai = roar; shake = 0.7 * roar + 0.5 * land; x.soc = 0.02 + 1.6 * roar + 1.2 * c; x.mat = 1.5 + 1.4 * roar;
-    } else if (st === 'warn' || st === 'track' || st === 'select') {
+    const film = st === 'intro' ? this.phim : null;
+    if (film) { film.pose(b, t, m, x, d); rate = film.rate; shake = film.shake; er = 16; }
+    else if (st === 'warn' || st === 'track' || st === 'select') {
       const w = st === 'warn' ? up : 0.15 * span(el, 0, 0.5); x.mat = 1.5 + 1.3 * w;
       if (a === 'A') {
         // Ép vai thấp, lắc hông; cuối nhịp báo bay tới tâm vòng.
@@ -104,9 +96,9 @@ export class DanView extends Hinh implements BossView {
       x.kx = mix(2.28-.78*plant, 2.1, lie); x.ky = 2.15-3.05*plant; x.kz = .45+1.25*plant; x.la = -0.9; x.lf = -0.3; shake = 0.8 * (1 - span(el, 0.4, 1)) + 0.4 * (span(el, 2.6, 2.75) - span(el, 2.8, 3.2)); x.lua = 2 * (1 - span(el, 1, 2.6)); x.vo = 1 - 0.99 * span(el, 1.4, 2.9); x.ho = 1; x.mat = 2 * (1 - span(el, 1.2, 2.4)); d.put({ p: -0.4, c1: 0.02, c2: 0, y: 0.4, s1: 0.1, s2: 0.12, w: 0.03 * (1 - lie) });
     }
     if (this.first) { Object.assign(m.q, g); e.snap(); d.e.snap(); this.first = false; } else { m.blend(rate, dt); e.blend(er, dt); d.e.blend(5, dt); }
-    const q = e.q, yaw = b.yaw + q.xoay, wx = b.x + Math.sin(b.yaw) * back, wz = b.z + Math.cos(b.yaw) * back;
-    this.root.position.set(wx, b.y, wz); this.root.rotation.y = yaw; m.steps(wx, wz, yaw, dt, 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1, 2) : 1); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
-    m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve(air); this.arms(t, ph, st === 'shift' ? el : 9); d.update(0, t, 0, m.spin);
+    const q = e.q, yaw = film ? film.yaw : b.yaw + q.xoay, wx = film ? film.x : b.x, wz = film ? film.z : b.z;
+    if (film) { this.root.position.copy(film.pos); this.root.rotation.copy(film.rot); } else { this.root.position.set(wx, b.y, wz); this.root.rotation.set(0, yaw, 0); } m.steps(wx, wz, yaw, dt, 1 - stand); m.sway(t, 1 - stand, st === 'dead' ? 1 - span(el, 1, 2) : 1); film?.pin(m); if (shake) { m.dr += Math.sin(t * 47) * 0.012 * shake; m.dy += Math.sin(t * 61) * 0.02 * shake; }
+    m.q.jaw = singing(b.kind, m.q.jaw, voice); m.solve(air); film?.lay(m); this.arms(t, ph, st === 'shift' ? el : 9); d.update(0, t, film?.air ? -4 : 0, m.spin);
 
     // Giáp rủ thẳng theo trọng lực khi đứng, chuỗi hạt trượt xuống khỏi hàm.
     k.nudge('hat', 0, 0, stand * 1.17);
@@ -138,7 +130,7 @@ export class DanView extends Hinh implements BossView {
     k.light('mat', q.mat); k.light('soc', q.soc * dim); k.light('lua', (q.lua + 0.12 * Math.sin(t * 9)) * Math.max(0.05, dim)); k.light('hon', 1.05 * Math.max(0.1, dim) + 0.1 * Math.sin(t * 7));
     k.light('yeu1', 0.09 + (ph === 0 ? this.beat(t) : 0)); k.light('yeu2', ph === 1 ? this.beat(t) : 0); k.light('yeu3', three ? this.beat(t) : 0);
     this.shades(b, t, dt, m.speed);
-    this.fx.update(t, st === 'intro' ? b.introT : -1, st === 'dead' ? el : -1,
+    this.fx.update(t, film ? film.glow : 0, st === 'dead' ? el : -1,
       three ? this.m3 * dim : 0, q.mat, !b.ghosts.length || this.seen || st === 'dead');
   }
   /** Cặp tay sau: pha 2 nắm đôi nanh cong, pha 3 giương vuốt. */

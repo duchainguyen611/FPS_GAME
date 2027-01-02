@@ -3,15 +3,16 @@ import type { Character } from '../character';
 import { homeOf } from './bossHome';
 import { BossRoom, type Hull } from './bossRoom';
 import { BOSS_BODY } from './bosses/bodies';
-import { BOSS_RULES as BR, BOSSES, RULES } from './config';
-import { LOOKS } from './devices';
+import { filmTime, introSecs, poseTime } from './entrance';
+import { BOSS_RULES as BR, BOSSES, RULES, SIDE } from './config';
+import { LOOKS, MADE } from './devices';
 import type { VucDaMode } from './mode';
 import { partOf, type Part, type Unit } from './mobs';
 import { FALLEN, leapSecs, mainOf, MOVES, ON_FOURS, rotation, SPARE, TRAIL, type Aim, type Move, type P2 } from './moves';
 import { PuzzleBox } from './puzzle';
 import { PUZZLES } from './puzzles';
 import { along, dist, escape, fwd, inside, wrap, yawTo, type Shape } from './strikes';
-import { INTRO, type BossKind, type BossPose, type BossState, type Skill } from './zodiac';
+import { INTRO, type BossKind, type BossPose, type BossState, type Making, type Skill } from './zodiac';
 
 /** Một nhịp đã khoá của chiêu đang đánh. */
 interface Beat { at: number; fire: number; end: number; locked: boolean; fired: boolean; shapes: Shape[]; ids: number[]; dash: { x: number; z: number; yaw: number; /** Thân chạy tới đâu thì phanh. */ len: number; /** Đòn quét tới đâu: tận vách, để nép vào tường cũng không thoát. */ hit: number } | null; /** Đạo cụ chặn cú lao này. */ stop: string; /** Lệch khỏi đầu đường lao lúc bắt đầu lao. */ slip?: P2; /** Chỗ đáp của cú vồ và số giây bay tới đó. */ land?: { x: number; z: number; secs: number } }
@@ -43,7 +44,7 @@ const PALM: readonly Hull[] = [[-1.3, 0, -1.3, 1.3, 2, 1.3]];
 
 /**
  * Bộ điều khiển chung của 12 boss (KheVong_23.md mục 6), chạy theo bảng chiêu (moves.ts) và bảng câu đố (puzzles.ts):
- * intro → ready → track → warn ⇄ active (từng nhịp) → solve (chờ đội làm nốt) → exposed → recover → track…; shift khi qua mốc 70 / 35 % máu.
+ * intro → ready → track → warn ⇄ active (từng nhịp) → solve (chờ đội làm nốt) → exposed → recover → track…; shift khi qua mốc 70 / 35 % máu; còn `SIDE.fin.at` máu thì hoá điên (`fin`), chỉ việc riêng của ải mới hạ được.
  * Mọi trường là dữ liệu thuần để lưu lượt giữa chừng.
  */
 export class Beast implements BossPose {
@@ -58,6 +59,7 @@ export class Beast implements BossPose {
   target = -1;
   readonly puzzle: PuzzleBox;
   born: number; opened = 0;
+  /** Hoá điên ở `SIDE.fin.at` máu: 1 là đạn không ăn nữa, chờ đội làm việc riêng để kết liễu; 2 là đã trúng đòn kết liễu, đứng sững chờ gục. */ fin: 0 | 1 | 2 = 0;
   /** Chiêu sẽ ra sau quãng nghỉ này. */
   get upcoming(): Skill { return this.next; }
   private cursor = 0; private next: Skill = 'A'; private beats: Beat[] = []; private start = 0; private side: 1 | -1 = 1; private r = 0; private hits = new Set<number>(); private aims: P2[] = [];
@@ -76,10 +78,16 @@ export class Beast implements BossPose {
 
   constructor(readonly kind: BossKind, private m: VucDaMode) {
     this.max = this.hp = m.bossHp();
-    this.born = this.at = m.time; this.until = m.time + INTRO;
+    this.born = this.at = m.time; this.until = m.time + introSecs(kind);
     const b = this.home; this.x = b.x; this.z = b.z; this.y = this.ground(b);
     this.puzzle = new PuzzleBox(kind, m, () => this.expose());
-    if (!m.client) this.puzzle.load(0);
+    if (!m.client) this.puzzle.load(0, this.until + BR.make.first);
+  }
+  /** Boss đang làm ra đạo cụ nào (quăng móc, phóng lông ghim, đùn đất…), tính cả lúc lấy đà; `null`: không làm gì. Máy khách cũng đọc được vì mốc `born` đi cùng đạo cụ. */
+  get making(): Making | null {
+    let best: Making | null = null; const t = this.m.time;
+    for (const d of this.m.devices) if (d.born !== undefined) { const s = t - d.born; if (s >= -BR.make.wind && s < (MADE[d.look] ?? 0) && (!best || s < best.t)) best = { t: s, x: d.x, y: d.y, z: d.z }; }
+    return best;
   }
   get home(): P2 { return homeOf(this.kind, this.m.stage); }
   /** Đang chờ người dụ đòn hoặc giải giáp: từ lúc đạo cụ sáng tới khi chiêu chính xong. */
@@ -92,10 +100,11 @@ export class Beast implements BossPose {
   /** Sân đang đứng, dựng một lần: vật che cố định, thùng đạn và đạo cụ đặc. */
   private get place(): BossRoom {
     const m = this.m; if (this.yard?.stage === m.stage) return this.yard;
-    return this.yard = new BossRoom(m.stage, m.host.boxes, (x, z) => m.floorAt(x, z), () => m.devices.filter((d) => LOOKS[d.look].solid && d.state !== 'broken').map((d) => ({ x: d.x, z: d.z, r: LOOKS[d.look].solid, top: d.y + LOOKS[d.look].y1 })));
+    return this.yard = new BossRoom(m.stage, m.host.boxes, (x, z) => m.floorAt(x, z), () => m.devices.filter((d) => LOOKS[d.look].solid && d.state !== 'broken').map((d) => ({ x: d.x, z: d.z, r: LOOKS[d.look].solid, top: d.y + LOOKS[d.look].y1 })).concat(m.quest.solids().map((d) => ({ ...d, job: true }))));
   }
   /** Khối thân lúc này để va vào vật trong sân: theo pha, lúc gục, và các chiêu boss hạ xuống bốn chân. */
-  get hulls(): readonly Hull[] { return [...this.torso, ...(TRAIL[this.kind]?.(this.phase, this.action) ?? [])]; }
+  get hulls(): readonly Hull[] { return [...this.torso, ...this.trail]; }
+  private get trail(): readonly Hull[] { return TRAIL[this.kind]?.(this.phase, this.action) ?? []; }
   /** Riêng thân, không tính xích, đuôi, vật kéo theo: dùng cho mũi húc và bề rộng lối đi. */
   private get torso(): readonly Hull[] {
     const all = BOSS_BODY[this.kind].phases, b = this.state === 'exposed' && this.body.slump ? this.body.slump : (this.phase && this.action && ON_FOURS[this.kind]?.includes(this.action) && this.state !== 'solve' ? all[0] : this.body).parts;
@@ -103,7 +112,7 @@ export class Beast implements BossPose {
   }
   /** Mũi nhô ra trước, và nửa bề rộng phần thân dưới. */
   private get nose() { return Math.max(NOSE, ...this.torso.filter((h) => h[1] < CHEST).map((h) => -h[2])); }
-  private get girth() { return Math.max(1, ...this.torso.filter((h) => h[1] < CHEST).map((h) => Math.max(-h[0], h[3]))) + 0.1; }
+  get girth() { return Math.max(1, ...this.torso.filter((h) => h[1] < CHEST).map((h) => Math.max(-h[0], h[3]))) + 0.1; }
   /** Tâm phải cách vách sân bao nhiêu mét để cả mũi lẫn đuôi còn hở {@link CLEAR} mét, kể cả thân của pha kế (gà bung cánh lúc sang pha); không đòi rộng hơn chỗ gốc của chính nó. */
   get berth() { return Math.min(7.5, this.place.rim(this.home), CLEAR + Math.max(1, ...[...this.torso, ...(BOSS_BODY[this.kind].phases[this.phase + 1]?.parts ?? []).map(([, ...q]) => q as unknown as Hull)].flatMap((h) => [-h[0], -h[2], h[3], h[5]]))); }
   /** Lúc đứng chờ: tâm cách nhà, cột cao bao nhiêu mét. */
@@ -124,9 +133,12 @@ export class Beast implements BossPose {
   get attacking() { return this.state === 'warn' || this.state === 'active' || this.state === 'track'; }
   /** Đang giải giáp / lộ điểm yếu: không thả thêm lính, quái ngừng ra chiêu. */
   get solving() { return this.state === 'solve' || this.state === 'exposed' || (this.puzzle.active && this.puzzle.s.step > 0); }
-  get introT() { return INTRO - Math.max(0, this.until - this.m.time); }
+  /** Giờ phim ra mắt: câu nói dài thì quãng đang nói chạy chậm lại (entrance.ts). */
+  get filmT() { return Math.min(INTRO, filmTime(this.kind, introSecs(this.kind) - Math.max(0, this.until - this.m.time))); }
+  /** Giờ phim mà dáng boss đọc: lúc nói thì đứng yên cho thấy miệng. */
+  get introT() { return poseTime(this.kind, this.filmT); }
   /** Chỉ cho bài kiểm tra và công cụ chụp ảnh: trong game phim boss luôn chiếu hết (người dùng 2026-12-26). */
-  skipIntro() { if (this.state === 'intro') this.until = this.m.time; }
+  skipIntro() { if (this.state !== 'intro') return; const cut = this.until - this.m.time; this.until = this.m.time; for (const d of this.m.devices) { if (d.born !== undefined) d.born -= cut; if (d.up !== undefined) d.up -= cut; } }
   get frac() { return Math.max(0, this.hp / this.max); }
   private move(a = this.action): Move { return a === 'X' || a === 'Y' ? SPARE[a] : MOVES[this.kind][a as 'A']; }
   /** Giây báo và sát thương gốc theo thẻ. */
@@ -146,14 +158,27 @@ export class Beast implements BossPose {
     return [{ x: this.x, y: this.y, z: this.z, yaw: this.yaw, reach: Math.max(b.height, 6) + 1.5, parts: (this.state === 'exposed' && b.slump || b.parts).map(([id, ...q]) => partOf(id, q)), over }];
   }
   mul(part: string) { return part === 'weak' && this.weak ? BR.spot[this.phase] : BR.dull; }
+  /** Đạn và ấn chỉ bào được máu tới mức này; 0: sân không có việc riêng nên bắn là gục. */
+  get floor() { return this.m.side ? this.max * SIDE.fin.at : 0; }
   hurt(dmg: number): number {
-    if (!this.vulnerable) return 0;
-    const real = Math.min(this.hp, dmg);
+    if (!this.vulnerable || this.fin) return 0;
+    const real = Math.max(0, Math.min(this.hp - this.floor, dmg));
     this.hp -= real;
-    if (this.hp <= 0) { this.hp = 0; this.weak = null; this.clear(); this.puzzle.s.step = -1; this.puzzle.rest(); this.layDown(); this.set('dead', 0); }
+    if (this.hp <= 0) this.die();
     else if (BOSSES[this.kind].thresholds.filter((v) => this.hp <= (this.max * v) / 100).length > this.phase) this.due = true;
     return real;
   }
+  private die() { this.hp = 0; this.weak = null; this.clear(); this.puzzle.s.step = -1; this.puzzle.rest(); this.layDown(); this.set('dead', 0); }
+  /** Còn đúng phần máu cuối: giáp khoá kín, bỏ câu đố và chiêu chính, ra đòn dồn hơn. */
+  private corner() {
+    this.fin = 1; this.weak = null; this.clear(); this.puzzle.quit(); this.cursor = 0;
+    this.m.fx({ k: 'final', x: this.x, y: this.y, z: this.z, yaw: this.yaw, b: this.kind });
+    this.m.onBossFinal(); this.rest();
+  }
+  /** Đòn kết liễu đang bay tới: bỏ chiêu đang ra, đứng sững. */
+  brace(secs: number) { this.fin = 2; this.clear(); this.action = ''; this.set('solve', secs); }
+  /** Gục vì đòn kết liễu; trả về phần máu vừa mất. */
+  fall(): number { const left = this.hp; if (this.state !== 'dead') this.die(); return left; }
 
   // ── Vòng trạng thái ──
   private set(s: BossState, secs: number) { this.state = s; this.at = this.m.time; this.until = this.m.time + secs; }
@@ -186,6 +211,8 @@ export class Beast implements BossPose {
     const t = this.m.time;
     if (this.state === 'dead') return;
     if (this.due && this.state !== 'intro' && this.state !== 'shift') { this.shift(); return; }
+    if (this.fin === 2) return;
+    if (!this.fin && this.phase === BOSSES[this.kind].thresholds.length && this.vulnerable && this.floor > 0 && this.hp <= this.floor + 0.01) { this.corner(); return; }
     this.puzzle.tick();
     switch (this.state) {
       case 'intro': if (t >= this.until) { this.set('ready', BR.ready); this.choose(); } break;
@@ -198,17 +225,17 @@ export class Beast implements BossPose {
       case 'exposed': this.turnTo(this.face0, 4 * dt); if (t >= this.until) { this.weak = null; this.puzzle.rest(); this.rest(); } break;
     }
   }
-  private rest() { this.action = ''; this.ghosts = []; this.beats = []; this.set('recover', this.m.pause(BR.rest)); this.choose(); }
+  private rest() { this.action = ''; this.ghosts = []; this.beats = []; this.set('recover', this.m.pause(BR.rest) * (this.fin ? SIDE.fin.rage : 1)); this.choose(); }
   private shift() {
     const p = BOSSES[this.kind].thresholds.filter((v) => this.hp <= (this.max * v) / 100).length;
     this.due = false; this.phase = p; this.cursor = 0; this.weak = null; this.action = ''; this.clear();
     this.set('shift', BR.shift);
-    this.puzzle.load(p);
+    this.puzzle.load(p, this.m.time + BR.make.shift);
     this.m.fx({ k: 'phase', p, x: this.x, y: this.y, z: this.z, yaw: this.yaw, b: this.kind });
     this.m.onBossPhase();
   }
   /** Chọn trước chiêu kế; là chiêu chính thì bật đạo cụ ngay để đội có 5 giây chuẩn bị. */
-  private choose() { const l = rotation(this.kind)[this.phase]; this.next = l[this.cursor % l.length]; this.idleAt = this.m.time; if (this.next === mainOf(this.phase)) { this.target = this.pick(this.baiters())?.id ?? this.target; this.puzzle.arm(); } }
+  private choose() { const l = rotation(this.kind)[this.phase].filter((a) => !this.fin || a !== mainOf(this.phase)); this.next = l[this.cursor % l.length]; this.idleAt = this.m.time; if (this.next === mainOf(this.phase)) { this.target = this.pick(this.baiters())?.id ?? this.target; this.puzzle.arm(); } }
   private begin() {
     const t = this.m.time, set = this.next === mainOf(this.phase) ? this.m.char(this.target) : null, c = set && this.m.standing(set) ? set : this.pick(this.next === mainOf(this.phase) ? this.baiters() : []);   // chiêu chính: người bị nhắm đã chọn từ lúc đạo cụ sáng
     if (!c) { this.set('recover', BR.wait); return; }
@@ -278,7 +305,8 @@ export class Beast implements BossPose {
       x: this.x, z: this.z, yaw: this.yaw, side: this.side, r: this.r, t: q(t), all: all.map(q), far: q([...all].sort((a, b) => dist(b.pos, this) - dist(a.pos, this))[0]), mid: m.midYard(), w: (x, y) => m.spot(x, y),
       switched: this.kind === 'ngo' && this.phase === 0 && this.puzzle.s.step === 1,
       at: (tag) => { if (tag === 'aim') return this.aims[0] ?? q(t); if (tag === 'aim2') return this.aims[1] ?? { x: q(t).x + 4, z: q(t).z }; for (const p of [spots[this.phase], ...spots]) { const v = p.props[tag]; if (v) return m.spot(v.x, v.y); } return q(t); },
-      halfOf: (s) => { const v = spots[0].props[s < 0 ? '1A' : '1B'], g = v ? m.spot(v.x, v.y) : t.pos; return q([...all].filter((o) => (o.pos.x - axis) * s > 0).sort((a, b) => dist(a.pos, g) - dist(b.pos, g))[0] ?? t); },
+      // Đi một mình: nửa sân không có ai thì tay rồng đập thẳng xuống phiến bên đó, không thì một người không thể dụ đủ hai phiến
+      halfOf: (s) => { const v = spots[0].props[s < 0 ? '1A' : '1B'], g = v ? m.spot(v.x, v.y) : t.pos, c = [...all].filter((o) => (o.pos.x - axis) * s > 0).sort((a, b) => dist(a.pos, g) - dist(b.pos, g))[0]; return c ? q(c) : m.host.chars.length < 2 ? { x: g.x, z: g.z } : q(t); },
     };
   }
   /** Khoá vùng của nhịp i ngay lúc này. */
@@ -413,9 +441,9 @@ export class Beast implements BossPose {
   }
 
   // ── Đi lại ──
-  /** Đòn cần dụ thì nhắm người thật để chính họ dụ; hụt vài lượt rồi thì nhắm cả bot cho đỡ bí. */
-  private baiters() { return this.puzzle.s.misses < BR.misses && this.puzzle.def.steps.some((q) => q.t === 'bait') ? this.m.people() : []; }
-  /** Người bị nhắm: chưa bị nhắm lâu nhất, rồi gần hơn, hoà thì theo số ngẫu nhiên; bỏ người vừa được cứu. Đòn cần dụ thì chọn trong `among` (người thật). */
+  /** Đòn cần dụ: lượt đầu nhắm ai cũng được, đã hụt một lượt thì nhắm bot (bot biết chỗ dụ), người thật không bắt buộc phải làm. */
+  private baiters() { return this.puzzle.s.misses && this.puzzle.def.steps.some((q) => q.t === 'bait') ? this.m.up().filter((c) => !this.m.isPerson(c)) : []; }
+  /** Người bị nhắm: chưa bị nhắm lâu nhất, rồi gần hơn, hoà thì theo số ngẫu nhiên; bỏ người vừa được cứu. `among`: chỉ chọn trong nhóm này. */
   private pick(among: Character[] = []): Character | null {
     const up = among.length ? among : this.m.up(), free = up.filter((c) => this.m.time >= this.m.slot(c).guard), v = (c: Character) => (this.aimed[c.id] ?? -1e3) + dist(c.pos, this) * 0.02 + this.m.rand() * 0.001;
     return (free.length ? free : up).map((c) => ({ c, v: v(c) })).sort((a, b) => a.v - b.v)[0]?.c ?? null;
@@ -433,7 +461,7 @@ export class Beast implements BossPose {
     this.turnTo(yawTo(near.x - this.x, near.z - this.z), BR.turn * 0.7 * dt);
   }
   private walk(g: P2, dt: number, k: number) {
-    const R = this.place, r = this.girth, t = this.m.time, m = this.margin, tall = this.tight ? 0 : undefined; R.fitProps(this.torso);
+    const R = this.place, r = this.girth, t = this.m.time, m = this.margin, tall = this.tight ? 0 : undefined; R.fitProps(this.torso, this.trail);
     let dir: P2;
     const straight = () => { const d = dist(g, this) || 1; return { x: (g.x - this.x) / d, z: (g.z - this.z) / d }; };
     if (R.open(this, g, r, m, tall)) { this.path = null; dir = straight(); }
@@ -455,13 +483,13 @@ export class Beast implements BossPose {
   net(): unknown[] {
     const t = this.m.time, r = (v: number) => Math.round(v * 100) / 100, p = this.puzzle.s;
     return [r(this.x), r(this.y), r(this.z), r(this.yaw), Math.ceil(this.hp), this.max, BOSS_STATES.indexOf(this.state), this.phase, this.action, r(t - this.at), r(this.until - t), this.beat, r(this.beatAt - t), r(this.beatFire - t), r(this.beatEnd - t), this.look ? [r(this.look.x), r(this.look.z)] : 0, this.weak ? r(this.weak.until - t) : 0, this.ghosts.map((g) => [r(g.x), r(g.z), r(g.yaw), g.real ? 1 : 0]), this.target,
-      [p.step, p.got, p.misses, p.deadline ? r(p.deadline - t) : 0, p.locks, p.wait ? 1 : 0, p.hp]];
+      [p.step, p.got, p.misses, p.deadline ? r(p.deadline - t) : 0, p.locks, p.wait ? 1 : 0, p.hp], this.fin];
   }
   applyNet(a: any[]) {
     const t = this.m.time, p = a[19];
     [this.x, this.y, this.z, this.yaw, this.hp] = a; (this as { max: number }).max = a[5]; this.state = BOSS_STATES[a[6]]; this.phase = a[7]; this.action = a[8]; this.at = t - a[9]; this.until = t + a[10]; this.beat = a[11]; this.beatAt = t + a[12]; this.beatFire = t + a[13]; this.beatEnd = t + a[14];
     this.look = a[15] ? { x: a[15][0], z: a[15][1] } : null; this.weak = a[16] ? { id: 'weak', until: t + a[16] } : null; this.ghosts = a[17].map((g: number[]) => ({ x: g[0], z: g[1], yaw: g[2], real: !!g[3] })); this.target = a[18];
-    this.puzzle.phase = this.phase; Object.assign(this.puzzle.s, { step: p[0], got: p[1], misses: p[2], deadline: p[3] ? t + p[3] : 0, locks: p[4], wait: !!p[5], hp: p[6] });
+    this.puzzle.phase = this.phase; Object.assign(this.puzzle.s, { step: p[0], got: p[1], misses: p[2], deadline: p[3] ? t + p[3] : 0, locks: p[4], wait: !!p[5], hp: p[6] }); this.fin = a[20] ?? 0;
   }
   /** Lưu / nạp lượt: chép mọi trường dữ liệu, trừ liên kết tới chế độ. */
   dump(): Record<string, unknown> { const { m: _m, yard: _y, puzzle, hits, ...rest } = this as any; void _m; void _y; return { ...rest, hits: [...hits], puzzle: { s: puzzle.s, phase: puzzle.phase, lastBait: puzzle.lastBait } }; }

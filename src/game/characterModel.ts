@@ -170,7 +170,7 @@ export class CharacterModel {
     this.upper.add(this.gun);
     // Bom đeo sau lưng người mang
     this.backpack = merged(bombParts());
-    this.backpack.position.set(0, 0.42, 0.2);
+    this.backpack.position.y = 0.42;
     this.backpack.rotation.x = Math.PI / 2;
     this.upper.add(this.backpack);
 
@@ -250,6 +250,8 @@ export class CharacterModel {
     this.muzzle.position.z = def.kind === 'sniper' ? -0.8 : long ? -0.6 : def.kind === 'smg' ? -0.36 : -0.22;
     this.vest.visible = c.armor > 0;
     this.backpack.visible = c.hasBomb && def.kind !== 'bomb';
+    // Mẫu dự phòng quay lưng về +Z. Mặt áo ở 0,12 m, có giáp thì dày thêm 0,045 m.
+    if (this.backpack.visible) this.backpack.position.z = (this.vest.visible ? 0.165 : 0.12) - 0.002;
 
     if (!c.alive) {
       this.deathT = Math.min(1, this.deathT + dt * 3);

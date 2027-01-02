@@ -1,5 +1,5 @@
 /**
- * Luyện aim (docs/SANH_GAME.md, mục Luyện aim): ba bài tập và mọi con số của chế độ.
+ * Khởi động (docs/SANH_GAME.md, mục Khởi động): ba bài tập và mọi con số của chế độ.
  * Chỉ là dữ liệu: bảng chọn ở ui/aimPanel.ts, luật tính ở rules.ts, điều khiển trong trận ở session.ts.
  */
 import type { WeaponId } from '../weapons';

@@ -36,15 +36,14 @@ const other = (t: Team): Team => (t === 'blue' ? 'orange' : 'blue');
  */
 function bombBoard(chars: Character[], match: Match, myTeam: Team, info: BoardInfo): BoardView {
   const foe = other(myTeam), mine = chars.filter((c) => c.team === myTeam), max = most(chars), kits = mine.some((c) => c.alive && c.kit);
-  const cols = `36px minmax(150px,1fr) ${kits ? 286 : 250}px 74px 74px 46px 46px 58px 58px 106px`, gap = '<i class="sp"></i>';
+  const cols = `36px minmax(150px,1fr) ${kits ? 286 : 250}px 74px 46px 46px 58px 58px 106px`, gap = '<i class="sp"></i>';
   const gear = (c: Character) => {
     const gun = (c.slots.primary ?? c.slots.secondary)?.def.id;
     return `<span class="gr">${gun ? picture(gun, 'g') : ''}<i class="ar">${c.armor > 0 ? armorIcon(!!c.helmet) : ''}</i>${c.kit ? GEAR_SVG.kit : kits ? gap : ''}${c.grenades.map((g) => picture(g, 'n')).join('')}</span>`;
   };
-  const team = (t: Team, own: boolean) => column((own ? headRow(cols, '<span></span><span class="nm">Người chơi</span><span class="eq">Trang bị</span><span>Máu</span><span>Tiền</span><span>Hạ</span><span>Chết</span><span>Hỗ trợ</span><span>% đầu</span><span class="dh">Sát thương</span>') : '')
+  const team = (t: Team, own: boolean) => column((own ? headRow(cols, '<span></span><span class="nm">Người chơi</span><span class="eq">Trang bị</span><span>Tiền</span><span>Hạ</span><span>Chết</span><span>Hỗ trợ</span><span>% đầu</span><span class="dh">Sát thương</span>') : '')
     + standings(chars.filter((c) => c.team === t), match).map((c) => row(cols, c, toneOf(match, t),
       faceCell(c) + nameCell(c, [own ? c.roleName : '', c.persona].filter(Boolean).join(', '), own && c.hasBomb ? BOMB : '') + (own && c.alive ? gear(c) : '<span></span>')
-      + `<span class="hp"><u style="transform:scaleX(${c.alive ? Math.min(1, c.health / 100).toFixed(2) : 0})"></u><b>${c.alive ? Math.ceil(c.health) : 'Đã gục'}</b></span>`
       + num(`$${int(own ? c.money : c.roundStartMoney)}`, 'mo') + num(c.kills, 'k') + num(c.deaths) + num(c.assists) + num(c.kills ? Math.round((c.headshots / c.kills) * 100) : 0) + damageCell(c.damageDealt, max))).join(''));
   const half = match.overtime ? 'Hiệp phụ' : match.round > RULES.halfRounds ? 'Hiệp 2' : 'Hiệp 1', phase = match.phase === 'freeze' ? 'Mua đồ' : match.phase === 'end' ? 'Hết vòng' : match.bombPlanted ? 'Lõi đã đặt' : half;
   const head = (t: Team, at: 'l' | 'r') => side(toneOf(match, t), at, SIDE_NAME[match.sideOf[t]], t === myTeam ? 'Đội bạn' : 'Đối thủ', match.score[t], aliveBars(chars.filter((c) => c.team === t)));

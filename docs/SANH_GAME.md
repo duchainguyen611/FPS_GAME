@@ -28,7 +28,7 @@ Người dùng: nền tất cả chế độ là ảnh tĩnh, trong ảnh mọi 
 - Nhân vật ở sảnh phải là **mô hình 3D thật trong game**, không dùng ảnh 2D. Trong mẫu là ảnh chụp từ các mô hình đó nên đứng yên.
 - Chia hai loại trận: **Đặt lõi** (5 đấu 5; trước 2026-12-30 tab này tên là Đấu thường, rồi Đặt bom) và **Đấu giải trí** (hiện có Tử chiến và Vua súng).
 - Đấu giải trí là một màn chung, chọn một chế độ trong danh sách. Sau này sẽ có thêm chế độ.
-- Có màn riêng cho Chơi online, Bộ sưu tập, Luyện aim và Cài đặt.
+- Có màn riêng cho Chơi online, Bộ sưu tập, Khởi động và Cài đặt.
 
 ## 2. Sơ đồ màn hình
 
@@ -38,7 +38,7 @@ Người dùng: nền tất cả chế độ là ảnh tĩnh, trong ảnh mọi 
 | Đấu giải trí | Danh sách chế độ: Tử chiến, Vua súng | Đỏ `#ff5a45`, xanh ngọc `#3fd6c0` |
 | Chơi online | Tạo hoặc vào phòng, rồi phòng chờ | Xanh dương `#5ab4ff` |
 | Bộ sưu tập | Xem chi tiết mọi súng | Vàng `#ffb224` |
-| Luyện aim | Chọn bài tập rồi vào thao trường | Xanh lá `#b4e04c` |
+| Khởi động | Chọn bài tập rồi vào thao trường | Xanh lá `#b4e04c` |
 | Cài đặt | 6 nhóm cài đặt | Vàng `#ffb224` |
 | Phím | Bảng phím, mở đè lên màn đang xem | Theo màn đang mở |
 | Thoát game | Chỉ hiện trong bản launcher / app | |
@@ -107,9 +107,10 @@ Thanh đầu cao 72 px, giống nhau ở mọi màn. Mục đang mở có gạch
 - Người thật: thẻ sáng, có màu, đứng trước; ô của mình viền màu. Bot: thẻ tối, chân dung xám. Đầu bảng ghi số người và số bot.
 - Dưới ô chế độ có một câu luật; nền phòng chờ đổi theo chế độ (người dùng 2026-12-24).
 - Độ khó bot chọn một lần cho cả phòng, thay cho ô chọn ở từng bot như hiện nay.
+- Nút "Không có bot" cùng hàng độ khó (người dùng 2027-01-01: vào phòng một mình để xem bản đồ), có ở mọi chế độ trừ Đại Dịch. Đội kia trống vẫn vào trận được; ở Đặt lõi, vòng khi đó không tính giờ và chỉ hết khi người chơi chết, lõi nổ hoặc gỡ xong. Vượt ải không bot là đi một mình (hoặc chỉ với bạn bè): quái và boss vẫn đủ, quái con vẫn ra trong trận boss, tối đa 3 con cùng lúc khi chỉ có một người; độ khó chọn riêng với nút này.
 - "Minh", "Lan", "K7MQ2" trong ảnh chỉ là ví dụ.
 
-### 3.4 Luyện aim (2026-12-30, thay Phòng tập)
+### 3.4 Khởi động (2026-12-30, thay Phòng tập; tới 2027-01-01 tên là Luyện aim)
 
 Người dùng: "Bỏ phần phòng tập giờ thay bằng chỗ để luyện aim giống csgo".
 
@@ -135,7 +136,7 @@ Người dùng: "Thêm 1 chỗ tab bộ sưu tập để xem chi tiết tất c�
 - Giữa: khẩu súng 3D thật, không có tay. Kéo để xoay, cuộn để phóng to, bấm đúp để về góc đầu. Súng hai tay hiện đủ hai khẩu. Đứng yên thì không vẽ thêm khung nào.
 - Phải: so với các súng khác, sát thương, rồi các con số còn lại. Giá, phe và thưởng chỉ hiện với súng bán ở Đặt lõi.
 - Sát thương **lên người**: bốn vùng, không giáp và có giáp mũ, kèm số phát để hạ. **Lên quái vật**: Đại Dịch, quái Vượt ải, boss Vượt ải (điểm yếu ghi thành khoảng vì mỗi pha một mức). Tính ở cự ly gần, súng săn tính trúng đủ bi, chưa cộng Ấn hay điểm mạnh lên trong trận.
-- BẮN THỬ vào thẳng Luyện aim với khẩu đang xem. Súng lò rèn không bắn thử được, thay bằng một dòng nói lấy ở đâu.
+- BẮN THỬ vào thẳng Khởi động với khẩu đang xem. Súng lò rèn không bắn thử được, thay bằng một dòng nói lấy ở đâu.
 - Mã: `src/ui/gunGallery.ts`, `src/ui/gunFacts.ts` (mọi con số), `src/game/gunStage.ts` (hình 3D). Kiểm: `tests/unit/gunGallery/` (so với đường tính sát thương thật của từng chế độ), `node scripts/gun-gallery-check.mjs anh` hoặc `khung`. Ảnh: `production/qa/evidence/bo-suu-tap/`.
 
 ### 3.5 Cài đặt
@@ -168,7 +169,7 @@ Không thêm, không bớt mục nào so với game hiện nay.
 
 - Cùng phong cách với sảnh: ảnh trận đấu phủ kín, tên bản đồ hoặc chế độ chữ lớn, hàng chọn, nút chính hổ phách ở góc phải dưới.
 - Phải nhẹ: mỗi lúc chỉ tải một ảnh nền khoảng 100 KB (`public/app/art/`, sinh bằng `scripts/launcher-art.py`), hàng chọn chỉ có chữ, không tải ngầm. Tổng ảnh và phông lúc mở dưới 450 KB.
-- Một nút chính cho mọi tình trạng: CÀI ĐẶT, CẬP NHẬT, CHƠI, THỬ LẠI. Bấm CHƠI thì sảnh mở đúng bản đồ hoặc chế độ đang xem (`?chon=`).
+- Một nút chính cho mọi tình trạng: CÀI ĐẶT, CẬP NHẬT, CHƠI, THỬ LẠI. Bấm CHƠI thì sảnh mở đúng bản đồ hoặc chế độ đang xem (`?chon=`). Mở launcher thì luôn ở Đặt lõi, không nhớ chế độ giải trí lần trước. Xong hoặc thoát trận thì sảnh ở đúng chế độ vừa chơi.
 - Phím: mũi tên trái, phải đổi mục; Enter là nút chính; Esc đóng bảng "Có gì mới".
 - Soi lại bằng `node scripts/launcher-ui-check.mjs`.
 

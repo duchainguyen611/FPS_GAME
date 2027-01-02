@@ -19,11 +19,15 @@ const overlaps = () => {
         const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), q = []; for (let n; (n = w.nextNode());) { const g = document.createRange(); g.selectNodeContents(n); q.push(...g.getClientRects()); }
         if (!q.length) continue; r = { left: Math.min(...q.map((v) => v.left)), right: Math.max(...q.map((v) => v.right)), top: Math.min(...q.map((v) => v.top)), bottom: Math.max(...q.map((v) => v.bottom)) }; r.width = r.right - r.left; r.height = r.bottom - r.top;
       } }
+    // Minimap: tính theo vòng tròn nhìn thấy (93 % ô, xem hudSkin.css), rìa ô trong suốt không tính; Vượt ải vòng ở mép ô
+    const round = s === '#radar'; if (round && !document.body.classList.contains('vuc')) { const k = r.width * .035; r = { left: r.left + k, right: r.right - k, top: r.top + k, bottom: r.bottom - k, width: r.width - 2 * k, height: r.height - 2 * k }; }
     if (r.width < 3 || r.height < 3) continue;
-    box.push({ s, r, el: e }); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) box.at(-1).out = true;
+    box.push({ s, r, el: e, round }); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) box.at(-1).out = true;
   }
+  /** Ô chữ nhật B nằm ngoài vòng tròn A. */
+  const apart = (A, B) => { if (!A.round) return false; const R = A.r.width / 2, x = A.r.left + R, y = A.r.top + R; return Math.hypot(x - Math.max(B.r.left, Math.min(B.r.right, x)), y - Math.max(B.r.top, Math.min(B.r.bottom, y))) >= R; };
   const bad = box.filter((v) => v.out).map((v) => `${v.s} ra ngoài`);
-  for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const A = box[i], B = box[j]; if (A.s === B.s || A.el.contains(B.el) || B.el.contains(A.el)) continue; const w = Math.min(A.r.right, B.r.right) - Math.max(A.r.left, B.r.left), h = Math.min(A.r.bottom, B.r.bottom) - Math.max(A.r.top, B.r.top); if (w > 2 && h > 2) bad.push(`${A.s} × ${B.s} (${w.toFixed(0)}×${h.toFixed(0)})`); }
+  for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const A = box[i], B = box[j]; if (A.s === B.s || A.el.contains(B.el) || B.el.contains(A.el)) continue; const w = Math.min(A.r.right, B.r.right) - Math.max(A.r.left, B.r.left), h = Math.min(A.r.bottom, B.r.bottom) - Math.max(A.r.top, B.r.top); if (w > 2 && h > 2 && !apart(A, B) && !apart(B, A)) bad.push(`${A.s} × ${B.s} (${w.toFixed(0)}×${h.toFixed(0)})`); }
   return [...new Set(bad)];
 };
 const TAB = { vuc: '#vucda', vua: '#gungame', doi: '#teamdeathmatch', tu: '#deathmatch', dich: '#infection' };

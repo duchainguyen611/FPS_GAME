@@ -29,6 +29,11 @@ function fieldsOf(nav: NavGrid, map: MapData): Fields {
 /** Dựng sẵn bảng khoảng cách lúc nạp bản đồ (~10–20 ms), khỏi giật một khung giữa hiệp khi đọc hướng lần đầu. */
 export function warmHeadingRead(nav: NavGrid, map: MapData): void { fieldsOf(nav, map); }
 
+/** Quãng đường đi bộ (m) từ (x, z) tới khu `site`; không đi tới được thì Infinity. */
+export function walkToSite(nav: NavGrid, map: MapData, site: SiteId, x: number, z: number, y?: number): number {
+  return nav.distanceAt(fieldsOf(nav, map).field.get(site)!, x, z, y);
+}
+
 /**
  * Khu mà người phe Công đứng ở (x, z) đang đi tới — một luật chung cho mọi bản đồ.
  * Với mỗi khu: đi vòng = (bãi → chỗ đứng) + (chỗ đứng → khu) − (bãi → khu), theo đường đi thật.

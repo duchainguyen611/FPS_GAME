@@ -1,6 +1,7 @@
 import type { BoxKind } from '../collision';
 import { templeBoxes } from './temple';
 import { WATERSIDE, watersideBoxes } from './waterside';
+import { BRIDGE_DECK } from './monuments';
 
 /**
  * Bản đồ Huế · bản thi đấu v4 (vẽ tay, ô 1,5 m): toàn bộ số đo nằm ở đây, mét, Bắc = −Z, Đông = +X.
@@ -224,6 +225,12 @@ const relic = (kind: RelicKind, x: number, z: number): Solid[] => {
  */
 export const BRIDGE_SCREEN = { x: -9, z: -4.4 };
 const placed = (rel: Relic): Solid[] => { RELICS.push(rel); return relicSolids(rel); };
+/** Tấm đá vát ở hai chân cầu đá: gờ cầu cao 20 cm, không có tấm này thì bước lên cầu bị hẫng một nấc. */
+const bridgeFeet = (): Solid[] => {
+  const D = BRIDGE_DECK, long = 0.9;
+  return [S(D.minX, 0, D.maxZ, D.maxX, D.curb, D.maxZ + long, 'wall', 'stone', { ramp: { axis: 'z', up: -1 }, floor: true }),
+    S(D.minX, 0, D.minZ - long, D.maxX, D.curb, D.minZ, 'wall', 'stone', { ramp: { axis: 'z', up: 1 }, floor: true })];
+};
 const bridgeScreen = () => placed({ kind: 'binhPhong', cx: BRIDGE_SCREEN.x, cz: BRIDGE_SCREEN.z, nx: 0, nz: 1 });
 /**
  * Khu A: hàng hũ sứ men lam trên bệ đá (người dùng 2026-12-26: một người đặt bom không có chỗ an toàn). Bệ và hai
@@ -324,7 +331,7 @@ const props: Solid[] = [
   ...relic('beSen', ...at(52, 53, 40, 42)), ...relic('chau', ...at(58, 59, 45, 46)), // Đường giữa
   ...relic('beSen', ...at(74, 75, 43, 44)), ...relic('chum', ...at(68, 69, 50, 51)), // Sân Rồng (bể sen giữa mép nam, đối diện Cổng Rồng)
   ...relic('den', ...at(78, 79, 60, 61)), ...relic('chau', ...at(81, 82, 76, 77)), // Đại Nội, hành lang Thềm
-  ...bridgeScreen(), ...siteACover(),
+  ...bridgeScreen(), ...bridgeFeet(), ...siteACover(),
   // Lư hương đồng giữa Đường giữa (bệ đá, hình vẽ riêng ở decor)
   ...luHuong(cellX(44) + 0.3, cellZ(44) + 0.3, cellX(47) - 0.3, cellZ(47) - 0.3),
 ];

@@ -6,18 +6,24 @@ import { hordeLine, MOB_CRY, MOB_RATE, NATURAL, NATURAL_RATE } from './monster';
 import { clothLayers, type ClothBeat } from './bandageSynth';
 import { bossLayers, playBossLayer, type BossSound } from './bossSynth';
 import { mobLayers, type MobSound } from './mobSynth';
+import { POINT_SOUND } from './infectionSynth';
 import { CLIP_DRIFT, GUN_CLIPS } from './gunClips';
+import { cueAt, MELEE_MIX, MELEE_CLIPS, MELEE_FILE, type MeleeSound } from './meleeSounds';
 import { BUSES, CALM, mixPlan, type Bus, type Duck } from './mix';
 import { impactLayers, reloadLayers, weaponShot, type Layer, type ReloadOpts } from './gunSynth';
 
+/** Một mốc của tiếng trực thăng: giây, độ to, độ gần (0 xa, 1 sát), cao độ. */
+export type RotorAt = readonly [at: number, loud: number, near: number, rate: number];
 /** Khoảng cách tối thiểu (giây) giữa hai tiếng bị trúng đòn. */
 const HURT_GAP = 0.3;
 /** Dọn các chuỗi tiếng đã phát xong mỗi chừng này giây. */
 const SWEEP_GAP = 0.25;
+/** Trực thăng lưu game: độ to, cự ly còn nghe to trọn vẹn (m), cứ xa thêm chừng này mét thì đục đi. */
+const HOVER = { level: 0.7, ref: 9, dull: 32 } as const;
 /** Trình duyệt tự ngắt tiếng: thử bật lại cách nhau chừng này (mili giây). */
 const REVIVE_GAP = 500;
 /** Tần số lấy mẫu của các file tiếng kêu (public/assets/audio/creatures). */
-const CRY_RATE = 24000;
+const CRY_RATE = 24000, /** Dải tiếng của phim. */ STRIP_RATE = 48000;
 /** Tần số lấy mẫu của tiếng súng dựng sẵn (public/assets/audio/guns). */
 const GUN_RATE = 44100;
 /** Hàm boss đi trước tiếng chừng này giây (một, hai khung hình), để hình hiện ra đúng lúc tai nghe; `CRY_IN`, `CRY_OUT`: tiếng nhận và trả hàm cho hoạt ảnh. */
@@ -60,7 +66,8 @@ export class Audio3D {
     this.broken = false;
     this.wanted = true;
     // Trình duyệt tự ngắt giữa trận (đổi tai nghe, thiết bị ra lỗi, máy ngủ): bật lại, không thì im tới hết trận
-    made.onstatechange = () => this.revive();
+    // Vừa gọi chạy vừa gọi dừng thì trình duyệt bỏ qua lệnh dừng (bộ tiếng lúc đó còn đang đứng): chạy lên rồi mới dừng lại
+    made.onstatechange = () => { if (!this.wanted && made.state === 'running') this.pause(); else this.revive(); };
     // Thiết bị ra hoặc luồng tính tiếng hỏng: trình duyệt bỏ luôn bộ tiếng này, bật lại không được, phải dựng bộ mới
     made.addEventListener?.('error', () => { if (this.ctx === made) { this.broken = true; this.revive(); } });
     this.master = this.ctx.createGain();
@@ -107,11 +114,12 @@ export class Audio3D {
   private ducks = new Map<Duck, number>();
   /** Lúc đồng đội bắn phát gần nhất còn được kêu. */
   private squadAt = -1;
-  /** Bật, tắt bộ trộn êm tai (src/audio/mix.ts). Vượt ải bật lúc vào, tắt lúc rời. */
+  /** Bật, tắt bộ trộn êm tai (src/audio/mix.ts). Vượt ải bật lúc vào, tắt lúc rời; trong hang núi không có tiếng phố. */
   setCalm(on: boolean) {
     if (on === this.calm) return;
     this.calm = on;
     if (this.ctx) this.wireCalm();
+    if (on) this.cutStreet(); else if (this.street) this.startAmbient();
   }
   private wireCalm() {
     const ctx = this.ctx!, { squad } = this.buses;
@@ -168,7 +176,7 @@ export class Audio3D {
   }
   /** Bỏ bộ tiếng hỏng, dựng lại đồ thị mới; file giọng đã giải mã dùng lại được, nhạc mua đồ và tiếng phố đang phát thì phát tiếp. */
   private rebuild() {
-    const old = this.ctx, music = this.buyMusic?.beat, street = !!this.amb;
+    const old = this.ctx, music = this.buyMusic?.beat, street = this.street;
     if (this.buyMusic) { clearTimeout(this.buyMusic.timer); this.buyMusic = null; }
     this.stopAmbient();
     this.ctx = null;
@@ -205,8 +213,8 @@ export class Audio3D {
   /** Số chuỗi tiếng còn nối trong đồ thị. */
   get voices() { return this.live.size; }
 
-  /** Tạm dừng / về menu: ngắt hẳn mọi âm thanh đang chạy (nhạc, tiếng bíp bom, tiếng phố). */
-  pause() { this.wanted = false; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
+  /** Tạm dừng / về menu / màn hình tải còn che: ngắt hẳn mọi âm thanh đang chạy (nhạc, tiếng bíp bom, tiếng phố). */
+  pause() { this.wanted = false; if (this.ctx && this.ctx.state !== 'closed') void this.ctx.suspend().catch(() => { /* bộ tiếng vừa hỏng */ }); }
   resume(): Promise<void> { this.ensure(); this.wanted = true; return this.ctx?.resume() ?? Promise.resolve(); }
 
   /** Độ to chung của giọng boss Vượt ải và quái Đại Dịch. Âm lượng lớn thì thôi nâng thêm: quá ngưỡng của loa là rè. */
@@ -346,6 +354,67 @@ export class Audio3D {
       setTimeout(() => g.disconnect(), 800);
     }
     this.buyMusic = null;
+  }
+
+  /**
+   * Tiếng trực thăng của phim mở màn (chuyến thả thang dây dùng {@link hover}). `shape`: [giây, độ to, độ gần, cao độ]; càng gần
+   * tiếng càng sáng, bay tới thì cao giọng hơn bay đi. `loop`: bản thu thật đã tải; chưa có thì tính bằng công thức. Tự nhỏ xuống lúc có người nói.
+   * Trả về hàm tắt.
+   */
+  rotor(secs: number, shape: readonly RotorAt[], loop: string): (() => void) | null {
+    if (!this.ctx) return null;
+    const buf = this.cries.get(loop); if (!buf || buf instanceof Promise) return this.madeRotor(secs, shape, 0.6);
+    const ctx = this.ctx, t = ctx.currentTime, src = ctx.createBufferSource(), far = ctx.createBiquadFilter(), all = ctx.createGain(), open = (k: number) => 420 * Math.pow(22, k);
+    src.buffer = buf; src.loop = true; far.type = 'lowpass'; far.Q.value = 0.3;
+    all.gain.setValueAtTime(0.0001, t); far.frequency.setValueAtTime(open(shape[0][2]), t); src.playbackRate.setValueAtTime(shape[0][3], t);
+    for (const [at, v, near, rate] of shape) { const w = t + Math.max(0.15, at); all.gain.linearRampToValueAtTime(Math.max(0.0001, v), w); far.frequency.exponentialRampToValueAtTime(open(near), w); src.playbackRate.linearRampToValueAtTime(rate, w); }
+    src.connect(far).connect(all).connect(this.buses.world); src.start(t); src.stop(t + secs); this.track(all, t + secs + 0.05);
+    return () => { const n = ctx.currentTime; if (n > t + secs) return; all.gain.cancelScheduledValues(n); all.gain.setTargetAtTime(0.0001, n, 0.12); src.stop(n + 0.6); };
+  }
+  /**
+   * Tiếng trực thăng tới đón để lưu game: đi theo máy bay (`at`), càng xa càng nhỏ và đục; `stop` tắt hẳn ngay lúc đội qua cổng
+   * (người dùng 2027-01-01: "sau khi boss chết thì trực thăng đến save game thì có, đi qua cửa màn tiếp theo thì mất luôn").
+   */
+  hover(loop: string): { at(pos: { x: number; y: number; z: number }, far: number): void; stop(): void } | null {
+    const buf = this.cries.get(loop), ctx = this.ctx; if (!ctx || !buf || buf instanceof Promise) return null;
+    const src = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), all = ctx.createGain(), p = ctx.createPanner();
+    src.buffer = buf; src.loop = true; dull.type = 'lowpass'; dull.Q.value = 0.3; dull.frequency.value = 900; all.gain.value = 0;
+    p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 1.3; p.refDistance = HOVER.ref;
+    src.connect(dull).connect(all).connect(p).connect(this.buses.world); src.start(); all.gain.setTargetAtTime(HOVER.level, ctx.currentTime, 0.5);
+    src.onended = () => p.disconnect(); let on = true;
+    return {
+      at: (pos, far) => { const t = ctx.currentTime; p.positionX.setTargetAtTime(pos.x, t, 0.05); p.positionY.setTargetAtTime(pos.y, t, 0.05); p.positionZ.setTargetAtTime(pos.z, t, 0.05); dull.frequency.setTargetAtTime(Math.max(700, 7000 * Math.exp(-far / HOVER.dull)), t, 0.1); },
+      stop: () => { if (!on) return; on = false; const t = ctx.currentTime; all.gain.cancelScheduledValues(t); all.gain.setTargetAtTime(0, t, 0.08); src.stop(t + 0.5); },
+    };
+  }
+  /**
+   * Phát dải tiếng liền mạch của một phim (hai kênh, dài đúng bằng phim) từ giây `from`. `at`: dải đang ở giây nào, để nơi gọi giữ khớp với hình;
+   * `stop` tắt dần trong `fade` giây. Chưa tải xong thì trả null.
+   */
+  strip(name: string, from = 0, gain = 1): { at(): number; stop(fade?: number): void } | null {
+    const buf = this.cries.get(name), ctx = this.ctx; if (!ctx || !buf || buf instanceof Promise || from >= buf.duration) return null;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime, begin = t - Math.max(0, from), end = begin + buf.duration; let on = true;
+    src.buffer = buf; g.gain.setValueAtTime(from > 0.1 ? 0 : gain, t); g.gain.linearRampToValueAtTime(gain, t + 0.04);
+    src.connect(g).connect(this.buses.voice); src.start(t, Math.max(0, from)); src.onended = () => g.disconnect();
+    return { at: () => ctx.currentTime - begin, stop: (fade = 0.12) => { const n = ctx.currentTime; if (!on || n >= end) return; on = false; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(gain, n); g.gain.linearRampToValueAtTime(0, n + fade); src.stop(n + fade + 0.02); } };
+  }
+  /** Câu nói, cú đáp đất, hồi kèn của phim mở màn: nghe ngay bên tai. `talk`: câu nói, các tiếng khác nhường. Chưa tải được thì thôi. */
+  film(name: string, gain = 1, talk = false, /** Dưới 1: trầm và dài hơn. */ rate = 1) {
+    const buf = this.cries.get(name); if (!buf || buf instanceof Promise) return;
+    if (this.cry(name, null, true, 1, talk ? this.voiceGain * gain : gain, Infinity, rate) === 'played' && talk) this.duck('voice', buf.duration);
+  }
+
+  /** Tiếng trực thăng tính bằng công thức: tiếng gió trầm bị cánh quạt chém đều. */
+  private madeRotor(secs: number, shape: readonly RotorAt[], loud: number): (() => void) | null {
+    if (!this.ctx) return null;
+    const ctx = this.ctx, t = ctx.currentTime, all = ctx.createGain(), chop = ctx.createGain(), src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), hum = ctx.createOscillator(), hg = ctx.createGain(), beat = ctx.createOscillator(), depth = ctx.createGain();
+    all.gain.setValueAtTime(0.0001, t); for (const [at, v] of shape) all.gain.linearRampToValueAtTime(Math.max(0.0001, v * loud), t + at);
+    src.buffer = this.noise; src.loop = true; src.playbackRate.value = 0.7; low.type = 'lowpass'; low.frequency.value = 340; low.Q.value = 0.6; hum.type = 'triangle'; hum.frequency.value = 54; hg.gain.value = 0.22;
+    beat.type = 'sawtooth'; beat.frequency.value = 11.5; chop.gain.value = 0.55; depth.gain.value = 0.42; beat.connect(depth).connect(chop.gain);
+    src.connect(low).connect(chop); hum.connect(hg).connect(chop); chop.connect(all).connect(this.buses.world);
+    for (const o of [src, hum, beat]) { o.start(t); o.stop(t + secs); }
+    this.track(all, t + secs + 0.05);
+    return () => { const n = ctx.currentTime; if (n > t + secs) return; all.gain.cancelScheduledValues(n); all.gain.setTargetAtTime(0.0001, n, 0.12); for (const o of [src, hum, beat]) o.stop(n + 0.6); };
   }
 
   /** Tiếp đất sau khi nhảy / rơi: tiếng "bịch" (loud 0..1). */
@@ -604,10 +673,10 @@ export class Audio3D {
       const had = this.cries.get(name);
       if (had) return had;   // lần trước tải hỏng (null) thì thử lại
       const p = (async () => {
-        const r = await fetch(new URL(`../assets/audio/creatures/${name}.wav`, location.href).href);
+        const strip = name.endsWith('.ogg'), r = await fetch(new URL(`../assets/audio/creatures/${strip ? name : `${name}.wav`}`, location.href).href);   // .ogg: dải tiếng phim, hai kênh, đủ dải cao
         if (!r.ok) throw new Error(String(r.status));
-        return new OfflineAudioContext(1, 1, CRY_RATE).decodeAudioData(await r.arrayBuffer());
-      })().catch(() => null).then((b) => { this.cries.set(name, b); if (b) this.mouths.set(name, mouthCurve(b.getChannelData(0), b.sampleRate)); return b; });
+        return new OfflineAudioContext(1, 1, strip ? STRIP_RATE : CRY_RATE).decodeAudioData(await r.arrayBuffer());
+      })().catch(() => null).then((b) => { this.cries.set(name, b); if (b && !name.endsWith('.ogg')) this.mouths.set(name, mouthCurve(b.getChannelData(0), b.sampleRate)); return b; });
       this.cries.set(name, p);
       return p;
     }));
@@ -637,6 +706,19 @@ export class Audio3D {
     src.start(t); if (secs < long) src.stop(end);   // trình duyệt không cho hẹn dừng trước khi phát
     return 'played';
   }
+  /** Chỗ phát riêng của bước chân boss, chạy theo nó, nên không giành chỗ của tiếng chiêu và tiếng quái con. */
+  private heavy: PannerNode | null = null; private heavyEnds: number[] = [];
+  /** Một bước chân nặng của boss (bản thu trong `creatures/buoc`). `ref`: trong chừng này mét nghe to nhất. */
+  tread(file: string, pos: Vector3, gain: number, ref: number) {
+    const ctx = this.ctx, buf = this.cries.get(file);
+    if (!ctx || this.muted || ctx.state === 'closed' || !buf || buf instanceof Promise) return;
+    const t = ctx.currentTime, end = t + buf.duration + 0.03;
+    this.heavyEnds = this.heavyEnds.filter((e) => e > t); if (this.heavyEnds.length >= 5) return;
+    if (this.heavy?.context !== ctx) { const p = this.heavy = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 1.1; p.connect(this.buses.world); }
+    const src = ctx.createBufferSource(), g = ctx.createGain(), dest = this.aim(this.heavy, pos, ref);
+    src.buffer = buf; src.playbackRate.value = 0.96 + 0.08 * Math.random(); g.gain.value = gain;
+    src.connect(g).connect(dest); this.track(g, end, dest); this.heavyEnds.push(end); src.start(t);
+  }
   /** Tiếng chiêu dùng chung 8 bộ định vị quái, dành trọn một bộ tới khi lớp cuối cùng tắt. */
   bossSkill(sound: BossSound, pos: Vector3, secs: number, warn = false) {
     const ctx = this.ctx;
@@ -657,6 +739,60 @@ export class Audio3D {
     this.track(group, spot.end, dest);
     for (const l of layers) playBossLayer(ctx, this.noise, group, t, l);
     if (!fire) this.duck(warn ? 'warn' : 'strike', warn ? spot.end - t : Math.min(CALM.strikeMax, spot.end - t));
+  }
+
+  /** Tiếng cận chiến Đại Dịch đã cắt sẵn từng miếng; null: chưa tải hoặc tải hỏng. */
+  private blades: Record<string, { buf: AudioBuffer; peak: number }[]> | null = null;
+  private bladesLoading: Promise<void> | null = null;
+  private bladeLast = new Map<MeleeSound, number>();
+  private bladeSpots: { p: PannerNode; g: GainNode | null; end: number; far: number }[] = [];
+  /** Tải sẵn dải tiếng chém, tiếng cào rồi cắt ra từng miếng. Gọi được ở màn hình chờ. */
+  preloadMelee(): Promise<void> {
+    return this.bladesLoading ??= (async () => {
+      const r = await fetch(new URL(`../assets/audio/${MELEE_FILE}`, location.href).href);
+      if (!r.ok) throw new Error(String(r.status));
+      const cut = new OfflineAudioContext(1, 1, CRY_RATE), all = await cut.decodeAudioData(await r.arrayBuffer()), from = all.getChannelData(0), out: NonNullable<Audio3D['blades']> = {};
+      for (const [name, list] of Object.entries(MELEE_CLIPS)) out[name] = list.map(([at, dur, peak]) => {
+        const a = Math.round(at * CRY_RATE), buf = cut.createBuffer(1, Math.max(1, Math.round(dur * CRY_RATE)), CRY_RATE);
+        buf.getChannelData(0).set(from.subarray(a, a + buf.length));
+        return { buf, peak };
+      });
+      this.blades = out;
+    })().catch(() => { this.bladesLoading = null; });   // tải hỏng: dùng tiếng cũ, trận sau thử lại
+  }
+  /**
+   * Một tiếng cận chiến. `lead`: chỗ mạnh nhất của tiếng rơi đúng chừng này giây nữa, lúc lưỡi tới nơi; null: kêu ngay từ đầu.
+   * `pos` null: của chính mình, lúc nào cũng nghe. Của người khác thì nhiều nhất `MELEE_MIX.most` tiếng, con gần giành chỗ con xa.
+   */
+  melee(name: MeleeSound, pos: Vector3 | null, lead: number | null = null, ref: number = MELEE_MIX.near.hit, far = 0) {
+    const ctx = this.ctx;
+    if (!ctx || this.muted || ctx.state === 'closed' || far > MELEE_MIX.far) return;
+    const list = this.blades?.[name];
+    if (!list) { if (lead !== null) this.shot('knife', pos); else this.knifeWall(pos, name.endsWith('metal')); return; }
+    const was = this.bladeLast.get(name) ?? -1, i = list.length < 2 ? 0 : was < 0 ? Math.floor(Math.random() * list.length) : (was + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    this.bladeLast.set(name, i);
+    const { buf, peak } = list[i], t = ctx.currentTime, rate = 1 + (Math.random() * 2 - 1) * MELEE_MIX.drift, { wait, skip } = lead === null ? { wait: 0, skip: 0 } : cueAt(peak, lead, rate), end = t + wait + (buf.duration - skip) / rate + 0.03;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    let dest: AudioNode = this.buses.own;
+    if (pos) {
+      // Thêm một chỗ dự phòng để tiếng bị giành chỗ kịp tắt êm ở đúng nơi của nó
+      if (this.bladeSpots[0]?.p.context !== ctx) this.bladeSpots = Array.from({ length: MELEE_MIX.most + 1 }, () => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 1.1; p.connect(this.buses.world); return { p, g: null, end: 0, far: 0 }; });
+      const on = this.bladeSpots.filter((s) => s.g && s.end > t);
+      if (on.length >= MELEE_MIX.most) {
+        const last = on.reduce((a, b) => (b.far > a.far ? b : a));
+        if (last.far <= far) return;
+        last.g!.gain.setValueAtTime(1, t); last.g!.gain.linearRampToValueAtTime(0, t + 0.04);
+        last.g = null; last.end = t + 0.05;
+      }
+      const spot = this.bladeSpots.reduce((a, b) => (b.end < a.end ? b : a));
+      dest = this.aim(spot.p, pos, ref);
+      spot.g = g; spot.end = end; spot.far = far;
+    }
+    src.buffer = buf; src.playbackRate.value = rate;
+    if (skip > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.008); }
+    src.connect(g).connect(dest);
+    this.track(g, end, dest);
+    src.start(t + wait, skip);
   }
 
   private mobSkills: { g: GainNode; end: number; far: number }[] = [];
@@ -745,14 +881,15 @@ export class Audio3D {
   }
 
   /**
-   * Tiếng loài vật của quái con Vượt ải lúc ra khỏi hang, đúng loài của boss, nhỏ và có hướng để biết quái ra từ phía nào.
+   * Tiếng loài vật của quái con Vượt ải lúc ra khỏi hang và lúc gục, đúng loài của boss, nhỏ và có hướng để biết quái ở phía nào.
    * `size` 0 nhỏ, 1 vừa, 2 to: con to giọng trầm hơn và gầm thay vì gừ; `seed` cho mỗi con một giọng hơi khác.
+   * `yields`: hết bộ định vị thì thôi, không giành chỗ của tiếng đang phát (chiêu boss).
    */
-  mobCry(boss: string, pos: Vector3, size: 0 | 1 | 2, seed: number) {
+  mobCry(boss: string, pos: Vector3, size: 0 | 1 | 2, seed: number, yields = false) {
     const rate = (NATURAL.has(boss) ? NATURAL_RATE : MOB_RATE)[size] * (0.95 + ((seed * 37) % 11) * 0.01);
     const name = `${boss}_${size === 2 ? 'gam' : 'gu'}`, buf = this.cries.get(name);
     if (buf && !(buf instanceof Promise) && !this.loudness.has(name)) this.loudness.set(name, Math.max(0.01, loudest(buf.getChannelData(0), buf.sampleRate, MOB_CRY.secs)));
-    if (this.cry(name, pos, true, MOB_CRY.ref, MOB_CRY.level / (this.loudness.get(name) ?? 1), MOB_CRY.secs, rate) === 'missing') this.mobGrowl(pos, seed, false);
+    if (this.cry(name, pos, !yields, MOB_CRY.ref, MOB_CRY.level / (this.loudness.get(name) ?? 1), MOB_CRY.secs, rate) === 'missing') this.mobGrowl(pos, seed, false);
   }
 
   /**
@@ -794,6 +931,16 @@ export class Audio3D {
     }
     o.start(t); lfo.start(t); br.start(t, Math.random() * 0.5);
     o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05); br.stop(t + dur + 0.05);
+  }
+
+  /** Điểm Đại Dịch chỉ báo trên máy người nhận, không có vị trí trong bản đồ. */
+  infectionScore() {
+    const ctx = this.ctx;
+    if (!ctx || this.muted || ctx.state === 'closed') return;
+    const g = ctx.createGain(), t = ctx.currentTime;
+    g.connect(this.buses.own);
+    for (const l of POINT_SOUND) playBossLayer(ctx, this.noise, g, t, l);
+    this.track(g, t + Math.max(...POINT_SOUND.map(l => l.at + l.dur)));
   }
 
   /** Tia điện của Quái Trùm / Lôi Kích: lách tách cao rồi ù trầm. */
@@ -934,21 +1081,37 @@ export class Audio3D {
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   /** Phát file giọng xướng (public/assets/audio/announcer_v2/<name>.wav, đọc dứt khoát không kéo dài, tools/announcer/make_announcer.py). Trả về false nếu chưa có / lỗi (để dùng giọng máy). */
   async playAnnouncer(name: string, gain = 1.1): Promise<boolean> {
-    if (!this.ctx) return false;
+    const quiet = this.muted || gain <= 0;   // chạy nháp hoặc chỉ tải sẵn: nạp file chứ không đọc, cả khi chưa có bộ tiếng (trận dựng ngầm ở sảnh)
+    if (!this.ctx && !quiet) return false;
     let p = this.clips.get(name);
     if (!p) {
       const url = new URL(`../assets/audio/announcer_v2/${name}.wav`, location.href).href;
-      p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => this.ctx!.decodeAudioData(b)).catch(() => null);
+      p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => (this.ctx ?? new OfflineAudioContext(1, 1, 48000)).decodeAudioData(b)).catch(() => null);
       this.clips.set(name, p);
+      void p.then((b) => { if (!b) this.clips.delete(name); });   // tải hỏng thì lần sau thử lại
     }
     const buf = await p;
-    if (!buf || !this.ctx) return false;
+    if (!buf) return false;
+    if (quiet) return true;
+    if (!this.ctx) return false;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = buf; g.gain.value = gain;
     src.connect(g).connect(this.master);
     this.track(g, this.ctx.currentTime + buf.duration + 0.05);
     src.start();
     return true;
+  }
+
+  /** Nói liền mạch các mẩu thu sẵn (bộ đàm, dẫn trận); `gap`: nghỉ sau mẩu đó. `done` chạy khi nói xong, không chạy nếu bị ngắt. */
+  talk(clips: readonly { buf: AudioBuffer; gap: number }[], gain: number, rate: number, done: () => void): { secs: number; stop(): void } | null {
+    const ctx = this.ctx;
+    if (!ctx || this.muted || ctx.state === 'closed' || !clips.length) return null;
+    const g = ctx.createGain(), t0 = ctx.currentTime + 0.01; let t = t0;
+    g.gain.value = Math.min(gain, 0.95 / Math.max(0.1, this.volume)); g.connect(this.buses.voice);   // âm lượng tối đa vẫn không quá ngưỡng của loa
+    const list = clips.map(({ buf, gap }) => { const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(g); s.start(t); t += buf.duration / rate + gap; return s; });
+    list.at(-1)!.onended = done;
+    this.track(g, t);
+    return { secs: t - t0, stop: () => { list.at(-1)!.onended = null; const n = ctx.currentTime; g.gain.setTargetAtTime(0, n, 0.012); for (const s of list) s.stop(n + 0.06); } };
   }
 
   /** Tải sẵn các file giọng xướng (vào Tử chiến) để lần hạ đầu tiên phát ngay. */
@@ -1164,10 +1327,13 @@ export class Audio3D {
 
   // ───────────── Tiếng phố làm nền: xe cộ ù ù, còi xe máy xa, chim hót ─────────────
   private amb: { src: AudioBufferSourceNode; gain: GainNode; timer: number } | null = null;
+  /** Trận đang muốn có tiếng phố, kể cả lúc bị tắt tạm vì đang ở Vượt ải. */
+  private street = false;
 
   startAmbient() {
     this.ensure();
-    if (!this.ctx || this.amb) return;
+    this.street = true;
+    if (!this.ctx || this.amb || this.calm) return;
     const ctx = this.ctx;
     // Tiếng ồn nâu (trầm) = tiếng xe cộ từ xa
     const len = ctx.sampleRate * 4;
@@ -1206,7 +1372,8 @@ export class Audio3D {
     this.amb = { src, gain, timer: window.setTimeout(tick, 3000) };
   }
 
-  stopAmbient() {
+  stopAmbient() { this.street = false; this.cutStreet(); }
+  private cutStreet() {
     if (!this.amb) return;
     clearTimeout(this.amb.timer);
     try { this.amb.src.stop(); } catch { /* đã dừng */ }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AABB } from '../collision';
-import { buildFlames, fireLit } from '../flame';
+import { buildFlames, fireLit, type Plume } from '../flame';
 import { drifts, rimWall } from './drift';
 import { foliageMap } from './foliage';
 import { buildGround } from './ground';
@@ -92,7 +92,9 @@ export function buildSaPaMeshes(): THREE.Group {
   stele(k); terrace(k); rimWall(k); drifts(k);
   for (const p of PROPS) prop(k, p, H);
   bunting(k, H.halos);
-  group.add(buildGround(), ...buildSaPaScenery(H.plumes));
+  const smoke: Plume[] = [], far = new THREE.Group();   // khói bếp của nhà ngoài làng đi cùng cảnh ngoài, không thì mức Thấp còn khói lơ lửng
+  far.name = 'sapa-ngoai'; far.userData.far = true; far.add(...buildSaPaScenery(smoke), buildFlames({ plumes: smoke }));
+  group.add(buildGround(), far);
   for (const l of k.layers) {
     const mesh = new THREE.Mesh(k.geometry(l)!, material(l, signs, H));
     mesh.name = `sapa-${l}`;

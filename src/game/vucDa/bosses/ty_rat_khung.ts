@@ -187,14 +187,16 @@ export class Thu {
     this.sole = [new THREE.Vector3(-hand[0], hand[1], hand[2]), new THREE.Vector3(...hand), new THREE.Vector3(-foot[0], foot[1], foot[2]), new THREE.Vector3(...foot)];
     this.heel = ['haL', 'haR', 'foL', 'foR'].map((n, i) => new THREE.Vector3().subVectors(k.bind[n], this.sole[i]));
   }
+  /** Trong trận: cổ nghiêng thì đầu vẫn ngang như thú thật, chỉ nghiêng đúng `hr` (người dùng 2027-01-01: chuột hay bị nghiêng đầu quá). Phim và các thế đặt riêng thì giữ nguyên dáng đã nắn. */
+  private flat = 0; private level = 0;
   snap() { this.was.on = false; }
   /** Quên hết trận trước: nhịp chân, đà chạy, tư thế về như vừa nặn. */
   fresh() {
-    this.snap(); this.speed = this.move = this.run = this.phase = this.spin = this.vx = this.vz = this.dy = this.dp = this.dr = 0; Object.assign(this.q, this.rest); Object.assign(this.goal, this.rest);
+    this.snap(); this.speed = this.move = this.run = this.phase = this.spin = this.vx = this.vz = this.dy = this.dp = this.dr = this.flat = this.level = 0; Object.assign(this.q, this.rest); Object.assign(this.goal, this.rest);
     for (const b of this.feet) { b.x = b.z = b.yaw = b.left = b.up = b.k = b.turn = 0; b.dur = 0.3; b.swing = false; b.p.set(0, 0, 0); }
   }
   /** Kéo tư thế hiện tại về đích; `rate`: độ gắt. */
-  blend(rate: number, dt: number) { const { q, goal } = this, k = 1 - Math.exp(-rate * dt); for (const n of KEYS) q[n] += (goal[n] - q[n]) * k; }
+  blend(rate: number, dt: number) { const { q, goal } = this, k = 1 - Math.exp(-rate * dt); for (const n of KEYS) q[n] += (goal[n] - q[n]) * k; this.flat += (this.level - this.flat) * k; }
   put(o: Partial<The>) { Object.assign(this.goal, o); }
   /** Nhịp nhún theo bước chân và nhịp thở. */
   sway(t: number, quad: number, breath = 1) {
@@ -233,6 +235,11 @@ export class Thu {
     }
   }
   private glide(b: Ban, x: number, z: number, yaw: number, dt: number) { const s1 = clamp(1 - (b.left - dt) / b.dur), s0 = clamp(1 - b.left / b.dur), k = clamp((ease(s1) - ease(s0)) / Math.max(1e-4, 1 - ease(s0))); b.x += (x - b.x) * k; b.z += (z - b.z) * k; b.yaw += wrap(yaw - b.yaw) * k; }
+  /** Xoay `o` quanh hướng mặt của chính nó cho hết đổ sang bên, chỉ còn nghiêng `roll`. Mặt ngửa hoặc cúi gần thẳng đứng thì thôi dần. */
+  private upright(o: THREE.Quaternion, roll: number, k: number) {
+    const f = _a.set(0, 0, -1).applyQuaternion(o), w = this.flat * k * (1 - span(Math.abs(f.y), 0.82, 0.96)); if (w < 1e-3) return;
+    o.slerp(quay(_q2, Math.asin(clamp(f.y, -1, 1)), Math.atan2(-f.x, -f.z), roll), w);
+  }
   /** Đặt mọi xương theo `q` và chỗ đặt chân. `air`: cả thân nhấc khỏi đất (nhảy), chân co theo. */
   solve(air = 0) {
     const { q, k } = this, B = k.bone, D = k.bind;
@@ -240,8 +247,8 @@ export class Thu {
     B.hips.position.set(q.x, q.y + air + this.dy, q.z); quay(B.hips.quaternion, q.pit + this.dp, q.yaw, q.rol + this.dr);
     set('spine', 'hips'); B.spine.quaternion.copy(B.hips.quaternion).multiply(quay(_q, q.ben * 0.5, q.twi * 0.5, q.crl * 0.5));
     set('chest', 'spine'); B.chest.quaternion.copy(B.spine.quaternion).multiply(quay(_q, q.ben * 0.5, q.twi * 0.5, q.crl * 0.5));
-    set('neck', 'chest'); B.neck.quaternion.copy(B.chest.quaternion).multiply(quay(_q, q.nec, q.nyw));
-    set('head', 'neck'); B.head.quaternion.copy(B.neck.quaternion).multiply(quay(_q, q.hp, q.hy, q.hr));
+    set('neck', 'chest'); B.neck.quaternion.copy(B.chest.quaternion).multiply(quay(_q, q.nec, q.nyw)); this.upright(B.neck.quaternion, q.hr * 0.5, 0.5);
+    set('head', 'neck'); B.head.quaternion.copy(B.neck.quaternion).multiply(quay(_q, q.hp, q.hy, q.hr)); this.upright(B.head.quaternion, q.hr, 1);
     set('jaw', 'head'); B.jaw.quaternion.copy(B.head.quaternion).multiply(quay(_q, -q.jaw));
     quay(this.qy, 0, q.yaw + q.twi * 0.8);
     for (let i = 0; i < 2; i++) {
@@ -298,7 +305,7 @@ export class Thu {
     k.tow(sh); k.tow('el' + e); k.tow(ha); k.tow(fi);
   }
   /** Góc đầu quay về phía mục tiêu, so với hướng thân. */
-  aim(b: BossPose, yaw: number, max: number) { return b.look ? clamp(wrap(Math.atan2(b.x - b.look.x, b.z - b.look.z) - yaw), -max, max) : 0; }
+  aim(b: BossPose, yaw: number, max: number) { const st = b.state; this.level = st === 'intro' || st === 'dead' || st === 'solve' || st === 'exposed' ? 0 : 1; return b.look ? clamp(wrap(Math.atan2(b.x - b.look.x, b.z - b.look.z) - yaw), -max, max) : 0; }
 }
 
 /** Nhịp của chiêu đang làm: `up` 0…1 tiến độ lấy đà (từ beatAt tới beatFire), `hit` giây từ lúc ra đòn (âm khi chưa đánh). */

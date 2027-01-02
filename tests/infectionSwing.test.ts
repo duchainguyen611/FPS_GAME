@@ -15,15 +15,58 @@ function scene(hero: HeroId, surface: typeof wall | null = wall) {
   for (const c of [p, z]) Object.assign(c, { alive: true, health: 12000, slots: { knife: newWeapon('dao') }, current: 'knife' });
   z.pos.z = -10;
   const fx: InfFx[] = [], sent: unknown[] = [];
-  const g = { time: 10, chars: [p, z], player: p, boxes: [], humanOf: () => null, ui() {}, emit(e: unknown) { sent.push(e); }, wallMark: vi.fn(() => surface) };
+  const g = { time: 10, chars: [p, z], player: p, boxes: [], humanOf: () => null, ui: vi.fn<(c: Character, key: string, ...args: unknown[]) => void>(), emit(e: unknown) { sent.push(e); }, wallMark: vi.fn(() => surface) };
   const m = new InfectionMode(g as unknown as Game, false);
   m.rules.phase = 'active'; m.rules.time = g.time;
   Object.assign(m.slot(p), { role: 'hero', hero });
   Object.assign(m.slot(z), { role: 'zombie', cls: 'mutant' });
   m.onFx = (_, e) => fx.push(e);
   const land = (elapsed: number) => { g.time = m.rules.time = 10 + elapsed; m['landSwings'](); };
-  return { p, z, m, g, fx, sent, land };
+  const numbers = () => g.ui.mock.calls.filter(([, key]) => key === 'infMelee').map(([c, , hp]) => [c.id, hp]);
+  return { p, z, m, g, fx, sent, land, numbers };
 }
+
+describe('Đại Dịch – số sát thương cận chiến', () => {
+  it('Hero chém trúng mới hiện số cho cả hai bên, không vẽ thêm số theo vị trí thế giới', () => {
+    const { p, z, m, g, land, numbers } = scene('guardian');
+    z.pos.z = -1;
+    m.attack(p, false);
+    land(HEROES.guardian.light.hits[0] - 0.001);
+    expect(numbers()).toEqual([]);
+    land(HEROES.guardian.light.hits[0]);
+    m['sendDamage']();
+    expect(numbers()).toEqual([[p.id, 2800], [z.id, -2800]]);
+    expect(g.ui.mock.calls.map(([, k]) => k)).not.toContain('damage');
+  });
+
+  it('Liên trảm tách số của từng nhát kể cả khi xử lý chung một khung hình', () => {
+    const { p, z, m, land, numbers } = scene('blade');
+    z.pos.z = -1;
+    m.skill(p, 'E');
+    land(HEROES.blade.e.hits.at(-1)!);
+    expect(numbers()).toEqual(Array(4).fill([[p.id, 2000], [z.id, -2000]]).flat());
+    expect(m.slot(p).damageLeft).toBe(0);
+  });
+
+  it('không hiện số khi hụt hoặc mục tiêu được bảo vệ lúc hồi sinh', () => {
+    for (const protectedTarget of [true, false]) {
+      const { p, z, m, land, numbers } = scene('guardian');
+      if (protectedTarget) { z.pos.z = -1; z.spawnProtectedUntil = 12; }
+      m.attack(p, true);
+      land(HEROES.guardian.heavy.hits[0]);
+      expect(numbers()).toEqual([]);
+    }
+  });
+
+  it('quái cào Hero báo máu thực mất cho đúng bên', () => {
+    const { p, z, m, land, numbers } = scene('guardian');
+    z.pos.z = -1; z.yaw = Math.PI;
+    m.rules.drain();
+    m.attack(z, false);
+    land(0.2);
+    expect(numbers()).toEqual([[z.id, 800], [p.id, -800]]);
+  });
+});
 
 describe('Đại Dịch – đường vung', () => {
   it('góc thứ nhất: cả 8 chủng và 3 Hero giáng tiếp qua điểm trúng rồi mới thu tay', () => {

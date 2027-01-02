@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { moodOf } from '../../game/graphics';
 import { BEACH_PALMS } from '../fiction/palmSpots';
 import { buildBeachProps } from '../daNangScenery';
-import { fbm, hash, landMaterial, noise, Palms, rimDist, sceneryMesh, smooth, Solids, Trees, waterMaterial, waterMesh, waterSheet, Web, type Haze, type Rim } from './common';
+import { fbm, hash, landMaterial, noise, Palms, rimDist, rimPoint, sceneryMesh, smooth, Solids, Trees, waterMaterial, waterMesh, waterSheet, Web, type Haze, type Rim } from './common';
 import { cellUv, leafSheet } from './leaves';
 
 /**
@@ -96,4 +97,27 @@ export function buildCoast(): THREE.Object3D[] {
     waterMesh(sea, waterMaterial('da_nang', C.haze, { deep: [0.012, 0.115, 0.175], shallow: [0.10, 0.42, 0.40], calm: 0.1, foam: true, bank: null }), 'ngoai-bien'),
     palms.mesh('da_nang', C.haze, leafSheet('da_nang'), 'ngoai-dua'), t.mesh('da_nang', C.haze, leafSheet('da_nang'), 'ngoai-cay'), buildBeachProps(),
   ];
+}
+
+/**
+ * Mặt biển phẳng của mức đồ họa Thấp: màu hai đầu (gần bờ, ngoài khơi) và các vòng cách mép phố (m); vòng cuối tan vào chân trời.
+ * Hai vòng trong cùng nằm ngay dưới mặt nước kênh (`canal`, kênh cao 1,8 m) để cuối kênh phía nam không hở một vệt trắng.
+ */
+export const FLAT_SEA = { near: 0x5d9a9f, deep: 0x4d84a3, canal: 1.7, rings: [-10, -0.5, 2, 12, 40, 110, 240, 300], sides: 48 };
+/**
+ * Mức Thấp không vẽ cảnh ngoài ({@link buildCoast}), nhưng hai đầu phố có lan can nhìn thẳng ra biển, bỏ trống thì thấy một mảng xám.
+ * Một tấm phẳng màu đỉnh, một lệnh vẽ, không ảnh, không sóng. `userData.bare`: game chỉ hiện ở mức Thấp.
+ */
+export function flatSea(): THREE.Mesh {
+  const F = FLAT_SEA, m = moodOf('da_nang'), sky = new THREE.Color(m.low).lerp(new THREE.Color(m.mid), 0.1 / 0.22), near = new THREE.Color(F.near), deep = new THREE.Color(F.deep), c = new THREE.Color();
+  const p: number[] = [], col: number[] = [], idx: number[] = [], last = F.rings.length - 1;
+  F.rings.forEach((d, j) => {
+    c.copy(near).lerp(deep, Math.min(1, Math.max(0, (j - 2) / (last - 4)))).lerp(sky, j === last ? 1 : j === last - 1 ? 0.35 : 0);
+    for (let i = 0; i <= F.sides; i++) { const [x, z] = rimPoint(COAST.rim, (i / F.sides) * Math.PI * 2, d); p.push(x, d < 0 ? F.canal : COAST.sea - 0.05, z); col.push(c.r, c.g, c.b); }
+  });
+  for (let j = 0; j < last; j++) for (let i = 0; i < F.sides; i++) { const a = j * (F.sides + 1) + i, b = a + F.sides + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+  o.name = 'bien-phang'; o.visible = false; o.frustumCulled = false; o.userData.bare = o.userData.noBulletHoles = o.userData.keepMaterial = true;
+  return o;
 }

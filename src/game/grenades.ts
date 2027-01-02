@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import type { AABB, Vec3 } from '../world/collision';
+import { supportBelow, type AABB, type Vec3 } from '../world/collision';
 import { GRENADE_RULES, heReady, integrateGrenade, R } from './grenadePhysics';
 
 export { GRENADE_RULES, integrateGrenade, simulateGrenade, throwOrigin } from './grenadePhysics';
 import type { Character } from './character';
+import type { Blasts } from './blastFx';
+import type { GasFx } from './gasFx';
 import { weaponObject } from './meshes';
 import { decoyGun, WEAPONS, type GrenadeId, type WeaponId } from './weapons';
 
@@ -16,10 +18,13 @@ export interface Projectile {
 }
 /** Lựu mồi đang nằm trên đất phát tiếng súng giả. */
 export interface Decoy { pos: THREE.Vector3; owner: Character; gun: WeaponId; start: number; end: number; mesh: THREE.Object3D; nextShot: number; left: number; lastShot: number }
-export interface SmokeCloud { pos: THREE.Vector3; start: number; end: number; mesh: THREE.InstancedMesh; mat: THREE.MeshLambertMaterial; puffs: { o: THREE.Vector3; s: number }[];
+/** Một cụm trong khối khói: lệch tâm, bán kính, sắc, hạt giống. */
+interface SmokePuff { o: THREE.Vector3; s: number; tint: number; seed: number; small: boolean }
+export interface SmokeCloud { pos: THREE.Vector3; start: number; end: number; puffs: SmokePuff[]; color: THREE.Color;
+  /** Nắng chiếu tới 8 góc hộp quanh khối khói (0 / 1); cụm khói nội suy giữa các góc nên ranh nắng – râm chuyển êm. */ sun: number[] | null;
   /** Bán kính khói che (m). */ radius: number;
   /** Từ tâm khói tới điểm b: đi được bao xa trước khi gặp vật cản (khói không xuyên tường). Bỏ trống: khói cầu như lựu khói. */ clip?: (core: THREE.Vector3, b: THREE.Vector3) => number }
-export interface FireArea { pos: THREE.Vector3; start: number; end: number; owner: Character; mesh: THREE.InstancedMesh; seeds: { x: number; z: number; s: number; p: number }[]; nextSound: number }
+export interface FireArea { pos: THREE.Vector3; start: number; end: number; owner: Character; seeds: { x: number; y: number; z: number; s: number; p: number; k: number }[]; nextSound: number }
 
 export interface GrenadeEvents {
   detonate(type: GrenadeId, pos: THREE.Vector3, owner: Character, fizzled: boolean): void;
@@ -32,12 +37,12 @@ export interface GrenadeEvents {
 
 /** Tâm khối khói cao chừng này (m) so với mặt đất. */
 const SMOKE_CORE = 1.6;
-const puffGeo = new THREE.IcosahedronGeometry(1, 3); // tròn mịn → khói mềm
-const flameGeo = new THREE.ConeGeometry(0.35, 1, 5);
-flameGeo.translate(0, 0.5, 0);
-const flameMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
+/** Hình khói của lựu khói: cụm to ở trong giữ khối đặc, cụm nhỏ ở vỏ cho viền cuộn. Cỡ khớp với vùng che tầm nhìn (`smokeBlocks`); `fade`: giây tan cuối, chỉnh để mắt còn bị che tới lúc luật thôi che. */
+const SMOKE_LOOK = { big: 26, small: 30, color: 0xbebcb8, alpha: 0.9, erode: 0.02, probe: 1.9, shade: 0.4, side: 0.28, fade: 1.5 } as const;
+/** Hình lửa bom xăng: số tấm lửa, tàn lửa, cụm khói đen mỏng bốc lên. */
+const FIRE_LOOK = { sheets: 30, embers: 26, smoke: 8, height: 1.45, scorch: 12 } as const;
+const SOOT = new THREE.Color(0x2b2724), EMBER = new THREE.Color(0xff8a30), GLOW = new THREE.Color(0xff8430), CHAR = new THREE.Color(0x0d0b0a);
+const GOLDEN = 2.39996;
 const _s = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -49,7 +54,9 @@ export class Grenades {
   fires: FireArea[] = [];
   decoys: Decoy[] = [];
 
-  constructor(private scene: THREE.Scene, private ev: GrenadeEvents) {}
+  /** `gas`: bộ vẽ khói, lửa (bỏ trống thì chỉ chạy luật, dùng cho kiểm thử). */
+  constructor(private scene: THREE.Scene, private ev: GrenadeEvents, private gas?: GasFx, private blasts?: Blasts) {}
+  private boxes: AABB[] | null = null;
 
   throw(owner: Character, type: GrenadeId, origin: THREE.Vector3, vel: THREE.Vector3) {
     const mesh = weaponObject(type);
@@ -58,31 +65,8 @@ export class Grenades {
     this.projectiles.push({ type, owner, pos: origin.clone(), vel: vel.clone(), mesh, age: 0, done: false, grounded: false, gun: type === 'luuMoi' ? decoyGun(owner) : undefined });
   }
 
-  /** Tạo tạm khói (cả dạng đục lẫn mờ) và lửa để biên dịch shader trước. */
-  prewarm(owner: Character) {
-    const far = new THREE.Vector3(0, -200, 0);
-    this.spawnSmoke(far, 0);
-    this.spawnSmoke(far, 0);
-    const s = this.smokes[this.smokes.length - 1];
-    s.mat.transparent = true; s.mat.depthWrite = false;
-    this.spawnFire(far, owner, 0);
-    for (const x of [...this.smokes, ...this.fires]) x.mesh.count = 1;
-  }
-
-  /**
-   * Như `prewarm` nhưng trả lưới tạm (đã thêm vào cảnh, không vào danh sách khói / lửa) để biên dịch đúng biến thể của
-   * map vừa tải (đèn, sương, thế hệ bóng CSM_GEN). Người gọi gỡ khỏi cảnh sau khi biên dịch.
-   */
-  warmMeshes(owner: Character): THREE.InstancedMesh[] {
-    const ns = this.smokes.length, nf = this.fires.length;
-    this.prewarm(owner);
-    return [...this.smokes.splice(ns), ...this.fires.splice(nf)].map((x) => x.mesh);
-  }
-
   clear() {
     for (const p of this.projectiles) this.scene.remove(p.mesh);
-    for (const s of this.smokes) this.scene.remove(s.mesh);
-    for (const f of this.fires) this.scene.remove(f.mesh);
     for (const d of this.decoys) this.scene.remove(d.mesh);
     this.decoys = [];
     this.projectiles = [];
@@ -92,6 +76,7 @@ export class Grenades {
 
   update(dt: number, time: number, boxes: AABB[]) {
     const G = GRENADE_RULES;
+    this.boxes = boxes;
     for (const p of this.projectiles) {
       p.age += dt;
       const r = integrateGrenade(p.pos, p.vel, dt, boxes);
@@ -113,9 +98,8 @@ export class Grenades {
     this.projectiles = this.projectiles.filter((p) => !p.done);
 
     // Hết hạn
-    for (const s of this.smokes) if (time > s.end) this.scene.remove(s.mesh);
     this.smokes = this.smokes.filter((s) => time <= s.end);
-    for (const f of this.fires) if (time > f.end) this.scene.remove(f.mesh);
+    for (const f of this.fires) if (time > f.end) this.blasts?.scorch(f.pos.x, f.pos.y, f.pos.z, GRENADE_RULES.fireRadius * 0.95, FIRE_LOOK.scorch);
     this.fires = this.fires.filter((f) => time <= f.end);
     for (const f of this.fires) if (time > f.nextSound) { f.nextSound = time + 0.25 + Math.random() * 0.2; this.ev.fireSound(f.pos); }
     this.updateDecoys(time);
@@ -189,64 +173,90 @@ export class Grenades {
     s.pos.y = pos.y;
     s.start = time - 0.9;                 // bung nhanh hơn lựu khói
     s.end = time + duration;
-    s.mat.color.setHex(color);
+    s.color.setHex(color);
   }
 
   private spawnSmoke(pos: THREE.Vector3, time: number) {
-    const N = 34;
-    const mat = new THREE.MeshLambertMaterial({ color: 0xc4c6c8, transparent: false });
-    const mesh = new THREE.InstancedMesh(puffGeo, mat, N);
-    mesh.frustumCulled = false;
-    const puffs: { o: THREE.Vector3; s: number }[] = [];
-    for (let i = 0; i < N; i++) {
-      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 2.6;
-      puffs.push({ o: new THREE.Vector3(Math.cos(a) * r, 0.4 + Math.random() * 2.6, Math.sin(a) * r), s: 1.0 + Math.random() * 0.9 });
-      mesh.setColorAt(i, _c.setScalar(0.82 + Math.random() * 0.18));
+    const L = SMOKE_LOOK, puffs: SmokePuff[] = [], turn = Math.random() * 6.28;
+    for (let i = 0; i < L.big + L.small; i++) {
+      const small = i >= L.big, k = small ? (i - L.big + 0.5) / L.small : (i + 0.5) / L.big, a = turn + i * GOLDEN + Math.random() * 0.3;
+      // Trong: rải đều cả đĩa, cao dần về giữa. Vỏ: bám mặt vòm (chân rộng, đỉnh hẹp)
+      const up = small ? k * 0.97 : 0, r = small ? 3.05 * Math.sqrt(1 - up * up) : Math.sqrt(k) * 2.4, top = small ? 0.35 + up * 3.55 : 0.5 + ((i * 0.618) % 1) * (2.75 - 1.15 * k);
+      puffs.push({ o: new THREE.Vector3(Math.cos(a) * r, top, Math.sin(a) * r), s: small ? 0.72 + Math.random() * 0.4 : 1.35 + Math.random() * 0.45, tint: 0.86 + Math.random() * 0.14, seed: Math.random() * 9, small });
     }
-    this.scene.add(mesh);
-    this.smokes.push({ pos: new THREE.Vector3(pos.x, Math.max(0, pos.y - R), pos.z), start: time, end: time + GRENADE_RULES.smokeDuration, mesh, mat, puffs, radius: GRENADE_RULES.smokeRadius });
+    this.smokes.push({ pos: new THREE.Vector3(pos.x, Math.max(0, pos.y - R), pos.z), start: time, end: time + GRENADE_RULES.smokeDuration, puffs, color: new THREE.Color(L.color), sun: null, radius: GRENADE_RULES.smokeRadius });
   }
 
   private spawnFire(pos: THREE.Vector3, owner: Character, time: number) {
-    const N = 26;
-    const mesh = new THREE.InstancedMesh(flameGeo, flameMat, N);
-    mesh.frustumCulled = false;
-    const seeds = [];
+    const N = FIRE_LOOK.sheets, seeds: FireArea['seeds'] = [], y0 = Math.max(0, pos.y - R), turn = Math.random() * 6.28;
     for (let i = 0; i < N; i++) {
-      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * GRENADE_RULES.fireRadius * 0.9;
-      seeds.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: 0.6 + Math.random() * 0.8, p: Math.random() * 10 });
-      mesh.setColorAt(i, _c.set(i % 3 === 0 ? 0xffd040 : i % 3 === 1 ? 0xff7a1a : 0xe8401a));
+      const k = Math.sqrt((i + 0.5) / N), a = turn + i * GOLDEN + Math.random() * 0.4, r = k * GRENADE_RULES.fireRadius * 0.93, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      // Lửa bám theo bậc thềm, vỉa hè
+      const y = this.boxes ? supportBelow(this.boxes, pos.x + x, y0 + 0.5, pos.z + z, 0.05, 1.4) : y0;
+      seeds.push({ x, y: Number.isFinite(y) ? y - y0 : 0, z, s: 0.75 + Math.random() * 0.5, p: Math.random() * 10, k });
     }
-    this.scene.add(mesh);
-    this.fires.push({ pos: new THREE.Vector3(pos.x, Math.max(0, pos.y - R), pos.z), start: time, end: time + GRENADE_RULES.fireDuration, owner, mesh, seeds, nextSound: time });
+    this.fires.push({ pos: new THREE.Vector3(pos.x, y0, pos.z), start: time, end: time + GRENADE_RULES.fireDuration, owner, seeds, nextSound: time });
   }
 
-  /** Hoạt ảnh khói (nở ra rồi tan) và lửa (lập lòe). */
+  /** Ghi hình khói (nở ra, cuộn chậm, rách dần rồi tan) và lửa của khung này vào bộ vẽ. */
   animate(time: number) {
-    for (const s of this.smokes) {
-      const grow = Math.min(1, (time - s.start) / 1.2);
-      const fade = Math.min(1, (s.end - time) / 2.5);
-      const scale = (0.3 + 0.7 * Math.sqrt(grow)) * (0.6 + 0.4 * fade);
-      if (fade < 1 && !s.mat.transparent) { s.mat.transparent = true; s.mat.depthWrite = false; s.mat.needsUpdate = true; }
-      s.mat.opacity = fade;
-      s.puffs.forEach((pf, i) => {
-        _p.set(s.pos.x + pf.o.x * scale, s.pos.y + pf.o.y * (0.4 + 0.6 * grow), s.pos.z + pf.o.z * scale);
-        _p.y += Math.sin(time * 0.4 + i) * 0.1;
-        _s.setScalar(pf.s * scale);
-        s.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
-      });
-      s.mesh.instanceMatrix.needsUpdate = true;
+    if (!this.gas) return;
+    for (const s of this.smokes) this.drawSmoke(s, time, this.gas);
+    for (const f of this.fires) this.drawFire(f, time, this.gas);
+  }
+
+  private drawSmoke(s: SmokeCloud, time: number, gas: GasFx) {
+    const t = time - s.start, grow = Math.min(1, t / 1.2), ease = 1 - (1 - grow) ** 2.4, fade = Math.min(1, (s.end - time) / SMOKE_LOOK.fade), L = SMOKE_LOOK;
+    if (grow <= 0 || fade <= 0) return;
+    // Mắt nằm trong khối khói: lớp mờ trước mắt lo phần che, chỉ còn vẽ vài cụm sát người
+    const R0 = s.radius * (0.3 + 0.7 * grow), ex = gas.eye.x - s.pos.x, ey = (gas.eye.y - s.pos.y - SMOKE_CORE) * 1.3, ez = gas.eye.z - s.pos.z, rho = Math.sqrt(ex * ex + ey * ey + ez * ez) / R0;
+    const solid = Math.min(1, fade / 0.55);
+    const H = SMOKE_LOOK.probe, sun = s.sun ??= Array.from({ length: 8 }, (_, i) => gas.sunAt(s.pos.x + (i & 1 ? H : -H), s.pos.y + (i & 2 ? H * 2 : 0.4), s.pos.z + (i & 4 ? H : -H)));
+    let inside = 0;
+    if (rho < 1) {
+      const core = _p.set(s.pos.x, s.pos.y + SMOKE_CORE, s.pos.z);
+      if (!s.clip || s.clip(core, gas.eye) >= core.distanceTo(gas.eye) - 0.05) {
+        inside = Math.min(1, (1 - rho) / 0.1) * solid;
+        gas.veil(core.x, core.y, core.z, R0, s.color, inside, SMOKE_LOOK.shade + (1 - SMOKE_LOOK.shade) * (sun.reduce((a, b) => a + b, 0) / 8));
+      }
     }
-    for (const f of this.fires) {
-      const life = Math.min(1, (time - f.start) / 0.3) * Math.min(1, (f.end - time) / 0.8);
-      f.seeds.forEach((sd, i) => {
-        const flick = 0.7 + 0.3 * Math.sin(time * 14 + sd.p) + 0.15 * Math.sin(time * 23 + sd.p * 3);
-        _p.set(f.pos.x + sd.x, f.pos.y, f.pos.z + sd.z);
-        _s.set(sd.s * 0.9 * life, sd.s * flick * 1.3 * life, sd.s * 0.9 * life);
-        f.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
-      });
-      f.mesh.instanceMatrix.needsUpdate = true;
+    const mix = (a: number, b: number, k: number) => a + (b - a) * Math.min(1, Math.max(0, k));
+    s.puffs.forEach((pf, i) => {
+      if (gas.lite && pf.small && i & 1) return;
+      const swirl = t * 0.03 * (pf.small ? 1 : 0.6), c = Math.cos(swirl), n = Math.sin(swirl), k = 0.22 + 0.78 * ease;
+      const x = s.pos.x + (pf.o.x * c - pf.o.z * n) * k, z = s.pos.z + (pf.o.x * n + pf.o.z * c) * k, y = s.pos.y + pf.o.y * (0.35 + 0.65 * ease) + Math.sin(time * 0.4 + i) * 0.08 + (1 - fade) * 0.45;
+      const r = pf.s * (0.38 + 0.62 * ease) * (1 + 0.12 * (1 - fade));
+      if (inside > 0.95 && (x - gas.eye.x) ** 2 + (y - gas.eye.y) ** 2 + (z - gas.eye.z) ** 2 > (2 + r) ** 2) return;
+      const D = gas.sunDir, side = 1 + SMOKE_LOOK.side * ((pf.o.x * D.x + (pf.o.y - SMOKE_CORE) * D.y + pf.o.z * D.z) / 2.6);
+      const fx = 0.5 + (x - s.pos.x) / (2 * H), fy = (y - s.pos.y - 0.4) / (2 * H - 0.4), fz = 0.5 + (z - s.pos.z) / (2 * H);
+      const lit = side * (SMOKE_LOOK.shade + (1 - SMOKE_LOOK.shade) * mix(mix(mix(sun[0], sun[1], fx), mix(sun[2], sun[3], fx), fy), mix(mix(sun[4], sun[5], fx), mix(sun[6], sun[7], fx), fy), fz)), own = Math.min(1, Math.max(0, fade * 1.45 - (i % 7) * 0.075));
+      gas.puff(x, y, z, r, _c.copy(s.color).multiplyScalar(pf.tint), L.alpha * Math.min(1, own / 0.5), 0, L.erode + (1 - own) * 0.95, lit, pf.seed + t * 0.05 * (i & 1 ? 1 : -1), pf.seed, s.pos.y);
+    });
+  }
+
+  private drawFire(f: FireArea, time: number, gas: GasFx) {
+    const t = time - f.start, left = f.end - time, L = FIRE_LOOK, R0 = GRENADE_RULES.fireRadius, on = Math.min(1, t / 0.3) * Math.min(1, left / 0.8);
+    if (on <= 0) return;
+    const flick = 1 + 0.12 * Math.sin(time * 9.1 + f.pos.x) + 0.09 * Math.sin(time * 15.7 + f.pos.z), few = gas.lite ? 2 : 1;
+    gas.ground(f.pos.x, f.pos.y, f.pos.z, R0 * 1.12, CHAR, 0.85 * Math.min(1, t * 4), Math.min(1, 0.25 + t * 2.2), 1.15 * on * flick, 0.5, f.seeds[0].p);
+    f.seeds.forEach((sd, i) => {
+      // Lửa lan từ tâm ra, tắt từ rìa vào; thưa bớt ở máy yếu nhưng rìa vẫn đủ để thấy tới đâu là cháy
+      if (gas.lite && i % 3 === 1) return;
+      const life = Math.min(1, Math.max(0, (t - sd.k * 0.35) / 0.22)) * Math.min(1, Math.max(0, (left - (1 - sd.k) * -0.1 - sd.k * 0.35) / 0.6));
+      if (life <= 0) return;
+      const h = L.height * sd.s * (1.12 - 0.42 * sd.k * sd.k) * (0.35 + 0.65 * life), w = (1.05 + 0.55 * sd.s) * (0.6 + 0.4 * life);
+      gas.flame(f.pos.x + sd.x, f.pos.y + sd.y - 0.04, f.pos.z + sd.z, w, h, 0.62 * life, life, sd.p, 0.08 * Math.sin(time * 0.7 + sd.p), 0.08 * Math.cos(time * 0.6 + sd.p));
+    });
+    for (let i = 0; i < L.smoke; i += few) {
+      const sd = f.seeds[(i * 3) % f.seeds.length], u = (time * 0.42 + sd.p * 0.37) % 1;
+      gas.puff(f.pos.x + sd.x * 0.7 + Math.sin(sd.p + u * 3) * 0.25, f.pos.y + 0.9 + u * 2.3, f.pos.z + sd.z * 0.7, 0.4 + u * 0.95, SOOT, 0.42 * on * Math.sin(Math.PI * u) , 0.7 * Math.max(0, 1 - u * 2.6), 0.45 + 0.8 * u, 0.7, sd.p + u, sd.p);
     }
+    for (let i = 0; i < L.embers; i += few) {
+      const sd = f.seeds[i % f.seeds.length], v = time * (0.55 + 0.3 * sd.s) + sd.p * 1.7 + i * 0.37, u = v % 1, n = Math.floor(v) + i * 7.3, a = n * 2.1, sway = Math.sin(time * 3 + n) * 0.16;
+      gas.streak(f.pos.x + sd.x * 0.9 + Math.cos(a) * 0.5 * u + sway * u, f.pos.y + 0.3 + u * (1.5 + (n % 3) * 0.5), f.pos.z + sd.z * 0.9 + Math.sin(a) * 0.5 * u, Math.cos(a) * 0.5 + sway, 1.6, Math.sin(a) * 0.5, 0.007, 0.03, EMBER, 4.5 * on * (1 - u) ** 1.5 * Math.min(1, u * 8));
+    }
+    gas.glow(f.pos.x, f.pos.y + 0.6, f.pos.z, R0 * 1.25, GLOW, 0.1 * on * flick, 0.5);
+    gas.warmth(f.pos.x, f.pos.y + 0.9, f.pos.z, on * flick);
   }
 
   /** Đoạn thẳng a→b có bị khói che không. */

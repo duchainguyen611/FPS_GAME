@@ -1,0 +1,9 @@
+TIẾNG CỦA PHIM MỞ MÀN VƯỢT ẢI: NGUỒN VÀ GIẤY PHÉP
+Lời thoại viết riêng cho game (src/game/vucDa/data/mo_man.json). Làm lại mọi tệp: tools/creature-voices/doc_mo_man.mjs rồi lam_mo_man.py.
+
+- ready, go, mate, lead, solo (.wav): giọng đọc máy Kokoro-82M, giấy phép Apache 2.0 (https://huggingface.co/hexgrad/Kokoro-82M), cân độ to,
+  thêm vang nhẹ; câu của phi công lọc dải bộ đàm.
+- truc_thang.wav: "Chinook helicopter flying over Greenwich in London.ogg", JoBrodie, Wikimedia Commons, CC0 1.0
+  (https://commons.wikimedia.org/wiki/File:Chinook_helicopter_flying_over_Greenwich_in_London.ogg); kéo cho nhịp cánh quạt đều, khép thành vòng lặp,
+  thêm tiếng gió tính bằng công thức.
+- dap.wav (đáp đất), ket.wav (trống và kèn lúc hiện tựa): tính bằng công thức, không lấy của ai.

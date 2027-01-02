@@ -260,13 +260,14 @@ const _v = new THREE.Vector3();
 /** Bước chân khoá theo mặt đất: chân trụ đứng yên trong thế giới, chân bước bay tới chỗ đón trước hướng chạy → không trượt cả khi chạy, quay, dừng. */
 export class Gait {
   readonly feet: Step[]; clock = 0; speed = 0; spin = 0; /** 0…1: đang đi, đang phi. */ move = 0; run = 0;
+  /** Độ cao đá thật dưới một điểm thế giới; null: đất phẳng ngang gốc thân. */ ground: ((x: number, z: number) => number) | null = null;
   private was = { x: 0, y: 0, z: 0, yaw: 0 }; private fresh = true; private vel = new THREE.Vector3();
   constructor(feet: Paw[], readonly o: { walk: number; dash: number; lift: number; leap: number; duty: number; fly: number; v0: number; v1: number; arm: number }) { this.feet = feet.map((f) => ({ ...f, pos: new THREE.Vector3(), from: new THREE.Vector3(), s0: 0, s: 0, out: new THREE.Vector3(), lift: 0 })); }
   reset() { this.fresh = true; this.clock = this.speed = this.spin = this.move = this.run = 0; }
   private home(f: Step, x: number, y: number, z: number, yaw: number, out: THREE.Vector3) { const c = Math.cos(yaw), s = Math.sin(yaw); return out.set(x + f.x * c + f.z * s, y, z - f.x * s + f.z * c); }
   update(x: number, y: number, z: number, yaw: number, dt: number) {
-    const w = this.was, o = this.o, h = Math.max(dt, 1e-3), jump = Math.hypot(x - w.x, z - w.z);
-    if (this.fresh || jump > 5) { this.fresh = false; for (const f of this.feet) { this.home(f, x, y, z, yaw, f.pos); f.s = 0; } this.speed = this.spin = 0; Object.assign(w, { x, y, z, yaw }); }
+    const G = this.ground, w = this.was, o = this.o, h = Math.max(dt, 1e-3), jump = Math.hypot(x - w.x, z - w.z);
+    if (this.fresh || jump > 5) { this.fresh = false; for (const f of this.feet) { this.home(f, x, y, z, yaw, f.pos); if (G) f.pos.y = G(f.pos.x, f.pos.z); f.s = 0; } this.speed = this.spin = 0; Object.assign(w, { x, y, z, yaw }); }
     this.vel.set((x - w.x) / h, 0, (z - w.z) / h); const v = this.vel.length(), sp = wrap(yaw - w.yaw) / h; Object.assign(w, { x, y, z, yaw });
     this.speed = damp(this.speed, Math.min(v, 22), 14, dt); this.spin = damp(this.spin, clamp(sp, -6, 6), 12, dt); const eff = Math.max(this.speed, Math.abs(this.spin) * o.arm);
     this.move = span(eff, 0.05, 1.4); this.run = span(this.speed, o.v0, o.v1); const run = this.run, duty = mix(o.duty, o.fly, run), len = mix(o.walk, o.dash, run); let rate = (eff * duty) / len, late = false;
@@ -278,7 +279,7 @@ export class Gait {
       const ph = (this.clock + mix(f.walk, f.run, run)) % 1, air = ph >= duty, k = air ? (ph - duty) / (1 - duty) : 0;
       this.home(f, x, y, z, yaw + this.spin * ahead, _v).addScaledVector(this.vel, ahead); f.lift = 0;
       if (f.s === 0 && air) { const far = Math.hypot(_v.x - f.pos.x, _v.z - f.pos.z); if (far > 0.12 && k < 0.75) { f.from.copy(f.pos); f.s0 = k; f.s = 1e-4; } }
-      if (f.s > 0) { f.s = air ? Math.max(f.s, (k - f.s0) / (1 - f.s0)) : 1; if (f.s >= 1) { f.pos.copy(_v); f.pos.y = y; f.s = 0; } else { const e = ease(f.s); f.pos.lerpVectors(f.from, _v, e); f.lift = Math.sin(Math.PI * f.s) * mix(o.lift, o.leap, run) * clamp(f.from.distanceTo(_v) / 0.7, 0.35, 1); f.pos.y = y + f.lift; } }
+      if (f.s > 0) { f.s = air ? Math.max(f.s, (k - f.s0) / (1 - f.s0)) : 1; if (G) _v.y = G(_v.x, _v.z); if (f.s >= 1) { f.pos.copy(_v); if (!G) f.pos.y = y; f.s = 0; } else { const e = ease(f.s); f.pos.lerpVectors(f.from, _v, e); f.lift = Math.sin(Math.PI * f.s) * mix(o.lift, o.leap, run) * clamp(f.from.distanceTo(_v) / 0.7, 0.35, 1); f.pos.y = (G ? f.pos.y : y) + f.lift; } }
       const dx = f.pos.x - x, dz = f.pos.z - z; f.out.set(dx * c - dz * s, f.pos.y - y, dx * s + dz * c);
     }
   }

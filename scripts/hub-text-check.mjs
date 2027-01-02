@@ -112,7 +112,7 @@ await p.evaluate(() => {
   document.getElementById('pause').classList.remove('hidden');
 });
 await shot('mau_tam_dung', sample);
-await p.evaluate(() => { document.getElementById('pause-mode').textContent = 'Luyện aim · Hạ bia'; document.getElementById('aim-tools').classList.remove('hidden'); document.getElementById('pause').classList.add('aim-open'); });
+await p.evaluate(() => { document.getElementById('pause-mode').textContent = 'Khởi động · Hạ bia'; document.getElementById('aim-tools').classList.remove('hidden'); document.getElementById('pause').classList.add('aim-open'); });
 for (const d of ['spray', 'clear']) { await p.click(`#aim-tools [data-drill="${d}"]`); await shot(`mau_tam_dung_aim_${d}`, sample); }
 await p.evaluate(() => {
   const $ = (i) => document.getElementById(i);

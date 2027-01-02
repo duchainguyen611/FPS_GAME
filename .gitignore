@@ -13,3 +13,15 @@ production/session-state/
 .scratch/
 .claude/agent-memory/
 .claude/worktrees/
+
+# Phim boss quay thử (hàng trăm MB), quay lại được bằng scripts/vuot-ai-quay-phim.mjs
+production/qa/evidence/vuot-ai/phim-ra-mat/*.mp4
+
+# Đồ nặng không thuộc game (người dùng 2027-01-02): phim quảng cáo, gói mẫu, giọng thu thô, ảnh so súng, tệp đo CPU
+/Trailer/
+/voice/
+/*.zip
+/production/qa/fp-compare/
+/production/qa/g0/
+/scripts/_*.mjs
+*.cpuprofile

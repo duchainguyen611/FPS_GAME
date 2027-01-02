@@ -49,10 +49,10 @@ export function material(l: Layer, yard = 0): THREE.Material {
   if (l === 'glow') return keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7) }), 'light');
   if (l === GLASS) return keep(new THREE.MeshBasicMaterial({ vertexColors: true, map: boardTexture() }), 'glass');
   if (l === BOARD || l === SIGN) { const map = l === SIGN ? signTexture() : boardTexture(); return keep(new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 }), l === SIGN ? 'khevong-sign-2' : 'khevong-sign'); }
-  if (l === MARK) { const m = keep(new THREE.MeshLambertMaterial({ map: markTexture(), vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'khevong-decal'); m.userData.roughness = 0.75; return m; }
+  if (l === MARK) { const m = keep(new THREE.MeshLambertMaterial({ map: markTexture(), vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -12 }), 'khevong-decal'); m.userData.roughness = 0.75; return m; }
   const o: Look | undefined = own ? { ...LOOK[l], ...own } : LOOK[l], skin = o?.photo ? photo(o.photo) : o?.skin ? mineSkin(o.skin) : null, map = skin?.map ?? (l in TILE ? surface(l as Skin) : null), m = keep(new THREE.MeshLambertMaterial({ map, vertexColors: true }), `khevong-${l}${own ? `-${yard}` : ''}`);
   if (map) { m.emissive.setHex(0xffffff); m.emissiveMap = map; m.emissiveIntensity = 0.03; }
-  if (l === GRIT) { m.transparent = true; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -1; }
+  if (l === GRIT) { m.transparent = true; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -6; }
   m.userData.roughness = o?.rough ?? 0.9; if (o?.metal) m.userData.metalness = o.metal; if (o?.surface !== undefined) m.userData.surface = o.surface; else if (!map) m.userData.surface = -1;
   if (skin?.normalMap) { m.userData.normalMap = skin.normalMap; m.userData.normalScale = o.normal ?? 1; } if (skin && 'roughnessMap' in skin && skin.roughnessMap) m.userData.roughnessMap = skin.roughnessMap; if (o?.untile !== undefined) m.userData.untile = o.untile;
   return m;
@@ -66,6 +66,11 @@ export function shadowMesh(xyz: number[], name: string): THREE.Mesh {
 let veil: THREE.MeshBasicMaterial | null = null;
 /** Lớp không đổ bóng: mặt đất, vết, đá rải, đèn, kính, biển mỏng. */
 const FLAT = new Set<Layer>(['dirt', 'glow', SOIL, GRIT, MARK, GLASS]);
+/**
+ * Lớp mềm không ghi độ sâu: hai mảng than cám, hai mạch bê tông cắt nhau nằm cùng một độ cao, ghi độ sâu thì chặn lẫn nhau từng điểm ảnh và
+ * nhấp nháy (người dùng 2027-01-02). Đặt ở đây chứ không trên vật liệu vì bản PBR của mức Cao được tạo lại từ vật liệu gốc (toPBR).
+ */
+const noDepth: THREE.Object3D['onBeforeRender'] = (_r, _s, _c, _g, m) => { if (m.transparent) m.depthWrite = false; };
 /** Xuất mỗi lớp của bộ gom thành một lưới; `cast`: các lớp có đổ bóng không. */
 export const kitMeshes = (k: Kit, name: string, cast = true) => drain(kitWork(k, name, cast));
 /** Như {@link kitMeshes} (mặc định không đổ bóng) nhưng nghỉ được sau mỗi lớp; `yard`: lấy đất, đá riêng của sân này. */
@@ -75,7 +80,7 @@ export function* kitWork(k: Kit, name: string, cast = false, yard = 0): Work<THR
     const mesh = new THREE.Mesh(k.geometry(l)!, material(l, yard)), lit = l !== 'glow' && l !== GLASS;
     mesh.name = `${name}-${l}`; mesh.receiveShadow = lit; mesh.castShadow = cast && !FLAT.has(l);
     if (!lit || SOFT.has(l)) mesh.userData.noBulletHoles = true;
-    if (SOFT.has(l)) mesh.renderOrder = l === GRIT ? -3 : -2;   // lớp mềm chồng đúng thứ tự: đá rải, vết, rồi vũng nước
+    if (SOFT.has(l)) { mesh.renderOrder = l === GRIT ? -3 : -2; mesh.onBeforeRender = noDepth; }   // lớp mềm chồng đúng thứ tự: đá rải, vết, rồi vũng nước
     group.add(mesh); yield 'xuất lớp';
   }
   return group;

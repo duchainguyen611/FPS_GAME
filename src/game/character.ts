@@ -23,6 +23,9 @@ export interface WeaponState {
 /** Sức chứa băng đang lắp. */
 export const magOf = (w: WeaponState) => w.cap ?? w.def.mag;
 
+/** Lóa mắt: trắng kín rồi tan dần ở cuối. Đoạn tan dài `tail` giây, lóa ngắn thì bằng phần `share` của cả lần lóa. */
+export const BLIND_FADE = { tail: 1.5, share: 0.5 };
+
 export const RADIUS = 0.4;
 export const STAND_H = 1.8;
 export const CROUCH_H = 1.3;
@@ -110,6 +113,8 @@ export class Character {
   dmgGiven = new Map<number, { dmg: number; hits: number }>();
   dmgTaken = new Map<number, { dmg: number; hits: number }>();
   slots: Partial<Record<Slot, WeaponState>> = {};
+  /** Súng chính thứ hai đang cất (Vượt ải: súng tạo tác hoặc khẩu thường, bấm 1 lần nữa để đổi). Ô `slots.primary` luôn là khẩu đang dùng. */
+  stowed: WeaponState | null = null;
   current: Slot = 'secondary';
   lastSlot: Slot = 'knife';
   /** Lựu đang mang (theo thứ tự mua). */
@@ -229,6 +234,11 @@ export class Character {
 
   isReloading(time: number) { return time < this.reloadEnd; }
   isBlind(time: number) { return time < this.blindUntil; }
+  /** Độ trắng màn hình khi lóa: 1 = trắng kín, tan êm về 0 đúng lúc hết lóa. */
+  blindness(time: number) {
+    const k = clamp((this.blindUntil - time) / Math.max(1e-3, Math.min(BLIND_FADE.tail, this.blindDur * BLIND_FADE.share)), 0, 1);
+    return k * k * (3 - 2 * k);
+  }
 
   /** Độ tản hiện tại (độ). */
   inaccuracy(): number {
@@ -284,6 +294,7 @@ export class Character {
       this.kit = false;
       this.grenades = [];
       this.slots = { secondary: newWeapon(DEFAULT_PISTOL[side]), knife: newWeapon('dao') };
+      this.stowed = null;
     } else {
       // Người sống sót giữ súng; đạn dự trữ được bù đầy
       for (const s of ['primary', 'secondary'] as Slot[]) {
@@ -335,6 +346,17 @@ export class Character {
     if (this.action) return;
     this.lastSlot = this.current;
     this.current = slot;
+    this.raise(time);
+  }
+  /** Đang cầm súng chính: cất nó, rút khẩu súng chính thứ hai. false: không có khẩu thứ hai, đang cầm thứ khác hoặc đang dở tay. */
+  swapPrimary(time: number): boolean {
+    if (!this.stowed || !this.slots.primary || this.current !== 'primary' || this.action) return false;
+    [this.slots.primary, this.stowed] = [this.stowed, this.slots.primary];
+    this.raise(time);
+    return true;
+  }
+  /** Bắt đầu rút vũ khí ở ô đang cầm: bỏ mọi việc dở của món trước. */
+  private raise(time: number) {
     this.muffle = null;
     this.reloadEnd = 0;
     this.recoil = 0;

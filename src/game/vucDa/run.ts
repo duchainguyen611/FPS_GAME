@@ -7,7 +7,7 @@ import { ROUTE } from '../../world/kheVong/layout';
 import { BOSS_IDS, type BossKind } from './zodiac';
 
 /**
- * Lượt vượt 12 tầng (KheVong_23.md mục 1–4): thứ tự boss, chỉ số theo tầng và vòng đời lượt. Ấn được chọn sau mỗi ải nằm ở an.ts.
+ * Lượt vượt 12 tầng (KheVong_23.md mục 1–4): thứ tự boss, chỉ số theo tầng và vòng đời lượt. Ấn được chọn lúc mở màn và sau mỗi ải nằm ở an.ts.
  * Phần thuần, không phụ thuộc Game / Three.
  */
 export const FLOORS = BOSS_IDS.length;
@@ -18,19 +18,21 @@ export class Rng {
 }
 export function shuffle<T>(list: readonly T[], rand: () => number): T[] { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-/** active: đang chơi; suspended: đã lưu, chờ tiếp tục; failed: cả đội gục; cleared: hạ đủ 12 boss. Hai trạng thái sau khoá vĩnh viễn. */
+/** active: đang chơi; suspended: bản đã lưu ở thang dây trực thăng, chơi tiếp được; failed: cả đội gục; cleared: hạ đủ 12 boss. Hai trạng thái sau xoá bản lưu và khoá vĩnh viễn. */
 export type RunStatus = 'active' | 'suspended' | 'failed' | 'cleared';
 export interface Run {
   id: string; seed: number; status: RunStatus; revision: number;
   /** 12 boss theo tầng, đúng thứ tự các sân trên tuyến. */ order: BossKind[];
-  /** Ấn đã lấy = số tầng đã qua. */ seals: number;
-  /** Mốc ấn của từng lần chọn, sau ải 1…11. */ tiers: SealTier[];
+  /** Số tầng đã qua (chỉ số cộng thêm theo số này; ấn chọn lúc mở màn không tính). */ seals: number;
+  /** Mốc ấn của 12 lần chọn: ô 0 là lúc mở màn, ô `f` là sau ải `f` (1…11). */ tiers: SealTier[];
 }
-/** Lịch mốc ấn cũ, cùng thứ tự cho mọi mức: giờ là số ấn mỗi mốc của một lượt, và là lịch của lượt lưu từ trước khi có `tiers`. */
+/** Lịch 11 mốc cũ, sau ải 1…11: chỉ còn dùng cho lượt lưu từ trước khi có `tiers`. */
 export const OLD_TIERS = AN.schedule as SealTier[];
-/** Mốc của 11 lần chọn (người dùng 2026-12-30): lần đầu theo mức chơi (Dễ bạc, Thường vàng, Khó kim cương), các lần sau xáo ngẫu nhiên; cả lượt vẫn 6 bạc, 3 vàng, 2 kim cương. */
+/** Lượt lưu từ trước 2027-01-01 chưa có lần chọn lúc mở màn: chèn ô 0 (đã qua, không dùng tới) để các ải sau giữ đúng mốc cũ. */
+export const fullTiers = (tiers: readonly SealTier[] = OLD_TIERS): SealTier[] => (tiers.length < FLOORS ? ['bac', ...tiers] : [...tiers]);
+/** Mốc của 12 lần chọn (người dùng 2027-01-01): lần đầu ngay lúc mở màn theo mức chơi (Dễ bạc, Thường vàng, Khó kim cương), các lần sau xáo ngẫu nhiên; cả lượt 5 bạc, 4 vàng, 3 kim cương. */
 export function tierPlan(seed: number, tier: Tier): SealTier[] {
-  const first = AN.first[tier] as SealTier, rest = [...OLD_TIERS];
+  const first = AN.first[tier] as SealTier, rest = (Object.entries(AN.count) as [SealTier, number][]).flatMap(([t, n]) => Array<SealTier>(n).fill(t));
   rest.splice(rest.indexOf(first), 1);
   return [first, ...shuffle(rest, new Rng(seed ^ 0x5ea1b0c5).next)];
 }

@@ -11,7 +11,7 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } });
 });
 
-describe('Luyện aim: chọn chỗ hiện bia', () => {
+describe('Khởi động: chọn chỗ hiện bia', () => {
   const eye = { x: 0, y: 0, z: 0 };
   const spots: Spot[] = [];
   for (let x = -28; x <= 28; x += 2) for (let z = -28; z <= 28; z += 2) spots.push({ x, y: 0, z });
@@ -47,7 +47,7 @@ describe('Luyện aim: chọn chỗ hiện bia', () => {
   });
 });
 
-describe('Luyện aim: đếm và chấm điểm', () => {
+describe('Khởi động: đếm và chấm điểm', () => {
   it('súng săn nhiều viên bi trúng cùng lúc chỉ tính một phát trúng', () => {
     const t = new Tally();
     t.shot(); t.hit(1); t.hit(1); t.hit(1); t.shot(); t.kill(true); t.kill(false);
@@ -72,7 +72,7 @@ describe('Luyện aim: đếm và chấm điểm', () => {
   });
 });
 
-describe('Luyện aim: nhớ lựa chọn và kỷ lục', () => {
+describe('Khởi động: nhớ lựa chọn và kỷ lục', () => {
   it('mỗi bài chỉ hiện lựa chọn có thật, giá trị mặc định luôn hợp lệ', () => {
     for (const d of DRILL_IDS) for (const o of AIM_DRILLS[d].options) expect(AIM_OPTIONS[o].values.map(([v]) => v)).toContain(DEFAULT_AIM[o]);
   });

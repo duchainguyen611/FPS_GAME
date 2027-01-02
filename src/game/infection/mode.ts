@@ -193,7 +193,15 @@ export class InfectionMode {
     this.syncMatch();
   }
 
-  /** Ghi một đòn để hiện số sát thương cho người đánh (người dùng 2026-12-28: như Vượt ải). */
+  /** Cận chiến sát mặt dễ đưa ngực đối phương ra ngoài khung hình. Hiện riêng từng nhát trên HUD hai bên. */
+  private meleeDamage(att: Character, vic: Character, dealt: number) {
+    if (dealt <= 0) return;
+    const offset = (vic.pos.x - att.pos.x) * Math.cos(att.yaw) - (vic.pos.z - att.pos.z) * Math.sin(att.yaw);
+    this.g.ui(att, 'infMelee', dealt, Math.abs(offset) > 0.3 ? Math.sign(offset) : 0);
+    this.g.ui(vic, 'infMelee', -dealt);
+  }
+
+  /** Gộp sát thương súng, lựu và dao trong cùng nhịp để vẽ lên vị trí trúng. */
   private noteDamage(att: Character, vic: Character, dmg: number, head: boolean) {
     if (!att.human || !(dmg > 0)) return;
     const key = `${att.id}:${vic.id}`, d = this.dealt.get(key);
@@ -819,7 +827,7 @@ export class InfectionMode {
     if (r === 'hero') {
       const h = HEROES[this.slot(v).hero!], guard = this.rules.skillActive(v.id, 'Q') ? h.q.takenMul : 1;
       const dmg = Math.round(this.rules.heroDamage(v.id, c.id, a.dmg) * guard);
-      this.noteDamage(c, v, Math.min(dmg, v.health), false);
+      this.meleeDamage(c, v, Math.min(dmg, v.health));
       v.health -= dmg;
       c.damageDealt += dmg;
       this.g.ui(c, 'hit', false, v.health <= 0, false, Math.min(60, dmg / 20));
@@ -1029,13 +1037,17 @@ export class InfectionMode {
     this.rules.interrupt(vic.id);
     if (SKILL.shadeReveal && this.hidden(vic)) s.revealUntil = this.rules.time + SKILL.shadeReveal;
     const dealt = Math.min(dmg, vic.health);
-    this.noteDamage(att, vic, dealt, head);
+    if (cause === 'hero') this.meleeDamage(att, vic, dealt);
+    else this.noteDamage(att, vic, dealt, head);
     vic.health -= dmg;
     vic.lastHurtTime = this.g.time;
     vic.lastHurtFrom.copy(att.pos);
     att.damageDealt += dealt;
     vic.damageThisRound.set(att.id, (vic.damageThisRound.get(att.id) ?? 0) + dealt);
-    if (cause !== 'hero') this.rules.dealt(att.id, dealt); else if (dealt > 0) this.rules.bladeHit(att.id);
+    if (cause !== 'hero') {
+      const points = this.rules.dealt(att.id, dealt);
+      if (points) this.g.ui(att, 'infScore', points);
+    } else if (dealt > 0) this.rules.bladeHit(att.id);
     if (!raw && def.kind !== 'grenade') this.knock(att, vic, base, cause, bullet ? Math.min(mods.push, tier?.push ?? 1) : KNOCKBACK.resistAll ? mods.push : 1);
     const dead = vic.health <= 0;
     this.g.ui(att, 'hit', head, dead, false, Math.min(60, dmg / (cause === 'hero' ? 20 : 1)));

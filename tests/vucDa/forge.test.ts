@@ -13,7 +13,7 @@ function range(id: WeaponId, at: [number, number][], big = false) {
   const b = bench('thuong', 7, 5), m = b.mode, c = b.chars[0];
   m.jump(STAGE_FLOOR); m['startWave'](0); m['groups'] = []; m.mobs.clear();
   for (const o of b.chars) m.slot(o).guard = 1e9;
-  m.slot(c).took = [id]; m.slot(c).gun.primary = id; m['arm'](c); c.current = 'primary'; c.drawEnd = 0; c.nextFire = 0;
+  m.slot(c).took = [id]; m.slot(c).gun.relic = true; m['arm'](c); c.current = 'primary'; c.drawEnd = 0; c.nextFire = 0;
   const mid = m.midYard(), open = (x: number, z: number) => m.fits(x, m.floorAt(x, z), z);
   // Tìm một dải trống thật trong sân để bắn dọc theo −Z
   const spots: { x: number; z: number }[] = [];
@@ -33,8 +33,8 @@ describe('súng lò rèn', () => {
     for (const id of ['forge_crossbow', 'forge_cannon', 'forge_flame', 'forge_drum', 'forge_ray'] as const) {
       const d = WEAPONS[id], shot = d.damage * (d.pellets ?? 1) * pveMul(d), dps = (shot * d.mag) / ((d.mag * 60) / d.rpm + d.reloadTime);
       expect(GIFTS[id].set).toBe('forge'); expect(d.name).toBe(GIFTS[id].name); expect(dps, id).toBeCloseTo(200 * d.forge!, 0);
-      const { m, c } = range(id, []); expect(c.slots.primary!.def.id).toBe(id);
-      expect(m.request(c, 'gun', 'ak47')).toBe(false);
+      const { m, c } = range(id, []), mate = m.host.chars[1]; expect(c.slots.primary!.def.id).toBe(id);
+      m['setPhase']('prep', 20); expect(m.shopping).toBe(true); expect(m.request(mate, 'gun', id), 'kho không phát').toBe(false); expect(m.request(c, 'gun', id)).toBe(true);
     }
   });
   it('Nỏ Năm Tên: tên xuyên thêm đúng số quái ghi trên ấn', () => {

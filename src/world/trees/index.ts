@@ -7,6 +7,7 @@ import { buildBeds, type Bed } from './beds';
 import { TreeKit, type Room } from './kit';
 import POTTED from './potted.json';
 import ROOM_JSON from './room.json';
+import { addRowPots } from '../maps/houseRows';
 import { BIG, leanAt, type TreeMap } from './spots';
 import { almond, banyan, bonsai, dipterocarp, flamboyant, willow } from './species';
 
@@ -106,7 +107,7 @@ export function buildTrees(id: TreeMap): THREE.Mesh[] {
     // Bốn chậu bonsai lớn: tán nằm trọn trong hộp "foliage" cũ (x −0,92…+0,59, y 3…4,22, z −0,66…+0,39 quanh tâm chậu)
     BONSAI.forEach(([x, z], i) => bonsai(big, [[x + 0.06, 2.62, z], [x - 0.2, 2.95, z - 0.08], [x + 0.12, 3.32, z - 0.14], [x - 0.16, 3.68, z - 0.08], [x - 0.08, 4, z]], 0.1, [[x - 0.52, 3.3, z - 0.18, 0.4], [x + 0.26, 3.56, z - 0.14, 0.33], [x - 0.5, 3.82, z - 0.06, 0.29], [x - 0.08, 4.08, z, 0.33]], 31 + i));
     RELICS.filter((r) => r.kind === 'chau').forEach((r, i) => relicBonsai(big, r, 41 + i));
-  } else POTS[id].forEach((p, i) => potted(small, p, i, fit?.pots[i] ?? [0, 0, 1, -99, 99]));
+  } else for (const [x, y, z, p, i] of addRowPots(id, POTS[id].map((q, k) => [q[0], q[1], q[2], q, k] as const))) potted(small, [x, y, z, p[3], p[4]], i, fit?.pots[i] ?? [0, 0, 1, -99, 99]);   // chậu đi theo dãy nhà kéo vào sân
   small.ground = -Infinity;
   const bed = buildBeds(BEDS[id], small);
   return [...big.meshes('cay-pho'), ...small.meshes('cay-chau', false), ...(bed ? [bed] : [])];

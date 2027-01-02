@@ -1,4 +1,4 @@
-/** Luyện aim: chạy thật cả ba bài bằng một "người chơi máy" ngắm chuẩn, đối chiếu số trên HUD với số đếm riêng, chụp ảnh từng bài.
+/** Khởi động: chạy thật cả ba bài bằng một "người chơi máy" ngắm chuẩn, đối chiếu số trên HUD với số đếm riêng, chụp ảnh từng bài.
  *  node scripts/aim-check.mjs [thư mục ảnh] [rộng=1920] [cao=1080]. Đặt SHOT_URL để dùng máy chủ đang chạy. CHI=clear,reflex,spray,xem,bam: chỉ làm phần đó (bam: bấm thật từ sảnh, tạm dừng đổi bài, đổi súng, thoát). */
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -129,10 +129,10 @@ if (want('bam')) {
   await p.waitForFunction(() => !window.__game.paused); await p.keyboard.press('KeyB'); await p.waitForTimeout(400); if (!await p.evaluate(() => window.__game.buyMenu.open)) await p.keyboard.press('KeyB'); await p.waitForTimeout(500); await shot('bam_B'); await p.evaluate(() => { const g = window.__game; g.buy(g.player, 'm4a4', true); }); await p.keyboard.press('KeyB'); await p.waitForTimeout(300); v = await st();
   ok(v.gun === 'm4a4' && v.saved.gun === 'm4a4', `Đổi súng lúc tập: cầm ${v.gun}, lần sau vào vẫn khẩu đó`);
   await pause(); await p.click('#quit'); await p.waitForTimeout(600); v = await st();
-  ok(!v.drill && v.menu && v.scr === 'aim' && !/\baim\b/.test(v.body), `Về màn hình chính: đúng màn Luyện aim, không còn dấu vết bài tập (${v.scr}, "${v.body}")`);
+  ok(!v.drill && v.menu && v.scr === 'aim' && !/\baim\b/.test(v.body), `Về màn hình chính: đúng màn Khởi động, không còn dấu vết bài tập (${v.scr}, "${v.body}")`);
   await p.click('.hub-tab[data-screen="fun"]'); await p.click('#deathmatch'); await p.click('#dm-start');
   await p.waitForFunction(() => window.__game.match?.deathmatch, null, { timeout: 60000 }); await p.waitForTimeout(500); v = await st();
-  ok(!v.drill && !/\baim\b/.test(v.body), 'Vào Tử chiến ngay sau đó: không lẫn giao diện Luyện aim');
+  ok(!v.drill && !/\baim\b/.test(v.body), 'Vào Tử chiến ngay sau đó: không lẫn giao diện Khởi động');
 }
 console.log(fails ? `CÒN ${fails} LỖI` : 'XONG, không lỗi');
 await b.close(); await server?.close();

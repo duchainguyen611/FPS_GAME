@@ -12,8 +12,13 @@ import { hash, noise, type V3 } from '../saPa/kit';
 export const OUTSIDE_LIGHT = {
   /** Nắng, trời, ánh hắt (tuyến tính): khớp nắng chiều của game, chỗ khuất sáng hơn trong phố một chút vì trống trải. */
   sun: [1.16, 1.03, 0.82] as V3, sky: [0.27, 0.33, 0.41] as V3, bounce: [0.1, 0.1, 0.085] as V3,
-  /** Từ quãng này (m) độ sâu được nén lại để vẽ xa hơn tầm máy quay 400 m mà không bị cắt. */
-  deep: 300,
+  /**
+   * Từ quãng này (m) độ sâu được chia lại cho cảnh xa (xem {@link PUT}). Phải xa hơn mọi chỗ của phố nhìn từ trong
+   * map (xa nhất: góc chéo Thành Phố ~212 m), vì phố vẫn ghi độ sâu thường.
+   */
+  deep: 230,
+  /** Xa nhất còn chia nấc (m, bằng tầm xa của máy quay CAMERA_VIEW.far), và quãng đầu (theo log khoảng cách) chuyển dần từ cách chia thường sang chia đều. */
+  end: 2600, ease: 0.25,
 };
 /** Khí trời của một cảnh: bắt đầu mờ, độ dài mờ (m), sắc xanh của quãng giữa; `mist`: sương đọng dưới thung từ quãng `from`, tan ở độ cao `y` + `thick`. */
 export interface Haze { from: number; len: number; tint: V3; mist?: { y: number; thick: number; k: number; from: number } }
@@ -25,13 +30,24 @@ const unit = (v: readonly number[]) => { const l = Math.hypot(v[0], v[1], v[2]);
 /** Hướng tới mặt trời. */
 export const SUN_DIR = unit(LIGHTING.sunPosition) as V3;
 
-/** GLSL đặt đỉnh: xa hơn {@link OUTSIDE_LIGHT.deep} thì nén độ sâu (vẫn đúng thứ tự trước sau) để không bị mặt cắt xa xén. */
+/** Bề rộng quãng xa theo log, và phần nấc chia đều: độ dốc đầu quãng bằng cách chia thường (không gãy khúc), tổng đúng bằng số nấc còn lại. */
+const SPAN = Math.log(OUTSIDE_LIGHT.end / OUTSIDE_LIGHT.deep), EASED = OUTSIDE_LIGHT.ease * (1 - Math.exp(-SPAN / OUTSIDE_LIGHT.ease)), EVEN = (1 - EASED) / (SPAN - EASED);
+
+/**
+ * GLSL đặt đỉnh: xa hơn {@link OUTSIDE_LIGHT.deep} thì chia lại độ sâu, vẫn đúng thứ tự trước sau và không bị mặt cắt xa xén.
+ * Bộ nhớ độ sâu 24 bit chỉ còn vài nghìn nấc cho mọi thứ ở xa; chia theo 1/khoảng cách như thường thì ở 500 m mỗi nấc dày hơn 1 m, chân
+ * rừng và sườn núi tranh nhau từng điểm ảnh nên nhấp nháy (người dùng 2027-01-02). Ở đây các nấc rải theo log khoảng cách: nấc ở 500 m
+ * mỏng đi hơn 3 lần, ở 1 km hơn 6 lần. Tam giác ở xa nhỏ so với khoảng cách nên nội suy thẳng giữa các đỉnh vẫn đúng.
+ */
 export const PUT = /* glsl */ `
 vec4 put(vec3 p) {
   vec4 v = viewMatrix * vec4(p, 1.0), q = projectionMatrix * v; float d = -v.z;
   if (d > ${f(OUTSIDE_LIGHT.deep)}) {
     if (projectionMatrix[0][2] != 0.0 || projectionMatrix[1][2] != 0.0) q.z = min(q.z, q.w * 0.99999);   // máy quay phản chiếu của mặt hồ
-    else { float zI = 0.999999, zD = -projectionMatrix[2][2] + projectionMatrix[3][2] / ${f(OUTSIDE_LIGHT.deep)}; q.z = (zI + (zD - zI) * ${f(OUTSIDE_LIGHT.deep)} / d) * q.w; }
+    else {
+      float zI = 0.999999, zD = -projectionMatrix[2][2] + projectionMatrix[3][2] / ${f(OUTSIDE_LIGHT.deep)}, x = min(log(d / ${f(OUTSIDE_LIGHT.deep)}), ${f(SPAN)});
+      q.z = (zD + (zI - zD) * (${f(EVEN)} * x + ${f((1 - EVEN) * OUTSIDE_LIGHT.ease)} * (1.0 - exp(-x / ${f(OUTSIDE_LIGHT.ease)})))) * q.w;
+    }
   }
   return q;
 }`;
@@ -256,13 +272,19 @@ export function waterSheet(rim: Rim, y: number, rings: number[], N: number, shor
   return g;
 }
 
+/**
+ * GLSL viền lá: bộ đệm khử răng cưa nhiều mẫu thì viền phủ một phần số mẫu (alphaToCoverage), không thì cắt cứng như thường. Cắt cứng ở rừng xa là
+ * cả điểm ảnh đổi từ lá sang núi khi nhích chuột, cả sườn núi lấp lánh (người dùng 2027-01-02).
+ */
+const SOFT = /* glsl */ `uniform float uMany;
+float soft(float a, float cut) { float e = uMany > 0.5 ? clamp((a - cut) / max(fwidth(a), 1e-3) + 0.5, 0.0, 1.0) : step(cut, a); if (e < 0.02) discard; return e; }`;
 /** Cây của cảnh ngoài: mỗi cây một tấm ảnh luôn quay mặt về người nhìn, tất cả một lệnh vẽ. */
 export class Trees {
   private a: number[] = []; private b: number[] = []; private c: number[] = [];
   get count() { return this.a.length / 4; }
   /** Chân từng cây [x, y, z, rộng] nối nhau (cho test). */
   get feet(): readonly number[] { return this.a; }
-  /** Chân cây (x, y, z), rộng `w`, cao `h`; `uv` ô ảnh; `v` độ sáng, `warm` ngả vàng (−1…1); `sway` mức đung đưa. */
+  /** Chân cây (x, y, z), rộng `w`, cao `h`; `uv` ô ảnh; `v` độ sáng, `warm` ngả vàng (−1…1); `sway` mức đung đưa; −1: mảng tán bám sườn núi, chân tan dần vào đất. */
   add(x: number, y: number, z: number, w: number, h: number, uv: readonly number[], v = 1, warm = 0, sway = 1) {
     const flip = hash(x, z, 5) < 0.5;
     this.a.push(x, y, z, w); this.b.push(h, v, warm, sway); this.c.push(flip ? uv[2] : uv[0], uv[1], flip ? uv[0] : uv[2], uv[3]);
@@ -273,26 +295,30 @@ export class Trees {
     A('aAt', this.a); A('aLook', this.b); A('aUv', this.c); g.instanceCount = this.count;
     const time = { value: 0 }, L = OUTSIDE_LIGHT;
     const m = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, uniforms: { map: { value: tex }, uTime: time },
-      vertexShader: /* glsl */ `attribute vec4 aAt, aLook, aUv; uniform float uTime; varying vec3 vP, vN; varying vec2 vT; varying vec4 vL; ${PUT}
+      side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: tex }, uTime: time, uMany: { value: 0 } },
+      vertexShader: /* glsl */ `attribute vec4 aAt, aLook, aUv; uniform float uTime; varying vec3 vP, vN; varying vec2 vT; varying vec4 vL; varying float vFoot; ${PUT}
 void main() {
   vec3 to = cameraPosition - aAt.xyz; float d = length(to); to = normalize(vec3(to.x, 0.0, to.z) + vec3(1e-4, 0.0, 0.0));
   vec3 right = vec3(to.z, 0.0, -to.x), p = aAt.xyz + right * position.x * aAt.w + vec3(0.0, position.y * aLook.x, 0.0);
-  p += right * sin(uTime * 0.9 + aAt.x * 0.23 + aAt.z * 0.31) * position.y * position.y * aLook.x * 0.012 * aLook.w;
+  p += right * sin(uTime * 0.9 + aAt.x * 0.23 + aAt.z * 0.31) * position.y * position.y * aLook.x * 0.012 * max(aLook.w, 0.0);
   vP = p; vN = to * 0.75 + right * position.x * 1.5 + vec3(0.0, position.y * 0.9 - 0.05, 0.0); vT = mix(aUv.xy, aUv.zw, vec2(position.x + 0.5, position.y)); vL = vec4(aLook.y, aLook.z, position.y, d);
-  gl_Position = put(p);
+  // Mọi điểm của tấm cây lấy độ sâu bằng khoảng cách tới gốc (kéo dọc tia nhìn nên hình không đổi): cây gần nằm trọn trước cây xa. Hai tấm phẳng
+  // đứng sát nhau thì cắt xuyên nhau, dải giao nhau nhấp nháy theo mỗi lần nhích chuột.
+  // Mảng tán bám sườn còn nhích lại gần để không cắt vào sườn: ở 300–900 m đường cắt ấy lấp lánh, chân mảng tan dần thay cho nó.
+  float away = length(aAt.xz - cameraPosition.xz); vFoot = aLook.w < 0.0 ? position.y : 1.0;
+  gl_Position = put(cameraPosition + (p - cameraPosition) * (away - (aLook.w < 0.0 ? 0.15 * aAt.w : 0.0)) / max(length(p.xz - cameraPosition.xz), 1e-3));
 }`,
-      fragmentShader: /* glsl */ `uniform sampler2D map; varying vec3 vP, vN; varying vec2 vT; varying vec4 vL;
+      fragmentShader: /* glsl */ `uniform sampler2D map; varying vec3 vP, vN; varying vec2 vT; varying vec4 vL; varying float vFoot; ${SOFT}
 ${skyGlsl(map, haze)}
 void main() {
-  vec4 t = texture2D(map, vT); if (t.a < mix(0.45, 0.2, smoothstep(40.0, 260.0, vL.w)) + 0.1 * smoothstep(300.0, 700.0, vL.w)) discard;
+  vec4 t = texture2D(map, vT); float cut = mix(0.45, 0.2, smoothstep(40.0, 260.0, vL.w)) + 0.1 * smoothstep(300.0, 700.0, vL.w), edge = soft(t.a * smoothstep(0.18, 0.42, vFoot), cut);
   vec3 c = t.rgb * vL.x * mix(vec3(1.0), vec3(1.22, 1.06, 0.7), vL.y), n = normalize(vN);
   float dif = max(dot(n, SUN), 0.0) * 0.8 + 0.12;
   c *= ${v3(L.sun)} * dif + ${v3(L.sky)} * (0.72 + 0.4 * vL.z) + ${v3(L.bounce)};
-  gl_FragColor = vec4(air(c * mix(0.62, 1.0, smoothstep(0.0, 0.3, vL.z)), vP), 1.0);${END}
+  gl_FragColor = vec4(air(c * mix(0.62, 1.0, smoothstep(0.0, 0.3, vL.z)), vP), edge);${END}
 }` });
     const o = sceneryMesh(g, m, name);
-    o.onBeforeRender = () => { time.value = (performance.now() / 1000) % 7200; };
+    o.onBeforeRender = (r) => { time.value = (performance.now() / 1000) % 7200; m.uniforms.uMany.value = (r.getRenderTarget()?.samples ?? 0) > 0 ? 1 : 0; };
     return o;
   }
 }
@@ -324,20 +350,20 @@ export class Palms {
     const g = new THREE.BufferGeometry(), A = (a: number[], s: number) => new THREE.Float32BufferAttribute(a, s), time = { value: 0 }, L = OUTSIDE_LIGHT;
     g.setAttribute('position', A(this.p, 3)); g.setAttribute('normal', A(this.n, 3)); g.setAttribute('uv', A(this.u, 2)); g.setAttribute('color', A(this.c, 3)); g.setIndex(this.i);
     const m = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, vertexColors: true, uniforms: { map: { value: tex }, uTime: time },
+      side: THREE.DoubleSide, vertexColors: true, alphaToCoverage: true, uniforms: { map: { value: tex }, uTime: time, uMany: { value: 0 } },
       vertexShader: /* glsl */ `uniform float uTime; varying vec3 vP, vN; varying vec2 vT; varying float vL, vD; ${PUT}
 void main() { vec3 p = position; float w = sin(uTime * 1.1 + p.x * 0.6 + p.z * 0.4); p += vec3(w * 0.05, w * 0.07, 0.0) * smoothstep(0.0, 1.0, uv.x * 2.0); vP = p; vN = normal; vT = uv; vL = color.r; vD = length(p - cameraPosition); gl_Position = put(p); }`,
-      fragmentShader: /* glsl */ `uniform sampler2D map; varying vec3 vP, vN; varying vec2 vT; varying float vL, vD;
+      fragmentShader: /* glsl */ `uniform sampler2D map; varying vec3 vP, vN; varying vec2 vT; varying float vL, vD; ${SOFT}
 ${skyGlsl(map, haze)}
 void main() {
-  vec4 t = texture2D(map, vT); if (t.a < mix(0.42, 0.2, smoothstep(10.0, 90.0, vD))) discard;
+  vec4 t = texture2D(map, vT); float edge = soft(t.a, mix(0.42, 0.2, smoothstep(10.0, 90.0, vD)));
   vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = t.rgb * vL;
   float d = dot(n, SUN), back = max(-d * sign(dot(n, V)), 0.0);
   c = c * (${v3(L.sun)} * (max(abs(d) * step(0.0, d * dot(n, V)), 0.0) * 0.9 + 0.1) + ${v3(L.sky)} * (0.65 + 0.35 * abs(n.y)) + ${v3(L.bounce)}) + c * vec3(0.9, 1.0, 0.3) * back * 0.55;   // nắng xuyên qua lá
-  gl_FragColor = vec4(air(c, vP), 1.0);${END}
+  gl_FragColor = vec4(air(c, vP), edge);${END}
 }` });
     const o = sceneryMesh(g, m, name);
-    o.onBeforeRender = () => { time.value = (performance.now() / 1000) % 7200; };
+    o.onBeforeRender = (r) => { time.value = (performance.now() / 1000) % 7200; m.uniforms.uMany.value = (r.getRenderTarget()?.samples ?? 0) > 0 ? 1 : 0; };
     return o;
   }
 }

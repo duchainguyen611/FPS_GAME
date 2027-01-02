@@ -22,6 +22,8 @@ export interface Device {
   id: number; /** Mốc trên sân: 'W1', '2A'… */ tag: string; look: DeviceLook; act: DeviceAct; label: string;
   x: number; y: number; z: number; state: DeviceState;
   /** Máu còn lại của đồ bắn vỡ, 0…1. */ hp: number; until: number; user: number;
+  /** Boss bắt đầu làm ra món này lúc nào (giờ trận); bỏ trống: máy móc của sân. Xem {@link MADE}. */ born?: number;
+  /** Máy móc của sân bắt đầu trồi từ nền lên lúc nào (giờ trận); bỏ trống: đồ có sẵn hoặc đồ boss làm. Xem {@link RISE}. */ up?: number;
   /** 1: đây là cái ĐÚNG và dấu hiệu đang hiện ra (mô đất rung, gương không bóng, vỏ có nhịp tim, van đúng ký hiệu); 0: không có dấu hiệu. */ tell: 0 | 1;
 }
 /**
@@ -38,9 +40,22 @@ export const LOOKS: Record<DeviceLook, LookSpec> = {
   belt: L(1.6, 0, 0.5), crackbox: L(0.9, 0, 1.6, 0.9), scale: L(0.7, 0, 1.4, 0.6), weight: L(0.65, 1.6, 3.2, 0.5), feather: L(0.5, 0.6, 2.4, 0.35), plank: L(1.5, 0, 0.14), latch: L(0.5, 0, 1.3, 0.5),
   horn: L(0.6, 0, 2.2, 0.5), rod: L(0.4, 0, 3.4, 0.4), insulator: L(0.55, 0.8, 2.6, 0.45), pole: L(0.5, 0, 2.2, 0.45), pillar: L(1, 0, 3, 0), button: L(0.5, 0.5, 1.6, 0.45), beacon: L(0.4, 0, 0.1), cart: L(1.3, 0, 1.8, 0),
 };
+/**
+ * Đồ do boss làm ra (người dùng 2027-01-02: "nếu là vật cứng ở map thì thôi còn không thì phải để boss làm ra chứ không tự hiện"): mất bao lâu từ lúc boss ra tay
+ * tới lúc món đó xong (giây). Loại không có ở đây là máy móc của sân: lúc bắn quái con chưa có, tới hình thái của nó thì trồi từ nền lên (xem {@link RISE}), rồi đứng yên tới hết trận.
+ */
+export const MADE: Partial<Record<DeviceLook, number>> = { mound: 1.1, bellshadow: 1, mirror: 1.25, shell: 1.15, crystal: 1.15, crystalHigh: 1.3, hook: 1.6, feather: 0.9, crackbox: 1.25, hotvalve: 1.1 };
+/** Máy móc mà boss gắn thêm một phần vào: bệ đá nhận lông ghim, van bị đóng băng. Bản thân nó trồi lên trước như đồ của sân. */
+export const KEPT: Partial<Record<DeviceLook, true>> = { feather: true, hotvalve: true };
+/** Đồ cứng mà xong việc là thành mảnh vỡ: sang hình thái khác thì để nguyên đống vỡ, không lành lại. */
+export const SHATTER: Partial<Record<DeviceLook, true>> = { vase: true, insulator: true, feather: true };
+/** Máy móc của sân trồi từ nền lên mất bao lâu (giây). Người dùng 2027-01-02: "lúc bắn quái con không có thì bạn thêm hiệu ứng để nó xuất hiện nhé không xuất hiện bất thình lình". */
+export const RISE = 1;
+/** Món này đã đứng đó thật chưa: đồ đang trồi lên hay boss đang làm dở thì chưa chắn đường, chưa che tầm nhìn. */
+export const stands = (d: Device, t: number) => (d.up === undefined || t >= d.up + RISE * 0.5) && (d.born === undefined || !!KEPT[d.look] || t >= d.born + (MADE[d.look] ?? 0) * 0.6);
 /** Khối che tầm nhìn của các đạo cụ còn đứng trên sân; tấm lát, ổ cát thấp thì bỏ. Cột treo tính từ mặt sàn, móc trên cao chỉ tính phần treo. */
 export function deviceBoxes(devices: readonly Device[]): AABB[] {
   return devices.filter((d) => d.state !== 'broken' && LOOKS[d.look].y1 > 0.6).map((d) => { const k = LOOKS[d.look]; return { minX: d.x - k.r, maxX: d.x + k.r, minZ: d.z - k.r, maxZ: d.z + k.r, minY: d.y + (k.y0 > 2.5 ? k.y0 : 0), maxY: d.y + k.y1, kind: 'crate' as const }; });
 }
 /** Hình một đạo cụ: `update` đặt mọi thứ từ trạng thái, không cộng dồn. Gốc ở mặt sàn, mặt chính nhìn về +Z (phía đội vào sân). */
-export interface DeviceView { root: THREE.Object3D; update(d: Device, t: number, dt: number): void }
+export interface DeviceView { root: THREE.Object3D; /** `maker`: boss đang đứng đâu, để món nó phóng ra bay từ đó tới. */ update(d: Device, t: number, dt: number, maker?: { x: number; y: number; z: number } | null): void }

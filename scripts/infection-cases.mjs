@@ -138,7 +138,7 @@ const out = await page.evaluate(() => {
   });
   safe('19', () => {
     // Bị loại thật bằng đòn đánh rồi bấm chuột đổi người xem đủ vòng: chỉ thấy phe mình
-    const seen = (c) => { const p = g.player; g.player = c; const ids = new Set(); for (let i = 0; i < 40; i++) { g.specIdx = i; ids.add(g.spectateTarget()); } g.specIdx = 0; g.player = p; return [...ids]; };
+    const seen = (c) => { const p = g.player; g.player = c; const ids = new Set(); g.spec.reset(); for (let i = 0; i < 40; i++) { ids.add(g.spectateTarget()); g.spectateInput({ wasClicked: () => i < 20, wasRightClicked: () => true }); } g.spec.reset(); g.player = p; return [...ids]; };
     const s = fresh(); s.thin(3); const h = s.role('human')[0], b = s.boss(); s.hero(h, 'blade');
     const z = s.role('zombie').find((c) => c !== b); s.put(h, 0, 0); s.put(z, 0, -1.5); z.health = 1; h.drawEnd = h.nextFire = z.spawnProtectedUntil = 0; s.m.attack(h, false); s.run(2);
     const zs = seen(z), zOk = s.m.role(z) === 'eliminated' && zs.length > 1 && zs.every((c) => c.alive && c.team === 'orange');

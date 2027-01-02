@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hash } from '../../../world/saPa/kit';
 import type { BoarModel } from '../models';
 import type { BossPose } from '../zodiac';
+import { RAM, STAMP } from './thiet_giac_vao';
 
 const { cos, sin, PI, max, min } = Math;
 const clamp = (v: number) => min(1, max(0, v));
@@ -74,8 +75,8 @@ export function thietTruFX(m: BoarModel) {
       const y = (up ? 4.2 : 3.26) + u * (1.3 + hash(i, 7) * 2.25) - (dead ? el * 0.75 : 0);
       flash(n++, x, y, (up ? 0.11 : -1.62) + u * (hash(i, 2) * 1.87 + 3 * run), sin(u * PI) * 0.024, dir * -0.46);
     }
-    const cart = intro && b.introT < 3.4;
-    const age = cart ? b.introT - 1.82 : intro ? b.introT - 5.36 : dead ? el - 1.65 :
+    const cart = intro && b.introT < 4;
+    const age = cart ? b.introT - RAM : intro ? ((b.boast ?? 0) - STAMP) * 3.26 : dead ? el - 1.65 :
       b.state === 'shift' ? el - 1.53 : b.state === 'active' && b.action === 'B' ? t - b.beatFire : -1;
     if (age >= 0 && age < 1.33) {
       // Tâm tiếp xúc đứng yên trong hệ sân suốt quỹ đạo của từng viên than.
@@ -85,8 +86,8 @@ export function thietTruFX(m: BoarModel) {
         const f = age - 0.083 * hash(i, 8);
         if (f < 0) continue;
         const theta = i * 2.39996, v = 1.8 + 6.3 * hash(i, 24);
-        const x = (cart ? -1.25 + f * 3.7 : (i % 2 ? 1.23 : -1.23)) + f * v * sin(theta);
-        const z = (cart ? 0 : -1.79) + f * v * cos(theta);
+        const x = (cart ? 1.15 - f * 3.7 : (i % 2 ? 1.23 : -1.23)) + f * v * sin(theta);
+        const z = (cart ? -0.4 : -1.79) + f * v * cos(theta);
         const y = (cart ? 1.45 : 0.081) + f * ((cart ? 4.53 : 0) + 5.67 * hash(i, 5) - f * 10.42);
         if (y <= 0) continue;
         const wx = dx + c * x + s * z, wz = dz + c * z - s * x;

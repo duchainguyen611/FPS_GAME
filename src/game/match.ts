@@ -72,6 +72,11 @@ export class Match {
   history: RoundEnd[] = [];
   bombPlanted = false;
   bombTimeLeft = 0;
+  /**
+   * Đặt lõi online mà một đội không có ai (chủ phòng bỏ hết bot để đi xem map): đội trống. Vòng không tính giờ và không xử đội đó
+   * bị hạ hết; người chơi chết, lõi nổ hay gỡ xong thì vẫn sang vòng mới. Xem {@link noteEmptyTeam}.
+   */
+  emptyTeam: Team | null = null;
   /** Hạt giống bốc thăm hạng khi bằng nhau mọi mặt; chủ phòng và máy khách dùng chung. */
   tieSeed = 0;
   /** Số vòng thua liên tiếp của mỗi đội (tính tiền thua). */
@@ -96,6 +101,15 @@ export class Match {
   get ffa() { return this.deathmatch && !this.teams && !this.infection && !this.coop; }
   /** Thời lượng trận của chế độ hồi sinh (giây). */
   get duration() { return this.teams ? TDM.durationSeconds : DEATHMATCH.duration; }
+
+  /** Gọi một lần khi đã đủ người vào trận (người rời giữa trận có bot thay nên đội không thành trống). */
+  noteEmptyTeam(players: readonly { team: Team }[]) {
+    const plain = !this.practice && !this.deathmatch && !this.infection && !this.coop;
+    this.emptyTeam = plain ? (['blue', 'orange'] as Team[]).find((t) => !players.some((p) => p.team === t)) ?? null : null;
+  }
+
+  /** Vòng đang chạy mà không tính giờ (đội kia trống). */
+  get untimed() { return this.emptyTeam !== null && this.phase === 'live'; }
 
   teamOnSide(side: Side): Team { return this.sideOf.blue === side ? 'blue' : 'orange'; }
 
@@ -134,7 +148,7 @@ export class Match {
   tick(dt: number, alive: Record<Team, number>): string[] {
     const ev: string[] = [];
     if (this.practice || this.infection || this.coop || this.phase === 'over') return ev;
-    this.timeLeft -= dt;
+    if (!this.untimed) this.timeLeft -= dt;
     if (this.deathmatch) {
       if (this.phase === 'freeze') {
         if (this.timeLeft > 0) return ev;
@@ -153,13 +167,14 @@ export class Match {
     if (this.phase === 'live') {
       this.roundElapsed += dt;
       const att = this.teamOnSide('attack'), def = this.teamOnSide('defend');
+      const wiped = (t: Team) => alive[t] === 0 && t !== this.emptyTeam;
       if (this.bombPlanted) {
         // Bom đã đặt: phe Tấn công chết hết vẫn chưa thắng — Phòng thủ phải gỡ bom
         this.bombTimeLeft -= dt;
         if (this.bombTimeLeft <= 0) this.endRound(att, 'bomb', ev);
-        else if (alive[def] === 0) this.endRound(att, 'elimination', ev);
-      } else if (alive[att] === 0) this.endRound(def, 'elimination', ev);
-      else if (alive[def] === 0) this.endRound(att, 'elimination', ev);
+        else if (wiped(def)) this.endRound(att, 'elimination', ev);
+      } else if (wiped(att)) this.endRound(def, 'elimination', ev);
+      else if (wiped(def)) this.endRound(att, 'elimination', ev);
       else if (this.timeLeft <= 0) this.endRound(def, 'time', ev);
     } else if (this.phase === 'freeze' && this.timeLeft <= 0) {
       this.phase = 'live';

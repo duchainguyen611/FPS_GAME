@@ -15,7 +15,7 @@ export function buildCoLangMapData(): MapData {
   const pond = (x0: number, x1: number) => ({ minX: x0, maxX: x1, minZ: POND.z0, maxZ: POND.z1, y: POND.floor });
   setPits([pond(POND.x0, POND_BRIDGE.x0), pond(POND_BRIDGE.x1, POND.x1)]);
   const shapes = coLangBoxes(), boxes = shapes.map((b) => ({ ...b }));
-  // Tường mép vô hình trùm từ mặt trong tường bao trở ra: nhảy từ mái miếu cũng không đứng được lên nóc tường (người dùng 2026-12-25)
+  // Tường mép vô hình trùm từ mặt trong tường bao trở ra: nhảy từ mái trạm gác cũng không đứng được lên nóc tường (người dùng 2026-12-25)
   const e = rim.t, W = 1;
   for (const r of [[-X - e - W, -Z - e - W, X + e + W, -Z], [-X - e - W, Z, X + e + W, Z + e + W], [-X - e - W, -Z, -X, Z], [X, -Z, X + e + W, Z]])
     boxes.push({ minX: r[0], minY: 0, minZ: r[1], maxX: r[2], maxY: 20, maxZ: r[3], kind: 'boundary' });
@@ -33,7 +33,7 @@ export function buildCoLangMapData(): MapData {
     id: 'co_lang', name: 'Di Tích Cổ', origin, size: cell * n, glbShapes: shapes.length, auto: false, bombless: true, radarZoom: 2.6, midName: 'Sân chầu', radarFromNav: true,
     grid, boxes, shapes,
     zones: [
-      { id: 'A', name: 'Điện U Minh', ...site('A') }, { id: 'B', name: 'Sân chầu', ...site('B') },
+      { id: 'A', name: 'Sảnh Trung Tâm', ...site('A') }, { id: 'B', name: 'Sân chầu', ...site('B') },
       { id: 'D', name: 'Cổng Ba Vòm', minX: -12, maxX: 12, minZ: -Z, maxZ: -22 }, { id: 'T', name: 'Lối phụ', minX: -X, maxX: X, minZ: 28, maxZ: Z },
       { id: 'mid', name: 'Sân sau', minX: -15, maxX: 18, minZ: 12, maxZ: 28 },
     ],

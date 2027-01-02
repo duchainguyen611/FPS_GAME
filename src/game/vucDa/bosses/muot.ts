@@ -61,8 +61,20 @@ export function hanMat(g: THREE.BufferGeometry, han: { goc: number; mau: number;
   o.setIndex(new THREE.BufferAttribute(ix, 1)); o.userData = g.userData; g.dispose(); return o;
 }
 
+/** Lông trắng dịu lại (người dùng 2027-01-02: "giảm chói cả trong trận nhé"): màu nào sáng quá mức `DIU.tu` thì phần vượt chỉ còn `DIU.con`, giữ nguyên sắc; vàng, cam, đỏ không đụng tới. Boss nào cần thì đặt `root.userData.diuTrang`. */
+const DIU = { tu: 0.3, con: 0.22 } as const;
+function diuTrang(root: THREE.Object3D) {
+  const xong = new Set<THREE.BufferAttribute>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh, mat = m.material as THREE.MeshStandardMaterial, c = m.geometry?.attributes.color as THREE.BufferAttribute | undefined; if (!m.isMesh || !mat.isMeshStandardMaterial || !mat.vertexColors || !c || xong.has(c)) return; xong.add(c);
+    for (let i = 0; i < c.count; i++) { const r = c.getX(i), g = c.getY(i), b = c.getZ(i), L = 0.2126 * r + 0.7152 * g + 0.0722 * b; if (L > DIU.tu) { const u = Math.min(1, Math.max(0, (Math.min(r, g, b) / Math.max(r, g, b) - 0.15) / 0.3)), k = 1 + u * ((DIU.tu + (L - DIU.tu) * DIU.con) / L - 1); c.setXYZ(i, r * k, g * k, b * k); } }
+    c.needsUpdate = true;
+  });
+}
+
 /** Hàn và bo mịn mọi lớp da, giáp của một boss vừa nặn. Lưới sáng, lưới trong suốt, vải có ảnh và lưới tự uốn thì để yên. */
 export function muotBoss(root: THREE.Object3D) {
+  if (root.userData.diuTrang) diuTrang(root);
   const xong = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   // Boss đã nặn dày sẵn (rồng) thì chỉ bo chỗ lệch nhiều, để số tam giác không phình
   let tam = 0; root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g?.index) tam += g.index.count / 3; }); const saiSo = HAN.saiSo * Math.max(1, (tam / 9e4) ** 2);

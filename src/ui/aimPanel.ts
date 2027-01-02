@@ -5,7 +5,7 @@ import { WEAPONS } from '../game/weapons';
 import { keybinds } from '../core/keybinds';
 
 /**
- * Bảng chọn bài Luyện aim: ở sảnh (thẻ bài bên trái, lựa chọn bên phải) và bản gọn trong bảng tạm dừng.
+ * Bảng chọn bài Khởi động: ở sảnh (thẻ bài bên trái, lựa chọn bên phải) và bản gọn trong bảng tạm dừng.
  * Sửa thẳng vào `cfg` dùng chung rồi gọi `onChange`; bấm nút lớn thì gọi {@link AimPanel.onStart}.
  */
 export class AimPanel {
