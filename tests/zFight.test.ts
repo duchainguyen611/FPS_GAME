@@ -188,6 +188,22 @@ describe('fixZFighting', () => {
     expect(bottom.geometry.boundingBox!.max.y).toBeCloseTo(0.34 - ZFIGHT.lift / 2, 5);
   });
 
+  it('sinks the underside of a block and keeps the paving tile below it level with its neighbours (vạch sáng quanh khối che Phố Biển)', () => {
+    // Arrange: nền lát 3 x 3 ô 2 m, mỗi ô rời; khối 1,4 m đứng giữa, đáy đúng mặt nền
+    const root = new THREE.Group(), paving = new THREE.MeshStandardMaterial({ color: 0x777777, side: THREE.DoubleSide });
+    const tiles = [-2, 0, 2].flatMap((x) => [-2, 0, 2].map((z) => new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2).translate(x, 4, z), paving)));
+    const block = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2, 1.4).translate(0, 5, 0), new THREE.MeshStandardMaterial({ color: 0xd0d0d0, side: THREE.DoubleSide }));
+    root.add(...tiles, block);
+
+    // Act
+    fixZFighting(root);
+
+    // Assert
+    for (const t of tiles) { t.geometry.computeBoundingBox(); expect(t.geometry.boundingBox!.max.y).toBe(4); }
+    block.geometry.computeBoundingBox();
+    expect(block.geometry.boundingBox!.min.y).toBeCloseTo(4 - ZFIGHT.lift, 5);
+  });
+
   it('leaves back-to-back faces alone when the material draws only the front side', () => {
     // Arrange
     const root = new THREE.Group();

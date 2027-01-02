@@ -5,7 +5,8 @@ import * as THREE from 'three';
  * hướng và chồng lên nhau (khung treo sát tường, đáy món đồ nằm sát mặt tủ…) thì card đồ họa không phân được mặt
  * nào trước → từng điểm ảnh đổi qua lại khi camera nhích. Mặt nhỏ hơn được đẩy ra theo pháp tuyến `lift` mét.
  * Tấm mỏng vẽ cả hai mặt (lá sen Huế: mặt trên sáng, mặt dưới tối cùng độ cao) cũng tranh nhau khi nhìn từ trên →
- * tách mỗi mặt `lift / 2` theo hướng của nó.
+ * tách mỗi mặt `lift / 2` theo hướng của nó. Khối kê trên nền lát từng ô thì chỉ dời đáy khối: nhấc riêng một ô nền là hở khe quanh ô,
+ * nhìn xuống thành vạch sáng (người dùng 2027-01-02, chân khối che Phố Biển).
  * Người dùng 2026-12-09 (ảnh khung bạc nhấp nháy ở tiệm ĐỒ BẠC, Hà Nội).
  */
 export const ZFIGHT = {
@@ -26,6 +27,9 @@ export const ZFIGHT = {
 
 /** Số mặt phẳng song song tối đa theo một hướng trong khóa tìm kiếm (mỗi mặt cách 2 × planeTol → đủ cho bản đồ rộng 16 km). */
 const PLANES = 4e6;
+
+/** Hộp bao của tam giác trong mặt phẳng của nó. */
+const boxOf = ({ p }: Tri) => [Math.min(p[0], p[2], p[4]), Math.max(p[0], p[2], p[4]), Math.min(p[1], p[3], p[5]), Math.max(p[1], p[3], p[5])] as const;
 
 interface Tri {
   mesh: number;
@@ -237,6 +241,29 @@ export function* fixZFightingSteps(
         if (c) c.push(i); else grid.set(k, [i]);
       }
     });
+    // Diện tích cả mảng liền nhau (cùng màu, cùng hướng, chạm mép) chứa `t`: ô nền thuộc mặt đường rộng, đáy khối chỉ vài mét vuông
+    const regions = new Map<Tri, number>();
+    const regionOf = (t0: Tri) => {
+      const known = regions.get(t0);
+      if (known !== undefined) return known;
+      const todo = [t0], part = new Set(todo), gap = 0.01;
+      let area = 0;
+      for (let t = todo.pop(); t; t = todo.pop()) {
+        area += t.area;
+        const [x0, x1, y0, y1] = boxOf(t);
+        for (let x = Math.floor((x0 - gap) / ZFIGHT.cell); x <= Math.floor((x1 + gap) / ZFIGHT.cell); x++) for (let y = Math.floor((y0 - gap) / ZFIGHT.cell); y <= Math.floor((y1 + gap) / ZFIGHT.cell); y++) {
+          for (const i of grid.get((x + 5e5) * 1e6 + y + 5e5) ?? []) {
+            const o = all[i];
+            if (part.has(o) || o.look !== t.look || o.n.dot(t.n) < ZFIGHT.normalDot) continue;
+            const [u0, u1, v0, v1] = boxOf(o);
+            if (u0 > x1 + gap || u1 < x0 - gap || v0 > y1 + gap || v1 < y0 - gap) continue;
+            part.add(o); todo.push(o);
+          }
+        }
+      }
+      for (const t of part) regions.set(t, area);
+      return area;
+    };
     const seen = new Set<number>();
     for (const cellList of grid.values()) {
       if ((compared += cellList.length * cellList.length) > 2e4) { compared = 0; yield; }
@@ -255,7 +282,10 @@ export function* fixZFightingSteps(
         if (opposite && A.layer !== B.layer) continue;
         if (!(dot > ZFIGHT.normalDot || (opposite && (A.double || B.double)))) continue;
         if (separated(A.p, B.p, ZFIGHT.overlapTol)) continue;
-        if (opposite) { lift(A, ZFIGHT.lift / 2); lift(B, ZFIGHT.lift / 2); } else if (A.layer !== B.layer) lift(A.layer < B.layer ? A : B, ZFIGHT.lift); else pairs.push([A, B]);
+        if (opposite) {
+          const ra = regionOf(A), rb = regionOf(B);
+          if (Math.abs(ra - rb) <= 1e-3 * Math.max(ra, rb)) { lift(A, ZFIGHT.lift / 2); lift(B, ZFIGHT.lift / 2); } else lift(ra < rb ? A : B, ZFIGHT.lift);
+        } else if (A.layer !== B.layer) lift(A.layer < B.layer ? A : B, ZFIGHT.lift); else pairs.push([A, B]);
       }
     }
   }

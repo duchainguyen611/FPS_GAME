@@ -7,7 +7,7 @@ import { newStreak, streakCall, STREAK_VOICE } from './killstreak';
 import { DM_BOT_GUNS } from './match';
 import { pickBotGun } from './botGuns';
 import { GunShop } from '../ui/gunShop';
-import { LIGHTING, moodOf, VUC_DAWN, PostFX, SunShadows, setDarkFloor, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
+import { LIGHTING, moodOf, VUC_DAWN, PostFX, SunShadows, setSurfaceTone, setLocalFill, detailStatic, loadSurfaceTextures, setSurfaceTextures, installAtmosphere, setAtmosphere, removeSurfaceDetail, skyMaterial, viewModelEnvironment, type CascadeConfig } from './graphics';
 import { Bot } from '../ai/bot';
 import { warmHeadingRead } from '../ai/headingRead';
 import { TeamBrain, type BrainKind } from '../ai/teamBrain';
@@ -699,8 +699,9 @@ export class Game implements BotWorld {
     if (this.warmed) this.prewarm();
     window.addEventListener('resize', () => this.resize());
     new ResizeObserver(([entry]) => {
-      const height = entry.borderBoxSize[0].blockSize;
+      const { blockSize: height, inlineSize: width } = entry.borderBoxSize[0];
       if (height > 0) document.body.style.setProperty('--fps-h', `${height + 20}px`);
+      document.getElementById('viewers')!.style.right = `${width > 0 ? width + 18 : 12}px`;   // "đang xem" nằm ngay bên trái ô FPS / Ping
     }).observe(this.fpsEl);
     this.resize();
     (window as any).game = this;
@@ -763,7 +764,8 @@ export class Game implements BotWorld {
     this.hemi.groundColor.setHex(m.ground);
     this.hemi.intensity = m.skyK;
     this.scene.environmentIntensity = m.env;
-    setDarkFloor(m.floor ?? 0);
+    setSurfaceTone(m.floor, m.ceil, m.sat);
+    this.renderer.toneMappingExposure = LIGHTING.exposure * (m.expo ?? 1);
     fog.color.setHex(m.fog);
     (this.scene.background as THREE.Color).setHex(m.mid);
     if (fog.near < 0) fog.far = m.visibility;
@@ -6563,7 +6565,7 @@ export class Game implements BotWorld {
     // Tone mapping ACES + sRGB trên CPU (giống đầu ra màn hình), lật dọc (WebGL gốc dưới trái)
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext('2d')!, img = ctx.createImageData(w, h), out = img.data;
-    const k = this.renderer.toneMappingExposure * P.exposure, lut = PREVIEW_LUT(k);
+    const k = LIGHTING.exposure * P.exposure, lut = PREVIEW_LUT(k);
     for (let y = 0; y < h; y++) {
       const src = (h - 1 - y) * w * 4, dst = y * w * 4;
       for (let x = 0; x < w * 4; x += 4) {

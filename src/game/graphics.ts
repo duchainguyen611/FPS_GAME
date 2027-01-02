@@ -34,7 +34,10 @@ export const LIGHTING = {
 /** Không khí riêng của một bản đồ: chỉ đổi số đưa vào shader (màu, cường độ), không biên dịch lại. */
 export interface Mood {
   sun: number; sunK: number; sky: number; ground: number; skyK: number; env: number;
-  /** Độ sáng thấp nhất của màu bề mặt map (tuyến tính), xem setDarkFloor; bỏ trống = 0. */ floor?: number;
+  /** Độ sáng thấp nhất của màu bề mặt map (tuyến tính), xem {@link setSurfaceTone}; bỏ trống = 0. */ floor?: number;
+  /** Màu bề mặt sáng hơn mức này được nén lại; bỏ trống = không nén. */ ceil?: number;
+  /** Độ tươi của màu bề mặt map (1 = như tô); súng, nhân vật không đổi. */ sat?: number;
+  /** Phơi sáng so với {@link LIGHTING}.exposure; bỏ trống = 1. Hạ số này thì sân nắng hết bạc; chỗ râm giữ bằng skyK, env. */ expo?: number;
   /** Hệ số tăng ánh trời ở sảnh; bỏ trống: LOBBY_FRAMING.skyBoost. */ lobby?: number;
   fog: number; /** Tầm nhìn của sương không khí (m). */ visibility: number;
   top: number; mid: number; low: number; glow: number; cloud: number;
@@ -45,22 +48,22 @@ export interface Mood {
 export const CLOUDS = [0.48, 0.78, 0.75, 1.6, 0] as const;
 const DAY: Mood = {
   sun: LIGHTING.sunColor, sunK: LIGHTING.sunIntensity, sky: LIGHTING.skyColor, ground: LIGHTING.groundColor, skyK: LIGHTING.skyIntensity, env: LIGHTING.environmentIntensity,
-  fog: LIGHTING.fogColor, visibility: 380, top: 0x6f9ccc, mid: LIGHTING.horizonMid, low: LIGHTING.horizonLow, glow: LIGHTING.sunGlow, cloud: 0xffffff,
+  fog: LIGHTING.fogColor, visibility: 380, top: 0x6f9ccc, mid: LIGHTING.horizonMid, low: LIGHTING.horizonLow, glow: LIGHTING.sunGlow, cloud: 0xffffff, ceil: 0.45, sat: 0.85, expo: 0.85,
 };
 /** Di Tích Cổ: chiều tối, sương nhẹ, vẫn đọc được dáng người (Đại Dịch mục 7). Bản đồ khác: nắng chiều chung. */
 const DUSK: Mood = {
   sun: 0xffc69c, sunK: 3.1, sky: 0xb2c4e6, ground: 0x6a625e, skyK: 1.5, env: 0.42,
-  fog: 0x85808f, visibility: 210, top: 0x27456f, mid: 0x9c8a96, low: 0xe29c68, glow: 0xffbe88, cloud: 0xd09a8c,
+  fog: 0x85808f, visibility: 210, top: 0x27456f, mid: 0x9c8a96, low: 0xe29c68, glow: 0xffbe88, cloud: 0xd09a8c, sat: 0.84, expo: 0.92,
 };
 /** Khe Vọng: chiều vừa tạnh mưa, nắng ấm xiên qua hơi ẩm và bụi than, trời hửng xanh sau mây; chỗ khuất nắng hơi lạnh nhưng không đen để còn đọc được quái. */
 const MINE: Mood = {
   sun: 0xffd2a0, sunK: 3.6, sky: 0xb6c8de, ground: 0x7c7266, skyK: 1.5, env: 0.38,
-  fog: 0x9ba4a8, visibility: 230, top: 0x44688f, mid: 0xb4bbbe, low: 0xa2aaae, glow: 0xffc48e, cloud: 0xeeddc8,
+  fog: 0x9ba4a8, visibility: 230, top: 0x44688f, mid: 0xb4bbbe, low: 0xa2aaae, glow: 0xffc48e, cloud: 0xeeddc8, sat: 0.84, expo: 0.9,
 };
 /** Bản Mây: sáng mùa đông trên núi, nắng xiên vàng nhạt, bóng râm xanh lạnh được tuyết hắt sáng, sương mỏng trong thung. */
 const WINTER: Mood = {
-  sun: 0xffe4c2, sunK: 3.3, sky: 0xb4caec, ground: 0x9a9ca4, skyK: 1.05, env: 0.34,
-  fog: 0xc6d0dc, visibility: 280, top: 0x4f80b8, mid: 0xc0cfde, low: 0xe2d8cc, glow: 0xffe0b4, cloud: 0xf4f7ff,
+  sun: 0xffe4c2, sunK: 2.5, sky: 0xb4caec, ground: 0xa8abb4, skyK: 1.6, env: 0.46,
+  fog: 0xc6d0dc, visibility: 280, top: 0x4f80b8, mid: 0xc0cfde, low: 0xe2d8cc, glow: 0xffe0b4, cloud: 0xf4f7ff, floor: 0.05, ceil: 0.4, sat: 0.84, expo: 0.72,
 };
 /** Đích của cảnh kết Vực Đá: nắng sớm tràn xuống giếng mỏ. */
 export const VUC_DAWN = { sun: 0xffd6a0, sunK: 4.6, sky: 0xffe2c0, skyK: 1.9, fog: 0xe8b48c };
@@ -69,11 +72,13 @@ export const VUC_DAWN = { sun: 0xffd6a0, sunK: 4.6, sky: 0xffe2c0, skyK: 1.9, fo
  * lòng quán gần đen; ba map làm sau đã ở 1,05–1,5. Thành Phố, Ngõ Nhỏ sân sáng màu nên thấp hơn một nấc cho khỏi bạc. Nay tăng ánh trời và ánh nắng hắt từ mặt đường lên, nắng giữ nguyên nên bóng đổ vẫn rõ.
  * Đo bằng scripts/dark-spots.mjs.
  */
-const CITY: Mood = { ...DAY, skyK: 1.5, ground: 0xa0937f, env: 0.42, floor: 0.07, lobby: 1 };
+// 2027-01-02, người dùng: "màu các map sao sáng thế đâu có giống màu các game FPS". Nắng bớt vàng, phơi sáng hạ theo từng map (sân càng trắng hạ càng
+// nhiều), ánh trời bù lại một phần cho chỗ râm; màu bớt tươi và tương phản rõ hơn ở GradeShader. Đo bằng scripts/map-look.mjs.
+const CITY: Mood = { ...DAY, sun: 0xfff3e4, skyK: 1.75, ground: 0xa0937f, env: 0.5, floor: 0.08, ceil: 0.36, sat: 0.76, lobby: 1, expo: 0.7 };
 /** Trời của 4 map đặt bom, hợp cảnh thiên nhiên bao quanh (world/outside): chỉ đổi màu dải trời, nắng và sương trong phố giữ nguyên. */
 const SKIES: Record<string, Mood> = {
-  hue: { ...CITY, top: 0x5f95cc, mid: 0xd4dfe5, low: 0xe6e1d6 }, ha_noi: { ...CITY, skyK: 1.15, top: 0x669ad0, mid: 0xdce2e1, low: 0xeee0c8 },
-  sai_gon: { ...CITY, skyK: 1.15, top: 0x5c98d2, mid: 0xd9e3e4, low: 0xeee1ca }, da_nang: { ...CITY, top: 0x4c92d4, mid: 0xc9e0ec, low: 0xe6e6de },
+  hue: { ...CITY, expo: 0.68, top: 0x5f95cc, mid: 0xd4dfe5, low: 0xe6e1d6 }, ha_noi: { ...CITY, skyK: 1.4, ceil: 0.34, expo: 0.66, top: 0x669ad0, mid: 0xdce2e1, low: 0xeee0c8 },
+  sai_gon: { ...CITY, skyK: 1.4, ceil: 0.32, expo: 0.62, top: 0x5c98d2, mid: 0xd9e3e4, low: 0xeee1ca }, da_nang: { ...CITY, top: 0x4c92d4, mid: 0xc9e0ec, low: 0xe6e6de },
 };
 export const moodOf = (map: string): Mood => (map === 'co_lang' ? DUSK : map === 'khe_vong' ? MINE : map === 'sa_pa' ? WINTER : SKIES[map] ?? DAY);
 
@@ -317,10 +322,11 @@ const GradeShader = {
     tBloom: { value: null as THREE.Texture | null },
     bloomOn: { value: 0 },
     vignette: { value: 0.32 },
-    saturation: { value: 1.16 },
-    contrast: { value: 1.06 },
-    tint: { value: new THREE.Color(1.01, 1.0, 0.985) },
-    shadowTint: { value: new THREE.Color(0.94, 0.98, 1.06) },
+    saturation: { value: 0.96 },
+    /** Tương phản phía trên và phía dưới mức xám giữa: phần sáng tách rõ, phần tối giữ nguyên để chỗ râm không thành đen. */
+    contrast: { value: 1.28 }, contrastLow: { value: 1.04 },
+    tint: { value: new THREE.Color(1.0, 1.0, 0.995) },
+    shadowTint: { value: new THREE.Color(0.9, 0.985, 1.09) },
     grain: { value: 0.018 },
     time: { value: 0 },
   },
@@ -329,7 +335,7 @@ const GradeShader = {
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse, tBloom;
-    uniform float vignette, saturation, contrast, grain, time, bloomOn;
+    uniform float vignette, saturation, contrast, contrastLow, grain, time, bloomOn;
     uniform vec3 tint, shadowTint;
     varying vec2 vUv;
     ${SANITIZE_GLSL}
@@ -345,7 +351,8 @@ const GradeShader = {
       col = mix(vec3(l), col, saturation);
       // Tương phản quanh mức xám giữa (tính theo log để không làm cháy vùng sáng)
       col = max(col, 0.0);
-      col = pow(col / 0.18, vec3(contrast)) * 0.18;
+      vec3 mid = col / 0.18;
+      col = mix(pow(mid, vec3(contrastLow)), pow(mid, vec3(contrast)), step(1.0, mid)) * 0.18;
       vec2 d = vUv - 0.5;
       col *= 1.0 - vignette * smoothstep(0.25, 0.85, length(d * vec2(1.15, 1.0)));
       if (grain > 0.0) col += (rnd(gl_FragCoord.xy) - 0.5) * grain * (0.3 + l);
@@ -886,13 +893,15 @@ const surfU = {
   dnDetail: { value: flatLayers() as THREE.DataArrayTexture },
   dnNormalTex: { value: flatLayers() as THREE.DataArrayTexture },
   dnTexOn: { value: 0 },
-  dnFloor: { value: 0 },
+  dnFloor: { value: 0 }, dnCeil: { value: 0 }, dnSat: { value: 1 },
 };
 /**
  * Sàn độ sáng của màu bề mặt map: vật thật tối nhất (gỗ cháy, sơn đen) vẫn phản xạ chừng 4 % ánh sáng, còn màu tô trong map nhiều chỗ gần 0 nên
- * ở chỗ râm thành mảng đen đặc. Màu tối hơn mức này được nâng lên, giữ sắc; màu sáng giữ nguyên.
+ * ở chỗ râm thành mảng đen đặc. Màu tối hơn `floor` được nâng lên, giữ sắc. Ngược lại, gạch lát, vữa tô gần trắng (bê tông thật chỉ phản xạ chừng
+ * 35–40 %) nên sân nắng bạc phếch: phần sáng hơn `ceil` được nén, mặt nền nén mạnh hơn tường. `sat` bớt độ tươi của riêng bề mặt map, cho nền
+ * trung tính như các game FPS còn súng, người vẫn nổi (người dùng 2027-01-02). Mọi mức đồ họa đều có.
  */
-export function setDarkFloor(v: number) { surfU.dnFloor.value = v; }
+export function setSurfaceTone(floor = 0, ceil = 0, sat = 1) { surfU.dnFloor.value = floor; surfU.dnCeil.value = ceil; surfU.dnSat.value = sat; }
 
 /** Bật / tắt ảnh bề mặt (đổi giá trị uniform, không biên dịch lại shader). */
 export function setSurfaceTextures(on: boolean) { surfU.dnTexOn.value = on ? 1 : 0; }
@@ -985,7 +994,7 @@ varying vec3 vDnPos;
 varying vec3 vDnNrm;
 uniform float dnStrength, dnBump;
 uniform highp sampler2DArray dnDetail, dnNormalTex;
-uniform float dnTexOn, dnFloor;
+uniform float dnTexOn, dnFloor, dnCeil, dnSat;
 const float DN_TILE[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.tile)};
 const float DN_CONTRAST[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.contrast)};
 const float DN_NSTR[${SURFACE_LAYERS.length}] = ${glslArr(SURFACE_TUNING.normal)};
@@ -1060,7 +1069,12 @@ ${NOISE_GLSL}${untile === undefined ? '' : UNTILE_GLSL}`)
         if (dnFloor > 0.0) {
           float dnMx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
           diffuseColor.rgb += dnFloor * (1.0 - smoothstep(0.0, dnFloor * 4.0, dnMx)) * mix(vec3(1.0), diffuseColor.rgb / max(dnMx, 1e-4), 0.8);
-        }`)
+        }
+        if (dnCeil > 0.0) {
+          float dnTop = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          diffuseColor.rgb *= 1.0 - max(dnTop - dnCeil, 0.0) * mix(0.35, 0.65, clamp(vDnNrm.y, 0.0, 1.0)) / max(dnTop, 1e-4);
+        }
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, dnSat);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #if DN_LAYER != -1 && !defined(DN_LITE)
         {

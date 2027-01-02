@@ -518,7 +518,7 @@ export class Hud {
     this.last.viewers = key;
     const el = $('viewers');
     el.classList.toggle('hidden', n <= 0);
-    el.textContent = n > 0 ? `\u{1F441} ${n} đang xem` : '';
+    el.innerHTML = n > 0 ? `\u{1F441} ${n}<span> đang xem</span>` : '';   // màn hẹp chỉ còn con mắt và số
   }
 
   private shieldEl: HTMLElement | null = null;

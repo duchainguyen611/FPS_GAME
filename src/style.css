@@ -162,8 +162,11 @@ body.rehearsing #hud { z-index: 60; opacity: 0.004; }
 #center-msg { position: absolute; top: 28%; width: 100%; text-align: center; font-size: 34px; font-weight: 800; letter-spacing: 1px; opacity: 0; transition: opacity 0.3s; }
 #center-msg.show { opacity: 1; }
 #center-msg small { display: block; font-size: 16px; font-weight: 500; color: #eee; margin-top: 6px; }
-#viewers { position: absolute; top: 74px; right: 18px; padding: 3px 10px; border-radius: 4px; background: rgba(0,0,0,.45); color: #eee; font-size: 14px; letter-spacing: .5px; }
+/* Cùng hàng, cùng cỡ với ô FPS / Ping (người dùng 2027-01-02); `right` do game.ts đặt theo bề rộng ô đó. Tắt ô FPS thì nằm sát góc và đẩy tin hạ gục xuống. */
+#viewers { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 4px; background: rgba(0,0,0,0.6); color: #eee; font: 13px/1.4 Consolas, monospace; white-space: nowrap; }
 #viewers.hidden { display: none; }
+@media (max-width: 1100px) { #viewers span { display: none; } }
+@media (min-width: 1101px) { body:not(.fps-on) #viewers:not(.hidden) ~ #killfeed { top: 42px; } }
 #spectate { position: absolute; bottom: 90px; width: 100%; text-align: center; font-size: 16px; color: #eee; }
 
 #end-table { width: 100%; border-collapse: collapse; font-size: 14px; }
